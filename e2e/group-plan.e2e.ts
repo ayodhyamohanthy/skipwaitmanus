@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { expect, test } from "playwright/test";
 import request from "supertest";
+import { findRequestIdLeak } from "./privacyLeak";
 import {
   bandedReferralBalances, groupPlanAllocations, groupPlanDelegations, groupPlanEmailOutbox, groupPlanGrantReceipts,
   groupPlanOrders, groupPlanPaymentComponents, groupPlanSendApprovals, operationalActivityLogs, referralAttachments,
@@ -443,7 +444,12 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(buyerProposal.status).toBe(200);
     expect(buyerProposal.body).toMatchObject({ role: "buyer", proposal: { state: "sent" } });
     expect(JSON.stringify(buyerProposal.body)).not.toContain("My own final note");
-    expect(JSON.stringify(buyerProposal.body)).not.toContain(String(requestIds[0]));
+    // TEST-group-plan-leak-assert: a small integer id cannot be tested with a substring match, because
+    // a UUID or a timestamp contains the same digits by chance. The walk catches a real leak instead.
+    expect(findRequestIdLeak(buyerProposal.body, requestIds[0]!), "buyer proposal leaked the request id").toBeNull();
+    // GROUP-qa: the request id never appears as a JSON value; a small id like 11 can occur inside a UUID.
+    expect(buyerProposal.body).not.toHaveProperty("requestId");
+    expect(buyerProposal.body.proposal).not.toHaveProperty("requestId");
     const outsiderProposal = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("outsider"));
     expect(outsiderProposal.status).toBe(404);
     // The candidate view exposes no buyer email/name, document bytes or request id before approval; the

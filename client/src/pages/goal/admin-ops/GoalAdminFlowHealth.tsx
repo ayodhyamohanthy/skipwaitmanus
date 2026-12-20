@@ -198,7 +198,12 @@ export default function GoalAdminFlowHealth() {
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
               {health.coverageGaps.length ? (
-                <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                <>
+                  <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                  {health.coverageGapsSummary && health.coverageGapsSummary.totalCompanies > health.coverageGaps.length ? (
+                    <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {health.coverageGaps.length} of {health.coverageGapsSummary.totalCompanies} uncovered companies by waiting requests.</p>
+                  ) : null}
+                </>
               ) : (
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}

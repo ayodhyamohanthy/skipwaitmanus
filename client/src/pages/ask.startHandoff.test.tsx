@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
+import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
 import Ask from "./Ask";
 
 const { go, authState, signIn } = vi.hoisted(() => ({
@@ -134,6 +135,26 @@ describe("extension links into the real ask composer", () => {
     fireEvent.change(linkInput(), { target: { value: "https://careers.wipro.com/jobs/edited" } });
     page.rerender(<QueryClientProvider client={new QueryClient()}><Ask /></QueryClientProvider>);
     expect(linkInput().value).toBe("https://careers.wipro.com/jobs/edited");
+  });
+
+  it("blocks Send for an extension link on an unreadable host and keeps the reasons for choosing a company (D-781)", async () => {
+    authState.isSignedIn = false;
+    enter("https://www.linkedin.com/jobs/view/1234567890/");
+    stubFetch();
+    renderPage();
+    await waitFor(() => expect(linkInput().value).toBe("https://linkedin.com/jobs/view/1234567890"));
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Sign in and send" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a redesign that reduced checkout failures for customers." } });
+    fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
+    expect(go).toHaveBeenCalledWith("/explore");
+    expect(signIn).not.toHaveBeenCalled();
+    expect(JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null")).toMatchObject({
+      companySlug: null,
+      targetRoleUrl: "",
+      note: "Led a redesign that reduced checkout failures for customers.",
+    });
   });
 
   it("preserves a saved session prefill over the incoming extension URL", async () => {

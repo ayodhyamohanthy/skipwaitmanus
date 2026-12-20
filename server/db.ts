@@ -92,6 +92,7 @@ export { companySlugFromDomain };
 import { computeOpportunityRulesVersion, opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityDeclineMessage, opportunityRuleAnswersMatchRules, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
+import { ownJobPageId } from "../shared/jobPath";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
 import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
@@ -127,7 +128,7 @@ import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL, isSandboxAccount, isSandb
 import { sandboxAllowsReferrerAction } from "./sandboxAccess";
 import { COVERAGE_ATTEMPTS_PER_SLOT, COVERAGE_TARGET_SCAN_LIMIT, COVERAGE_WITHDRAWN_NOTICE, askDeliveryKey, coverageDeliveredEventKey, coverageDeliveredNotice, coverageHeldEventKey, coverageHeldNotice, coverageReferrerEventKey, coverageReferrerNotice, coverageWaitExpiredNotice, isAwaitingCoverageActionAllowed, referrerEmploymentAllowsDomains, type CoverageDeliveryOutcome, type CoverageHandoffSummary, type ReferrerEmploymentEligibility } from "./coverageDelivery";
 import { askInviteActiveRequestKey } from "../shared/askInvites";
-import { computeCoverageGaps } from "../shared/flowBaseline";
+import { COVERAGE_GAP_LIMIT, listCoverageGaps } from "../shared/flowBaseline";
 import { operatorDomains } from "./flowBaseline";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
 // these from ./db); the definitions live in server/referrerAvailability.ts.
@@ -2029,6 +2030,26 @@ export async function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string, 
 
 async function resolveEmployerFromTargetUrl(targetRoleUrl: string): Promise<EmployerDomainResolution | undefined> {
   const normalizedTargetRoleUrl = normalizeTargetRoleUrl(targetRoleUrl);
+  // SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job; resolve its real
+  // employer from the catalog, never the skipwait.me directory company.
+  const ownJobId = ownJobPageId(normalizedTargetRoleUrl);
+  if (ownJobId !== null) {
+    const db = await getDb();
+    if (!db) throw new Error("Database unavailable");
+    const row = (await db.select({ domain: companyDomains.domain, companyName: companies.name })
+      .from(catalogJobs)
+      .innerJoin(companies, eq(companies.id, catalogJobs.companyId))
+      .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+      .innerJoin(companyDomains, eq(companyDomains.companyId, companies.id))
+      .where(and(
+        eq(catalogJobs.id, ownJobId),
+        eq(companyJobSources.status, "verified"),
+        eq(companies.status, "listed"),
+      ))
+      .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id))
+      .limit(1))[0];
+    return row ? { domain: row.domain.toLowerCase(), evidence: "verified-job-source", companyName: row.companyName } : undefined;
+  }
   const directDomain = companyDomainFromTargetUrl(normalizedTargetRoleUrl);
   if (directDomain) return { domain: directDomain, evidence: "direct-domain" };
   const isBoardDomain = (domain: string) => {
@@ -4541,13 +4562,13 @@ export async function getDomainIntegrity(limit = 100) {
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const nowMs = Date.now();
   const activationSince = new Date(nowMs - DEFAULT_ACTIVATION_FUNNEL_DAYS * 86_400_000);
-  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers] = await Promise.all([
+  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers, companyDomainRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
     // the current status. The builder ignores ids outside the non-sandbox request list.
@@ -4562,8 +4583,9 @@ export async function getReferralFlowHealth() {
       .from(operationalActivityLogs).where(inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]))
       .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
     // D-054: the aggregate activation funnel reads only existing rows/events in the window (counts only).
-    db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt })
-      .from(referralRequests).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
+    // D-807: the request cohort carries the real-ask scope fields (operator domain, admin role, suspension).
+    db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+      .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
     db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
     db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
@@ -4571,13 +4593,22 @@ export async function getReferralFlowHealth() {
       .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
+    // D-828: listed companies' registered domains only, so coverage gaps count a company's whole domain family.
+    db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+      .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
   ]);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
-  const coverageGaps = computeCoverageGaps(referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) })), requests, operatorDomains());
+  // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
+  // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
+  const coverageReferrers = referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }));
+  const allCoverageGaps = listCoverageGaps(coverageReferrers, requests, operatorDomains(), companyDomainRows);
+  const coverageGaps = allCoverageGaps.slice(0, COVERAGE_GAP_LIMIT);
+  const coverageGapsSummary = { totalCompanies: allCoverageGaps.length, shownCompanies: coverageGaps.length };
   return {
-    funnel: buildFlowHealthFunnel(requests, funnelTransitions),
+    funnel: buildFlowHealthFunnel(requests, funnelTransitions, operatorDomains()),
     coverageGaps,
+    coverageGapsSummary,
     instrumentation: {
       uploadedDocuments: activities.filter(activity => activity.action === "document.uploaded" && activity.outcome === "success").length,
       recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
@@ -4586,7 +4617,7 @@ export async function getReferralFlowHealth() {
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), Date.now()),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter) }),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter) }),
   };
 }
 

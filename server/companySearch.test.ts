@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
+import { correctedMixedCompanyQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -73,6 +73,43 @@ describe("searchCompanies", () => {
   });
 });
 
+describe("stripCompanySearchWord (SEARCH-company-careers-query, D-765)", () => {
+  it.each([
+    ["stripe careers", "stripe", ["careers"]],
+    ["stripe jobs", "stripe", ["jobs"]],
+    ["stripe openings", "stripe", ["openings"]],
+    ["stripe hiring", "stripe", ["hiring"]],
+    ["stripe vacancies", "stripe", ["vacancies"]],
+    ["stripe positions", "stripe", ["positions"]],
+    ["jobs at stripe", "stripe", ["jobs"]],
+    ["careers at stripe", "stripe", ["careers"]],
+    ["Jobs at Stripe", "Stripe", ["jobs"]],
+    ["stripe careers india", "stripe india", ["careers"]],
+    ["stripe jobs in bengaluru", "stripe in bengaluru", ["jobs"]],
+    ["stripe careers jobs", "stripe", ["careers", "jobs"]],
+  ] as const)("strips the company-search word from %j", (query, expected, words) => {
+    expect(stripCompanySearchWord(query)).toEqual({ query: expected, words });
+  });
+
+  it.each(["stripe", "jobs", "careers", "Remote roles", "stripe roles", "software engineer", "  ", "careers at"])("leaves %j unchanged", query => {
+    expect(stripCompanySearchWord(query)).toBeNull();
+  });
+
+  it.each([
+    ["openings at stripe", "stripe", ["openings"]],
+    ["hiring at stripe", "stripe", ["hiring"]],
+    ["vacancies at stripe", "stripe", ["vacancies"]],
+    ["positions at stripe", "stripe", ["positions"]],
+    ["Openings at SoFi", "SoFi", ["openings"]],
+  ] as const)("D-843: strips the leading company-search word from %j", (query, expected, words) => {
+    expect(stripCompanySearchWord(query)).toEqual({ query: expected, words });
+  });
+
+  it.each(["openings at", "hiring at", "vacancies at", "positions at"])("D-843: leaves %j unchanged", query => {
+    expect(stripCompanySearchWord(query)).toBeNull();
+  });
+});
+
 describe("searchCompaniesForgiving (SEARCH-company-typos, D-498)", () => {
   const infosys = make("infosys", "Infosys Ltd");
   const infosysBpm = make("infosys-bpm", "Infosys BPM");
@@ -114,5 +151,48 @@ describe("searchCompaniesForgiving (SEARCH-company-typos, D-498)", () => {
     Object.defineProperty(broken, Symbol.iterator, { value: () => { throw new Error("typo index broke"); } });
     expect(searchCompaniesForgiving([make("acme", "Acme")], "acmr labz", { aliases: { acme: broken } })).toEqual({ companies: [] });
     expect(searchCompaniesForgiving([make("acme", "Acme")], "acme labs", { aliases: { acme: broken } })).toEqual({ companies: [make("acme", "Acme")] });
+  });
+});
+
+describe("mixed company-and-role queries (SEARCH-company-role-typos, D-835)", () => {
+  const directory = [
+    make("stripe", "Stripe"),
+    make("google", "Google"),
+    make("amazon", "Amazon"),
+    make("microsoft", "Microsoft"),
+  ];
+
+  it("splits a mixed query into its company words and its role words as typed", () => {
+    expect(mixedQueryWords("stirpe engineer")).toEqual({ companyWords: ["stirpe"], titleWords: ["engineer"] });
+    expect(mixedQueryWords("stirpe software engineer")).toEqual({ companyWords: ["stirpe"], titleWords: ["software", "engineer"] });
+    // D-790: the connector "at" is a separator, not a company word.
+    expect(mixedQueryWords("engineer at stirpe")).toEqual({ companyWords: ["stirpe"], titleWords: ["engineer"] });
+    // D-775: a skill spelling is a title word, never a company word.
+    expect(mixedQueryWords("googel C++ developer")).toEqual({ companyWords: ["googel"], titleWords: ["C++", "developer"] });
+  });
+
+  it("keeps a query with no role words or no company words on its own path", () => {
+    expect(mixedQueryWords("engineer")).toBeNull();
+    expect(mixedQueryWords("stirpe")).toBeNull();
+    expect(mixedQueryWords("  ")).toBeNull();
+  });
+
+  it("corrects the company words and keeps the typed role words", () => {
+    expect(correctedMixedCompanyQuery(directory, "stirpe engineer")).toEqual({ correctedSlug: "stripe", correctedQuery: "Stripe engineer" });
+    expect(correctedMixedCompanyQuery(directory, "stirpe software engineer")?.correctedQuery).toBe("Stripe software engineer");
+    expect(correctedMixedCompanyQuery(directory, "googel engineer")?.correctedQuery).toBe("Google engineer");
+    expect(correctedMixedCompanyQuery(directory, "amazn manager")?.correctedQuery).toBe("Amazon manager");
+    expect(correctedMixedCompanyQuery(directory, "microsft manager")?.correctedQuery).toBe("Microsoft manager");
+    expect(correctedMixedCompanyQuery(directory, "engineer at googel")?.correctedQuery).toBe("Google engineer");
+  });
+
+  it("leaves a query that already names a listed company, has no role words, or has no clear correction unchanged", () => {
+    // The whole-query match always wins: a company the seeker already spelled is never "corrected".
+    expect(correctedMixedCompanyQuery(directory, "stripe engineer")).toBeNull();
+    expect(correctedMixedCompanyQuery(directory, "stripe engineeer")).toBeNull();
+    // A bare company name keeps the D-498/D-773 path.
+    expect(correctedMixedCompanyQuery(directory, "stirpe")).toBeNull();
+    expect(correctedMixedCompanyQuery(directory, "xyzzy engineer")).toBeNull();
+    expect(correctedMixedCompanyQuery(directory, "stirpe engineer", { exact: true })).toBeNull();
   });
 });

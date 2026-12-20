@@ -28,7 +28,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Feature | Code state | Switch | Row that finishes it |
 |---|---|---|---|
 | Skippy (seeker assistant) | built and live | `SKIPPIE_SEEKER_ENABLED=true`, `SKIPPIE_SEEKER_USER_IDS=all` (released, D-540); `AI_MODEL=gpt-5.4-mini` | `SKIPPY-surface` |
-| Agent access (seeker agents, MCP) | built (D-178 portal, D-048-p3-agents, AGENT-PUBLIC-mcp done) | `SKIPPIE_AGENT_ENABLED` unset | `AGENT-release`, then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
+| Agent access (seeker agents, MCP) | built and live | `SKIPPIE_AGENT_ENABLED=true`, `SKIPPIE_AGENT_USER_IDS=all`, `SKIPPIE_AGENT_AUTOSEND_ENABLED=true` (released; `wrangler.jsonc:111-113`, commit `8c1cfedc2`) | `AGENT-release` (merged, PR #2836), then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
 | Employer tools (talent, intro, billing view, sponsorship) | built and live | on | `QA-final-employer` (never tested end to end) |
 | Publishing an opening (`/post-opportunity`) | built and live (D-048-p3-post, R4) | on | `QA-final-employer` |
 | Claim your company (D-107) | built and live | `COMPANY_CLAIM_ENABLED` / `VITE_COMPANY_CLAIM` true (released) | `COMPANY-claim-release` |
@@ -36,7 +36,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
 | Data export (`data-export-sweep`) | built and live | on | `QA-final-privacy` |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `QA-final-privacy`, `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` → `PRIVACY-erasure-release` |
-| Passkeys | seeker released (DEVICE-SIGNIN-seeker-release); referrer helper only | `REFERRER_PASSKEY_SIGNIN_ENABLED` false | `DEVICE-SIGNIN-referrer-passkeys` → `-release` (proof includes the existing `live-qa.yml` `passkey` mode for both sides) |
+| Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -200,3 +200,72 @@ freshness rule at 30 days (day-25 confirm email, nothing routed past 30 days, a 
   is the one-line rollback that restores the dry run and routing. Proof: `server/workEmailReverify.test.ts`,
   `shared/flowBaseline.test.ts`, `server/configContract.test.ts` and `e2e/reverify-enforce.e2e.ts`; packet:
   `docs/plans/REVERIFY-enforce-release.md`.
+
+
+### 5.4 December 19 recount: built client features switched off with no finishing row (D-766)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml:88-104`) against every `VITE_*` switch the client
+reads found two built features still off with no finishing row. Both earlier recounts (D-619, D-724) scanned only
+`*_ENABLED = false` code constants and the Worker's `wrangler.jsonc`/`.env.example` strings, so Vite build-time flags set
+only in the Pages build env were missed — the same blind spot D-724 found for `REVERIFY_ENFORCE`:
+
+- `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` (D-766, Tier 1) — the seeker win card (D-105) is built and mounted on
+  the accepted-ask conversation (`ShareWinCard.tsx:7` returns null while off); the Pages build env never sets it
+  (`.env.example:385` is empty). Release after the D-393 sandbox proof of the card's copy, privacy and copy buttons at
+  1280/390: `VITE_SHARE_WIN_CARD: "true"` in `.github/workflows/deploy-pages.yml` (remove the line or "false" is the
+  rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
+- `VITE_ONE_TAP_PAY_SIGNIN` → `AUTH-one-tap-pay-release` (D-766, Tier 1) — the one-tap pay sign-in return (D-095 item 1)
+  is built (`seekerReturnTo.ts:15-21` honours `/premium` only with the flag on; `GoalPremium.tsx:71-72` sends a signed-out
+  buyer on a pending payment to `/sign-in` with `returnTo: /premium…`) — released: `VITE_ONE_TAP_PAY_SIGNIN: "true"` in
+  the `.github/workflows/deploy-pages.yml` build env (`.env.example` stays empty; remove the line or "false" is the
+  rollback). Proof in [docs/qa/one-tap-pay-signin-release.md](../qa/one-tap-pay-signin-release.md) and
+  `design/goal-ui/captures/one-tap-pay-signin-release/` (1280/390, code and Google, recovery states, other returns
+  unchanged, off-mode fallback); packet `docs/plans/FINAL-dark-releases-client.md` §2.
+
+Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` deliberately not
+registered (D-619), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED`
+off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` → `GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild
+(D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and `REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.
+
+### 5.5 December 20 recount: a built Mixpanel sink switched off with no finishing row (D-823)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against every `VITE_*` value the client reads
+found the consent-gated Mixpanel journey sink built and merged (`ANALYTICS-mixpanel-consent` done, D-715, PR #3542,
+`ab64abbc6`) but never loaded, with no row that turns it on. The D-766 recount checked only `VITE_*` flags whose on
+value is `"true"`; this switch is a project-token string that is off when blank:
+
+- `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823, Tier 2) — `mixpanelConfig.ts:9-16` returns null when the
+  build carries no token, `mixpanel.ts:100-115` then never appends `cdn.mxpnl.com/libs/mixpanel-2-latest.min.js`, and
+  `.github/workflows/deploy-pages.yml:88-112` sets every other live `VITE_*` switch and no `VITE_MIXPANEL_TOKEN` line
+  (`.env.example:275-277` keeps it blank). Live `https://skipwait.me/` bundle `assets/index-CR8QIiom.js` carries the
+  sink code with an empty embedded env object, so nothing loads. The row adds
+  `VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}` to the Pages build env with a config-contract pin, asks the
+  owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
+  after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
+  State 20 Dec 2026: the Pages build env line and the config-contract pin are built on branch
+  `agent/queue/analytics-mixpanel-release` (proof in `docs/qa/mixpanel-release.md`); landing is held by the live
+  release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
+  the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
+
+
+### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
+
+A full recount on main `5989e243c` against every `= false` code constant, every production env switch (`wrangler.jsonc`
+vars, `.github/workflows/deploy-pages.yml`, `.env.example`) and every config value finds each switched-off built feature now
+has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, D-766, D-823, D-824):
+
+- Code constants: `ERASURE_COMPLETION_ENABLED` → `PRIVACY-erasure-release`; `AGENT_PAYMENT_GRANTS_ENABLED` →
+  `AGENT-PAY-release`; `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` →
+  `D-057-referrer-continuity.release` and `.employment-release`; `WEB_PUSH_ENABLED` → `PUSH-notifications`;
+  `WHATSAPP_ALERTS_ENABLED` → `ALERTS-whatsapp-release`; `PAY_FORWARD_INSIDER_ENABLED` → `PAYFORWARD-ui-release`;
+  `REASONS_COACH_ENABLED` → `REASONS-coach-release`; `REACH_TELEMETRY_ENABLED` → `REACH-dashboard`.
+- Deliberate off by decision: `REFERRER_PURCHASES_ENABLED` (D-219 (7), unsold), `PASS_SALES_ENABLED`, `CREDIT_PACKS_ON_SALE`
+  (D-219), `REVERSE_TRIAL_ON_OFFER` (D-051), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (D-079/D-219),
+  `REFERRER_ACCEPT_REWARDS_ENABLED` (D-055), `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED` (D-540), `PROMO_GRANTS_ENABLED`
+  (D-079), `ASK_LEVEL_COST` / `VITE_ASK_LEVEL_COST` (D-132-audit), `REVIEWER_LOGIN_ENABLED` (QA-only sign-in).
+- Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
+  `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
+  D-641).
+- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823).
+- Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
+  `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.

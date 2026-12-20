@@ -10,7 +10,7 @@
 // Anything inside user data (the note, a job page URL) is data, never an
 // instruction (D-140). The key is never logged or echoed back.
 import { createHash, randomBytes } from "node:crypto";
-import type { Express, Request, Response } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
@@ -59,7 +59,40 @@ import {
   agentDraftInputSchema,
   setAgentAutoSendInputSchema,
   seekerAgentAccessSchema,
+  agentProfileUpdateSchema,
+  agentWorkItemCreateSchema,
+  agentWorkItemSchema,
+  agentWorkItemUpdateSchema,
+  type AgentWorkItemView,
+  agentDataExportRequestResponseSchema,
+  agentDataExportStatusResponseSchema,
+  type AgentDataExportSummary,
+  agentSavedRoleSchema,
+  agentSavedRolesResponseSchema,
+  agentSavedRoleResultSchema,
+  type AgentSavedRole,
+  AGENT_RESUME_MIME_TYPES,
+  agentResumeSchema,
+  agentResumesResponseSchema,
+  agentResumeUploadResponseSchema,
+  type AgentResume,
+  type AgentResumeUploadResponse,
+  agentVerifiedEmployerSchema,
+  agentVerifiedEmployersResponseSchema,
+  agentVerifiedEmployerCodeResponseSchema,
+  agentVerifiedEmployerVerifyResponseSchema,
+  agentVerifiedEmployerRemoveResponseSchema,
+  type AgentVerifiedEmployer,
 } from "../shared/seekerAgents";
+import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
+import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
+import { DocumentValidationError } from "./documentValidation";
+import type { ExportSummary, RequestExportResult } from "./dataExport";
+import { seekerSetupPatchSchema } from "../shared/seekerSetup";
+import { SeekerSetupResumeError } from "./seekerSetup";
+import { PlanLimitError } from "./planGates";
+import type { createWorkItem, deleteWorkItem, getMyProfile, listMyWorkItems, updateMyProfile, updateWorkItem } from "./db";
+import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { getApprovalExpiresAtMs } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
@@ -102,6 +135,17 @@ import {
   type RequestSharePreview,
 } from "../shared/requestSharing";
 import { requestShareFailure } from "./requestSharing";
+import {
+  REFERRAL_CIRCLES_ENABLED, extractReferralCircleInviteCode, referralCircleCreateInputSchema,
+  referralCircleCreateResponseSchema, referralCircleJoinInputSchema, referralCircleJoinResponseSchema,
+  referralCircleLeaveInputSchema, referralCircleLeaveResponseSchema, referralCircleRevokeInviteInputSchema,
+  referralCircleRevokeInviteResponseSchema, referralCircleSummariesResponseSchema,
+} from "../shared/referralCircles";
+import { REFERRAL_CIRCLE_ERROR_MESSAGES } from "./referralCirclesRoutes";
+import type {
+  ReferralCircleCreateResult, ReferralCircleJoinResult, ReferralCircleLeaveResult,
+  ReferralCircleRevokeResult, ReferralCircleStoreError, ReferralCircleSummariesResult,
+} from "./referralCirclesStore";
 
 export type GrantRow = {
   id: number;
@@ -248,6 +292,15 @@ export type SeekerAgentRouteDeps = {
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
   };
   /**
+   * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
+   * (`listSavedRoles`, `setSavedRole`), always on the grant owner's user id.
+   * Optional so an older caller answers 503 until wired.
+   */
+  savedRoles?: {
+    list: (userId: number) => Promise<unknown[]>;
+    set: (userId: number, jobId: number, saved: boolean) => Promise<{ saved: boolean }>;
+  };
+  /**
    * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
    * share-link store (`preview`, `metadata`, `create`, `revoke`), always on the
    * grant owner's user id. Optional so an older caller answers 503 until wired;
@@ -310,8 +363,90 @@ export type SeekerAgentRouteDeps = {
   decideApproval?: typeof decideAssistantApprovalWithAgentSend;
   /** AGENT-PAY-backend: payment grant settings and checkout-intent preparation. Defaults to the real DB-backed module. */
   agentPayments?: AgentPaymentRouteDeps;
+  /**
+   * D-443 (2), D-764 (AGENT-ACT-profile): the person's own profile, setup and
+   * work-item functions (`server/db.ts`, `server/seekerSetup.ts`), so an agent reads
+   * and changes the same rows under the same validation, handle uniqueness,
+   * visibility, open-to ceiling, showcase limit and ownership rules. Optional so
+   * an older caller answers 503 until wired.
+   */
+  profile?: {
+    get: typeof getMyProfile;
+    update: typeof updateMyProfile;
+    getSetup: typeof getSeekerSetup;
+    updateSetup: typeof updateSeekerSetup;
+    listItems: typeof listMyWorkItems;
+    createItem: typeof createWorkItem;
+    updateItem: typeof updateWorkItem;
+    deleteItem: typeof deleteWorkItem;
+  };
+  /**
+   * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own personal-data
+   * export store (`server/dataExport.ts`), always on the grant owner's user id;
+   * the 24-hour cooldown, active-key single row, 7-day availability, 10 MB cap
+   * and owner scope stay single-sourced. Optional so an older caller answers 503.
+   */
+  dataExport?: {
+    latest: (userId: number) => Promise<ExportSummary | null>;
+    request: (userId: number) => Promise<RequestExportResult>;
+    file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
+  };
+  /**
+   * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
+   * upload pipeline (`preparePrivateDocument` + `storagePut` +
+   * `createReferralAttachment`), always on the grant owner's user id; the five
+   * allowed types, 10 MB cap, signature/active-content checks and private prefix
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  uploadResume?: (userId: number, input: { fileName: string; mimeType: string; buffer: Buffer }) => Promise<{ id: number; fileName: string; mimeType: string; fileSize: number }>;
+  /**
+   * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
+   * Circles store (`createReferralCircleStore`), always on the grant owner's user
+   * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
+   * viewer-scoped k=3 aggregates stay single-sourced. Optional so an older caller
+   * answers 503 until wired; `enabled` defaults to REFERRAL_CIRCLES_ENABLED.
+   */
+  circles?: {
+    enabled?: () => boolean;
+    summaries: (userId: number) => Promise<ReferralCircleSummariesResult>;
+    create: (userId: number, input: unknown) => Promise<ReferralCircleCreateResult>;
+    join: (userId: number, input: unknown) => Promise<ReferralCircleJoinResult>;
+    revokeInvite: (userId: number, input: unknown) => Promise<ReferralCircleRevokeResult>;
+    leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
+  };
+  /**
+   * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
+   * employers store (`createVouchEvidenceStore`), always on the grant owner's user
+   * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
+   * scope stay single-sourced. The same deliverable-domain check, three rate limits
+   * and code email the person's own Settings -> Verified employers routes use.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * VOUCH_EVIDENCE_ENABLED.
+   */
+  vouchEvidence?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<Array<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>>;
+    createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
+    verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
+    remove: (userId: number, employerId: number) => Promise<void>;
+  };
   now?: () => number;
 };
+
+/**
+ * D-443 (2), D-858: a typed refusal from the verified-employers dep (deliverable domain,
+ * rate limit or failed send) that the route maps to its own status and plain message.
+ */
+export class AgentVouchEvidenceError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = "AgentVouchEvidenceError";
+    this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
 
 const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive = true): AgentGrantView => ({
   id: grant.id,
@@ -1353,6 +1488,85 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-saved-roles (D-443 (2), D-836): the person's own saved roles ----
+  // Same store the person's /api/saved-roles routes call: canonical-person scope, job availability,
+  // private-referral exclusion and unique-row idempotency stay single-sourced. Any live grant reads;
+  // saving or unsaving needs the existing `draft` scope. Audit detail names only the job id and the
+  // resulting saved flag — never the role title, company or any personal data.
+  const savedRolesLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const savedRoleJobIdOf = (req: Request): number | undefined => {
+    const raw = req.params.jobId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const savedRoleView = (row: unknown): AgentSavedRole => {
+    const record = row && typeof row === "object" ? row as Record<string, unknown> : {};
+    return agentSavedRoleSchema.parse({
+      savedId: record.savedId,
+      createdAt: isoOf(record.createdAt),
+      jobId: record.jobId,
+      title: record.title,
+      company: record.company,
+      location: record.location,
+      seniority: record.seniority,
+      workMode: record.workMode,
+    });
+  };
+
+  app.get("/api/agent/v1/saved-roles", savedRolesLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.saved_roles_list");
+    if (!grant) return;
+    if (!deps.savedRoles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+    }
+    try {
+      const rows = await deps.savedRoles.list(grant.userId);
+      const view = agentSavedRolesResponseSchema.parse({ saved: rows.map(savedRoleView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your saved roles" });
+    }
+  });
+
+  const setSavedRoleRoute = (saved: boolean) => async (req: Request, res: Response) => {
+    const action = saved ? "agent.saved_role_save" : "agent.saved_role_remove";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.savedRolesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.savedRolesScope });
+    }
+    const jobId = savedRoleJobIdOf(req);
+    if (jobId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid job id" });
+      return noStore(res).status(400).json({ error: "Invalid job reference" });
+    }
+    if (!deps.savedRoles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `job ${jobId}` });
+      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+    }
+    try {
+      const result = await deps.savedRoles.set(grant.userId, jobId, saved);
+      const view = agentSavedRoleResultSchema.parse({ saved: result.saved });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `job ${jobId} saved ${view.saved}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const unavailable = error instanceof Error && error.message === "This role is unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: unavailable ? "denied" : "failure", detail: `job ${jobId}` });
+      return unavailable
+        ? noStore(res).status(404).json({ error: "This role is unavailable" })
+        : noStore(res).status(503).json({ error: "We could not update your saved roles" });
+    }
+  };
+  app.put("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(true));
+  app.delete("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(false));
+
   // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
   // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link
   // routes: any live grant may preview and read the owner metadata, while creating or revoking the
@@ -1827,6 +2041,757 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   // ---- Seeker surface (signed-in session) ----
+
+  // ---- AGENT-ACT-profile (D-443 (2), D-764): the grant owner's own profile, setup and work items ----
+  // The same functions the person's own /api/profile/* and /api/work-items routes call, always with
+  // `grant.userId`. Any live grant may read; a change needs the grant's `send` scope. A work item is
+  // only ever the grant owner's own row. The audit detail names only the action and a work item id.
+  const profileLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const profileItemIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const workItemView = (row: { id: number; title: string; kind: string; source: string | null; url: string | null; pinned: boolean; visibleOnProfile: boolean; createdAt: Date; updatedAt: Date }): AgentWorkItemView =>
+    agentWorkItemSchema.parse({
+      id: row.id, title: row.title, kind: row.kind, source: row.source ?? null, url: row.url ?? null,
+      pinned: Boolean(row.pinned), visibleOnProfile: Boolean(row.visibleOnProfile),
+      createdAt: isoOf(row.createdAt) ?? "", updatedAt: isoOf(row.updatedAt) ?? "",
+    });
+  /** The store's own validation refusals (handle, visibility, text type), never a store outage. */
+  const profileInvalid = (error: unknown): boolean =>
+    error instanceof Error && /^(Profile text|Choose public|List the roles|List up to 5 roles|Handles use|That handle is already taken)/.test(error.message);
+  const profileFailure = (res: Response, error: unknown, fallback: string, action: string, grant: GrantRow, itemId?: number): Response => {
+    if (error instanceof PlanLimitError) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: itemId === undefined ? "work item limit" : `work item ${itemId}` });
+      return noStore(res).status(409).json({ error: error.message, code: error.code, limit: error.limit, cap: error.cap });
+    }
+    if (profileInvalid(error)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: itemId === undefined ? "invalid input" : `work item ${itemId}` });
+      return noStore(res).status(400).json({ error: (error as Error).message });
+    }
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: itemId === undefined ? null : `work item ${itemId}` });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/profile", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.profile");
+    if (!grant) return;
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your profile is unavailable right now. Try again in a moment." });
+    }
+    try {
+      const [mine, setup] = await Promise.all([deps.profile.get(grant.userId), deps.profile.getSetup(grant.userId)]);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile", outcome: "success" });
+      return noStore(res).json({ displayName: mine.displayName, profile: mine.profile, workItems: mine.workItems.map(workItemView), setup });
+    } catch (error) {
+      return profileFailure(res, error, "Your profile is unavailable right now. Try again in a moment.", "agent.profile", grant);
+    }
+  });
+
+  app.put("/api/agent/v1/profile", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.profile_update");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "denied", detail: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+    }
+    const parsed = agentProfileUpdateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check your profile and try again." });
+    }
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save your profile right now. Try again in a moment." });
+    }
+    try {
+      const result = await deps.profile.update(grant.userId, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "success" });
+      return noStore(res).json({ displayName: result.displayName, profile: result.profile, workItems: result.workItems.map(workItemView) });
+    } catch (error) {
+      return profileFailure(res, error, "We could not save your profile right now. Try again in a moment.", "agent.profile_update", grant);
+    }
+  });
+
+  app.patch("/api/agent/v1/profile/setup", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.profile_setup_update");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "denied", detail: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+    }
+    const parsed = seekerSetupPatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check your setup answers and try again." });
+    }
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save your setup right now. Try again in a moment." });
+    }
+    try {
+      const setup = await deps.profile.updateSetup(grant.userId, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "success" });
+      return noStore(res).json(setup);
+    } catch (error) {
+      if (error instanceof SeekerSetupResumeError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "denied", detail: "resume unavailable" });
+        return noStore(res).status(400).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save your setup right now. Try again in a moment." });
+    }
+  });
+
+  app.get("/api/agent/v1/work-items", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.work_items");
+    if (!grant) return;
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your work right now. Try again in a moment." });
+    }
+    try {
+      const items = await deps.profile.listItems(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "success" });
+      return noStore(res).json({ items: items.map(workItemView) });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your work right now. Try again in a moment." });
+    }
+  });
+
+  app.post("/api/agent/v1/work-items", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.work_item_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "denied", detail: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+    }
+    const parsed = agentWorkItemCreateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the work item and try again." });
+    }
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not add this work right now. Try again in a moment." });
+    }
+    try {
+      const item = await deps.profile.createItem(grant.userId, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "success", detail: `work item ${item.id}` });
+      return noStore(res).status(201).json({ item: workItemView(item) });
+    } catch (error) {
+      return profileFailure(res, error, "We could not add this work right now. Try again in a moment.", "agent.work_item_create", grant);
+    }
+  });
+
+  app.patch("/api/agent/v1/work-items/:itemId", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.work_item_update");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+    }
+    const itemId = profileItemIdOf(req.params.itemId);
+    if (itemId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: "invalid work item" });
+      return noStore(res).status(400).json({ error: "Invalid work item" });
+    }
+    const parsed = agentWorkItemUpdateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: `work item ${itemId}` });
+      return noStore(res).status(400).json({ error: "Check the work item and try again." });
+    }
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "failure", detail: `work item ${itemId}` });
+      return noStore(res).status(503).json({ error: "We could not update this work right now. Try again in a moment." });
+    }
+    try {
+      const item = await deps.profile.updateItem(grant.userId, itemId, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "success", detail: `work item ${itemId}` });
+      return noStore(res).json({ item: workItemView(item) });
+    } catch (error) {
+      if (error instanceof Error && /not in your account/i.test(error.message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: `work item ${itemId}` });
+        return noStore(res).status(404).json({ error: error.message });
+      }
+      return profileFailure(res, error, "We could not update this work right now. Try again in a moment.", "agent.work_item_update", grant, itemId);
+    }
+  });
+
+  app.delete("/api/agent/v1/work-items/:itemId", profileLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.work_item_delete");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "denied", detail: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+    }
+    const itemId = profileItemIdOf(req.params.itemId);
+    if (itemId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "denied", detail: "invalid work item" });
+      return noStore(res).status(400).json({ error: "Invalid work item" });
+    }
+    if (!deps.profile) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "failure", detail: `work item ${itemId}` });
+      return noStore(res).status(503).json({ error: "We could not remove this work right now. Try again in a moment." });
+    }
+    try {
+      const result = await deps.profile.deleteItem(grant.userId, itemId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "success", detail: `work item ${itemId}` });
+      return noStore(res).json({ deleted: true, id: result.id });
+    } catch (error) {
+      if (error instanceof Error && /not in your account/i.test(error.message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "denied", detail: `work item ${itemId}` });
+        return noStore(res).status(404).json({ error: error.message });
+      }
+      return profileFailure(res, error, "We could not remove this work right now. Try again in a moment.", "agent.work_item_delete", grant, itemId);
+    }
+  });
+
+  // ---- AGENT-ACT-data-export (D-443 (2), D-774): the person's own personal-data export ----
+  // Same owner-scoped store the person's /settings Privacy export calls: the 24-hour cooldown,
+  // active-key single row, 7-day availability and 10 MB cap stay single-sourced. Any live grant
+  // reads the latest status; requesting and downloading need the `send` scope. Audit detail
+  // names only the export id and status/kind — never ZIP bytes, file contents or personal data.
+  const dataExportLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const exportIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const exportSummaryView = (row: ExportSummary): AgentDataExportSummary => ({
+    id: row.id,
+    status: row.status,
+    requestedAt: isoOf(row.requestedAt) ?? "",
+    readyAt: row.readyAt === null ? null : isoOf(row.readyAt),
+    expiresAt: row.expiresAt === null ? null : isoOf(row.expiresAt),
+    byteSize: row.byteSize,
+    fileName: row.fileName ?? null,
+  });
+
+  app.get("/api/agent/v1/data-export", dataExportLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.data_export_status");
+    if (!grant) return;
+    if (!deps.dataExport) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+    }
+    try {
+      const latest = await deps.dataExport.latest(grant.userId);
+      const view = agentDataExportStatusResponseSchema.parse({ export: latest ? exportSummaryView(latest) : null });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your data export" });
+    }
+  });
+
+  app.post("/api/agent/v1/data-export", dataExportLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.data_export_request");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "denied", detail: AGENT_ERROR.dataExportScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.dataExportScope });
+    }
+    if (!deps.dataExport) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+    }
+    try {
+      const result = await deps.dataExport.request(grant.userId);
+      if (result.kind === "cooldown") {
+        const wait = setRetryAfter(res, result.retryAfterSeconds ?? 60);
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "denied", detail: `export ${result.id} cooldown` });
+        return noStore(res).status(429).json({
+          error: "You can request one export every 24 hours. Your last one is below.",
+          retryAfterSeconds: wait,
+          id: result.id,
+        });
+      }
+      const view = agentDataExportRequestResponseSchema.parse({ id: result.id, alreadyRequested: result.kind === "active" });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "success", detail: `export ${result.id} ${result.kind}` });
+      return noStore(res).status(result.kind === "created" ? 201 : 200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not create your export request" });
+    }
+  });
+
+  app.get("/api/agent/v1/data-export/:exportId/download", dataExportLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.data_export_download");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: AGENT_ERROR.dataExportScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.dataExportScope });
+    }
+    const exportId = exportIdOf(req.params.exportId);
+    if (exportId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: "invalid export" });
+      return noStore(res).status(400).json({ error: "Invalid export reference" });
+    }
+    if (!deps.dataExport) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
+      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+    }
+    try {
+      const file = await deps.dataExport.file(grant.userId, exportId);
+      if (!file) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: `export ${exportId} unavailable` });
+        return noStore(res).status(404).json({ error: "This export is not available. It may have expired, so request a new one." });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "success", detail: `export ${exportId}` });
+      noStore(res);
+      res.set("Content-Type", "application/zip");
+      res.attachment(file.fileName);
+      return res.status(200).send(file.data);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
+      return noStore(res).status(503).json({ error: "We could not download your data export" });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-upload (D-443 (2), D-846): the grant owner's own resumes ----
+  // Same private document pipeline as the person's own upload routes: the five allowed types,
+  // the 10 MB cap, the signature and active-content checks and the owner's private prefix.
+  // Any live grant may list the grant owner's resumes; uploading needs the `send` scope.
+  // The raw body shape matches the person's POST /api/documents/raw (Content-Type = the file's
+  // type, X-Resume-Filename = the URL-encoded name); the global 256 KB JSON parser skips these
+  // content types, so the route's own 10 MB parser is the only body limit.
+  const resumeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const resumeUploadBody = express.raw({ type: [...AGENT_RESUME_MIME_TYPES], limit: "10mb" });
+  const resumeUploadGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { res.status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const resumeUploadParser = (req: Request, res: Response, next: NextFunction) => {
+    resumeUploadBody(req, res, error => error ? res.status(413).json({ error: "Documents must be 10 MB or smaller" }) : next());
+  };
+  const resumeView = (row: { id: number; fileName: string; createdAt: Date }): AgentResume => agentResumeSchema.parse({
+    id: row.id,
+    fileName: row.fileName,
+    createdAt: isoOf(row.createdAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.resumes_list");
+    if (!grant) return;
+    try {
+      const rows = await deps.listResumes(grant.userId);
+      const view = agentResumesResponseSchema.parse({ resumes: rows.map(resumeView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your resumes are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  app.post("/api/agent/v1/resumes", resumeLimit, resumeUploadGate, resumeUploadParser, async (req, res) => {
+    const grant = await agentGuard(req, res, "agent.resume_upload");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: AGENT_ERROR.resumeScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeScope });
+    }
+    const encodedName = String(req.header("x-resume-filename") ?? "");
+    let fileName = "";
+    try { fileName = decodeURIComponent(encodedName).trim(); } catch { fileName = ""; }
+    const mimeType = String(req.header("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() || "";
+    const allowedMime = (AGENT_RESUME_MIME_TYPES as readonly string[]).includes(mimeType);
+    if (!fileName || fileName.length > 200 || !allowedMime || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "invalid resume upload" });
+      return noStore(res).status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+    }
+    if (!deps.uploadResume) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload unavailable" });
+      return noStore(res).status(503).json({ error: "Resume upload is unavailable right now" });
+    }
+    try {
+      const uploaded = await deps.uploadResume(grant.userId, { fileName, mimeType, buffer: req.body });
+      const view: AgentResumeUploadResponse = agentResumeUploadResponseSchema.parse({
+        resume: { id: uploaded.id, fileName: uploaded.fileName, mimeType: uploaded.mimeType, fileSize: uploaded.fileSize },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "success", detail: `${uploaded.mimeType} ${uploaded.fileSize} bytes` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      if (error instanceof DocumentValidationError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "resume upload rejected" });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" });
+      return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
+    }
+  });
+
+  // ---- AGENT-ACT-circles (D-443 (2), D-847): the grant owner's own Trusted Referral Circles ----
+  // Same store the person's /api/circles routes call: ownership, the 500-member cap, idempotent
+  // replay, invite rotation and the k=3 aggregate exclusion stay single-sourced. Invite links are
+  // bearer secrets: returned only to the grant owner and never written to audit detail, logs or errors.
+  const circleLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const circlesOn = () => (deps.circles?.enabled ? deps.circles.enabled() : REFERRAL_CIRCLES_ENABLED);
+  const circleStatus: Readonly<Record<ReferralCircleStoreError, number>> = {
+    invalid_input: 400, not_available: 404, operation_conflict: 409, circle_full: 409,
+    owner_required: 403, owner_cannot_leave: 409, temporarily_unavailable: 503,
+  };
+  const circleUnavailable = (res: Response) => noStore(res).status(503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+  const circleFailure = (res: Response, error: ReferralCircleStoreError) =>
+    noStore(res).status(circleStatus[error] ?? 503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES[error] ?? REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+  const circleIdOf = (req: Request): number | undefined => {
+    const raw = req.params.circleId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const circleDetail = (circle: { circleId: number; kind: string; role: string }) => `circle ${circle.circleId} ${circle.kind} ${circle.role}`;
+
+  /**
+   * D-443 (2), D-847: the grant owner's own circle summaries through the person's own store:
+   * aggregate-only counts (k=3 floor, viewer-scoped), no member identity and no `invitePath`.
+   * Any live grant may read it; no scope is required.
+   */
+  app.get("/api/agent/v1/circles", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circles_list");
+    if (!grant) return;
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.summaries(grant.userId);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure", detail: result.error });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleSummariesResponseSchema.parse({ circles: result.circles });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "success", detail: `circles ${view.circles.length}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: creates a circle for the grant owner through the person's own store.
+   * Needs the existing `send` scope. Answers 201 for a new circle (with its bearer `invitePath`)
+   * and 200 for an idempotent replay; the audit detail names the circle id, kind and role only.
+   */
+  app.post("/api/agent/v1/circles", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const body = referralCircleCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.create(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `${body.data.kind} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleCreateResponseSchema.parse({ circle: result.circle, invitePath: result.invitePath });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "success", detail: circleDetail(view.circle) });
+      return noStore(res).status(result.replayed ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: joins a circle from an invite code, join path or canonical link. Needs the
+   * `send` scope; the shared extractor reduces a path or link to its code before the strict
+   * schema, and an invalid value answers 400 without ever logging the raw value. Answers 201 for a
+   * new member and 200 when the person is already a member.
+   */
+  app.post("/api/agent/v1/circles/join", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_join");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const raw = req.body !== null && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+    const inviteCode = typeof raw.inviteCode === "string" ? extractReferralCircleInviteCode(raw.inviteCode) : null;
+    const body = inviteCode === null ? null : referralCircleJoinInputSchema.safeParse({ ...raw, inviteCode });
+    if (!body || !body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.join(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: result.error });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleJoinResponseSchema.parse({ circle: result.circle });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "success", detail: circleDetail(view.circle) });
+      return noStore(res).status(result.already ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: rotates or disables the invite link of a circle the grant owner owns.
+   * Needs the `send` scope; the path id must be a positive 32-bit integer and the strict body
+   * must name the same circle id (else 400). Answers `{ circleId, invitePath }` (null when
+   * disabled) only to the owner; a non-owner is refused 403 `owner_required` by the store.
+   */
+  app.post("/api/agent/v1/circles/:circleId/invite/revoke", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_invite_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const circleId = circleIdOf(req);
+    const body = referralCircleRevokeInviteInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.revokeInvite(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `circle ${circleId} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleRevokeInviteResponseSchema.parse({ circleId: result.circleId, invitePath: result.invitePath });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "success", detail: `circle ${circleId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: leaves a circle the grant owner is a member of. Needs the `send` scope;
+   * the path id and the strict body must name the same circle (else 400). Answers `{ circleId,
+   * left: true }`; the owner's own leave is refused 409 `owner_cannot_leave` by the store.
+   */
+  app.post("/api/agent/v1/circles/:circleId/leave", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_leave");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const circleId = circleIdOf(req);
+    const body = referralCircleLeaveInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.leave(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `circle ${circleId} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleLeaveResponseSchema.parse({ circleId: result.circleId, left: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "success", detail: `circle ${circleId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-vouch-evidence (D-443 (2), D-858): the grant owner's own verified past employers ----
+  // Same store, code TTL, attempt lock, 5-employer cap, domain-only storage and owner scope as the
+  // person's own Settings -> Verified employers routes. Any live grant may list; starting a code,
+  // verifying it and removing one need the `send` scope. The raw work email is never returned or audited.
+  const vouchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const vouchOn = () => (deps.vouchEvidence?.enabled ? deps.vouchEvidence.enabled() : VOUCH_EVIDENCE_ENABLED);
+  const vouchCopy: Readonly<Record<VouchStoreErrorCode, string>> = {
+    invalid_input: "Check the details and try again.",
+    code_invalid: "That code is not correct. Check the 6 digits and try again.",
+    code_expired: "That code has expired. Send a new code.",
+    code_locked: "Too many wrong codes. Send a new code.",
+    employer_limit: "You can verify up to 5 employers. Remove one before adding another.",
+    employer_not_found: "That verified employer was not found.",
+    employer_invalid: "Choose up to 3 verified past employers.",
+    temporarily_unavailable: "We could not save this right now. Try again.",
+  };
+  const vouchError = (res: Response, error: unknown, fallback: string) => {
+    if (error instanceof VouchEvidenceStoreError) return noStore(res).status(error.status).json({ error: vouchCopy[error.code] });
+    if (error instanceof AgentVouchEvidenceError) {
+      if (error.retryAfterSeconds !== undefined) {
+        const seconds = setRetryAfter(res, error.retryAfterSeconds);
+        return noStore(res).status(error.status).json({ error: error.message, retryAfterSeconds: seconds });
+      }
+      return noStore(res).status(error.status).json({ error: error.message });
+    }
+    return noStore(res).status(503).json({ error: fallback });
+  };
+  const vouchFieldMessage = (error: z.ZodError, fallback: string): string => {
+    const message = error.issues[0]?.message ?? "";
+    if (!message || /^(Invalid input|Too small|Too big|Invalid string)/i.test(message)) return fallback;
+    return message;
+  };
+  const vouchEmployerView = (row: { id: number; companyName: string; emailDomain: string; verifiedAt: string }): AgentVerifiedEmployer => agentVerifiedEmployerSchema.parse({
+    id: row.id, companyName: row.companyName, emailDomain: row.emailDomain, verifiedAt: row.verifiedAt,
+  });
+  const vouchEmployerIdOf = (req: Request): number | undefined => {
+    const raw = req.params.employerId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const vouchCodeBody = z.strictObject({ companyName: vouchEmployerNameSchema, email: vouchWorkEmailSchema });
+  const vouchVerifyBody = z.strictObject({
+    verificationId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    code: z.string().regex(/^\d{6}$/),
+  });
+
+  app.get("/api/agent/v1/verified-employers", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employers_list");
+    if (!grant) return;
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your verified employers are unavailable right now. Try again in a moment." });
+    }
+    try {
+      const rows = await deps.vouchEvidence.list(grant.userId);
+      const view = agentVerifiedEmployersResponseSchema.parse({ employers: rows.map(vouchEmployerView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return vouchError(res, error, "We could not load your verified employers");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/code", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_code");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchCodeBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: vouchFieldMessage(parsed.error, "Enter the company name and your work email at that company.") });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not send a code right now. Try again." });
+    }
+    try {
+      const created = await deps.vouchEvidence.createCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerCodeResponseSchema.parse({ verificationId: created.verificationId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "success", detail: `verification ${created.verificationId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = (error instanceof VouchEvidenceStoreError || error instanceof AgentVouchEvidenceError) && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : error instanceof AgentVouchEvidenceError ? `status ${error.status}` : undefined });
+      return vouchError(res, error, "We could not send a code right now. Try again.");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/verify", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_verify");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchVerifyBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Enter the 6-digit code we emailed you." });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: "verification unavailable" });
+      return noStore(res).status(503).json({ error: "We could not verify that code right now. Try again." });
+    }
+    try {
+      const employer = await deps.vouchEvidence.verifyCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerVerifyResponseSchema.parse({ employer: vouchEmployerView(employer) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "success", detail: `employer ${employer.id}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : "verification failed" });
+      return vouchError(res, error, "We could not verify that code right now. Try again.");
+    }
+  });
+
+  app.delete("/api/agent/v1/verified-employers/:employerId", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_remove");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const employerId = vouchEmployerIdOf(req);
+    if (employerId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: "invalid employer" });
+      return noStore(res).status(404).json({ error: vouchCopy.employer_not_found });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "failure", detail: `employer ${employerId}` });
+      return noStore(res).status(503).json({ error: "We could not remove that verified employer right now. Try again." });
+    }
+    try {
+      await deps.vouchEvidence.remove(grant.userId, employerId);
+      const view = agentVerifiedEmployerRemoveResponseSchema.parse({ removed: true, id: employerId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "success", detail: `employer ${employerId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : `employer ${employerId}` });
+      return vouchError(res, error, "We could not remove that verified employer right now. Try again.");
+    }
+  });
 
   app.get("/api/seeker/agents/access", async (req, res) => {
     const identity = await deps.resolveIdentity(req);

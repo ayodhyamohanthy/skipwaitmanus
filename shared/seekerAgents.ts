@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
+import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
+import { vouchPastEmployerSchema } from "./vouchEvidence";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -282,6 +284,156 @@ export type AgentEventView = {
   createdAt: string;
 };
 
+/**
+ * D-443 (2), D-764 (AGENT-ACT-profile): strict body for `PUT /api/agent/v1/profile`.
+ * Every field is optional and bounded to what `updateMyProfile` accepts; handle
+ * uniqueness, the reserved words, the open-to ceiling, visibility and trimming stay
+ * single-sourced in `updateMyProfile`, so an agent changes the same rows the person does.
+ */
+export const agentProfileUpdateSchema = z.strictObject({
+  headline: z.string().max(180).optional(),
+  currentTitle: z.string().max(180).optional(),
+  location: z.string().max(180).optional(),
+  bio: z.string().max(2000).optional(),
+  skills: z.string().max(1000).optional(),
+  openTo: z.array(z.string().trim().min(1).max(60)).max(5).optional(),
+  handle: z.string().max(64).nullable().optional(),
+  profileVisibility: z.enum(["public", "link", "private"]).optional(),
+});
+export type AgentProfileUpdate = z.infer<typeof agentProfileUpdateSchema>;
+
+/**
+ * D-443 (2), D-764: strict body for `POST /api/agent/v1/work-items`, and for
+ * `PATCH /api/agent/v1/work-items/<itemId>` with every field optional. The same
+ * fields and bounds `validateWorkItemInput` in server/db.ts accepts; the plan's
+ * showcase cap and every ownership rule stay in `createWorkItem`/`updateWorkItem`.
+ */
+export const agentWorkItemCreateSchema = z.strictObject({
+  title: z.string().trim().min(1).max(160),
+  kind: z.enum(ASK_WORK_ITEM_KINDS).optional(),
+  source: z.string().max(80).optional(),
+  url: z.string().trim().max(2048).regex(/^https?:\/\/[^\s/$.?#].[^\s]*$/i).nullable().optional(),
+  pinned: z.boolean().optional(),
+  visibleOnProfile: z.boolean().optional(),
+});
+export type AgentWorkItemCreate = z.infer<typeof agentWorkItemCreateSchema>;
+export const agentWorkItemUpdateSchema = agentWorkItemCreateSchema.partial();
+export type AgentWorkItemUpdate = z.infer<typeof agentWorkItemUpdateSchema>;
+
+/** D-443 (2), D-764: one work item as an agent reads it; no user id, so another account's row never leaks. */
+export const agentWorkItemSchema = z.strictObject({
+  id: z.number().int().positive(),
+  title: z.string().max(160),
+  kind: z.enum(ASK_WORK_ITEM_KINDS),
+  source: z.string().max(80).nullable(),
+  url: z.string().max(2048).nullable(),
+  pinned: z.boolean(),
+  visibleOnProfile: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type AgentWorkItemView = z.infer<typeof agentWorkItemSchema>;
+
+/**
+ * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own data-export summary as
+ * the agent routes return it, matching the fields the Privacy section reads
+ * (`id`, `status`, timestamps, byte size and file name). Never carries file bytes,
+ * storage keys or another person's export.
+ */
+export const agentDataExportStatusSchema = z.enum(["requested", "ready", "failed", "expired"]);
+export const agentDataExportSummarySchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  status: agentDataExportStatusSchema,
+  requestedAt: z.string().datetime(),
+  readyAt: z.string().datetime().nullable(),
+  expiresAt: z.string().datetime().nullable(),
+  byteSize: z.number().int().nonnegative(),
+  fileName: z.string().min(1).max(255).nullable(),
+});
+export type AgentDataExportSummary = z.infer<typeof agentDataExportSummarySchema>;
+export const agentDataExportStatusResponseSchema = z.strictObject({
+  export: agentDataExportSummarySchema.nullable(),
+});
+export type AgentDataExportStatusResponse = z.infer<typeof agentDataExportStatusResponseSchema>;
+export const agentDataExportRequestResponseSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  alreadyRequested: z.boolean(),
+});
+export type AgentDataExportRequestResponse = z.infer<typeof agentDataExportRequestResponseSchema>;
+
+/**
+ * D-443 (2), D-836 (AGENT-ACT-saved-roles): one saved role as the agent sees it — the same fields
+ * the person's own /api/saved-roles route returns, never description or isPrivateReferral.
+ */
+export const agentSavedRoleSchema = z.strictObject({
+  savedId: z.number().int().positive().max(2_147_483_647),
+  createdAt: z.iso.datetime(),
+  jobId: z.number().int().positive().max(2_147_483_647),
+  title: z.string().max(180),
+  company: z.string().max(160),
+  location: z.string().max(120),
+  seniority: z.string().max(80),
+  workMode: z.string().max(80),
+});
+export type AgentSavedRole = z.infer<typeof agentSavedRoleSchema>;
+export const agentSavedRolesResponseSchema = z.strictObject({ saved: z.array(agentSavedRoleSchema) });
+export type AgentSavedRolesResponse = z.infer<typeof agentSavedRolesResponseSchema>;
+export const agentSavedRoleResultSchema = z.strictObject({ saved: z.boolean() });
+export type AgentSavedRoleResult = z.infer<typeof agentSavedRoleResultSchema>;
+
+/**
+ * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
+ * accept, and the agent's view of one resume — the same fields the person's resume list returns,
+ * never the file bytes or another account's rows.
+ */
+export const AGENT_RESUME_MIME_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/png",
+  "image/jpeg",
+] as const;
+export type AgentResumeMimeType = (typeof AGENT_RESUME_MIME_TYPES)[number];
+export const agentResumeSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  fileName: z.string().max(200),
+  createdAt: z.iso.datetime(),
+});
+export type AgentResume = z.infer<typeof agentResumeSchema>;
+export const agentResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
+export type AgentResumesResponse = z.infer<typeof agentResumesResponseSchema>;
+export const agentResumeUploadResponseSchema = z.strictObject({
+  resume: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    fileName: z.string().max(200),
+    mimeType: z.enum(AGENT_RESUME_MIME_TYPES),
+    fileSize: z.number().int().positive().max(10 * 1024 * 1024),
+  }),
+});
+export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
+
+/**
+ * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the agent's view of one verified past employer —
+ * the same fields the person's own Settings -> Verified employers list returns (id, company name,
+ * work-email domain and verification date), never the raw work email or another account's rows.
+ */
+export const agentVerifiedEmployerSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  ...vouchPastEmployerSchema.shape,
+});
+export type AgentVerifiedEmployer = z.infer<typeof agentVerifiedEmployerSchema>;
+export const agentVerifiedEmployersResponseSchema = z.strictObject({ employers: z.array(agentVerifiedEmployerSchema) });
+export type AgentVerifiedEmployersResponse = z.infer<typeof agentVerifiedEmployersResponseSchema>;
+export const agentVerifiedEmployerCodeResponseSchema = z.strictObject({ verificationId: z.string().min(1).max(128) });
+export type AgentVerifiedEmployerCodeResponse = z.infer<typeof agentVerifiedEmployerCodeResponseSchema>;
+export const agentVerifiedEmployerVerifyResponseSchema = z.strictObject({ employer: agentVerifiedEmployerSchema });
+export type AgentVerifiedEmployerVerifyResponse = z.infer<typeof agentVerifiedEmployerVerifyResponseSchema>;
+export const agentVerifiedEmployerRemoveResponseSchema = z.strictObject({
+  removed: z.literal(true),
+  id: z.number().int().positive().max(2_147_483_647),
+});
+export type AgentVerifiedEmployerRemoveResponse = z.infer<typeof agentVerifiedEmployerRemoveResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -322,6 +474,8 @@ export const AGENT_ERROR = {
   conversationBlockCheckUnavailable: "This private request is unavailable right now",
   /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
   alertsScope: "This agent cannot manage job alerts",
+  /** D-443 (2), D-836: saving or unsaving a role needs the grant's `draft` scope. */
+  savedRolesScope: "This agent cannot change saved roles",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
   /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
@@ -334,4 +488,14 @@ export const AGENT_ERROR = {
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
+  /** D-443 (2), D-764 (AGENT-ACT-profile): changing the profile, setup answers or work items needs the same `send` scope a send needs. */
+  profileScope: "This agent cannot change your profile or work",
+  /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
+  dataExportScope: "This agent cannot request or download your data export",
+  /** D-443 (2), D-846 (AGENT-ACT-resume-upload): uploading a resume needs the `send` scope. */
+  resumeScope: "This agent cannot upload a resume",
+  /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
+  circlesScope: "This agent cannot change your circles",
+  /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
+  vouchScope: "This agent cannot manage verified employers",
 } as const;

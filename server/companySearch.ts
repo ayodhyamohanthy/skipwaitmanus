@@ -4,7 +4,11 @@
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import type { PublicCompany } from "../shared/companies";
 import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoResult, type CompanyTypoSuggestion } from "../shared/companyTypos";
+import { JOB_TITLE_VOCABULARY, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { captureServerError } from "./sentry";
+
+/** The directory fields a name match or a typo correction reads (D-773/D-835). */
+export type NamedCompany = Pick<PublicCompany, "slug" | "name">;
 
 export const COMPANY_SEARCH_LIMIT = 10;
 const LEGAL_SUFFIXES = new Set(["ltd", "limited", "pvt", "private", "inc", "llc", "gmbh", "corp", "corporation"]);
@@ -18,7 +22,7 @@ export function normalizeCompanyName(value: string): string {
 }
 
 /** Rank: 0 name prefix, 1 alias match, 2 name contains; undefined for no match. */
-function rank(company: PublicCompany, q: string, aliases: Readonly<Record<string, readonly string[]>>): number | undefined {
+function rank(company: NamedCompany, q: string, aliases: Readonly<Record<string, readonly string[]>>): number | undefined {
   const name = normalizeCompanyName(company.name);
   if (name.startsWith(q)) return 0;
   if ((aliases[company.slug] ?? []).some(alias => normalizeCompanyName(alias).includes(q))) return 1;
@@ -26,19 +30,45 @@ function rank(company: PublicCompany, q: string, aliases: Readonly<Record<string
   return undefined;
 }
 
-export function searchCompanies(companies: readonly PublicCompany[], query: string, aliases: Readonly<Record<string, readonly string[]>> = COMPANY_NAME_ALIASES, limit = COMPANY_SEARCH_LIMIT): PublicCompany[] {
+export function searchCompanies<C extends NamedCompany>(companies: readonly C[], query: string, aliases: Readonly<Record<string, readonly string[]>> = COMPANY_NAME_ALIASES, limit = COMPANY_SEARCH_LIMIT): C[] {
   const q = normalizeCompanyName(query);
   if (!q) return [];
   return companies
     .map((company, index) => ({ company, index, r: rank(company, q, aliases) }))
-    .filter((hit): hit is { company: PublicCompany; index: number; r: number } => hit.r !== undefined)
+    .filter((hit): hit is { company: C; index: number; r: number } => hit.r !== undefined)
     .sort((a, b) => a.r - b.r || a.index - b.index)
     .slice(0, Math.min(limit, COMPANY_SEARCH_LIMIT))
     .map(hit => hit.company);
 }
 
+/** D-765: the words a seeker adds to a company name when looking for its jobs ("stripe careers", "google jobs"). */
+export const COMPANY_SEARCH_WORDS: ReadonlySet<string> = new Set(["careers", "jobs", "openings", "hiring", "vacancies", "positions"]);
+
+/**
+ * D-765: the query with its company-search word removed — a leading "jobs at"/"careers at" or any
+ * whole word from COMPANY_SEARCH_WORDS ("stripe careers", "stripe careers india", "stripe jobs in
+ * bengaluru"). Returns null when the query carries no such word or nothing meaningful would remain.
+ */
+export function stripCompanySearchWord(query: string): { query: string; words: readonly string[] } | null {
+  let tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const words: string[] = [];
+  const first = tokens[0]?.toLowerCase() ?? "";
+  if (tokens.length >= 3 && COMPANY_SEARCH_WORDS.has(first) && tokens[1]?.toLowerCase() === "at") {
+    words.push(first);
+    tokens = tokens.slice(2);
+  }
+  const kept = tokens.filter(token => {
+    if (COMPANY_SEARCH_WORDS.has(token.toLowerCase())) { words.push(token.toLowerCase()); return false; }
+    return true;
+  });
+  if (words.length === 0 || kept.length === 0) return null;
+  if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in")) return null;
+  return { query: kept.join(" "), words };
+}
+
 /** SEARCH-company-typos (D-498): a search answer that may carry a correction or "Did you mean" names. */
-export type ForgivingCompanySearch<C extends PublicCompany> = {
+export type ForgivingCompanySearch<C extends NamedCompany> = {
   companies: C[];
   /** The directory name the results are for, when one company was clearly meant; `correctedSlug` is that company. */
   correctedQuery?: string;
@@ -47,9 +77,9 @@ export type ForgivingCompanySearch<C extends PublicCompany> = {
   suggestions?: CompanyTypoSuggestion[];
 };
 
-const typoIndexes = new WeakMap<readonly PublicCompany[], CompanyTypoIndex<number>>();
+const typoIndexes = new WeakMap<readonly NamedCompany[], CompanyTypoIndex<number>>();
 /** One index per directory read (the array is the read); names and other names normalised like searchCompanies. */
-function typoIndexOf(companies: readonly PublicCompany[], aliases: Readonly<Record<string, readonly string[]>>): CompanyTypoIndex<number> {
+function typoIndexOf(companies: readonly NamedCompany[], aliases: Readonly<Record<string, readonly string[]>>): CompanyTypoIndex<number> {
   const held = aliases === COMPANY_NAME_ALIASES ? typoIndexes.get(companies) : undefined;
   if (held) return held;
   const index = buildCompanyTypoIndex(companies.map((company, position) => ({
@@ -74,7 +104,7 @@ export function namesDiscoveredCompany(query: string, discovered: readonly { nam
   return q.length > 0 && discovered.some(company => normalizeCompanyName(company.name) === q);
 }
 
-export function searchCompaniesForgiving<C extends PublicCompany>(companies: readonly C[], query: string, options: { exact?: boolean; aliases?: Readonly<Record<string, readonly string[]>> } = {}): ForgivingCompanySearch<C> {
+export function searchCompaniesForgiving<C extends NamedCompany>(companies: readonly C[], query: string, options: { exact?: boolean; aliases?: Readonly<Record<string, readonly string[]>> } = {}): ForgivingCompanySearch<C> {
   const aliases = options.aliases ?? COMPANY_NAME_ALIASES;
   const found = searchCompanies(companies, query, aliases) as C[];
   if (found.length > 0 || options.exact) return { companies: found };
@@ -96,4 +126,57 @@ export function searchCompaniesForgiving<C extends PublicCompany>(companies: rea
   }
   if (suggestions.length === 0) return { companies: [] };
   return { companies: [], suggestions: suggestions.map(position => ({ slug: companies[position].slug, name: companies[position].name })) };
+}
+
+/** SEARCH-company-role-typos (D-835): the two halves of a mixed company-and-role query, as typed. */
+export type MixedQueryWords = {
+  /** The typed words that are no role or title word, in typed order ("stirpe" in "stirpe engineer"). */
+  companyWords: string[];
+  /** The typed role words, as typed ("software", "C++"), in typed order. */
+  titleWords: string[];
+};
+
+/**
+ * SEARCH-company-role-typos (D-835): a mixed query's company words and role words, read the way
+ * `companyNameSearchSql` reads them — every typed word that is no role or title word is a company word, the
+ * D-790 connector "at" is a separator and the D-775 skill spellings ("C++", ".NET") are title words. Null when
+ * the query has no role words (the D-498/D-773 bare-name path) or no company words of its own.
+ */
+export function mixedQueryWords(query: string): MixedQueryWords | null {
+  const typed = stripRoleAtConnector(query).trim().split(/\s+/).filter(Boolean);
+  if (typed.length < 2) return null;
+  const companyWords: string[] = [];
+  const titleWords: string[] = [];
+  for (const word of typed) {
+    if (tokenizeJobTitleWords(word).some(token => JOB_TITLE_VOCABULARY.has(token))) titleWords.push(word);
+    else if (word.toLowerCase() !== "at") companyWords.push(word);
+  }
+  if (companyWords.length === 0 || titleWords.length === 0) return null;
+  return { companyWords, titleWords };
+}
+
+/** SEARCH-company-role-typos (D-835): the listed company a mixed query's company words clearly meant. */
+export type MixedQueryCorrection = {
+  correctedSlug: string;
+  /** The whole words to search instead: that company's directory name, then the typed role words ("Stripe engineer"). */
+  correctedQuery: string;
+};
+
+/**
+ * SEARCH-company-role-typos (D-835): "stirpe software engineer" -> "Stripe software engineer". Only the company
+ * words are forgiven, through the same D-498 typo index; the typed role words are kept, so the answer is the
+ * company's matching jobs rather than its whole list. Null when the company words already name a listed company
+ * (the whole-query match always wins), when no company word is typed beside a role, or when no one company is
+ * clearly meant — every one of those searches answers exactly as it did before.
+ */
+export function correctedMixedCompanyQuery<C extends NamedCompany>(
+  companies: readonly C[],
+  query: string,
+  options: { exact?: boolean; aliases?: Readonly<Record<string, readonly string[]>> } = {},
+): MixedQueryCorrection | null {
+  const words = mixedQueryWords(query);
+  if (!words) return null;
+  const forgiven = searchCompaniesForgiving(companies, words.companyWords.join(" "), options);
+  if (!forgiven.correctedQuery || !forgiven.correctedSlug) return null;
+  return { correctedSlug: forgiven.correctedSlug, correctedQuery: `${forgiven.correctedQuery} ${words.titleWords.join(" ")}` };
 }

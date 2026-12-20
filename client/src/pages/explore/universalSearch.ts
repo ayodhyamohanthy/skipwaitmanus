@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DiscoveredCompany } from "@shared/companies";
 import type { CompanyTypoSuggestion } from "@shared/companyTypos";
+import { isRemoteJobsQuery } from "@shared/jobsResults";
 import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchResponse } from "@shared/search";
 import { searchRequest } from "@/lib/searchRequest";
 
@@ -50,6 +51,27 @@ function useDebounced(value: string, ms: number): string {
   return settled;
 }
 
+/**
+ * SEARCH-board-job-link (D-763): a pasted job link that matched nothing must not tell the seeker to
+ * "Paste a <url> job link"; it carries the link to /ask?jobUrl=... and says so honestly.
+ * SEARCH-company-careers-query (D-765): a text query that matched nothing is not a job link either,
+ * so the line says "Paste a job link to request a referral" without calling the query a link.
+ */
+export interface SearchNoMatchLine {
+  href: string;
+  label: string;
+  note?: string;
+}
+export function searchNoMatchLine(query: string, kind: SearchResponse["kind"] | null): SearchNoMatchLine {
+  const text = query.trim();
+  if (kind !== "job-link") return { href: "/ask", label: "Paste a job link to request a referral" };
+  return {
+    href: `/ask?jobUrl=${encodeURIComponent(text)}`,
+    label: "Request a referral with this job link",
+    note: "We couldn’t match this link to an open job in our catalog.",
+  };
+}
+
 export type UniversalSearchStatus = "idle" | "loading" | "error" | "invalid" | "ready";
 /** "too-long" when the shared schema refuses it (never sent, never truncated); "refused" when the route answered 400 to a query the schema accepts. */
 export type UniversalSearchInvalidReason = "too-long" | "refused";
@@ -65,6 +87,18 @@ export interface UniversalSearchState {
   rankedLocation?: string;
   /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
   rankedQuery?: string;
+  /** D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") answered the Remote work-mode list. */
+  remoteJobs?: boolean;
+  /** D-811/D-813: the work mode a phrase set ("hybrid jobs", "onsite jobs", "work from office", "remote in india"); absent when none. */
+  splitWorkMode?: "remote" | "hybrid" | "onsite";
+  /** D-811: the role words the server searched when a hybrid/onsite phrase set the work mode; absent for a bare phrase. */
+  splitQuery?: string;
+  /** D-795: the whole query was job-search words plus a place ("jobs in Bengaluru") and the server answered that place's jobs with no title words. */
+  splitPlaceOnly?: boolean;
+  /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set. */
+  splitEmploymentType?: SearchResponse["splitEmploymentType"];
+  /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
+  splitLocation?: string;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -135,7 +169,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.locationResult?.query, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitPlaceOnly || data.splitEmploymentType ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitWorkMode: data.splitWorkMode, splitQuery: data.splitQuery, splitPlaceOnly: data.splitPlaceOnly === true || undefined, splitLocation: data.splitLocation, splitEmploymentType: data.splitEmploymentType, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,

@@ -8,6 +8,7 @@
 // seeker has no credit then (D-047).
 import type { PublicCompany } from "@shared/companies";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
+import { isForbiddenJobLinkHost } from "@shared/jobLinkHosts";
 import { completeTargetRoleUrl, HOSTED_JOB_PLATFORMS, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 
 export type DirectoryFilter = { query: string; fn: JobFunction | null };
@@ -45,12 +46,33 @@ const hostOf = (value: string) => {
   try { return new URL(completeTargetRoleUrl(value).trim()).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
 };
 
+/**
+ * D-781: a link on a host we never fetch (D-452 (4)) has no employer we can read,
+ * so with no company selected the field says what does work instead of asking the
+ * seeker to select a company that can never make it match.
+ */
+export const UNREADABLE_JOB_LINK_HINT = "We can’t match this link to a company. Paste the company’s own careers-page link, or choose a role from its company page.";
+export const UNREADABLE_JOB_LINK_FIX = "Paste a link from the company’s careers site, or choose a role from its company page, then send.";
+
+/** A valid link on a host we never fetch, with no company selected to match it to. */
+export function isUnreadableJobLink(url: string, company: Pick<PublicCompany, "name" | "domains"> | null): boolean {
+  if (company) return false;
+  const trimmed = url.trim();
+  if (!isValidTargetRoleUrl(trimmed)) return false;
+  const host = hostOf(trimmed);
+  return host !== null && isForbiddenJobLinkHost(host);
+}
+
 /** What the job-link field says under itself. `touched` decides whether an unfinished link is an error yet. */
 export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean): LinkHint {
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
-  if (!company) return { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
+  if (!company) {
+    return isUnreadableJobLink(trimmed, null)
+      ? { tone: "error", text: UNREADABLE_JOB_LINK_HINT }
+      : { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
+  }
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));
@@ -85,5 +107,12 @@ export function roleTitleFromUrl(url: string): string | null {
   return words.map(word => (word.length <= 3 && word === word.toUpperCase() ? word : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())).join(" ").slice(0, 80);
 }
 
-/** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132). */
-export type AskCostQuote = { cost: number; totalAvailable: number; shortfall: number };
+/** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132) and the banded allocation (D-219/D-367). */
+export type AskCostQuote = {
+  cost: number;
+  totalAvailable: number;
+  shortfall: number;
+  level?: number;
+  coverageStatus?: "covered" | "waiting_for_company_coverage";
+  acceptedCost?: import("@shared/acceptedAskCost").AcceptedAskCost;
+};

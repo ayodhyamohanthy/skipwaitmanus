@@ -6,7 +6,7 @@ import { getDb } from "../db";
 import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
-import { parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
+import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
@@ -181,6 +181,8 @@ function storedLocationsOf(text: string): string[] | null {
  * by whatever parser existed on that day. Re-read each open row's `rawLocation` with the current parser and
  * return only the rows whose places or work mode changed. A rawLocation that yields no place (a work-mode word
  * only, as some Greenhouse boards write) keeps the row's office-derived places; only the work mode may change.
+ * JOBS-1930-location-leftovers (D-769): a label the current parser drops as a company or placeholder word
+ * ("US - National", "Toro") clears the stale stored places instead of keeping them.
  * D-761: a stored row over the public contract maximum (20 places) is clamped and rewritten even when the raw
  * location yields no new places, so the oversized row is normalized without a schema migration.
  */
@@ -196,7 +198,8 @@ export function reparseStoredLocations(
     const storedPlaces = storedLocationsOf(row.locations);
     const clampedStored = storedPlaces === null ? null : clampCatalogLocations(storedPlaces);
     const storedOversized = storedPlaces !== null && clampedStored !== null && clampedStored.length !== storedPlaces.length;
-    const locationsChanged = parsedPlaces.length > 0 && row.locations !== JSON.stringify(parsedPlaces);
+    const keepsStoredPlaces = parsed === null || (parsedPlaces.length === 0 && isWorkModeOnlyLocation(row.rawLocation));
+    const locationsChanged = !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
     const workModeChanged = parsed !== null && row.workMode !== parsed.workMode;
     if (!locationsChanged && !storedOversized && !workModeChanged) continue;
     const locations = locationsChanged ? parsedPlaces : storedOversized ? clampedStored : storedPlaces;
