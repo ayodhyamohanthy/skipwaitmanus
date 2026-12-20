@@ -103,4 +103,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-setup-dialog-capacity: todo — registered by CEO review (D-945) — 2026-12-21.
+- REFER-setup-dialog-capacity: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · b3af — 2026-12-21 — branch agent/queue/refer-setup-dialog-capacity
