@@ -56,11 +56,12 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 const setup = { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume: { id: 77, fileName: "ada-resume.pdf" } };
 const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "visible", fastTrack: false, slots: { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null } };
 
-function stub(options: { send?: () => { status: number; body: unknown } } = {}) {
+function stub(options: { send?: () => { status: number; body: unknown }; company?: PublicCompany } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, ALL_OPEN);
+    if (path.startsWith("/api/companies/")) return json(200, { company: options.company ?? company("wipro") });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
@@ -438,5 +439,56 @@ describe("Ask page answer-time context (D-438, switch off)", () => {
       companySlug: "wipro",
     });
     expect(init.headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+});
+
+describe("Ask composer presence (D-832)", () => {
+  it("shows the as-they-join line and explainer when the company has no verified referrer yet", async () => {
+    stub({ company: { ...company("wipro"), referrerPresence: "none" } });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    expect(screen.getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(await screen.findByText("Request now · goes to Wipro employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("ask-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.");
+  });
+
+  it("keeps the mark only when referrers are present", async () => {
+    stub({ company: { ...company("wipro"), referrerPresence: "present" } });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
+    expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the mark only while the company detail is loading", async () => {
+    const fetchMock = stub();
+    const rest = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input).startsWith("/api/companies/")) return new Promise<ReturnType<typeof json>>(() => undefined);
+      return rest(input, init);
+    });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the mark only when the company detail read fails", async () => {
+    const fetchMock = stub();
+    const rest = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input).startsWith("/api/companies/")) return json(503, { error: "unavailable" });
+      return rest(input, init);
+    });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
+    expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
   });
 });
