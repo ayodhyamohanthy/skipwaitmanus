@@ -29902,6 +29902,29 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-counts.md",
+      "syncedTo": "D-805",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-supply-counts",
+      "title": "The D-064 weekly reading asks for companies with 1+ and 2+ available referrers but the admin baseline reports only the 3+ count and hides the rest below the top-12 slice: add and show the 1+ and 2+ counts (D-064, D-729)",
+      "lane": "admin-supply-counts",
+      "branch": "agent/queue/admin-supply-counts",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-supply-counts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-805 CEO review (D-515 stand-in, D-064 supply focus): docs/SUPPLY_SPRINT.md:190 records Companies with 1+ / 2+ / 3+ available weekly; shared/flowBaseline.ts:57-62 has coverageSummary with only atOrAboveThreeAvailable; server/flowBaseline.ts:185-193 sorts coverageRows by waiting asks, slices to MAX_COMPANY_ROWS 12 and counts only >=3; GoalFlowBaselinePanel.tsx:22-23,59-62 prints only the 3+ line; live /api/companies (749 companies) carries no openToReferrals/referrerPresence. Fixture on main dc92a6ca5 (18 external companies: 12x1 available with waiting asks + 3x1 + 2x2 + 1x3) gives coverageSummary {totalCompanies:18,shownCompanies:12,atOrAboveThreeAvailable:1} and 12 shown rows all at 1 available; true 1+=18, 2+=3. Fix: optional atOrAboveOneAvailable and atOrAboveTwoAvailable in shared/flowBaseline.ts coverageSummary (zeros in emptyFlowBaseline; optional for older API answers); compute both from full coverageRows before the slice in server/flowBaseline.ts; render both beside the unchanged 3+ sentence in GoalFlowBaselinePanel.tsx when present, today's output when absent; red-first tests in server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx. No schema, migration, API break, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-new-grad-query.md",
       "syncedTo": "D-810",
       "status": "todo",
