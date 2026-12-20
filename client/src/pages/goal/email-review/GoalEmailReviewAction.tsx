@@ -26,6 +26,7 @@ import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAccepta
 import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { referrerReviewAskSummarySchema, referrerReviewRulesSchema, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "@shared/referrerAskView";
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 
@@ -34,6 +35,9 @@ export const GOAL_PAGE = { goalLine: "Decide on this referral." };
 const ReviewReadySchema = z.object({
   review: z.object({
     ready: z.literal(true),
+    // REFER-email-review-evidence (D-908, D-572): the numeric request id for the shared evidence section;
+    // optional so an older API during a deploy still renders the review page without it.
+    requestId: z.number().int().positive().optional(),
     decisions: z.array(z.string()).optional(),
     ask: referrerReviewAskSummarySchema.optional(),
     // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers.
@@ -153,6 +157,8 @@ export default function GoalEmailReviewAction() {
   const [ask, setAsk] = useState<ReferrerReviewAskSummary | null>(null);
   // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers, when the request has rules.
   const [rules, setRules] = useState<ReferrerReviewRules | null>(null);
+  // REFER-email-review-evidence (D-908, D-572): the request id the shared evidence section reads; null on an older API.
+  const [requestId, setRequestId] = useState<number | null>(null);
   const [decisionFailed, setDecisionFailed] = useState(false);
   const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis; declineRuleIndex?: number | null } | null>(null);
 
@@ -183,6 +189,7 @@ export default function GoalEmailReviewAction() {
       }
       setAsk(parsed.data.review.ask ?? null);
       setRules(parsed.data.review.rules ?? null);
+      setRequestId(parsed.data.review.requestId ?? null);
       setState("review");
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -211,7 +218,7 @@ export default function GoalEmailReviewAction() {
           const message = typeof payload.error === "string" ? payload.error : "This private review link is unavailable";
           throw new Error(message);
         }
-        if (active) { setAsk(parsed.data.review.ask ?? null); setRules(parsed.data.review.rules ?? null); setState("review"); }
+        if (active) { setAsk(parsed.data.review.ask ?? null); setRules(parsed.data.review.rules ?? null); setRequestId(parsed.data.review.requestId ?? null); setState("review"); }
       } catch (reason) {
         if (!active) return;
         setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -386,6 +393,8 @@ export default function GoalEmailReviewAction() {
         ) : null}
         {/* REFER-email-review-rules (D-893, D-517 (4)): the poster's rules beside the seeker's answers. */}
         <PostRulesReview rules={rules?.rules ?? null} answers={rules?.ruleAnswers ?? null} rulesStillMatch={rules?.rulesStillMatch !== false} />
+        {/* REFER-email-review-evidence (D-908, D-572): the same shared evidence section as the queue detail. */}
+        {requestId ? <VouchEvidence requestId={requestId} /> : null}
         <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
           Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
         </p>

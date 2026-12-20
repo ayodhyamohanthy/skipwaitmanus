@@ -600,6 +600,54 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
   });
 });
 
+describe("SEARCH-tech-word-place-alias (D-931): tech-skill and role words are never a leading or trailing place", () => {
+  it.each([
+    "rust developer", "rust engineer", "rust software engineer", "spring boot developer", "spring developer",
+    "unity developer", "julia developer", "perl developer", "crystal developer", "sap consultant",
+    "sap analyst", "sap architect", "ada developer", "zig developer", "nim developer", "pascal developer",
+    "erlang developer", "basic developer", "git engineer", "sql developer", "sql dba", "dbt engineer",
+    "rest api developer", "bun developer", "cordova developer", "jira developer", "salt engineer",
+    "suse engineer", "css developer", "sdk engineer", "gui developer", "seo manager", "seo analyst",
+    "crm developer", "sre engineer", "dba engineer", "mba intern", "svn developer", "cpa manager",
+    "sem manager", "swe engineer", "bsa analyst", "phd intern", "mca developer", "bca developer",
+    "cna manager", "bsn manager", "slp manager", "ceo analyst", "cfo analyst", "coo manager",
+    "cio manager", "cpo manager", "cdo analyst", "svp analyst", "avp analyst",
+  ])("keeps the leading tech word in %j as a title word", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each([
+    "developer rust", "engineer rust", "developer spring", "engineer unity", "consultant sap",
+    "developer sql", "engineer git", "developer seo", "manager seo", "developer crm", "engineer sre",
+    "developer dba", "intern mba", "developer rest", "engineer dbt", "developer bun", "developer cordova",
+    "developer jira", "engineer salt", "developer suse", "developer css", "engineer sdk", "developer gui",
+    "developer svn", "manager cpa", "manager sem", "engineer swe", "analyst bsa", "intern phd",
+    "developer mca", "developer bca", "manager cna", "manager bsn", "manager slp", "analyst ceo",
+    "analyst cfo", "manager coo", "manager cio", "manager cpo", "analyst cdo", "analyst svp", "analyst avp",
+  ])("keeps the trailing tech word in %j as a title word", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each([
+    ["rust developer in london", { query: "rust developer", location: "london" }],
+    ["engineer in el cerrito", { query: "engineer", location: "el cerrito" }],
+    ["jobs in spring texas", { query: "jobs", location: "spring texas" }],
+    ["qa engineer in london", { query: "qa engineer", location: "london" }],
+  ] as const)("keeps the real trailing place split in %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["us engineer", { query: "engineer", location: "us" }],
+    ["uae engineer", { query: "engineer", location: "uae" }],
+    ["el cerrito engineer", { query: "engineer", location: "el cerrito" }],
+    ["salt lake city engineer", { query: "engineer", location: "salt lake city" }],
+  ] as const)("keeps the real leading place split in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
 describe("SEARCH-career-stage-level-query (D-892): a career-stage word is never a leading place", () => {
   it.each([
     ["mid level engineer", null],
