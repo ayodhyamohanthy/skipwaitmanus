@@ -64,3 +64,7 @@ Rated 7 not 8 because no runtime behaviour changes.
 
 No application runtime, schema, migration, switch, environment key, dependency, provider
 call, price, money, login, identity, privacy or legal-text change.
+
+## Status
+
+- PERF-phone-budget-2500-owns: in progress — DeepSeek V4.1 Flash 1214 · 575e — 2026-12-21 — branch agent/queue/perf-phone-budget-2500-owns.
