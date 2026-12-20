@@ -566,3 +566,52 @@ describe("Goal /referrer-setup", () => {
     expect(await screen.findByTestId("goal-offline-state")).toBeTruthy();
   });
 });
+
+// D-057 / D-901: a verified referrer signed in with a personal login has no work-email proof in this session.
+// The home shows the in-session work-email step-up in place, never the load error and its unreachable
+// Try again; once the code is confirmed the home opens for the same account in place.
+describe("Goal /referrer-home in a personal-login session", () => {
+  const preferences = { referralCapacity: 3, preferAreas: ["Design"], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: true, paused: false };
+  const refused = { ok: false, status: 403, json: async () => ({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }) };
+
+  it("shows the work-email step-up instead of the load error and never reads the gated inbox", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.includes("/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", codeRequired: true });
+      if (path.includes("home-bundle")) return refused;
+      return ok({ preferences, requests: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Confirm you still work at Wipro with a code to your work email.")).toBeTruthy();
+    expect(screen.queryByText("We could not load your referral home.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByText(/Check your connection and try again/)).toBeNull();
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.some(url => url.includes("/api/company-referrals/inbox") || url.includes("/referrer-preferences"))).toBe(false);
+  });
+
+  it("opens the home in place after the work-email code is confirmed", async () => {
+    let codeRequired = true;
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.endsWith("/api/referrer/step-up/send")) return ok({ sent: true, challengeId: "c".repeat(43), expiresAt: "2026-12-20T12:10:00.000Z" });
+      if (path.endsWith("/api/referrer/step-up/verify")) { codeRequired = false; return ok({ verified: true, expiresAt: "2026-12-21T00:00:00.000Z" }); }
+      if (path.includes("/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", ...(codeRequired ? { codeRequired: true } : {}) });
+      if (path.includes("home-bundle")) {
+        if (codeRequired) return refused;
+        return ok({ access: { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" }, preferences, inboxNew: { requests: [] }, inboxCompleted: { requests: [] }, profile: { profile: { workEmailVerifiedAt: iso(Date.now() - 20 * DAY), referralCapacity: 3 } }, impact: null, thankYous: null, home: { capacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 }, failed: [] });
+      }
+      return ok({ preferences, requests: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ReferrerHome />);
+    fireEvent.change(await screen.findByLabelText("Work email"), { target: { value: "ref@wipro.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByText("Your referral preferences are saved. You can update them whenever you need.")).toBeTruthy();
+    expect(screen.queryByText("Confirm you still work at Wipro with a code to your work email.")).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);
+  });
+});
