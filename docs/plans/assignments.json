@@ -31735,6 +31735,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-894 CEO review (D-515 stand-in, referrer journey focus; D-477, D-435, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 194643ed1): /referrer-home is the verified referrer desk home (waiting list, thank-you notes, colleague invite, referral link, DM kit, impact card, pause/resume, open candidates, candidate search; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx). On desktop the 240px sidebar renders a Refer item to /referrer-home (client/src/components/goal/nav.ts:23 GOAL_SIDEBAR_EXTRAS.refer.verifiedHref, GoalShell.tsx:249-256). On a phone there is no counterpart: goalNavFor(verifiedReferrer) returns only find, wall, asks, queue and inbox (nav.ts:29-33); the phone bottom bar maps those items plus GoalMoreMenu (GoalShell.tsx:343-359); GoalMoreMenu lists only Help & safety, Terms, Privacy and Support (GoalMoreMenu.tsx:15-20); AccountMenu ReferrerMenuItems lists only My Company Inbox (/inbox), My impact (/referrer/impact) and Share a referral drive (/drives/new) (AccountMenu.tsx:81-93); on referrer surfaces (/queue, /inbox, /referrer, /verify, /post-opportunity) the account menu role switch is Go to asking -> /explore (SignedInAs.tsx:96-101); SignedInWelcome is one-time per sign-in; the queue header (MyCompanyInbox.tsx:341-345) and impact GoalWorkspaceNav (GoalReferrerImpact.tsx:47) do not link /referrer-home. A phone referrer on /queue or /inbox reaches /referrer-home only by a two-step detour through /explore or typing the URL. Fix per packet docs/plans/REFER-phone-referrer-home-link.md: add a MenuItem labelled Referrer home -> /referrer-home inside ReferrerMenuItems in client/src/components/AccountMenu.tsx under the existing verified/code_required gate, beside My Company Inbox, My impact and Share a referral drive, using an already imported icon; keep the phone bottom bar five tabs plus More and every other menu item unchanged; red-first tests in client/src/components/accountMenu.test.tsx (verified referrer sees it and lands on /referrer-home; unverified and failed-check accounts do not). No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-phone-referrer-home-link.md."
+    },
+    {
+      "id": "REFER-password-signin-landing",
+      "title": "Password sign-in on the /referrer dialog lands on /referrer-home and leaves the one-shot OTP landing marker set: reload like the code and passkey paths when onSignedIn is absent (D-494, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-password-signin-landing.md",
+      "tier": 2,
+      "lane": "refer-password-signin-landing",
+      "branch": "agent/queue/refer-password-signin-landing",
+      "status": "todo",
+      "syncedTo": "D-903",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx",
+        "docs/plans/REFER-password-signin-landing.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-903 CEO review (D-515 stand-in, referrer journey sign-in; D-494, D-495, D-817, D-792, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 4ab702cff): GoalSignInDialog sets skipwait:referrer-otp-landing on mount (client/src/pages/goal/referrer/GoalReferrer.tsx:112) and renders <GoalOtpSignIn /> with no onSignedIn (:134); the page effect consumes the marker and sends the referrer to safeReturnTo || /inbox (:383-386). Under D-494 a returning referrer is password-first (GoalOtpSignIn.tsx:26); code, passkey and password-save paths reload the page when onSignedIn is absent (:88,96,99), but the password path calls window.location.assign(/referrer-home) (:93), so the dialog landing (/inbox or returnTo=/post-opportunity) is skipped and markReferrerOtpLanding(false) (only on dialog close/Escape, GoalReferrer.tsx:117,123) never runs, leaving the marker 1 in sessionStorage so a later /referrer visit in the same tab redirects to /inbox. ReferrerPasswordForm.tsx:31-38 posts { email, password } with no returnTo; server/_core/referrerPassword.ts:197 returns safeSignInReturnTo(body.returnTo, origin) ?? /referrer-home and the wrapper ignores the argument. Fix per packet docs/plans/REFER-password-signin-landing.md: in client/src/pages/goal/referrer/GoalOtpSignIn.tsx:93 change the password path no-onSignedIn fallback to window.location.reload() like the other paths, keeping onSignedIn() when provided; red-first tests in client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx (password with no onSignedIn reloads and never assigns /referrer-home; with onSignedIn calls it and does not reload; code/passkey paths unchanged). Keep ReferrerPasswordForm, GoalReferrerCodeForm, the server password route and the marker module unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-signin-landing.md."
     }
   ]
 }
