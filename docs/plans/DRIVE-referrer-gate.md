@@ -156,4 +156,4 @@ stay unchanged.
 
 ## Status
 
-- DRIVE-referrer-gate: registered — CEO review D-936 — 2026-12-21 — branch agent/queue/drive-referrer-gate.
+- DRIVE-referrer-gate: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · b1cb — 2026-12-21 — branch agent/queue/drive-referrer-gate.
