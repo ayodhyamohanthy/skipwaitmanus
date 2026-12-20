@@ -30574,7 +30574,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ANALYTICS-signup-complete-methods.md",
       "syncedTo": "D-839",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
