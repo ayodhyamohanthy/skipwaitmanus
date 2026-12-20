@@ -29530,7 +29530,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-new-grad-query.md",
       "syncedTo": "D-810",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30181,7 +30181,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-coverage-gaps-summary.md",
       "syncedTo": "D-820",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30323,7 +30323,7 @@
       "syncedTo": "D-827",
       "lane": "deploy-incident-close-all",
       "branch": "agent/queue/deploy-incident-close-all",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/deploy-pages.yml",
@@ -30358,8 +30358,55 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-remote-place-order.md",
+      "packet": "docs/plans/SEARCH-remote-work-query.md",
       "syncedTo": "D-830",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-remote-work-query",
+      "title": "\"remote work data analyst\" answers 0 jobs and \"remote work engineer\" 3 (vs 10 and 1,413) because \"work\" stays in the title search: treat \"remote work <role>\" and \"remote work jobs\" as the Remote work mode",
+      "lane": "search-remote-work-query",
+      "branch": "agent/queue/search-remote-work-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-remote-work-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-830 CEO review (seeker journey, search; D-503, D-772, D-777, D-796, D-811, D-783, D-770, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main af7d8104d): GET /api/jobs/results?q=remote%20work%20engineer&offset=0 answers total 3, splitQuery work engineer, splitWorkMode remote; ?q=remote%20work%20data%20analyst 0 (splitQuery work data analyst); ?q=remote%20work%20software%20engineer 2; ?q=remote%20work%20jobs 23 (splitQuery work jobs); ?q=work%20remote%20engineer 0 with no split, while ?q=remote%20work 4709, ?q=remote%20engineer 1413, ?q=remote%20data%20analyst 10, ?q=remote%20software%20engineer 475, ?q=remote%20jobs 4709, ?workMode=remote&q=engineer 1413 and ?workMode=remote&q=data%20analyst 10. GET /api/search?q=remote%20work%20engineer&locationDetails=1&offset=0 answers kind job-title, total 39, locationResult location remote state matched query work engineer; ?q=remote%20work%20data%20analyst 0; ?q=remote%20work%20software%20engineer 13; ?q=remote%20work%20jobs answers kind company-name, total 206, companies Workato / Workhuman / Cato Networks, jobs Workforce Management - Real Time Analyst and Workday Finance Specialist, locationResult query work, while ?q=remote%20data%20analyst answers 103 with query data analyst and ?q=remote%20jobs 4709; GET /api/locations?q=remote%20work%20jobs returns no suggestions while remote work suggests Remote. Cause: REMOTE_PREFIX_WORDS (shared/jobsResults.ts:143) has no work; readRemoteWorkPhrase (:161-171) knows only work from home, work from anywhere and wfh; isRemoteJobsQuery (:237-246) accepts only the two-token remote work; splitLeadingRemote (:255-265) strips only one prefix word; stripJobSearchWord (server/search.ts:933) turns remote work jobs into work; locationSearch.ts:164 suggests Remote only for isRemoteJobsQuery; JobsResultsPage.tsx:86-110 and universalSearch.ts:172 already apply the split fields. Fix: in shared/jobsResults.ts treat a leading remote work (and work remote) followed by role words as the Remote work mode with those role words as title search (remote work engineer -> q engineer, workMode remote; remote work data analyst -> q data analyst; work remote engineer -> the same), and a bare remote work plus a job-search word (remote work jobs, remote work roles) as the Remote work mode with no title words (splitWorkMode remote, no splitQuery); explicit workMode or chosen place still wins (locDefault=1 does not, D-514); remote work alone (4709), remote, remote engineer, remote data analyst, remote jobs, remote roles, work from home, wfh, work from anywhere and the D-798 place form unchanged; remote work in india / remote work jobs in india are the Remote work mode in India. server/jobExplorerStore.ts and server/search.ts use the shared helper; server/locationSearch.ts suggests Remote for remote work jobs and work remote jobs through the same helper. Red-first shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/locationSearch.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and the /jobs and /explore clients with open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-orphaned-fixed-bug-issues.md",
+      "syncedTo": "D-831",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-verify-orphaned-fixed-bug-issues",
+      "title": "Verify and close the four open bug issues already fixed on live: #3576, #3585, #3586, #3587 (reopen a fix row for any that still reproduces)",
+      "lane": "qa-verify-orphaned-fixed-bug-issues",
+      "branch": "agent/queue/qa-verify-orphaned-fixed-bug-issues",
+      "owns": [
+        "docs/qa/fixed-bug-issues-verification-3.md",
+        "docs/plans/QA-verify-orphaned-fixed-bug-issues.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-831 CEO review (D-515 stand-in, open bug/incident issues focus; D-633, D-642, D-703, D-751, D-753, D-409, D-591, D-434, D-085): four open bug issues are already fixed on the live canonical release but no queue row covers their verification or closure. Live 20 Dec 2026 (main 3611d1020, API 4834fab27, web 6c6d5c739): #3576, #3585, #3586, #3587 all OPEN, 0 comments; fixing PRs #3577 ab0476d60, #3608 2fe073f9d, #3620 2cdd8b182, #3659 62cb2d068 (D-753 preferLocation), #3668 b44544221 merged and all ancestors of both live SHAs. #3585/#3586/#3587 have only the bug label so the picker bug-issue flow never queues them (scripts/nextTaskCore.mjs:160-167 requires bug plus automated/ai-tester or ux-gap); #3576 merged fix makes BUG-3576 count done while the issue stays open; docs/qa/perf-jobs-cold.md records the first live readback (e6587d164) still made two /api/companies/stripe/jobs requests and says #3585 cannot close on this pass, then the D-753 fix with live readback pending and none recorded after. QA-verify-fixed-bug-issues (in-review) lists 14 other issues; QA-verify-newer-fixed-bug-issues (done) 12 others; open PR #3489 (D-642) 4 others. Task: for each of the four run the exact live check on skipwait.me / its API and the shipped tests on the live release SHA (docs/qa/fixed-bug-issues-verification-2.md method), record URL/command, measured result, live release SHA, date and fixing PR/commit in docs/qa/fixed-bug-issues-verification-3.md; close each verified-fixed issue with one evidence comment; leave any that still reproduces open with its failing check and report blocked so a fix row can be registered. No code, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; docs-only; focused script tests and required CI."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-place-order.md",
+      "syncedTo": "D-832",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -30388,7 +30435,7 @@
         "docs/plans/SEARCH-remote-place-order.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-830 CEO review (D-798, D-793, D-795, D-777, D-772, D-783, D-770, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 4260c8921): GET /api/jobs/results?q=bengaluru%20remote%20jobs&location=India&locDefault=1&offset=0 answers total 0 splitQuery bengaluru remote, while ?q=remote%20jobs%20in%20bengaluru&... answers 11 splitLocation bengaluru splitWorkMode remote and ?location=Bengaluru&workMode=remote answers 11; ?q=bengaluru%20remote%20engineer&... 0 vs ?q=remote%20engineer%20in%20bengaluru&... 3; GET /api/search?q=bengaluru%20remote%20jobs&... answers total 911 locationResult {location: remote, state: matched, query: bengaluru} and ?q=remote%20jobs%20in%20bengaluru&... answers 0 locationResult {location: bengaluru, state: none, query: remote jobs} while /jobs answers 11. Fix per packet docs/plans/SEARCH-remote-place-order.md: normalize place-first remote phrases on /jobs and both orders on /api/search as the Remote work-mode list in that place. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+      "note": "D-832 CEO review (D-798, D-793, D-795, D-777, D-772, D-783, D-770, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 4260c8921): GET /api/jobs/results?q=bengaluru%20remote%20jobs&location=India&locDefault=1&offset=0 answers total 0 splitQuery bengaluru remote, while ?q=remote%20jobs%20in%20bengaluru&... answers 11 splitLocation bengaluru splitWorkMode remote and ?location=Bengaluru&workMode=remote answers 11; ?q=bengaluru%20remote%20engineer&... 0 vs ?q=remote%20engineer%20in%20bengaluru&... 3; GET /api/search?q=bengaluru%20remote%20jobs&... answers total 911 locationResult {location: remote, state: matched, query: bengaluru} and ?q=remote%20jobs%20in%20bengaluru&... answers 0 locationResult {location: bengaluru, state: none, query: remote jobs} while /jobs answers 11. Fix per packet docs/plans/SEARCH-remote-place-order.md: normalize place-first remote phrases on /jobs and both orders on /api/search as the Remote work-mode list in that place. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
