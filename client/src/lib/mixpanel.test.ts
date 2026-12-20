@@ -19,10 +19,13 @@ describe("mixpanel sink (D-715)", () => {
     vi.unstubAllEnvs();
     delete (window as unknown as { mixpanel?: unknown }).mixpanel;
     document.head.querySelectorAll("script").forEach(node => node.remove());
+    try { sessionStorage.clear(); } catch { /* jsdom */ }
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     delete (window as unknown as { mixpanel?: unknown }).mixpanel;
+    try { sessionStorage.clear(); } catch { /* jsdom */ }
+    window.history.replaceState({}, "", "/");
   });
 
   it("does nothing at all without a project token", async () => {
@@ -141,6 +144,48 @@ describe("mixpanel sink (D-715)", () => {
     }
     expect(sdk.track).not.toHaveBeenCalled();
     trackLandingView();
+    expect(sdk.track).toHaveBeenCalledTimes(1);
+  });
+
+  it("pins the closed signup_complete method labels", async () => {
+    const { SIGNUP_COMPLETE_METHODS } = await import("./journeyEvents");
+    expect(SIGNUP_COMPLETE_METHODS).toEqual(["code", "link", "password", "social", "google", "passkey"]);
+  });
+
+  it("sends signup_complete with the method and the four journey dimensions", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    window.history.replaceState({}, "", "/?utm_campaign=guide&utm_source=referral");
+    const { initMixpanel } = await load();
+    const { trackSignupComplete } = await import("./journeyEvents");
+    const sdk = stubSdk();
+    initMixpanel();
+    trackSignupComplete("code");
+    expect(sdk.track).toHaveBeenCalledWith("signup_complete", {
+      source: expect.any(String),
+      device: expect.any(String),
+      experiment: "guide",
+      channel: "referral",
+      method: "code",
+    });
+  });
+
+  it("drops signup_complete before consent and for crawlers, then sends after consent", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    const { initMixpanel } = await load();
+    const { trackSignupComplete } = await import("./journeyEvents");
+    const sdk = stubSdk();
+    trackSignupComplete("link");
+    expect(sdk.track).not.toHaveBeenCalled();
+    initMixpanel();
+    trackSignupComplete("link");
+    expect(sdk.track).toHaveBeenCalledTimes(1);
+    const original = window.navigator.userAgent;
+    Object.defineProperty(window.navigator, "userAgent", { value: "Googlebot/2.1", configurable: true });
+    try {
+      trackSignupComplete("link");
+    } finally {
+      Object.defineProperty(window.navigator, "userAgent", { value: original, configurable: true });
+    }
     expect(sdk.track).toHaveBeenCalledTimes(1);
   });
 });

@@ -620,6 +620,25 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
     expect(second.get("q")).toBe("data analyst");
     expect(second.get("workMode")).toBe("remote");
   });
+
+  it("D-852: mirrors a role word that is a company prefix (data jobs) into the search box and URL once", async () => {
+    window.history.replaceState(null, "", "/jobs?q=data+jobs");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "data jobs"
+        ? resultPage({ splitQuery: "data", total: 1252 })
+        : resultPage({ total: 1252 }));
+    });
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("data"));
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("data");
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=data&offset=0");
+  });
 });
 
 describe("SEARCH-jobs-in-place-query (D-795): a place-only job query clears the box and applies the place once", () => {

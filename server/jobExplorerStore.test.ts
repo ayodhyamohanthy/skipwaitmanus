@@ -2007,6 +2007,48 @@ describe("SEARCH-jobs-in-place-query (D-795): a place-only job query reads that 
   });
 });
 
+describe("SEARCH-role-jobs-company-substring (D-852): a role word that is part of a company name still strips the job word", () => {
+  const listedCompanies = (names: Array<{ slug: string; name: string }>) => [names, []];
+  const listed = [
+    { slug: "acme", name: "Acme" }, { slug: "stripe", name: "Stripe" },
+    { slug: "databricks", name: "Databricks" }, { slug: "cloudflare", name: "Cloudflare" },
+    { slug: "salesloft", name: "Salesloft" }, { slug: "asm-international", name: "ASM International" },
+    { slug: "anthropic", name: "Anthropic" }, { slug: "time-doctor", name: "Time Doctor" },
+    { slug: "airbnb", name: "Airbnb" }, { slug: "sofi", name: "SoFi" }, { slug: "legalist", name: "Legalist" },
+    { slug: "jobandtalent", name: "Jobandtalent" }, { slug: "influxdata", name: "InfluxData" }, { slug: "uipath", name: "UiPath" },
+  ];
+
+  it.each([
+    ["data jobs", "data"], ["ai jobs", "ai"], ["cloud jobs", "cloud"], ["finance jobs", "finance"],
+    ["legal jobs", "legal"], ["talent jobs", "talent"], ["ux jobs", "ux"], ["ui jobs", "ui"],
+    ["intern jobs", "intern"], ["sales jobs", "sales"], ["hr jobs", "hr"], ["doctor jobs", "doctor"],
+  ] as const)("%j strips the job word and searches %j", async (q, kept) => {
+    const test = fixture({ total: 10 });
+    test.execute.mockResolvedValueOnce(listedCompanies(listed));
+    const result = await test.store.results(query({ q }));
+    expect(result.splitQuery).toBe(kept);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const expected = render(buildJobExplorerQueries(query({ q: kept }), now).summary);
+    expect(statements[1]?.sql).toBe(expected.sql);
+    expect(statements[1]?.params).toEqual(expected.params);
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
+  });
+
+  it.each([
+    ["stripe careers", "Stripe", "stripe"],
+    ["google jobs", "Google", "google"],
+    ["jobs at stripe", "Stripe", "stripe"],
+  ] as const)("keeps %j as the company (D-771)", async (typed, companyName, company) => {
+    const test = companySearchFixture({ checks: [[], [companyName]] });
+    test.execute.mockResolvedValueOnce([[{ slug: company, name: companyName }], []]);
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.splitQuery).toBeUndefined();
+    const summary = render(test.execute.mock.calls[3]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+  });
+});
+
 describe("SEARCH-employment-type-query (D-789): employment-type words are never a trailing place", () => {
   it.each(["engineer part", "engineer day", "software engineer full time", "engineer part time"])(
     "D-789: q=%j searches the typed words with no split and no company lookup", async q => {
