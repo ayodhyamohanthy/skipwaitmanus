@@ -7,7 +7,7 @@ import {
 import { demandLine, toPublicDemand } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
-import { referrerSignInHref } from "../client/src/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { renderCompanySeoHeadHtml, renderCompanySeoHtml } from "./companySeoHtml";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
@@ -64,9 +64,8 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.querySelectorAll("[data-company-seo-invitation]")).toHaveLength(1);
     expect(invite?.closest("aside")).not.toBeNull();
     expect(invite?.classList.contains("bg-g-ink")).toBe(false);
-    expect(invite?.getAttribute("href")).toBe(referrerSignInHref());
-    const signIn = new URL(invite?.getAttribute("href") ?? "", "https://skipwait.me");
-    expect(signIn.searchParams.get("intent")).toBe("referrer");
+    expect(invite?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(invite?.getAttribute("href")).toBe("/refer");
     expect(dom.body.textContent).toContain(LANDING_REFERRAL_COST.stepBody);
     expect(dom.body.textContent).toContain(LANDING_REFERRAL_COST.waitBody);
     expect(dom.body.textContent).toContain(REFERRER_MONEY_SENTENCE);
@@ -87,7 +86,7 @@ describe("renderCompanySeoHtml", () => {
     expect(nextStep?.textContent).not.toContain(LANDING_REFERRAL_COST.waitBody);
     expect(dom.querySelector('a[href="/ask"]')).toBeNull();
     expect(dom.querySelector('a[href="/companies/cedarworks.com?open=1"]')).toBeNull();
-    expect(dom.querySelector("[data-company-seo-invitation]")?.getAttribute("href")).toBe(referrerSignInHref());
+    expect(dom.querySelector("[data-company-seo-invitation]")?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
   });
 
   it("escapes hostile plain text and URL attributes and safely serializes both JSON script payloads", () => {
