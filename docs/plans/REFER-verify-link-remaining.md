@@ -116,4 +116,4 @@ destination changes to the existing in-portal `/verify` enrollment.
 
 ## Status
 
-- REFER-verify-link-remaining: todo — registered by CEO review (D-919) — 2026-12-20.
+- REFER-verify-link-remaining: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 4caa — 2026-12-20 — branch agent/queue/refer-verify-link-remaining
