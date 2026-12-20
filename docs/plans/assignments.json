@@ -30174,6 +30174,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-819 CEO review (seeker journey, search; D-363, D-768, D-763, D-501, D-765, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 7830dd953, API 4834fab27) GET /api/search?q=https%3A%2F%2Fstripe.com%2Fcareers&typos=1&locationDetails=1&offset=0 answers kind job-link, companies [stripe], jobs [], total 0, jobLink null, catalogState ok; https://www.google.com/careers companies [google] 0 jobs; https://notion.so/careers companies [notion] 0 jobs; https://stripe.com/jobs and https://stripe.com/about companies [stripe] 0 jobs; https://skipwait.me/explore?q=https%3A%2F%2Fstripe.com%2Fcareers at 1280 signed out shows the combobox option Stripe but no company row, no job list, no See all jobs and no no-match line; while GET /api/search?q=stripe.com&offset=0 answers kind company-website, companies [stripe], 20 jobs, total 725, nextOffset 20 (D-768 works). Code: server/search.ts:52-63 classifySearchInput returns job-link for any URL with a path; the job-link branch resolves owner with companyForHost but fills jobs only for an exact catalog match or a permitted board job; client/src/pages/explore/universalSearch.ts:168 noMatch false while companies.length > 0; Explore.tsx:197-201,325 searchSpeaks true so directoryBody null; UniversalSearchResults.tsx:30-42,81-117 returns null while jobs empty and jobLink null. Fix: in server/search.ts job-link branch, when the URL is on a directory company's own domain and no specific job is found (no exact catalog match, no permitted board job, posting preview yields no job title/role), answer like a company website: the D-768 reading (kind company-website, companies [owner], the company's open jobs with owner.name and ownCompanyIds [owner.id], offset/total/nextOffset, location/loc and locationDetails ranking, updatedAt, locationResult/locationMatch, keeping discovered, discoveryState, jobLink null, catalogState and failure handling); a specific job URL the preview resolves stays job-link; unknown domain, forbidden host, board job URL and every existing fixture unchanged. Client universalSearch.ts/UniversalSearchResults.tsx/Explore.tsx: prove the D-768 company-website rendering covers the pasted careers page URL (resolved company row, Jobs at <Company>, See all jobs with q=<Company>, paged list) and change only what tests show is missing. Red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/search-careers-page-url/; live readback after deploy. Shares server/search.ts, client/src/pages/explore/universalSearch.ts, UniversalSearchResults.tsx and Explore.tsx with the open JOBS-url-any, SEARCH-remote-in-place-query, SEARCH-leading-place-query, SEARCH-employment-type-jobs-query and LOC-typeahead rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-coverage-gaps-summary.md",
+      "syncedTo": "D-820",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-coverage-gaps-summary",
+      "title": "The admin flow-health Company coverage gaps list silently drops uncovered companies beyond the top 12 and shows an always-zero Verified coverage column: report the total uncovered companies and show the top-12 note (D-064, D-610, D-729)",
+      "lane": "admin-coverage-gaps-summary",
+      "branch": "agent/queue/admin-coverage-gaps-summary",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/db.ts",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "shared/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "server/privateReferralRoutes.ts",
+        "docs/plans/ADMIN-coverage-gaps-summary.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-820 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-729, D-799, D-624, D-704, D-710, D-174, D-153, D-437, D-434, D-515, D-085): shared/flowBaseline.ts:179-201 computeCoverageGaps filters verifiedCoverage 0, sorts by waiting count and slices limit 12; server/db.ts:4577-4581 returns only the sliced array, no total; GoalAdminFlowHealth.tsx:199-204 renders the table with no top-12 note and a Verified coverage column that is always 0 by construction. Fixture on main 7830dd953 with 15 pending requests at 15 uncovered domains: computeCoverageGaps returns 12 rows gap01..gap12, verifiedCoverage all 0; gap13..gap15 absent and no count. Fix: shared/flowBaseline.ts extract full sorted list helper while computeCoverageGaps keeps top 12; server/db.ts add coverageGapsSummary {totalCompanies,shownCompanies} from the full list (zeros fallback); adminOpsApi.ts optional coverageGapsSummary in flowHealthSchema and zeros in EMPTY_FLOW_HEALTH; GoalAdminFlowHealth.tsx show Showing the top {shown} of {total} uncovered companies by waiting requests. when present and total > rows, today's output when missing; red-first tests in shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. No schema, migration, API break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
     }
   ]
 }
