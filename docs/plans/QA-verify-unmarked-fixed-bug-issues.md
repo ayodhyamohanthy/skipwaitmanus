@@ -103,4 +103,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-unmarked-fixed-bug-issues: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/qa-verify-unmarked-fixed-bug-issues
+- QA-verify-unmarked-fixed-bug-issues: done — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/qa-verify-unmarked-fixed-bug-issues. Verified on live (web `cb156940c`, API `47fb0d200`): #2823 main CI `50618589234` on `db05237f3` success with all four `e2e journeys` shards (and CI `50606162301` on live web `cb156940c` success); #3449 fresh Playwright contexts at 1280 and 390 settle `/jobs?page=2` and `?page=3` at `/jobs?location=India&page=2|3` with the pager marking 2/3 current and `jobsLocationDefault.test.tsx` 5/5; #3404 all thirteen URLs (twelve reported pages plus 1password) answer 200 with their job list. All three issues closed with evidence comments; record in `docs/qa/fixed-bug-issues-verification-4.md`.
