@@ -101,5 +101,6 @@ no price, money-rule, login, identity, privacy or legal-text change (aggregates 
 
 ## Status
 
-- 2026-12-20: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · f194 — branch agent/queue/admin-demand-summary.
+- ADMIN-demand-summary: done — e02cf75aa — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · f194 — 2026-12-20 — branch agent/queue/admin-demand-summary.
+- Evidence — ADMIN-demand-summary — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · f194 — 2026-12-20: Branch agent/queue/admin-demand-summary @ e02cf75aa, merged with origin/main dc92a6ca5. Red first: 2 failing before the fix in server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 68 passed · full vitest 26,036 passed / 70 skipped / 8 failed (5 pass on rerun; 3 known macOS /private/var script-harness failures branchHygiene, syncClone, syncTidy) · build 0. Live: pending deploy; /admin/flow-health readback pending. Left out: landing held while main/release red (D-324/D-212); live readback after deploy.
 - 20 Dec 2026: registered by CEO review D-799 under D-200; docs-only carrier.
