@@ -675,6 +675,94 @@ describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a pl
   });
 });
 
+describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases are the Hybrid and On-site work modes", () => {
+  it.each([
+    ["hybrid jobs", "hybrid"],
+    ["Hybrid Jobs", "hybrid"],
+    ["hybrid roles", "hybrid"],
+    ["hybrid work", "hybrid"],
+    ["hybrid openings", "hybrid"],
+    ["onsite jobs", "onsite"],
+    ["on-site jobs", "onsite"],
+    ["on site jobs", "onsite"],
+    ["onsite roles", "onsite"],
+    ["work from office", "onsite"],
+    ["work from office jobs", "onsite"],
+    ["in office jobs", "onsite"],
+    ["in-office jobs", "onsite"],
+  ] as const)("reads %j as the bare %s work mode", (q, mode) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: mode });
+    expect(split.splitWorkMode).toBe(mode);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["hybrid engineer", "engineer", "hybrid"],
+    ["hybrid data analyst", "data analyst", "hybrid"],
+    ["onsite engineer", "engineer", "onsite"],
+    ["onsite data analyst", "data analyst", "onsite"],
+    ["on-site engineer", "engineer", "onsite"],
+    ["work from office engineer", "engineer", "onsite"],
+    ["in office designer", "designer", "onsite"],
+  ] as const)("searches the role words of %j with the %s work mode", (q, words, mode) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: words, workMode: mode });
+    expect(split.splitQuery).toBe(words);
+    expect(split.splitWorkMode).toBe(mode);
+  });
+
+  it("keeps an explicit work mode or place, and lets the phrase win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", workMode: "remote" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", location: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", loc: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite engineer", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite engineer", location: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", location: "India", locDefault: "1" }));
+    expect(defaulted.splitWorkMode).toBe("hybrid");
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "hybrid" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("reads the D-798 place form for the new work modes", () => {
+    const inIndia = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs in india" }));
+    expect(inIndia.query).toMatchObject({ q: "", workMode: "hybrid", location: "india" });
+    expect(inIndia.splitWorkMode).toBe("hybrid");
+    expect(inIndia.splitLocation).toBe("india");
+    expect(inIndia.splitQuery).toBeUndefined();
+    const onsite = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite jobs in bengaluru" }));
+    expect(onsite.query).toMatchObject({ q: "", workMode: "onsite", location: "bengaluru" });
+    expect(onsite.splitWorkMode).toBe("onsite");
+    expect(onsite.splitLocation).toBe("bengaluru");
+    const notPlace = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid in sales" }));
+    expect(notPlace.query).toMatchObject({ q: "", workMode: "hybrid", location: "sales" });
+    expect(notPlace.splitWorkMode).toBe("hybrid");
+    expect(notPlace.splitLocation).toBe("sales");
+  });
+
+  it("leaves single-word hybrid/onsite, remote phrases and plain queries unchanged", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "on-site" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "on site" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" }))).toMatchObject({ splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home" }))).toMatchObject({ splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "software engineer" })).splitWorkMode).toBeUndefined();
+  });
+
+  it("accepts splitWorkMode hybrid and onsite in the strict response", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitWorkMode: "hybrid" }).splitWorkMode).toBe("hybrid");
+    expect(jobsResultsResponseSchema.parse({ ...base, splitWorkMode: "onsite" }).splitWorkMode).toBe("onsite");
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitWorkMode: "place" }).success).toBe(false);
+  });
+});
+
 describe("D-770 inline place split", () => {
   it("accepts an optional splitLocation and stays strict", () => {
     const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };

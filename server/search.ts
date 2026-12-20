@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isRemoteJobsQuery, leadingPlaceCandidate, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -143,7 +143,7 @@ export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string,
  * D-441: with a location, jobs there come first (ranked as usual), then jobs elsewhere fill the answer,
  * so a seeker sees "none in your location" and the other locations instead of an empty list.
  */
-export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string, ownCompanyIds: readonly number[] = [], validator = createCatalogRowValidator(), workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType): Promise<CatalogJobRow[]> {
+export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string, ownCompanyIds: readonly number[] = [], validator = createCatalogRowValidator(), workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType): Promise<CatalogJobRow[]> {
   // D-812: a bare employment-type phrase has no title predicate; the SQL read is newest first with the
   // employmentType filter, and jobs in `location` come first when a place was given.
   if (employmentType && workMode === undefined) {
@@ -168,9 +168,9 @@ export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJo
     const elsewhere = all.filter(row => !localIds.has(row.id));
     return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))].slice(0, SEARCH_JOB_LIMIT);
   }
-  // D-777/D-795: a remote work-mode or place-only read has no title predicate; the SQL read is newest first.
-  // A place-only read keeps the location filter; a remote one ignores it.
-  if (workMode === "remote" || workMode === "place") {
+  // D-777/D-795/D-811: a work-mode or place-only read has no title predicate; the SQL read is newest first.
+  // A place-only, Hybrid or On-site read keeps the location filter; a Remote one ignores it.
+  if (workMode === "remote" || workMode === "hybrid" || workMode === "onsite" || workMode === "place") {
     const remoteRows = validator.validate(await readCatalogWithRetry(() => deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, location, ownCompanyIds, workMode)));
     validator.assertAvailable();
     return remoteRows.slice(0, SEARCH_JOB_LIMIT).map(row => ({ ...row, locationMatch: true }));
@@ -213,7 +213,7 @@ export async function rankedSearchPage(
   location?: string,
   ownCompanyIds: readonly number[] = [],
   validator = createCatalogRowValidator(),
-  workMode?: "remote" | "place",
+  workMode?: "remote" | "hybrid" | "onsite" | "place",
   employmentType?: JobsResultsEmploymentType,
 ): Promise<RankedSearchPage> {
   // D-812: a bare employment-type phrase pages the employmentType filter with no title predicate; the
@@ -246,8 +246,8 @@ export async function rankedSearchPage(
       ...(updatedAt ? { updatedAt } : {}),
     };
   }
-  // D-777/D-795: a remote work-mode or place-only page has no title predicate and no place ranking; the read is newest first.
-  if (workMode === "remote" || workMode === "place") {
+  // D-777/D-795/D-811: a work-mode or place-only page has no title predicate and no place ranking; the read is newest first.
+  if (workMode === "remote" || workMode === "hybrid" || workMode === "onsite" || workMode === "place") {
     const readPage = deps.searchJobsPage;
     const page: { jobs: CatalogJobCandidateRow[]; total: number; updatedAt?: string } = readPage
       ? await readCatalogWithRetry(() => readPage(query, SEARCH_JOB_LIMIT, offset, location, ownCompanyIds, workMode))
@@ -318,14 +318,14 @@ export type UniversalSearchDeps = {
    * Candidate rows for a text query (bounded), only rows naming `location` when given (D-441); ranking happens here.
    * `ownCompanyIds` (D-500 follow-up) are the companies the search names: their open jobs are candidates too, and come first.
    */
-  searchJobs: (query: string, candidateLimit: number, location?: string, ownCompanyIds?: readonly number[], workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType) => Promise<CatalogJobCandidateRow[]>;
+  searchJobs: (query: string, candidateLimit: number, location?: string, ownCompanyIds?: readonly number[], workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType) => Promise<CatalogJobCandidateRow[]>;
   /**
    * SEARCH-api-paging: one bounded page of the ranked search at `offset` and the full count of matching open
    * jobs (with the place-first count when a location was given). Absent, an offset page falls back to the
    * bounded candidate read sliced to the page. D-777 adds the optional Remote work-mode read (newest first,
    * no title predicate).
    */
-  searchJobsPage?: (query: string, limit: number, offset: number, location?: string, ownCompanyIds?: readonly number[], workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType) => Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }>;
+  searchJobsPage?: (query: string, limit: number, offset: number, location?: string, ownCompanyIds?: readonly number[], workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType) => Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }>;
   catalogEnabled: () => boolean;
   /** JOBS-url-any: exact open catalog job on its canonical apply URL, when one exists. */
   findCatalogJobByUrl?: (canonicalUrl: string) => Promise<CatalogJobRow | undefined>;
@@ -755,6 +755,41 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       inline = { query: leading.query, location: leading.location };
     }
   }
+  // D-811: "hybrid jobs", "hybrid engineer", "onsite jobs", "on-site engineer", "work from office",
+  // "in office jobs" — the phrase sets the Hybrid or On-site work mode; the remaining words are the
+  // title search, and "in <place>" or a trailing place after a bare phrase is the D-798 place form.
+  let workModePhrase: { mode: "hybrid" | "onsite"; query: string; location?: string } | undefined;
+  if (remoteJobsLocation === undefined && whole.length === 0 && (!location || locationDefault)) {
+    const phrase = splitWorkModePhrase(query);
+    if (phrase) {
+      if (phrase.query === "") {
+        workModePhrase = { mode: phrase.mode, query: "" };
+        searchText = "";
+        effectiveLocation = undefined;
+        inline = null;
+      } else {
+        const inPlace = /^in\s+(.+)$/i.exec(phrase.query);
+        let place: string | undefined;
+        try {
+          const candidate = await splitTrailingLocation(query);
+          if (candidate && isBareWorkModePhrase(candidate.query) === phrase.mode) {
+            if (!inPlace || foldLocation(candidate.location) === foldLocation(inPlace[1]!)) place = inPlace ? inPlace[1]! : candidate.location;
+          }
+        } catch { place = undefined; }
+        if (place) {
+          workModePhrase = { mode: phrase.mode, query: "", location: place };
+          searchText = "";
+          effectiveLocation = place;
+          inline = null;
+        } else {
+          workModePhrase = { mode: phrase.mode, query: phrase.query };
+          searchText = phrase.query;
+          effectiveLocation = undefined;
+          inline = null;
+        }
+      }
+    }
+  }
   // D-795: "jobs in bengaluru", "bengaluru jobs", "openings in bengaluru" — a query of job-search words
   // plus a place is that place's jobs with no title words. A company the typed words name ("google
   // careers", "stripe careers") stays a company query, and exact=1 searches the typed words.
@@ -879,7 +914,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const readJobs = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
     if (catalogState === "unavailable") return [];
     try {
-      return await rankedSearchJobs(deps, text, effectiveLocation, own, validator, remoteJobsLocation ? "remote" : splitPlaceOnly ? "place" : undefined, splitEmploymentType);
+      return await rankedSearchJobs(deps, text, effectiveLocation, own, validator, remoteJobsLocation ? "remote" : workModePhrase ? workModePhrase.mode : splitPlaceOnly ? "place" : undefined, splitEmploymentType);
     } catch (error) {
       catalogState = "unavailable";
       if (!(error instanceof SearchRecoveryError && error.reported)) {
@@ -894,7 +929,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const readJobsPage = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
     if (catalogState === "unavailable") return [];
     try {
-      const page = await rankedSearchPage(deps, text, pageOffset, effectiveLocation, own, validator, remoteJobsLocation ? "remote" : splitPlaceOnly ? "place" : undefined, splitEmploymentType);
+      const page = await rankedSearchPage(deps, text, pageOffset, effectiveLocation, own, validator, remoteJobsLocation ? "remote" : workModePhrase ? workModePhrase.mode : splitPlaceOnly ? "place" : undefined, splitEmploymentType);
       pageTotal = page.total;
       pageLocalTotal = page.localTotal;
       pageUpdatedAt = page.updatedAt;
@@ -940,7 +975,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // keeps loose Wikidata hits out of company-name classification, and a live Wikidata/Wikipedia round can
   // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
   // <= 300 ms). Company-name searches keep discovery exactly as before.
-  const titleSearch = remoteJobsLocation !== undefined || splitPlaceOnly || splitEmploymentType !== undefined || queryHasJobTitleWords(searchText);
+  const titleSearch = remoteJobsLocation !== undefined || workModePhrase !== undefined || splitPlaceOnly || splitEmploymentType !== undefined || queryHasJobTitleWords(searchText);
   const outcome = titleSearch ? { discovered: [], state: "ok" as const } : typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
@@ -957,14 +992,14 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   } else {
     rankedJobs = uncorrectedJobs ?? await readJobs(searchText, own);
   }
-  const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails || remoteJobsLocation !== undefined));
-  const locationMatched = remoteJobsLocation
+  const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails || remoteJobsLocation !== undefined || workModePhrase?.location !== undefined));
+  const locationMatched = remoteJobsLocation || workModePhrase?.location !== undefined
     ? (offsetRequested ? pageTotal > 0 : rankedJobs.length > 0)
     : offsetRequested
       ? (pageLocalTotal !== undefined ? pageLocalTotal > 0 : rankedJobs.some(row => row.locationMatch === true))
       : rankedJobs.some(row => row.locationMatch === true);
-  const responseLocation = remoteJobsLocation ?? effectiveLocation;
-  locationResult = (locationDetails || remoteJobsLocation !== undefined) && responseLocation ? {
+  const responseLocation = remoteJobsLocation ?? workModePhrase?.location ?? effectiveLocation;
+  locationResult = (locationDetails || remoteJobsLocation !== undefined || workModePhrase?.location !== undefined) && responseLocation ? {
     location: responseLocation,
     state: catalogState === "unavailable" ? "unavailable" : locationMatched ? "matched" : "none",
     // D-759: the words the server actually searched when it split an inline place from the query.
@@ -983,7 +1018,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     catalogState,
     ...(updatedAt ? { updatedAt } : {}),
     ...(locationResult ? { locationResult } : {}),
-    ...(splitQuery ? { splitQuery } : {}),
+    ...(splitQuery ? { splitQuery } : workModePhrase?.query ? { splitQuery: workModePhrase.query } : {}),
+    ...(workModePhrase ? { splitWorkMode: workModePhrase.mode } : {}),
     ...(splitEmploymentType ? { splitEmploymentType } : {}),
     ...(splitPlaceOnly ? { splitPlaceOnly: true as const } : {}),
     ...typo,
@@ -1300,7 +1336,7 @@ function reportTermsFallback(error: unknown): void {
  * bound kept whichever company's rows the database happened to hold first, so "software engineer" answered
  * with one company's jobs.
  */
-export async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = [], workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType): Promise<CatalogJobCandidateRow[]> {
+export async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = [], workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType): Promise<CatalogJobCandidateRow[]> {
   const db = await getDb();
   if (!db) throw new SearchRecoveryError("catalog_read");
   return withPlainFallback(
@@ -1313,7 +1349,7 @@ export async function searchCatalogJobRows(query: string, candidateLimit: number
  * jobs. The page read is LIMIT/OFFSET in the same ranked order the plain search uses (searchRankSql), and
  * the count is one COUNT(*) over the same eligible snapshot; the plain search never calls this.
  */
-export async function searchCatalogJobPage(query: string, limit: number, offset: number, location?: string, ownCompanyIds: readonly number[] = [], workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }> {
+export async function searchCatalogJobPage(query: string, limit: number, offset: number, location?: string, ownCompanyIds: readonly number[] = [], workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }> {
   const db = await getDb();
   if (!db) throw new SearchRecoveryError("catalog_read");
   return withPlainFallback(
@@ -1321,7 +1357,7 @@ export async function searchCatalogJobPage(query: string, limit: number, offset:
     workMode !== "remote" && workMode !== "place" && employmentType === undefined && (buildTitleFulltext(query).mode === "fulltext" || buildJobTitleTermGroups(query).length > 0), reportTermsFallback);
 }
 
-async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean, workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType) {
+async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean, workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType) {
   const pattern = likeSearchPattern(query);
   const own = ownCompanyIds.length > 0 ? inArray(catalogJobs.companyId, [...ownCompanyIds]) : undefined;
   const eligibilityBase: SQL = sql`${isNull(catalogJobs.closedAt)} AND ${eq(companyJobSources.status, "verified")} AND ${eq(companiesTable.status, "listed")}`;
@@ -1369,12 +1405,16 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
       employment: true,
     };
   }
-  // D-777: a Remote work-mode read has no title predicate and no place filter; the list is newest first.
-  if (workMode === "remote") {
+  // D-777/D-811: a work-mode read has no title predicate; the list is newest first. A Remote read
+  // ignores the location filter (a remote job's location is "Remote"); a Hybrid or On-site read keeps
+  // the location filter when a place was given ("hybrid jobs in india").
+  if (workMode === "remote" || workMode === "hybrid" || workMode === "onsite") {
+    const queryMatch: SQL = eq(catalogJobs.workMode, workMode);
+    const placeFilter = workMode === "remote" ? undefined : await placeFilterFor(queryMatch);
     return {
       eligibilityBase,
-      queryMatch: eq(catalogJobs.workMode, "remote"),
-      placeFilter: undefined as SQL | undefined,
+      queryMatch,
+      placeFilter,
       order: [sql`${catalogJobs.publishedAt} IS NULL ASC`, desc(catalogJobs.publishedAt), desc(catalogJobs.id)],
       rowsFrom,
       remote: true,
@@ -1463,13 +1503,13 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
   return { eligibilityBase, queryMatch, placeFilter, order, rowsFrom, remote: false };
 }
 
-async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean, workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType): Promise<CatalogJobCandidateRow[]> {
+async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean, workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType): Promise<CatalogJobCandidateRow[]> {
   const parts = await catalogJobQueryParts(db, query, location, ownCompanyIds, withPatterns, workMode, employmentType);
   const limit = Math.min(Math.max(candidateLimit, 1), 200);
   return parts.rowsFrom().where(and(...[parts.eligibilityBase, parts.queryMatch, ...(parts.placeFilter ? [parts.placeFilter] : [])])).orderBy(...parts.order).limit(limit);
 }
 
-async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, limit: number, offset: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean, workMode?: "remote" | "place", employmentType?: JobsResultsEmploymentType): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }> {
+async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, limit: number, offset: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean, workMode?: "remote" | "hybrid" | "onsite" | "place", employmentType?: JobsResultsEmploymentType): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }> {
   const parts = await catalogJobQueryParts(db, query, location, ownCompanyIds, withPatterns, workMode, employmentType);
   const remote = parts.remote === true;
   const employment = parts.employment === true;
@@ -1481,9 +1521,11 @@ async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getD
   }, ownCompanyIds);
   const where: SQL = workMode === "place"
     ? (and(parts.eligibilityBase, parts.queryMatch, ...(parts.placeFilter ? [parts.placeFilter] : [])) ?? sql`FALSE`)
-    : remote || employment
+    : employment
       ? (and(parts.eligibilityBase, parts.queryMatch) ?? sql`FALSE`)
-      : (and(parts.eligibilityBase, parts.queryMatch, sql`${rank} IS NOT NULL`) ?? sql`FALSE`);
+      : remote
+        ? (and(parts.eligibilityBase, parts.queryMatch, ...(parts.placeFilter ? [parts.placeFilter] : [])) ?? sql`FALSE`)
+        : (and(parts.eligibilityBase, parts.queryMatch, sql`${rank} IS NOT NULL`) ?? sql`FALSE`);
   const order = remote ? parts.order : employment ? [
     ...(parts.placeFilter ? [sql`CASE WHEN ${parts.placeFilter} THEN 0 ELSE 1 END`] : []),
     ...parts.order,

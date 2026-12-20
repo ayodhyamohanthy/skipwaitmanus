@@ -119,6 +119,8 @@ export const searchResponseSchema = z
     locationResult: searchLocationResultSchema.optional(),
     /** D-783: the words actually searched when a job-search word ("jobs", "roles") was stripped from a role query; absent when no split. */
     splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
+    /** D-811: the work mode a hybrid or onsite phrase set ("hybrid jobs", "onsite jobs", "work from office"); absent when none. */
+    splitWorkMode: z.enum(["hybrid", "onsite"]).optional(),
     /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
     splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
     /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */

@@ -1338,6 +1338,101 @@ describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a pl
   });
 });
 
+describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases search the Hybrid and On-site work modes", () => {
+  const modeFacets = (mode: "hybrid" | "onsite") => {
+    const facets = DEFAULT_FACETS();
+    facets[2] = [{ value: mode, count: 10 }];
+    return facets;
+  };
+
+  it.each([
+    ["hybrid jobs", "hybrid"],
+    ["hybrid roles", "hybrid"],
+    ["hybrid work", "hybrid"],
+    ["onsite jobs", "onsite"],
+    ["on-site jobs", "onsite"],
+    ["on site jobs", "onsite"],
+    ["work from office", "onsite"],
+    ["work from office jobs", "onsite"],
+    ["in office jobs", "onsite"],
+    ["in-office jobs", "onsite"],
+  ] as const)("q=%j searches the %s work mode with splitWorkMode and no splitQuery", async (q, mode) => {
+    const test = fixture({ total: 10, filtered: ["workModes"], facets: modeFacets(mode) });
+    const result = await test.store.results(query({ q }));
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.total).toBe(10);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes(mode))).toBe(true);
+    expect(statements.every(statement => !statement.params.some(param => /hybrid (jobs|roles|work)|onsite (jobs|roles)|on-site|on site|work from office|in office|in-office/i.test(String(param))))).toBe(true);
+  });
+
+  it.each([
+    ["hybrid engineer", "engineer", "hybrid"],
+    ["hybrid data analyst", "data analyst", "hybrid"],
+    ["onsite engineer", "engineer", "onsite"],
+    ["onsite data analyst", "data analyst", "onsite"],
+    ["on-site engineer", "engineer", "onsite"],
+    ["work from office engineer", "engineer", "onsite"],
+  ] as const)("q=%j searches %j with the %s work mode", async (q, words, mode) => {
+    const test = fixture({ total: 10, filtered: ["workModes"], facets: modeFacets(mode) });
+    const result = await test.store.results(query({ q }));
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitQuery).toBe(words);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes(mode))).toBe(true);
+    expect(statements.some(statement => statement.params.some(param => words.split(" ").every(word => String(param).toLowerCase().includes(word))))).toBe(true);
+  });
+
+  it("keeps an explicit work mode or place as typed, and lets the phrase win over the connection default", async () => {
+    const remote = companySearchFixture({ filtered: ["workModes"], total: 10 });
+    const kept = await remote.store.results(query({ q: "hybrid engineer", workMode: "remote" }));
+    expect(kept.splitWorkMode).toBeUndefined();
+    expect(kept.splitQuery).toBeUndefined();
+    const placed = companySearchFixture({ vocabulary: [{ locations: '["London"]', workMode: "hybrid" }], total: 10 });
+    const located = await placed.store.results(query({ q: "hybrid engineer", location: "London" }));
+    expect(located.splitWorkMode).toBeUndefined();
+    expect(located.splitQuery).toBeUndefined();
+    const test = fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") });
+    const result = await test.store.results(query({ q: "hybrid jobs", location: "India", locDefault: "1" }));
+    expect(result.splitWorkMode).toBe("hybrid");
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it.each([
+    ["hybrid jobs in india", "india", "hybrid", '["India"]'],
+    ["hybrid jobs india", "india", "hybrid", '["India"]'],
+    ["onsite jobs in bengaluru", "bengaluru", "onsite", '["Bengaluru"]'],
+  ] as const)("q=%j applies the %s work mode and the Location filter %j with no title words", async (q, place, mode, stored) => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: stored, workMode: mode }], filtered: ["workModes"], facets: modeFacets(mode) });
+    const result = await test.store.results(query({ q }));
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.total).toBe(10);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes(mode))).toBe(true);
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+  });
+
+  it("keeps a query whose place is not a known place as the title search in that work mode", async () => {
+    const test = fixture({ total: 2, filtered: ["workModes"], facets: modeFacets("hybrid") });
+    const result = await test.store.results(query({ q: "hybrid in sales" }));
+    expect(result.splitWorkMode).toBe("hybrid");
+    expect(result.splitQuery).toBe("in sales");
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.every(statement => !statement.sql.includes("j.locations in"))).toBe(true);
+  });
+
+  it("leaves single-word hybrid/onsite and remote phrases unchanged", async () => {
+    expect((await fixture({ total: 10 }).store.results(query({ q: "hybrid" }))).splitWorkMode).toBeUndefined();
+    expect((await fixture({ total: 10 }).store.results(query({ q: "onsite" }))).splitWorkMode).toBeUndefined();
+    expect((await fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") }).store.results(query({ q: "remote jobs" }))).splitWorkMode).toBe("remote");
+    expect((await fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") }).store.results(query({ q: "work from home" }))).splitWorkMode).toBe("remote");
+  });
+});
+
 describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay whole tokens in /api/jobs results", () => {
   const summaryFor = (q: string) => render(buildJobExplorerQueries(query({ q }), now).summary);
   const pageFor = (q: string, sort?: "newest" | "relevant") => render(buildJobExplorerQueries(query({ q, ...(sort ? { sort } : {}) }), now).page);

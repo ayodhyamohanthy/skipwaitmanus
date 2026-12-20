@@ -35,9 +35,11 @@ function writeExplorePage(page: number, replace = false): void {
  * numbered pages and Next. The same `/api/jobs/results` read as /jobs, ranked by relevance with the chosen
  * place first (D-441), 50 roles a page. D-720: the page lives in the address as page=<n> like /jobs.
  */
-export function SearchJobsPaged({ query, location, employmentType, onOpenJobLink, fallback }: {
+export function SearchJobsPaged({ query, location, workMode, employmentType, onOpenJobLink, fallback }: {
   query: string;
   location: string;
+  /** D-811: the Hybrid or On-site work mode a phrase set; absent for a plain search. */
+  workMode?: "hybrid" | "onsite";
   /** D-812: the employment-type filter a bare employment-type phrase ("full-time") set; kept on every page. */
   employmentType?: JobsResultsEmploymentType;
   onOpenJobLink(slug: string, url: string): void;
@@ -47,26 +49,26 @@ export function SearchJobsPaged({ query, location, employmentType, onOpenJobLink
   const [, navigate] = useLocation();
   const online = useOnlineStatus();
   const [page, setPage] = useState(() => readExplorePage(typeof window !== "undefined" ? window.location.search : ""));
-  const previousSearch = useRef({ query, location, employmentType });
+  const previousSearch = useRef({ query, location, workMode, employmentType });
   useEffect(() => {
     const onPopState = () => setPage(readExplorePage(window.location.search));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   useEffect(() => {
-    if (previousSearch.current.query === query && previousSearch.current.location === location
-      && previousSearch.current.employmentType === employmentType) return;
-    previousSearch.current = { query, location, employmentType };
+    if (previousSearch.current.query === query && previousSearch.current.location === location && previousSearch.current.workMode === workMode && previousSearch.current.employmentType === employmentType) return;
+    previousSearch.current = { query, location, workMode, employmentType };
     setPage(1);
     writeExplorePage(1, true);
-  }, [query, location, employmentType]);
+  }, [query, location, workMode, employmentType]);
   const results = useQuery({
-    queryKey: ["explore-jobs-results", query, location, employmentType ?? "", page],
+    queryKey: ["explore-jobs-results", query, location, workMode ?? "", employmentType ?? "", page],
     queryFn: ({ signal }) => fetchJobsResultsPage({
       q: query,
       location: undefined,
       industry: undefined,
       ...(location ? { loc: location } : {}),
+      ...(workMode ? { workMode } : {}),
       ...(employmentType ? { employmentType } : {}),
       sort: "relevant",
       offset: jobsResultsPageOffset(page),
@@ -117,7 +119,7 @@ export function SearchJobsPaged({ query, location, employmentType, onOpenJobLink
         : <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />}
       <JobsResultsPagination
         pagination={jobsResultsPagination(page, data.total)}
-        filters={{ q: query, location: location || undefined, industry: undefined, ...(employmentType ? { employmentType } : {}) }}
+        filters={{ q: query, location: location || undefined, industry: undefined, ...(workMode ? { workMode } : {}), ...(employmentType ? { employmentType } : {}) }}
         selectedId={null}
         disabled={!online}
         onGo={next => { setPage(next); writeExplorePage(next); }}
