@@ -116,4 +116,4 @@ stay unchanged.
 
 ## Status
 
-- REFER-setup-gate: registered — CEO review D-936 — 2026-12-21 — branch agent/queue/refer-setup-gate.
+- REFER-setup-gate: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · a5b4 — 2026-12-21 — branch agent/queue/refer-setup-gate. `GoalReferrerSetup.tsx` gates the signed-in page on `useReferrerAccess` before the setup query (`checking` goal next-step + skeleton, `error` retryable `GoalErrorState`, `code_required` `GoalWorkEmailStepUp`, `unverified` "Verify work email" → `/verify`, only `verified` fetches setup and renders the wizard/bonus/wall picks; signed-out gate unchanged); red-first `goalReferrerSetup.test.tsx` 6 pass; setup/referrer/shell suites 108 pass; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` green on main `a114c1e28`; full vitest 28,222 passed with the 3 known macOS temp-path script failures and 2 load flakes that pass alone; PR opened.
