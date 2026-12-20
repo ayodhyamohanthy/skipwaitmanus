@@ -30975,6 +30975,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-active-decline.md",
+      "syncedTo": "D-859",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-active-decline",
+      "title": "The D-018 baseline's External referrers active omits a referrer whose only decision is the rules-post decline: include decline in the activity set (D-018, D-757, D-794)",
+      "lane": "admin-baseline-active-decline",
+      "branch": "agent/queue/admin-baseline-active-decline",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-active-decline.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-859 CEO review (D-515 stand-in, supply/funnel focus; D-018, D-757, D-794, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:28 ACTIVITY_ACTIONS = new Set([claim,approve,pass,review]) omits decline; shared/referral.ts:29 REFERRAL_DECISION_ACTIONS includes decline; decision latency at flowBaseline.ts:144 uses DECISION_ACTIONS; flowHealthFunnel.ts:16-17 includes decline; server/db.ts:3421 records action decline for a rules-post decline. Fixture on main 48cd1d1cb with one fresh external referrer, one declined request and one decline transition: decline active {activeLast7Days:0,activeInWindow:0} with latency sample 1; approve control active 1/1 latency sample 1. Fix: derive ACTIVITY_ACTIONS from [claim, ...REFERRAL_DECISION_ACTIONS] (or add decline) in server/flowBaseline.ts; keep D-794 freshness filter and operator exclusion; red-first tests in server/flowBaseline.test.ts (decline-only fresh external referrer counts active 1/1 beside approve/pass; operator and stale/bounced decline still excluded; existing fixtures unchanged). No schema, migration, API, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/QA-seeker-journey-reverify.md",
       "syncedTo": "D-860",
       "status": "todo",
