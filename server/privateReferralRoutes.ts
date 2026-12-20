@@ -1831,7 +1831,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers, strict-parsed.
       const rules = link.rules ? referrerReviewRulesSchema.safeParse(link.rules) : null;
       res.set("Cache-Control", "private, no-store");
-      res.json({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}), ...(rules?.success ? { rules: rules.data } : {}) } });
+      // REFER-email-review-evidence (D-908, D-572): the numeric request id lets the review page mount
+      // the shared VouchEvidence section; it is never displayed and only reaches the authorized link holder.
+      res.json({ review: { ready: true, requestId: link.requestId, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}), ...(rules?.success ? { rules: rules.data } : {}) } });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "This private review link is unavailable";

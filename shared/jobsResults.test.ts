@@ -30,6 +30,7 @@ import {
   isBareRemotePhrase,
   isRemoteJobsQuery,
   leadingPlaceCandidate,
+  inPlaceRemoteQuery,
   placeFirstRemoteQuery,
   placeFirstWorkModeQuery,
   placeOnlyJobQuery,
@@ -998,6 +999,39 @@ describe("SEARCH-remote-place-order (D-833): place-first remote phrase candidate
     "remote",
   ])("leaves %j unchanged", query => {
     expect(placeFirstRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate", () => {
+  it.each([
+    ["jobs in india remote", "india", ""],
+    ["engineer in india remote", "india", "engineer"],
+    ["engineer in india remote jobs", "india", "engineer"],
+    ["engineer in india remote work", "india", "engineer"],
+    ["jobs in bengaluru remote", "bengaluru", ""],
+    ["engineer in bengaluru remote", "bengaluru", "engineer"],
+    ["software engineer in india remote", "india", "software engineer"],
+    ["engineer in the united states remote", "united states", "engineer"],
+    ["jobs in new york remote", "new york", ""],
+    ["in india remote", "india", ""],
+    ["  engineer   in   india   remote  ", "india", "engineer"],
+  ] as const)("reads %j as place %j with remote words %j", (query, place, role) => {
+    expect(inPlaceRemoteQuery(query)).toEqual({ place, query: role });
+  });
+
+  it.each([
+    "remote jobs",
+    "remote in india",
+    "bengaluru remote jobs",
+    "engineer remote jobs in india",
+    "jobs in india",
+    "engineer in india",
+    "remote",
+    "engineer in remote",
+    "engineer in india hybrid jobs",
+    "engineer in india remote hybrid",
+  ])("leaves %j unchanged", query => {
+    expect(inPlaceRemoteQuery(query)).toBeNull();
   });
 });
 
