@@ -105,4 +105,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-coverage-invite-claim: todo — registered by CEO review (D-855), 2026-12-20.
+- REFER-coverage-invite-claim: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · b39c — 2026-12-20 — branch agent/queue/refer-coverage-invite-claim.
