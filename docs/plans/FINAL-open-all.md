@@ -270,7 +270,7 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
 
-### 5.7 December 20 recount: the live data export still returns ten sections (D-914)
+### 5.7 December 20 recount: the live data export still returns ten sections (D-917)
 
 A recount of the D-481 final-version list on main `3678e94d7` found the data export live but
 incomplete: `exportUserData(userId)` in `server/db.ts:1600-1626` returns only `account`, `profile`,
@@ -284,7 +284,7 @@ feedback, verified past employers, login aliases, consents, private outcome repo
 drives, referrer saves/passes, drafts, agent-grant metadata and referrer-side request history are
 absent; most of those tables are already deleted by `server/privacyErasureSteps.ts`.
 
-- `PRIVACY-export-completeness` → (D-914, Tier 1) — extend `exportUserData` with own-rows-only,
+- `PRIVACY-export-completeness` → (D-917, Tier 1) — extend `exportUserData` with own-rows-only,
   explicit-allow-list sections for those records (never another person's private text, tokens,
   hashes, ciphertext or screenshot bytes), keep the existing keys and format, and update the
   privacy Live QA section list. Packet: `docs/plans/PRIVACY-export-completeness.md`.
