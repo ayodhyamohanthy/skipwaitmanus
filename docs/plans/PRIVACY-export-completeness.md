@@ -6,7 +6,7 @@
 | Lane / branch | `privacy-export-completeness` / `agent/queue/privacy-export-completeness` |
 | Packet | `docs/plans/PRIVACY-export-completeness.md` |
 | Depends on | none (shares `server/db.ts` with every open db row; whoever lands second merges current main and keeps both changes) |
-| Checked | main `3678e94d7` (live API `d3212d019`), 20 Dec 2026, D-896 |
+| Checked | main `3678e94d7` (live API `d3212d019`), 20 Dec 2026, D-901 |
 
 ## Why
 
@@ -128,4 +128,4 @@ member list) and `server/dataExport.test.ts:10-13` only checks the ZIP wrapper.
 
 ## Status
 
-- PRIVACY-export-completeness: todo — registered by CEO review (D-896), 2026-12-20.
+- PRIVACY-export-completeness: todo — registered by CEO review (D-901), 2026-12-20.
