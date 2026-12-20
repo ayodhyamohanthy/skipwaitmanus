@@ -106,6 +106,7 @@ unchanged; only the trailing country alias now splits.
 
 ## Status
 
+- LOC-inline-country-alias: done — eecee3738 — new-provider-19/deepseekv4.1-flash-1214 · 800d — 2026-12-20 — branch agent/queue/loc-inline-country-alias. `server/locationSearch.ts` `splitTrailingLocation` now accepts an exact everyday country name from the shared `extraNames`/`COUNTRY_NAMES` table (`isCountryAlias`), so `engineer in uk` → query "engineer", location "uk"; `uae`, `korea`, `great britain`, `czech republic` (never "republic"), `united states of america` (a four-word tail allowed only when it is a country alias), `türkiye` and `engineer remote in uk` split the same way; the exact/prefix gazetteer matches, the D-770 inline-place split, the D-772/D-777 remote phrases, the D-758 job-search-word guard, the D-789 employment-type guard and the `location.length <= 2 && !afterIn` guard are unchanged; `engineer in czech` (no full alias) stays unsplit. Red-first `server/locationSearch.test.ts`, `server/search.test.ts` and `server/jobExplorerStore.test.ts` (21 failed before, 497/497 after); related location/place suites 168/168; `pnpm check`, token audit, migration lint, deploy-trigger check and `pnpm build` green; required CI green on the exact head. Live readback after deploy remains.
 - 20 Dec 2026: registered by CEO review D-804 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-441, D-464, D-770, D-772, D-777, D-793, D-153, D-437, D-434, D-200, D-085; docs-only
   carrier, no build yet.
