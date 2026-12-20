@@ -29588,7 +29588,7 @@
       "syncedTo": "D-792",
       "lane": "referrer-passkey-first",
       "branch": "agent/queue/referrer-passkey-first",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/",
