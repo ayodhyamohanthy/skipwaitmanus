@@ -3,10 +3,10 @@
 // the command instead of answering NEXT: WAIT (exit 4), oldest first, with zero Git/GitHub
 // reads while waiting; a live holder older than 15 minutes is taken over as hung; and
 // releaseRunLock removes only its own pid's lock.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { RUN_LOCK_HUNG_MS, RUN_QUEUE_MAX_MS, acquireRunLock, releaseRunLock, waitForRunTurn } from "./next-task.mjs";
+import { RUN_LOCK_HUNG_MS, RUN_LOCK_TAKEOVER_MS, RUN_QUEUE_MAX_MS, acquireRunLock, legacyRunLockHolder, releaseRunLock, waitForRunTurn } from "./next-task.mjs";
 import { alivePid, cleanupFixtures, deadPid, fixture, lockDuringRun, running } from "./nextTaskSingleFlight.testkit";
 
 afterAll(cleanupFixtures);
@@ -158,4 +158,51 @@ describe("PICKER-run-queue: real CLI concurrent runs", () => {
     // Live holder's lock is still untouched.
     expect(JSON.parse(readFileSync(f.lock, "utf8")).pid).toBe(alivePid());
   }, 120_000);
+});
+
+describe("PICKER-lock-self-heal: no clone stays locked until a person deletes a file", () => {
+  const ageFile = (file: string, ms: number) => {
+    const when = new Date(Date.now() - ms);
+    utimesSync(file, when, when);
+  };
+
+  it("ignores a malformed legacy worktree lock once it is older than the takeover bound", () => {
+    const f = fixture();
+    const dir = path.join(f.work, ".git/worktrees/wt-stale");
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "next-task-run.lock");
+    writeFileSync(file, '{"pid":');
+    const now = Date.now();
+    expect(legacyRunLockHolder(path.join(f.work, ".git"), now)?.unreadable).toBe(true);
+
+    ageFile(file, RUN_LOCK_TAKEOVER_MS + 60_000);
+    expect(legacyRunLockHolder(path.join(f.work, ".git"), Date.now())).toBeNull();
+  });
+
+  it("still refuses while a malformed legacy worktree lock is fresh", () => {
+    const f = fixture();
+    const dir = path.join(f.work, ".git/worktrees/wt-fresh");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "next-task-run.lock"), "not json");
+    const held = legacyRunLockHolder(path.join(f.work, ".git"), Date.now());
+    expect(held?.unreadable).toBe(true);
+    expect(held?.file).toContain("wt-fresh");
+  });
+
+  it("takes over a live pid whose lock records no usable startedAt once the file is past the hung bound", () => {
+    const f = fixture();
+    writeFileSync(f.lock, JSON.stringify({ pid: alivePid() }));
+    const now = Date.now();
+    expect(acquireRunLock(f.lock, now, 999_101).acquired).toBe(false);
+
+    ageFile(f.lock, RUN_LOCK_HUNG_MS + 60_000);
+    expect(acquireRunLock(f.lock, Date.now(), 999_102).acquired).toBe(true);
+  });
+
+  it("does not let a future-dated startedAt hold the lock past the hung bound", () => {
+    const f = fixture();
+    writeFileSync(f.lock, JSON.stringify({ pid: alivePid(), startedAt: new Date(Date.now() + 6 * 60 * 60_000).toISOString() }));
+    ageFile(f.lock, RUN_LOCK_HUNG_MS + 60_000);
+    expect(acquireRunLock(f.lock, Date.now(), 999_103).acquired).toBe(true);
+  });
 });

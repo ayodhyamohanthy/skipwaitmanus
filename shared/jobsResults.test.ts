@@ -30,6 +30,7 @@ import {
   isBareRemotePhrase,
   isRemoteJobsQuery,
   leadingPlaceCandidate,
+  placeFirstRemoteQuery,
   placeOnlyJobQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
@@ -267,6 +268,9 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
   it("D-773: carries an optional correctedQuery and accepts exact=1 in the query", () => {
     const corrected = { ...page, correctedQuery: "Stripe" };
     expect(jobsResultsResponseSchema.parse(corrected)).toEqual(corrected);
+    // D-835: the corrected words of a mixed company-and-role query, the same one field.
+    const mixed = { ...page, correctedQuery: "Stripe software engineer" };
+    expect(jobsResultsResponseSchema.parse(mixed)).toEqual(mixed);
     expect(jobsResultsResponseSchema.parse(page).correctedQuery).toBeUndefined();
     for (const correctedQuery of ["", "  ", "x".repeat(161), 7, null]) {
       expect(jobsResultsResponseSchema.safeParse({ ...page, correctedQuery }).success).toBe(false);
@@ -916,5 +920,37 @@ describe("SEARCH-remote-work-query (D-830): remote work phrases are the Remote w
   it("reads remote work jobs and work remote jobs as bare remote phrases", () => {
     for (const q of ["remote work jobs", "remote work roles", "work remote jobs", "work remote"]) expect(isBareRemotePhrase(q), q).toBe(true);
     for (const q of ["remote work engineer", "remote work data analyst", "work remote engineer", "remote engineer"]) expect(isBareRemotePhrase(q), q).toBe(false);
+  });
+});
+
+describe("SEARCH-remote-place-order (D-833): place-first remote phrase candidate", () => {
+  it.each([
+    ["bengaluru remote jobs", "bengaluru", ""],
+    ["Bengaluru remote openings", "Bengaluru", ""],
+    ["new york remote roles", "new york", ""],
+    ["bengaluru remote engineer", "bengaluru", "engineer"],
+    ["bengaluru remote data analyst", "bengaluru", "data analyst"],
+    ["bengaluru remote jobs engineer", "bengaluru", "engineer"],
+    ["bengaluru remote work engineer", "bengaluru", "engineer"],
+    ["  bengaluru   remote   jobs  ", "bengaluru", ""],
+  ] as const)("reads %j as place %j with remote words %j", (query, place, role) => {
+    expect(placeFirstRemoteQuery(query)).toEqual({ place, query: role });
+  });
+
+  it.each([
+    "remote jobs",
+    "remote jobs in bengaluru",
+    "remote engineer in bengaluru",
+    "remote data analyst",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+    "engineer in bengaluru",
+    "bengaluru remote",
+    "bengaluru jobs remote",
+    "in remote jobs",
+    "remote in india",
+    "remote",
+  ])("leaves %j unchanged", query => {
+    expect(placeFirstRemoteQuery(query)).toBeNull();
   });
 });

@@ -13,6 +13,11 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 const passkeys = vi.hoisted(() => ({ enabled: false, autofill: vi.fn() }));
+const trackSignupComplete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/journeyEvents", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/lib/journeyEvents")>();
+  return { ...actual, trackSignupComplete };
+});
 vi.mock("@/components/goal/GoalPasskeySignIn", () => ({
   usePasskeyAvailability: () => ({ enabled: passkeys.enabled }),
   PasskeyAutofill: ({ enabled, returnTo }: { enabled: boolean; returnTo: string }) => {
@@ -50,6 +55,7 @@ const realLocation = window.location;
 beforeEach(() => {
   passkeys.enabled = false;
   passkeys.autofill.mockClear();
+  trackSignupComplete.mockClear();
   try { localStorage.clear(); } catch { /* jsdom */ }
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Object.defineProperty(window, "location", { configurable: true, value: realLocation }); });
@@ -66,6 +72,7 @@ describe("D-406 emailed link", () => {
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("link");
     expect(calls).toEqual([{ url: "/api/auth/workos/email-code/verify", body: { email: "asha@gmail.com", code: "482913" } }]);
   });
 
@@ -76,6 +83,7 @@ describe("D-406 emailed link", () => {
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
     expect(calls[0].url).toBe("/api/auth/otp/verify");
   });
 

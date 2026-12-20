@@ -37,8 +37,8 @@ const ALIAS_GROUPS: readonly (readonly string[])[] = [
   ["new york", "nyc", "new york city"],
   ["san francisco", "sf", "bay area"],
   ["washington dc", "washington d c"],
-  ["united states", "usa", "us"],
-  ["united kingdom", "uk"],
+  ["united states", "usa", "us", "america"],
+  ["united kingdom", "uk", "britain"],
   ["uae", "united arab emirates"],
 ];
 

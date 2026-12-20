@@ -73,9 +73,10 @@ const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>>
 };
 // The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
 // D-793: shared with the location typeahead (`server/locationSearch.ts`), so both resolve the same names.
+// D-854: the short names people type ("USA", "America", "Britain", "U.S.", "U.S.A.", "U.K.") resolve the same way.
 export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
-  GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
-  US: ["United States of America"], TR: ["Türkiye"],
+  GB: ["UK", "Great Britain", "Britain", "U.K."], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
+  US: ["United States of America", "USA", "America", "U.S.", "U.S.A."], TR: ["Türkiye"],
 };
 /** The postal code a region answers to: a USPS state code or a Canadian/Australian province code (D-628, D-741).
  * D-816: shared with the location typeahead so both read the same codes from one table. */
@@ -319,7 +320,10 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       : matches.every(place => place.kind === "city") ? matches.map(place => place.id)
       : parts.length > 1 ? matches.filter(place => place.kind === "region").map(place => place.id)
       : [];
-    const baseRawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
+    // D-854: "America" is also a word in multi-region labels ("North America", "Europe America"), which name no
+    // single country (D-743); the US alias matches resolved US places only, never raw text.
+    const baseRawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean)
+      : normalizedTerms(parts[0] ?? "").filter(term => term !== "america");
     // D-816: a state- or province-qualified city ("San Francisco, CA", "Sydney, NSW") also matches stored
     // bare-name jobs ("San Francisco") when it is the dominant city of that name; a country-qualified
     // query ("Dublin, IE") and a non-dominant city ("Dublin, CA") stay precise.

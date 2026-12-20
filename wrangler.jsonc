@@ -34,6 +34,17 @@
   // P0-jobs-sweeps-overdue: the two heaviest search sweeps run on their own :30 tick
   // (JOBS_SWEEPS_CRON) so the hourly tick stays inside the Worker's 15-minute limit.
   "triggers": { "crons": ["0 * * * *", "30 * * * *"] },
+  // PERF-jobs-cold-snapshot: the country-keyed copy of the default first page, written by the hourly cron so a
+  // first visitor in a country reads bytes instead of waiting out a container cold start. Free tier; the id is
+  // not a secret. The Worker binds it as env.PAGE_SNAPSHOTS and does nothing with it while SNAPSHOT_COUNTRIES is
+  // empty, so removing the var turns the feature off without touching code.
+  "d1_databases": [
+    {
+      "binding": "PAGE_SNAPSHOTS",
+      "database_name": "skipwait-page-snapshots",
+      "database_id": "f7614a78-6f55-4820-abb8-bf3f906458b0"
+    }
+  ],
   "containers": [
     {
       "class_name": "SkipwaitApi",
@@ -64,6 +75,10 @@
   ],
   "vars": {
     "NODE_ENV": "production",
+    // PERF-jobs-cold-snapshot: the countries whose default first page is kept in D1 for the hourly refresh.
+    // India first because it is the measured cold-start cost that prompted this; the list is bounded so the
+    // cron renders a handful of pages, not every country in the gazetteer. Empty string turns the feature off.
+    "SNAPSHOT_COUNTRIES": "India,United States,United Kingdom,Canada,Australia,Singapore,United Arab Emirates,Germany",
     "API_RELEASE": "legacy",
     "SKIPWAIT_ADMIN_EMAIL": "admin@skipwait.me",
     "ENABLE_ADMIN_BOOTSTRAP": "false",
