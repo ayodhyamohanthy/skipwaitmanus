@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-account-preferences` / `agent/queue/agent-act-account-preferences` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `05a1e1f04` (live reads 2026-12-20), D-908 |
+| Checked | main `05a1e1f04` (live reads 2026-12-20), D-911 |
 
 ## Why
 
@@ -176,4 +176,4 @@ routes, `parsePreferencesPatch` and the preferences store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-account-preferences: todo — registered by CEO review (D-908), 2026-12-20.
+- AGENT-ACT-account-preferences: todo — registered by CEO review (D-911), 2026-12-20.
