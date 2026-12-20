@@ -1,6 +1,7 @@
 // Real store and data sources for Skippy step 5 (D-141). Reads reuse the same
 // live sources as the public pages (company directory, plan catalog); drafts
 // price with the same helpers as /api/company-referrals/quote (D-137).
+import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -25,6 +26,12 @@ import { createReferralCircleStore, type ReferralCircleStore } from "./referralC
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
 import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
+import { createVouchEvidenceStore } from "./vouchEvidenceStore";
+import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
+import { consumeLimits, hasDeliverableMailDomain, limiterKey, refundLimits } from "./workEmailOtp";
+import {
+  VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
+} from "../shared/vouchEvidence";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
@@ -39,6 +46,7 @@ import type { Request } from "express";
 import type { AgentLimits } from "../shared/seekerAgents";
 import { AGENT_EXPIRY_DEFAULT_DAYS, AGENT_EXPIRY_MAX_DAYS, AGENT_LIMIT_DEFAULTS } from "../shared/seekerAgents";
 import { hashAgentKey, mintAgentKey } from "./agentGrantAuth";
+import { AgentVouchEvidenceError } from "./seekerAgentRoutes";
 import type { DraftRow, EventRow, GrantRow, SeekerAgentRouteDeps, SeekerAgentStore } from "./seekerAgentRoutes";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -225,7 +233,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -257,6 +265,7 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     return atsService;
   };
   const atsActor = (userId: number): AtsActor => ({ userId, role: "user" });
+  const requireVouchStore = async () => createVouchEvidenceStore(await requireDb());
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -440,6 +449,59 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       get: async (userId, requestId) => requireAtsService().getSeekerConsent(atsActor(userId), requestId),
       approve: async (userId, requestId, input) => requireAtsService().approveSeekerConsent(atsActor(userId), requestId, input),
       withdraw: async (userId, requestId) => requireAtsService().withdrawSeekerConsent(atsActor(userId), requestId),
+    },
+    /**
+     * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
+     * employers store (`createVouchEvidenceStore`), always on the grant owner's user
+     * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
+     * scope stay single-sourced. The same deliverable-domain check, three rate limits
+     * and code email the person's own Settings -> Verified employers routes use.
+     */
+    vouchEvidence: {
+      enabled: () => VOUCH_EVIDENCE_ENABLED,
+      list: async userId => {
+        const store = await requireVouchStore();
+        return (await store.listVerifiedEmployers({ userId })).map(({ id, companyName, emailDomain, verifiedAt }) => ({ id, companyName, emailDomain, verifiedAt }));
+      },
+      createCode: async (userId, input) => {
+        const emailDomain = input.email.slice(input.email.lastIndexOf("@") + 1);
+        const deliverable = await hasDeliverableMailDomain(emailDomain);
+        if (!deliverable) {
+          throw new AgentVouchEvidenceError(400, "We could not reach a mail server for that work email address. Check it and try again.");
+        }
+        const timestamp = Date.now();
+        const hourlyUser = { key: limiterKey("vouch-employer-user1h", String(userId)), windowMs: 3_600_000, limit: 10 };
+        const cooldown = { key: limiterKey("vouch-employer-email30s", input.email), windowMs: VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 };
+        const dailyEmail = { key: limiterKey("vouch-employer-email1d", input.email), windowMs: 86_400_000, limit: VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY };
+        const db = await requireDb();
+        try {
+          await consumeLimits(db, [hourlyUser, cooldown, dailyEmail], timestamp);
+        } catch (error) {
+          if (error instanceof Error && error.message === "OTP_RATE_LIMITED") {
+            const value = (error as Error & { retryAfterSeconds?: unknown }).retryAfterSeconds;
+            throw new AgentVouchEvidenceError(429, "Too many code requests. Try again in a minute.", typeof value === "number" && Number.isFinite(value) ? value : 1);
+          }
+          throw error;
+        }
+        const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+        const store = await requireVouchStore();
+        const created = await store.createVerificationCode({ userId, companyName: input.companyName, email: input.email, code });
+        const delivery = await sendTransactionalEmail(vouchEmployerCodeEmail({ to: input.email, companyName: input.companyName, emailDomain, code }));
+        if (!delivery.sent) {
+          try { await refundLimits(db, [cooldown, dailyEmail], timestamp); } catch { /* a missed refund only shortens the cooldown */ }
+          throw new AgentVouchEvidenceError(503, "We could not send the code email. Try again.");
+        }
+        return { verificationId: created.verificationId };
+      },
+      verifyCode: async (userId, input) => {
+        const store = await requireVouchStore();
+        const employer = await store.consumeVerificationCode({ userId, verificationId: input.verificationId, code: input.code });
+        return { id: employer.id, companyName: employer.companyName, emailDomain: employer.emailDomain, verifiedAt: employer.verifiedAt };
+      },
+      remove: async (userId, employerId) => {
+        const store = await requireVouchStore();
+        await store.removeVerifiedEmployer({ userId, employerId });
+      },
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a
