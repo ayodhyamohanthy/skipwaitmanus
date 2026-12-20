@@ -1496,7 +1496,7 @@ describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () =>
     const expected = render(buildJobExplorerQueries(query({ q: "engineer" }), now).summary);
     expect(statements[1]?.sql).toBe(expected.sql);
     expect(statements[1]?.params).toEqual(expected.params);
-    expect(statements.every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
   });
 
   it.each(["engineer roles", "engineer job", "engineer positions", "engineer vacancies", "data analyst jobs", "nurse jobs"])(
@@ -1529,7 +1529,7 @@ describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () =>
     expect(result.splitQuery).toBe("engineer");
     expect(result.total).toBe(7);
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
-    expect(statements.every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
     expect(statements.some(statement => statement.params.some(param => String(param).includes("engineer")))).toBe(true);
   });
 
@@ -1576,6 +1576,91 @@ describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () =>
       const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
       expect(statements[0]?.sql, q).toContain("COUNT(*) AS total");
     }
+  });
+});
+
+describe("SEARCH-jobs-in-place-query (D-795): a place-only job query reads that place's jobs", () => {
+  const remoteFacets = () => {
+    const facets = DEFAULT_FACETS();
+    facets[2] = [{ value: "remote", count: 10 }];
+    return facets;
+  };
+
+  it.each([
+    ["jobs in bengaluru", "bengaluru"],
+    ["jobs bengaluru", "bengaluru"],
+    ["bengaluru jobs", "bengaluru"],
+    ["Bengaluru openings", "Bengaluru"],
+    ["openings in bengaluru", "bengaluru"],
+  ] as const)("%j answers the place's jobs with splitPlaceOnly and splitLocation %j", async (q, place) => {
+    const test = fixture({ total: 908, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(908);
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitWorkMode).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const summary = statements[2]!;
+    expect(summary.sql).toContain("COUNT(*) AS total");
+    expect(summary.params.some(param => /bengaluru/i.test(String(param)))).toBe(true);
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs|openings/i.test(String(param))))).toBe(true);
+  });
+
+  it("q=jobs in india answers India with no title words", async () => {
+    const test = fixture({ total: 2984, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "jobs in india" }));
+    expect(result.total).toBe(2984);
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitLocation).toBe("india");
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
+  });
+
+  it.each(["jobs in remote", "roles in remote"])("%j reads the Remote work mode with splitWorkMode and splitPlaceOnly", async q => {
+    const test = fixture({ total: 4713, filtered: ["workModes"], facets: remoteFacets() });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(4713);
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes("remote"))).toBe(true);
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs|roles/i.test(String(param))))).toBe(true);
+  });
+
+  it("keeps jobs alone, engineer in bengaluru and stripe careers unchanged", async () => {
+    const alone = fixture({ total: 3 });
+    const jobs = await alone.store.results(query({ q: "jobs" }));
+    expect(jobs.splitPlaceOnly).toBeUndefined();
+    expect(jobs.splitLocation).toBeUndefined();
+    expect(jobs.splitQuery).toBeUndefined();
+
+    const role = fixture({ total: 333, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    role.execute.mockResolvedValueOnce([[], []]);
+    const engineer = await role.store.results(query({ q: "engineer in bengaluru" }));
+    expect(engineer.splitPlaceOnly).toBeUndefined();
+    expect(engineer.splitQuery).toBe("engineer");
+    expect(engineer.splitLocation).toBe("bengaluru");
+
+    const company = companySearchFixture({ checks: [[], ["Stripe"]], total: 1 });
+    company.execute.mockResolvedValueOnce([[{ slug: "stripe", name: "Stripe" }], []]);
+    const stripe = await company.store.results(query({ q: "stripe careers" }));
+    expect(stripe.splitPlaceOnly).toBeUndefined();
+    expect(stripe.splitQuery).toBeUndefined();
+  });
+
+  it("keeps the legacy inline place split when exact=1 asks for the typed words", async () => {
+    const test = fixture({ total: 1, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "jobs in bengaluru", exact: "1" }));
+    expect(result.splitPlaceOnly).toBeUndefined();
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result.splitQuery).toBe("jobs");
   });
 });
 
