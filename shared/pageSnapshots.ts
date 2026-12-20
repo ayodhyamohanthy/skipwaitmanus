@@ -41,7 +41,7 @@ export function parseSnapshotCountries(value: string | undefined): string[] {
     const country = canonicalCountryLabel(part);
     if (country !== null) seen.add(country);
   }
-  return [...seen];
+  return Array.from(seen);
 }
 
 /** How old a stored copy is in milliseconds, or null when the timestamp is unusable. */
