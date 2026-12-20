@@ -23743,7 +23743,7 @@
     {
       "row": "BILLING-checkout-host",
       "packet": "docs/plans/BILLING-checkout-host.md",
-      "syncedTo": "D-511",
+      "syncedTo": "D-909",
       "status": "owner",
       "epic": "ROADMAP",
       "id": "BILLING-checkout-host",
@@ -26800,7 +26800,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-link-first.md",
-      "syncedTo": "D-617",
+      "syncedTo": "D-909",
       "status": "done",
       "epic": "LANDING-link-first",
       "tier": 2,
@@ -27178,7 +27178,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
-      "syncedTo": "D-634",
+      "syncedTo": "D-909",
       "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
