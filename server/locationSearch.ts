@@ -303,6 +303,20 @@ const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "
 // Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing place, so
 // "qa engineer" and "ai engineer" stay title searches.
 const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde"]);
+// SEARCH-tech-word-place-alias (D-931): tech-skill and role words that are exact gazetteer aliases
+// (rust -> El Cerrito, spring -> Spring, unity -> Unity, sap -> San Pedro Sula, sql -> San Carlos,
+// git -> Geita, seo -> Séguéla, crm -> Catarman, sre -> Sucre, dba -> Duba, mba -> Mombasa, ...) are
+// never a leading or trailing place, so "rust developer", "spring boot developer", "seo manager",
+// "crm developer", "sre engineer", "sql dba" and "mba intern" stay title searches. Exact single-word
+// match only: multi-word places that contain one of these words ("spring texas", "salt lake city")
+// still split as places.
+const TECH_WORD_PLACE_ALIASES = new Set([
+  "rust", "spring", "unity", "julia", "perl", "crystal", "sap", "ada", "zig", "nim", "pascal",
+  "erlang", "basic", "git", "sql", "dbt", "rest", "bun", "cordova", "jira", "salt", "suse",
+  "css", "sdk", "gui", "seo", "crm", "sre", "dba", "mba", "svn", "cpa", "sem", "swe", "bsa",
+  "phd", "mca", "bca", "cna", "bsn", "slp", "ceo", "cfo", "coo", "cio", "cpo", "cdo", "svp",
+  "avp",
+]);
 // Connector words are never a two-letter place in the D-888 exception ("remote in" is not India).
 const CONNECTOR_WORDS = new Set(["in", "the", "at", "for", "of", "on", "to", "and", "or"]);
 
@@ -317,7 +331,8 @@ export async function barePlaceQuery(phrase: string, index?: GazetteerIndex): Pr
   if (!folded || folded.length <= 2) return null;
   if (folded.split(" ").some(word =>
     JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word)
-    || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) return null;
+    || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
+    || TECH_WORD_PLACE_ALIASES.has(folded)) return null;
   const places = index ?? await loadGazetteer();
   // An exact gazetteer name or everyday country name, a shared alias group ("bay area" -> San Francisco),
   // or a gazetteer prefix ("navi mumbai" is part of Panvel's alias "Navi Mumbai Panvel Raigarh").
@@ -359,7 +374,8 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
         || isBareWorkModePhrase(restText) !== null));
     if (!rest.length || !foldLocation(restText) || !twoLetterAllowed) continue;
     if (location.split(" ").some(word =>
-      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
+      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
+      || TECH_WORD_PLACE_ALIASES.has(location)) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
@@ -387,7 +403,8 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     const head = tokens.slice(0, size).join(" ");
     const location = foldLocation(head);
     if (!location) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
+      || TECH_WORD_PLACE_ALIASES.has(location)) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;
     const rest = tokens.slice(size);
     let query = rest.join(" ");

@@ -312,6 +312,26 @@ describe("GET /api/jobs/results", () => {
     expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "bengaluru remote jobs", offset: 0 });
   });
 
+  it("D-915: passes an in-place remote split through the strict response with splitWorkMode, splitLocation and splitQuery", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer in india remote" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitLocation).toBe("india");
+    expect(response.body.splitQuery).toBe("engineer");
+    const bare: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india" };
+    const bareResults = vi.fn(async () => bare);
+    const bareApp = resultsApp({ store: fullStore({ results: bareResults }) });
+    const bareResponse = await request(bareApp.app).get("/api/jobs/results").query({ q: "jobs in india remote" });
+    expect(bareResponse.status).toBe(200);
+    expect(bareResponse.body.splitWorkMode).toBe("remote");
+    expect(bareResponse.body.splitLocation).toBe("india");
+    expect(bareResponse.body).not.toHaveProperty("splitQuery");
+    expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "jobs in india remote", offset: 0 });
+  });
+
   it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
     const timed: JobsResultsResponse = { ...resultsBody, updatedAt: "2026-12-19T14:40:00.000Z" };
     const test = resultsApp({ store: fullStore({ results: async () => timed }) });
@@ -1031,5 +1051,244 @@ describe("SEARCH-place-alias-group-split (D-897): bay area queries reach the rea
     expect(inline.body.splitLocation).toBe("bay area");
     expect(inline.body.jobs).toEqual(explicit.body.jobs);
     expect(inline.body.total).toBe(explicit.body.total);
+  });
+});
+
+describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations reach the real store with no split", () => {
+  const qaRow = {
+    id: 93, companyId: 42, companySlug: "acme", companyName: "Acme", title: "QA Engineer", locations: '["Remote"]',
+    workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/qa-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function abbreviationStore(total: number, options: { wholeCompany?: boolean; vocabulary?: object[] } = {}) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      ...(options.wholeCompany ? [[[], []]] : []),
+      ...(options.vocabulary ? [[options.vocabulary, []]] : []),
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[qaRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it.each([
+    ["qa engineer", 261],
+    ["ai engineer", 1172],
+    ["hr manager", 58],
+    ["bi analyst", 2],
+    ["pr manager", 7],
+  ] as const)("q=%j answers total %i with no splitQuery or splitLocation", async (q, total) => {
+    const response = await request(abbreviationStore(total)).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(total);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([93]);
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=qa engineer answers the same catalog jobs as the same query with an explicit location", async () => {
+    const plain = await request(abbreviationStore(261)).get("/api/jobs/results").query({ q: "qa engineer" });
+    const located = await request(abbreviationStore(261, { vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "qa engineer", location: "India" });
+    expect(plain.status).toBe(200);
+    expect(located.status).toBe(200);
+    expect(plain.body.jobs.map((job: { id: number }) => job.id)).toEqual(located.body.jobs.map((job: { id: number }) => job.id));
+    expect(plain.body).not.toHaveProperty("splitQuery");
+    expect(plain.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=qa engineer in london still splits the place London", async () => {
+    const response = await request(abbreviationStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "qa engineer in london" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("qa engineer");
+    expect(response.body.splitLocation).toBe("london");
+  });
+});
+
+describe("SEARCH-tech-word-place-alias (D-931): tech-skill and role words are never a leading or trailing place", () => {
+  const techRow = {
+    id: 95, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Rust Developer", locations: '["India"]',
+    workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/rust-developer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function techWordStore(total: number, options: { wholeCompany?: boolean; vocabulary?: object[] } = {}) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      ...(options.wholeCompany ? [[[], []]] : []),
+      ...(options.vocabulary ? [[options.vocabulary, []]] : []),
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[techRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it.each([
+    ["rust developer", 8],
+    ["spring boot developer", 3],
+    ["seo manager", 66],
+    ["crm developer", 33],
+    ["sre engineer", 29],
+    ["sql dba", 2],
+    ["mba intern", 10],
+  ] as const)("q=%j answers total %i with no splitQuery or splitLocation", async (q, total) => {
+    const response = await request(techWordStore(total)).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(total);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([95]);
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=rust developer answers the same catalog jobs as the same query with an explicit location", async () => {
+    const plain = await request(techWordStore(8)).get("/api/jobs/results").query({ q: "rust developer" });
+    const located = await request(techWordStore(8, { vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "rust developer", location: "India" });
+    expect(plain.status).toBe(200);
+    expect(located.status).toBe(200);
+    expect(plain.body.jobs.map((job: { id: number }) => job.id)).toEqual(located.body.jobs.map((job: { id: number }) => job.id));
+    expect(plain.body).not.toHaveProperty("splitQuery");
+    expect(plain.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=rust developer in london still splits the place London", async () => {
+    const response = await request(techWordStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "rust developer in london" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("rust developer");
+    expect(response.body.splitLocation).toBe("london");
+  });
+});
+
+describe("SEARCH-in-company-query (D-896): 'jobs/engineer in <listed company>' reaches the company reader", () => {
+  const stripeRow = {
+    id: 94, companyId: 43, companySlug: "stripe", companyName: "Stripe", title: "Payments Engineer", locations: '["India"]',
+    workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://stripe.example/careers/payments-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function inCompanyStore(total: number, options: { engineer?: boolean } = {}) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = options.engineer
+      ? [
+        [[{ name: "Stripe" }], []],
+        [[summary], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[stripeRow], []],
+      ]
+      : [
+        [[{ name: "Stripe" }], []],
+        [[{ slug: "stripe", name: "Stripe" }], []],
+        [[], []],
+        [[{ name: "Stripe" }], []],
+        [[summary], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[stripeRow], []],
+      ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return { app, execute };
+  }
+
+  it("q=jobs in stripe answers 725 Stripe jobs with no place split", async () => {
+    const { app } = inCompanyStore(725);
+    const response = await request(app).get("/api/jobs/results").query({ q: "jobs in stripe" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(725);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([94]);
+    expect(response.body).not.toHaveProperty("splitLocation");
+    expect(response.body).not.toHaveProperty("splitQuery");
+  });
+
+  it("q=engineer in stripe searches engineer at stripe", async () => {
+    const { app, execute } = inCompanyStore(157, { engineer: true });
+    const response = await request(app).get("/api/jobs/results").query({ q: "engineer in stripe" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(157);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([94]);
+    expect(response.body).not.toHaveProperty("splitLocation");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    const summary = new MySqlDialect().sqlToQuery(execute.mock.calls[1]![0] as SQL);
+    expect(summary.params).toContain("%engineer at stripe%");
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase() === "%engineer in stripe%")).toBe(false);
+  });
+});
+
+describe("SEARCH-career-stage-level-query (D-892): splitLevel reaches the strict response", () => {
+  it.each([
+    ["fresher engineer", { splitQuery: "engineer", splitLevel: 2, total: 4973 }],
+    ["fresher", { splitLevel: 2, total: 13843 }],
+    ["mid level engineer", { splitQuery: "engineer", splitLevel: 4, total: 109 }],
+  ] as const)("%j passes through with the strict response", async (q, split) => {
+    const results = vi.fn(async () => ({ ...resultsBody, ...split }));
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q, offset: 0 });
+    expect(response.body).toMatchObject(split);
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("still accepts level as an input filter beside q", async () => {
+    const results = vi.fn(async () => resultsBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer", level: "2" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer", level: 2, offset: 0 });
   });
 });

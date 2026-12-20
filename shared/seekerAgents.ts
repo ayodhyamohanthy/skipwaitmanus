@@ -1,8 +1,12 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
+import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
+import { WALLET_PLAN_IDS } from "./billingCatalog";
+import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionSchema } from "./jobFunctions";
+import { openAskSlotsSchema } from "./openAskSlots";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
@@ -204,6 +208,47 @@ export const agentConversationSendResultSchema = z.strictObject({
   replayed: z.boolean(),
 });
 export type AgentConversationSendResultView = z.infer<typeof agentConversationSendResultSchema>;
+
+/**
+ * D-443 (2), D-867 (AGENT-ACT-dms): the agent's view of the grant owner's own
+ * direct-message threads — the same fields the person's own /api/dms routes
+ * return, never another account's threads.
+ */
+export const agentDmThreadSummarySchema = z.strictObject({
+  counterpartUserId: z.number().int().positive().max(2_147_483_647),
+  counterpartLabel: z.string().max(120),
+  lastMessageBody: z.string().max(3000),
+  lastMessageIsMine: z.boolean(),
+  lastMessageAt: z.iso.datetime(),
+  unreadCount: z.number().int().nonnegative(),
+});
+export type AgentDmThreadSummary = z.infer<typeof agentDmThreadSummarySchema>;
+export const agentDmThreadsResponseSchema = z.strictObject({ threads: z.array(agentDmThreadSummarySchema) });
+export type AgentDmThreadsResponse = z.infer<typeof agentDmThreadsResponseSchema>;
+export const agentDmThreadMessageSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  body: z.string().max(3000),
+  createdAt: z.iso.datetime(),
+  isMine: z.boolean(),
+  moneyRequest: z.literal(true).optional(),
+});
+export type AgentDmThreadMessage = z.infer<typeof agentDmThreadMessageSchema>;
+export const agentDmThreadResponseSchema = z.strictObject({
+  thread: z.strictObject({
+    counterpartUserId: z.number().int().positive().max(2_147_483_647),
+    counterpartLabel: z.string().max(120),
+    messages: z.array(agentDmThreadMessageSchema),
+  }),
+  sendBlock: dmSendBlockSchema.nullable(),
+});
+export type AgentDmThreadResponse = z.infer<typeof agentDmThreadResponseSchema>;
+export const agentDmSendResponseSchema = z.strictObject({
+  message: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    replayed: z.boolean(),
+  }),
+});
+export type AgentDmSendResponse = z.infer<typeof agentDmSendResponseSchema>;
 
 /**
  * D-443 (2), D-629: the agent interest routes speak the person's own strict
@@ -497,6 +542,34 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 });
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
+/**
+ * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker credit summary as the
+ * agent route returns it — the same `CreditSummary` fields the person's `/api/credits/summary`
+ * answers (dates ISO strings), plus the optional fail-open open-ask `slots`; never a user id,
+ * payment receipt, provider id, card or referrer wallet.
+ */
+export const agentCreditsSummarySchema = z.strictObject({
+  plan: z.enum(WALLET_PLAN_IDS),
+  monthlyAllowance: z.number().int().min(0),
+  monthlyCreditsRemaining: z.number().int().min(0),
+  purchasedCreditsRemaining: z.number().int().min(0),
+  promoCreditsRemaining: z.number().int().min(0),
+  promoExpiresAt: z.iso.datetime().nullable(),
+  promoStatus: z.enum(["active", "exhausted", "expired", "revoked"]).nullable(),
+  promoOfferActive: z.boolean(),
+  totalAvailable: z.number().int().min(0),
+  cycleKey: z.string().min(1).max(16),
+  subscriptionStatus: z.string().max(64).nullable(),
+  subscriptionCurrentTermEnd: z.iso.datetime().nullable(),
+  ledger: creditsLedgerSchema.optional(),
+  cardValidated: z.boolean(),
+  freeCreditsLocked: z.boolean(),
+  slots: openAskSlotsSchema.optional(),
+});
+export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
+export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
+export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -563,12 +636,26 @@ export const AGENT_ERROR = {
   atsConsentScope: "This agent cannot change ATS sharing",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
+  /** D-443 (2), D-867 (AGENT-ACT-dms): sending a direct message needs the `send` scope. */
+  dmsScope: "This agent cannot send direct messages",
+  /** D-443 (2), D-867 (AGENT-ACT-dms): a direct-message send needs the person's Idempotency-Key rule. */
+  dmsKey: "A valid Idempotency-Key header is required",
+  /** D-443 (2), D-867 (AGENT-ACT-dms): the direct-message store is unavailable right now. */
+  dmsUnavailable: "Direct messages are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
+  landedJourneyScope: "This agent cannot send your thank-you",
   /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-911 (AGENT-ACT-account-preferences): changing the person's language, time zone or date format needs the `send` scope. */
+  preferencesScope: "This agent cannot change your settings",
+  /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
+  openReferralsScope: "This agent cannot change your Open to referrals consent",
+  /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
+  developerAppsScope: "This agent cannot manage your developer apps",
 } as const;
