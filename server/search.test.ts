@@ -667,6 +667,22 @@ describe("SEARCH-company-careers-query (D-765): a company name plus careers or j
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
+  it.each([
+    ["stripe job", "stripe", 301],
+    ["stripe job openings", "stripe", 301],
+    ["google job", "google", 302],
+    ["google job openings", "google", 302],
+    ["jobs for stripe", "stripe", 301],
+    ["work at stripe", "stripe", 301],
+    ["working at stripe", "stripe", 301],
+  ] as const)("D-870: %j finds the company and its own jobs first", async (query, slug, ownJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.jobs[0]?.id).toBe(ownJobId);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
   it("stripe careers india strips the word and lets the trailing-location split handle the place", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location
       ? [job({ id: 311, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", locations: ["Bengaluru, India"] })]
@@ -769,6 +785,22 @@ describe("SEARCH-jobs-at-company-place-alias (D-843): jobs at <company> when the
     ["jobs at zeta", "zeta", 404],
     ["jobs at google", "google", 405],
   ] as const)("%j answers the listed company and its own jobs first, not the place alias", async (query, slug, ownJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.jobs[0]?.id).toBe(ownJobId);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it.each([
+    ["jobs for sofi", "sofi", 401],
+    ["work at sofi", "sofi", 401],
+    ["working at sofi", "sofi", 401],
+    ["jobs for google", "google", 405],
+    ["work at google", "google", 405],
+    ["working at google", "google", 405],
+  ] as const)("D-870: %j answers the listed company and its own jobs first, not the place alias", async (query, slug, ownJobId) => {
     const result = await runUniversalSearch(query, searchDeps());
     expect(result.kind).toBe("company-name");
     expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
@@ -1412,6 +1444,7 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
   it.each([
     ["engineer jobs", "engineer"],
     ["software engineer jobs", "software engineer"],
+    ["jobs for software engineer", "software engineer"],
     ["data analyst jobs", "data analyst"],
     ["nurse jobs", "nurse"],
     ["engineer roles", "engineer"],
@@ -3801,6 +3834,35 @@ describe("SEARCH-remote-place-order (D-833): place-first remote queries and the 
     const stripe = await runUniversalSearch("stripe careers", searchDeps());
     expect(stripe.companies.map(hit => hit.slug)).toEqual(["stripe"]);
     expect(stripe.splitWorkMode).toBeUndefined();
+  });
+});
+
+describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier in the one search box", () => {
+  const placeJob = job({ id: 941, title: "Backend Engineer", locations: ["London, UK"], workMode: "onsite", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ loadDirectory: async () => snapshot([]), ...over });
+
+  it.each([
+    ["engineer in london uk", "london uk"],
+    ["engineer in austin tx", "austin tx"],
+    ["engineer in new york ny", "new york ny"],
+    ["engineer in san francisco ca", "san francisco ca"],
+    ["engineer in toronto on", "toronto on"],
+    ["engineer in sydney nsw", "sydney nsw"],
+    ["engineer in bengaluru india", "bengaluru india"],
+  ] as const)("%j splits query engineer with the typed location %j", async (queryText, place) => {
+    const reads = vi.fn(async () => [placeJob]);
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    expect(result.locationResult).toMatchObject({ location: place, query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps engineer in london unchanged", async () => {
+    const reads = vi.fn(async () => [placeJob]);
+    const result = await runUniversalSearch("engineer in london", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
+    expect(result.locationResult).toMatchObject({ location: "london", query: "engineer" });
   });
 });
 

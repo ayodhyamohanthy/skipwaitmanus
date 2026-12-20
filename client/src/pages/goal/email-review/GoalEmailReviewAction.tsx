@@ -24,7 +24,8 @@ import { hapticTick } from "@/lib/deviceNative";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAcceptance";
 import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
-import { referrerReviewAskSummarySchema, type ReferrerReviewAskSummary } from "@shared/referrerAskView";
+import { referrerReviewAskSummarySchema, referrerReviewRulesSchema, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "@shared/referrerAskView";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 
@@ -35,6 +36,8 @@ const ReviewReadySchema = z.object({
     ready: z.literal(true),
     decisions: z.array(z.string()).optional(),
     ask: referrerReviewAskSummarySchema.optional(),
+    // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers.
+    rules: referrerReviewRulesSchema.optional(),
   }),
 });
 
@@ -148,8 +151,10 @@ export default function GoalEmailReviewAction() {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [savedVouch, setSavedVouch] = useState<VouchBasis | null>(null);
   const [ask, setAsk] = useState<ReferrerReviewAskSummary | null>(null);
+  // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers, when the request has rules.
+  const [rules, setRules] = useState<ReferrerReviewRules | null>(null);
   const [decisionFailed, setDecisionFailed] = useState(false);
-  const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis } | null>(null);
+  const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis; declineRuleIndex?: number | null } | null>(null);
 
   useEffect(() => { getTokenRef.current = getToken; }, [getToken]);
 
@@ -177,6 +182,7 @@ export default function GoalEmailReviewAction() {
         throw new Error(message);
       }
       setAsk(parsed.data.review.ask ?? null);
+      setRules(parsed.data.review.rules ?? null);
       setState("review");
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -205,7 +211,7 @@ export default function GoalEmailReviewAction() {
           const message = typeof payload.error === "string" ? payload.error : "This private review link is unavailable";
           throw new Error(message);
         }
-        if (active) { setAsk(parsed.data.review.ask ?? null); setState("review"); }
+        if (active) { setAsk(parsed.data.review.ask ?? null); setRules(parsed.data.review.rules ?? null); setState("review"); }
       } catch (reason) {
         if (!active) return;
         setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -220,11 +226,11 @@ export default function GoalEmailReviewAction() {
   const resumeAfterStepUp = useCallback(() => {
     const pending = pendingDecision.current;
     pendingDecision.current = null;
-    if (pending) void decide(pending.decision, pending.declineReason, pending.vouchBasis);
+    if (pending) void decide(pending.decision, pending.declineReason, pending.vouchBasis, pending.declineRuleIndex);
     else void loadReview();
   }, [isSignedIn, params?.linkToken]);
 
-  const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis) => {
+  const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) => {
     if (!params?.linkToken) return;
     if (decision === "approved" && !vouchBasis) return;
     setState("loading");
@@ -242,12 +248,14 @@ export default function GoalEmailReviewAction() {
           decision,
           ...(decision === "approved" ? { ethicsConfirmed: true, vouchBasis } : {}),
           ...(declineReason ? { declineReason } : {}),
+          // REFER-email-review-rules (D-893, D-517 (4)): the rule the seeker did not follow, or null for "Not a fit".
+          ...(declineRuleIndex !== undefined ? { declineRuleIndex } : {}),
         }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, "This private review link is unavailable");
       if (isWorkEmailCodeRequired(response.status, payload)) {
         notifyWorkEmailCodeRequired();
-        pendingDecision.current = { decision, declineReason, vouchBasis };
+        pendingDecision.current = { decision, declineReason, vouchBasis, declineRuleIndex };
         setState("code_required");
         return;
       }
@@ -376,6 +384,8 @@ export default function GoalEmailReviewAction() {
             </dl>
           </section>
         ) : null}
+        {/* REFER-email-review-rules (D-893, D-517 (4)): the poster's rules beside the seeker's answers. */}
+        <PostRulesReview rules={rules?.rules ?? null} answers={rules?.ruleAnswers ?? null} rulesStillMatch={rules?.rulesStillMatch !== false} />
         <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
           Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
         </p>
@@ -403,6 +413,8 @@ export default function GoalEmailReviewAction() {
             </div>
           </GoalNextStep>
         </div>
+        {/* REFER-email-review-rules (D-893, D-517 (4)): decline naming the rule the seeker did not follow. */}
+        <PostRulesDeclineChoices rules={rules?.rules ?? null} working={false} onDecline={index => { void decide("declined", "role_not_a_fit", undefined, index); }} />
         <div className="mt-3 grid gap-2">
           <GoalButton variant="outline" onClick={() => void decide("declined", "role_not_a_fit")}>
             Decline - role not a fit
