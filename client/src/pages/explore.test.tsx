@@ -347,7 +347,7 @@ describe("Find a referral directory", () => {
     await screen.findByTestId("goal-directory-summary");
     const give = screen.getAllByTestId("goal-give-referral");
     expect(give.length).toBeGreaterThan(0);
-    expect(give[0].getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(give[0].getAttribute("href")).toBe("/refer");
   });
 
   it("says the balance failed to load instead of drawing 0 credits", async () => {
@@ -840,7 +840,7 @@ describe("Goal redesign of the find surfaces", () => {
     renderWithQuery(<ExploreCompany />);
     await screen.findByRole("link", { name: "Claim this company" });
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
-    expect(referrer.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(referrer.getAttribute("href")).toBe("/refer");
   });
 
   // N2 (PR #1161 re-review): the goal line held only a company name when it got
