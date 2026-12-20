@@ -1,5 +1,6 @@
 // First: Zod parses jitless before any module can parse (BUG-3042, no eval CSP report per page).
 import "./lib/zodJitless";
+import { lazy, Suspense } from "react";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,10 +9,8 @@ import { createRoot } from "react-dom/client";
 import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
 import { SignedInHintSync } from "./components/SignedInHintSync";
-import { InstallPrompt, MOBILE_INSTALL_PROMPT } from "./components/install/InstallPrompt";
-import { InstallBar } from "./components/install/InstallBar";
-import { WebPushOffer } from "./components/push/WebPushControls";
-import { InstalledAppBadge } from "./components/PwaStatus";
+import { MOBILE_INSTALL_PROMPT } from "./components/install/installFlags";
+import { DeferredMount } from "./components/DeferredMount";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
@@ -24,7 +23,14 @@ import { captureClientError, initClientSentry, testClientSentry } from "./lib/se
 import { reportQueryCacheError } from "./lib/apiFetch";
 import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
-import { applyAnalyticsConsent, readCookieConsent } from "./components/CookieConsent";
+import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
+
+// PERF-phone-budget-2500 (#2239): the install, push and badge UI is not needed for the first
+// paint; loading it on demand keeps it out of the entry bundle.
+const InstallPrompt = lazy(() => import("./components/install/InstallPrompt").then(module => ({ default: module.InstallPrompt })));
+const InstallBar = lazy(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
+const WebPushOffer = lazy(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
+const InstalledAppBadge = lazy(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
 
 const clientSentryActive = initClientSentry();
 // SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
@@ -155,10 +161,14 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <DisplayPrefsSync />
         <SignedInHintSync />
         <App />
-        <InstallPrompt />
-        <InstallBar />
-        <WebPushOffer />
-        {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
+        <DeferredMount>
+          <Suspense fallback={null}>
+            <InstallPrompt />
+            <InstallBar />
+            <WebPushOffer />
+            {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
+          </Suspense>
+        </DeferredMount>
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>

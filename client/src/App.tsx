@@ -1,10 +1,9 @@
 import React, { Suspense } from "react";
 // SENTRY-dec3: every lazy page reloads once on its own when its file is gone after a deploy.
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
-import { Redirect, Route, Switch } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
 import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -12,16 +11,18 @@ import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
-import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
-import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
-import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
-import { REFERRER_SEARCH_ENABLED } from "@shared/referrerSearch";
-import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
+import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
+import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
+import { DeferredMount } from "./components/DeferredMount";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
-import { AppShell } from "./components/AppShell";
-import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
-import { parseJobPathSegment } from "@shared/jobPath";
+// PERF-phone-budget-2500 (#2239): the signed-in shell, the toaster, the company SEO fallback and
+// the job-path redirect are not needed for the first paint of the public routes; loading them on
+// demand keeps them (and their schema modules) out of the entry bundle.
+const AppShell = lazy(() => import("./components/AppShell").then(module => ({ default: module.AppShell })));
+const AppToaster = lazy(() => import("./components/AppToaster").then(module => ({ default: module.AppToaster })));
+const CompanySeoRouteLoading = lazy(() => import("./pages/explore/CompanySeoLoading").then(module => ({ default: module.CompanySeoRouteLoading })));
+const JobPathRedirect = lazy(() => import("./pages/JobPathRedirect"));
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -169,22 +170,17 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
-/** SEARCH-job-pages-pages (D-545): `/jobs/<id>-<slug>` selects that role on the existing explorer. */
-function JobPathRedirect() {
-  if (typeof window === "undefined") return null;
-  const segment = window.location.pathname.replace(/^\/jobs\//, "").replace(/\/+$/, "");
-  const parsed = parseJobPathSegment(segment);
-  if (!parsed) return <Redirect to="/jobs" replace />;
-  const params = new URLSearchParams(window.location.search);
-  params.delete("job");
-  params.set("job", String(parsed.id));
-  return <Redirect to={`/jobs?${params.toString()}`} replace />;
-}
-
 function Router() {
+  const [path] = useLocation();
+  // PERF-phone-budget-2500 (#2239): the company SEO skeleton is only for the company routes; every
+  // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
+  const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);
+  const routeFallback = companyRoute
+    ? <Suspense fallback={<LoadingScreen />}><CompanySeoRouteLoading fallback={<LoadingScreen />} /></Suspense>
+    : <LoadingScreen />;
   return (
     <RouteErrorBoundary>
-      <Suspense fallback={<CompanySeoRouteLoading fallback={<LoadingScreen />} />}>
+      <Suspense fallback={routeFallback}>
         <Switch>
           <Route path="/" component={Home} />
           {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
@@ -408,4 +404,4 @@ function Router() {
 }
 function PwaSessionContinuity(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(isLoaded&&isSignedIn)markSecureSessionVerified()},[isLoaded,isSignedIn]);return null}const personalInviteStorageKey="skipwait:personal-invite-code";
 function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(typeof window==="undefined")return;const inviteCode=new URLSearchParams(window.location.search).get("invite")?.trim()??"";if(/^r\d+-[a-f0-9]{8}$/i.test(inviteCode))sessionStorage.setItem(personalInviteStorageKey,inviteCode)},[]);useEffect(()=>{if(!isLoaded||!isSignedIn)return;const inviteCode=sessionStorage.getItem(personalInviteStorageKey);if(!inviteCode)return;void fetch("/api/personal-invites/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({inviteCode})}).finally(()=>sessionStorage.removeItem(personalInviteStorageKey))},[isLoaded,isSignedIn]);return null}
-export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><TooltipProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><AppToaster/></TooltipProvider></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><DeferredMount><Suspense fallback={null}><AppToaster/></Suspense></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}

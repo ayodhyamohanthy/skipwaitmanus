@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import React, { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { AuthKitProvider as WorkOSAuthKitProvider, useAuth as useWorkOSAuth } from "@workos-inc/authkit-react";
 import { setGlobalAccessToken } from "./accessToken";
 import { trpc } from "@/lib/trpc";
@@ -6,8 +6,10 @@ import { identifyClarity } from "@/lib/clarity";
 import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
-import { DeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
-import { detachDevicePushOnSignOut } from "@/lib/webPush";
+import { DeferredMount } from "@/components/DeferredMount";
+// PERF-phone-budget-2500 (#2239): the device prompt and push bookkeeping are not needed for the
+// first paint; loading them on demand keeps them out of the entry bundle.
+const DeviceAutoPrompt = lazy(() => import("@/components/auth/DeviceAutoPrompt").then(module => ({ default: module.DeviceAutoPrompt })));
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.
@@ -124,7 +126,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     // PUSH-web (D-427/D-435): sign-out/switch-account detaches only this
     // browser's push bookkeeping and subscription; the server logout already
     // revoked this session chain's bindings, and other devices stay as they are.
-    await detachDevicePushOnSignOut().catch(() => undefined);
+    await import("@/lib/webPush").then(module => module.detachDevicePushOnSignOut()).catch(() => undefined);
     try { await auth.signOut({ navigate: false }); } catch {}
     setGlobalAccessToken(null);
     try { sessionStorage.removeItem("manus-cookie"); } catch {}
@@ -152,7 +154,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     [isLoaded, signedIn, getToken, signOut, user, openSignIn],
   );
 
-  return <CompatContext.Provider value={value}>{children}<DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></CompatContext.Provider>;
+  return <CompatContext.Provider value={value}>{children}<DeferredMount><Suspense fallback={null}><DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></Suspense></DeferredMount></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {
