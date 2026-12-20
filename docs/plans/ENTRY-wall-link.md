@@ -6,7 +6,7 @@
 | Lane / branch | `entry-wall-link` / `agent/queue/entry-wall-link` |
 | Depends on | none |
 | Tracked issue | none open (D-481 focus finding, filed with this packet) |
-| Checked | main `63d82eb96` evidence (files unchanged at `d218554fa`), live API `0b1be7b9c`, web `1210a3618`, D-921 |
+| Checked | main `63d82eb96` evidence (files unchanged at `eac9ceaab`), live API `0b1be7b9c`, web `1210a3618`, D-921 |
 
 ## Why
 
