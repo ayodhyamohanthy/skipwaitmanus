@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// REFER-company-verify-link (D-940, D-919, D-057): the company-page and demand-line
-// "Verify your work email" links follow the signed-in referrer verdict: a signed-out
-// visitor keeps the work-email sign-in, a signed-in unverified account adds its work
-// email at the in-portal /verify enrollment, a code_required session gets the
-// in-session step-up, and a verified referrer gets a real next step.
+// REFER-company-verify-link (D-940, D-919, D-057) and REFER-door-entries (D-948):
+// the company-page and demand-line "Verify your work email" links follow the
+// signed-in referrer verdict: a signed-out visitor meets the referrer door /refer
+// before any work-email field (D-508/D-511), a signed-in unverified account adds
+// its work email at the in-portal /verify enrollment, a code_required session gets
+// the in-session step-up, and a verified referrer gets a real next step.
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,11 +38,12 @@ afterEach(() => {
 });
 
 describe("ReferrerVerifyLink", () => {
-  it("keeps a signed-out visitor on the work-email sign-in", () => {
+  it("sends a signed-out visitor to the referrer door /refer before any work-email field", () => {
     state.access = { status: "signed-out" };
     renderLink({ companyDomain: "acme.com" });
     const link = screen.getByRole("link", { name: "Verify your work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    expect(link.getAttribute("href")).toBe("/refer");
+    expect(link.getAttribute("href")).not.toContain("/sign-in");
   });
 
   it("sends a signed-in unverified account to the in-portal /verify enrollment", () => {
