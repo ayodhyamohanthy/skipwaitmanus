@@ -197,4 +197,4 @@ alert-channel routes and store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-alert-channels: todo — registered by D-869 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-alert-channels: in progress — new-provider-19/deepseekv4.1-flash-1214 · 8873 — 2026-12-20 — branch agent/queue/agent-act-alert-channels
