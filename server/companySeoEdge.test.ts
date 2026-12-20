@@ -279,7 +279,7 @@ describe("directory company door with the feature on", () => {
     expect(dom.body.textContent).toContain("Referrers here");
     expect(dom.body.textContent).toContain("5 people");
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
-    expect(dom.querySelector('[data-company-seo-invitation]')?.getAttribute("href")).toContain("/sign-in?intent=referrer");
+    expect(dom.querySelector('[data-company-seo-invitation]')?.getAttribute("href")).toBe("/refer");
 
     const meta = singleMetadata(dom);
     expect(meta.titles).toBe(1);
