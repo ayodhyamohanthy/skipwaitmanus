@@ -80,9 +80,6 @@ type InboxPayload = { requests?: QueueItem[] };
 type RoutingState = "paused" | "active" | "at_capacity";
 type ReferrerHomePayload = { home?: { routing?: { state?: string } } };
 type ReferrerPrefsPayload = { preferences?: { notifyNewAsk?: boolean } };
-/** Prod has no Resend key yet, so ask emails are not reliably sent. Do not promise
-    email in copy until the key is live; then the promise also respects notifyNewAsk. */
-const EMAIL_DELIVERY_LIVE = false;
 
 const DAY_MS = 86_400_000;
 
@@ -341,7 +338,7 @@ export default function MyCompanyInbox() {
       action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
     />
   ) : routingState === "active" ? (
-    <GoalEmptyState title="No requests right now." body={EMAIL_DELIVERY_LIVE && notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
+    <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
   ) : (
     <GoalEmptyState
       title="Ready to help?"
