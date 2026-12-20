@@ -286,6 +286,22 @@ describe("Group Plan API composition", () => {
     });
   });
 
+  it("applies the institution-only 10% only when the admin institution-approval store says approved (GROUP-qa gap 3)", async () => {
+    const { app } = world({ quoteWitness: undefined, institutionApproved: async () => true }, { identity: buyerIdentity });
+    const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
+    const order = created.body.order;
+    const quoted = await request(app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: quoteRequest });
+    expect(quoted.status, JSON.stringify(quoted.body)).toBe(200);
+    expect(quoted.body.quote.fingerprintInput).toMatchObject({ subtotal: 22900, discount: 2290, total: 20610 });
+    // The same order without an approval gets no institution discount.
+    const unapproved = world({ quoteWitness: undefined, institutionApproved: async () => false }, { identity: buyerIdentity });
+    const createdPlain = await request(unapproved.app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
+    const quotedPlain = await request(unapproved.app).post(`/api/group-plans/orders/${createdPlain.body.order.id}/quote`).set(SAME_ORIGIN)
+      .send({ groupId: createdPlain.body.order.groupId, request: quoteRequest });
+    expect(quotedPlain.status).toBe(200);
+    expect(quotedPlain.body.quote.fingerprintInput).toMatchObject({ subtotal: 22900, discount: 0, total: 22900 });
+  });
+
   it("refuses a quote while the production witness's two open readings charge different money", async () => {
     const splitRequest = {
       ...quoteRequest,

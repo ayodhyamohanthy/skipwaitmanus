@@ -63,6 +63,7 @@ import { createGroupPlanPaymentStore, type GroupPlanPaymentStore } from "./group
 import { createGroupPaymentWebhookSettler, type GroupPaymentWebhookInput, type GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 import { createGroupPlanGrantStore } from "./groupPlanGrantStore";
 import { grantGroupAllocation, type GroupPlanGrantStore } from "./groupPlanGrants";
+import { createGroupInstitutionApprovalStore, type GroupInstitutionApprovalStore } from "./groupPlanInstitutionApprovals";
 import {
   createGroupActivationNotifier, createGroupNotificationStore, GROUP_ACTIVATION_MAX_BATCH,
   type GroupActivationNotifier, type GroupNotificationStore,
@@ -117,6 +118,7 @@ export type GroupPlanRouteStores = {
   readonly notifications?: GroupActivationNotifier;
   readonly payment?: GroupPlanPaymentStore;
   readonly grant?: GroupPlanGrantStore;
+  readonly institutionApprovals?: GroupInstitutionApprovalStore;
 };
 
 export type GroupPlanRouteDeps = {
@@ -130,6 +132,8 @@ export type GroupPlanRouteDeps = {
   readonly enabled?: () => boolean;
   readonly delegatedSendEnabled?: () => boolean;
   readonly quoteWitness?: () => GroupPlanQuoteWitness;
+  /** Admin institution approval for the quote witness (D-413 (4)(a)); never inferred from buyer input. */
+  readonly institutionApproved?: (input: { site: string; environment: "test" | "live"; buyerCanonicalPersonId: number }) => Promise<boolean>;
   readonly applicationApproved?: (input: { email: string; plan: PlanFamilyId; groupId: string; orderId: string }) => Promise<boolean>;
   readonly providerReads?: GroupPlanProviderReads;
   readonly stores?: GroupPlanRouteStores;
@@ -576,11 +580,28 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     }
     noStore(res).status(503).json({ code: "unavailable", error: "We could not complete that Group Plan request. Try again." });
   };
-  const quoteFor = (request: GroupPlanQuoteRequest, orderId: string, quoteId: string, issuedAt: string, expiresAt: string) => {
+  const institutionStore = stores.institutionApprovals ?? lazyDbStore(loadDb, createGroupInstitutionApprovalStore);
+  const institutionApproved = deps.institutionApproved ?? (input => institutionStore.isApproved(input));
+  const quoteFor = async (request: GroupPlanQuoteRequest, orderId: string, quoteId: string, issuedAt: string, expiresAt: string, callerUserId: number) => {
     const scope = scopeOf();
+    const witness = (deps.quoteWitness ?? productionGroupPlanQuoteWitness)();
+    let approved = witness.institutionApproved;
+    if (!approved) {
+      // GROUP-qa gap 3: the admin institution-approval store decides the 10%; a failed read is a no.
+      try {
+        const db = await loadDb();
+        const [row] = db ? await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users)
+          .where(eq(users.id, callerUserId)).limit(1) : [];
+        if (row?.canonicalPersonId != null) {
+          approved = await institutionApproved({ ...scope, buyerCanonicalPersonId: row.canonicalPersonId });
+        }
+      } catch {
+        approved = false;
+      }
+    }
     return quoteGroupPlan({
       request, quoteId, orderId, site: scope.site, environment: scope.environment, issuedAt, expiresAt,
-      witness: (deps.quoteWitness ?? productionGroupPlanQuoteWitness)(),
+      witness: { ...witness, institutionApproved: approved },
     });
   };
 
@@ -641,7 +662,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
       }
       const issuedAt = now().toISOString();
       const expiresAt = new Date(now().getTime() + GROUP_PLAN_QUOTE_TTL_MS).toISOString();
-      const result = quoteFor(body.data.request, orderId, newId(), issuedAt, expiresAt);
+      const result = await quoteFor(body.data.request, orderId, newId(), issuedAt, expiresAt, caller.userId);
       if (!result.ok) { noStore(res).status(409).json({ code: result.code, error: "Group Plan terms are not confirmed yet." }); return; }
       noStore(res).json({ quote: result.quote, draftFingerprint: groupPlanDraftFingerprint(order) });
     } catch (error) { orderFailure(res, error); }
@@ -660,7 +681,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
         noStore(res).status(409).json({ code: "quote_changed", error: "That order changed. Reload it and quote again." });
         return;
       }
-      const result = quoteFor(body.data.request, orderId, body.data.quoteId, body.data.issuedAt, body.data.expiresAt);
+      const result = await quoteFor(body.data.request, orderId, body.data.quoteId, body.data.issuedAt, body.data.expiresAt, caller.userId);
       if (!result.ok) { noStore(res).status(409).json({ code: result.code, error: "Group Plan terms are not confirmed yet." }); return; }
       const confirmed = await orders.confirmDraft(
         { userId: caller.userId, ...scopeOf() }, body.data.groupId, orderId,
@@ -737,5 +758,6 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
   registerGroupPlanReviewRoutes(app, {
     store: recoveryStore, recovery: recoveryService,
     resolveCaller: resolveAccount, resolveAdmin, site: scopeOf,
+    institutions: institutionStore, now,
   });
 }

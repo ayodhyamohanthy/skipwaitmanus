@@ -22,15 +22,20 @@ import {
   type GroupBuyerRecoveryView, type GroupPlanRecoveryService, type GroupPlanRecoveryStore,
   type GroupPlanReviewItem, type GroupRecoveryActivityInput,
 } from "./groupPlanRecovery";
+import {
+  groupInstitutionApprovalInputSchema, type GroupInstitutionApprovalStore,
+} from "./groupPlanInstitutionApprovals";
 
 export const GROUP_PLAN_REVIEW_PATH = "/api/admin/group-plans/review";
 export const GROUP_PLAN_REFUND_RECOVERY_PATH = "/api/admin/group-plans/refunds";
+export const GROUP_PLAN_INSTITUTION_APPROVAL_PATH = "/api/admin/group-plans/institutions";
 export const GROUP_PLAN_BUYER_RECOVERY_PATH = "/api/group-plans/orders/:orderId/recovery";
 export const GROUP_PLAN_REVIEW_BODY_LIMIT = "4kb";
 export const GROUP_PLAN_REVIEW_MAX_LIMIT = 200;
 export const GROUP_PLAN_REVIEW_ADMIN_VIEW_ACTION = "admin.group_plan_reviews_viewed";
 export const GROUP_PLAN_BUYER_RECOVERY_ACTION = "group.recovery.buyer";
 export const GROUP_PLAN_REFUND_RECOVERY_ACTION = "group.refund.recovery";
+export const GROUP_PLAN_INSTITUTION_APPROVAL_ACTION = "group.institution.approval";
 
 export type GroupPlanReviewCaller = { readonly userId: number };
 
@@ -43,6 +48,9 @@ export type GroupPlanReviewRouteDeps = {
   readonly resolveAdmin: (req: Request) => Promise<GroupPlanReviewCaller | undefined>;
   /** The configured billing site/environment; a refund recovery request must match it. */
   readonly site?: () => { readonly site: string; readonly environment: "test" | "live" };
+  /** Admin institution-approval store behind the production quote witness (GROUP-qa gap 3). */
+  readonly institutions?: GroupInstitutionApprovalStore;
+  readonly now?: () => Date;
 };
 
 export const groupPlanReviewDecisionSchema = z.strictObject({
@@ -180,6 +188,49 @@ export function registerGroupPlanReviewRoutes(app: Express, deps: GroupPlanRevie
       res.json({ ok: true, result });
     } catch {
       noStore(res).status(500).json({ error: "We could not record this Group Plan refund. Reload the queue and try again." });
+    }
+  });
+
+  // GROUP-qa gap 3: an administrator approves or revokes an institution for the Group Plan
+  // institution-only 10% (D-413 (4)(a)). The quote witness reads this decision; buyer input and
+  // email domains never assert it. No price or money rule changes here.
+  app.post(GROUP_PLAN_INSTITUTION_APPROVAL_PATH, parseJson, async (req, res) => {
+    try {
+      noStore(res);
+      if (!isTrustedAuthPost(req)) {
+        res.status(403).json({ error: "Use SkipWait to record this Group Plan institution decision." });
+        return;
+      }
+      const admin = await deps.resolveAdmin(req).catch(() => undefined);
+      if (!admin) {
+        res.status(403).json({ error: "Administrator access is required" });
+        return;
+      }
+      if (!deps.institutions) {
+        res.status(503).json({ error: "Group Plan institution approvals are unavailable right now" });
+        return;
+      }
+      const body = groupInstitutionApprovalInputSchema.safeParse(req.body ?? {});
+      if (!body.success) {
+        res.status(400).json({ error: "Choose a valid Group Plan institution decision" });
+        return;
+      }
+      const configured = deps.site?.();
+      if (configured && (body.data.site !== configured.site || body.data.environment !== configured.environment)) {
+        res.status(400).json({ error: "That institution belongs to a different billing site" });
+        return;
+      }
+      const decision = await deps.institutions.decide({
+        ...body.data, actorUserId: admin.userId, now: (deps.now ?? (() => new Date()))(),
+      });
+      record({
+        actorUserId: admin.userId, action: GROUP_PLAN_INSTITUTION_APPROVAL_ACTION, outcome: "success",
+        resourceType: "group_institution", resourceId: String(body.data.buyerCanonicalPersonId),
+        metadata: { status: decision.status, note: body.data.note ?? null },
+      });
+      res.json({ ok: true, status: decision.status });
+    } catch {
+      noStore(res).status(500).json({ error: "We could not record this Group Plan institution decision. Try again." });
     }
   });
 
