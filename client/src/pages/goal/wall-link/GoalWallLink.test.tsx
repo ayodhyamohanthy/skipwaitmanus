@@ -70,7 +70,7 @@ describe("GoalWallLink access gate (D-935)", () => {
   const codeRequiredAccess = { verified: true, verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: true };
 
   it("shows the in-session work-email step-up for a code_required session and never the verify card or manage fetch", () => {
-    const fetchMock = vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }));
+    const fetchMock = vi.fn(async (_url: string) => ({ ok: false, status: 404, json: async () => ({}) }));
     vi.stubGlobal("fetch", fetchMock);
     state.access = { status: "code_required", access: codeRequiredAccess } as unknown as ReferrerAccessState;
     renderWallLink();
