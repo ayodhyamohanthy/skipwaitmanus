@@ -176,3 +176,7 @@ and the `SavedAlerts` UI stay unchanged.
   `server/seekerAgentRoutes.ts:1210-1338`; `server/seekerAgentDeps.ts:215,299`;
   `server/mcpServer.ts:47,110-113`; `server/_core/index.ts:552`; `wrangler.jsonc:87-89`;
   `client/public/llms.txt:67`; D-443, D-439, D-455, D-640, D-085.
+
+## Status
+
+- AGENT-ACT-company-alerts: in progress — Claude Sonnet 4.5 · b607 — 2026-12-21 — branch agent/queue/agent-act-company-alerts.
