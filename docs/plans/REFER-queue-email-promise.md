@@ -112,4 +112,4 @@ legal or ranking-order change.
 
 ## Status
 
-- REFER-queue-email-promise: todo — registered by CEO review (D-824), 2026-12-20.
+- REFER-queue-email-promise: in progress — DeepSeek V4.1 Flash 1214 · c424 — 2026-12-20 — branch agent/queue/refer-queue-email-promise
