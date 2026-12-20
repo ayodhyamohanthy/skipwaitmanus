@@ -234,4 +234,4 @@ money, refund, login, identity, privacy or legal-text change; the policy version
 
 ## Status
 
-- AGENT-ACT-open-referrals: not started — registered by D-905 (CEO review, 2026-12-20).
+- AGENT-ACT-open-referrals: in progress — new-provider-19/deepseekv4.1-flash-1214 · ed38 — 2026-12-20 — branch agent/queue/agent-act-open-referrals.
