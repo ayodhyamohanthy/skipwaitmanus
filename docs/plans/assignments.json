@@ -8966,6 +8966,26 @@
       "epic": "D-212"
     },
     {
+      "id": "AUTH-one-tap-auto-silent",
+      "title": "A signed-out first visit on a slow or flaky connection shows an unprompted Google sign-in error toast when the background One Tap ceremony request fails: fail quietly before any prompt or user action",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-one-tap-auto-silent.md",
+      "tier": 2,
+      "lane": "auth-one-tap-auto-silent",
+      "branch": "agent/queue/auth-one-tap-auto-silent",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "docs/plans/AUTH-one-tap-auto-silent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
+    },
+    {
       "id": "D-048-R-employer-talent",
       "title": "Release the goal employer-talent page to production: add \"employer-talent\" to RELEASED (built and landed in D-048-p3-employer-talent) (D-317)",
       "row": "D-048",
@@ -24801,6 +24821,31 @@
       "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
     },
     {
+      "id": "PERF-requests-usable-live",
+      "title": "`/requests` at 390 slow 4G still fails its live budget after PERF-requests-usable and BUG-2665 merged: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-requests-usable.md",
+      "tier": 2,
+      "lane": "perf-requests-usable-live",
+      "branch": "agent/queue/perf-requests-usable-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.*.test.tsx",
+        "docs/plans/PERF-requests-usable.md",
+        "docs/qa/perf-requests-usable.md",
+        "design/goal-ui/captures/perf-requests-usable/**"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; measure the live 390 waterfall and fix the remaining measured cause; the QA filer closes #2665 only on a matching live pass (D-409)."
+    },
+    {
       "id": "PERF-inbox-usable",
       "title": "`/inbox` at 390 slow 4G: primary action usable under 5000 ms after the preload fix (#2739)",
       "row": "ROADMAP",
@@ -25131,6 +25176,34 @@
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-explore-company-lcp",
+      "title": "`/explore/<slug>` company page at 390 slow 4G: bring the primary action usable under 5000 ms (and LCP under 4000 ms) without changing what a seeker or employer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-company-lcp.md",
+      "tier": 2,
+      "lane": "perf-explore-company-lcp",
+      "branch": "agent/queue/perf-explore-company-lcp",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/companyPagePreloads.ts",
+        "scripts/companyPagePreloads.test.ts",
+        "scripts/companyPageFunction.test.ts",
+        "functions/explore/[slug].ts",
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/exploreCompany.*.test.tsx",
+        "docs/plans/PERF-explore-company-lcp.md",
+        "docs/qa/perf-explore-company-lcp.md",
+        "design/goal-ui/captures/perf-explore-company-lcp/**",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-409, D-438, D-437, D-434, D-200): Live QA network-public at 390 on web cb156940 measured document 200, LCP 2752 ms and commit usable 5613 ms > 5000 ms on /explore/wipro (run 50625460050, issue #3632 open); the 19 Dec 05:23 UTC run 50448562678 (web cf8a4695) measured 2524/4409 ms. Reproduce at 390 on a production build and live with the slow-4G profile, record the waterfall (document, entry, CSS, company preload chunks, API), make the smallest measured change, keep every public company fact, JSON-LD, cache-control, layout and accessible name unchanged; the QA filer closes #3632 only on a matching live pass (D-409)."
     },
     {
       "row": "ROADMAP",
@@ -28433,6 +28506,36 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
+    },
+    {
+      "id": "PERF-jobs-lcp-live",
+      "title": "`/jobs` at 390 slow 4G still fails its live budget after PERF-jobs-lcp merged: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lcp.md",
+      "tier": 2,
+      "lane": "perf-jobs-lcp-live",
+      "branch": "agent/queue/perf-jobs-lcp-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "docs/plans/PERF-jobs-lcp.md",
+        "docs/qa/perf-jobs-lcp.md",
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; measure the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fix the remaining measured cause; the QA filer closes #3633 only on a matching live pass (D-409)."
     },
     {
       "row": "ROADMAP",
@@ -33044,7 +33147,7 @@
       "tier": 2,
       "lane": "search-company-place-jobs-query",
       "branch": "agent/queue/search-company-place-jobs-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-966",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33105,6 +33208,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-950 CEO review (referrer journey focus; D-057, D-245, D-494, D-408, D-901, D-919, D-923, D-933, D-935, D-936, D-940, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 46bd87961): client/src/pages/goal/settings/NotificationsSection.tsx:39,59-69 reads useCompanyAccess and shows the Referrer alerts section (NewAskEmailRow :19-36 and SlackAlerts :67) whenever hasVerifiedWorkEmail(access.data) is true; useCompanyAccess (client/src/components/settings/settingsQueries.ts:6-8) calls fetchCompanyAccess (client/src/components/settings/settingsApi.ts:112-114), which returns only { verifiedCompanyAccess, workEmailDomain } and drops codeRequired, while the server sends codeRequired: body.verifiedCompanyAccess && !sessionPasses (server/privateReferralRoutes.ts:1354), and hasVerifiedWorkEmail (settingsApi.ts:118 -> isVerifiedReferrer, shared/referrerAccess.ts:69) is true for a code_required session. Both referrer actions inside are behind the D-057 session gate (server/referrerSessionGate.ts:270-292, 403 workEmailCodeRequiredBody(), shared/referrerStepUp.ts:25-26): PUT /api/referrer-preferences is in REFERRER_ACTION_ROUTES at server/referrerSessionGate.ts:123 (GET server/profileRoutes.ts:112-120 is not gated), so the email switch loads (NotificationsSection.tsx:21) and clicking it calls saveReferrerPreferences (:23 -> client/src/components/referrer-home/referrerData.ts:135-144,170-172) which throws the step-up sentence and the row shows only the generic 'We could not save that. Try again.' (:33) with no code field; GET/PUT/DELETE /api/referrer/slack-webhook are in REFERRER_ACTION_ROUTES at server/referrerSessionGate.ts:88-90 (handlers server/privateReferralRoutes.ts:537-566), so SlackAlerts (client/src/pages/goal/settings/slackAlerts.tsx:14) gets the 403, fetchSlackStatus (settingsApi.ts:146-148; readReply :104-110) throws 'Confirm your work email with a code to continue.', and :41 renders that step-up sentence as the GoalErrorState title with 'Nothing was changed. Check your connection and try again.' and a Try again that can never succeed, no code field and no step-up. Tests client/src/pages/settings.slackTriage.test.tsx:34-79 and settingsGoal.test.tsx:177-205,352-362 stub only a verified access payload and never cover code_required. No open row or PR covers it: D-935 wall-link, D-936 drives and referrer-setup, D-940 company verify links, D-933 find-candidates, D-923 conversation, D-901 inbox/home. Fix per packet docs/plans/REFER-settings-gate.md: in NotificationsSection read useReferrerAccess and render the referrer-alerts part by status - checking shows a status line and no switch/Slack form or referrer fetch, error shows the existing retryable access GoalErrorState, code_required shows GoalWorkEmailStepUp access={access.access} inside Section title=Referrer alerts with no NewAskEmailRow/SlackAlerts and no referrer fetch, unverified/signed-out render nothing (unchanged), verified shows the existing controls; update the useCompanyAccess comment in settingsQueries.ts and keep How we reach you, push, alert channels and copy unchanged; red-first tests in client/src/pages/settings.slackTriage.test.tsx mocking useReferrerAccess (code_required step-up with no switch/Slack form and no referrer fetch, checking, error retry, unverified hidden, verified existing tests green) and update the affected settingsGoal.test.tsx notifications/access-error cases without weakening them. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-settings-gate.md."
+    },
+    {
+      "id": "PICKER-landed-report-resync",
+      "title": "D-942's landed-report guard marks every bug-issue task with a landed report as stale forever (BUG-3632) and leaves a latest-landed/todo row stale with no re-sync path (REFER-setup-gate, PERF-phone-budget-2500, REFER-door-entries) (D-972)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-landed-report-resync.md",
+      "tier": 2,
+      "lane": "picker-landed-report-resync",
+      "branch": "agent/queue/picker-landed-report-resync",
+      "status": "todo",
+      "syncedTo": "D-972",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-landed-report-resync.md",
+        "docs/plans/tasks/1297-PICKER-landed-report-resync.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-972 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-942, D-509, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): D-942 added reportGap in scripts/nextTaskCore.mjs:1240-1246 (reportedLanded && task.status !== \"done\" ? \"landed-report-not-done\") and statusBoard :2037-2038 maps it to state \"stale (landed report)\"; bug-issue tasks are synthesized by bugIssueTask/bugIssueTaskFromBranch with status \"todo\" hardcoded (:229,251) and have no assignments row, so a landed bug task can never be done — BUG-3632 (issue #3632 OPEN, labels bug/automated; fix PR #3643 merged c0ab02432 2026-12-19T16:33:54Z; latest report d2cb694e2 landed) prints 'in progress · stale (landed report)' in --status; reportedLanded also sets done (:1273) and open false (:1275), so a latest-landed/todo assignment row is skipped by every hand-off with no re-sync path — main d9d5eb90d --status prints 'Report/row mismatches: 4 latest-landed row(s) not done; 27 done row(s) whose latest report is not landed' with REFER-setup-gate (PR #4125 baea85aeb, report 4d3d24312, todo, syncedTo D-936), PERF-phone-budget-2500 (PR #4126 5e753cf7c, report 3d05b3d45, todo, syncedTo D-941) and REFER-door-entries (PR #4131 0e26cfb76, report ae9aba232, todo, syncedTo D-948), all merged ancestors of d9d5eb90d. Register Tier 2 row PICKER-landed-report-resync (packet docs/plans/PICKER-landed-report-resync.md): exempt isBugIssueTask from the landed-report-not-done gap so landed bug tasks show done; hand a non-bug latest-landed/todo row as a resync pick that sets its row status done (never as a build); reconcile the three rows to done; red-first scripts/nextTask.test.ts cases keeping the D-942 cases; validate queueJsonCanonical --check, taskRows --check, validateAssignments [] and the scripts/ suites; set this row done and emit --report landed in its landing PR. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-report-resync.md."
     }
   ]
 }
