@@ -91,6 +91,23 @@ const archiveFixture = (changes: Record<string, unknown> = {}) => {
     creditWallets: [{ role: "seeker", balance: 1, monthlyCreditsRemaining: 1, monthlyAllowance: 3, monthlyCycleKey: "2026-12", plan: "free", subscriptionStatus: null, subscriptionCurrency: null, subscriptionCurrentTermEnd: null, updatedAt: iso(NOW) }],
     creditTransactions: [{ role: "seeker", tokenCount: 0, kind: "grant", createdAt: iso(NOW) }],
     privacyRequests: [{ id: 7, kind: "erasure", status: "declined", source: "account_settings", resolution: null, createdAt: iso(NOW - 60_000), updatedAt: iso(NOW) }],
+    pushDevices: [],
+    accountPreferences: [], notifications: [], savedRoles: [], jobAlerts: { savedSearches: [], watchedCompanies: [] },
+    askDrafts: [], verifiedEmployers: [], loginAliases: [], companySuggestions: [], userFeedback: [], blocks: [],
+    safetyReports: [], alertChannels: [],
+    consents: { openReferrals: [], referrerSearch: [], referrerSearchExclusions: [], talentDiscovery: [], hiddenCompanies: [] },
+    outcomeReports: [], circles: [], drives: [], requestSaves: [], requestPasses: [],
+    agentGrants: { grants: [], pausedAt: null, updatedAt: null },
+    referrerRequests: { requests: [], transitions: [] }, passkeys: [], shareCards: [], fastTrackLinks: [],
+    personalInvites: [], requestShareLinks: [], wallLink: [], verifiedHistoryLinks: [], referralProofLinks: [],
+    driveCoHosts: [], openReferralInterests: [], referrerSearchInterests: [], preAcceptQuestions: [],
+    landedJourney: [], userFollows: [], exportRequests: [], employmentHistory: [], moderationAppeals: [],
+    subscriptionCancellationFeedback: [], seekerLevels: [], trustScoreSnapshots: [], agentDrafts: [],
+    agentEvents: [], assistantConnections: [], developerApps: [], askInviteLinks: [], referralReviewDeliveries: [],
+    referrerReviewEmailLinks: [], companyClaimChallenges: [], referralDocumentAccessGrants: [],
+    referralAvailabilitySlots: [], askWorkItems: [], askOrigins: [], askCosts: [], personalReferralRewards: [],
+    companyCoverageRewards: [], planCreditGrants: [], promoCreditGrants: [], bandedReferralBalances: [],
+    billingInvoices: [], billingCustomers: [], companyBonusReports: [],
     ...changes,
   };
   const readme = [
@@ -121,10 +138,8 @@ describe("export archive ownership proof", () => {
     expect(Object.keys(archive.sections)).toEqual([...EXPORT_SECTIONS]);
     expect(archive.readme).toContain(`Format: ${EXPORT_FORMAT}`);
     expect(problemsOf(archive)).toEqual([]);
-    expect(exportCounts(archive.sections)).toEqual({
-      account: 1, profile: 1, referralRequests: 1, uploadedDocuments: 1, acceptedConversations: 1,
-      publishedOpportunities: 0, creditWallets: 1, creditTransactions: 1, privacyRequests: 1,
-    });
+    const nonEmpty = new Set(["account", "profile", "referralRequests", "uploadedDocuments", "acceptedConversations", "creditWallets", "creditTransactions", "privacyRequests"]);
+    expect(exportCounts(archive.sections)).toEqual(Object.fromEntries(EXPORT_SECTIONS.map(section => [section, nonEmpty.has(section) ? 1 : 0])));
     expect(EXPORT_FILES).toContain("README.txt");
   });
 
@@ -135,6 +150,9 @@ describe("export archive ownership proof", () => {
     ["message_outside_account", { acceptedConversations: [{ id: 3, referralRequestId: 1, senderId: 77, recipientId: 99, body: "Hello", readAt: null, createdAt: iso(NOW) }] }],
     ["document_path_invalid", { uploadedDocuments: [{ id: 8, fileName: "qa.pdf", mimeType: "application/pdf", fileSize: 1200, createdAt: iso(NOW), downloadPath: "/api/documents/9" }] }],
     ["sensitive_field", { account: { ...account, passwordHash: "never" } }],
+    ["sensitive_field", { shareCards: [{ id: 1, referralRequestId: 1, isActive: true, createdAt: iso(NOW), revokedAt: null, shareToken: "never" }] }],
+    ["section_unexpected_field", { agentGrants: { grants: [{ id: 1, name: "Agent", keyHash: "never" }], pausedAt: null, updatedAt: null } }],
+    ["block_invalid", { blocks: [{ blockedUserId: 41, reason: null, createdAt: iso(NOW) }] }],
   ])("rejects a foreign or leaked record (%s)", (code, changes) => {
     const archive = archiveFixture(changes as Record<string, unknown>);
     expect(problemsOf(archive)).toContain(code);
