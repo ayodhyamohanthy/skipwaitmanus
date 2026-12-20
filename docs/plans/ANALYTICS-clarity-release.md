@@ -1,16 +1,16 @@
-# ANALYTICS-clarity-release: the built Microsoft Clarity replay is never loaded because the repository secret `VITE_CLARITY_PROJECT_ID` is absent (D-834)
+# ANALYTICS-clarity-release: the built Microsoft Clarity replay is never loaded because the repository secret `VITE_CLARITY_PROJECT_ID` is absent (D-842)
 
 | Field | Value |
 |---|---|
 | Task / tier | `ANALYTICS-clarity-release` / Tier 2 |
 | Lane / branch | `analytics-clarity-release` / `agent/queue/analytics-clarity-release` |
 | Depends on | none (`AUDIT-analytics-consent` is done; the owner step is the Clarity project id) |
-| Tracked issue | none (D-490 A5, D-834) |
-| Checked | main `1dd6811f5`, D-834 |
+| Tracked issue | none (D-490 A5, D-842) |
+| Checked | main `1dd6811f5`, D-842 |
 
 ## Why
 
-D-481 asks for every unbuilt or switched-off feature to be opened; D-834 is the CEO review
+D-481 asks for every unbuilt or switched-off feature to be opened; D-842 is the CEO review
 (D-481 focus: a switched-off feature with no finishing row). The consent-gated Microsoft Clarity
 session replay was wired by `AUDIT-analytics-consent` (D-490 A5, `done`, PR #2632, `d1342e53e`):
 the CSP allows Clarity's hosts, the cookie notice offers the two-choice form when an analytics id
@@ -63,7 +63,7 @@ No row or open pull request carries it:
   `VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}` in the `Build web app` env and
   add the comment beside it:
   ```yaml
-  # ANALYTICS-clarity-release (D-490 A5/D-481/D-834); the public Clarity project id comes from the owner's
+  # ANALYTICS-clarity-release (D-490 A5/D-481/D-842); the public Clarity project id comes from the owner's
   # repository secret; an unset secret expands empty and Clarity never loads. Rollback: remove the secret or the line.
   VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}
   ```
@@ -130,4 +130,4 @@ privacy-text, legal-text or ranking-order change.
 
 ## Status
 
-- ANALYTICS-clarity-release: todo — registered by CEO review (D-834), 2026-12-20.
+- ANALYTICS-clarity-release: todo — registered by CEO review (D-842), 2026-12-20.

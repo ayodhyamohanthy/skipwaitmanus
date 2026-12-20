@@ -116,7 +116,8 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(rendered.rootHtml);
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.robots).toBe("noindex,follow");
-    expect(dom.body.textContent).toContain("No jobs were returned by this successful careers check.");
+    expect(dom.body.textContent).toContain("We can’t read Cedarworks’ job list yet. Its jobs may be on its own careers site.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
     expect(dom.querySelector('[role="alert"]')).toBeNull();
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
     expect(dom.querySelector('a[href="https://cedarworks.com/"]')?.textContent).toContain("official website");
@@ -132,10 +133,20 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(rendered.rootHtml);
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.robots).toBe("noindex,follow");
-    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
+    expect(dom.body.textContent).not.toContain("Check your connection");
     expect(dom.querySelector('a[href="/explore/cedarworks"]')?.textContent).toBe("Try again");
+    expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
+    expect(dom.querySelector('a[href="https://cedarworks.com/"]')?.textContent).toContain("official website");
     expect(dom.querySelector("time, [aria-label='Careers-site jobs'], [data-company-seo-presence]")).toBeNull();
     expect(dom.body.textContent).not.toMatch(/No jobs|0 jobs|No referrers|Referrers here/);
+  });
+
+  it("keeps the checked-sources wording when an empty check read a careers source", () => {
+    const input = ready({ state: "empty", jobs: [], total: 0, truncated: false, indexable: false, presence: "none" });
+    const dom = parse(renderCompanySeoHtml(input, NOW).rootHtml);
+    expect(dom.body.textContent).toContain("No jobs were returned by these checked careers sources.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
   });
 
   it("renders not-found with no company facts or canonical and a working search alternative", () => {

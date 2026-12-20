@@ -184,4 +184,5 @@ and store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-saved-roles: todo — registered by D-836 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-saved-roles: in progress — new-provider-18/deepseekv4.1-flash-1214 · 32dc — 2026-12-20 — branch agent/queue/agent-act-saved-roles
+- Evidence: `GET /api/agent/v1/saved-roles` (any live grant), `PUT`/`DELETE /api/agent/v1/saved-roles/:jobId` (`draft` scope) in `server/seekerAgentRoutes.ts`, wired in `server/seekerAgentDeps.ts` to `listSavedRoles`/`setSavedRole`; strict schemas and `AGENT_ERROR.savedRolesScope` in `shared/seekerAgents.ts`; `llms.txt` and `scripts/llmsTxt.test.ts` updated. Red-first `server/seekerAgentSavedRoles.test.ts` 13/13 (12 failed before the routes), affected agent suites + `savedRoleState` + `llmsTxt` 219/219; `pnpm check`, design-token audit, migration lint and deploy-trigger check pass. Full gate and live readback after deploy pending.
