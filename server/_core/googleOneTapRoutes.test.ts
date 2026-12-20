@@ -1,10 +1,16 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 import { GoogleOneTapCeremonyError, type GoogleOneTapCeremony } from "./googleOneTapCeremony";
 import { GoogleOneTapIdentityError } from "./googleOneTapIdentity";
 import { registerGoogleOneTapRoutes, type GoogleOneTapRouteOptions } from "./workosAuth";
+
+const sentry = vi.hoisted(() => ({ capture: vi.fn() }));
+vi.mock("../sentry", async importOriginal => ({
+  ...(await importOriginal<typeof import("../sentry")>()),
+  captureServerError: sentry.capture,
+}));
 
 const now = new Date("2026-12-15T10:00:00.000Z");
 const proof = { subject: "google-sub-1", email: "seeker@gmail.com", emailAuthoritative: true };
@@ -18,6 +24,7 @@ type HarnessOverrides = {
   resolverError?: Error;
   blocked?: boolean;
   standing?: string;
+  loginError?: Error;
 };
 
 function harness(overrides: HarnessOverrides = {}) {
@@ -37,6 +44,7 @@ function harness(overrides: HarnessOverrides = {}) {
     }),
   };
   const completeLogin = vi.fn(async (_req: Request, res: Response) => {
+    if (overrides.loginError) throw overrides.loginError;
     if (overrides.blocked) return { status: "blocked" as const, code: "ACCOUNT_NOT_ACTIVE" as const };
     res.cookie("app_session_id", "session-cookie", { httpOnly: true, secure: true });
     return { status: "signed_in" as const, openId: "workos_user_ABC123", userId: 42 };
@@ -55,6 +63,8 @@ function harness(overrides: HarnessOverrides = {}) {
 
 const origin = { Host: "localhost", Origin: "http://localhost" };
 const cookieHeader = "skipwait_one_tap_ceremony=ceremony-token-1";
+
+beforeEach(() => sentry.capture.mockClear());
 
 describe("D-510 One Tap availability and ceremony routes", () => {
   it("stays off by default and answers 404 on both endpoints", async () => {
@@ -156,13 +166,65 @@ describe("D-510 One Tap verification route", () => {
     expect(completeLogin).not.toHaveBeenCalled();
   });
 
-  it("maps identity link/conflict refusals and provider outage safely", async () => {
-    const conflict = await verify({ credential: "google-jwt" }, { resolverError: new GoogleOneTapIdentityError("link_required") });
-    expect(conflict.res.status).toBe(409);
-    expect(conflict.res.body.code).toBe("use_another_method");
-    expect(conflict.completeLogin).not.toHaveBeenCalled();
-    const outage = await verify({ credential: "google-jwt" }, { resolverError: new GoogleOneTapIdentityError("provider_unavailable") });
-    expect(outage.res.status).toBe(503);
+  it.each(["link_required", "identity_conflict"] as const)("continues identity %s to Google sign-in with the email prefilled", async code => {
+    const { res, completeLogin } = await verify(
+      { credential: "google-jwt", returnTo: "/explore/acme?x=1" },
+      { resolverError: new GoogleOneTapIdentityError(code) },
+    );
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("use_another_method");
+    expect(res.body.error).toMatch(/Google/);
+    const destination = new URL(res.body.redirectTo, "http://localhost");
+    expect(destination.pathname).toBe("/api/auth/workos/sign-in");
+    expect(destination.searchParams.get("provider")).toBe("google");
+    expect(destination.searchParams.get("login_hint")).toBe("seeker@gmail.com");
+    expect(destination.searchParams.get("returnTo")).toBe("/explore/acme?x=1");
+    expect(completeLogin).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Google sign-in continuation on this origin", async () => {
+    const { res } = await verify(
+      { credential: "google-jwt", returnTo: "https://evil.example/x" },
+      { resolverError: new GoogleOneTapIdentityError("link_required") },
+    );
+    expect(new URL(res.body.redirectTo, "http://localhost").searchParams.get("returnTo")).toBe("/explore");
+  });
+
+  it("names the closed upstream failure in Sentry when the identity provider is unavailable", async () => {
+    class UpstreamFailure extends Error {
+      readonly code = "not_found";
+      readonly status = 404;
+      constructor() { super("WorkOS said seeker@gmail.com and token_secret were missing"); this.name = "WorkOSError"; }
+    }
+    const { res } = await verify({ credential: "google-jwt" }, { resolverError: new UpstreamFailure() });
+    expect(res.status).toBe(503);
+    expect(sentry.capture).toHaveBeenCalledWith(expect.objectContaining({ message: "ONE_TAP_IDENTITY_UNAVAILABLE" }), expect.objectContaining({
+      route: "/api/auth/one-tap/verify", stage: "identity", upstream: "WorkOSError:not_found",
+    }));
+    const recorded = JSON.stringify(sentry.capture.mock.calls.at(-1));
+    expect(recorded).not.toContain("seeker@gmail.com");
+    expect(recorded).not.toContain("token_secret");
+  });
+
+  it("names the ceremony stage and its closed code in Sentry", async () => {
+    const { res } = await verify({ credential: "google-jwt" }, { ceremonyError: new GoogleOneTapCeremonyError("unavailable") });
+    expect(res.status).toBe(503);
+    expect(sentry.capture).toHaveBeenCalledWith(expect.objectContaining({ message: "ONE_TAP_CEREMONY_UNAVAILABLE" }), expect.objectContaining({
+      route: "/api/auth/one-tap/verify", stage: "ceremony", code: "unavailable", upstream: "GoogleOneTapCeremonyError:unavailable",
+    }));
+  });
+
+  it("names the session stage and its closed upstream failure in Sentry", async () => {
+    class SessionWriteError extends Error {
+      readonly status = 503;
+      constructor() { super("session store rejected seeker@gmail.com"); this.name = "SessionError"; }
+    }
+    const { res } = await verify({ credential: "google-jwt" }, { loginError: new SessionWriteError() });
+    expect(res.status).toBe(503);
+    expect(sentry.capture).toHaveBeenCalledWith(expect.objectContaining({ message: "ONE_TAP_SESSION_FAILED" }), expect.objectContaining({
+      route: "/api/auth/one-tap/verify", stage: "session", upstream: "SessionError:503",
+    }));
+    expect(JSON.stringify(sentry.capture.mock.calls.at(-1))).not.toContain("seeker@gmail.com");
   });
 
   it("refuses a referrer's verified work email and sends the person to the work-email code", async () => {

@@ -15,11 +15,13 @@ import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
+import { REFERRER_SEARCH_ENABLED } from "@shared/referrerSearch";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
 import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
+import { parseJobPathSegment } from "@shared/jobPath";
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -53,6 +55,10 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+// RSEARCH-release (D-460/D-526): candidate search for verified referrers; 404 while the source switch is off.
+const FindCandidates = lazy(() => import("./pages/goal/referrer/FindCandidates"));
+const WallLink = lazy(() => import("./pages/goal/wall-link/GoalWallLink"));
+const WallReferrerLinkPublic = lazy(() => import("./pages/goal/wall-link/GoalWallReferrerLinkPublic"));
 const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
@@ -69,8 +75,21 @@ const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
 // WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
 const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
+const GoalRadar = lazy(() => import("./pages/goal/radar/GoalRadar"));
+// REFERRAL-proof-link (D-556, D-558, D-569): participant proof-link management and the public token page.
+const GoalReferralProof = lazy(() => import("./pages/goal/referral-proof/GoalReferralProof"));
+const GoalReferralProofPublic = lazy(() => import("./pages/goal/referral-proof/GoalReferralProofPublic"));
+// VERIFIED-history (D-553): the person's private verified work history and its public share page.
+const GoalVerifiedHistory = lazy(() => import("./pages/goal/verified-history/GoalVerifiedHistory"));
+const GoalVerifiedHistoryPublic = lazy(() => import("./pages/goal/verified-history/GoalVerifiedHistoryPublic"));
 // CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
 const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
+// GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's paid-seat claim and permissions; the API answers
+// 404 while GROUP_PLAN_ENABLED is off, so the pages render no data and no public promise.
+const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGroupClaim"));
+const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
+// GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
+const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
@@ -150,6 +169,18 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
+/** SEARCH-job-pages-pages (D-545): `/jobs/<id>-<slug>` selects that role on the existing explorer. */
+function JobPathRedirect() {
+  if (typeof window === "undefined") return null;
+  const segment = window.location.pathname.replace(/^\/jobs\//, "").replace(/\/+$/, "");
+  const parsed = parseJobPathSegment(segment);
+  if (!parsed) return <Redirect to="/jobs" replace />;
+  const params = new URLSearchParams(window.location.search);
+  params.delete("job");
+  params.set("job", String(parsed.id));
+  return <Redirect to={`/jobs?${params.toString()}`} replace />;
+}
+
 function Router() {
   return (
     <RouteErrorBoundary>
@@ -196,12 +227,16 @@ function Router() {
           <Route path="/referrer-home">
             <AppShell><ReferrerHome /></AppShell>
           </Route>
+          <Route path="/referrer/find-candidates">
+            {REFERRER_SEARCH_ENABLED ? <AppShell><FindCandidates /></AppShell> : <NotFound />}
+          </Route>
           <Route path="/invite">
             <AppShell><Invite /></AppShell>
           </Route>
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/referrer/wall-link" component={WallLink} />
           <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
@@ -251,6 +286,15 @@ function Router() {
           </Route>
           <Route path="/messages" component={Messages} />
           <Route path="/share" component={ShareHub} />
+          <Route path="/radar">
+            <AppShell><GoalRadar /></AppShell>
+          </Route>
+          <Route path="/referral-proof">
+            <AppShell><GoalReferralProof /></AppShell>
+          </Route>
+          <Route path="/verified-history">
+            <AppShell><GoalVerifiedHistory /></AppShell>
+          </Route>
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
           </Route>
@@ -259,6 +303,12 @@ function Router() {
           </Route>
           <Route path="/circles">
             {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/groups/claim" component={GoalGroupClaim} />
+          <Route path="/groups/claim/:token" component={GoalGroupClaim} />
+          <Route path="/groups/permissions" component={GoalGroupPermissions} />
+          <Route path="/groups">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
           </Route>
           <Route path="/drive/:driveSlug">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalReferralDrive /></AppShell> : <NotFound />}
@@ -293,6 +343,8 @@ function Router() {
           <Route path="/cancellations" component={CancellationPolicy} />
           <Route path="/about" component={About} />
           <Route path="/how-it-works" component={GoalHowItWorks} />
+          <Route path="/proof/:token" component={GoalReferralProofPublic} />
+          <Route path="/history/:token" component={GoalVerifiedHistoryPublic} />
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
@@ -320,7 +372,9 @@ function Router() {
           <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
+          <Route path="/w/:token" component={WallReferrerLinkPublic} />
           <Route path="/jobs" component={JobExplorer} />
+          <Route path="/jobs/:jobPath" component={JobPathRedirect} />
           <Route path="/employer" component={EmployerDashboard} />
           <Route path="/employer/talent" component={TalentDiscovery} />
           <Route path="/employer/billing" component={EmployerBilling} />
@@ -354,4 +408,4 @@ function Router() {
 }
 function PwaSessionContinuity(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(isLoaded&&isSignedIn)markSecureSessionVerified()},[isLoaded,isSignedIn]);return null}const personalInviteStorageKey="skipwait:personal-invite-code";
 function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(typeof window==="undefined")return;const inviteCode=new URLSearchParams(window.location.search).get("invite")?.trim()??"";if(/^r\d+-[a-f0-9]{8}$/i.test(inviteCode))sessionStorage.setItem(personalInviteStorageKey,inviteCode)},[]);useEffect(()=>{if(!isLoaded||!isSignedIn)return;const inviteCode=sessionStorage.getItem(personalInviteStorageKey);if(!inviteCode)return;void fetch("/api/personal-invites/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({inviteCode})}).finally(()=>sessionStorage.removeItem(personalInviteStorageKey))},[isLoaded,isSignedIn]);return null}
-export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light"><SmokeProvider><TooltipProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><AppToaster/><Router/></TooltipProvider></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><TooltipProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><AppToaster/></TooltipProvider></SmokeProvider></ThemeProvider></ErrorBoundary>}

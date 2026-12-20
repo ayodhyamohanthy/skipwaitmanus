@@ -21,7 +21,9 @@ The one search box on `/explore` (and the home search) accepts anything and deci
 4. **Anything else** (a job title, skill or keyword): searches catalog job titles (and locations) across all
    companies with jobs, newest first, each result showing company, title, location, "Referrers here" or
    "No referrers yet", the title as the link to the job's `applyUrl`, and "Ask for a referral" as the one action
-   (D-562, Dec 17 2026, replaced the separate "Apply on the careers site" link).
+   (D-562, Dec 17 2026, replaced the separate "Apply on the careers site" link). For Ashby and Lever jobs the
+   `applyUrl` is the posting page with the full description (`jobUrl`, `hostedUrl`), not the application form
+   (issue #3054); the form is stored only when a board gives no posting page.
 
 One server endpoint answers all four (`GET /api/search?q=`), with Zod-validated input and output, a length cap
 and a rate limit; no new data source and no paid API. Empty states say what to try next and offer the "invite

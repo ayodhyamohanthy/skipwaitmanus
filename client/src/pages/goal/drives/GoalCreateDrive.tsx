@@ -9,11 +9,16 @@ import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import {
   GoalButton,
+  GoalErrorState,
   GoalField,
   GoalFieldError,
   GoalNextStep,
+  GoalSkeletonRows,
   GoalTextInput,
 } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
 import {
@@ -23,11 +28,12 @@ import {
   type PublicReferralDrive,
   type ReferralDriveProvenance,
 } from "@shared/referralDrives";
+import { WORK_EMAIL_CODE_REQUIRED_ERROR } from "@shared/referrerStepUp";
 
 /** The page's one h1 in the referrer's words. */
 export const GOAL_PAGE = { goalLine: "Share the roles your team is hiring for." } as const;
 
-export const DRIVE_CREATE_API_PATH = "/api/referral-drives";
+export const DRIVE_CREATE_API_PATH = "/api/drives";
 
 const TITLE_LIMIT = 180;
 const SUMMARY_LIMIT = 2000;
@@ -49,19 +55,57 @@ function serverError(body: unknown): string | null {
   return typeof message === "string" && message.trim() ? message.trim().slice(0, 300) : null;
 }
 
+type PublishError = { message: string; verifyLink?: boolean };
+
+/** Server drive refusals are fixed machine codes; every known one gets plain copy (D-153). */
+const DRIVE_ERROR_COPY: ReadonlyMap<string, string> = new Map([
+  ["verify_work_email", "Verify your work email before publishing a drive."],
+  ["work_email_code_required", WORK_EMAIL_CODE_REQUIRED_ERROR],
+  ["rate_limited", "Too many tries. Wait a minute and try again."],
+  ["invalid_input", "Check the drive details and try again."],
+  ["operation_conflict", "This drive was already published. Reload the page to see it."],
+  ["temporarily_unavailable", "We couldn't publish this drive. Try again."],
+  ["sign_in_required", "Sign in and verify your work email to publish a drive."],
+]);
+const MACHINE_CODE = /^[a-z][a-z0-9_]*$/;
+
+function driveErrorCode(body: unknown): string | null {
+  if (typeof body !== "object" || body === null) return null;
+  const record = body as { error?: unknown; code?: unknown };
+  for (const value of [record.error, record.code]) {
+    if (typeof value === "string" && DRIVE_ERROR_COPY.has(value.trim())) return value.trim();
+  }
+  return null;
+}
+
+function plainDriveError(body: unknown, fallback: string): PublishError {
+  const code = driveErrorCode(body);
+  if (code) {
+    return {
+      message: DRIVE_ERROR_COPY.get(code) ?? fallback,
+      ...(code === "verify_work_email" ? { verifyLink: true } : {}),
+    };
+  }
+  const raw = serverError(body);
+  // An existing plain sentence stays as written; an unknown machine code never reaches the screen.
+  if (raw && !MACHINE_CODE.test(raw)) return { message: raw };
+  return { message: fallback };
+}
+
 function emptyRole(key: number): RoleDraft {
   return { key, title: "", provenance: "career_portal_confirmed", roleUrl: "" };
 }
 
 export default function GoalCreateDrive() {
   const { isLoaded, isSignedIn } = useAuth();
+  const access = useReferrerAccess();
   const [title, setTitle] = useState("");
   const [teamSummary, setTeamSummary] = useState("");
   const [roles, setRoles] = useState<RoleDraft[]>(() => [emptyRole(1)]);
   const [nextKey, setNextKey] = useState(2);
   const [attested, setAttested] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PublishError | null>(null);
   const [result, setResult] = useState<PublicReferralDrive | null>(null);
   const [copied, setCopied] = useState(false);
   // The retry of a lost response sends the same operation key, so a double tap never creates two drives.
@@ -90,10 +134,10 @@ export default function GoalCreateDrive() {
   const publish = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!title.trim()) return setError("Add a title for this drive.");
-    if (!teamSummary.trim()) return setError("Add a short summary of the team.");
-    if (roles.some(role => !role.title.trim())) return setError("Add a title for every role.");
-    if (!attested) return setError("Confirm you are a verified employee and these roles are real.");
+    if (!title.trim()) return setError({ message: "Add a title for this drive." });
+    if (!teamSummary.trim()) return setError({ message: "Add a short summary of the team." });
+    if (roles.some(role => !role.title.trim())) return setError({ message: "Add a title for every role." });
+    if (!attested) return setError({ message: "Confirm you are a verified employee and these roles are real." });
     const payload = {
       title: title.trim(),
       teamSummary: teamSummary.trim(),
@@ -107,7 +151,7 @@ export default function GoalCreateDrive() {
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const roleIndex = issue?.path[0] === "roles" && typeof issue.path[1] === "number" ? issue.path[1] : null;
-      return setError(roleIndex !== null ? `Role ${roleIndex + 1}: ${issue?.message ?? "Check this role."}` : issue?.message ?? "Check the drive details.");
+      return setError({ message: roleIndex !== null ? `Role ${roleIndex + 1}: ${issue?.message ?? "Check this role."}` : issue?.message ?? "Check the drive details." });
     }
     setSubmitting(true);
     try {
@@ -120,17 +164,23 @@ export default function GoalCreateDrive() {
           body: JSON.stringify(parsed.data),
         });
       } catch {
-        return setError("We couldn't reach SkipWait. Check your connection and try again.");
+        return setError({ message: "We couldn't reach SkipWait. Check your connection and try again." });
       }
       let body: unknown = null;
       try { body = await response.json(); } catch { /* handled below */ }
       if (!response.ok) {
-        if (response.status === 401) return setError("Sign in and verify your work email to publish a drive.");
-        if (response.status === 403) return setError(serverError(body) ?? "Only a verified employee can publish a drive for their own company.");
-        return setError(serverError(body) ?? "We couldn't publish this drive. Try again.");
+        if (response.status === 401) return setError({ message: "Sign in and verify your work email to publish a drive." });
+        const record = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
+        if (isWorkEmailCodeRequired(response.status, record)) {
+          notifyWorkEmailCodeRequired();
+          return setError({ message: WORK_EMAIL_CODE_REQUIRED_ERROR });
+        }
+        return setError(plainDriveError(body, response.status === 403
+          ? "Only a verified employee can publish a drive for their own company."
+          : "We couldn't publish this drive. Try again."));
       }
       const created = publicReferralDriveSchema.safeParse(body);
-      if (!created.success) return setError("The drive was saved, but we couldn't read its details. Reload this page and check your drive link.");
+      if (!created.success) return setError({ message: "The drive was saved, but we couldn't read its details. Reload this page and check your drive link." });
       setResult(created.data);
     } finally {
       setSubmitting(false);
@@ -165,7 +215,7 @@ export default function GoalCreateDrive() {
     );
   }
 
-  if (!isSignedIn) {
+  if (!isSignedIn || access.status === "signed-out") {
     return (
       <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass}>
         {header}
@@ -190,6 +240,52 @@ export default function GoalCreateDrive() {
               <GoalButton variant="primary" touch="large" asChild><Link href={drivePath}>Open your drive</Link></GoalButton>
               <GoalButton variant="ghost" onClick={() => { void copyLink(); }}>{copied ? "Link copied" : "Copy drive link"}</GoalButton>
             </div>
+          </GoalNextStep>
+        </div>
+      </main>
+    );
+  }
+
+  if (access.status === "checking") {
+    return (
+      <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass} aria-busy="true">
+        {header}
+        <div className="mx-4 mt-6 gdesk:mx-5"><GoalSkeletonRows density="ask" count={3} /></div>
+      </main>
+    );
+  }
+
+  if (access.status === "error") {
+    return (
+      <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass}>
+        {header}
+        <div className="mx-4 mt-6 gdesk:mx-5">
+          <GoalErrorState
+            title="We couldn’t check your work-email verification."
+            body={access.error.message || "Check your connection and try again."}
+            retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }}
+          />
+        </div>
+      </main>
+    );
+  }
+
+  if (access.status === "code_required") {
+    return (
+      <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass}>
+        {header}
+        <GoalWorkEmailStepUp access={access.access} />
+      </main>
+    );
+  }
+
+  if (access.status !== "verified") {
+    return (
+      <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass}>
+        {header}
+        <div className="mx-4 my-5 gdesk:mx-5">
+          <GoalNextStep reason="Verify your work email to publish roles for your own company. Colleagues can then co-host the drive.">
+            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify your work email</Link></GoalButton></div>
           </GoalNextStep>
         </div>
       </main>
@@ -237,7 +333,13 @@ export default function GoalCreateDrive() {
               <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1 size-4 shrink-0 accent-g-ink" />
               <span>I am a verified employee at this company and these roles are real. I understand the drive is public for 30 days and SkipWait never promises a referral.</span>
             </label>
-            {error ? <GoalFieldError role="alert">{error}</GoalFieldError> : null}
+            {error ? (
+              <GoalFieldError role="alert">
+                {error.verifyLink
+                  ? <><Link href="/verify" className="underline underline-offset-[3px]">Verify your work email</Link> before publishing a drive.</>
+                  : error.message}
+              </GoalFieldError>
+            ) : null}
             <div>
               <GoalButton type="submit" variant="primary" touch="large" busy={submitting} busyLabel="Publishing…">Publish drive</GoalButton>
             </div>

@@ -12,11 +12,11 @@ test("withdraw returns the referral", async ({ context, page }) => {
   await attachResume(page);
   const { status } = await sendAsk(page);
   expectCreated(status);
-  await expect(page.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
   await dismissBothRolesPromptIfShown(page);
   await expect.poll(() => readBalance(page)).toBe(before - cost);
 
-  await page.getByRole("link", { name: "See my asks" }).click();
+  await page.getByRole("link", { name: "See my referrals" }).click();
   await page.getByRole("link", { name: "View request" }).click();
   await expect(page).toHaveURL(/\/conversation\/\d+/);
   await page.getByRole("button", { name: "Withdraw request" }).click();

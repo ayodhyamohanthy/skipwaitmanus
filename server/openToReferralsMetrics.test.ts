@@ -11,7 +11,7 @@ const interest = (id: number, seekerPersonId = 1, requestId: number | null = 10)
   ({ id, seekerPersonId, referrerPersonId: 3, consentId: seekerPersonId, companyId: 1, catalogJobId: 1, requestId, createdAt: at(17) });
 const request = (id: number, seekerPersonId = 1, firstVisibleAt: string | null = at(18)): NonNullable<OpenReferralMetricsSnapshot["requests"]>[number] =>
   ({ id, seekerPersonId, companyId: 1, createdAt: at(18), firstVisibleAt });
-const transition = (id: number, requestId: number, createdAt = at(18, 2), action: "approve" | "review" | "pass" = "review", resultingStatus: "approved" | "other" = "approved"): NonNullable<OpenReferralMetricsSnapshot["transitions"]>[number] =>
+const transition = (id: number, requestId: number, createdAt = at(18, 2), action: "approve" | "review" | "pass" | "decline" = "review", resultingStatus: "approved" | "other" = "approved"): NonNullable<OpenReferralMetricsSnapshot["transitions"]>[number] =>
   ({ id, requestId, createdAt, action, resultingStatus, actorPersonId: 3, operationKey: `operation-${id}` });
 function snapshot(): OpenReferralMetricsSnapshot {
   return {
@@ -103,6 +103,14 @@ describe("OPEN aggregate calculation", () => {
     const report = buildOpenReferralMetrics(query, input);
     expect(report.activity).toMatchObject({ currentWeek: 0, previousWeek: 1, prePilotWeek: 1, prePilotPreviousWeek: 1, baselineWeeklyMean: 1, gate: "below" });
     expect(report.activity.samplesCount).toBe(5);
+  });
+
+  it("counts a rules-post decline as referrer activity beside approve, review and pass (D-757)", () => {
+    const input = snapshot();
+    input.transitions?.push({ ...transition(3, 20, at(18, 6), "decline", "other"), actorPersonId: 4 });
+    const report = buildOpenReferralMetrics(query, input);
+    expect(report.activity).toMatchObject({ previousWeek: 2 });
+    expect(report.activity.samplesCount).toBe(4);
   });
 
   it("only kills on structured scoped privacy evidence, never on erasure gaps", () => {

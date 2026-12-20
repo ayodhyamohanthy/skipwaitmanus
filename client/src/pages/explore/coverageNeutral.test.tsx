@@ -170,7 +170,7 @@ describe("composer routing presentation (D-176, D-180)", () => {
     const field = await screen.findByLabelText("Job link");
     fireEvent.change(field, { target: { value: "https://careers.wipro.com/jobs/1234567-product-designer" } });
     // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe(quoteStatus === "pending" ? "Pricing this ask…" : "We could not price this ask"), { timeout: 5_000 });
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe(quoteStatus === "pending" ? "Pricing this referral request…" : "We could not price this referral request"), { timeout: 5_000 });
     fireEvent.keyDown(field, { key: "Enter", metaKey: true });
     fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
     expect(sentPosts(fetchMock)).toHaveLength(0);
@@ -204,6 +204,15 @@ describe("composer routing presentation (D-176, D-180)", () => {
     expect(result.current.reasons[0]).toContain("checkout redesign");
     expect(trackEvent).not.toHaveBeenCalled();
   });
+
+  it("D-791: a failed send with no server message uses the referral-request fallback", async () => {
+    stub(true, { sendStatus: 500, sendBody: [] });
+    const { result } = renderComposer(true);
+    await fillComposer(result);
+    act(() => result.current.send());
+    await waitFor(() => expect(result.current.sendError).toBe("We could not send this referral request"));
+    expect(result.current.sent).toBeNull();
+  });
 });
 
 describe("the same pre-send state for every company (D-176)", () => {
@@ -222,7 +231,7 @@ describe("the same pre-send state for every company (D-176)", () => {
     expect(body).toContain("Only verified Wipro employees can see it");
     expect(body).not.toContain("Goes to verified Wipro employees");
     for (const phrase of FORBIDDEN) expect(body, String(phrase)).not.toMatch(phrase);
-    expect(body).toContain("Your name and resume are shared only if one accepts.");
+    expect(body).toContain("Your name, resume and the contact details you share are visible only to a referrer who accepts.");
   });
 
   it.each([true, false])("states who can see the /ask request without promising delivery when availability is %s (D-176)", async openToReferrals => {

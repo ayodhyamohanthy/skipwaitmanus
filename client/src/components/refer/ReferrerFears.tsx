@@ -6,7 +6,8 @@ import { REFER_DOOR } from "@shared/referDoorContent";
  * before the code is sent, the two true lines and the five employer-rules points
  * as marks (shared/employerRulesCopy.ts, word for word). Native <details> keeps
  * every sentence in the HTML for people and agents that never run the bundle
- * (D-443). It adds no step and no field; sign-in stays the work-email code only.
+ * (D-443). It adds no step and no field; sign-in stays the work-email account
+ * (work-email code first, with the D-494 password fallback).
  *
  * `ReferrerFearsLines` and `ReferrerFearsMarks` are exported for the compact
  * phone form, where the commit button must stay on the first screen: the two

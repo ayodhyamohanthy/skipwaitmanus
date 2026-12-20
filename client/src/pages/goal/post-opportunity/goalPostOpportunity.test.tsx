@@ -3,6 +3,7 @@
 // it is the only design, so no surface switch is mocked. Mocks follow client/src/pages/postOpportunity.test.tsx.
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "../../PostOpportunity";
@@ -25,6 +26,11 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 const renderPost = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><PostOpportunity /></QueryClientProvider>);
 
+function expectPageHeading(name: string | RegExp) {
+  expect(screen.queryAllByRole("heading", { level: 1 }), `One page heading: ${name}`).toHaveLength(1);
+  expect(screen.getByRole("heading", { level: 1, name })).toBeTruthy();
+}
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); getToken.mockClear(); go.mockClear(); authState.isLoaded = true; authState.isSignedIn = true; });
 
 describe("Goal /post-opportunity is the only design", () => {
@@ -33,12 +39,35 @@ describe("Goal /post-opportunity is the only design", () => {
     renderPost();
     expect(await screen.findByText("Share one useful signal.")).toBeTruthy();
     expect(screen.queryByText("What are you sharing?")).toBeNull();
+    expectPageHeading("Share one useful signal.");
   });
 });
 
 describe("Goal /post-opportunity access gate", () => {
-  it("holds unverified employees at the work-email gate", async () => {
+  it("names the page while checking company access", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url === ACCESS_PATH ? new Promise<never>(() => undefined) : ok({})));
+    renderPost();
+    await screen.findByText("Checking your company access…");
+    expectPageHeading(/^(?:Post an opportunity|Checking your company access…)$/);
+  });
+
+  it("sends a signed-in unverified account to the in-portal /verify enrollment", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(unverified)));
+    renderPost();
+    expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
+    // D-919: the account is already signed in, so the verify action adds the work email to it at
+    // /verify instead of the standalone work-email sign-in that would mint another account.
+    const link = screen.getByRole("link", { name: "Verify work email" });
+    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).not.toContain("/sign-in");
+    expect(screen.queryByLabelText("Role or job title")).toBeNull();
+    expectPageHeading("Verify your work email first.");
+  });
+
+  it("keeps signed-out visitors on the work-email sign-in gate", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = vi.fn(async () => ok(unverified));
+    vi.stubGlobal("fetch", fetchMock);
     renderPost();
     expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
     // Packet guardrail 2: a referrer sign-in link is the canonical helper href, never a
@@ -47,15 +76,7 @@ describe("Goal /post-opportunity access gate", () => {
     expect(link.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fpost-opportunity");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
-  });
-
-  it("holds signed-out visitors at the same gate", async () => {
-    authState.isSignedIn = false;
-    const fetchMock = vi.fn(async () => ok(unverified));
-    vi.stubGlobal("fetch", fetchMock);
-    renderPost();
-    expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
-    expect(screen.queryByLabelText("Role or job title")).toBeNull();
+    expectPageHeading("Verify your work email first.");
   });
 
   it("shows a retryable error when the access check fails", async () => {
@@ -64,10 +85,29 @@ describe("Goal /post-opportunity access gate", () => {
     expect(await screen.findByText("We couldn’t check your company access")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByText("Verify your work email first.")).toBeNull();
+    expectPageHeading("Post an opportunity");
   });
 });
 
 describe("Goal /post-opportunity wizard", () => {
+  it("keeps short names, descriptions and pressed states when switching opening types by keyboard", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => ok(verified)));
+    renderPost();
+    await screen.findByLabelText("Role or job title");
+    const hiringNow = (pressed: boolean) => screen.getByRole("button", { name: "Hiring now", description: "A role open to referrals.", pressed });
+    const walkIn = (pressed: boolean) => screen.getByRole("button", { name: "Walk-in", description: "A public event.", pressed });
+
+    expect(hiringNow(true)).toBeTruthy();
+    walkIn(false).focus();
+    await user.keyboard("{Enter}");
+    expect(walkIn(true)).toBeTruthy();
+    hiringNow(false).focus();
+    await user.keyboard("[Space]");
+    expect(hiringNow(true)).toBeTruthy();
+    expect(walkIn(false)).toBeTruthy();
+  });
+
   it("publishes a hiring-now opportunity privately and confirms", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === ACCESS_PATH) return ok(verified);
@@ -90,6 +130,7 @@ describe("Goal /post-opportunity wizard", () => {
     expect(String(post?.[1]?.body)).not.toContain("showPosterFirstName");
     expect(screen.getByText(/Your identity is never shown/)).toBeTruthy();
     expect(screen.queryByText("employee@acme.com")).toBeNull();
+    expectPageHeading("Your opportunity is live.");
   });
 
   it("keeps the poster first name off the payload unless opted in", async () => {
@@ -160,6 +201,7 @@ describe("Goal /post-opportunity wizard", () => {
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBe(false);
     expect(screen.queryByText("Your opportunity is live.")).toBeNull();
+    expectPageHeading("Add useful details.");
   });
 
   it("labels the job link as required for hiring-now and optional for walk-in", async () => {
@@ -191,6 +233,7 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     await screen.findByText("Ends at", { exact: true });
     expect(screen.queryByText("Ends at (optional)")).toBeNull();
+    expectPageHeading("Confirm the timing.");
   });
 
   it("switches the privacy line when the first-name opt-in is ticked", async () => {
@@ -218,6 +261,7 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(await screen.findByText(/STEP 2 OF 3/)).toBeTruthy();
     expect(screen.getByLabelText("Starts at")).toBeTruthy();
+    expectPageHeading("Add useful details.");
   });
 });
 
@@ -347,6 +391,7 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
     await screen.findByLabelText("Role or job title");
     fireEvent.click(screen.getByRole("button", { name: "Your openings" }));
     expect(await screen.findByText("Product Designer")).toBeTruthy();
+    expectPageHeading("Roles you posted.");
     expect(screen.getByText("1 rule before someone asks")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit rules for Product Designer" }));
     const input = screen.getByLabelText("Rule 1 text") as HTMLInputElement;

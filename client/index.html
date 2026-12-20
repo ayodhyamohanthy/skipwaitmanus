@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0000ff" />
+    <script>
+      // D-048-dark-mode: keep this exact route policy in sync with ThemeContext.tsx.
+      (function () {
+        var dark = false;
+        try {
+          var path = location.pathname.replace(/([^/])\/$/, "$1");
+          var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
+          dark = ready && localStorage.getItem("sw-theme") === "dark";
+        } catch (e) {}
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/brand/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
@@ -56,6 +68,23 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
             .catch(function () { return null; }) };
+        } else if (location.pathname === "/employer/billing" && localStorage.getItem("sw-signed-in") === "1") {
+          // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
+          // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
+          // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
+          window.__swEmployerBilling = { at: Date.now(),
+            account: fetch("/api/employer/account", { credentials: "include" }),
+            spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
+        } else if (location.pathname === "/requests" && localStorage.getItem("sw-signed-in") === "1") {
+          // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
+          // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
+          // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
+          // the shell and app download. The server enforces the session; the page takes each answer once
+          // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
+          window.__swRequests = { at: Date.now(),
+            mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
+            interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
+            skippy: fetch("/api/skippie/access", { credentials: "include" }) };
         }
       } catch (e) {}
     </script>
@@ -99,7 +128,9 @@
         try { return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : 0; }
         catch (e) { return 0; }
       };
-      setTimeout(function () { if (!window.__swBootAlive && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      // PERF-prerender-remount-lcp: when the body's early reveal is waiting for the brand font, that
+      // script's own 1.8 s failsafe owns the reveal; this timer must not paint fallback text first.
+      setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
       setTimeout(window.__swReveal, 12000);
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>
@@ -131,8 +162,22 @@
           try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
           if (own && hasContent && !isLanding && !window.__swLandingEarly) {
             window.__swSnapshotEarly = true;
-            var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
-            raf(function () { if (window.__swReveal) window.__swReveal(); });
+            var shown = false;
+            var show = function () {
+              if (shown) return;
+              shown = true;
+              var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
+              raf(function () { if (window.__swReveal) window.__swReveal(); });
+            };
+            // PERF-prerender-remount-lcp: reveal with the brand font loaded, as the landing script
+            // does. Revealing earlier paints fallback text that the web font then reflows, and when
+            // React replaces the prerendered DOM the rebuilt, larger paragraph records a new LCP.
+            var fonts = document.fonts;
+            if (!fonts || typeof fonts.load !== "function") { show(); return; }
+            Promise.all(["400", "500", "600", "700"].map(function (w) {
+              return fonts.load(w + ' 1em "Instrument Sans"', "Abc 123 skipwait.me").catch(function () {});
+            })).then(show, show);
+            setTimeout(show, 1800);
             return;
           }
           if (isLanding) {

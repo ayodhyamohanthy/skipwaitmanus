@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import BestBets from "./BestBets";
+
+const { auth, flag } = vi.hoisted(() => ({ auth: { isSignedIn: true }, flag: { on: true } }));
+vi.mock("@shared/bestBets", async importOriginal => ({
+  ...(await importOriginal<typeof import("@shared/bestBets")>()),
+  get BEST_BETS_ENABLED() { return flag.on; },
+}));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: auth.isSignedIn, userId: auth.isSignedIn ? "7" : null, getToken: async () => "test-token" }) }));
+
+const bet = (jobId: number, extra: Record<string, unknown> = {}) => ({
+  jobId, title: `Senior Product Designer ${jobId}`, companyName: `Company ${jobId}`, companySlug: `company-${jobId}`,
+  location: "Bengaluru, India", workMode: "hybrid", applyUrl: `https://example.com/jobs/${jobId}`,
+  reason: "Matches your title and city · a verified employee can see requests", canReferNow: true, ...extra,
+});
+const json = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
+
+let client: QueryClient;
+const mount = () => render(<QueryClientProvider client={client}><BestBets /></QueryClientProvider>);
+const respond = (body: unknown, status = 200) => {
+  const fetchMock = vi.fn(async () => json(body, status));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+};
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  auth.isSignedIn = true;
+  flag.on = true;
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+});
+afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("BestBets component (D-456, D-475)", () => {
+  it("renders nothing and fetches nothing while the switch is off", () => {
+    flag.on = false;
+    const fetchMock = respond({ profilePrompt: false, bets: [] });
+    const { container } = mount();
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("renders nothing and reads nothing for a signed-out visitor", () => {
+    auth.isSignedIn = false;
+    const fetchMock = respond({ profilePrompt: false, bets: [] });
+    const { container } = mount();
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows loading, then the ranked bets with honest reasons and ask links", async () => {
+    let finish: (value: Response) => void = () => undefined;
+    const fetchMock = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(screen.getByRole("heading", { name: "Your best bets" })).toBeTruthy();
+    expect(screen.getByText("Loading your best bets…")).toBeTruthy();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    finish(json({ profilePrompt: false, bets: [bet(9)] }));
+    expect(await screen.findByRole("link", { name: "Senior Product Designer 9" })).toBeTruthy();
+    expect(screen.getByText("Matches your title and city · a verified employee can see requests")).toBeTruthy();
+    expect(screen.getByText("A match is not a referral. Employees choose whether to help.")).toBeTruthy();
+    const encoded = `/ask?jobUrl=${encodeURIComponent("https://example.com/jobs/9")}`;
+    expect(screen.getByRole("link", { name: "Senior Product Designer 9" }).getAttribute("href")).toBe(encoded);
+    expect(screen.getByRole("link", { name: "Ask for a referral" }).getAttribute("href")).toBe(encoded);
+    expect(screen.getByRole("region", { name: "Your best bets" }).textContent?.toLowerCase()).not.toContain("likely");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/best-bets");
+    expect(init).toMatchObject({ credentials: "include", cache: "no-store", headers: { Authorization: "Bearer test-token" } });
+  });
+
+  it("shows one prompt when the seeker has no profile yet", async () => {
+    respond({ profilePrompt: true, bets: [] });
+    mount();
+    expect(await screen.findByText("Add your title and city to see your best bets.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add your title and city" }).getAttribute("href")).toBe("/onboarding");
+  });
+
+  it("recovers from a failed load with an explicit retry", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ error: "down" }, 503))
+      .mockResolvedValueOnce(json({ profilePrompt: false, bets: [bet(4)] }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "We could not load your best bets. Try again.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Senior Product Designer 4" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps loaded bets readable offline and names the offline state", async () => {
+    respond({ profilePrompt: false, bets: [bet(9)] });
+    mount();
+    expect(await screen.findByRole("link", { name: "Senior Product Designer 9" })).toBeTruthy();
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    window.dispatchEvent(new Event("offline"));
+    expect(await screen.findByText("You’re offline. Showing the best bets you last loaded; roles may have changed.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Senior Product Designer 9" })).toBeTruthy();
+  });
+
+  it("shows an honest offline message with no cached bets", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const fetchMock = respond({ profilePrompt: false, bets: [] });
+    mount();
+    expect(screen.getByText("You’re offline. Connect to see your best bets.")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

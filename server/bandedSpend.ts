@@ -4,7 +4,7 @@ import { acceptedAskCostSchema, isBandedPlan, sameAcceptedAskCost, type Accepted
 import { bandIncludes, referralLevelForJobLevel, type JobLevelNumber } from "../shared/planFamily";
 import { SUPPLY_REWARD_V2_ENABLED, supplyRewardCycleKeySchema } from "../shared/supplyReward";
 import { AskPriceChangedError } from "./planGates";
-import { CreditSpendConflictError, InsufficientCreditsError, digest, writeLedgerRow, type LedgerTx, type SpendMeta, type WalletRow } from "./creditLedger";
+import { CreditSpendConflictError, InsufficientCreditsError, digest, ledgerIdempotencyKey, writeLedgerRow, type LedgerTx, type SpendMeta, type WalletRow } from "./creditLedger";
 import { canonicalPersonIdOfUserTx, readActiveSupplyRewardTx, supplyRewardGrants, supplyRewardLedgerCycleKey } from "./supplyReward";
 
 type LevelBalance = typeof bandedReferralBalances.$inferSelect;
@@ -64,7 +64,7 @@ export async function spendBandedReferralTx(tx: LedgerTx, input: { wallet: Walle
     await writeLedgerRow(tx, {
       userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}supply_reward:${allocation.cost.band}`,
       sourceCycleKey: supplyRewardLedgerCycleKey(grant.id), referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`,
-      idempotencyKey: `${input.meta.idempotencyKey}#1`, creditGrantId: grant.id, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance,
+      idempotencyKey: ledgerIdempotencyKey(input.meta.idempotencyKey, 1), creditGrantId: grant.id, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance,
     });
     return { wallet, chargedCost: allocation.cost };
   }
@@ -105,7 +105,7 @@ export async function spendBandedReferralTx(tx: LedgerTx, input: { wallet: Walle
       }
     }
   }
-  await writeLedgerRow(tx, { userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}${source.bucket}:${allocation.cost.band}`, sourceCycleKey: source.cycleKey, referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`, idempotencyKey: `${input.meta.idempotencyKey}#1`, creditGrantId, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance });
+  await writeLedgerRow(tx, { userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}${source.bucket}:${allocation.cost.band}`, sourceCycleKey: source.cycleKey, referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`, idempotencyKey: ledgerIdempotencyKey(input.meta.idempotencyKey, 1), creditGrantId, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance });
   return { wallet, chargedCost: allocation.cost };
 }
 

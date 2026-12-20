@@ -39,6 +39,38 @@ export function prNumberOf(url) {
   return match ? Number(match[1]) : null;
 }
 
+/** D-548: a body, closing note or report that records the carrier as superseded (a line starting `Superseded ...`). */
+export function supersededText(text) {
+  return typeof text === "string" && /^\s*Superseded\b/im.test(text);
+}
+
+/** The merged pull-request number a superseded note names (`Superseded: PR #2877 ...` / `Superseded by #2877`), or null. */
+export function supersededByOf(text) {
+  if (typeof text !== "string") return null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!/^\s*Superseded\b/i.test(line)) continue;
+    const hit = /#([1-9][0-9]*)/.exec(line);
+    return hit ? Number(hit[1]) : null;
+  }
+  return null;
+}
+
+/** Why auto-land must never arm this pull request, or null. D-548: a superseded duplicate or a closed-and-reopened
+ *  carrier is never a landing candidate, whatever its CI or report says. */
+export function landBlockReason(facts) {
+  if (!facts || typeof facts !== "object") return null;
+  if (facts.superseded === true || supersededText(facts.body) || supersededText(facts.report)) return "superseded duplicate pull request";
+  if (facts.reopened === true || facts.prState === "closed/reopened" || facts.state === "closed/reopened") return "pull request was closed and reopened";
+  return null;
+}
+
+/** True when the board row's latest report (or a newer one) records Superseded. */
+function reportSuperseded(row) {
+  const report = row?.report;
+  if (!report || typeof report !== "object") return false;
+  return [report, ...(Array.isArray(report.newer) ? report.newer : [])].some(entry => supersededText(entry?.note));
+}
+
 /**
  * Board rows that may land now, with the branch and the CI-green head the board saw.
  * `rows` are statusBoard rows; `tasks` the task list; `prCi` maps a branch to its CI state ({ state, sha }).
@@ -58,9 +90,15 @@ export function autoLandCandidates({ rows, tasks, prCi, release = null, branches
     // D-520 (5): through a red live release, a pull request whose exact tip changes only documentation still lands.
     if (fixes && !fixes.has(row.id) && !documentationLanding({ work: task?.branch, branches, prFacts })) continue;
     if (!number || !task || task.status === "done" || task.status === "owner") continue;
+    // D-548: PR facts (closed/reopened, superseded body or report) disqualify a carrier even while its CI is green.
+    const fact = prFacts?.get?.(task.branch) ?? prFacts?.get?.(number) ?? null;
+    if (landBlockReason(fact) || reportSuperseded(row)) continue;
     const ci = prCi?.get?.(task.branch);
     if (ci?.state !== "green" || !/^[0-9a-f]{40}$/.test(ci.sha ?? "")) continue;
     if (branches && branches.get(task.branch)?.work !== true) continue;
+    // PICKER-empty-landing (issue #3164): a pull request whose own commits change no file is not built work. The
+    // branch fact above needs commits beyond main; `noFileCommits` says the ones read change no file at all.
+    if (branches && branches.get(task.branch)?.noFileCommits === true) continue;
     out.push({ rank: levelRank(row.priority), candidate: { id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null } });
   }
   // PICKER-priority (D-509): the highest level lands first; board order is kept inside a level and for rows with none.
@@ -113,7 +151,12 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
   for (const c of candidates) {
     const result = { id: c.id, number: c.number };
     try {
+      const candidateBlock = landBlockReason({ superseded: c.superseded, reopened: c.reopened, report: c.report });
+      if (candidateBlock) { results.push({ ...result, outcome: "skipped", detail: candidateBlock }); continue; }
       const pr = await io.readPull(c.number);
+      // D-548: never arm auto-merge on a superseded or closed-and-reopened pull request, even if it read as a candidate.
+      const prBlock = landBlockReason(pr);
+      if (prBlock) { results.push({ ...result, outcome: "skipped", detail: prBlock }); continue; }
       if (pr.state !== "open" || pr.merged) { results.push({ ...result, outcome: "skipped", detail: "not open" }); continue; }
       if (pr.head?.ref !== c.branch) { results.push({ ...result, outcome: "skipped", detail: "head branch is not the task branch" }); continue; }
       if (pr.head?.sha !== c.sha) { results.push({ ...result, outcome: "skipped", detail: "head moved since CI went green" }); continue; }
@@ -127,8 +170,17 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
       if (!pr.auto_merge) {
         try { await io.enableAutoMerge(pr.node_id, c.number); steps.push("auto-merge on"); }
         catch (error) {
+          // BUG-3150: GitHub computes mergeability lazily, so the first read after main moves can say "unknown"
+          // while auto-merge then answers 422 for a PR that is already clean. Read once more before deciding.
+          let current = pr;
+          if (pr.mergeable_state === "unknown") {
+            try {
+              const reread = await io.readPull(c.number);
+              if (reread?.state === "open" && !reread.merged && reread.head?.ref === c.branch && reread.head?.sha === c.sha) current = reread;
+            } catch { /* keep the first read's "unknown": the original error below stands */ }
+          }
           // Where GraphQL is unavailable, a non-draft PR already clean against main merges now over REST, same checks.
-          if (pr.draft || pr.mergeable_state !== "clean" || !io.mergeNow) throw error;
+          if (current.draft || current.mergeable_state !== "clean" || !io.mergeNow) throw error;
           await io.mergeNow(c.number, c.sha); steps.push("merged");
         }
       }

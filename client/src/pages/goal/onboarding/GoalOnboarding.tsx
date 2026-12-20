@@ -227,18 +227,18 @@ export default function GoalOnboarding() {
       <div className="mt-4">{editors[active] ?? null}</div>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <GoalButton variant="primary" onClick={() => setFocus(null)}>Done</GoalButton>
-        <button type="button" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
+        <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
       </div>
     </section> : null}
 
     <section aria-label="Setup checklist" className="mt-6">
       <h2 className="px-4 text-g-label text-g-ink gdesk:px-5">The full checklist</h2>
       <ul className="mt-1">{items.map((item, i) => <li key={item.label}>
-        <button type="button" onClick={() => setFocus(i)} aria-label={`${item.done ? "Edit" : "Add"} ${item.label}`}
+        <button type="button" onClick={() => setFocus(i)}
           className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left hover:bg-g-surface-hover gdesk:px-5">
-          <span aria-hidden="true" className={`size-(--g-dot) rounded-full ${item.done ? "bg-g-ink" : "border-[1.5px] border-g-control-edge"}`} />
-          <span className="min-w-0 truncate text-g-label text-g-ink">{item.label}</span>
-          <span className="text-g-meta text-g-ink-3">{item.done ? "Done" : "Add"}</span>
+          <span aria-hidden="true" className={`col-start-1 size-(--g-dot) rounded-full ${item.done ? "bg-g-ink" : "border-[1.5px] border-g-control-edge"}`} />
+          <span className="col-start-3 text-g-meta text-g-ink-3">{item.done ? "Edit" : "Add"}</span>{" "}
+          <span className="col-start-2 row-start-1 min-w-0 truncate text-g-label text-g-ink">{item.label}</span>
         </button></li>)}</ul>
     </section>
   </main>;

@@ -1,14 +1,19 @@
 // Claimed private request review (/referrer?request=:id) and the recorded decision.
+// D-332 / D-048-K-kit-claimed-review: goal UI only (Goal primitives, DESIGN.md tokens);
+// privacy-pinned: before the referrer's own acceptance files stay a count, never a name or link.
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { apiFetch } from "@/lib/apiFetch";
 import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, ExternalLink, FileText, Send, XCircle } from "lucide-react";
-import { Button } from "@/components/kit/button";
+import { GoalButton, GoalCompanyMark, GoalNextStep } from "@/components/goal";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
 import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
+import { Handoff } from "@/components/referrer-review/Handoff";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
+import { REFER_HANDOFF_ENABLED } from "@shared/referHandoff";
 import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
@@ -24,17 +29,24 @@ export function companyInitial(domain: string) {
   return (domain.trim().charAt(0) || "?").toUpperCase();
 }
 
+function Kicker({ children }: { children: string }) {
+  return <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">{children}</p>;
+}
+
 export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { screen: string; eyebrow: string; title: string; backHref: string; children?: ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} className="page-content">
-      <Button variant="ghost" asChild className="-ml-3 mb-5"><Link href={backHref}><ArrowLeft />Back</Link></Button>
-      <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1></div></div>
+    <main data-skipwait-screen={screen} className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <GoalButton variant="ghost" flush asChild className="mb-5"><Link href={backHref}><ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />Back</Link></GoalButton>
+      <header className="grid gap-1">
+        <Kicker>{eyebrow}</Kicker>
+        <h1 className="text-balance text-g-display text-g-ink">{title}</h1>
+      </header>
       {children}
     </main>
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -46,37 +58,68 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   vouch: VouchBasis | null;
   setVouch: (next: VouchBasis) => void;
   onDecide: (approved: boolean) => void;
+  /** REFER-handoff (D-556, D-577): REFER_HANDOFF_ENABLED; tests and the rollback can pass false. */
+  handoffEnabled?: boolean;
 }) {
   const candidate = request.candidateName || "Candidate";
   const attachments = request.attachments;
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [handedOff, setHandedOff] = useState(false);
+  useEffect(() => { setHandoffOpen(false); setHandedOff(false); }, [request.id]);
+  const approveBlocked = handedOff
+    ? "This request was handed to a colleague."
+    : !attachments.length
+      ? "A document is needed before approving this request."
+      : !vouch ? VOUCH_CHOICE_REQUIRED : undefined;
   return (
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
-      {error ? <p role="alert" className="mt-6 rounded-[8px] border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
-      <section className="queue-layout">
-        <article className="queue-card min-w-0">
-          <header>
-            <span className="company-mark" aria-hidden="true">{companyInitial(request.companyDomain)}</span>
-            <div className="min-w-0"><span className="eyebrow block truncate">{request.companyDomain}</span><h2>Role and documents</h2></div>
+      {error ? <p role="alert" className="mt-6 max-w-[680px] rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink">{error}</p> : null}
+      <section className="mt-7 grid items-start gap-6 gdesk:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
+        {/* D-414 / D-585 (REFER-review-phone-decision): the decision comes first in reading order, so a
+            phone shows the vouch choice and approve/decline before the evidence; desktop places the
+            evidence on the left and the decision on the right. */}
+        <div className="gdesk:col-start-2 gdesk:row-start-1">
+          <GoalNextStep>
+            <div className="mt-3">
+              <Kicker>YOUR DECISION</Kicker>
+              <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
+              <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
+              <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
+              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => onDecide(true)}>
+                Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
+              </GoalButton>
+              <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
+              {/* D-585: the optional note follows the two decision actions so the vouch choice and
+                  approve/decline controls stay within the first phone screen. */}
+              <label className="mt-4 grid gap-2 text-g-label text-g-ink">
+                <span>Note for the Job Seeker <span className="font-normal text-g-ink-3">(optional)</span></span>
+                <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body font-normal text-g-ink placeholder:text-g-ink-3" />
+              </label>
+              {handedOff ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">Handed off to your colleague. They decide freely.</p> : null}
+              {handoffEnabled ? (
+                handoffOpen ? (
+                  <Handoff requestId={request.id} onCancel={() => setHandoffOpen(false)} onHandedOff={() => setHandedOff(true)} />
+                ) : !handedOff ? (
+                  <GoalButton variant="outline" className="mt-5 w-full" onClick={() => setHandoffOpen(true)}>Hand off to a colleague</GoalButton>
+                ) : null
+              ) : null}
+            </div>
+          </GoalNextStep>
+        </div>
+        <article className="min-w-0 rounded-g-tile border border-g-hairline p-4 gdesk:col-start-1 gdesk:row-start-1 gdesk:p-6">
+          <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <GoalCompanyMark initials={companyInitial(request.companyDomain)} />
+            <div className="min-w-0"><span className="block truncate text-g-meta text-g-ink-3">{request.companyDomain}</span><h2 className="mt-1 text-g-heading text-g-ink">Role and documents</h2></div>
           </header>
-          <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="mt-6 flex min-w-0 items-center gap-2 rounded-[7px] bg-muted p-3.5 text-sm font-semibold">
-            <ExternalLink className="size-4 shrink-0 text-primary" /><span className="min-w-0 truncate">{request.targetRoleUrl}</span>
+          <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="mt-6 flex min-w-0 items-center gap-2 rounded-g-control border border-g-hairline p-3 text-g-meta font-semibold text-g-ink">
+            <ExternalLink className="size-4 shrink-0 text-g-ink-2" aria-hidden="true" strokeWidth={1.75} /><span className="min-w-0 truncate">{request.targetRoleUrl}</span>
           </a>
           {/* FIT-packet (D-553): verified versus claimed facts and the deterministic field match. */}
           <FitPacket requestId={request.id} />
+          {/* VOUCH-ui (D-572): shared evidence section; renders nothing while VOUCH_EVIDENCE_ENABLED is off. */}
+          <VouchEvidence requestId={request.id} />
           <DocumentReview key={request.id} attachments={attachments} active={activeDocument} setActive={setActiveDocument} />
         </article>
-        <aside className="queue-guidance h-fit">
-          <span className="eyebrow">YOUR DECISION</span>
-          <h3>Reviewing costs you nothing.</h3>
-          <p>Approve only if you can genuinely help. You can send a private note after approval.</p>
-          <label className="grid gap-2 text-xs font-semibold">
-            <span>Note for the Job Seeker <span className="font-normal text-muted-foreground">(optional)</span></span>
-            <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-background p-3 text-sm font-normal outline-none focus:border-primary" />
-          </label>
-          <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
-          <Button type="button" className="mt-5 w-full" disabled={!attachments.length || deciding || !vouch} title={!vouch ? VOUCH_CHOICE_REQUIRED : undefined} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
-          <Button type="button" variant="outline" className="mt-3 w-full" disabled={deciding} onClick={() => onDecide(false)}>Decline respectfully</Button>
-        </aside>
       </section>
     </ReviewFrame>
   );
@@ -132,15 +175,15 @@ function ImagePreview({ url, fileName, mimeType, userId, getToken }: {
     return () => URL.revokeObjectURL(created);
   }, [image]);
 
-  if (preview.isFetching) return <p role="status" className="mt-3 text-sm text-muted-foreground">Loading preview…</p>;
+  if (preview.isFetching) return <p role="status" className="mt-3 text-g-meta text-g-ink-3">Loading preview…</p>;
   if (!image || typeof URL.createObjectURL !== "function") return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <p role="alert" className="text-sm text-muted-foreground">Could not load the preview. It may have ended, or your connection dropped. Retry or download the file.</p>
-      <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => { setDecodeFailed(false); void preview.refetch(); }}>Retry preview</Button>
+      <p role="alert" className="text-g-meta text-g-ink-2">Could not load the preview. It may have ended, or your connection dropped. Retry or download the file.</p>
+      <GoalButton type="button" variant="outline" size="sm" className="min-h-11" onClick={() => { setDecodeFailed(false); void preview.refetch(); }}>Retry preview</GoalButton>
     </div>
   );
-  if (!objectUrl) return <p role="status" className="mt-3 text-sm text-muted-foreground">Loading preview…</p>;
-  return <img src={objectUrl} alt={`Preview of ${fileName}`} onError={() => setDecodeFailed(true)} className="mt-3 max-h-[70vh] w-full rounded-[7px] border border-border object-contain" />;
+  if (!objectUrl) return <p role="status" className="mt-3 text-g-meta text-g-ink-3">Loading preview…</p>;
+  return <img src={objectUrl} alt={`Preview of ${fileName}`} onError={() => setDecodeFailed(true)} className="mt-3 max-h-[70vh] w-full rounded-g-tile border border-g-hairline object-contain" />;
 }
 
 function DocumentReview({ attachments: received, active, setActive }: { attachments: ClaimedAttachment[]; active: number; setActive: (value: number) => void }) {
@@ -151,45 +194,45 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
   const mimeType = document?.mimeType;
   const selectedIndex = attachments[active] ? active : 0;
   return (
-    <div className="mt-6 border-t border-border pt-5">
-      <div className="flex items-center justify-between gap-3"><span className="eyebrow">Candidate documents</span><span className="text-xs font-semibold">{received.length} attached</span></div>
+    <div className="mt-6 border-t border-g-hairline pt-5">
+      <div className="flex items-center justify-between gap-3"><span className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Candidate documents</span><span className="text-g-meta text-g-ink-2">{received.length} attached</span></div>
       {received.length > 0 && attachments.length === 0 && accessEnded.length > 0 ? (
         <div className="mt-3">
           <ul className="grid gap-2 sm:grid-cols-2">
-            {accessEnded.map((attachment, index) => <li key={attachment.id ?? index} className="flex min-w-0 items-center gap-3 rounded-[7px] border border-border p-3"><FileText className="size-4 shrink-0 text-primary" /><span className="min-w-0 truncate text-sm font-semibold">{attachment.fileName}</span></li>)}
+            {accessEnded.map((attachment, index) => <li key={attachment.id ?? index} className="flex min-w-0 items-center gap-3 rounded-g-control border border-g-hairline p-3"><FileText className="size-4 shrink-0 text-g-ink-2" aria-hidden="true" strokeWidth={1.75} /><span className="min-w-0 truncate text-g-label text-g-ink">{attachment.fileName}</span></li>)}
           </ul>
-          <p className="mt-3 text-sm text-muted-foreground">Resume access has ended. Message the Job Seeker in your private conversation if you still need it.</p>
+          <p className="mt-3 text-g-meta text-g-ink-2">Resume access has ended. Message the Job Seeker in your private conversation if you still need it.</p>
         </div>
       ) : received.length > 0 && attachments.length === 0 ? (
-        <p className="mt-3 flex items-center gap-2 text-sm font-semibold"><FileText className="size-4 shrink-0 text-primary" />Resume ready after acceptance</p>
+        <p className="mt-3 flex items-center gap-2 text-g-label text-g-ink"><FileText className="size-4 shrink-0 text-g-ink-2" aria-hidden="true" strokeWidth={1.75} />Resume ready after acceptance</p>
       ) : attachments.length ? (
         <>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {attachments.map((attachment, index) => (
-              <button type="button" key={attachment.id} onClick={() => setActive(index)} aria-pressed={selectedIndex === index} className={`flex min-h-11 min-w-0 items-center gap-3 rounded-[7px] border p-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${selectedIndex === index ? "border-foreground bg-muted" : "border-border hover:border-foreground"}`}>
-                <span className="grid size-8 shrink-0 place-items-center rounded-[7px] bg-background text-primary"><FileText className="size-4" /></span>
-                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{attachment.fileName}</span><span className="block text-xs text-muted-foreground">{attachment.mimeType || "Document"}</span></span>
+              <button type="button" key={attachment.id} onClick={() => setActive(index)} aria-pressed={selectedIndex === index} className={`flex min-h-11 min-w-0 items-center gap-3 rounded-g-control border p-3 text-left ${selectedIndex === index ? "border-g-ink bg-g-surface-selected" : "border-g-hairline hover:border-g-control-edge"}`}>
+                <span className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-ink-2"><FileText className="size-4" aria-hidden="true" strokeWidth={1.75} /></span>
+                <span className="min-w-0"><span className="block truncate text-g-label text-g-ink">{attachment.fileName}</span><span className="block text-g-badge text-g-ink-3">{attachment.mimeType || "Document"}</span></span>
               </button>
             ))}
           </div>
           {document ? (
             <>
               <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-                <p className="min-w-0 break-all text-sm font-semibold">{document.fileName}</p>
+                <p className="min-w-0 break-all text-g-label text-g-ink">{document.fileName}</p>
                 <div className="flex flex-wrap items-center gap-1">
                   {mimeType === "application/pdf" ? (
-                    <Button variant="outline" size="sm" className="min-h-11" asChild>
-                      <a href={`${document.url}?view=inline`} target="_blank" rel="noopener noreferrer"><ExternalLink />Open in new tab</a>
-                    </Button>
+                    <GoalButton variant="outline" size="sm" className="min-h-11" asChild>
+                      <a href={`${document.url}?view=inline`} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-4" aria-hidden="true" strokeWidth={1.75} />Open in new tab</a>
+                    </GoalButton>
                   ) : null}
-                  <Button variant="ghost" size="sm" className="min-h-11" asChild><a href={document.url} download={document.fileName}><Download />Download</a></Button>
+                  <GoalButton variant="ghost" size="sm" className="min-h-11" asChild><a href={document.url} download={document.fileName}><Download className="size-4" aria-hidden="true" strokeWidth={1.75} />Download</a></GoalButton>
                 </div>
               </div>
               {userId && isPreviewImage(mimeType) ? <ImagePreview key={`${userId}:${document.url}:${mimeType}`} url={document.url} fileName={document.fileName} mimeType={mimeType} userId={userId} getToken={getToken} /> : null}
             </>
           ) : null}
         </>
-      ) : <p className="mt-3 rounded-[7px] bg-destructive/10 p-3 text-sm text-destructive">A document is required before this request can be submitted.</p>}
+      ) : <p className="mt-3 rounded-g-control border border-g-hairline p-3 text-g-meta text-g-ink">A document is required before this request can be submitted.</p>}
     </div>
   );
 }
@@ -199,16 +242,16 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
 export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
   const approved = decision === "approved";
   return (
-    <main data-skipwait-screen="referrer-decision" className="page-content">
-      <section className="mx-auto grid max-w-xl justify-items-center py-14 text-center">
-        <span className="impact-door">{approved ? <CheckCircle2 /> : <XCircle />}</span>
-        <span className="eyebrow">{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</span>
-        <h1 className="mt-2.5 text-[28px] font-semibold">{approved ? "Referral approved." : "You passed privately."}</h1>
-        <p className="mt-2 text-[13px] leading-[1.7] text-muted-foreground">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their ask is open again to other verified employees."}</p>
+    <main data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <section className="mx-auto grid max-w-xl justify-items-center py-10 text-center gdesk:py-14">
+        <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
+        <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
+        <h1 className="mt-2.5 text-balance text-g-display text-g-ink">{approved ? "Referral approved." : "You passed privately."}</h1>
+        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their ask is open again to other verified employees."}</p>
         {approved && request ? <div className="mt-7 w-full"><ReferralCoverageInviteBanner companyDomain={request.companyDomain} /></div> : null}
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          {approved && request ? <Button type="button" onClick={() => onMessage(request.id)}>Message Job Seeker <ArrowRight /></Button> : null}
-          <Button variant="ghost" asChild><Link href="/inbox">Return to My Company Inbox</Link></Button>
+          {approved && request ? <GoalButton variant="primary" onClick={() => onMessage(request.id)}>Message Job Seeker <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} /></GoalButton> : null}
+          <GoalButton variant="ghost" asChild><Link href="/inbox">Return to My Company Inbox</Link></GoalButton>
         </div>
       </section>
     </main>

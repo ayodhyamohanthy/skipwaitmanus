@@ -92,11 +92,16 @@ for (const width of [1280, 390]) {
       if (url.pathname === "/api/companies/example-works/similar") return json(MEANWHILE);
       // OUTCOME-tracking (D-426): the released company page reads its thresholded self-reported counts; this fictional company has none.
       if (url.pathname === "/api/companies/example-works/outcomes") return json({ counts: [], asOf: "2026-12-17" });
+      // COMPANY-reply-signal (D-556): the company page's banded, dated reply signal; this fictional company has too few decisions.
+      if (url.pathname === "/api/companies/example-works/reply-signal") return json({ signal: { state: "insufficient", asOf: "2026-12-17" } });
       if (url.pathname === "/api/companies/example-works/opportunities") return json({ opportunities: [{ id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared software role", targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" } }] });
       if (url.pathname === "/api/company-demand/example-works") return json({ demand: { state: "none" } });
       // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
       if (url.pathname === "/api/locations/default") return json({ place: null });
       if (url.pathname === "/api/careers-site") return json({ company: { name: COMPANY.name, domain: COMPANY.domains[0] ?? "example.com" }, careersUrl: null, checkedAt: null });
+      // CIRCLE-release (D-565): WARM-first-routing's circle coverage reads the visitor's circles; signed out, the
+      // server answers 401 and the page shows no circle line.
+      if (url.pathname === "/api/circles" && request.method() === "GET") return json({ error: "Sign in to see your circles." }, 401);
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });

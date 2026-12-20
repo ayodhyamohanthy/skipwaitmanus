@@ -1,0 +1,290 @@
+[
+  {
+    "view": "referrer",
+    "state": "not_connected",
+    "width": 1280,
+    "file": "referrer-not_connected-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 235
+  },
+  {
+    "view": "referrer",
+    "state": "not_connected",
+    "width": 390,
+    "file": "referrer-not_connected-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 235
+  },
+  {
+    "view": "referrer",
+    "state": "unsupported_provider",
+    "width": 1280,
+    "file": "referrer-unsupported_provider-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 325
+  },
+  {
+    "view": "referrer",
+    "state": "unsupported_provider",
+    "width": 390,
+    "file": "referrer-unsupported_provider-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 325
+  },
+  {
+    "view": "referrer",
+    "state": "referrer_not_matched",
+    "width": 1280,
+    "file": "referrer-referrer_not_matched-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 322
+  },
+  {
+    "view": "referrer",
+    "state": "referrer_not_matched",
+    "width": 390,
+    "file": "referrer-referrer_not_matched-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 322
+  },
+  {
+    "view": "referrer",
+    "state": "awaiting_seeker_consent",
+    "width": 1280,
+    "file": "referrer-awaiting_seeker_consent-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 167
+  },
+  {
+    "view": "referrer",
+    "state": "awaiting_seeker_consent",
+    "width": 390,
+    "file": "referrer-awaiting_seeker_consent-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 167
+  },
+  {
+    "view": "referrer",
+    "state": "ready_to_send",
+    "width": 1280,
+    "file": "referrer-ready_to_send-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 428
+  },
+  {
+    "view": "referrer",
+    "state": "ready_to_send",
+    "width": 390,
+    "file": "referrer-ready_to_send-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 428
+  },
+  {
+    "view": "referrer",
+    "state": "sending",
+    "width": 1280,
+    "file": "referrer-sending-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 132
+  },
+  {
+    "view": "referrer",
+    "state": "sending",
+    "width": 390,
+    "file": "referrer-sending-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 132
+  },
+  {
+    "view": "referrer",
+    "state": "sent_to_ats",
+    "width": 1280,
+    "file": "referrer-sent_to_ats-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 186
+  },
+  {
+    "view": "referrer",
+    "state": "sent_to_ats",
+    "width": 390,
+    "file": "referrer-sent_to_ats-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 186
+  },
+  {
+    "view": "referrer",
+    "state": "failed",
+    "width": 1280,
+    "file": "referrer-failed-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 262
+  },
+  {
+    "view": "referrer",
+    "state": "failed",
+    "width": 390,
+    "file": "referrer-failed-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 262
+  },
+  {
+    "view": "referrer",
+    "state": "reconcile_pending",
+    "width": 1280,
+    "file": "referrer-reconcile_pending-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 133
+  },
+  {
+    "view": "referrer",
+    "state": "reconcile_pending",
+    "width": 390,
+    "file": "referrer-reconcile_pending-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 133
+  },
+  {
+    "view": "seeker",
+    "state": "awaiting_seeker_consent",
+    "width": 1280,
+    "file": "seeker-awaiting_seeker_consent-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 366
+  },
+  {
+    "view": "seeker",
+    "state": "awaiting_seeker_consent",
+    "width": 390,
+    "file": "seeker-awaiting_seeker_consent-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 366
+  },
+  {
+    "view": "seeker",
+    "state": "consented",
+    "width": 1280,
+    "file": "seeker-consented-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 245
+  },
+  {
+    "view": "seeker",
+    "state": "consented",
+    "width": 390,
+    "file": "seeker-consented-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 245
+  },
+  {
+    "view": "seeker",
+    "state": "withdrawn",
+    "width": 1280,
+    "file": "seeker-withdrawn-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 314
+  },
+  {
+    "view": "seeker",
+    "state": "withdrawn",
+    "width": 390,
+    "file": "seeker-withdrawn-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 314
+  },
+  {
+    "view": "seeker",
+    "state": "sending",
+    "width": 1280,
+    "file": "seeker-sending-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 153
+  },
+  {
+    "view": "seeker",
+    "state": "sending",
+    "width": 390,
+    "file": "seeker-sending-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 153
+  },
+  {
+    "view": "seeker",
+    "state": "sent_to_ats",
+    "width": 1280,
+    "file": "seeker-sent_to_ats-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 207
+  },
+  {
+    "view": "seeker",
+    "state": "sent_to_ats",
+    "width": 390,
+    "file": "seeker-sent_to_ats-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 207
+  },
+  {
+    "view": "seeker",
+    "state": "failed",
+    "width": 1280,
+    "file": "seeker-failed-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 324
+  },
+  {
+    "view": "seeker",
+    "state": "failed",
+    "width": 390,
+    "file": "seeker-failed-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 324
+  },
+  {
+    "view": "seeker",
+    "state": "reconcile_pending",
+    "width": 1280,
+    "file": "seeker-reconcile_pending-1280.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 144
+  },
+  {
+    "view": "seeker",
+    "state": "reconcile_pending",
+    "width": 390,
+    "file": "seeker-reconcile_pending-390.png",
+    "overflow": 0,
+    "consoleErrors": [],
+    "textLength": 144
+  }
+]

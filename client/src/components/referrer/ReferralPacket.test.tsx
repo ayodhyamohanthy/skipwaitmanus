@@ -115,6 +115,25 @@ describe("referral packet controls", () => {
     expect(screen.queryByRole("button", { name: "Copy endorsement note" })).toBeNull();
   });
 
+  it("copies every field as one block through the one status region (REFER-portal-kit, D-556)", async () => {
+    render(<ReferralPacket packet={packet} canMessage />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy all details" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Full name: Avery Lee\nJob link: https://careers.example.com/jobs/1\nSeeker’s reasons: I build reliable systems."));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("All details copied."));
+    expect(track.mock.calls).toEqual([["journey_portal_kit_copied"]]);
+    expect(screen.getByText(/ask them for it in the messages below/)).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("recovers from a refused copy-all with no success event", async () => {
+    writeText.mockRejectedValueOnce(new Error("private clipboard payload"));
+    render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy all details" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Select the text and copy it manually"));
+    expect(screen.queryByText(/messages below/)).toBeNull();
+    expect(track).not.toHaveBeenCalled();
+  });
+
   it("keeps a pending clipboard completion from bringing back a hidden packet", async () => {
     let finish: () => void = () => {};
     writeText.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));

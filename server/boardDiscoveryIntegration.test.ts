@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { boardDiscoveryCandidates, boardDiscoveryCursors, boardDiscoveryMonths, boardDiscoverySources, companies, companyDomains, companyJobSources, operationalActivityLogs } from "../drizzle/schema";
 import { BOARD_DISCOVERY_ENABLED, type BoardDiscoveryBoardCandidate } from "../shared/boardDiscovery";
@@ -277,4 +278,46 @@ describe("board discovery integration runtime", () => {
     expect(source?.evidenceUrl).toBe("https://acme.jobs.personio.de#skipwait-jobs-index-proof-v1");
     expect(JOBS_INDEX_RUN_ACTION).toBe("jobs_index.run");
   });
+  it("uses the raw-index fallback inside the hourly sweep, caching cluster.idx across its raw pages", async () => {
+    const h = harness(harvestSeed() as never);
+    const requests: string[] = [];
+    const clusterUrl = "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-48/indexes/cluster.idx";
+    const blockUrls = [
+      "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-48/indexes/cdx-00010.gz",
+      "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-48/indexes/cdx-00011.gz",
+    ];
+    const clusterText = [
+      "de,personio,jobs)/exact 20261214000000\tcdx-00010.gz\t10\t20\t1",
+      "de,personio,jobs,acme)/job 20261214000000\tcdx-00011.gz\t30\t40\t1",
+    ].join("\n");
+    const blockBytes = [
+      new Uint8Array(gzipSync(Buffer.from('de,personio,jobs)/acme 20261214031204 {"url":"https://acme.jobs.personio.de/job/1","status":"200"}\n'))),
+      new Uint8Array(gzipSync(Buffer.from('de,personio,jobs,beta 20261214031204 {"url":"https://beta.jobs.personio.de/job/2","status":"200"}\n'))),
+    ];
+    const transport = async (url: string, options?: { range?: { start: number; endInclusive: number } }) => {
+      requests.push(url);
+      if (url === "https://index.commoncrawl.org/collinfo.json") return { ok: true as const, status: 200, text: JSON.stringify(collectionPayload) };
+      if (url.includes("showNumPages=true")) return { ok: false as const, status: 503, retryAfter: "0" };
+      if (url === clusterUrl) return { ok: true as const, status: 200, text: clusterText };
+      if (url === blockUrls[0]) { expect(options?.range).toEqual({ start: 10, endInclusive: 29 }); return { ok: true as const, status: 206, text: "", bytes: blockBytes[0] }; }
+      if (url === blockUrls[1]) { expect(options?.range).toEqual({ start: 30, endInclusive: 69 }); return { ok: true as const, status: 206, text: "", bytes: blockBytes[1] }; }
+      throw new Error(`unexpected board discovery request: ${url}`);
+    };
+    const job = createBoardDiscoverySweepJob({
+      enabled: () => true, store: h.store, transport, clock: h.clock,
+      sleep: async ms => { h.advance(ms); }, owner: OWNER, maxSteps: 4, scopes: [boardScope],
+    });
+    const result = await job({ nowMs: NOW.getTime(), windowKey: "2026-12-12T12:00Z" });
+    expect(result).toEqual({ processed: 4, failed: 0 });
+    expect(requests).toEqual([
+      "https://index.commoncrawl.org/collinfo.json",
+      expect.stringContaining("showNumPages=true"),
+      clusterUrl, blockUrls[0], blockUrls[1],
+    ]);
+    expect(requests.some(url => url.includes("&page="))).toBe(false);
+    expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ totalPages: BigInt(2), nextPage: BigInt(2), state: "complete" });
+    expect(h.fixture.rows(boardDiscoveryCandidates).map(row => row.token).sort()).toEqual(["acme", "beta"]);
+    expect(h.fixture.rows(boardDiscoveryMonths)[0]).toMatchObject({ requestsUsed: 4 });
+  });
+
 });

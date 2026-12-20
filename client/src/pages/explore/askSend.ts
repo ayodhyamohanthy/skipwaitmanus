@@ -45,17 +45,26 @@ export function buildAskBody(input: {
   /** RULES-ask (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */
   askRulesVersion?: string | null;
   askRuleAnswers?: readonly unknown[] | null;
+  /** VOUCH-ui (D-572 §3.7): ticked verified past employers (max 3) and the default-off AI summary consent. */
+  evidence?: { pastEmployerIds: readonly number[]; aiBriefConsent: boolean };
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
     attachmentIds: [input.resumeId],
     candidateMessage: composeWhyMe(input.reasons),
+  };
+  const attachEvidence = (target: Record<string, unknown>) => {
+    if (input.evidence) {
+      const pastEmployerIds = Array.from(new Set(input.evidence.pastEmployerIds.filter(id => Number.isInteger(id) && id > 0))).slice(0, 3);
+      target.evidence = { pastEmployerIds, aiBriefConsent: input.evidence.aiBriefConsent === true };
+    }
+    return target;
   };
   if (input.discoveredCompany) {
     body.discoveredCompany = input.discoveredCompany;
     body.expectedCoverage = "waiting_for_company_coverage";
     if (input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
     if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);
-    return body;
+    return attachEvidence(body);
   }
   // D-174 §6.6: a picked catalog job is the job identity; an empty link is not sent as an override.
   if (!input.catalogJobId && input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
@@ -73,5 +82,5 @@ export function buildAskBody(input: {
   if (input.expectedCost) body.expectedCost = input.expectedCost;
   // RULES-ask (D-517): answers and the version the seeker read travel only on a rules post.
   if (input.askRulesVersion) { body.askRulesVersion = input.askRulesVersion; if (input.askRuleAnswers) body.askRuleAnswers = input.askRuleAnswers; }
-  return body;
+  return attachEvidence(body);
 }

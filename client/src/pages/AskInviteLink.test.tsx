@@ -52,7 +52,17 @@ afterEach(() => {
   api.fetch.mockReset();
   api.claim.mockReset();
   access.fetch.mockReset();
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
 });
+
+function goOffline() {
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+  fireEvent(window, new Event("offline"));
+}
+function goOnline() {
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+  fireEvent(window, new Event("online"));
+}
 
 describe("/r/:token BYOR landing", () => {
   it("shows only public company and role facts to a signed-out visitor and uses work-email sign-in", async () => {
@@ -188,5 +198,70 @@ describe("/r/:token BYOR landing", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("This link needs a verified work email at Acme.");
     expect(screen.queryByRole("link", { name: "Sign in with your work email" })).toBeNull();
+  });
+
+  // INVITE-entry-clarity (QUALITY-ten.md, D-528): an offline reader is told to
+  // reconnect, never to retry a request the network cannot carry; the online
+  // failure keeps its own retryable line.
+  it("tells an offline reader to reconnect and offers retry only once back online", async () => {
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+    api.fetch.mockRejectedValue(new Error("Failed to fetch"));
+    renderPage();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/You’re offline\. Reconnect to open this referral request, then try again\./);
+    expect(alert.textContent).not.toMatch(/in a moment/i);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    goOnline();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("keeps the online load failure retryable and distinct from the offline line", async () => {
+    api.fetch.mockRejectedValue(new Error("Failed to fetch"));
+    renderPage();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We couldn’t open this referral request link. Try again in a moment.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(alert.textContent).not.toMatch(/offline/i);
+  });
+
+  it("keeps a permanent link state permanent while offline: no reconnect advice, no retry", async () => {
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+    api.fetch.mockResolvedValue({ ...openLanding, state: "expired", note: null, lockedFileCount: null });
+    renderPage();
+    expect((await screen.findByRole("status")).textContent).toContain(ASK_INVITE_STATE_COPY.expired);
+    expect(document.body.textContent).not.toMatch(/reconnect|offline/i);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("tells an offline reader to reconnect when taking the referral request fails, then retries online", async () => {
+    api.fetch.mockResolvedValue({ ...openLanding, note: null, lockedFileCount: 0 });
+    api.claim.mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValueOnce("delivered");
+    auth.isSignedIn = true;
+    renderPage();
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+    fireEvent(window, new Event("offline"));
+    fireEvent.click(await screen.findByRole("button", { name: "Take this referral request" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/You’re offline\. Reconnect, then take this referral request again\./);
+    goOnline();
+    fireEvent.click(screen.getByRole("button", { name: "Take this referral request" }));
+    expect((await screen.findByRole("status")).textContent).toContain("You have this referral request. It is now in your company inbox.");
+  });
+
+  it("shows Remote once when the work mode and location are the same fact", async () => {
+    api.fetch.mockResolvedValue({ ...openLanding, workMode: "Remote", location: "Remote" });
+    renderPage();
+    expect(await screen.findByText("Design · Remote")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Remote · Remote/);
+  });
+
+  it("matches the duplicate fact case-insensitively and keeps both facts when they differ", async () => {
+    api.fetch.mockResolvedValue({ ...openLanding, workMode: "remote", location: " Remote " });
+    renderPage();
+    expect(await screen.findByText("Design · remote")).toBeTruthy();
+    cleanup();
+    api.fetch.mockResolvedValue({ ...openLanding, workMode: "Hybrid", location: "Mumbai" });
+    renderPage();
+    expect(await screen.findByText("Design · Hybrid · Mumbai")).toBeTruthy();
   });
 });

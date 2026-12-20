@@ -112,7 +112,9 @@ function askingNode(count: ReferralCircleAggregateCount) {
   return <><GoalNum>{count.people}</GoalNum> people</>;
 }
 
-function SharePanel({ circleName, inviteLink, fresh }: { circleName: string; inviteLink: string; fresh: boolean }) {
+function SharePanel({ circleName, invitePath, fresh }: { circleName: string; invitePath: string; fresh: boolean }) {
+  // The server returns a path; what people paste into WhatsApp, Slack or LinkedIn must be a full address.
+  const inviteLink = absoluteInviteLink(invitePath);
   const message = inviteMessage(circleName, inviteLink);
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(message)}`;
   const copy = async (text: string, done: string) => {
@@ -139,7 +141,7 @@ function SharePanel({ circleName, inviteLink, fresh }: { circleName: string; inv
 
 function CompanyCoverage({ circleName, companies }: { circleName: string; companies: readonly ReferralCircleCompanyAggregate[] }) {
   if (companies.length === 0) {
-    return <p className="mt-2 text-g-meta text-g-ink-2">No company coverage yet. It appears when circle members verify their work email or send referral requests.</p>;
+    return <p className="mt-2 text-g-meta text-g-ink-2">No company coverage yet. It shows once 3 or more other people are in the circle and a member has verified a work email or asked for a referral.</p>;
   }
   return (
     <ul aria-label={`Company coverage in ${circleName}`} className="mt-2">
@@ -149,7 +151,7 @@ function CompanyCoverage({ circleName, companies }: { circleName: string; compan
             <Link href={`/explore/${company.companySlug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] hover:underline">{company.companyName}</Link>
           </h4>
           <p className="mt-1 text-g-meta text-g-ink-2">Verified insiders in this circle: {countNode(company.verifiedInsiders)}</p>
-          <p className="mt-0.5 text-g-meta text-g-ink-2">Circle members asking here: {askingNode(company.requestingPeople)}</p>
+          <p className="mt-0.5 text-g-meta text-g-ink-2">Other members asking here: {askingNode(company.requestingPeople)}</p>
         </li>
       ))}
     </ul>
@@ -178,7 +180,7 @@ function CircleCard({ summary, link, fresh, open, rotating, error, onShare }: {
           <GoalButton size="sm" variant="outline" busy={rotating} busyLabel="Creating link…" onClick={onShare}>{open ? "Hide group link" : "Share group link"}</GoalButton>
         </div>
       ) : null}
-      {owner && open && link ? <SharePanel circleName={circle.name} inviteLink={link} fresh={fresh} /> : null}
+      {owner && open && link ? <SharePanel circleName={circle.name} invitePath={link} fresh={fresh} /> : null}
       {owner && error ? <p role="alert" className="mt-2 text-g-meta text-g-crimson">{error}</p> : null}
       <CompanyCoverage circleName={circle.name} companies={companies} />
     </li>

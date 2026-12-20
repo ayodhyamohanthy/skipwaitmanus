@@ -113,16 +113,16 @@ export default function GoalReport() {
   // prompt to someone who is about to read as signed in.
   if (!isLoaded) {
     return (
-      <main data-skipwait-screen="report-loading" data-goal-page="report" aria-busy="true" className={MAIN}>
+      <div data-skipwait-screen="report-loading" data-goal-page="report" aria-busy="true" className={MAIN}>
         <p className="text-g-meta text-g-ink-3">Report or block</p>
         <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-      </main>
+      </div>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <main data-skipwait-screen="report-sign-in" data-goal-page="report" className={MAIN}>
+      <div data-skipwait-screen="report-sign-in" data-goal-page="report" className={MAIN}>
         <p className="text-g-meta text-g-ink-3">Report or block</p>
         <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Reporting is confidential. The other person isn&apos;t told who reported them.</p>
@@ -132,7 +132,7 @@ export default function GoalReport() {
             <div className="mt-3"><GoalButton variant="primary" onClick={() => openSignIn()}>Sign in</GoalButton></div>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -201,7 +201,7 @@ export default function GoalReport() {
   ];
 
   return (
-    <main data-skipwait-screen="report" data-goal-page="report" className={cn(MAIN, !online && "pb-24 gdesk:pb-7")}>
+    <div data-skipwait-screen="report" data-goal-page="report" className={cn(MAIN, !online && "pb-24 gdesk:pb-7")}>
       <button type="button" onClick={() => go(backTarget)} className="g-hit -ml-1 inline-flex items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink">
         <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />{backLabel}
       </button>
@@ -318,6 +318,6 @@ export default function GoalReport() {
           </div>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

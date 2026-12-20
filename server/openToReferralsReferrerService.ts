@@ -22,7 +22,7 @@ import {
   type OpenReferralRolesQuery,
 } from "../shared/openReferralReferrer";
 import { isOwnEmployer, isSameEmployerDomain, type PersonWorkEmail } from "../shared/ownEmployer";
-import { isSandboxAccount } from "../shared/sandboxRequests";
+import { isSandboxAccount, SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isVerifiedReferrer } from "../shared/referrerAccess";
 import { isDuplicateKeyError } from "./dbErrors";
 import { operatorDomains as defaultOperatorDomains } from "./flowBaseline";
@@ -31,6 +31,7 @@ import {
   type OpenReferralCohortSnapshot, type OpenReferralEvaluation,
 } from "./openToReferralsCards";
 import { createOpenReferralCursorCodec, type OpenReferralCursorCodec } from "./openToReferralsCursor";
+import { findListedOpenReferralCompanySlug } from "./openToReferralsReferrerStore";
 import type {
   NewOpenReferralCardGrant, OpenReferralInterestRecord, OpenReferralReferrerStore, OpenReferralReferrerTransaction,
   OpenReferralRoleRecord,
@@ -391,6 +392,37 @@ async function resolveInterestRace(
       && await tx.findOpenInterest(account.canonicalPersonId, grant.seekerPersonId)) return { state: "pair_exists" };
     throw new Error("Open referral interest could not be created");
   });
+}
+
+/**
+ * BUG-3154: whether a verified referrer's work-email domain can use the referrer side of Open to
+ * referrals at all — a listed company's domain, not the sandbox domain and not an operator domain,
+ * inside the pilot list when one is set. Mirrors the viewer gate in loadViewer so the home never
+ * mounts (and never requests) the card list for a viewer the card routes answer 403 for. A lookup
+ * failure answers false (fail closed at the caller's edge).
+ */
+export async function openReferralsViewerAvailable(
+  workEmailDomain: string | null | undefined,
+  options: {
+    enabled?: () => boolean;
+    operatorDomains?: () => readonly string[];
+    pilotCompanies?: () => readonly string[];
+    listedCompanySlugForDomain?: (domain: string) => Promise<string | null>;
+  } = {},
+): Promise<boolean> {
+  if (!(options.enabled ?? (() => OPEN_TO_REFERRALS_ENABLED))()) return false;
+  const domain = workEmailDomain?.trim().toLowerCase() ?? "";
+  if (!domain || domain === SANDBOX_DOMAIN) return false;
+  const operators = (options.operatorDomains ?? defaultOperatorDomains)();
+  if (operators.some(operator => isSameEmployerDomain(domain, operator))) return false;
+  try {
+    const slug = await (options.listedCompanySlugForDomain ?? findListedOpenReferralCompanySlug)(domain);
+    if (!slug) return false;
+    const pilots = (options.pilotCompanies ?? (() => OPEN_REFERRAL_PILOT_COMPANIES))();
+    return pilots.length === 0 || pilots.includes(slug);
+  } catch {
+    return false;
+  }
 }
 
 export function createOpenToReferralsReferrerService(options: OpenReferralReferrerServiceOptions): OpenReferralReferrerService {

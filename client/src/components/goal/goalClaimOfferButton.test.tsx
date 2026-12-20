@@ -44,9 +44,12 @@ function PaidPlanProbe({
 }
 
 describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
-  it("stays dark behind EARLY_BIRD_OFFER_ENABLED by default", () => {
-    expect(EARLY_BIRD_OFFER_ENABLED).toBe(false);
-    render(<GoalClaimOfferButton />);
+  it("shows on release behind EARLY_BIRD_OFFER_ENABLED and stays hidden when the switch is off", () => {
+    expect(EARLY_BIRD_OFFER_ENABLED).toBe(true);
+    const live = render(<GoalClaimOfferButton />);
+    expect(screen.getByTestId("goal-claim-offer-button")).toBeTruthy();
+    live.unmount();
+    render(<GoalClaimOfferButton enabled={false} />);
     expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
   });
 
@@ -58,6 +61,15 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     expect(link.className).toContain("rounded-full");
     expect(link.className).toContain("border-g-ink");
     expect(link.textContent).toContain("BETA");
+  });
+
+  it("keeps the phone compact pill icon-only with an accessible name so the top bar fits 390 px", () => {
+    render(<GoalClaimOfferButton enabled variant="compact" />);
+    const link = screen.getByRole("link", { name: "Claim offer" });
+    expect(link.getAttribute("href")).toBe(CLAIM_OFFER_HREF);
+    expect(link.textContent).toBe("");
+    expect(link.querySelector("svg")).toBeTruthy();
+    expect(link.className).toContain("min-w-11");
   });
 
   it("suppresses cleanly on referrer surfaces, /plans routes, and active paid subscribers", () => {

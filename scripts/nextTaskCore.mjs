@@ -59,6 +59,22 @@ const SWITCH_ONLY_SUFFIX = " (switch only)";
  * prefix ending in "/", a glob using "*" or "**", and may carry " (switch only)" to say
  * the task may only flip a switch there (the scope check bounds how many lines it edits).
  */
+/**
+ * QUEUE-row-on-branch (D-166 stays, the round trip goes): a row may travel on the same branch as
+ * its code, so an agent does not spend a whole CI cycle landing paperwork before its code can be
+ * judged. Only rows whose id does not already exist on main are read from the branch, so a branch
+ * can never rewrite another row's branch or owns to claim that row's work.
+ */
+export function tasksWithHeadRows(mainTasks, headTasks) {
+  if (!Array.isArray(mainTasks)) return mainTasks;
+  if (!Array.isArray(headTasks)) return mainTasks;
+  const known = new Set(mainTasks.map(task => task?.id).filter(id => typeof id === "string"));
+  const fresh = headTasks.filter(task => task && typeof task.id === "string" && typeof task.branch === "string" && task.branch.length > 0 && !known.has(task.id));
+  if (!fresh.length) return mainTasks;
+  const byBranch = new Set(mainTasks.map(task => task?.branch));
+  return [...mainTasks, ...fresh.filter(task => !byBranch.has(task.branch))];
+}
+
 export function ownsEntry(raw) {
   const text = String(raw ?? "").trim();
   const switchOnly = text.endsWith(SWITCH_ONLY_SUFFIX);
@@ -172,20 +188,40 @@ const issueSlug = title => String(title ?? "issue")
   .normalize("NFKD").replace(/[^\x00-\x7F]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "issue";
 
-export function bugIssueBranch(issue) {
+/**
+ * D-548 / D-512 (PICKER-bug-post-fix-failure): the issue's stable branch for one round. No round (or round 0) is the
+ * first fix branch agent/bug/<n>-<slug>; round k >= 1 is the fresh re-offer branch agent/bug/<n>-r<k>-<slug>.
+ */
+export function bugIssueBranch(issue, { round = null } = {}) {
   if (!Number.isSafeInteger(issue?.number) || issue.number < 1) throw new TypeError("bug issue number is required");
-  return `agent/bug/${issue.number}-${issueSlug(issue.title)}`;
+  if (round !== null && round !== undefined && (!Number.isSafeInteger(round) || round < 1)) throw new TypeError("bug issue round must be a positive integer");
+  return `agent/bug/${issue.number}${round === null || round === undefined ? "" : `-r${round}`}-${issueSlug(issue.title)}`;
+}
+
+/** A stable issue branch split into its issue number, round (0 for the base branch) and slug; null for anything else. */
+export function parseBugIssueBranch(branch) {
+  const match = /^agent\/bug\/([1-9][0-9]*)(?:-r([1-9][0-9]*))?-([a-z0-9.-]+)$/.exec(String(branch ?? ""));
+  if (!match) return null;
+  return { number: Number(match[1]), round: match[2] ? Number(match[2]) : 0, slug: match[3] };
+}
+
+/** True when branch is the live issue's base branch or a -r<k> round branch for its exact title slug (PICKER-bug-post-fix-failure). */
+export function bugIssueBranchMatches(branch, issue) {
+  if (!Number.isSafeInteger(issue?.number) || issue.number < 1) return false;
+  if (branch === bugIssueBranch(issue)) return true;
+  const parsed = parseBugIssueBranch(branch);
+  return Boolean(parsed && parsed.round >= 1 && parsed.number === issue.number && parsed.slug === issueSlug(issue.title));
 }
 
 /** Static CI consumers can recognize a claimed issue branch before fetching the live issue body. */
 export function bugIssueTaskFromBranch(branch) {
-  const match = /^agent\/bug\/([1-9][0-9]*)-([a-z0-9.-]+)$/.exec(String(branch ?? ""));
-  if (!match) return null;
-  const number = Number(match[1]);
+  const parsed = parseBugIssueBranch(branch);
+  if (!parsed) return null;
+  const number = parsed.number;
   return {
     id: BUG_ISSUE_ID(number),
     title: `Issue #${number}`,
-    row: "PICKER-bug-issues",
+    row: BUG_ISSUE_LANE,
     packet: BUG_ISSUE_PACKET,
     tier: 2,
     lane: `${BUG_ISSUE_LANE}-${number}`,
@@ -195,11 +231,12 @@ export function bugIssueTaskFromBranch(branch) {
     note: `Live GitHub issue #${number}`,
     bugIssue: true,
     issueNumber: number,
+    bugRound: parsed.round,
   };
 }
 
 /** Convert a fetched issue into the normal task shape consumed by buildView and claim(). */
-export function bugIssueTask(issue) {
+export function bugIssueTask(issue, { round = null } = {}) {
   const eligibility = eligibleBugIssue(issue);
   if (!eligibility) return null;
   return {
@@ -209,7 +246,8 @@ export function bugIssueTask(issue) {
     packet: BUG_ISSUE_PACKET,
     tier: 2,
     lane: `${BUG_ISSUE_LANE}-${issue.number}`,
-    branch: bugIssueBranch(issue),
+    branch: bugIssueBranch(issue, { round }),
+    ...(round === null || round === undefined ? {} : { round }),
     status: "todo",
     dependsOn: [],
     note: `GitHub issue #${issue.number}: ${eligibility.kind}`,
@@ -244,6 +282,82 @@ export function bugIssueTasks(issues) {
 }
 
 const isBugIssueTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
+
+/** True when `body` names issue `n` as a reference (`Refs #n`, `Fixes #n`, a bare `#n`). */
+function issueMentionedIn(body, issueNumber) {
+  return typeof body === "string" && new RegExp(`(^|[^0-9A-Za-z_])#${issueNumber}(?![0-9])`).test(body);
+}
+
+/**
+ * D-548 (PICKER-superseded-bug-pr): a merged fix for a bug issue. The issue's own branch's merged pull request
+ * counts; a merged pull request from another branch counts only when it names the issue or the row's own superseded
+ * note names it (`Superseded: PR #2877 ...`). An open superseded pull request is never evidence and never the carrier.
+ */
+export function bugIssueFixEvidence({ issueNumber, branch = null, mergedPulls = [], supersededBy = null }) {
+  if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) return null;
+  const merged = (Array.isArray(mergedPulls) ? mergedPulls : [])
+    .filter(p => p && Number.isSafeInteger(p.number) && /^[0-9a-f]{40}$/.test(String(p.mergeSha ?? "")))
+    .map(p => ({ number: p.number, headRef: typeof p.headRef === "string" ? p.headRef : "", mergeSha: p.mergeSha, body: typeof p.body === "string" ? p.body : "" }));
+  const hit = (branch && merged.find(p => p.headRef === branch))
+    ?? merged.find(p => p.headRef !== branch && issueMentionedIn(p.body, issueNumber))
+    ?? (Number.isSafeInteger(supersededBy) ? merged.find(p => p.number === supersededBy) : null);
+  return hit ? { state: "merged", number: hit.number, mergeSha: hit.mergeSha } : null;
+}
+
+/** The newest QA filer comment on an issue when it is a "Still failing" report; its exact release SHAs or null. */
+export function qaStillFailingRelease(comments = []) {
+  if (!Array.isArray(comments)) return null;
+  const filer = comments
+    .filter(c => c && (c.user?.login === "github-actions[bot]" || c.user === "github-actions[bot]"))
+    .map(c => ({ at: Date.parse(c.created_at ?? c.createdAt ?? ""), body: typeof c.body === "string" ? c.body : "" }));
+  if (!filer.length || filer.some(c => !Number.isFinite(c.at))) return null;
+  const newestAt = Math.max(...filer.map(c => c.at));
+  const newest = filer.filter(c => c.at === newestAt);
+  if (newest.length !== 1) return null;
+  if (!/^Still failing in\s+\S+/m.test(newest[0].body)) return null;
+  const match = /Release: API `([0-9a-f]{7,40})` · web `([0-9a-f]{7,40})`/.exec(newest[0].body);
+  return match ? { api: match[1], web: match[2] } : null;
+}
+
+/**
+ * D-548/D-512: true only when the newest QA comment proves a failure on a release that contains the merged fix. Each
+ * side the fix changed (client/shared -> web; server/functions/shared -> API) must have a release SHA that descends
+ * from the merge commit (`descends(releaseSha)` is that git ancestry check). Pre-fix, unreadable or ambiguous
+ * evidence is false, so the issue stays done and awaiting QA.
+ */
+export function postFixFailureProven({ comments = [], changedPaths = [], mergeSha, descends }) {
+  if (!/^[0-9a-f]{40}$/.test(String(mergeSha ?? "")) || typeof descends !== "function") return false;
+  const release = qaStillFailingRelease(comments);
+  if (!release) return false;
+  const paths = Array.isArray(changedPaths) ? changedPaths.filter(p => typeof p === "string") : [];
+  const web = paths.some(p => p.startsWith("client/") || p.startsWith("shared/"));
+  const api = paths.some(p => p.startsWith("server/") || p.startsWith("functions/") || p.startsWith("shared/"));
+  if (!web && !api) return false;
+  const side = sha => typeof sha === "string" && /^[0-9a-f]{7,40}$/.test(sha) && descends(sha) === true;
+  return (!web || side(release.web)) && (!api || side(release.api));
+}
+
+export const ISSUE_COMMENT_PAGE_SIZE = 100;
+/**
+ * PICKER-bug-post-fix-failure: complete pages of one issue's comments (oldest first, as GitHub returns them), with the
+ * same fail-closed rules as the open-issue reads: a failed or malformed page is incomplete, never an empty list.
+ */
+export async function collectIssueComments({ firstPage, fetchPage, maxPages = 20 }) {
+  if (!Array.isArray(firstPage)) return { comments: [], complete: false, reason: "the first comment page is not a list" };
+  const comments = [...firstPage];
+  let page = firstPage, read = 1;
+  while (page.length === ISSUE_COMMENT_PAGE_SIZE) {
+    if (read >= maxPages) return { comments, complete: false, reason: `comment page ${read} of ${maxPages} is still full` };
+    read += 1;
+    let next;
+    try { next = await fetchPage(read); }
+    catch (error) { return { comments, complete: false, reason: `comment page ${read} unreadable: ${error?.message ?? String(error)}` }; }
+    if (!Array.isArray(next)) return { comments, complete: false, reason: `comment page ${read} is not a list` };
+    comments.push(...next);
+    page = next;
+  }
+  return { comments, complete: true };
+}
 
 export const slugOf = branch => branch.split("/").pop();
 export const reviewLockOf = task => `agent/review/${slugOf(task.branch)}`;
@@ -609,6 +723,17 @@ export function ciStateFromRuns(runs) {
   const at = Date.parse(done.updated_at ?? "");
   // PICKER-gate-red-review-route (D-291): the run id rides along so the picker can read a red run's jobs.
   return { state, sha: done.head_sha, url: done.html_url, ...(Number.isSafeInteger(done.id) ? { runId: done.id } : {}), ...(Number.isFinite(at) ? { at } : {}) };
+}
+
+/**
+ * PICKER-main-ci-backlog: a queued GitHub Actions backlog can push the last completed main run past
+ * the first page (measured 20 Dec 2026: 11 queued main CI runs, oldest 47 min), so the newest page
+ * alone holds no completed run and ciStateFromRuns reads main's CI as unknown, stopping every
+ * session. A run list is complete enough for ciStateFromRuns once it holds a completed run that is
+ * not cancelled or skipped.
+ */
+export function ciRunsHaveCompleted(runs) {
+  return Array.isArray(runs) && runs.some(r => r?.status === "completed" && r?.conclusion !== "cancelled" && r?.conclusion !== "skipped");
 }
 
 /**
@@ -1090,7 +1215,9 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const packet = task.status === "architect" && Boolean(arch) && (arch.work === true || packetMerged);
     const work = packet ? archName : workBranchOf(task, branches);
     const info = work ? branches.get(work) : null;
-    const pr = work ? openPrs.get(work) ?? null : null;
+    const workFactsAll = (work ? prFacts?.get?.(work) : null) ?? prFacts?.get?.(task.branch) ?? null;
+    // D-548: an open superseded pull request is never shown as the row's carrier.
+    const pr = work && workFactsAll?.superseded !== true ? openPrs.get(work) ?? null : null;
     const packetFinding = packet && pr ? latestFindings(lock, id) : null;
     const ci = pr ? ciOnTip(prCi.get(work) ?? { state: "unknown" }, info?.tipSha) : { state: "unknown" };
     // A squash merge leaves the branch unmerged in git; GitHub's merged pull request says it landed.
@@ -1101,7 +1228,11 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // branch is gone (S1) or was recreated with only this row's empty picker markers (S2). Unknown is never landed.
     const continuity = landedEvidence?.get?.(task.branch)?.state === "merged"
       && (!info || (work === task.branch && info.markerOnly === true && info.markers.every(m => m.id === id)));
-    const landed = landedBefore || continuity;
+    // D-548: a bug issue's merged fix (its own branch, or a merged PR naming it / named by its superseded note)
+    // lands the row so it awaits QA instead of being handed out again on the old branch.
+    const bugFacts = isBugIssueTask(task) ? prFacts?.get?.(task.branch) ?? null : null;
+    const bugFixLanded = bugFacts?.fix?.state === "merged" && /^[0-9a-f]{40}$/.test(String(bugFacts.fix.mergeSha ?? ""));
+    const landed = landedBefore || continuity || bugFixLanded;
     const owner = holderOf(info, id);
     const unblockers = unblockersOf(arch, id, landedUnblocks);
     let said = standingReport(byTask.get(id) ?? [], owner, unblockers);
@@ -1112,12 +1243,12 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const blockWaitingForEvidence = said?.status === "blocked" && Boolean(said.evidence)
       && !blockHasNewEvidence(said, blockEvidenceFor({ task, tasks, branches, openPrs, register, mergedHeads, landedEvidence }), now);
     // PICKER-path-tier-review: the loader's facts count only for the tip they were read on.
-    const facts = pr ? prFacts?.get?.(work) ?? null : null;
+    const facts = workFactsAll;
     const factsOnTip = Boolean(facts && info?.tipSha && facts.tipSha === info.tipSha);
     const gateClear = factsOnTip && facts.gateClear === true;
     return {
       task, at, work, info, lockName, lock, archName, arch: arch && !arch.merged ? arch : null,
-      slug: slugOf(task.branch), owner, pr, ci: ci.state, said, blockWaitingForEvidence, unblockers,
+      slug: slugOf(task.branch), owner, pr, prState: workFactsAll?.superseded === true ? null : workFactsAll?.prState ?? null, ci: ci.state, said, blockWaitingForEvidence, unblockers,
       ciSha: ci.sha ?? null, ciRunId: ci.runId ?? null, tipSha: info?.tipSha ?? null,
       builders: everyone(stageMarkers(info, id), ["Claim", "Takeover"]),
       reviewers: everyone(lockMarkers, ["Review claim"]), fixers: everyone(lockMarkers, ["Fix claim", "Fixed"]),
@@ -1132,6 +1263,10 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
       open: task.status === "todo" && Boolean(info) && !landed,
       // D-412 (3): the open pull request's tip changes only documentation while the row owns code: it is unbuilt.
       statusOnly: task.status === "todo" && Boolean(info) && !landed && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
+      // PICKER-empty-landing, issue #3164: the open pull request's own commits beyond main change no file (the
+      // loader's `noFileCommits`), so there is nothing to land. PR #1666 was handed out as LAND and auto-land queued
+      // it while GitHub read changed_files: 0.
+      emptyPull: task.status === "todo" && Boolean(info) && !landed && info.noFileCommits === true,
       packet, writers: packet ? everyone(archMarkers, ["Claim", "Takeover"]) : [],
       packetLander: packet ? (archMarkers.at(-1)?.verb === "Land claim" ? archMarkers.at(-1).who : null) : null,
       // The pull request's changed paths (null when unknown) and whether the CI review gate already clears its tip.
@@ -1354,6 +1489,12 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
         if (!idle) return skip(v, `${v.owner ?? "another agent"} is building it on ${v.work}; its pull request ${v.pr} holds only status notes`);
         return { kind: "takeover", task: v.task, work: v.work, from: v.owner, since: workAt(v), statusOnly: true, why: `Its pull request ${v.pr} holds only status notes (every changed path is documentation) while the row owns code: build the implementation the packet describes; nothing is reviewed or landed until it is there (D-412)` };
       }
+      // PICKER-empty-landing (issue #3164): a pull request whose own commits change no file is not built work, so it is
+      // never a landing or a make-green; its holder keeps building and once quiet anyone takes that build over.
+      if (v.pr && v.emptyPull) {
+        if (!idle) return skip(v, `${v.owner ?? "another agent"} is building it on ${v.work}; its pull request ${v.pr} changes no file`);
+        return { kind: "takeover", task: v.task, work: v.work, from: v.owner, since: workAt(v), emptyPull: true, why: `Its pull request ${v.pr} changes no file: every commit beyond main is a claim or takeover marker, a merge of main or an empty status commit. Build the work the packet describes on this branch; nothing is landed or made green for a pull request that carries nothing (issue #3164)` };
+      }
       if (v.pr && v.ci === "error") return skip(v, `cannot read CI for ${v.pr}; skipped until it can be read`);
       if (v.pr && needsReview(v)) return tier1(v);
       if (v.pr && v.ci === "red") {
@@ -1511,7 +1652,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // dependencies cannot land soon, whatever its pull request shows, so it never makes a draft worth refreshing.
     const depAboutToLand = d => {
       const dep = byId.get(d);
-      if (!dep?.pr || dep.ci !== "green" || dep.statusOnly) return false;
+      // PICKER-empty-landing (issue #3164): a pull request that changes no file has nothing about to land.
+      if (!dep?.pr || dep.ci !== "green" || dep.statusOnly || dep.emptyPull) return false;
       return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && unmetOf(dep).length === 0;
     };
     const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
@@ -1646,7 +1788,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
 function ownStage(v, claimant) {
   if (v.blockWaitingForEvidence) return null;
   // D-412 (3): a status-only pull request has no review, fix or landing to continue; only its builder's build below.
-  if (v.open && v.pr && !v.statusOnly && needsReview(v) && v.lock) {
+  // PICKER-empty-landing (issue #3164): the same holds for a pull request whose own commits change no file.
+  if (v.open && v.pr && !v.statusOnly && !v.emptyPull && needsReview(v) && v.lock) {
     const last = stageMarkers(v.lock, v.task.id).at(-1);
     if (last?.who === claimant) {
       const base = { kind: "continue", task: v.task, work: v.work, pr: v.pr, lock: v.lockName, at: v.at };
@@ -1668,6 +1811,7 @@ function ownStage(v, claimant) {
     // The builder side holds a Tier 1 pull request only while its CI is red before any review passed or any fix stage owns it.
     // D-286: a red that is only the review gate is not the builder's to make green; only a review clears it.
     if (v.statusOnly) return { kind: "continue", of: "build", task: v.task, work: v.work, pr: v.pr, tier1: false, statusOnly: true, at: v.at };
+    if (v.emptyPull) return { kind: "continue", of: "build", task: v.task, work: v.work, pr: v.pr, tier1: false, emptyPull: true, at: v.at };
     if (v.pr && needsReview(v) && !(v.ci === "red" && !v.gateOnlyRed && ["needs-review", "in-review"].includes(v.review))) return null;
     return { kind: "continue", of: v.pr ? (v.ci === "green" ? "land" : v.ci === "red" ? "green" : "build") : "build", task: v.task, work: v.work, pr: v.pr, tier1: Boolean(v.pr) && needsReview(v), at: v.at };
   }
@@ -1885,7 +2029,8 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     else if (task.status === "architect") state = archHeld ? (quiet ? "quiet" : "packet") : "architect";
     else if (!v.open) state = task.dependsOn.some(d => !doneIds.has(d)) ? "waiting" : "todo";
     // D-412 (3): a pull request holding only status notes is unbuilt, so it never reads pr-green (nor auto-lands).
-    else if (pr && v.statusOnly) state = quiet ? "quiet" : "building";
+    // PICKER-empty-landing (issue #3164): neither does one whose own commits change no file.
+    else if (pr && (v.statusOnly || v.emptyPull)) state = quiet ? "quiet" : "building";
     else if (pr) state = { red: "pr-red", green: "pr-green", running: "pr-running", "running-after-red": "pr-running" }[v.ci] ?? "pr-open";
     else state = quiet ? "quiet" : "building";
     // Reports gate only open tasks, so only they colour the board; a Tier 1 pull request is green only once its review passed.
@@ -1908,10 +2053,13 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       ...(v.said?.status === "blocked" ? { blockAgeHours: Math.max(0, Math.floor((now - v.said.at) / HOUR)), blockWaitingForEvidence: v.blockWaitingForEvidence } : {}),
       ...(task.epic ? { epic: task.epic } : {}),
       ...(pr && state !== "done" ? { behindMain: Number.isSafeInteger(behind) && behind >= 0 ? behind : null } : {}),
+      // PICKER-empty-landing (issue #3164): an open pull request whose own commits change no file; auto-land never queues it.
+      ...(pr && v.emptyPull ? { emptyPull: true } : {}),
       holder,
       // D-412 (4): a claim quiet past the lease (the picker's own `quiet`, D-085: 2 hours) is free; the board says so.
       ...(holder && quiet && state !== "done" ? { free: true } : {}),
       quietHours: activeAt === null || state === "done" ? null : Math.floor((now - activeAt) / HOUR),
+      ...(v.prState ? { prState: v.prState } : {}),
       pr, review, report: state === "done" ? null : standingReport(byTask.get(task.id) ?? [], v.owner, v.unblockers),
       // Who holds the current review stage (reviewer, fixer or lander) or the unblock: a restarted session reads its name here.
       stage: review ? v.stageHolder : v.open && v.unblocker ? v.unblocker : null,

@@ -6,6 +6,7 @@ import {
   continuityIntentSchema, continuityOperationIdSchema, continuityOperationResponseSchema, employmentChangeConfirmSchema,
   employmentChangeStartSchema, employmentGapSchema, type ContinuityIntent, type ContinuityOperationResponse,
   type ContinuitySourceBinding, type EmploymentChangeConfirm, type EmploymentChangeStart, type EmploymentGap,
+  type EmploymentDisposition,
 } from "../shared/referrerContinuity";
 import { cancelContinuityIntentTx, createContinuityIntentTx, pinContinuityTargetTx, readContinuityIntentTx,
   recordContinuityAttemptTx, recordContinuityProofTx, type ContinuityContext } from "./referrerContinuityStore";
@@ -30,6 +31,8 @@ export interface EmploymentDependencies {
   };
   handBackOldWorkTx: EmploymentHandBack;
   deliverCurrentCompany(input: { userId: number; employmentVersion: number; companyDomain: string; operationId: string }): Promise<void>;
+  /** D-433 (7), D-060: best-effort post-commit notice email for an old-company hand-back. */
+  deliverEmploymentHandBack?(input: { leaverUserId: number; operationId: string; companyDomain: string; disposition: EmploymentDisposition; now: Date; employmentVersion: number }): Promise<void>;
   reportDeliveryFailure(input: { userId: number; employmentVersion: number; operationId: string }): Promise<void>;
 }
 const commitSchema = employmentChangeConfirmSchema.omit({ code: true }).extend({ receipt: continuityChallengeSchema });
@@ -67,6 +70,18 @@ export function createReferrerEmploymentService(deps: EmploymentDependencies) {
     try { await deps.deliverCurrentCompany({ userId: intent.source.sourceUserId, employmentVersion: state.employmentVersion, companyDomain: state.companyDomain, operationId: intent.operationId }); }
     catch { await deps.reportDeliveryFailure({ userId: intent.source.sourceUserId, employmentVersion: state.employmentVersion, operationId: intent.operationId }); }
   };
+  const handBackNotice = async (committed: { intent: ContinuityIntent; changed: boolean;
+    disposition?: EmploymentDisposition | null; handedBackCompanyDomain?: string | null }) => {
+    if (!committed.changed || !committed.disposition || !committed.handedBackCompanyDomain || !deps.deliverEmploymentHandBack) return;
+    const state = committed.intent.result?.state;
+    if (!state) return;
+    try {
+      await deps.deliverEmploymentHandBack({ leaverUserId: committed.intent.source.sourceUserId, operationId: committed.intent.operationId,
+        companyDomain: committed.handedBackCompanyDomain, disposition: committed.disposition, now: clock(), employmentVersion: state.employmentVersion });
+    } catch {
+      await deps.reportDeliveryFailure({ userId: committed.intent.source.sourceUserId, employmentVersion: state.employmentVersion, operationId: committed.intent.operationId });
+    }
+  };
   async function commitEmploymentChange(source: EmploymentSource, value: z.infer<typeof commitSchema>) {
     const input = commitSchema.parse(value);
     const existing = await readOwned(source, { intentId: input.intentId });
@@ -75,6 +90,7 @@ export function createReferrerEmploymentService(deps: EmploymentDependencies) {
     if (existing.state === "committed") return response(existing);
     requireEnabled();
     const committed = await run(tx => commitEmploymentChangeTx(tx, context(source), input, deps.handBackOldWorkTx));
+    await handBackNotice(committed);
     await deliver(committed.intent, committed.changed);
     return response(committed.intent);
   }
@@ -120,6 +136,7 @@ export function createReferrerEmploymentService(deps: EmploymentDependencies) {
         const receiptDigest = intent.proof.receiptDigest;
         const committed = await run(tx => commitEmploymentChangeTx(tx, context(source),
           { intentId: intent.intentId, email: input.email, receiptDigest }, deps.handBackOldWorkTx));
+        await handBackNotice(committed);
         await deliver(committed.intent, committed.changed);
         return response(committed.intent);
       }
@@ -155,6 +172,7 @@ export function createReferrerEmploymentService(deps: EmploymentDependencies) {
           source: intent.source, stateDigest: intent.stateDigest, provedAt: ctx.now.toISOString(), kind: "gap", personalLoginUsable: true });
         return commitEmploymentChangeTx(tx, ctx, { intentId: intent.intentId }, deps.handBackOldWorkTx);
       });
+      await handBackNotice(committed);
       return response(committed.intent);
     },
     async recoverEmploymentOperation(source: EmploymentSource, input: { operationId: string }) {

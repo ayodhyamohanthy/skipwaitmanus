@@ -50,7 +50,7 @@ async function approveWith(label: string) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Page /></QueryClientProvider>);
   const approve = await screen.findByRole("button", { name: /Approve referral/ });
   expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
-  expect((approve as HTMLButtonElement).disabled).toBe(true);
+  expect(approve.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(screen.getByRole("radio", { name: label }));
   fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
 }

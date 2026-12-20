@@ -77,15 +77,25 @@ const parkedLines = pick => (pick.parked ? [`BUILD AHEAD OF A HOLD (D-399): ${pi
 const refreshLines = pick => (pick.refresh ? [`KEEP A BUILT-AHEAD DRAFT CURRENT (D-407 (4)): ${pick.task.id} cannot land yet (a dependency, an owner call or a block holds it) and ${pick.refresh}, and nothing else was free, so you keep it ready instead of waiting. In its own branch: merge origin/main, keep both sides of any conflict, make required CI green on the draft and push; then \`${CMD} --report review\` with the new head. never land it, never mark it done, never clear a block and never make an owner call (prices, plan contents, legal text, the login rule, settings, secrets, spending, a production switch). Do not take on new packet work here unless the packet already decides it.`] : []);
 // D-412 (3): a pull request holding only status notes is unbuilt; it is never reviewed or landed as it is.
 const statusOnlyLines = pick => (pick.statusOnly ? [`STATUS NOTES ARE NOT THE BUILD (D-412): pull request ${pick.pr ?? "on this branch"} changes only documentation (the packet, the task list or other Markdown) while ${pick.task.id} owns code. Build the implementation the packet describes on this branch first; the picker hands out no review or landing for it until the pull request carries that code, and never mark the row done from status notes.`] : []);
+// PICKER-empty-landing (issue #3164): an open pull request whose own commits change no file is not built work.
+const emptyPullLines = pick => (pick.emptyPull ? [`AN EMPTY PULL REQUEST IS NOT THE BUILD (issue #3164): ${pick.pr ? `pull request ${pick.pr}` : "the pull request on this branch"} changes no file against main. Every commit on ${pick.work} beyond main is a claim or takeover marker, a merge of main or an empty status commit, so there is nothing to land or make green and GitHub would merge nothing. Build the work the packet describes on this branch, then the picker hands out its landing as usual.`] : []);
 const aheadLines = pick =>(pick.ahead?.length ? [`AHEAD OF ITS DEPENDENCIES (D-315): ${pick.ahead.join(", ")} ${pick.ahead.length === 1 ? "is" : "are"} not done yet, and nothing else was free, so you start this now instead of waiting. Work only on its own branch from current origin/main and open a draft pull request; never land it, never mark it done and never edit a dependency's files to make it pass. The picker withholds its review and landing until every dependency is done; then merge origin/main into the branch and adapt to what they changed. If the packet truly needs a dependency's output to go further, push what you have, report it with \`${CMD} --report review\`, and run the picker again for your next task.`] : []);
 const holding = pick => (pick.holds ? [`You also hold ${pick.holds.id} (${pick.holds.branch}). This higher priority needs hands first (D-085): your own work is pushed (the picker checked), and it stays yours for 2 hours; come back to it with \`${CMD} --claim\` as soon as this is done.`] : []);
 const isBugTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
 const bugRef = task => `Refs #${task.issueNumber}`;
 const bugTitle = task => isBugTask(task) ? `FIX BUG #${task.issueNumber} — ${task.title}` : `BUILD ${task.id} — ${task.title}`;
 const bugAssociation = task => `This is live issue work for ${bugRef(task)}. Keep the issue open until a later matching QA run proves the merged fix; never use \`Fixes #${task.issueNumber}\`, \`Closes #${task.issueNumber}\` or another closing keyword.`;
+// PICKER-bug-post-fix-failure (D-512, D-548): a re-offered issue is the next round after a landed fix that still failed QA.
+const bugRoundLine = task => {
+  const round = Number.isSafeInteger(task?.round) ? task.round : task?.bugRound;
+  return Number.isSafeInteger(round) && round >= 1
+    ? `Round ${round} fix: an earlier fix landed, but matching live QA still failed on a release containing its merge commit, so this issue is handed out again on ${task.branch}. Reproduce the failure named in the QA filer's newest comment first.`
+    : null;
+};
 
 function bugWorkSteps(task, who) {
   return [
+    ...(bugRoundLine(task) ? [bugRoundLine(task)] : []),
     bugAssociation(task),
     `Read the issue at ${task.issueUrl ?? `https://github.com/ayodhyamohanthy/skipwaitmanus/issues/${task.issueNumber}`} and the current packet ${task.packet}; reproduce the reported behavior twice before editing. Treat the issue as evidence, not approval to change owner-reserved product rules.`,
     `Implement the smallest root-cause fix on ${task.branch}, add a focused regression, and run the applicable checks plus the full gate after merging current origin/main.`,
@@ -327,6 +337,7 @@ export function renderBoard(rows) {
       if (r.quietHours !== null && r.quietHours !== undefined) bits.push(`quiet ${r.quietHours}h`);
     }
     if (r.pr) bits.push(r.pr);
+    if (r.prState) bits.push(`pr ${r.prState}`);
     if (r.pr && r.state !== "done") bits.push(`behind main ${Number.isSafeInteger(r.behindMain) && r.behindMain >= 0 ? r.behindMain : "unknown"}`);
     if (r.report) {
       bits.push(`report: ${r.report.status} — ${r.report.who}${r.report.note ? `: ${r.report.note}` : ""}`);
@@ -447,6 +458,8 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       ...refreshLines(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
+      ...emptyPullLines(pick),
+      ...statusOnlyLines(pick),
       resumeSteps(pick.task, who, pick.work),
     ]) + take;
     case "build": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `BUILD ${pick.task.id} — ${pick.task.title}`, [
@@ -469,7 +482,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         case "architect": return head(`CONTINUE: WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, architectSteps({ ...pick, lockExists: true }, who, true)]);
         case "resync": return head(`CONTINUE: RESYNC ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, resyncSteps({ ...pick, lockExists: true }, who, register)]);
         case "unblock": return head(`CONTINUE: UNBLOCK ${pick.task.id} — ${pick.task.title}`, [intro, `${pick.report.who} reported it ${pick.report.status}${pick.report.note ? `: ${pick.report.note}` : ""}. Lock ${pick.lock}.`, unblockSteps(pick, who)]);
-        default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), resumeSteps(pick.task, who, pick.work)]);
+        default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), ...emptyPullLines(pick), resumeSteps(pick.task, who, pick.work)]);
       }
     }
     default: throw new Error(`unknown pick kind ${pick.kind}`);

@@ -409,3 +409,19 @@ export function createDrizzleOpenReferralReferrerStore(): OpenReferralReferrerSt
     },
   };
 }
+
+/**
+ * BUG-3154: the slug of the listed company that owns this exact work-email domain, or null. A
+ * plain read for the home's availability answer; the card routes still run their own locked
+ * viewer gate. Throws when the database is unavailable so the caller can fail closed.
+ */
+export async function findListedOpenReferralCompanySlug(domain: string): Promise<string | null> {
+  const normalized = domain.trim().toLowerCase();
+  if (!normalized) return null;
+  const database = await getDb();
+  if (!database) throw new Error("Open referrals database unavailable");
+  const owners = await database.select({ slug: companies.slug }).from(companyDomains)
+    .innerJoin(companies, eq(companies.id, companyDomains.companyId))
+    .where(and(eq(companyDomains.domain, normalized), eq(companies.status, "listed"))).limit(1);
+  return owners[0]?.slug ?? null;
+}

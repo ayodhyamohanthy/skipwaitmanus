@@ -5,22 +5,30 @@
  *   node scripts/scorecard.mjs              # the last 7 days
  *   node scripts/scorecard.mjs --days 14    # another window
  *
- * It reads GitHub the way scripts/next-task.mjs does (one `per_page=100` read of closed pull requests,
- * sorted by `updated`; the proxy refuses page links, so the first line says how many days that sample
- * covers), and everything else from git: the task list on origin/main, each merge's changed files, the
- * review locks and the board (agent/reports/log). It prints plain text, one number per line, with pull
- * request numbers and task ids only: no names, no personal data (the repository is public).
+ * One GitHub page of 100 closed PRs, sorted by update time. Git supplies diffs, board reports and
+ * the registry on origin/main. Only unmatched, non-exempt product branches need the merge's first
+ * parent registry. Bug branches are counted by shape, not by today's issue state. Notices identify
+ * PR numbers, task IDs and repository paths, never people, branch names or PR text.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { parseMarker, reviewLockOf } from "./nextTaskCore.mjs";
+import { z } from "zod";
+import { bugIssueTaskFromBranch, ownsMatches, parseMarker } from "./nextTaskCore.mjs";
 import { queueGateViolation } from "./queue-gate.mjs";
-import { findGateRow, reviewGateViolation, reviewedOf } from "./review-gate.mjs";
+import { findGateRow } from "./review-gate.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 const PAGE = 100;
 const STATUS_ORDER = ["green", "red", "blocked", "review", "landed"];
+const ASSIGNMENTS = "docs/plans/assignments.json";
+// Check only the fields used here, not today's picker policies against historical rows.
+const taskList = z.array(z.object({
+  id: z.string().regex(/^[A-Za-z0-9.-]+$/),
+  branch: z.string().regex(/^\S+$/),
+  owns: z.array(z.string().trim().min(1)).optional(),
+}));
+const registry = z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), tasks: taskList.min(1) });
 
 // ---- the pure classifier (scripts/scorecard.test.ts) ----
 
@@ -88,9 +96,38 @@ export function liveLine(surface, liveSha, mainSha, ahead) {
   return `Live ${surface}: ${short(liveSha)}, main is ${short(mainSha)} (${gap})`;
 }
 
+/** A merged PR is a historical observation, not a rerun of live issue eligibility or CI. */
+export function classifyMerge({ pr, files, tasks, loadBaseTasks }) {
+  const row = {
+    number: pr.number, kind: kindOf(files), revert: isRevert(pr),
+    hours: (Date.parse(pr.merged_at) - Date.parse(pr.created_at)) / HOUR,
+  };
+  if (row.kind !== "product") return row;
+  const branch = pr.head?.ref;
+  if (typeof branch !== "string" || !branch) return { ...row, notice: "noBranch" };
+  if (branch.startsWith("agent/bug/")) {
+    return { ...row, notice: bugIssueTaskFromBranch(branch) ? "bug" : "nonstandardBug" };
+  }
+
+  let task = findGateRow(tasks, branch);
+  if (!task) {
+    const labels = (pr.labels ?? []).map(l => l?.name).filter(n => typeof n === "string");
+    const unmatched = rows => queueGateViolation({ tasks: rows, branch, changed: files, labels }) !== null;
+    if (!unmatched(tasks)) return row; // Exempt, e.g. owner-direct or Dependabot.
+    const base = taskList.safeParse(loadBaseTasks(pr.merge_commit_sha));
+    if (!base.success) return { ...row, notice: "noBase" };
+    task = findGateRow(base.data, branch);
+    if (!task) return { ...row, untracked: unmatched(base.data) };
+  }
+
+  if (!task.owns?.length) return row;
+  const outside = files.filter(path => !task.owns.some(entry => ownsMatches(entry, path)));
+  return { ...row, taskId: task.id, outside };
+}
+
 const prList = prs => (prs.length ? ` (${prs.map(p => `#${p.number}`).join(", ")})` : "");
 
-/** The card itself, one number per line. `merged` rows: { number, kind, hours, untracked, tier1, revert }. */
+/** One line per metric, plus informational notices for paths outside a row's declared owns. */
 export function scorecardLines({ days, sample, merged, reports, live, notes = [] }) {
   const lines = [];
   lines.push(sample.truncated && sample.days < days
@@ -100,12 +137,18 @@ export function scorecardLines({ days, sample, merged, reports, live, notes = []
   lines.push(`Merged PRs: ${merged.length} (product code ${count("product")}, tests only ${count("tests")}, scripts ${count("scripts")}, docs only ${count("docs")}, unknown ${count("unknown")})`);
   const untracked = merged.filter(m => m.untracked);
   lines.push(`Product-code merges with no queue row: ${untracked.length}${prList(untracked)}`);
-  const unreviewed = merged.filter(m => m.tier1 === "none");
-  lines.push(`Tier 1 code merges without an independent pass: ${unreviewed.length}${prList(unreviewed)}`);
-  const unpinned = merged.filter(m => m.tier1 === "unpinned");
-  lines.push(`Tier 1 code merges whose pass predates head-pinned verdicts: ${unpinned.length}${prList(unpinned)}`);
-  const unread = merged.filter(m => m.tier1 === null);
-  if (unread.length) lines.push(`Tier 1 merges whose review could not be read: ${unread.length}${prList(unread)}`);
+  for (const [notice, label] of [
+    ["bug", "Bug-fix branches (eligibility not verified)"],
+    ["nonstandardBug", "Nonstandard bug branches"],
+    ["noBase", "Queue row unknown (base registry unreadable)"],
+    ["noBranch", "Queue row unknown (branch unavailable)"],
+  ]) {
+    const rows = merged.filter(m => m.notice === notice);
+    if (rows.length) lines.push(`${label}: ${rows.length}${prList(rows)}`);
+  }
+  for (const m of merged) {
+    if (m.outside?.length) lines.push(`Outside declared owns (notice): #${m.number} ${m.taskId}: ${m.outside.join(", ")}`);
+  }
   const timed = merged.filter(m => Number.isFinite(m.hours));
   if (timed.length) {
     const longest = timed.reduce((a, b) => (b.hours > a.hours ? b : a));
@@ -119,20 +162,6 @@ export function scorecardLines({ days, sample, merged, reports, live, notes = []
   lines.push(`Blocked reports per task: ${reports.blockedByTask.length ? reports.blockedByTask.map(([id, n]) => `${id} ${n}`).join(", ") : "none"}`);
   lines.push(...live, ...notes);
   return lines;
-}
-
-/**
- * The review gate's rule on a merged head, for code merges of Tier 1 rows (a docs-only merge is not
- * counted here): "pass", "none" (no independent pass), or "unpinned" — an independent pass recorded
- * before verdicts named their head (PROCESS-review-gate), which the gate would now ask to re-record.
- * Non-Tier-1 rows and docs merges are "n/a".
- */
-export function tier1Status({ task, kind, head, workMarkers = [], lockMarkers = [], nonMergeCommitsSince }) {
-  if (!task || Number(task.tier) !== 1 || kind === "docs") return "n/a";
-  const input = { task, head, workMarkers, lockMarkers, nonMergeCommitsSince };
-  if (reviewGateViolation(input) === null) return "pass";
-  const pinned = lockMarkers.map(m => (m?.verb === "Verdict" && !m.reviewed ? { ...m, reviewed: head } : m));
-  return reviewGateViolation({ ...input, lockMarkers: pinned }) === null ? "unpinned" : "none";
 }
 
 // ---- I/O ----
@@ -162,19 +191,6 @@ async function probe(url, read) {
   } catch { return null; }
 }
 
-/** Empty marker commits in `range`, oldest first, with commit time and each verdict's reviewed head. */
-function markersIn(range) {
-  const raw = tryGit("log", "--reverse", "--no-merges", "--format=%x1e%ct%x1f%s%x1f%b%x1d", "--name-only", range) ?? "";
-  return raw.split("\x1e").filter(Boolean).flatMap(record => {
-    const [ct, subject = "", rest = ""] = record.split("\x1f");
-    const [body = "", files = ""] = rest.split("\x1d");
-    const marker = files.trim() ? null : parseMarker(subject.trim());
-    if (!marker) return [];
-    const at = Number(ct) * 1000;
-    return [marker.verb === "Verdict" ? { ...marker, at, reviewed: reviewedOf(body) } : { ...marker, at }];
-  });
-}
-
 function loadReports() {
   const raw = tryGit("log", "-n", "1000", "--format=%ct%x1f%s%x1e", "refs/remotes/origin/agent/reports/log");
   if (!raw) return null;
@@ -185,23 +201,14 @@ function loadReports() {
   });
 }
 
-/** tier1Status for a merged pull request; null when its review could not be read (head or merge not in local history). */
-function tier1Of(tasks, pr, kind) {
-  const task = findGateRow(tasks, pr.head?.ref);
-  if (!task || Number(task.tier) !== 1 || kind === "docs") return "n/a";
-  const head = pr.head?.sha;
-  const merge = pr.merge_commit_sha;
-  if (!hasCommit(head) || !hasCommit(merge)) return null;
-  const mergedAt = Date.parse(pr.merged_at);
-  const lockRef = `refs/remotes/origin/${reviewLockOf(task)}`;
-  const lockMarkers = tryGit("rev-parse", "--verify", "-q", lockRef) ? markersIn(`origin/main..${lockRef}`).filter(m => m.at <= mergedAt) : [];
-  const before = `${merge}^1`;
-  const workMarkers = markersIn(`${before}..${head}`);
-  const nonMergeCommitsSince = sha => {
-    if (tryGit("merge-base", "--is-ancestor", sha, head) === null) return null;
-    return (tryGit("rev-list", "--no-merges", `${sha}..${head}`, "--not", before) ?? "").split("\n").filter(Boolean);
-  };
-  return tier1Status({ task, kind, head, workMarkers, lockMarkers, nonMergeCommitsSince });
+function loadBaseTasks(merge) {
+  if (!hasCommit(merge)) return null;
+  const raw = tryGit("show", `${merge}^1:${ASSIGNMENTS}`);
+  if (!raw) return null;
+  try {
+    const tasks = JSON.parse(raw)?.tasks;
+    return Array.isArray(tasks) && tasks.length ? tasks : null;
+  } catch { return null; }
 }
 
 function changedFiles(pr) {
@@ -217,30 +224,19 @@ export async function main(argv = process.argv.slice(2)) {
   if (!Number.isInteger(days) || days < 1 || days > 90) { console.error("scorecard: --days is a whole number from 1 to 90"); return 1; }
   if (tryGit("fetch", "-q", "--prune", "origin") === null) console.error("scorecard: git fetch origin failed; reading the local copy of origin");
   let doc;
-  try { doc = JSON.parse(git("show", "origin/main:docs/plans/assignments.json")); }
-  catch (e) { console.error(`scorecard: cannot read the task list on origin/main (${e.message})`); return 1; }
-  const tasks = Array.isArray(doc?.tasks) ? doc.tasks : [];
+  try { doc = registry.parse(JSON.parse(git("show", `origin/main:${ASSIGNMENTS}`))); }
+  catch { console.error("scorecard: cannot read the task list on origin/main (missing or invalid registry)"); return 1; }
   const now = Date.now();
 
   let closed;
   try { closed = await github(doc.repo, `/pulls?state=closed&sort=updated&direction=desc&per_page=${PAGE}`); }
   catch (e) { console.error(`scorecard: ${e.message}; no numbers printed rather than wrong ones`); return 2; }
 
-  const merged = mergedInWindow(closed, now, days).filter(p => p.base?.ref === "main").map(pr => {
-    const files = changedFiles(pr);
-    const kind = kindOf(files);
-    const labels = (pr.labels ?? []).map(l => l?.name).filter(n => typeof n === "string");
-    return {
-      number: pr.number,
-      kind,
-      hours: (Date.parse(pr.merged_at) - Date.parse(pr.created_at)) / HOUR,
-      untracked: kind === "product" && queueGateViolation({ tasks, branch: pr.head?.ref ?? "", changed: files, labels }) !== null,
-      tier1: tier1Of(tasks, pr, kind),
-      revert: isRevert(pr),
-    };
-  }).sort((a, b) => a.number - b.number);
+  const merged = mergedInWindow(closed, now, days).filter(p => p.base?.ref === "main")
+    .map(pr => classifyMerge({ pr, files: changedFiles(pr), tasks: doc.tasks, loadBaseTasks }))
+    .sort((a, b) => a.number - b.number);
 
-  const notes = ["Rows are matched against today's task list on origin/main, so a row registered after its merge counts as matched."];
+  const notes = ["Product branches use today's rows on origin/main first, then the merge's first parent for unmatched, non-exempt branches. Bug branches are counted separately; owns notices are not CI verdicts."];
   const allReports = loadReports();
   if (allReports === null) notes.push("Board: agent/reports/log is not on origin; the report counts are empty.");
   const reports = reportCounts(allReports ?? [], now, days);

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { jobFunctionFieldSchema, type JobFunction } from "../shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "../shared/referral";
-import { referrerReviewAskSummarySchema, toLockedAskAttachment, toOpenAskAttachment, type ReferrerAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
+import { referralContactSchema, referrerReviewAskSummarySchema, referrerReviewRulesSchema, toLockedAskAttachment, toOpenAskAttachment, type ReferralContact, type ReferrerAskAttachment, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "../shared/referrerAskView";
+import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import type { PrivateReferralRouteDeps } from "./privateReferralRoutes";
@@ -42,6 +43,8 @@ const detailRowSchema = z.object({
   sentViaAssistant: z.boolean().optional(),
   /** REFER-honest-vouch: the accepting account's own answer (null = unanswered legacy acceptance). */
   vouchBasis: vouchBasisSchema.nullish(),
+  /** FIRSTVISIT-packet-contact: accepted-view-only seeker contact details; omitted unless accepted. */
+  candidateContact: referralContactSchema.nullish(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -61,6 +64,8 @@ export type ClaimedAskDetailView = {
   sentViaAssistant?: boolean;
   /** Present only once accepted: this referrer's own answer to "How do you know this person?" (null = unanswered). */
   vouchBasis?: VouchBasis | null;
+  /** Present only once accepted with the packet switch on: seeker-chosen email/phone/LinkedIn. */
+  candidateContact?: ReferralContact | null;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -89,6 +94,7 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
   // REFER-honest-vouch (D-511): the answer stays private to the accepting referrer's accepted view; the store sends it
   // only for this account's own acceptance, and nothing before acceptance reads it.
   if (accepted) view.vouchBasis = data.vouchBasis ?? null;
+  if (accepted && REFERRAL_PACKET_ENABLED && data.candidateContact) view.candidateContact = data.candidateContact;
   // Only an agent ask carries the label; a page or Skippy ask sends the same
   // payload it always did.
   if (data.sentViaAssistant === true) view.sentViaAssistant = true;
@@ -117,6 +123,16 @@ export function buildReferrerReviewAskSummary(row: object): AskViewResult<Referr
   const rawNote = typeof data.candidateMessage === "string" ? data.candidateMessage.trim() : "";
   const note = rawNote ? rawNote : null;
   const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length });
+  return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
+}
+
+/**
+ * REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers for the
+ * review-link payload. Null for a plain request (no rules facts); strict parse so nothing else rides along.
+ */
+export function buildReferrerReviewRulesView(facts: { rules: unknown; ruleAnswers: unknown; rulesStillMatch: boolean } | null | undefined): AskViewResult<ReferrerReviewRules> | null {
+  if (!facts) return null;
+  const view = referrerReviewRulesSchema.safeParse({ rules: facts.rules, ruleAnswers: facts.ruleAnswers, rulesStillMatch: facts.rulesStillMatch });
   return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
 }
 

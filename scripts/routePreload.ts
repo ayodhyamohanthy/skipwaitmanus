@@ -35,6 +35,16 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
   "/sign-in": Object.freeze(["src/pages/SignIn.tsx"]),
   "/requests": Object.freeze(["src/pages/MyRequests.tsx"]),
+  // PERF-referrer-routes-lcp: slow-4G LCP 4440–4724 ms at 390 and 4452–4572 ms at 1280 on the landing
+  // fallback; the shell starts both lazy levels with the HTML (A/B in docs/qa/perf-referrer-routes-lcp.md).
+  "/referrer/impact": Object.freeze(["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"]),
+  // PERF-employer-routes-lcp: /employer/talent, /employer/billing and /post-opportunity were over the 4000 ms
+  // slow-4G LCP budget on the landing fallback; each shell starts both lazy levels with the HTML
+  // (A/B in docs/qa/perf-employer-routes-lcp.md). /employer/billing also starts its reads at page load
+  // in client/index.html, because its LCP is the spend record painted after those answers arrive.
+  "/employer/talent": Object.freeze(["src/pages/TalentDiscovery.tsx", "src/pages/goal/employer-talent/GoalEmployerTalent.tsx"]),
+  "/employer/billing": Object.freeze(["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"]),
+  "/post-opportunity": Object.freeze(["src/pages/PostOpportunity.tsx", "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"]),
 });
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
@@ -120,6 +130,17 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
   };
 }
 
+/**
+ * PERF-tokenised-entry: tokenised entry routes have a Pages Function route, so no literal <route>.html can
+ * catch them and static _redirects do not apply. Each confirmed route gets its own bare shell (token-*.html)
+ * that its Pages handler serves instead of the landing fallback; no private link data is ever written here.
+ */
+export const TOKEN_ROUTE_SHELLS: Readonly<Record<string, { readonly file: string; readonly modules: readonly string[] }>> = Object.freeze({
+  fast: Object.freeze({ file: "token-fast.html", modules: Object.freeze(["src/pages/FastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"]) }),
+  refer: Object.freeze({ file: "token-refer.html", modules: Object.freeze(["src/pages/VanityFastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"]) }),
+  "share-card": Object.freeze({ file: "token-share-card.html", modules: Object.freeze(["src/pages/ShareCard.tsx", "src/pages/goal/links/GoalShareCard.tsx"]) }),
+});
+
 /** A route with several lazy levels: each level's static graph in load order, once per asset. */
 export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
   if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
@@ -159,4 +180,35 @@ const LANDING_FONT_PRELOAD = /[ \t]*<link\b[^>]*\brel="preload"[^>]*\bhref="\/br
 
 export function withoutLandingFontPreloads(html: string): string {
   return html.replace(LANDING_FONT_PRELOAD, "");
+}
+
+/**
+ * PERF-prerender-remount-lcp: prerendered public pages reveal once Instrument Sans is ready, so their
+ * HTML starts the four latin woff2 files with the page instead of waiting for the render-blocking CSS.
+ * Only the entry files Vite lists in its manifest assets are preloaded; the .woff fallback and the
+ * other families are left alone.
+ */
+const BRAND_FONT_ASSET = /^assets\/instrument-sans-latin-(400|500|600|700)-normal-[A-Za-z0-9_-]+\.woff2$/;
+
+const brandFontWeight = (file: string): number => {
+  const match = BRAND_FONT_ASSET.exec(file);
+  return match ? Number(match[1]) : 0;
+};
+
+/** Preload links for the Instrument Sans latin weights, in weight order, skipping files the page already links. */
+export function brandFontPreloadLinks(manifest: ViteManifest | null, html: string): string {
+  const assets = manifest?.["index.html"]?.assets ?? [];
+  const loaded = shellAssetFiles(html);
+  const files = Array.from(new Set(assets))
+    .filter(file => BRAND_FONT_ASSET.test(file) && !loaded.has(file))
+    .sort((a, b) => brandFontWeight(a) - brandFontWeight(b));
+  return files.map(file => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${assetFile.parse(file)}" />`).join("");
+}
+
+/** Add the brand-font preload links before `</head>`; a page with no matching manifest assets is unchanged. */
+export function withBrandFontPreloads(html: string, manifest: ViteManifest | null): string {
+  const links = brandFontPreloadLinks(manifest, html);
+  if (!links) return html;
+  if (!html.includes("</head>")) throw new Error("routePreload: the page has no </head> to add its font preloads to");
+  return html.replace("</head>", () => `${links}</head>`);
 }

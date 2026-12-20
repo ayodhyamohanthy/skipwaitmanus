@@ -10,6 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
+import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
@@ -32,6 +33,16 @@ export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companie
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
 /** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
 export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
+
+/**
+ * The category-defining sentence each anchor page opens with (OPS-seo-summary).
+ * One sentence, the same product category the home metadata and llms.txt name,
+ * so a search engine or LLM crawler meets the definition before the detail.
+ * Facts only: no number, rival or outcome the product does not itself produce.
+ */
+export const ABOUT_CATEGORY_SUMMARY = "skipwait.me is a job referral platform where verified employees decide whether to refer a candidate for a role at their company.";
+export const PRICING_CATEGORY_SUMMARY = "skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.";
+
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
   { title: "Start with the role", body: "Paste the job link for the company you want to join." },
@@ -56,10 +67,10 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/wall", label: "Internal openings", summary: "Hiring signals shared privately by verified employees." },
   { href: "/referrer", label: "For employees", summary: "Verify your work email to review private requests at your company." },
   ...(CREDIT_PACKS_ON_SALE
-    ? [{ href: "/premium", label: "Buy credits", summary: "Extra referral credits are sold in one-time packs that never expire." }]
-    : [{ href: "/premium", label: "Credit packs", summary: "Credit packs are paused while we update our plans." }]),
-  { href: "/pricing", label: "Pricing", summary: "The free monthly allowance, extra referral credits, and what a referral credit buys." },
-  { href: "/plans", label: "Plans and credits", summary: PAID_PLANS_SENTENCE },
+    ? [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are sold in one-time packs that never expire." }]
+    : [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are paused while we update our plans." }]),
+  { href: "/pricing", label: "Pricing", summary: "The free monthly allowance, extra referral requests, and what a referral request costs." },
+  { href: "/plans", label: "Plans and pricing", summary: PAID_PLANS_SENTENCE },
   { href: "/about", label: "About us", summary: "Who runs skipwait.me and what it sells." },
   { href: "/contact", label: "Contact us", summary: "Reach the team about your account, a payment, or privacy." },
   { href: "/support", label: "Support", summary: "A person answers, usually within one business day." },
@@ -237,15 +248,16 @@ export const HOW_IT_WORKS = {
 
 /**
  * SEARCH-dual-bar-chips (D-477 (1)(b)): the `Try:` presets under the dual bar. Each fills the words and
- * the place; an empty place leaves the location field as the seeker left it. `Remote roles` asks for
- * remote work: its place is Remote and its words are "roles". D-176: no availability suffix, no count.
+ * the place; an empty place leaves the location field as the seeker left it. SEARCH-try-chips (D-758):
+ * `Remote roles` opens the real remote-work search (`/jobs?workMode=remote`) from `/explore` and the
+ * landing, and each chip carries the destination the landing opens. D-176: no availability suffix, no count.
  */
 export const SEARCH_TRY_LABEL = "Try:";
 export const SEARCH_TRY_CHIPS = [
-  { label: "Wipro", query: "Wipro", location: "" },
-  { label: "Stripe", query: "Stripe", location: "" },
-  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru" },
-  { label: "Remote roles", query: "roles", location: "Remote" },
+  { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
+  { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
+  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
+  { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },
 ] as const;
 
 /**
@@ -263,34 +275,25 @@ export const GLOBAL_LANDING = {
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
   slotUnknownCompany: "that company",
-  /**
-   * LANDING-link-first (D-508 (1)): the one bar. It opens on Job link; Search is the second tab and
-   * carries BETA and, only while it is chosen, the one Beta line. `{company}` is the pasted link's company.
-   */
-  barModeLabel: "What you have",
-  barLinkTab: "Job link",
-  barSearchTab: "Search",
-  barBeta: "BETA",
-  barLinkPlaceholder: "Paste job link",
-  barSearchPlaceholder: "Job title or company",
+  /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
+  slotNeutralCompany: "the company you want to join",
+  /** One label for the field, regardless of its current destination. */
+  barPlaceholder: "Job title or job link",
   barCommitLink: "Request a referral",
   seekerSubmit: "Search",
-  barBetaNote: "Beta: can be buggy. A job link always works.",
   barPasteLabel: "Paste from clipboard",
   barClearLabel: "Clear",
   barLinkReady: "Link ready",
   barLinkReadyFor: "Link ready: {company}",
   barCareersHint: "Looks like a careers page. One job's own link works better.",
-  barSearchInstead: "Search instead",
   barNothingToPaste: "Nothing to paste yet.",
-  barErrorEmpty: "Paste a job link first.",
+  barErrorEmpty: "Enter a job title or paste a job link.",
   barErrorIncomplete: "That link looks incomplete.",
   barErrorShortLink: "Short links hide the job. Paste the full link.",
   barErrorOwnSite: "Paste the job posting's link.",
   barErrorUnusable: "Can't use that link.",
-  barErrorSearchEmpty: "Type a job title or company.",
   barErrorSearchTooLong: "Too long to search.",
-  /** SEARCH-dual-bar-chips (D-477): the Search tab's presets (SEARCH_TRY_CHIPS); locale twins add their own. */
+  /** SEARCH-dual-bar-chips (D-477): the search field's presets (SEARCH_TRY_CHIPS); locale twins add their own. */
   tryLabel: "Try a search",
   tryChips: SEARCH_TRY_CHIPS.map(chip => chip.label),
   /** Header nav + menu (chrome). English bytes are the design's; locale twins translate them. */
@@ -310,6 +313,7 @@ export const GLOBAL_LANDING = {
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
   referrerLink: "I can refer at my company",
+  createAccountLink: "New here? Create a free account",
   /** The globe's six cards are links (D-508 (3)): the list's name, and each card's ("Stripe jobs"). `{platform}` names a job board. */
   globeCompaniesLabel: "Companies",
   globeJobsAt: "{company} jobs",
@@ -342,6 +346,12 @@ export const GLOBAL_LANDING = {
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
 export const GOAL_LANDING_H1 = `${GLOBAL_LANDING.h1Lines[0]} ${GLOBAL_LANDING.h1Lines[1]} ${GLOBAL_LANDING.h1Sr}`;
 
+/** LANDING-hero-referrer-presence (D-592): the public read of which hero wordmarks have a verified referrer today. */
+export const LANDING_WORDMARKS_PATH = "/api/landing/wordmarks";
+export const landingWordmarkPresenceSchema = z.object({ slug: z.string().min(1), present: z.boolean() }).strict();
+export const landingWordmarksResponseSchema = z.object({ wordmarks: z.array(landingWordmarkPresenceSchema) }).strict();
+export type LandingWordmarksResponse = z.infer<typeof landingWordmarksResponseSchema>;
+
 /**
  * I18N-es-pt-landing (wave A): the translatable landing surface as one value,
  * so a locale twin (shared/landingContentEs.ts, shared/landingContentPtBr.ts)
@@ -365,30 +375,23 @@ export type LandingGlobalContent = {
   h1Sr: string;
   wordmarks: readonly string[];
   slotUnknownCompany: string;
-  barModeLabel: string;
-  barLinkTab: string;
-  barSearchTab: string;
-  barBeta: string;
-  barLinkPlaceholder: string;
-  barSearchPlaceholder: string;
+  slotNeutralCompany: string;
+  barPlaceholder: string;
   barCommitLink: string;
   seekerSubmit: string;
-  barBetaNote: string;
   barPasteLabel: string;
   barClearLabel: string;
   barLinkReady: string;
   barLinkReadyFor: string;
   barCareersHint: string;
-  barSearchInstead: string;
   barNothingToPaste: string;
   barErrorEmpty: string;
   barErrorIncomplete: string;
   barErrorShortLink: string;
   barErrorOwnSite: string;
   barErrorUnusable: string;
-  barErrorSearchEmpty: string;
   barErrorSearchTooLong: string;
-  /** SEARCH-dual-bar-chips (D-477): the Search tab's `Try:` presets; locale twins add their own words. */
+  /** SEARCH-dual-bar-chips (D-477): the search field's `Try:` presets; locale twins add their own words. */
   tryLabel?: string;
   tryChips?: readonly string[];
   navHowItGoes: string;
@@ -404,6 +407,7 @@ export type LandingGlobalContent = {
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;
+  createAccountLink: string;
   globeCompaniesLabel: string;
   globeJobsAt: string;
   globeJobOn: string;

@@ -4,9 +4,10 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { buildEndorsementDraft, ENDORSEMENT_DRAFT_MAX } from "@shared/endorsementDraft";
 import type { ReferralPacketData } from "@shared/referralPacket";
+import { PortalKit } from "@/components/referrer-review/PortalKit";
 
 /** Private, already-authorized values only. The owning conversation supplies the access-gated packet. */
-export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }) {
+export function ReferralPacket({ packet, canMessage = false }: { packet: ReferralPacketData | null; canMessage?: boolean }) {
   const headingId = useId();
   const draftId = useId();
   const draftHelpId = useId();
@@ -46,6 +47,8 @@ export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }
           </li>
         ))}
       </ul>
+      {/* REFER-portal-kit (D-556): the same fields as one paste, and the email the form will ask for. */}
+      <PortalKit packet={packet} canMessage={canMessage} onCopy={(value, done, event) => { void copyText(value, done, event); }} />
       {packet.resume ? (
         <a href={packet.resume.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 max-w-full items-center gap-2 text-g-meta text-g-ink underline underline-offset-2" onClick={() => trackClarityEvent("journey_referral_packet_resume_opened")}>
           <Download aria-hidden="true" className="size-4 shrink-0" />

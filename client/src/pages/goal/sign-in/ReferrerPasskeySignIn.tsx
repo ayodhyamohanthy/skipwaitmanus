@@ -1,8 +1,8 @@
 // D-408 (2) / D-495: work-email-bound passkeys for referrers. Sign-in uses the
 // referrer-only routes (`/api/auth/passkey/referrer/*`), never the seeker ones.
 // The surfaces show "Use a passkey" beside the work-email code; enrolment is
-// offered only right after a work-email-code sign-in. Gated by the switch
-// (default off) — with it off nothing is fetched or rendered.
+// offered only right after a work-email-code sign-in. Gated by the released switch:
+// with it off (rollback) nothing is fetched or rendered.
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { z } from "zod";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { usePlatformPasskeySupport, type AddPasskeyResult } from "@/components/goal/GoalPasskeySignIn";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
-import { recordSavedPasskey, recordSuccessfulSignIn } from "./passkeyOfferPolicy";
+import { recordSavedPasskey, recordSuccessfulSignIn, shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 
 const availabilitySchema = z.object({ enabled: z.boolean() }).strict();
 const registeredSchema = z.object({ registered: z.literal(true) }).strict();
@@ -144,11 +144,25 @@ export function ReferrerPasskeySkipStep({ onDone }: { onDone: () => void }) {
   return null;
 }
 
-/** Switch-gated wrapper for the referrer pages' signed-out blocks (D-408 (2) point 4). */
-export function ReferrerPasskeySignInLink({ returnTo }: { returnTo: string }) {
+/**
+ * D-817: whether the referrer passkey leads on this device: the device's last confirmed sign-in was a
+ * referrer passkey, the switch is on, the server enables passkeys and the browser supports WebAuthn.
+ * Gates use it to make the work-email link outline only when the passkey button is shown primary.
+ */
+export function useReferrerPasskeyLead(active = true): boolean {
+  const { enabled } = useReferrerPasskeyAvailability(REFERRER_PASSKEY_SIGNIN_ENABLED && active);
+  return REFERRER_PASSKEY_SIGNIN_ENABLED && active && enabled && browserSupportsWebAuthn() && shouldLeadWithPasskey("referrer");
+}
+
+/**
+ * Switch-gated wrapper for the referrer pages' signed-out blocks (D-408 (2) point 4; D-817 passkey-first).
+ * `primary` overrides the device-lead default: shared seeker/referrer gates pass false so their one
+ * primary stays the seeker Sign in (D-838).
+ */
+export function ReferrerPasskeySignInLink({ returnTo, primary }: { returnTo: string; primary?: boolean }) {
   const { enabled } = useReferrerPasskeyAvailability(REFERRER_PASSKEY_SIGNIN_ENABLED);
   if (!REFERRER_PASSKEY_SIGNIN_ENABLED || !enabled) return null;
-  return <ReferrerPasskeyButton enabled onSignedIn={() => window.location.assign(returnTo)} />;
+  return <ReferrerPasskeyButton enabled primary={primary ?? shouldLeadWithPasskey("referrer")} onSignedIn={() => window.location.assign(returnTo)} />;
 }
 
 type SaveState = { kind: "idle" | "saving" | "saved" } | { kind: "failed"; message: string };

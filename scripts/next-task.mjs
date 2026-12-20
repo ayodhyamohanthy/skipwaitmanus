@@ -31,14 +31,13 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
-  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
-import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
+import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
-import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand } from "./autoLand.mjs";
+import { boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
+import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand, supersededByOf, supersededText } from "./autoLand.mjs";
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
@@ -81,6 +80,8 @@ const CLAIMABLE = ["build", "takeover", "fix-main", "review", "fix", "green", "l
 const EXIT = { stop: 2, wait: 4, none: 5, ineligible: 6 };
 const REPORTS = "agent/reports/log";
 const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+// PICKER-main-ci-backlog: up to 500 queued main CI runs are paged through before main's CI reads unknown.
+const MAIN_CI_RUN_PAGES = 5;
 // PROCESS-provenance-loader-bounds: both wrappers read Git through the one shared
 // bounded reader. The trusted registry is larger than the legacy 1MiB execFileSync
 // buffer, so the picker used to fail closed on size. Same env, same stdio, same trim,
@@ -150,8 +151,10 @@ function commonDirOf() {
 /**
  * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
  * Git's own worktree metadata, never from working folders. A live owner is waited on (or taken over if hung > 15m);
- * a dead integer pid is ignored; a malformed or unreadable record is no evidence of a dead owner, so it always refuses
- * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. Never changed or removed here.
+ * a dead integer pid is ignored; a fresh malformed or unreadable record is no evidence of a dead owner, so it refuses
+ * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. A malformed record older
+ * than RUN_LOCK_TAKEOVER_MS is a killed session's partial write (PICKER-lock-self-heal) and is ignored, so no clone
+ * stays locked until a person deletes a file. Never changed or removed here.
  */
 export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
   let names;
@@ -171,11 +174,18 @@ export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
     const pid = Number(body?.pid);
     if (Number.isInteger(pid) && pid > 0) {
       if (!pidAlive(pid)) continue;
-      const startedMs = Date.parse(String(body?.startedAt ?? ""));
-      if (Number.isFinite(startedMs) && nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
-      return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
+      // PICKER-lock-self-heal: a live pid with no usable stamp is aged from the file's mtime.
+      const startedMs = lockStartedMs(file, body?.startedAt, nowMs);
+      if (nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
+      return { file, pid, startedAt: new Date(startedMs).toISOString() };
     }
-    return { file, pid: null, startedAt: null, unreadable: true };
+    // PICKER-lock-self-heal: a malformed record is evidence of a live owner only while it is fresh. Past
+    // RUN_LOCK_TAKEOVER_MS from its own mtime it is a killed session's partial write, so it is taken over instead
+    // of locking every session in the clone until a person deletes the file.
+    let mtimeMs = null;
+    try { mtimeMs = statSync(file).mtimeMs; } catch { continue; }
+    if (nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS) continue;
+    return { file, pid: null, startedAt: new Date(mtimeMs).toISOString(), unreadable: true };
   }
   return null;
 }
@@ -186,6 +196,17 @@ const queueDirOf = commonDir => path.join(commonDir, RUN_QUEUE_DIR_NAME);
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
+};
+
+/**
+ * PICKER-lock-self-heal: when a lock began. Its recorded startedAt when that is a usable timestamp that is not in
+ * the future, and the lock file's own mtime otherwise, so a missing, unparseable or clock-skewed stamp can never
+ * hold a clone past the hung threshold.
+ */
+const lockStartedMs = (file, startedAt, nowMs) => {
+  const recorded = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt ?? ""));
+  if (Number.isFinite(recorded) && recorded <= nowMs) return recorded;
+  try { return statSync(file).mtimeMs; } catch { return nowMs; }
 };
 
 /**
@@ -209,8 +230,10 @@ export function acquireRunLock(file, nowMs = Date.now(), ownerPid = process.pid)
       return nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS ? null : { pid: null, startedAt: new Date(mtimeMs).toISOString() };
     }
     if (pidAlive(held.pid)) {
-      if (Number.isFinite(held.startedAt) && nowMs - held.startedAt > RUN_LOCK_HUNG_MS) return null;
-      return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+      // PICKER-lock-self-heal: a live pid with no usable stamp is aged from the file's mtime, never trusted forever.
+      const startedMs = lockStartedMs(file, held.startedAt, nowMs);
+      if (nowMs - startedMs > RUN_LOCK_HUNG_MS) return null;
+      return { pid: held.pid, startedAt: new Date(startedMs).toISOString() };
     }
     return null;
   };
@@ -580,6 +603,7 @@ export function avoidSetOf(values) {
 }
 
 export function argsOf(argv) {
+  warnIfUnauthenticated();
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -630,6 +654,19 @@ function ghToken() {
 }
 
 const githubTokenOf = () => process.env.GH_TOKEN || process.env.GITHUB_TOKEN || tryGit("config", "--get", "github.token") || ghToken();
+
+/**
+ * Say it before it costs anyone an hour.
+ *
+ * A run with no token makes unauthenticated requests: 60 per hour per IP instead of the account's 5,000, and
+ * a 304 on an unauthenticated request still counts, so the read cache cannot help either. On 20 Dec 2026 a
+ * session sat out an hour waiting for a "shared allowance" it was not touching. The picker now names the
+ * missing token on the way in, once per run, and keeps going.
+ */
+function warnIfUnauthenticated() {
+  if (githubTokenOf()) return;
+  console.error("next-task: no GitHub token (GH_TOKEN, GITHUB_TOKEN, git config github.token, or the gh CLI): this run is unauthenticated, so GitHub allows 60 requests per hour per IP instead of the account's 5,000, and cache 304s still count. Set GH_TOKEN and rerun.");
+}
 
 /**
  * PICKER-network-retry (D-324, D-321 (11)): one dropped connection must not stop every session.
@@ -684,6 +721,13 @@ export function githubReadStatsSnapshot() {
 
 function defaultGithubCacheDir() {
   if (resolvedCacheDir !== undefined) return resolvedCacheDir;
+  // Shared by every clone on the machine: a fresh clone used to start cold and pay full price for reads
+  // that a warm cache answers with a 304 that does not count against the allowance (D-470 (3)(d)).
+  const shared = sharedGithubCacheDir();
+  if (shared) {
+    resolvedCacheDir = shared;
+    return resolvedCacheDir;
+  }
   const dir = tryGit("rev-parse", "--git-common-dir");
   if (!dir) {
     resolvedCacheDir = null;
@@ -789,7 +833,7 @@ export async function github(repo, reqPath, {
             attempt -= 1;
             continue;
           }
-          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow), rl);
+          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow, { authenticated: Boolean(resolvedToken) }), rl);
         }
         const error = Object.assign(new Error(`GitHub ${reqPath} answered ${res.status}`), { status: res.status });
         if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await sleepAsync(RETRY_DELAY_MS * attempt); continue; }
@@ -842,7 +886,15 @@ async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branch
   if (!candidates.length) { console.log("auto-land: no green task pull request waiting"); return []; }
   const rest = route => githubWrite(doc.repo, route.method, route.path, route.body);
   return runAutoLand(candidates, {
-    readPull: number => github(doc.repo, `/pulls/${number}`),
+    readPull: async number => {
+      const pull = await github(doc.repo, `/pulls/${number}`);
+      let reopened = false;
+      try {
+        const events = await github(doc.repo, `/issues/${number}/events?per_page=100`);
+        reopened = Array.isArray(events) && events.some(event => event?.event === "reopened");
+      } catch { /* an unreadable timeline never invents a reopen; the body's Superseded note still blocks */ }
+      return { ...pull, reopened };
+    },
     markReady: graphqlOrRest(
       id => githubWrite(doc.repo, "POST", "mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}", { id }),
       (_id, number) => rest(CLOUD_ROUTES.ready(number))),
@@ -938,7 +990,14 @@ function loadBranches(tasks) {
     const { merged, commits, merges } = facts.get(sha);
     // D-237: buildView cannot call git, so the loader reports whether the ref carries a file-changing commit.
     // PICKER-landed-marker-continuity: only provably empty, recognized markers (and no merge commit) beyond main.
-    branches.set(name, { tipMs: Number(unix) * 1000, tipSha: sha, merged, work: commits.some(c => c.files.length > 0), markerOnly: markerOnlyOf(commits, merges), markers: markersOn(commits) });
+    // PICKER-empty-landing (issue #3164): and whether every commit it read changes no file, so an open pull request
+    // from it carries nothing to land. A failed read lists no commit, which never counts as proof of emptiness.
+    branches.set(name, {
+      tipMs: Number(unix) * 1000, tipSha: sha, merged,
+      work: commits.some(c => c.files.length > 0),
+      noFileCommits: commits.length > 0 && commits.every(c => !c.files.length),
+      markerOnly: markerOnlyOf(commits, merges), markers: markersOn(commits),
+    });
   }
   return branches;
 }
@@ -970,6 +1029,101 @@ async function landedEvidenceFor(doc, branches, mergedHeads, closedFirst) {
   const unknown = [...out.evidence].filter(([, e]) => e.state === "unknown");
   if (unknown.length) console.error(`next-task: landed state UNKNOWN for ${unknown.length} branch(es) (${unknown[0][1].reason}); they are treated as not landed`);
   return out.evidence;
+}
+
+/**
+ * D-548 (PICKER-superseded-bug-pr): bug-issue pull request facts. Reads each open bug issue's own branch PR state
+ * (open / closed / closed-reopened), a superseded note in its body or closing comment, and merged fix evidence (its
+ * own branch, a merged PR naming the issue, or one the superseded note names). A proven post-fix QA failure on a
+ * release descending from that fix moves the issue to the fresh round branch `agent/bug/<n>-r<k>-<slug>`; the old
+ * branch and its closed pull request are never reopened or pushed to.
+ */
+async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, prFacts }) {
+  if (!tasks.some(task => task?.bugIssue === true)) return tasks;
+  const mergedPullOf = pull => pull?.merged_at && pull.head?.ref && /^[0-9a-f]{40}$/.test(String(pull.merge_commit_sha ?? ""))
+    ? { number: pull.number, headRef: pull.head.ref, mergeSha: pull.merge_commit_sha, body: typeof pull.body === "string" ? pull.body : "" }
+    : null;
+  const mergedPulls = (Array.isArray(closedFirst) ? closedFirst : []).map(mergedPullOf).filter(Boolean);
+  const commentsByNumber = new Map();
+  const extraMerged = new Map();
+  const readComments = async number => {
+    if (!commentsByNumber.has(number)) {
+      try {
+        const first = await github(repo, `/issues/${number}/comments?per_page=100&page=1`);
+        const read = await collectIssueComments({ firstPage: first, fetchPage: page => github(repo, `/issues/${number}/comments?per_page=100&page=${page}`) });
+        commentsByNumber.set(number, read.complete ? read.comments : null);
+      } catch { commentsByNumber.set(number, null); }
+    }
+    return commentsByNumber.get(number);
+  };
+  const pullState = async pull => {
+    if (!pull) return { superseded: false, supersededBy: null, reopened: false };
+    const body = typeof pull.body === "string" ? pull.body : "";
+    let superseded = supersededText(body);
+    let supersededBy = supersededByOf(body);
+    if (!superseded) {
+      const comments = await readComments(pull.number);
+      const marked = Array.isArray(comments) ? [...comments].reverse().map(comment => typeof comment?.body === "string" ? comment.body : "").find(supersededText) : null;
+      if (marked) { superseded = true; supersededBy = supersededByOf(marked); }
+    }
+    let reopened = false;
+    if (pull.state === "open") {
+      try {
+        const events = await github(repo, `/issues/${pull.number}/events?per_page=100`);
+        reopened = Array.isArray(events) && events.some(event => event?.event === "reopened");
+      } catch { /* unreadable timeline: auto-land reads reopened again before arming anything */ }
+    }
+    return { superseded, supersededBy, reopened };
+  };
+  const landedRounds = issueNumber => {
+    let max = 0;
+    for (const pull of mergedPulls) {
+      const match = new RegExp(`^agent/bug/${issueNumber}-r([1-9][0-9]*)-`).exec(pull.headRef ?? "");
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+    return max;
+  };
+  const out = [];
+  for (const task of tasks) {
+    if (task?.bugIssue !== true) { out.push(task); continue; }
+    const branch = task.branch;
+    const openPull = openPullList.find(pull => pull?.head?.ref === branch && pull?.state === "open") ?? null;
+    const closedPull = closedFirst.find(pull => pull?.head?.ref === branch && pull?.state === "closed") ?? null;
+    const state = await pullState(openPull ?? closedPull);
+    let fix = bugIssueFixEvidence({ issueNumber: task.issueNumber, branch, mergedPulls, supersededBy: state.supersededBy });
+    if (!fix && Number.isSafeInteger(state.supersededBy)) {
+      let extra = extraMerged.get(state.supersededBy);
+      if (extra === undefined) {
+        try { extra = mergedPullOf(await github(repo, `/pulls/${state.supersededBy}`)); } catch { extra = null; }
+        extraMerged.set(state.supersededBy, extra);
+      }
+      if (extra) fix = { state: "merged", number: extra.number, mergeSha: extra.mergeSha };
+    }
+    const prState = openPull ? (state.reopened ? "closed/reopened" : "open") : closedPull ? "closed" : null;
+    if (prState || state.superseded || fix) {
+      prFacts.set(branch, { ...(prFacts.get(branch) ?? {}), ...(prState ? { prState } : {}), superseded: state.superseded, reopened: state.reopened, ...(fix ? { fix } : {}) });
+    }
+    let round = null;
+    if (fix?.state === "merged") {
+      const comments = await readComments(task.issueNumber);
+      const rawPaths = tryGit("diff", "--name-only", `${fix.mergeSha}^1`, fix.mergeSha);
+      const changedPaths = rawPaths === null ? null : rawPaths.split("\n").map(line => line.trim()).filter(Boolean);
+      const descends = releaseSha => {
+        if (typeof releaseSha !== "string" || !/^[0-9a-f]{7,40}$/.test(releaseSha)) return false;
+        const full = tryGit("rev-parse", "--verify", "-q", `${releaseSha}^{commit}`);
+        return Boolean(full) && tryGit("merge-base", "--is-ancestor", fix.mergeSha, full.trim()) !== null;
+      };
+      if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) {
+        round = 1 + landedRounds(task.issueNumber);
+      }
+    }
+    if (round !== null) {
+      out.push({ ...task, branch: bugIssueBranch({ number: task.issueNumber, title: task.title }, { round }), round });
+      continue;
+    }
+    out.push(task);
+  }
+  return out;
 }
 
 /**
@@ -1227,7 +1381,13 @@ function reportParentFor(task) {
 function pushMarker(branch, parent, subject, body, scope = null) {
   const sha = git("commit-tree", `${parent}^{tree}`, "-p", parent, "-m", subject, ...(body ? ["-m", body] : []));
   requireCurrentRefs(scope);
-  const res = spawnSync("git", ["push", "-q", "origin", `${sha}:refs/heads/${branch}`], { encoding: "utf8", env: GIT_ENV });
+  const pushTimeoutMs = gitTimeoutMs(GIT_ENV);
+  const res = spawnSync("git", ["push", "-q", "origin", `${sha}:refs/heads/${branch}`], { encoding: "utf8", env: GIT_ENV, timeout: pushTimeoutMs, killSignal: "SIGKILL" });
+  // A push that never returns used to hold the run lock until the 15-minute takeover (owner report, 20 Dec 2026).
+  // Failing at the bound is cheaper for everyone: nothing was claimed, and the picker retries on its own.
+  if (res.error?.code === "ETIMEDOUT" || res.signal === "SIGKILL") {
+    fail(`STOP: git push to ${branch} did not finish in ${Math.round(pushTimeoutMs / 1000)}s and was stopped; nothing was claimed. Rerun the picker and it will retry; no person is needed.`, 2);
+  }
   if (res.status === 0) {
     if (tryGit("update-ref", originRef(branch), sha) === null) fail(`STOP: pushed ${branch}, but its tracking ref could not be refreshed; fetch origin before running again`, 2);
     if (decisionRefs.includes(branch)) decisionRefs.refs.set(branch, sha);
@@ -1314,7 +1474,7 @@ async function state({ withRelease = false } = {}) {
   const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
   captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
-  let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
+  let mainCi = { state: "unknown" }, openPrs = null, openPullList = null, mergedHeads = null, closedFirst = null;
   const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
@@ -1322,13 +1482,24 @@ async function state({ withRelease = false } = {}) {
     if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
     console.error(`next-task: ${e.message}`);
   };
-  try { mainCi = ciStateFromRuns((await github(doc.repo, "/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10")).workflow_runs); }
-  catch (e) { noteGithubError(e); }
+  try {
+    // PICKER-main-ci-backlog: page past queued runs until the last completed main run is found, so a
+    // GitHub Actions backlog does not read as unknown and stop every session.
+    const runs = [];
+    for (let page = 1; page <= MAIN_CI_RUN_PAGES; page += 1) {
+      const body = await github(doc.repo, `/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100&page=${page}`);
+      const pageRuns = Array.isArray(body?.workflow_runs) ? body.workflow_runs : [];
+      runs.push(...pageRuns);
+      if (ciRunsHaveCompleted(pageRuns) || pageRuns.length < 100) break;
+    }
+    mainCi = ciStateFromRuns(runs);
+  } catch (e) { noteGithubError(e); }
   try {
     // BRANCH-HYGIENE "See every pull request": page by page, never one page of 100 (D-085).
     const first = await github(doc.repo, "/pulls?state=open&per_page=100&page=1");
     const read = await collectOpenPulls({ firstPage: first, fetchPage: page => github(doc.repo, `/pulls?state=open&per_page=100&page=${page}`) });
     if (!read.complete) throw new Error(`open pull requests unknown: ${read.reason}`);
+    openPullList = read.pulls;
     openPrs = new Map(read.pulls.filter(p => p.head?.repo?.full_name === doc.repo).map(p => [p.head.ref, p.html_url]));
   } catch (e) { noteGithubError(e); }
   try {
@@ -1407,7 +1578,20 @@ async function state({ withRelease = false } = {}) {
   // PICKER-empty-landing: a branch still at the head of an empty landing reached main without landing anything.
   for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
   const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
-  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
+  // D-548: open pull requests carry their real state and a Superseded note from the list read (no extra read).
+  for (const pull of openPullList ?? []) {
+    const branch = pull?.head?.ref;
+    if (typeof branch !== "string" || pull?.head?.repo?.full_name !== doc.repo) continue;
+    const body = typeof pull.body === "string" ? pull.body : "";
+    prFacts.set(branch, {
+      ...(prFacts.get(branch) ?? { tipSha: pull.head?.sha ?? null, paths: null, gateClear: false }),
+      prNumber: pull.number, prUrl: pull.html_url, prState: "open", superseded: supersededText(body), body,
+    });
+  }
+  // D-548: bug issues read their own branch's PR state and merged-fix evidence; a proven post-fix QA failure moves
+  // the issue to a fresh round branch so a closed superseded carrier is never reopened or pushed to.
+  const bugDoc = { ...effectiveDoc, tasks: await augmentBugIssueTasks({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts }) };
+  const landedEvidence = await landedEvidenceFor(bugDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
     try {
@@ -1415,7 +1599,7 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc: effectiveDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
+  return { doc: bugDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: bugDoc.tasks }) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
@@ -1497,7 +1681,7 @@ async function main() {
     const turn = waitForRunTurn(commonDir);
     if (!turn.acquired) {
       if (turn.unreadableLegacy) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or remove that file and rerun. Nothing was picked.\n`);
       } else {
         console.log(turn.message);
       }
@@ -1703,6 +1887,23 @@ async function runCommand(args) {
       if (!role) fail("external provenance is unsupported for this picked stage");
       const route = routeIdentity(provenance.registry, args.provenance, who, pick.task.id, role);
       if (!route.ok) fail(route.reason);
+    }
+    // PICKER-bug-issue-claim-reread (D-324, D-409): the live QA closer closes issues after this run's
+    // open-issue snapshot was read, and a closed issue gets no dispatch. Re-read the live issue now;
+    // if it is no longer open eligible work, re-pick inside this bounded loop and push no claim for it.
+    // An unreadable re-read fails closed: no claim marker is written.
+    if (CLAIMABLE.includes(pick.kind) && pick.task?.bugIssue === true && Number.isSafeInteger(pick.task.issueNumber)) {
+      let liveIssue;
+      try {
+        liveIssue = await github(doc.repo, `/issues/${pick.task.issueNumber}`);
+      } catch (error) {
+        if (error instanceof GithubRateLimitError) throw error;
+        fail(`STOP: could not re-read issue #${pick.task.issueNumber} before claiming it (${error?.message ?? String(error)}); nothing was claimed; run again when GitHub answers`, 2);
+      }
+      if (!eligibleBugIssue(liveIssue)) {
+        console.error(`next-task: issue #${pick.task.issueNumber} is no longer open ${pick.task.issueKind ?? "bug"} work (attempt ${attempt}); picking again`);
+        continue;
+      }
     }
     // D-324 / PICKER-claim-race-reread: a rival's claim on the picked task is a lost race, not a
     // snapshot dead end. Re-pick inside this bounded loop; churn on any other scoped ref keeps the

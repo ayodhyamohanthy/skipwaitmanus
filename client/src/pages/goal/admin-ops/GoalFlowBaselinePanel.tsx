@@ -19,7 +19,16 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   }
 
   const asks = baseline.weeks.reduce((total, week) => total + week.asks, 0);
-  const corridorReady = baseline.coverage.filter(row => row.availableReferrers >= 3).length;
+  const coverageSummary = baseline.coverageSummary;
+  const demandSummary = baseline.demandSummary;
+  const domainFamilyNote = <p className="mt-2 text-g-meta text-g-ink-2">A listed company&rsquo;s email domains count as one company.</p>;
+  const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
+  // D-805: the D-064 weekly reading's 1+ and 2+ pipeline counts, shown only when the API answer carries them.
+  const oneAvailable = coverageSummary?.atOrAboveOneAvailable;
+  const twoAvailable = coverageSummary?.atOrAboveTwoAvailable;
+  const pipelineCounts = oneAvailable !== undefined && twoAvailable !== undefined
+    ? ` Companies with 1 or more: ${number(oneAvailable)} · 2 or more: ${number(twoAvailable)}.`
+    : "";
   // D-051: the reverse trial shows only while it is on offer, or when a wallet is inside one anyway.
   const showTrial = REVERSE_TRIAL_ON_OFFER || baseline.subscribers.trialing > 0;
 
@@ -31,6 +40,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
         ) : (
           <>
             <OpsTable
+              label="Baseline by UTC week"
               head={["Week of", "Asks", "Accepted", "Passed", "Expired", "Declined", "Withdrawn", "Waiting", "No coverage", "Referred ≤7d"]}
               rows={[...baseline.weeks].reverse().map(week => [week.weekStart, number(week.asks), number(week.accepted), number(week.passed), number(week.expired), number(week.declined), number(week.withdrawn), number(week.waiting), number(week.uncovered), number(week.referredWithin7Days ?? 0)])}
             />
@@ -53,8 +63,12 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             <OpsNote>No company has a verified referrer yet. That is the supply gap, not a measurement error.</OpsNote>
           ) : (
             <>
-              <OpsTable head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={baseline.coverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
-              <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}. The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
+              <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={baseline.coverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
+              <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
+              {coverageSummary && coverageSummary.totalCompanies > baseline.coverage.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.coverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
+              ) : null}
+              {domainFamilyNote}
             </>
           )}
         </OpsPanel>
@@ -80,7 +94,15 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-5 gdesk:grid-cols-2">
         <OpsPanel title="Waiting demand by company" subtitle="Where seekers are waiting and for how long — choose a corridor from this, never from a guess.">
-          {baseline.demand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : <OpsTable head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers"]} rows={baseline.demand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers)])} />}
+          {baseline.demand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : (
+            <>
+              <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers"]} rows={baseline.demand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers)])} />
+              {demandSummary && demandSummary.totalCompanies > baseline.demand.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.demand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
+              ) : null}
+              {domainFamilyNote}
+            </>
+          )}
         </OpsPanel>
         <OpsPanel title="Data quality" subtitle="Rows that are impossible or degraded in the data itself. Empty means every check passed.">
           {baseline.dataQuality.length === 0 ? (

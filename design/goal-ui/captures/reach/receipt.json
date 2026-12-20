@@ -1,8 +1,8 @@
 {
   "syntheticOnly": true,
   "sourceHashes": {
-    "client/src/pages/goal/admin-ops/GoalReachPanel.tsx": "b85377e855c0194a188ef55dc936f62691dabe084907b162dc79a9e0c62fa13e",
-    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx": "7df297dc2d2c7b953c30e4f953a2de2dd7db8b93044fb530190a893b4fbcb1a7",
+    "client/src/pages/goal/admin-ops/GoalReachPanel.tsx": "d82afbe9a9825f1f7223a65f1ab4af2f58fb80d5b49161dc994284d1c1cf8a78",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx": "1d2743a0fccdc990106874c5bfec5e269957d3a63736326ce079d66875214993",
     "client/src/pages/explore/reachTelemetry.ts": "01dc71544d42b85952a80364c7f40d13c2ac98b15e918122ca3f9122f7e6e32a",
     "client/src/index.css": "ea062d5432d890f22ffb45aca22862c4b00e8c9ca877d67725b838ba31b0d32c"
   },
@@ -14,6 +14,11 @@
       },
       "horizontalOverflowPx": 0,
       "details": null,
+      "invitations": {
+        "referrers": 3,
+        "seekers": 5,
+        "coverage": "ok, both channels"
+      },
       "pageErrors": []
     },
     {
@@ -26,6 +31,11 @@
         "closeHeight": 44,
         "openedBy": "keyboard Enter"
       },
+      "invitations": {
+        "referrers": 3,
+        "seekers": 5,
+        "coverage": "ok, both channels"
+      },
       "pageErrors": []
     },
     {
@@ -37,6 +47,11 @@
       "details": {
         "closeHeight": 44,
         "openedBy": "keyboard Enter"
+      },
+      "invitations": {
+        "referrers": 3,
+        "seekers": 5,
+        "coverage": "ok, both channels"
       },
       "pageErrors": []
     }

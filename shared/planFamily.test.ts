@@ -149,3 +149,25 @@ describe("job level to referral band (owner, Nov 19 2026, D-367)", () => {
     expect(jobLevelsInBand("senior_to_executive")).toEqual([5, 6, 7, 8, 9, 10]);
   });
 });
+
+describe("sale state and free-card mirrors (FIRSTVISIT-pricing-consistency, D-219, D-370 (6), D-079)", () => {
+  it("mirrors the deployed BANDED_SALES_ENABLED switch: banded plans and in-band extras are on sale", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { BANDED_SALES_ON } = await import("./planFamily");
+    const vars = readFileSync(join(__dirname, "..", "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(BANDED_SALES_ON).toBe(/"BANDED_SALES_ENABLED"\s*:\s*"true"/.test(vars));
+    expect(BANDED_SALES_ON).toBe(true);
+  });
+
+  it("keeps the free-card condition off while FREE_CREDITS_REQUIRE_CARD_VALIDATION is off", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } = await import("./planFamily");
+    const example = readFileSync(join(__dirname, "..", ".env.example"), "utf8");
+    const vars = readFileSync(join(__dirname, "..", "wrangler.jsonc"), "utf8").match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(example).toMatch(/^FREE_CREDITS_REQUIRE_CARD_VALIDATION=false$/m);
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(/"FREE_CREDITS_REQUIRE_CARD_VALIDATION"\s*:\s*"true"/.test(vars));
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(false);
+  });
+});

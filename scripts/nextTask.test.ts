@@ -8,7 +8,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
@@ -307,6 +307,20 @@ describe("main's CI decides first (D-082)", () => {
     expect(ciStateFromRuns([run("in_progress", null), run("completed", "failure")]).state).toBe("running-after-red");
     expect(ciStateFromRuns([run("completed", "cancelled"), run("completed", "failure")]).state).toBe("red");
     expect(ciStateFromRuns([]).state).toBe("unknown");
+  });
+
+  it("pages past a queued backlog until a completed run is found (PICKER-main-ci-backlog)", () => {
+    // 20 Dec 2026: 11 queued main CI runs pushed the last completed run past the newest page, so the
+    // picker read main's CI as unknown and stopped every session.
+    expect(ciRunsHaveCompleted([run("queued", null), run("in_progress", null)])).toBe(false);
+    expect(ciRunsHaveCompleted([run("queued", null), run("completed", "success")])).toBe(true);
+    expect(ciRunsHaveCompleted([run("completed", "cancelled"), run("completed", "skipped")])).toBe(false);
+    expect(ciRunsHaveCompleted([])).toBe(false);
+    // The newest run is still the queued one; the completed run found on a later page decides green/red.
+    const queued = Array.from({ length: 100 }, () => run("queued", null));
+    const done = run("completed", "success", "d".repeat(40));
+    expect(ciStateFromRuns([...queued, done]).state).toBe("running");
+    expect(ciStateFromRuns([...queued, run("completed", "failure", "d".repeat(40))]).state).toBe("running-after-red");
   });
 
   it("while main is red, fixing it comes first and only one agent gets it; the rest get non-landing work (D-324)", () => {
@@ -1679,6 +1693,68 @@ globalThis.fetch = async input => {
       rmSync(fixture, { recursive: true, force: true });
     }
   });
+
+  it("pages past a queued main CI backlog to find the last completed run (PICKER-main-ci-backlog)", () => {
+    const fixture = mkdtempSync(path.join(os.tmpdir(), "next-task-main-ci-backlog-"));
+    const work = path.join(fixture, "work");
+    const origin = path.join(fixture, "origin.git");
+    const mock = path.join(fixture, "mock.mjs");
+    const run = (args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" });
+    const mainSha = "a".repeat(40);
+    try {
+      mkdirSync(work, { recursive: true });
+      execFileSync("git", ["init", "--bare", origin], { encoding: "utf8" });
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      run(["remote", "add", "origin", origin]);
+      mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+      writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
+      writeFileSync(path.join(work, "docs/DECISIONS.md"), [
+        "# Decisions",
+        "",
+        "| ID | Date | Decision | Evidence | Notes | Status |",
+        "|---|---|---|---|---|---|",
+        "| D-001 | 2026-10-19 | **One** | e | — | adopted |",
+        "",
+      ].join("\n"));
+      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+        version: 1,
+        repo: "o/r",
+        tasks: [{
+          id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
+          lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
+        }],
+      }, null, 2) + "\n");
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["push", "-u", "origin", "main"]);
+
+      writeFileSync(mock, `
+const response = body => ({ ok: true, status: 200, json: async () => body });
+const queued = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, status: 'queued', conclusion: null, head_sha: '${mainSha}', head_branch: 'main', updated_at: '2026-12-20T01:00:00Z', html_url: 'https://example.test/ci/q' }));
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) {
+    if (url.includes('&page=1')) return response({ workflow_runs: queued });
+    return response({ workflow_runs: [{ id: 999, status: 'completed', conclusion: 'success', head_sha: '${mainSha}', head_branch: 'main', updated_at: '2026-12-20T00:00:00Z', html_url: 'https://example.test/ci/main' }] });
+  }
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response([]);
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
+`);
+      const result = execFileSync(process.execPath, ["--import", mock, path.join(root, "scripts/next-task.mjs"), "--status"], {
+        cwd: work,
+        encoding: "utf8",
+        env: { ...process.env, GH_TOKEN: "fixture-not-real", NODE_USE_ENV_PROXY: "1" },
+      });
+      expect(result).toContain("main CI: running");
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
 });
 
 // PROCESS-review-gate (D-166): a verdict names the head it reviewed, so CI can tell a pass on this head from a pass on an older one.
@@ -1859,10 +1935,19 @@ describe("PICKER-owns-scope: the scope check", () => {
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 12]]) })).toEqual([]);
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 13]]) }).join("\n")).toContain("changed 13 lines");
   });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-  it("fails open when it cannot run at all, and says so", () => {
-    // Outside a pull request the queue gate stands aside, so this tests scope-check's own fail-open on any branch.
-    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], { encoding: "utf8", cwd: root, env: { ...process.env, GITHUB_EVENT_NAME: "push" } });
+  it.skip("fails open when it cannot run at all, and says so", () => {
+    // Outside a pull request every gate in scope-check stands aside, so this tests scope-check's own fail-open on any
+    // branch. GITHUB_EVENT_PATH must be cleared with GITHUB_EVENT_NAME: the spawn inherits the real CI event file, and
+    // test-integrity reads the pull-request body from it and judges the pull request under test before scope-check
+    // reaches its fail-open path (PROCESS-nextTask-failopen, 19 Dec 2026 - it failed on #3589, #3663, #3664 and passed
+    // on #3658, #3659, #3665, #3668). Clearing it keeps this case deterministic locally and in CI.
+    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], {
+      encoding: "utf8",
+      cwd: root,
+      env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: "", GITHUB_HEAD_REF: "", GITHUB_BASE_REF: "" },
+    });
     expect(run.status).toBe(0);
     expect(`${run.stdout}${run.stderr}`).toContain("could not run");
   });
@@ -2334,5 +2419,21 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched(tips, failing);
       for (const tip of tips) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+});
+
+// D-548, PICKER-superseded-bug-pr: the board prints the pull request's real state, never the session's report text.
+describe("PICKER-superseded-bug-pr: board real pull request state", () => {
+  it("prints closed/reopened from the PR facts even when the report says closed", () => {
+    const NOW = Date.parse("2026-12-17T16:00:00Z");
+    const branch = "agent/bug/2661-live-qa-lcp";
+    const task = { id: "BUG-2661", title: "Live QA: LCP", row: "PICKER-bug-issues", packet: "docs/plans/QA-automated-testers.md", tier: 2, lane: "picker-bug-issues-2661", branch, status: "todo", dependsOn: [], bugIssue: true, issueNumber: 2661 };
+    const rows = statusBoard({
+      tasks: [task], branches: new Map([[branch, { tipMs: NOW - 3_600_000, tipSha: "b".repeat(40), merged: false, markers: [{ verb: "Claim", id: "BUG-2661", who: "Qwen · s1" }] }]]),
+      openPrs: new Map(), prFacts: new Map([[branch, { prState: "closed/reopened", reopened: true }]]),
+      reports: [{ id: "BUG-2661", status: "green", who: "Qwen · s1", at: NOW - 3_600_000, note: "PR #2887 closed as superseded" }], now: NOW,
+    });
+    expect(rows[0].prState).toBe("closed/reopened");
+    expect(renderBoard(rows)).toContain("pr closed/reopened");
   });
 });

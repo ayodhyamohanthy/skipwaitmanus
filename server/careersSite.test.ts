@@ -17,7 +17,7 @@ import {
 } from "./careersSite";
 import { lookupDiscoveredCompanyJobs, resetDiscoveredJobsCache } from "./discoveredCompanyJobs";
 
-type Reply = string | object | { fail: "network_error" } | { status: number };
+type Reply = string | object | { fail: "network_error" } | { status: number } | { redirect: string };
 function world(pages: Record<string, Reply>) {
   const calls: string[] = [];
   const answer = (url: string) => {
@@ -25,6 +25,7 @@ function world(pages: Record<string, Reply>) {
     const hit = pages[url];
     if (hit === undefined) return { ok: false as const, reason: "http_error" as const, status: 404 };
     if (typeof hit === "object" && "fail" in hit) return { ok: false as const, reason: "network_error" as const };
+    if (typeof hit === "object" && "redirect" in hit) return { ok: false as const, reason: "redirect_refused" as const, status: 301, location: hit.redirect };
     if (typeof hit === "object" && "status" in hit && typeof hit.status === "number") return { ok: false as const, reason: "http_error" as const, status: hit.status };
     return hit;
   };
@@ -97,6 +98,25 @@ describe("finding the careers page and its board", () => {
   it("answers degraded, not none, when the site cannot be reached", async () => {
     const { io } = world({ "https://example.com/": { fail: "network_error" }, "https://www.example.com/": { fail: "network_error" } });
     expect((await detectCareersSite(example, { io })).state).toBe("degraded");
+  });
+  it("answers none, not degraded, when the careers page redirects to another domain, and never reads the target (D-834)", async () => {
+    const { io, calls } = world({
+      "https://example.com/": `<a href="/careers">Careers</a>`,
+      "https://example.com/careers": { redirect: "https://www.eternal.com/careers" },
+    });
+    const site = await detectCareersSite(example, { io, now: () => T0 });
+    expect(site).toMatchObject({ state: "none", careersUrl: null, board: null, checkedAt: T0 });
+    expect(calls.some(url => new URL(url).hostname === "www.eternal.com")).toBe(false);
+  });
+  it("still follows a same-site redirect and finds the careers page (D-834)", async () => {
+    const { io } = world({
+      "https://example.com/": `<a href="/careers">Careers</a>`,
+      "https://example.com/careers": { redirect: "https://example.com/careers/" },
+      "https://example.com/careers/": `<a href="https://jobs.lever.co/example-hq/1">Engineer</a>`,
+    });
+    expect(await detectCareersSite(example, { io, now: () => T0 })).toMatchObject({
+      state: "found", careersUrl: "https://example.com/careers/", board: { provider: "lever", slug: "example-hq", readable: true },
+    });
   });
 });
 

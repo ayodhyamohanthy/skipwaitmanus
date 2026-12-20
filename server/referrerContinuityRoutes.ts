@@ -26,7 +26,7 @@ import { createContinuitySourceResolver, type ContinuityRequestSource, type Cont
 import { ContinuityRefusalError, readContinuityState } from "./referrerContinuityState";
 import { captureServerError } from "./sentry";
 import type { createReferrerEmploymentService } from "./referrerEmployment";
-import type { EmploymentHandBack } from "./referrerEmploymentStore";
+import { deliverEmploymentHandBackEmails, handBackOldWorkTx } from "./referrerEmploymentHandBack";
 import type { createReferrerPersonalLoginService } from "./referrerPersonalLogin";
 
 export type ReferrerPersonalLoginService = ReturnType<typeof createReferrerPersonalLoginService>;
@@ -51,10 +51,6 @@ function parseInput<T>(schema: ZodType<T>, value: unknown): T {
   if (!parsed.success) throw new ContinuityRefusalError("proof_invalid");
   return parsed.data;
 }
-
-/** D-433's transaction-local hand-back lands in `.employment-access.handback`; until then a move or gap with
- * existing company work refuses (never a no-op or a fabricated count-only disposition). Both switches stay off. */
-const handBackUnavailable: EmploymentHandBack = async () => { throw new ContinuityRefusalError("provider_unavailable"); };
 
 type ProductionPersonalInput = { origin: () => string | undefined; redirectUri: string };
 
@@ -97,8 +93,15 @@ async function defaultEmploymentService(): Promise<ReferrerEmploymentService> {
       verifyCode: (email, code, context) => workEmailOtpService.verifyCode(email, code, context),
       issueEnrollmentReceipt: (email, userId) => workEmailOtpService.issueEnrollmentReceipt(email, userId),
     },
-    handBackOldWorkTx: handBackUnavailable,
+    handBackOldWorkTx,
     deliverCurrentCompany: async changed => { await deliverWaitingAsksToReferrer(changed.userId, changed.companyDomain); },
+    deliverEmploymentHandBack: async input => {
+      const result = await deliverEmploymentHandBackEmails({ leaverUserId: input.leaverUserId, operationId: input.operationId,
+        companyDomain: input.companyDomain, disposition: input.disposition, now: input.now });
+      if (result.failed > 0) captureServerError(new Error("REFERRER_CONTINUITY_HANDBACK_EMAIL_FAILED"), {
+        area: "referrer_continuity", stage: "hand_back_email", operationId: input.operationId, failed: result.failed,
+      });
+    },
     reportDeliveryFailure: async failed => {
       captureServerError(new Error("REFERRER_CONTINUITY_DELIVERY_FAILED"), {
         area: "referrer_continuity", stage: "deliver_current_company",

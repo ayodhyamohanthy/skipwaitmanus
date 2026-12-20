@@ -1,11 +1,11 @@
 // Goal /sign-in (D-048-p3-signin; packet docs/plans/D-048-auth.md and its
 // November 11 correction). Opens with one goal line, keeps D-033's choice of
 // side, and puts the chosen side's sign-in in the one "Your next step" block.
-// FOUNDER-LOCKED login rule (D-030 as amended by D-049/D-057): job seekers use
+// FOUNDER-LOCKED login rule (D-030 as amended by D-049/D-057/D-494): job seekers use
 // a personal email with password (or, under D-406, an emailed link + code),
 // a social provider or a saved passkey (GoalSeekerForm);
-// referrers use the work-email code only (GoalReferrerCodeForm), never personal
-// email, social or passkey. Return targets are the kit page's, unchanged.
+// referrers use their work-email account (code first, with D-494 password or released
+// passkey fallbacks; GoalReferrerCodeForm), never personal email or social. Return targets are the kit page's, unchanged.
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";

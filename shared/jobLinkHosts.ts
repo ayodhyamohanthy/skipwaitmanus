@@ -11,6 +11,8 @@ export type PermittedJobBoardLink = {
   boardUrl: string;
   /** True only for a single job page, never a board root or API address. */
   isJobUrl: boolean;
+  /** START-catalog-preview (D-754): the provider's job id from a single job page (Ashby/Lever path id, Greenhouse job id), when present. */
+  externalId?: string;
 };
 
 const TOKEN = /^[a-z0-9][a-z0-9._-]{0,119}$/i;
@@ -70,23 +72,31 @@ export function permittedJobBoardFromUrl(value: string): PermittedJobBoardLink |
       const boardUrl = (token: string) => `https://job-boards.${eu ? "eu." : ""}greenhouse.io/${token}`;
       if (parts[0] === "embed") {
         const token = usableToken(url.searchParams.get("for"), TOKEN);
-        return token ? { provider: "greenhouse", boardToken: token, boardUrl: boardUrl(token), isJobUrl: url.pathname.startsWith("/embed/job_app") } : null;
+        const jobId = usableToken(url.searchParams.get("token"), TOKEN);
+        const isJobUrl = url.pathname.startsWith("/embed/job_app");
+        return token ? { provider: "greenhouse", boardToken: token, boardUrl: boardUrl(token), isJobUrl, ...(isJobUrl && jobId ? { externalId: jobId } : {}) } : null;
       }
       const token = usableToken(parts[0], TOKEN);
-      return token ? { provider: "greenhouse", boardToken: token, boardUrl: boardUrl(token), isJobUrl: parts[1] === "jobs" && Boolean(parts[2]) } : null;
+      const isJobUrl = parts[1] === "jobs" && Boolean(parts[2]);
+      const jobId = isJobUrl && parts.length === 3 ? usableToken(parts[2], TOKEN) : null;
+      return token ? { provider: "greenhouse", boardToken: token, boardUrl: boardUrl(token), isJobUrl, ...(jobId ? { externalId: jobId } : {}) } : null;
     }
 
     if (host === "jobs.ashbyhq.com") {
       const token = usableToken(parts[0], TOKEN);
       if (!token) return null;
-      return { provider: "ashby", boardToken: token, boardUrl: `https://jobs.ashbyhq.com/${token}`, isJobUrl: parts.length >= 2 && parts[1] !== "jobs" };
+      const isJobUrl = parts.length >= 2 && parts[1] !== "jobs";
+      const jobId = isJobUrl && (parts.length === 2 || (parts.length === 3 && parts[2] === "application")) ? usableToken(parts[1], TOKEN) : null;
+      return { provider: "ashby", boardToken: token, boardUrl: `https://jobs.ashbyhq.com/${token}`, isJobUrl, ...(jobId ? { externalId: jobId } : {}) };
     }
 
     if (host === "jobs.lever.co" || host === "jobs.eu.lever.co") {
       const token = usableToken(parts[0], TOKEN);
       if (!token) return null;
       const eu = host === "jobs.eu.lever.co";
-      return { provider: "lever", boardToken: token, boardUrl: `https://jobs.${eu ? "eu." : ""}lever.co/${token}`, isJobUrl: parts.length >= 2 };
+      const isJobUrl = parts.length >= 2;
+      const jobId = isJobUrl && (parts.length === 2 || (parts.length === 3 && parts[2] === "apply")) ? usableToken(parts[1], TOKEN) : null;
+      return { provider: "lever", boardToken: token, boardUrl: `https://jobs.${eu ? "eu." : ""}lever.co/${token}`, isJobUrl, ...(jobId ? { externalId: jobId } : {}) };
     }
 
     if (host === "apply.workable.com") {
@@ -183,4 +193,41 @@ export function canonicalJobApplyUrl(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Boards whose job has a posting page at `/<board>/<job>` and its application form one segment below it. */
+const POSTING_FORM_SEGMENT: Readonly<Record<string, string>> = {
+  "jobs.ashbyhq.com": "application",
+  "jobs.lever.co": "apply",
+  "jobs.eu.lever.co": "apply",
+};
+
+/**
+ * The other page of one Ashby or Lever job, canonical: the application form for a posting page, the posting
+ * page for an application form; null for any other link. The catalog stores the posting page (issue #3054,
+ * D-562), so a pasted link in either form, and a row still holding the form until the next sync, match.
+ */
+export function jobApplyUrlCounterpart(value: string): string | null {
+  const canonical = canonicalJobApplyUrl(value);
+  if (!canonical) return null;
+  const url = new URL(canonical);
+  const formSegment = POSTING_FORM_SEGMENT[url.hostname];
+  if (!formSegment) return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length === 3 && parts[2] === formSegment) {
+    url.pathname = `/${parts[0]}/${parts[1]}`;
+  } else if (parts.length === 2) {
+    url.pathname = `/${parts[0]}/${parts[1]}/${formSegment}`;
+  } else {
+    return null;
+  }
+  return url.toString();
+}
+
+/** One job's link: equal canonical forms, or the posting page and application form of one Ashby or Lever job. */
+export function sameJobApplyUrl(a: string, b: string): boolean {
+  const left = canonicalJobApplyUrl(a);
+  const right = canonicalJobApplyUrl(b);
+  if (!left || !right) return false;
+  return left === right || jobApplyUrlCounterpart(left) === right;
 }

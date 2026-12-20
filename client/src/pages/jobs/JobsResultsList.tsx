@@ -2,6 +2,8 @@ import { GoalButton, GoalJobTitleLink } from "@/components/goal";
 import type { JobsResultsJob } from "@shared/jobsResults";
 import { JobsResultsDate, JobsResultsPresence, JobsResultsSalary } from "./JobsResultsFacts";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
+import { useWallJobMarkers } from "@/lib/wallJobMarkers";
+import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
 
 /**
  * Each result's title opens the original posting (D-562, owner, Dec 17 2026, issue 3031); the in-app detail
@@ -9,6 +11,8 @@ import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
  * Selected keeps the goal list row's 2px ink bar and selected surface (GoalListRow, spec §4.5).
  */
 export function JobsResultsList({ jobs, selectedId, onSelect }: { jobs: JobsResultsJob[]; selectedId: number | null; onSelect(id: number): void }) {
+  // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
+  const markers = useWallJobMarkers(jobs.map(job => job.applyUrl));
   return (
     <ul aria-label="Job results" className="min-w-0 divide-y divide-g-hairline">
       {jobs.map(job => {
@@ -19,6 +23,7 @@ export function JobsResultsList({ jobs, selectedId, onSelect }: { jobs: JobsResu
             <span id={`jobs-result-${job.id}`} className="block whitespace-normal text-g-label text-g-ink [overflow-wrap:anywhere]"><GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} /></span>
             <span className="block whitespace-normal text-g-meta text-g-ink-3 [overflow-wrap:anywhere]">{job.companyName} · {job.locations.length ? job.locations.join(" · ") : "Location not specified"}{job.workMode !== "unknown" ? ` · ${WORK_MODE_LABELS[job.workMode]}` : ""}{job.employmentType ? ` · ${EMPLOYMENT_TYPE_LABELS[job.employmentType]}` : ""}</span>
             <span className="mt-1 flex flex-col items-start gap-1 whitespace-normal text-g-meta text-g-ink-3 [overflow-wrap:anywhere]"><JobsResultsDate date={job.publishedAt} /><JobsResultsSalary salary={job.postedSalary} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></span>
+            {markers.has(job.applyUrl) ? <span data-testid="wall-job-marker" className="block whitespace-normal text-g-meta text-g-ink-2 [overflow-wrap:anywhere]">{WALL_JOB_MARKER_TEXT}</span> : null}
           </span>
           <GoalButton id={`jobs-result-details-${job.id}`} variant="ghost" size="sm" className="shrink-0" aria-label={`Details for ${job.title}`} aria-current={selected ? "true" : undefined} onClick={() => onSelect(job.id)}>Details</GoalButton>
         </li>;

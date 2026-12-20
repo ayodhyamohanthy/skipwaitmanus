@@ -11,6 +11,7 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
 }));
 import Safety from "./Safety";
 import Help from "./Help";
+import Support from "./Support";
 import Landed from "./Landed";
 import SignIn from "./SignIn";
 import "./goal/seeker-small/GoalLanded";
@@ -61,8 +62,12 @@ describe("Trust cluster", () => {
     // D-219: the Free limit is the whole answer; no unsold paid plan is named.
     expect(screen.getByText(/^Free: 3 at a time\./)).toBeTruthy();
     expect(screen.queryByText(/paid plans/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Do credits expire?" }));
-    expect(screen.getByText("Purchased credits never expire. Plan credits roll over based on your plan.")).toBeTruthy();
+    // HELP-plan-carryover-truth: the plans on sale carry nothing forward (server/bandedGrants.ts rule 1,
+    // shared/planFamily.ts), so the legacy "plan credits roll over" answer is gone.
+    expect(screen.queryByRole("button", { name: "Do credits expire?" })).toBeNull();
+    expect(screen.queryByText(/Plan credits roll over/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Do unused referrals expire or carry over?" }));
+    expect(screen.getByText(/unused ones don't carry forward\./)).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search help" }), { target: { value: "expire" } });
     expect(screen.queryByText(/No answers for/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Why did my referral request expire?" }));
@@ -119,6 +124,18 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(blob).toMatch(/A referral request is used only when a verified employee can see it/);
   });
 
+  // COPY-credit-words-pages (D-173, D-180, D-787): the English guides use referral words, never "credit(s)",
+  // and keep the reworded spend-rule and FAQ sentences truthful.
+  it("the guides speak in referral words, never credits", async () => {
+    const guides = await import("@/content/guides");
+    const blob = JSON.stringify(Object.values(guides));
+    expect(blob).not.toMatch(/\bcredits?\b/i);
+    expect(blob).toContain("A per-request charge. A referral request is used only when a verified employee can see it.");
+    expect(blob).toContain("A monthly fee that includes a set number of referral requests");
+    expect(blob).toContain("On skipwait.me the referral request stays used");
+    expect(blob).toContain("When is a referral request charged, and what is the refund window?");
+  });
+
   it("the guides include the calm employer-rules answer (D-323)", async () => {
     const guides = await import("@/content/guides");
     const guide = guides.guideFor("/how-employees-refer-candidates");
@@ -143,5 +160,23 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
       expect(guide?.callout?.label.length).toBeGreaterThan(10);
     }
     expect(guides.GUIDES.filter(guide => !guide.callout)).toHaveLength(guides.GUIDES.length - 2);
+  });
+});
+
+// HELP-plan-carryover-truth (docs/plans/QUALITY-ten.md): /support speaks in referral words
+// (docs/PRICING.md "Unit and words") and names the /premium link after the page it opens.
+describe("Support in referral words", () => {
+  it("shows no 'credit' anywhere on the page", () => {
+    const { container } = render(<Support />);
+    expect(container.textContent).not.toMatch(/credit/i);
+  });
+
+  it("names the /premium link after that page and promises no re-check it does not do on arrival", () => {
+    render(<Support />);
+    const premium = screen.getAllByRole("link").filter(link => link.getAttribute("href") === "/premium");
+    expect(premium.length).toBeGreaterThan(0);
+    for (const link of premium) expect(link.textContent?.trim()).toBe("Get more referral requests");
+    expect(screen.queryByText(/re-checks the last payment/i)).toBeNull();
+    expect(screen.getByRole("heading", { name: "A payment didn’t add referrals" })).toBeTruthy();
   });
 });

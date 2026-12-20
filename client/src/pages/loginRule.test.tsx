@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 // FOUNDER-LOCKED login rule (owner, Oct 16 2026; AGENTS.md "Login rule", docs/DECISIONS.md D-030, amended by
-// D-049 on Oct 18 and D-406 on Nov 25 2026 with the owner's explicit say-so):
+// D-049 on Oct 18, D-406 on Nov 25 and D-494 on Dec 9 2026 with the owner's explicit say-so, released by
+// AUTH-password-everyone-release):
 //   job seeker login = personal email link + code by default, with password, social and passkeys retained;
-//   referrer login = work email OTP verification ONLY (never personal email, social or password).
+//   referrer login = work email first by code, then email + password for that work email and passkeys
+//   (never personal email or social login).
 // If this file fails, the rule drifted. Do not edit these expectations without the owner's explicit say-so.
 import React from "react";
 import { readdirSync, readFileSync } from "node:fs";
@@ -114,7 +116,9 @@ describe("login rule: referrer", () => {
     render(<SignIn />);
     fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "asha@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/auth/otp/send");
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls).toContain("/api/auth/otp/send");
+    expect(urls.some(url => url.includes("workos"))).toBe(false);
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -125,16 +129,32 @@ describe("login rule: referrer", () => {
     expect(safeReturnTo("/verify?company=wipro")).toBe("/verify?company=wipro");
   });
 
-  // D-049 (owner, Oct 18 2026): referrers never get a password; every referrer sign-in is a work-email code.
-  it("the referrer intent never shows a password field, and no referrer surface names the password routes", () => {
-    window.history.replaceState({}, "", "/sign-in?intent=referrer");
+  // D-494 (owner's explicit say-so, Dec 9 2026; released by AUTH-password-everyone-release): a returning
+  // referrer signs in with their work email and password; the first visit stays the work-email code.
+  it("the referrer intent offers the work-email password path and never a personal email or social login", async () => {
+    const calls: Array<[string, unknown]> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: { body: string }) => { calls.push([url, JSON.parse(init.body)]); return { ok: true, status: 200, json: async () => ({ ok: true, step: "signed_in", redirectTo: "/referrer-home" }) }; }));
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, search: "?intent=referrer" });
+    localStorage.clear();
     render(<SignIn />);
-    expect(document.querySelector("input[type=password]")).toBeNull();
-    expect(screen.queryByLabelText("Password")).toBeNull();
-    expect(screen.queryByRole("link", { name: /Forgot password/ })).toBeNull();
-    for (const file of ["pages/ReferrerSetup.tsx", "pages/ReferrerHome.tsx", "pages/ReferrerImpact.tsx", "pages/Verify.tsx", "pages/Referrer.tsx", "pages/MyCompanyInbox.tsx", "pages/ReferDoor.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "lib/referrerSignIn.ts", "pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "pages/goal/sign-in/GoalReferrerCodeForm.tsx"]) {
-      expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/\/api\/auth\/password|type="password"|forgot-password/);
-    }
+    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Continue with email/ })).toBeNull();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password");
+    expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: " Asha@Wipro.com " } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse 1" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in$/ }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0][0]).toBe("/api/auth/password/referrer/sign-in");
+    expect(calls[0][1]).toEqual({ email: "asha@wipro.com", password: "correct horse 1" });
+    expect(calls.every(([url]) => !url.startsWith("/api/auth/workos/email-code/"))).toBe(true);
   });
 
   it("no referrer-facing page opens the full AuthKit sign-in (SignInButton / openSignIn)", () => {
@@ -148,9 +168,23 @@ describe("login rule: referrer", () => {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
     expect(readFileSync("client/src/components/refer/PolicyCheck.tsx", "utf8")).toContain("referrerSignInHref");
-    for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx"]) {
+    for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "pages/goal/referrer/FindCandidates.tsx", "components/AppShell.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
+    // D-721: the AppShell signed-out menu and the Find-candidates gate keep the work-email intent on referrer routes.
+    expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referrerSignInHref("/referrer/find-candidates")');
+    expect(readFileSync("client/src/components/AppShell.tsx", "utf8")).toMatch(/onReferrerSurface\s*\?\s*referrerSignInHref\(\)\s*:\s*"\/sign-in"/);
+  });
+
+  it("D-716: the signed-out Inbox and conversation gates offer the referrer work-email sign-in", () => {
+    const inbox = readFileSync("client/src/pages/goal/inbox/GoalInbox.tsx", "utf8");
+    const conversation = readFileSync("client/src/pages/conversation/SeekerConversation.tsx", "utf8");
+    for (const [file, source] of [["GoalInbox.tsx", inbox], ["SeekerConversation.tsx", conversation]] as const) {
+      expect(source, `${file} must not use the hosted AuthKit page or SignInButton`).not.toMatch(/SignInButton|auth\/workos/);
+      expect(source, `${file} must use referrerSignInHref for the referrer work-email sign-in`).toContain("referrerSignInHref");
+    }
+    expect(inbox).toContain('referrerSignInHref("/inbox")');
+    expect(conversation).toMatch(/returnPath === "\/inbox"/);
   });
 
   // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
@@ -184,22 +218,25 @@ describe("login rule: referrer", () => {
   // D-408 (2) (owner's explicit say-so on the founder-locked login rule): a referrer
   // passkey signs into the work-email account only, is enrolled only in a work-email-code
   // session, and its sign-in/management use referrer-only routes, never the seeker ones.
-  it("D-408: referrer passkeys stay work-email-only and on referrer routes, with the switch off until release", () => {
-    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(false);
+  it("D-408: referrer passkeys are released, work-email-only and availability-gated on referrer routes", async () => {
+    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(true);
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
+    vi.stubGlobal("fetch", fetchMock);
     window.history.replaceState({}, "", "/sign-in?intent=referrer");
     render(<SignIn />);
-    // Referrer surfaces never show a personal email, social login or password option; a passkey
-    // control may appear only when the switch and availability are on.
+    // Referrer surfaces never show a personal email or social login; the work-email password option is
+    // present under D-494 and a passkey control may appear only when the switch and availability are on.
     expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toBeNull();
     expect(document.querySelector("input[type=password]")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8");
     for (const route of ["/api/auth/passkey/referrer/login/options", "/api/auth/passkey/referrer/login/verify", "/api/auth/passkey/referrer/register/options", "/api/auth/passkey/referrer/register/verify"]) {
       expect(referrerPasskey).toContain(route);
     }
     // The referrer module never calls a seeker passkey route.
     expect(referrerPasskey).not.toMatch(/["'`]\/api\/auth\/passkey\/(login|register|list|revoke|availability)/);
-    // Referrer surfaces never offer a password or social provider as a new method.
+    // Referrer surfaces never offer a social provider as a new sign-in method.
     for (const file of ["pages/goal/sign-in/GoalReferrerCodeForm.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/);
     }

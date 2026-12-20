@@ -64,6 +64,7 @@ function fixture(): Seed {
     [catalogJobs, [
       job(11, 1, "Platform Engineer"), job(12, 1, "Data Engineer"), job(13, 1, "Closed Role", { closedAt: NOW }),
       job(21, 2, "Own Engineer"), job(31, 3, "Other Engineer"), job(41, 4, "Hidden Engineer"),
+      job(51, 5, "Outside Engineer"),
       ...Array.from({ length: 27 }, (_, index) => job(100 + index, 3, `Other Role ${index + 1}`)),
     ]],
   ];
@@ -127,14 +128,31 @@ describe("seeker opt-in store: preview and grant share one validator", () => {
     }
   });
 
-  it("denies an empty pilot allowlist before reading or writing anything", async () => {
+  it("treats the retired empty allowlist as every listed company, still excluding own employer and hidden", async () => {
     const { data, store } = setup(fixture(), () => []);
-    const pre = await refusal(() => store.preview(7, grant()));
-    const con = await refusal(() => store.consent(7, grant()));
-    expect([pre.code, con.code]).toEqual(["selection_unavailable", "selection_unavailable"]);
-    expect(data.rows(openReferralConsents)).toEqual([]);
-    const options = await store.options({ userId: 7, query: {} });
-    expect(options).toEqual({ companies: [], roles: [], page: 0, hasMore: false });
+    const preview = await store.preview(7, grant({ targets: [{ companySlug: "outside", roleIds: [51] }] }));
+    expect(preview.cards).toEqual([{
+      companySlug: "outside", companyName: "Outside Co", profile: PROFILE,
+      targetRole: { catalogJobId: 51, title: "Outside Engineer" },
+    }]);
+    const state = await store.consent(7, grant({ targets: [{ companySlug: "outside", roleIds: [51] }] }));
+    expect(state).toEqual({ consent: true, profile: PROFILE, targets: [{ companySlug: "outside", roleIds: [51] }] });
+    expect(data.rows(openReferralConsents)).toHaveLength(1);
+    expect(data.rows(openReferralTargets).map(row => row.catalogJobId)).toEqual([51]);
+
+    for (const item of [
+      { body: grant({ targets: [{ companySlug: "own", roleIds: [21] }] }), code: "own_employer" },
+      { body: grant({ targets: [{ companySlug: "hidden", roleIds: [41] }] }), code: "selection_unavailable" },
+    ]) {
+      const pre = await refusal(() => store.preview(7, item.body));
+      const con = await refusal(() => store.consent(7, { ...item.body, idempotencyKey: KEY_3 }));
+      expect([pre.code, con.code]).toEqual([item.code, item.code]);
+    }
+    expect((await store.options({ userId: 7, query: {} })).companies).toEqual([
+      { slug: "acme", name: "Acme" }, { slug: "other", name: "Other" }, { slug: "outside", name: "Outside Co" },
+    ]);
+    expect((await store.options({ userId: 7, query: { companySlug: "outside" } })).roles)
+      .toEqual([{ id: 51, title: "Outside Engineer" }]);
   });
 
   it("refuses a role that closes between preview and grant with 409-shaped refusal and no partial write", async () => {
@@ -284,7 +302,7 @@ describe("seeker opt-in store: consent, replay, superseding and revocation", () 
 });
 
 describe("seeker opt-in store: options", () => {
-  it("lists only listed pilot companies that are not the person's own employer", async () => {
+  it("still restricts by an explicit allowlist to listed allowed companies that are not the person's own employer", async () => {
     const { store } = setup();
     const options = await store.options({ userId: 7, query: {} });
     expect(options.companies).toEqual([
@@ -336,12 +354,12 @@ function routeFixture() {
 const trusted = (requestBuilder: request.Test) => requestBuilder.set("Sec-Fetch-Site", "same-origin");
 
 describe("seeker opt-in routes: switch, auth, origin, validation, rate limit and privacy", () => {
-  it("answers 404 with no-store and no identity read while the switch is off", async () => {
+  it("answers 404 with no-store and no identity read while the rollback switch is off", async () => {
     const resolveIdentity = vi.fn<OpenReferralSeekerRouteDeps["resolveIdentity"]>(async () => undefined);
     const store = { state: vi.fn(), options: vi.fn(), preview: vi.fn(), consent: vi.fn() } as unknown as OpenReferralSeekerStore;
     const app = express();
     app.use(express.json());
-    registerOpenToReferralsSeekerRoutes(app, { resolveIdentity, store });
+    registerOpenToReferralsSeekerRoutes(app, { resolveIdentity, store, enabled: () => false });
     for (const response of [
       await request(app).get(OPEN_REFERRALS_SEEKER_STATE_PATH).expect(404),
       await request(app).get(OPEN_REFERRALS_SEEKER_OPTIONS_PATH).expect(404),

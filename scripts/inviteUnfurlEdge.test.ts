@@ -112,7 +112,7 @@ describe("invite unfurl Pages handlers", () => {
     expect(call.headers.has("referer")).toBe(false);
     expect(call.headers.get("x-forwarded-for")).toBe("192.0.2.8");
     expect(call.signal).toBeDefined();
-    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/app-shell");
+    expect(String(assets.mock.calls[0]?.[0])).toBe(`https://skipwait.me${kind === "fast" ? "/token-fast" : kind === "refer" ? "/token-refer" : "/app-shell"}`);
   });
 
   it("renders a neutral unavailable preview without exposing a former company", async () => {

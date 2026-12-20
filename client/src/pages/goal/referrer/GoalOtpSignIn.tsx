@@ -1,9 +1,11 @@
-// Goal work-email sign-in for referrers (D-030/D-049/D-057, FOUNDER-LOCKED):
-// the six-digit work-email code IS the login - never personal email, social
-// login or password. Goal-styled twin of the kit ReferrerOtpSignIn with the
+// Goal work-email sign-in for referrers (D-030/D-049/D-057/D-494, FOUNDER-LOCKED):
+// the work-email code is the first sign-in; under D-494 the same work-email
+// account may also use its saved password (or released passkey). Never personal
+// email, social login or a personal-address password. Goal-styled twin of the kit ReferrerOtpSignIn with the
 // same /api/auth/otp/send + /api/auth/otp/verify contract and server copy.
 // D-490 A3: the code step shares the resend countdown, spam hint and support step (GoalCodeHelp).
 import { useState } from "react";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { GoalButton, GoalCodeHelp, GoalField, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useCodeResendCountdown } from "@/components/goal";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
@@ -12,6 +14,7 @@ import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { ReferrerPasswordForm } from "../sign-in/ReferrerPasswordForm";
 import { ReferrerPasskeySaveStep, ReferrerPasskeyButton, ReferrerPasskeySkipStep, useReferrerPasskeyAvailability, type ReferrerPasskeySaveOutcome } from "../sign-in/ReferrerPasskeySignIn";
 import { canOfferPasswordSave, hasSignedInBefore, markFirstSignInDone } from "../sign-in/passwordOfferPolicy";
+import { shouldLeadWithPasskey } from "../sign-in/passkeyOfferPolicy";
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 
@@ -23,6 +26,9 @@ export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_E
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
   const [mode, setMode] = useState<"code" | "password" | "save" | "save-passkey">(() => passwordEveryoneEnabled && hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer") ? "password" : "code");
   const passkeyAvailability = useReferrerPasskeyAvailability(referrerPasskeysEnabled);
+  const passkeyLeading = shouldLeadWithPasskey("referrer");
+  const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
+  const passkeyPrimary = passkeyLeading && passkeyReady;
   const [remembered, setRemembered] = useState(() => rememberedSignInEmail("referrer") !== "");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"email" | "code">("email");
@@ -84,7 +90,7 @@ export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_E
   };
 
   if (passwordEveryoneEnabled && mode === "password") {
-    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
+    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
   }
   if (passwordEveryoneEnabled && mode === "save") {
     return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
@@ -113,6 +119,7 @@ export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_E
             <p>This confirms access to a company email address - not employment or employer endorsement.</p>
           </div>
         </details>
+        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={onSignedIn} /></div> : null}
         <div className="mt-4">
           <GoalField label="Work email" htmlFor="goal-otp-referrer-email">
             <GoalTextInput id="goal-otp-referrer-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" placeholder="you@company.com" value={email}
@@ -121,10 +128,10 @@ export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_E
           </GoalField>
         </div>
         <ReferrerFears />
-        <ReferrerPasskeyButton enabled={referrerPasskeysEnabled && passkeyAvailability.enabled} onSignedIn={onSignedIn} />
+        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={onSignedIn} /> : null}
         {remembered ? <button type="button" className="mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant="primary" busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
+        <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
         {passwordEveryoneEnabled ? <button type="button" className="mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>
     );

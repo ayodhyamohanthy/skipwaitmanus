@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bugsFromSummary } from "./qa-file-bugs.mjs";
 import {
-  ACCOUNTS, ORIGIN, ROUTES, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, runLiveQa, signInMessage,
+  ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, SIGNED_IN_RELEASE_ATTEMPTS, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, releaseStable, runLiveQa, shouldRetrySignedIn, signInMessage,
 } from "./live-qa-signed-in.mjs";
 
 const root = path.resolve(__dirname, "..");
@@ -177,13 +177,33 @@ describe("constants", () => {
     });
   });
   it("captures the packet's routes at 1280 and 390 and never /admin", () => {
-    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]);
+    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"]);
     expect(ROUTES.referrer).toEqual(["/referrer-home", "/referrer-setup", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
     expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
+    expect(NO_ACCOUNT_MENU).toEqual(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
+    for (const route of NO_ACCOUNT_MENU) expect(ROUTES.seeker).toContain(route);
     expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
     expect(Object.values(ROUTES).flat().some(r => r.startsWith("/admin"))).toBe(false);
     const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
     for (const route of new Set(Object.values(ROUTES).flat())) expect(app, route).toContain(`path="${route}"`);
+  });
+  it("QA-seeker-routes-live-coverage: visits the remaining safe seeker routes at both widths, static and read-only", async () => {
+    const added = ["/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"];
+    for (const route of added) expect(ROUTES.seeker).toContain(route);
+    // /thread/:requestId needs a numeric request id owned by the run, so no parameterized route is guessed here.
+    expect(Object.values(ROUTES).flat().some(route => route.includes(":"))).toBe(false);
+    const h = harness();
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(0);
+    for (const route of added) {
+      for (const { width } of VIEWPORTS) {
+        expect(h.calls).toContain(`GOTO ${ORIGIN}${route} ${width}`);
+        expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route, width, status: 200, finalPath: route, fails: [], findings: [] }));
+      }
+    }
+    expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in seeker@reviewer.skipwait.me`,
+    ]);
   });
   it("parses the roles input and refuses anything else", () => {
     expect(parseRoles(undefined)).toEqual(["seeker", "referrer"]);
@@ -253,6 +273,61 @@ describe("runLiveQa", () => {
     expect(h.summaries.join("")).toContain("| seeker | /plans | 1280 | 200 |");
   });
 
+  it("D-848: detects a mid-run release change and retries only while attempts remain", () => {
+    const start = { api: API_SHA, web: WEB_SHA };
+    const changed = { api: API_SHA, web: "c".repeat(40) };
+    expect(releaseStable(start, { api: API_SHA, web: WEB_SHA })).toBe(true);
+    expect(releaseStable(start, changed)).toBe(false);
+    expect(releaseStable(start, { api: null, web: null })).toBe(false);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: 1 })).toBe(true);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: SIGNED_IN_RELEASE_ATTEMPTS })).toBe(false);
+    expect(shouldRetrySignedIn({ start, after: { api: API_SHA, web: WEB_SHA }, attempt: 1 })).toBe(false);
+  });
+
+  it("D-848: retries the capture when the live release changes mid-run and records the stable release", async () => {
+    const h = harness();
+    const webB = "c".repeat(40);
+    let webReads = 0;
+    const fetchText = async (url: string) => {
+      if (url === `${ORIGIN}/api/health/ready`) return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
+      if (url === `${ORIGIN}/`) {
+        webReads += 1;
+        const sha = webReads === 1 ? WEB_SHA : webB;
+        return `<html><head><meta name="git-commit" content="${sha}"></head></html>`;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+    const { code, summary } = await run(h, { fetchText });
+    expect(code).toBe(0);
+    expect(summary.release).toEqual({ api: API_SHA, web: webB });
+    expect(summary.inconclusive).toBeUndefined();
+    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 2 * 2);
+    expect(h.lines.join("\n")).toMatch(/release changed during the run.*retrying/i);
+    expect(h.outputs).toEqual([`web_sha=${webB}`]);
+  });
+
+  it("D-848: records an inconclusive run and files no bugs when the live release keeps changing", async () => {
+    const h = harness();
+    let webReads = 0;
+    const fetchText = async (url: string) => {
+      if (url === `${ORIGIN}/api/health/ready`) return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
+      if (url === `${ORIGIN}/`) {
+        webReads += 1;
+        const sha = webReads % 2 === 1 ? WEB_SHA : "d".repeat(40);
+        return `<html><head><meta name="git-commit" content="${sha}"></head></html>`;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+    const { code, summary } = await run(h, { fetchText });
+    expect(code).toBe(0);
+    expect(summary.inconclusive).toBe(true);
+    expect(summary.roles).toEqual([]);
+    const written = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
+    expect(bugsFromSummary(written)).toEqual([]);
+    expect(h.outputs).toEqual([]);
+    expect(h.summaries.join("")).toMatch(/Inconclusive: the live release changed during the run/);
+  });
+
   it("captures all four assistant routes in a seeker-only run without assistant actions", async () => {
     const assistantRoutes = ["/assistants", "/approve", "/connect-assistant", "/agents"];
     const h = harness();
@@ -277,17 +352,35 @@ describe("runLiveQa", () => {
         expect(h.summaries.join("")).toContain(`| seeker | ${route} | ${width} | 200 | Title ${route} | ok |`);
       }
     }
-    const visited = summary.roles[0].routes.map((r: { route: string; width: number }) => `seeker${r.route}@${r.width}`);
-    expect(h.calls.filter(c => c.startsWith("CLICK "))).toEqual(visited.flatMap((key: string) => key.startsWith("seeker/alerts@")
-      ? [`CLICK Saved alerts ${key}`, `CLICK Account menu ${key}`] : [`CLICK Account menu ${key}`]));
-    expect(h.calls.filter(c => c.startsWith("KEY "))).toEqual(visited.map((key: string) => `KEY Escape ${key}`));
+    const visited = summary.roles[0].routes.map((r: { route: string; width: number }) => ({ key: `seeker${r.route}@${r.width}`, route: r.route }));
+    expect(h.calls.filter(c => c.startsWith("CLICK "))).toEqual(visited.flatMap(({ key, route }: { key: string; route: string }) => [
+      ...(route === "/alerts" ? [`CLICK Saved alerts ${key}`] : []),
+      ...(NO_ACCOUNT_MENU.includes(route) ? [] : [`CLICK Account menu ${key}`]),
+    ]));
+    expect(h.calls.filter(c => c.startsWith("KEY "))).toEqual(visited.filter(({ route }: { route: string }) => !NO_ACCOUNT_MENU.includes(route)).map(({ key }: { key: string }) => `KEY Escape ${key}`));
     expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
   });
 
-  it("opens the account menu on every signed-in route and viewport, captures it, then only presses Escape", async () => {
+  it("skips the account menu on the five seeker routes outside the app shell and still captures them at both widths", async () => {
+    const h = harness();
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(0);
+    for (const route of NO_ACCOUNT_MENU) {
+      for (const { width } of VIEWPORTS) {
+        const entry = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === route && r.width === width);
+        expect(entry).toMatchObject({ route, width, status: 200, fails: [], findings: [], capture: `seeker/${route.slice(1)}-${width}.png` });
+        expect(entry.accountMenuCapture).toBeUndefined();
+        expect(h.calls).not.toContain(`CLICK Account menu seeker${route}@${width}`);
+        expect(h.files.get(path.join("live-qa", "seeker", `${route.slice(1)}-${width}.png`))).toBe("png");
+        expect(h.files.has(path.join("live-qa", "seeker", `${route.slice(1)}-${width}-account-menu.png`))).toBe(false);
+      }
+    }
+  });
+
+  it("opens the account menu on every signed-in route with the app shell and viewport, captures it, then only presses Escape", async () => {
     const h = harness();
     const { code, summary } = await run(h);
-    const checked = (ROUTES.seeker.length + ROUTES.referrer.length) * VIEWPORTS.length;
+    const checked = (ROUTES.seeker.filter(route => !NO_ACCOUNT_MENU.includes(route)).length + ROUTES.referrer.length) * VIEWPORTS.length;
     expect(code).toBe(0);
     expect(h.calls.filter(c => c.startsWith("CLICK Account menu "))).toHaveLength(checked);
     expect(h.calls.filter(c => c.startsWith("WAIT Sign out "))).toHaveLength(checked);
@@ -295,7 +388,10 @@ describe("runLiveQa", () => {
     expect(h.calls.some(c => c.startsWith("CLICK Sign out"))).toBe(false);
     for (const role of ["seeker", "referrer"] as const) {
       for (const route of ROUTES[role]) {
-        for (const viewport of VIEWPORTS) expect(h.calls).toContain(`CLICK Account menu ${role}${route}@${viewport.width}`);
+        for (const viewport of VIEWPORTS) {
+          if (role === "seeker" && NO_ACCOUNT_MENU.includes(route)) expect(h.calls).not.toContain(`CLICK Account menu ${role}${route}@${viewport.width}`);
+          else expect(h.calls).toContain(`CLICK Account menu ${role}${route}@${viewport.width}`);
+        }
       }
     }
     const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 5);
@@ -321,7 +417,7 @@ describe("runLiveQa", () => {
       return [
         { path: path.join("live-qa", role, file), fullPage: true },
         ...(role === "seeker" && route === "/alerts" ? [{ path: path.join("live-qa", role, `alerts-saved-${width}.png`), fullPage: true, animations: "disabled" }] : []),
-        { path: path.join("live-qa", role, file.replace(/\.png$/, "-account-menu.png")), fullPage: true, animations: "disabled" },
+        ...(role === "seeker" && NO_ACCOUNT_MENU.includes(route) ? [] : [{ path: path.join("live-qa", role, file.replace(/\.png$/, "-account-menu.png")), fullPage: true, animations: "disabled" }]),
       ];
     }))));
   });

@@ -1,0 +1,2902 @@
+{
+  "route": "/employer/talent",
+  "source": {
+    "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+  "shellSource": "built-route-shell",
+  "synthetic": true,
+  "budgets": {
+    "lcpMs": 4000,
+    "commitMs": 5000
+  },
+  "summary": {
+    "390": {
+      "landing": {
+        "samples": 3,
+        "green": 0,
+        "lcpMs": [
+          4204,
+          4144,
+          4128
+        ],
+        "meanLcpMs": 4159,
+        "headingMs": [
+          3501,
+          3436,
+          3421
+        ],
+        "meanHeadingMs": 3453
+      },
+      "shell": {
+        "samples": 3,
+        "green": 3,
+        "lcpMs": [
+          3604,
+          3644,
+          3636
+        ],
+        "meanLcpMs": 3628,
+        "headingMs": [
+          2888,
+          2966,
+          2944
+        ],
+        "meanHeadingMs": 2933
+      }
+    },
+    "1280": {
+      "landing": {
+        "samples": 2,
+        "green": 0,
+        "lcpMs": [
+          4072,
+          4008
+        ],
+        "meanLcpMs": 4040,
+        "headingMs": [
+          3359,
+          3304
+        ],
+        "meanHeadingMs": 3332
+      },
+      "shell": {
+        "samples": 2,
+        "green": 2,
+        "lcpMs": [
+          3676,
+          3620
+        ],
+        "meanLcpMs": 3648,
+        "headingMs": [
+          2997,
+          2897
+        ],
+        "meanHeadingMs": 2947
+      }
+    }
+  },
+  "results": [
+    {
+      "route": "/employer/talent",
+      "sample": 1,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4204 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4204,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24472
+      },
+      "headingMs": 3501,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/landing-390-1/employer-talent-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 186,
+          "endMs": 781,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 188,
+          "endMs": 789,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 188,
+          "endMs": 2611,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 189,
+          "endMs": 1187,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 212,
+          "endMs": 437,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 233,
+          "endMs": 481,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 233,
+          "endMs": 796,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 233,
+          "endMs": 766,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1209,
+          "endMs": 1734,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1250,
+          "endMs": 1448,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1275,
+          "endMs": 1869,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1276,
+          "endMs": 1928,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1276,
+          "endMs": 1883,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2793,
+          "endMs": 3053,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 2854,
+          "endMs": 3015,
+          "transferBytes": 661
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2892,
+          "endMs": 3601,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 3022,
+          "endMs": 3233,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 3022,
+          "endMs": 3196,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 3023,
+          "endMs": 3203,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 3023,
+          "endMs": 3211,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 3023,
+          "endMs": 3264,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 3023,
+          "endMs": 3353,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 3023,
+          "endMs": 3361,
+          "transferBytes": 925
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 3467,
+          "endMs": 4178,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3468,
+          "endMs": 4186,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3623,
+          "endMs": 4337,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3623,
+          "endMs": 4343,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3623,
+          "endMs": 4350,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591719289,
+          "finishedAt": 1797591719990,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591719865,
+          "finishedAt": 1797591720567,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591719866,
+          "finishedAt": 1797591720567,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591720020,
+          "finishedAt": 1797591720722,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591720021,
+          "finishedAt": 1797591720722,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591720021,
+          "finishedAt": 1797591720722,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 1,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3604,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24472
+      },
+      "headingMs": 2888,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/shell-390-1/employer-talent-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 173,
+          "endMs": 709,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 174,
+          "endMs": 715,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 2373,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 363,
+          "transferBytes": 661
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 445,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 1159,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 543,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 626,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 724,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 888,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 896,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 903,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1172,
+          "endMs": 1586,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1190,
+          "endMs": 1609,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2508,
+          "endMs": 2853,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2508,
+          "endMs": 2860,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2579,
+          "endMs": 3288,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2602,
+          "endMs": 2793,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 2850,
+          "endMs": 3131,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 2875,
+          "endMs": 3580,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 2876,
+          "endMs": 3589,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3305,
+          "endMs": 4015,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3305,
+          "endMs": 4023,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3305,
+          "endMs": 4032,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591725248,
+          "finishedAt": 1797591725949,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591725545,
+          "finishedAt": 1797591726246,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591725545,
+          "finishedAt": 1797591726246,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591725975,
+          "finishedAt": 1797591726676,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591725975,
+          "finishedAt": 1797591726677,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591725976,
+          "finishedAt": 1797591726677,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 2,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4144 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4144,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24472
+      },
+      "headingMs": 3436,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/landing-390-2/employer-talent-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 745,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 753,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 185,
+          "endMs": 1159,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 2583,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 190,
+          "endMs": 415,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 484,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 760,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 769,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1175,
+          "endMs": 1713,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1201,
+          "endMs": 1390,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1218,
+          "endMs": 1812,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1219,
+          "endMs": 1871,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1219,
+          "endMs": 1826,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2736,
+          "endMs": 2988,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 2790,
+          "endMs": 2950,
+          "transferBytes": 661
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2826,
+          "endMs": 3536,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2955,
+          "endMs": 3123,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 2955,
+          "endMs": 3160,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 2955,
+          "endMs": 3131,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2955,
+          "endMs": 3139,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2956,
+          "endMs": 3191,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2956,
+          "endMs": 3280,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2956,
+          "endMs": 3289,
+          "transferBytes": 925
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 3402,
+          "endMs": 4114,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3403,
+          "endMs": 4121,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3559,
+          "endMs": 4271,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3560,
+          "endMs": 4278,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3560,
+          "endMs": 4286,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591731179,
+          "finishedAt": 1797591731880,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591731756,
+          "finishedAt": 1797591732457,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591731756,
+          "finishedAt": 1797591732458,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591731914,
+          "finishedAt": 1797591732614,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591731914,
+          "finishedAt": 1797591732614,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591731914,
+          "finishedAt": 1797591732614,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 2,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3644,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24472
+      },
+      "headingMs": 2966,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/shell-390-2/employer-talent-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 705,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 720,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 182,
+          "endMs": 2376,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 182,
+          "endMs": 375,
+          "transferBytes": 661
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 182,
+          "endMs": 1169,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 182,
+          "endMs": 457,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 182,
+          "endMs": 561,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 182,
+          "endMs": 637,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 735,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 885,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 908,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 914,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1181,
+          "endMs": 1597,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1202,
+          "endMs": 1620,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2527,
+          "endMs": 2872,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2527,
+          "endMs": 2880,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2602,
+          "endMs": 3306,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2631,
+          "endMs": 2827,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 2874,
+          "endMs": 3165,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 2905,
+          "endMs": 3614,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 2905,
+          "endMs": 3622,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3331,
+          "endMs": 4042,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3332,
+          "endMs": 4050,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3332,
+          "endMs": 4056,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591737200,
+          "finishedAt": 1797591737901,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591737504,
+          "finishedAt": 1797591738205,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591737504,
+          "finishedAt": 1797591738205,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591737930,
+          "finishedAt": 1797591738631,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591737930,
+          "finishedAt": 1797591738631,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591737930,
+          "finishedAt": 1797591738631,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 3,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4128 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4128,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24472
+      },
+      "headingMs": 3421,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/landing-390-3/employer-talent-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 173,
+          "endMs": 738,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 174,
+          "endMs": 745,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 2575,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 1143,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 183,
+          "endMs": 407,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 228,
+          "endMs": 476,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 228,
+          "endMs": 753,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 228,
+          "endMs": 761,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1158,
+          "endMs": 1720,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1182,
+          "endMs": 1376,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1195,
+          "endMs": 1803,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1195,
+          "endMs": 1856,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1196,
+          "endMs": 1811,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2728,
+          "endMs": 2980,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 2780,
+          "endMs": 2943,
+          "transferBytes": 661
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2813,
+          "endMs": 3520,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 2948,
+          "endMs": 3161,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2948,
+          "endMs": 3124,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 2949,
+          "endMs": 3131,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2949,
+          "endMs": 3138,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2949,
+          "endMs": 3190,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2949,
+          "endMs": 3280,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2950,
+          "endMs": 3287,
+          "transferBytes": 925
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 3392,
+          "endMs": 4097,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3393,
+          "endMs": 4105,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3542,
+          "endMs": 4247,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3542,
+          "endMs": 4256,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3543,
+          "endMs": 4263,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591743159,
+          "finishedAt": 1797591743860,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591743739,
+          "finishedAt": 1797591744440,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591743739,
+          "finishedAt": 1797591744440,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591743889,
+          "finishedAt": 1797591744590,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591743889,
+          "finishedAt": 1797591744590,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591743889,
+          "finishedAt": 1797591744590,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 3,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3636,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24472
+      },
+      "headingMs": 2944,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/shell-390-3/employer-talent-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 173,
+          "endMs": 693,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 174,
+          "endMs": 715,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 2372,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 1164,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 371,
+          "transferBytes": 661
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 453,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 557,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 640,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 738,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 866,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 896,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 918,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1180,
+          "endMs": 1600,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1208,
+          "endMs": 1622,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2544,
+          "endMs": 2890,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2544,
+          "endMs": 2897,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2636,
+          "endMs": 3347,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2665,
+          "endMs": 2860,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 2900,
+          "endMs": 3610,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 2900,
+          "endMs": 3618,
+          "transferBytes": 464
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 2905,
+          "endMs": 3183,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3370,
+          "endMs": 4074,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3370,
+          "endMs": 4082,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3370,
+          "endMs": 4091,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591749225,
+          "finishedAt": 1797591749926,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591749490,
+          "finishedAt": 1797591750191,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591749490,
+          "finishedAt": 1797591750191,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591749960,
+          "finishedAt": 1797591750661,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591749961,
+          "finishedAt": 1797591750661,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591749962,
+          "finishedAt": 1797591750662,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 1,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4072 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4072,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24248
+      },
+      "headingMs": 3359,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/landing-1280-1/employer-talent-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 174,
+          "endMs": 750,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 175,
+          "endMs": 758,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 2497,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 185,
+          "endMs": 1154,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 188,
+          "endMs": 413,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 481,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 772,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 765,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1167,
+          "endMs": 1613,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1209,
+          "endMs": 1792,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1267,
+          "endMs": 1493,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1281,
+          "endMs": 1763,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2657,
+          "endMs": 2993,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2657,
+          "endMs": 3000,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 2713,
+          "endMs": 2881,
+          "transferBytes": 661
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2749,
+          "endMs": 3458,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 2885,
+          "endMs": 3083,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2886,
+          "endMs": 3061,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 2886,
+          "endMs": 3068,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2886,
+          "endMs": 3150,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2886,
+          "endMs": 3188,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2886,
+          "endMs": 3217,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2886,
+          "endMs": 3225,
+          "transferBytes": 925
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 3329,
+          "endMs": 4043,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3330,
+          "endMs": 4050,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3481,
+          "endMs": 4193,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3481,
+          "endMs": 4200,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3482,
+          "endMs": 4208,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591755211,
+          "finishedAt": 1797591755912,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591755792,
+          "finishedAt": 1797591756493,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591755793,
+          "finishedAt": 1797591756494,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591755944,
+          "finishedAt": 1797591756647,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591755944,
+          "finishedAt": 1797591756647,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591755944,
+          "finishedAt": 1797591756647,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 1,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3676,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24248
+      },
+      "headingMs": 2997,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/shell-1280-1/employer-talent-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 174,
+          "endMs": 715,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 175,
+          "endMs": 722,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 2379,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 1173,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 370,
+          "transferBytes": 661
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 453,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 179,
+          "endMs": 558,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 640,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 745,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 895,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 903,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 918,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1189,
+          "endMs": 1607,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1211,
+          "endMs": 1631,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2553,
+          "endMs": 2906,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2553,
+          "endMs": 2912,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2644,
+          "endMs": 3355,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2676,
+          "endMs": 2868,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 2907,
+          "endMs": 3198,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 2937,
+          "endMs": 3647,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 2938,
+          "endMs": 3656,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3387,
+          "endMs": 4098,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3387,
+          "endMs": 4106,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3387,
+          "endMs": 4113,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591761342,
+          "finishedAt": 1797591762043,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591761635,
+          "finishedAt": 1797591762337,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591761635,
+          "finishedAt": 1797591762338,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591762085,
+          "finishedAt": 1797591762786,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591762085,
+          "finishedAt": 1797591762787,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591762086,
+          "finishedAt": 1797591762787,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 2,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [
+        "LCP 4008 ms exceeds 4000 ms"
+      ],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 4008,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24248
+      },
+      "headingMs": 3304,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/landing-1280-2/employer-talent-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 175,
+          "endMs": 746,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 175,
+          "endMs": 752,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 184,
+          "endMs": 1150,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 2492,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 190,
+          "endMs": 415,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 476,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 759,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 768,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1161,
+          "endMs": 1614,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1192,
+          "endMs": 1773,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1241,
+          "endMs": 1459,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1252,
+          "endMs": 1743,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2618,
+          "endMs": 2957,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2619,
+          "endMs": 2964,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 2665,
+          "endMs": 2839,
+          "transferBytes": 661
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2697,
+          "endMs": 3407,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2843,
+          "endMs": 3009,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 2843,
+          "endMs": 3017,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 2843,
+          "endMs": 3033,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2844,
+          "endMs": 3115,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2844,
+          "endMs": 3152,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2844,
+          "endMs": 3167,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2844,
+          "endMs": 3175,
+          "transferBytes": 925
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 3275,
+          "endMs": 3985,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3275,
+          "endMs": 3994,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3426,
+          "endMs": 4135,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3426,
+          "endMs": 4143,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3426,
+          "endMs": 4150,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591767174,
+          "finishedAt": 1797591767875,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591767752,
+          "finishedAt": 1797591768452,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591767752,
+          "finishedAt": 1797591768452,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591767901,
+          "finishedAt": 1797591768602,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591767902,
+          "finishedAt": 1797591768602,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591767902,
+          "finishedAt": 1797591768602,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "RED"
+    },
+    {
+      "route": "/employer/talent",
+      "sample": 2,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "built-route-shell",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/talent",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3620,
+      "lcpElement": {
+        "tag": "P",
+        "text": "No name or contact fields are listed; the headline is in this person's own words",
+        "size": 24248
+      },
+      "headingMs": 2897,
+      "heading": "Meet opt-in talent.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-talent/shell-1280-2/employer-talent-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 172,
+          "endMs": 709,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 172,
+          "endMs": 715,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/TalentDiscovery-DC1KRX_G.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 363,
+          "transferBytes": 661
+        },
+        {
+          "path": "/assets/GoalEmployerTalent-DA_BQq3C.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 446,
+          "transferBytes": 3403
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 1159,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 177,
+          "endMs": 2374,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 544,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStatus-B9S6QDH_.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 633,
+          "transferBytes": 911
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 724,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 896,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 889,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 178,
+          "endMs": 904,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1172,
+          "endMs": 1602,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1193,
+          "endMs": 1616,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2515,
+          "endMs": 2862,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2515,
+          "endMs": 2869,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2586,
+          "endMs": 3296,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2609,
+          "endMs": 2801,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 2856,
+          "endMs": 3139,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/api/employer/talent",
+          "initiatorType": "fetch",
+          "startMs": 2882,
+          "endMs": 3588,
+          "transferBytes": 581
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 2882,
+          "endMs": 3597,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3313,
+          "endMs": 4016,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3313,
+          "endMs": 4023,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3314,
+          "endMs": 4032,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591773090,
+          "finishedAt": 1797591773791,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/talent",
+          "method": "GET",
+          "startedAt": 1797591773387,
+          "finishedAt": 1797591774088,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797591773387,
+          "finishedAt": 1797591774088,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591773817,
+          "finishedAt": 1797591774517,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591773819,
+          "finishedAt": 1797591774519,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591773819,
+          "finishedAt": 1797591774519,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    }
+  ]
+}

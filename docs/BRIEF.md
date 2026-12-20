@@ -8,7 +8,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 ## Rules you must not break
 - **Frozen (D-059; P0s, new data or newer owner rulings only):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
-- **Login (D-030, D-049, D-057, D-406).** Seekers: email link+code (D-406, switch off until released), Google, Microsoft, GitHub, LinkedIn, Slack, email + password; skipwait.me only. Referrers: work-email code (+link, D-406) only, every visit/surface; never password/social (D-081); use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton`/`openSignIn`. Passkeys: seekers; referrers: work-email account only (D-408); no Apple (D-333). Pins: `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx`.
+- **Login (D-030, D-049, D-057, D-406, D-494).** Seekers: email link+code (D-406), Google, Microsoft, GitHub, LinkedIn, Slack, email + password from second sign-in (D-494 on; false rolls back); skipwait.me only. Referrers: work-email code (+link) first/fallback, or D-494 work-email password / D-408 passkey under 30 days; never personal email/social (D-081); `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton`/`openSignIn`. Passkeys: D-408; no Apple (D-333). Pins: `client/src/pages/loginRule.test.tsx`, `signIn.test.tsx`.
 - **Identity.** One canonical person plus verified login aliases: match exact alias first; never link/merge on unverified email or combine two people's credits, asks or referrals; suspension/sign-out covers every alias.
 - **Money.**
   - Never spend the owner's money (D-031). Referrers are never paid; basic referring is free (D-055). Referrer priority plans (D-219 (7)) charge nothing until routing is designed and tested.
@@ -37,16 +37,16 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 ## How to pick work
 - **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`; follow only its task/session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; P0-P3 (D-509): own (unowned pending above first); pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. `docs/DELEGATION.md` §4a.
 - [Search recovery](plans/P0-search-500.md) (D-499): graceful failure, truthful retry.
-- [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
+- [Sharing](plans/SHARE-waiting-request.md): released; `REQUEST_SHARING_ENABLED=true`; false=rollback.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback).
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
-- [Best bets](plans/TOP-features.md) (D-539, L6): runtime absent on main; returned to queue; unverified.
+- [Best bets](plans/TOP-features.md) (D-456): on (`BEST_BETS_ENABLED=true`; false=rollback).
 - [Prep](plans/NETWORK-growth-and-zero-begging.md) off.
 - [Reach](plans/REACH-dashboard.md): client off; proof pending.
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: auto-merge on green CI; no review/model gate. QA secrets: Actions.
-- [Candidate contracts](plans/REFERRER-search.md): off.
+- [Candidate contracts](plans/REFERRER-search.md): released.
 - [Inbox](plans/FINAL-open-all.md): D-516, off/unverified.
 
 ## How to ship
@@ -61,6 +61,5 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 ## Group Plan
 
-Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
-[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
-Orders built, unmounted.
+Referrals, later seats, institution-only 10%, verified-payment activation/emails.
+[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 terms. Dark; orders and buyer `/groups` UI behind `VITE_GROUP_PLAN = false`.

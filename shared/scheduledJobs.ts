@@ -7,9 +7,22 @@
 // boundary parses with these schemas; nothing else defines these shapes.
 import { z } from "zod";
 
-export const SCHEDULED_JOB_NAMES = ["ask-expiry-sweep", "ask-invite-expiry", "first-look-release", "plan-credit-cycles", "chargebee-pending-reconcile", "chargebee-subscription-reconcile", "work-email-reverify-sweep", "data-export-sweep", "work-email-otp-purge", "coverage-delivery-retry", "referral-timers", "daily-money-check", "daily-ops-check", "billing-review-retry", "job-catalog-sync", "review-delivery-retry", "agent-auto-send-digest", "dm-notification-digest", "pool-review-email", "auth-activity-retention", "reach-telemetry-retention", "careers-site-refresh", "company-seo-refresh", "seeker-alerts-digest", "push-notification-sweep", "privacy-erasure-recovery-tick", "board-discovery-sweep", "jobs-index-sweep"] as const;
+export const SCHEDULED_JOB_NAMES = ["ask-expiry-sweep", "ask-invite-expiry", "first-look-release", "plan-credit-cycles", "chargebee-pending-reconcile", "chargebee-subscription-reconcile", "work-email-reverify-sweep", "data-export-sweep", "work-email-otp-purge", "coverage-delivery-retry", "referral-timers", "daily-money-check", "daily-ops-check", "billing-review-retry", "job-catalog-sync", "jobs-freshness-watchdog", "review-delivery-retry", "agent-auto-send-digest", "dm-notification-digest", "pool-review-email", "auth-activity-retention", "reach-telemetry-retention", "careers-site-refresh", "company-seo-refresh", "referrer-search-weekly-note", "referrer-search-expiry", "seeker-alerts-digest", "push-notification-sweep", "privacy-erasure-recovery-tick", "outcome-referrer-notify-reconcile", "ask-reconfirm-email", "group-plan-reconcile", "group-plan-activation", "group-plan-email", "open-referrals-sweep", "board-discovery-sweep", "jobs-index-sweep"] as const;
 export const scheduledJobNameSchema = z.enum(SCHEDULED_JOB_NAMES);
 export type ScheduledJobName = z.infer<typeof scheduledJobNameSchema>;
+
+/**
+ * P0-jobs-sweeps-overdue: the two heaviest search sweeps run on their own cron trigger (JOBS_SWEEPS_CRON)
+ * instead of last in the hourly tick, which runs every job in one HTTP request inside the Worker's
+ * 15-minute wall-clock limit. Every other job runs on the hourly tick.
+ */
+export const JOBS_SWEEP_JOB_NAMES = ["board-discovery-sweep", "jobs-index-sweep"] as const;
+export type JobsSweepJobName = (typeof JOBS_SWEEP_JOB_NAMES)[number];
+/** Whether a job runs in the given tick scope; no scope (an older Worker's tick) runs every job. */
+export function jobInTickScope(name: ScheduledJobName, scope: "main" | "sweeps" | undefined): boolean {
+  const sweep = (JOBS_SWEEP_JOB_NAMES as readonly string[]).includes(name);
+  return scope === undefined ? true : scope === "sweeps" ? sweep : !sweep;
+}
 
 export const JOB_RUN_STATUSES = ["running", "succeeded", "failed"] as const;
 export const jobRunStatusSchema = z.enum(JOB_RUN_STATUSES);

@@ -12,7 +12,7 @@
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { readGitCommitMeta } from "./releaseSmokeCore.mjs";
+import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 
 /** The only origin the passwords are ever sent to. Deliberately not configurable. */
 export const ORIGIN = "https://skipwait.me";
@@ -26,12 +26,15 @@ export const ACCOUNTS = Object.freeze({
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"]),
   referrer: Object.freeze(["/referrer-home", "/referrer-setup", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
 export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
+
+/** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
+export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
 
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
 
@@ -131,8 +134,9 @@ const requestOf = res => {
 const messageOf = error => (error instanceof Error ? error.message : String(error)).split("\n")[0].slice(0, MAX_LINE);
 
 export function markdownOf(summary) {
-  const rows = ["## Live QA (signed in)", "", `Origin ${summary.origin} · API \`${short(summary.release.api)}\` · web \`${short(summary.release.web)}\``, "",
-    "| Role | Route | Width | Status | Title | Result |", "|---|---|---|---|---|---|"];
+  const rows = ["## Live QA (signed in)", "", `Origin ${summary.origin} · API \`${short(summary.release.api)}\` · web \`${short(summary.release.web)}\``, ""];
+  if (summary.inconclusive) return `${[...rows, "Inconclusive: the live release changed during the run; no route results were recorded and no bugs filed."].join("\n")}\n`;
+  rows.push("| Role | Route | Width | Status | Title | Result |", "|---|---|---|---|---|---|");
   for (const role of summary.roles) {
     if (!role.signIn?.ok) { rows.push(`| ${role.role} | sign-in | | ${role.signIn?.status ?? ""} | | FAILED: ${cell(role.signIn?.message)} |`); continue; }
     for (const r of role.routes) {
@@ -143,10 +147,28 @@ export function markdownOf(summary) {
   return `${rows.join("\n")}\n`;
 }
 
+/** D-848 (QA-scheduled-capture-starvation): a deploy can land while the signed-in capture is in flight. The run
+ * records the live release before and after and retries the whole capture when it changed, like the a11y, network
+ * and seeker-journey live QA runs; after the last attempt an unstable release is inconclusive and files no bugs. */
+export const SIGNED_IN_RELEASE_ATTEMPTS = 3;
+export function releaseStable(start, after) {
+  return Boolean(start?.api && start?.web && after?.api === start.api && after?.web === start.web);
+}
+export function shouldRetrySignedIn({ start, after, attempt } = {}) {
+  if (releaseStable(start, after)) return false;
+  return Number.isSafeInteger(attempt) && attempt < SIGNED_IN_RELEASE_ATTEMPTS;
+}
+
 async function releaseOf(fetchText) {
   const release = { api: null, web: null };
-  try { const health = JSON.parse(await fetchText(`${ORIGIN}/api/health/ready`)); release.api = typeof health.commitSha === "string" ? health.commitSha : null; } catch { /* recorded as unknown */ }
-  try { release.web = readGitCommitMeta(await fetchText(`${ORIGIN}/`)); } catch { /* recorded as unknown */ }
+  try {
+    const health = JSON.parse(await fetchText(`${ORIGIN}/api/health/ready`));
+    if (health.ok === true && health.state === "ready" && isSha(health.commitSha)) release.api = health.commitSha;
+  } catch { /* recorded as unknown */ }
+  try {
+    const sha = readGitCommitMeta(await fetchText(`${ORIGIN}/`));
+    if (isSha(sha)) release.web = sha;
+  } catch { /* recorded as unknown */ }
   return release;
 }
 
@@ -204,8 +226,12 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
     say(`::error::${missing.join(" and ")} not set: the owner adds them on Settings > Secrets and variables > Actions (OPS-live-qa-runner section 4); this run (${trigger || "manual"}) checked nothing`);
     return { code: 1, summary: null };
   }
-  const summary = { origin: ORIGIN, release: await releaseOf(fetchText), roles: [] };
-  say(`release: API ${short(summary.release.api)}, web ${short(summary.release.web)}`);
+  let summary = null;
+  let stable = false;
+  for (let attempt = 1; attempt <= SIGNED_IN_RELEASE_ATTEMPTS; attempt += 1) {
+  const start = await releaseOf(fetchText);
+  summary = { origin: ORIGIN, release: start, roles: [] };
+  say(`release: API ${short(start.api)}, web ${short(start.web)}${attempt > 1 ? ` (attempt ${attempt})` : ""}`);
   const browser = await launch();
   try {
     for (const role of roles) {
@@ -239,12 +265,14 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             await visit(page, role, route, viewport, current, io, redact);
             if (!current.navigationError) {
               if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
-              const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
-              const menuError = await checkAccountMenu(page, async () => {
-                await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
-                current.accountMenuCapture = path.relative(io.outDir, menuFile);
-              });
-              if (menuError) current.accountMenuError = menuError;
+              if (!(role === "seeker" && NO_ACCOUNT_MENU.includes(route))) {
+                const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
+                const menuError = await checkAccountMenu(page, async () => {
+                  await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
+                  current.accountMenuCapture = path.relative(io.outDir, menuFile);
+                });
+                if (menuError) current.accountMenuError = menuError;
+              }
             }
             Object.assign(current, judgeRoute(current));
             result.routes.push(current);
@@ -259,9 +287,19 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
   } finally {
     await browser.close();
   }
+  const after = await releaseOf(fetchText);
+  if (releaseStable(start, after)) { stable = true; break; }
+  if (!shouldRetrySignedIn({ start, after, attempt })) break;
+  say(`live QA: live release changed during the run (API ${short(start.api)} -> ${short(after.api)}, web ${short(start.web)} -> ${short(after.web)}); retrying (${attempt + 1}/${SIGNED_IN_RELEASE_ATTEMPTS})`);
+  }
+  if (!stable) {
+    // D-848: a release that changed during every attempt is inconclusive; record it and file no route or sign-in bugs.
+    summary = { ...summary, roles: [], inconclusive: true };
+    say("live QA: live release was not stable through the run; recording an inconclusive run and filing no bugs");
+  }
   await write(path.join(outDir, "summary.json"), redact(JSON.stringify(summary, null, 2)));
   await appendSummary(redact(markdownOf(summary)));
-  if (summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
+  if (stable && summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
   return { code: exitCodeOf(summary), summary };
 }
 

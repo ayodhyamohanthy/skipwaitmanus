@@ -21,21 +21,24 @@ export default function GoalHowItWorks() {
           <Link href="/sign-in" className="text-g-small font-medium">Sign in</Link>
         </div>
       </header>
-      <section className="border-b border-g-hairline">
-        <div className="mx-auto max-w-[1120px] px-5 pb-10 pt-10 gdesk:px-8 gdesk:pb-16 gdesk:pt-16">
-          <h1 className="text-[36px] font-semibold leading-[1.02] tracking-[-0.04em] gdesk:text-[56px]">{HOW_IT_WORKS.h1}</h1>
-          <p className="mt-4 max-w-[560px] text-g-body leading-[1.6] text-g-ink-2">{HOW_IT_WORKS.lead}</p>
-          <div className="mt-6 max-w-[560px]">
-            <GoalNextStep reason={HOW_IT_WORKS.nextStepReason}>
-              <GoalButton asChild variant="primary" touch="large" className="mt-3 w-full gdesk:w-auto">
-                <Link href="/explore">{HOW_IT_WORKS.nextStepCta}</Link>
-              </GoalButton>
-            </GoalNextStep>
+      {/* A11Y-public-one-main: the page's single main landmark, target of the skip link (#main-content). */}
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <section className="border-b border-g-hairline">
+          <div className="mx-auto max-w-[1120px] px-5 pb-10 pt-10 gdesk:px-8 gdesk:pb-16 gdesk:pt-16">
+            <h1 className="text-[36px] font-semibold leading-[1.02] tracking-[-0.04em] gdesk:text-[56px]">{HOW_IT_WORKS.h1}</h1>
+            <p className="mt-4 max-w-[560px] text-g-body leading-[1.6] text-g-ink-2">{HOW_IT_WORKS.lead}</p>
+            <div className="mt-6 max-w-[560px]">
+              <GoalNextStep reason={HOW_IT_WORKS.nextStepReason}>
+                <GoalButton asChild variant="primary" touch="large" className="mt-3 w-full gdesk:w-auto">
+                  <Link href="/explore">{HOW_IT_WORKS.nextStepCta}</Link>
+                </GoalButton>
+              </GoalNextStep>
+            </div>
           </div>
-        </div>
-      </section>
-      <PublicProof />
-      <LandingProofSections />
+        </section>
+        <PublicProof />
+        <LandingProofSections />
+      </main>
       <LandingFooter />
       <CookieConsent />
     </div>

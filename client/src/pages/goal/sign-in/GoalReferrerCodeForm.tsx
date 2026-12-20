@@ -1,12 +1,15 @@
 // The referrer work-email code form on the goal /sign-in (D-048-p3-signin).
-// D-030/D-049/D-057, FOUNDER-LOCKED: the six-digit work-email code IS the
-// login - never personal email, social login or password. Same contract and
+// D-030/D-049/D-057/D-494, FOUNDER-LOCKED: the work-email code is the first
+// sign-in; under D-494 the same work-email account may also use its saved
+// password (or released passkey), never personal email, social login or a
+// personal-address password. Same contract and
 // copy as goal/referrer/GoalOtpSignIn, but both calls go through apiFetch like
 // the kit ReferrerOtpSignIn, so an OTP outage (5xx, HTML gateway page, dropped
 // connection) still reaches the repair loop once, scrubbed (REL-client-capture,
 // review F2 on PR 1245).
 // D-490 A3: the code step shares the resend countdown, spam hint and support step (GoalCodeHelp).
 import { useState } from "react";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { apiFetch } from "@/lib/apiFetch";
 import { GoalButton, GoalCodeHelp, GoalField, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useCodeResendCountdown } from "@/components/goal";
 import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
@@ -15,6 +18,7 @@ import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { ReferrerPasswordForm } from "./ReferrerPasswordForm";
 import { ReferrerPasskeySaveStep, ReferrerPasskeyButton, ReferrerPasskeySkipStep, useReferrerPasskeyAvailability, type ReferrerPasskeySaveOutcome } from "./ReferrerPasskeySignIn";
 import { canOfferPasswordSave, hasSignedInBefore, markFirstSignInDone } from "./passwordOfferPolicy";
+import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { ReferrerFears, ReferrerFearsLines, ReferrerFearsMarks } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
@@ -36,6 +40,9 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
   const [notice, setNotice] = useState("");
   const { resendIn, setResendIn } = useCodeResendCountdown();
   const normalizedEmail = email.trim().toLowerCase();
+  const passkeyLeading = shouldLeadWithPasskey("referrer");
+  const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
+  const passkeyPrimary = passkeyLeading && passkeyReady;
 
   const send = async () => {
     if (busy) return;
@@ -87,7 +94,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
   };
 
   if (passwordEveryoneEnabled && mode === "password") {
-    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
+    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />;
   }
   if (passwordEveryoneEnabled && mode === "save") {
     return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
@@ -110,6 +117,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
           <p className="text-g-small leading-[1.6] text-g-ink">You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
           <p className="mt-2 text-g-meta text-g-ink-3">Work email verifies company access; it stays private.</p>
         </>}
+        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={onSignedIn} /></div> : null}
         <div className="mt-4">
           <GoalField label={compact ? "Work email" : "Company email"} htmlFor="goal-otp-referrer-email">
             <GoalTextInput id="goal-otp-referrer-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" placeholder="you@company.com" value={email}
@@ -118,10 +126,10 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
           </GoalField>
         </div>
         {compact ? <ReferrerFearsLines /> : <ReferrerFears />}
-        <ReferrerPasskeyButton enabled={referrerPasskeysEnabled && passkeyAvailability.enabled} onSignedIn={onSignedIn} />
+        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={onSignedIn} /> : null}
         {remembered ? <button type="button" className="mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant="primary" className={compact ? "w-full" : undefined} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton></div>
+        <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={compact ? "w-full" : undefined} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton></div>
         {compact ? <ReferrerFearsMarks /> : null}
         {passwordEveryoneEnabled ? <button type="button" className="mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>

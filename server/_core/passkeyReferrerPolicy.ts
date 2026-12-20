@@ -4,7 +4,7 @@ import { REFERRER_PASSKEY_SIGNIN_ENABLED, REFERRER_PASSKEY_WORK_EMAIL_MAX_AGE_MS
 export type ReferrerPasskeyAccount = Pick<User, "id" | "openId" | "suspended">;
 export type ReferrerPasskeyProfile = Pick<Profile, "userId" | "accountType" | "workEmailDomain" | "workEmailVerifiedAt">;
 
-/** The environment override is test-only; deployment configuration cannot release this feature. */
+/** The environment override is test-only; the released shared switch is the only production control. */
 export function referrerPasskeySignInOn(): boolean {
   return REFERRER_PASSKEY_SIGNIN_ENABLED || (process.env.NODE_ENV === "test" && process.env.VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED === "true");
 }

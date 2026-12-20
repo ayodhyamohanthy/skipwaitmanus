@@ -1,6 +1,6 @@
 # REL-verify-moving-main: verification runs when the live release is settled even while the deploy queue is busy
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** rel-verify-moving-main · **Synced to:** D-568
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** rel-verify-moving-main · **Synced to:** D-951
 
 ## Why
 
@@ -21,7 +21,7 @@ to settle`, and `planVerification` planned `action=superseded` for every dispatc
   50149894284, 50149983169, 50151370650, 50153236164, 50153421475, 50153628844, 50156105716, 50156155751,
   50157150509, 50157530466, 50157533039, and the rest in the same window).
 - None of the 12 main commits `8423e1d6`..`5185fbe4` had a `release/verified` status (GitHub commit status API).
-- CEO review (D-568) verified the live release by hand at 21:02 UTC when live web `5185fbe4` matched the newest
+- CEO review (D-951) verified the live release by hand at 21:02 UTC when live web `5185fbe4` matched the newest
   successful Deploy Web head and live API `ff9953a5` matched `refs/tags/api-runtime`: a read-only
   `scripts/release-smoke.mjs` run was 18/18 PASS (including `/settings`); `release/verified` was recorded and #3011
   closed. Lights 5-7 then went green and the picker reported no landing hold.

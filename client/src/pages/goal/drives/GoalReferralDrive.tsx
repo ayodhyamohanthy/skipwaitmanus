@@ -5,9 +5,10 @@
 // parsed through the strict public drive schema: no email, poster identity or money field exists.
 // The route renders only while REFERRAL_DRIVES_ENABLED is on (App.tsx); the page itself never
 // changes the switch.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useRoute } from "wouter";
+import { z } from "zod";
 import {
   GoalButton,
   GoalEmptyState,
@@ -16,7 +17,10 @@ import {
   GoalSkeletonRows,
   GoalVerifiedMark,
 } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { saveAskPrefill } from "@/lib/askPrefill";
+import { notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
 import { companyIdentityOf } from "@shared/companies";
@@ -32,9 +36,12 @@ export const GOAL_PAGE = { goalLine: "Get referred at a team that's hiring." } a
 
 const LOAD_FAILED = "We couldn't load this drive. Try again.";
 const UNAVAILABLE = "This drive is not available.";
+const CO_HOST_API_PATH = "/api/drives/co-host";
+const ENDORSEMENT_NOTE = "The verified mark means a SkipWait employee verified their work email; it is not an employer endorsement.";
+const coHostReceiptSchema = z.strictObject({ slug: referralDriveSlugSchema, coHost: z.literal(true) });
 
 export function referralDriveApiPath(slug: string): string {
-  return `/api/referral-drives/${encodeURIComponent(slug)}`;
+  return `/api/drives/${encodeURIComponent(slug)}`;
 }
 
 /** The drive link opens the real composer with the role's public HTTPS link, or the company door when no link exists. */
@@ -71,6 +78,122 @@ async function fetchPublicDrive(slug: string, signal?: AbortSignal): Promise<Pub
 
 function roleProvenanceLabel(role: PublicReferralDriveRole): string {
   return role.provenance === "career_portal_confirmed" ? "Career page" : "Shared by an employee";
+}
+
+type CoHostRefusal = { gate: "verify" | "step_up" } | { message: string };
+
+/** Fixed server co-host refusals map to a gate or plain copy; a raw code never reaches the screen. */
+function coHostRefusal(body: unknown, companyName: string): CoHostRefusal {
+  if (typeof body === "object" && body !== null) {
+    const record = body as { error?: unknown; code?: unknown };
+    if (record.code === "work_email_code_required" || record.error === "work_email_code_required") return { gate: "step_up" };
+    if (record.error === "verify_work_email") return { gate: "verify" };
+    if (record.error === "company_employee_required") return { message: `Only verified employees at ${companyName} can co-host this drive.` };
+    if (record.error === "rate_limited") return { message: "Too many tries. Wait a minute and try again." };
+  }
+  return { message: "We couldn't add you as a co-host. Try again." };
+}
+
+function CoHostSection({ drive, companyName }: { drive: PublicReferralDrive; companyName: string }) {
+  const access = useReferrerAccess();
+  const [busy, setBusy] = useState(false);
+  const [hosted, setHosted] = useState(false);
+  const [gate, setGate] = useState<"verify" | "step_up" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const join = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      let response: Response;
+      try {
+        response = await fetch(CO_HOST_API_PATH, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ slug: drive.slug }),
+        });
+      } catch {
+        setError("We couldn't add you as a co-host. Try again.");
+        return;
+      }
+      let body: unknown = null;
+      try { body = await response.json(); } catch { /* handled below */ }
+      if (response.status === 200 || response.status === 201) {
+        if (coHostReceiptSchema.safeParse(body).success) {
+          setHosted(true);
+          return;
+        }
+        setError("We couldn't add you as a co-host. Try again.");
+        return;
+      }
+      const refusal = coHostRefusal(body, companyName);
+      if ("gate" in refusal) {
+        if (refusal.gate === "step_up") notifyWorkEmailCodeRequired();
+        setGate(refusal.gate);
+        return;
+      }
+      setError(refusal.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyCard = (
+    <div>
+      <Link href="/verify" className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Verify your work email</Link>
+      <p className="mt-1 text-g-meta text-g-ink-3">Verify your {companyName} work email to co-host. {ENDORSEMENT_NOTE}</p>
+    </div>
+  );
+
+  if (hosted) {
+    return (
+      <section className="mx-4 mt-6 gdesk:mx-5" aria-label="Co-host this drive">
+        <p role="status" className="text-g-label text-g-ink">You're a co-host of this drive.</p>
+        <p className="mt-1 text-g-meta text-g-ink-3">{ENDORSEMENT_NOTE}</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-4 mt-6 gdesk:mx-5" aria-label="Co-host this drive">
+      {access.status === "signed-out" ? (
+        <>
+          <a href={referrerSignInHref(`/drive/${drive.slug}`)} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Co-host this drive (colleagues at {companyName})</a>
+          <p className="mt-1 text-g-meta text-g-ink-3">Verify your {companyName} work email to co-host. {ENDORSEMENT_NOTE}</p>
+        </>
+      ) : access.status === "checking" ? (
+        <>
+          <p role="status" className="text-g-label text-g-ink-2">Checking your work email…</p>
+          <p className="mt-1 text-g-meta text-g-ink-3">{ENDORSEMENT_NOTE}</p>
+        </>
+      ) : access.status === "error" ? (
+        <>
+          <GoalErrorState
+            title="We couldn’t check your work-email verification."
+            body={access.error.message || "Check your connection and try again."}
+            retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }}
+          />
+          <p className="mt-1 text-g-meta text-g-ink-3">{ENDORSEMENT_NOTE}</p>
+        </>
+      ) : access.status === "code_required" ? (
+        <GoalWorkEmailStepUp access={access.access} />
+      ) : access.status === "unverified" ? (
+        verifyCard
+      ) : gate === "verify" ? (
+        verifyCard
+      ) : gate === "step_up" ? (
+        <GoalWorkEmailStepUp access={access.access} />
+      ) : (
+        <>
+          <GoalButton variant="outline" busy={busy} busyLabel="Adding you…" onClick={() => { void join(); }}>Co-host this drive</GoalButton>
+          {error ? <p role="alert" className="mt-2 text-g-meta text-g-ink">{error}</p> : null}
+          <p className="mt-1 text-g-meta text-g-ink-3">{ENDORSEMENT_NOTE}</p>
+        </>
+      )}
+    </section>
+  );
 }
 
 function RoleRequestAction({ drive, role, primary = false }: { drive: PublicReferralDrive; role: PublicReferralDriveRole; primary?: boolean }) {
@@ -216,10 +339,7 @@ export default function GoalReferralDrive() {
         </ul>
       </section>
 
-      <section className="mx-4 mt-6 gdesk:mx-5" aria-label="Co-host this drive">
-        <a href={referrerSignInHref(`/drive/${drive.slug}`)} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Co-host this drive (colleagues at {companyName})</a>
-        <p className="mt-1 text-g-meta text-g-ink-3">Verify your {companyName} work email to co-host. The verified mark means a SkipWait employee verified their work email; it is not an employer endorsement.</p>
-      </section>
+      <CoHostSection drive={drive} companyName={companyName} />
     </main>
   );
 }

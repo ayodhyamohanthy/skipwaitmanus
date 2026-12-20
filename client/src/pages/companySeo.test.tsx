@@ -8,9 +8,11 @@ import { memoryLocation } from "wouter/memory-location";
 import type * as Goal from "@/components/goal";
 import type * as SeoContract from "@shared/companySeo";
 import type { CompanySeoDocument, CompanySeoJob } from "@shared/companySeo";
+import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 import ExploreCompany from "./ExploreCompany";
 
 const flags = vi.hoisted(() => ({ enabled: true }));
+const openings = vi.hoisted(() => ({ posts: [] as PublicOpportunityPost[] }));
 vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof SeoContract>(),
   get COMPANY_SEO_ENABLED() { return flags.enabled; },
@@ -20,8 +22,12 @@ vi.mock("@/components/goal", async importOriginal => ({
   GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main>,
 }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
-vi.mock("@/lib/companyOpportunities", () => ({ useCompanyOpportunities: () => ({ data: [] }) }));
+vi.mock("@/lib/companyOpportunities", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/companyOpportunities")>(),
+  useCompanyOpportunities: () => ({ data: openings.posts }),
+}));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 vi.mock("./explore/useAskComposer", () => ({ useAskComposer: () => {
   const [url, setUrl] = useState("");
@@ -58,6 +64,7 @@ function mount(path = "/explore/example-works") {
 }
 beforeEach(() => {
   flags.enabled = true;
+  openings.posts = [];
   vi.spyOn(Date, "now").mockReturnValue(now);
   window.history.replaceState({}, "", "/explore/example-works");
 });
@@ -98,6 +105,46 @@ describe("directory company SEO navigation", () => {
     expect(screen.getByRole("button", { name: "Ask for a referral" })).toBeTruthy();
   });
 
+  it("keeps the presence line, explainer and share prompt on an empty-state company page", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Example Works employees as they join SkipWait, and nothing is spent until one can see it.");
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy company link" })).toBeTruthy();
+  });
+
+  it("shows the present presence line and no explainer on an empty-state company page", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false, presence: "present" as const };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByText("Verified referrers have joined")).toBeTruthy();
+    expect(screen.queryByTestId("company-jobs-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the presence line and share prompt on an unavailable careers-source check", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("keeps today's presence line, explainer and share prompt on a ready company page", async () => {
+    const ready = documentFor();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? ready : { company })));
+    mount();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
     const ready = documentFor();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? { ...ready, state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false } : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
@@ -128,6 +175,49 @@ describe("directory company SEO navigation", () => {
     await screen.findByText("This door doesn’t lead anywhere.");
     expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+  });
+
+  it("renders the D-536 opening-only company page when the SEO lookup says not_found", async () => {
+    const openingCompany = {
+      slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+      industry: "", location: "", functions: [], blurb: "", domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+    };
+    const post: PublicOpportunityPost = {
+      id: 7, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "QA-employer walk-in check",
+      targetRoleUrl: null, location: null, compensation: null, walkInAt: null, walkInEndsAt: null,
+      postedAt: new Date(now - 60_000).toISOString(), expiresAt: new Date(now + 30 * 86_400_000).toISOString(),
+      poster: { kind: "anonymous" },
+    };
+    openings.posts = [post];
+    const missing = { version: 1, state: "not_found", generatedAt: checked, validUntil: new Date(now + 60_000).toISOString(), digest: "b".repeat(64), indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/company-seo/")) return response(missing, 404);
+      if (url.endsWith("/api/companies/reviewer")) return response({ company: openingCompany });
+      return response({ error: "This door doesn't lead anywhere" }, 404);
+    }));
+    mount("/explore/reviewer");
+    expect(await screen.findByText(post.roleTitle)).toBeTruthy();
+    expect(screen.queryByText("This door doesn’t lead anywhere.")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Get referred at reviewer.skipwait.me." })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Open roles from verified employees" })).toBeTruthy();
+  });
+
+  it("waits for the directory read after an SEO not_found instead of flashing a 404 that could hide an opening-only page", async () => {
+    const openingCompany = {
+      slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+      industry: "", location: "", functions: [], blurb: "", domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+    };
+    const missing = { version: 1, state: "not_found", generatedAt: checked, validUntil: new Date(now + 60_000).toISOString(), digest: "b".repeat(64), indexable: false };
+    const pending = Promise.withResolvers<Response>();
+    const fetchMock = vi.fn((input: RequestInfo | URL) => String(input).startsWith("/api/company-seo/") ? response(missing, 404) : pending.promise);
+    vi.stubGlobal("fetch", fetchMock);
+    mount("/explore/reviewer");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/companies/reviewer"))).toBe(true));
+    expect(screen.queryByText("This door doesn’t lead anywhere.")).toBeNull();
+    await act(async () => { pending.resolve(response({ company: openingCompany })); });
+    expect(await screen.findByRole("heading", { name: "Get referred at reviewer.skipwait.me." })).toBeTruthy();
   });
 
   it("makes no SEO read and retains the original door while the switch is off", async () => {

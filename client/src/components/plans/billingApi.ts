@@ -3,7 +3,7 @@
 // Unknown fields are ignored; a payload that does not parse is treated as a
 // failed load, never as an empty account.
 import { z } from "zod";
-import { creditsLedgerSchema } from "@shared/creditLedger";
+import { creditLedgerResponseSchema, creditsLedgerSchema, type CreditLedgerEntry } from "@shared/creditLedger";
 import { openAskSlotsSchema } from "@shared/openAskSlots";
 
 export const NETWORK_ERROR = "We couldn’t reach skipwait.me. Check your connection and try again.";
@@ -50,6 +50,12 @@ export function parseSummary(payload: unknown): CreditSummary | null {
 export function parseReceipts(payload: unknown): Receipt[] | null {
   const parsed = z.object({ receipts: z.array(receiptSchema) }).safeParse(payload);
   return parsed.success ? parsed.data.receipts : null;
+}
+
+/** GET /api/credits/ledger (shared/creditLedger.ts): the caller's own rows, newest first. */
+export function parseLedger(payload: unknown): CreditLedgerEntry[] | null {
+  const parsed = creditLedgerResponseSchema.safeParse(payload);
+  return parsed.success ? parsed.data.entries : null;
 }
 
 /** A thrown fetch (offline, DNS, CORS) becomes the shared network copy; server errors keep their message. */

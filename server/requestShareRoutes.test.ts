@@ -114,10 +114,10 @@ describe("request sharing early feature gate", () => {
     const app = express();
     const downstream = vi.fn();
     const identityReads = vi.fn(async () => undefined);
-    app.use(requestShareFeatureGateMiddleware);
+    app.use(createRequestShareFeatureGate(() => false));
     app.use((_req, _res, next) => { downstream(); next(); });
     app.use(express.json());
-    registerRequestShareRoutes(app, { resolveIdentity: identityReads } as never);
+    registerRequestShareRoutes(app, { resolveIdentity: identityReads, enabled: () => false } as never);
     const response = method === "get" ? await request(app).get(path) : await request(app).post(path);
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "not_available" });
@@ -132,7 +132,7 @@ describe("request sharing early feature gate", () => {
 
   it("leaves unrelated routes alone while off", async () => {
     const app = express();
-    app.use(requestShareFeatureGateMiddleware);
+    app.use(createRequestShareFeatureGate(() => false));
     app.get("/api/company-referrals/12", (_req, res) => res.json({ ok: true }));
     const response = await request(app).get("/api/company-referrals/12");
     expect(response.status).toBe(200);

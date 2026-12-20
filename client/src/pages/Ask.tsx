@@ -24,16 +24,20 @@ import {
   GoalTextInput,
   GoalVerifiedMark,
 } from "@/components/goal";
+import { AskContactFields } from "@/components/ask/AskContactFields";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { EvidenceChoices } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
+import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
-import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { useCompany, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { hapticTick } from "@/lib/deviceNative";
 import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
@@ -72,6 +76,9 @@ export default function Ask() {
 
   const composer = useAskComposer(directoryCompany);
   const company = composer.discoveredCompany ? null : directoryCompany;
+  // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
+  const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
+  const companyPresence = company ? companyDetail.data?.referrerPresence : undefined;
 
   useEffect(() => {
     const companies = directory.data?.companies;
@@ -121,14 +128,14 @@ export default function Ask() {
 
         {sent ? (
           <div className="mt-8" role="status">
-            <h1 className="wrap-anywhere text-g-display text-g-ink">{composer.discoveredCompany ? `Referral request saved for ${sent.company}.` : `Ask sent to ${sent.company}.`}</h1>
+            <h1 className="wrap-anywhere text-g-display text-g-ink">{composer.discoveredCompany ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</h1>
             <GoalStatus className="mt-4" status="waiting" label="Waiting" stepper={{ stage: 0 }} />
             <p className="mt-4 text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
             {sent.slots ? <p className="mt-2 text-g-meta text-g-ink-3">{sent.slots}</p> : null}
             <SentInviteOffer sent={sent} />
             <div className="mt-6 flex flex-wrap items-center gap-2 max-gdesk:grid">
               <GoalButton asChild variant="ghost" touch="large"><Link href="/explore">Ask another company</Link></GoalButton>
-              <GoalButton asChild variant="primary" touch="large"><Link href="/requests">See my asks</Link></GoalButton>
+              <GoalButton asChild variant="primary" touch="large"><Link href="/requests">See my referrals</Link></GoalButton>
             </div>
           </div>
         ) : (
@@ -140,14 +147,20 @@ export default function Ask() {
 
             <div className="mt-5 grid gap-2">
               {company ? <GoalVerifiedMark mutedText className="font-semibold text-g-ink">{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-              <p className="text-pretty text-g-body text-g-ink-2">{composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>
+              {company && companyPresence === "none" ? (
+                <>
+                  <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
+                  <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                </>
+              ) : null}
+              <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
               {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
             </div>
             <SkippyEntry className="mt-3" />
 
             <div className="mt-8 grid gap-6">
-              <AskFields composer={composer} company={company} companies={directory.data?.companies} />
+              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} />
               {composer.postRules.length > 0 ? (
                 <PostRulesGate
                   rules={composer.postRules}
@@ -189,7 +202,7 @@ export default function Ask() {
                 <div className="mt-3 rounded-g-control border border-g-hairline bg-g-surface-sunken px-3.5 py-2.5 text-g-meta text-g-ink-2">
                   <p className="font-semibold text-g-ink">Before you send:</p>
                   <p className="mt-0.5">{MONEY_SENTENCE}</p>
-                  <p className="mt-0.5 text-g-ink-3">Your identity and resume stay hidden until accepted.</p>
+                  <p className="mt-0.5 text-g-ink-3">{composer.contact ? "Your identity, resume and shared contact details stay hidden until accepted." : "Your identity and resume stay hidden until accepted."}</p>
                 </div>
               </GoalNextStep>
             </div>
@@ -202,7 +215,7 @@ export default function Ask() {
   );
 }
 
-function AskFields({ composer, company, companies }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[] }) {
+function AskFields({ composer, company, companies, getToken }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null> }) {
   const linkId = useId();
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
@@ -234,8 +247,17 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-2" onPaste={text => composer.onUrlChange(text, true)} /> : null}
         {/* D-094 item 2 (switch off): what the posting says, under its link. */}
         <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
+        {/* D-781: an unreadable link keeps the typed reasons while the seeker chooses a company and role. */}
+        {composer.chooseCompany ? (
+          <div className="grid gap-1">
+            <GoalButton type="button" variant="outline" size="sm" touch="large" className="justify-self-start" onClick={composer.chooseCompany}>
+              Choose a company and role
+            </GoalButton>
+            <p className="text-pretty text-g-meta text-g-ink-3">Your reasons are kept while you choose.</p>
+          </div>
+        ) : null}
         {composer.postSelection ? (
-          <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
+          <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your referral request first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
         ) : null}
       </div>
 
@@ -281,9 +303,13 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
         <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
           companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
+        <PitchCardPanel roleTitle={composer.jobSelection?.title} signedIn={composer.signedIn} getToken={getToken} onReasonChange={composer.onReasonChange} />
       </fieldset>
 
+      {composer.contact ? <AskContactFields contact={composer.contact} /> : null}
+
       <PinnedWorkPicker work={composer.work} />
+      <EvidenceChoices choices={composer.evidence} />
     </div>
   );
 }

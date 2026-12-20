@@ -10,6 +10,7 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { EMPLOYER_RULES_POINTS } from "@shared/employerRulesCopy";
 import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER } from "@shared/referDoorContent";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 
 const telemetry = vi.hoisted(() => ({
   answer: vi.fn(),
@@ -40,6 +41,11 @@ describe("/refer, the referrer's door", () => {
     expect(container.querySelectorAll("[data-g-primary='true']")).toHaveLength(1);
   });
 
+  it("leads with the referral desk pitch (D-553, REFERRER-desk-pitch)", () => {
+    render(<ReferDoor />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
+  });
+
   it("asks the policy question out loud, with every answer's guidance already in the HTML", () => {
     render(<ReferDoor />);
     expect(screen.getByText(REFER_DOOR.policy.question)).toBeTruthy();
@@ -51,6 +57,13 @@ describe("/refer, the referrer's door", () => {
       // ...and none is shown before the person answers.
       expect(guidance.hidden).toBe(true);
     }
+  });
+
+  it("sends the header Sign in to the work-email referrer sign-in, not the seeker sign-in", () => {
+    render(<ReferDoor />);
+    const header = screen.getByRole("navigation", { name: "Site" });
+    const signIn = within(header).getByRole("link", { name: "Sign in" });
+    expect(signIn.getAttribute("href")).toBe(referrerSignInHref());
   });
 
   it("Yes carries on to the existing work-email sign-in, through referrerSignInHref()", () => {

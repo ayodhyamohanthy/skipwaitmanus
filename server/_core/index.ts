@@ -2,6 +2,7 @@ import { registerCompanyClaimRoutes } from "../companyClaimRoutes";
 import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
+import { createJobLinkCatalogLookup } from "../jobLinkCatalogLookup";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { createReasonsCoachService } from "../reasonsCoachProvider";
 import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
@@ -58,24 +59,38 @@ import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { registerOpenToReferralsSeekerRoutes } from "../openToReferralsSeekerRoutes";
+import { registerOpenToReferralsInterestRoutes } from "../openToReferralsInterest";
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
+import { alertChannelsFeatureGateMiddleware, registerAlertChannelsRoutes } from "../alertChannelsRoutes";
+import { companyResponseTimeFeatureGateMiddleware, registerCompanyResponseTimeRoutes } from "../companyResponseTimeRoutes";
+import { registerWhatsAppWebhookRoutes } from "../whatsappAlertWebhook";
+import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
+import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes } from "../preAcceptQuestionRoutes";
 import { registerPublicProofRoutes } from "../publicProofRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
+import { createGroupPlanWebhookSettler, registerGroupPlanRoutes } from "../groupPlanRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerBestBetsRoutes } from "../bestBetsRoutes";
 import { registerAtsReferralProofRoutes } from "../atsReferralProof";
+import { atsEmployerSubmitFeatureGateMiddleware, registerAtsEmployerRoutes } from "../atsEmployerRoutes";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
+import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
+import { registerWallReferrerLinkRoutes } from "../wallReferrerLinkRoutes";
+import { registerVerifiedHistoryRoutes } from "../verifiedHistoryRoutes";
+import { registerWallJobMarkerRoutes } from "../wallJobMarker";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
@@ -110,6 +125,7 @@ import { createOAuthAgentGrant, createSeekerAgentSourceDeps, createSeekerAgentSt
 import { registerOAuthRoutes } from "../oauthRoutes";
 import { consumeAuthCode, getOAuthClient, issueAuthCode, registerOAuthClient } from "../oauthStore";
 import { registerMcpRoutes } from "../mcpRoutes";
+import { registerReferrerSearchRoutes } from "../referrerSearchRoutes";
 import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
@@ -150,7 +166,11 @@ import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
+import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
+import { registerReferHandoffRoutes } from "../referHandoffRoutes";
+import { registerVouchEvidenceRoutes } from "../vouchEvidenceRoutes";
+import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -222,6 +242,9 @@ async function startServer() {
   // global JSON parser for the same reason: the WorkOS-Signature covers the
   // exact raw bytes, so this route parses its own body.
   registerWorkosWebhookRoutes(app, { record: entry => { void db.recordOperationalActivity(entry).catch(() => undefined); }, suspendUserByWorkosId: db.suspendUserByWorkosId, updateUserProfileByWorkosId: db.updateUserProfileByWorkosId });
+  // ALERTS-channels (D-571): Meta WhatsApp webhook (GET verification, signed raw-body POST STOP).
+  // Registered before the global JSON parser because X-Hub-Signature-256 covers the exact raw bytes.
+  registerWhatsAppWebhookRoutes(app, { recordActivity: db.recordOperationalActivity });
   // WorkOS AuthKit is the only production auth authority. The callback route
   // (server/_core/workosAuth.ts) verifies the AuthKit session and issues the
   // app_session_id JWT; resolveWorkosIdentity loads the upserted user for it.
@@ -235,7 +258,7 @@ async function startServer() {
     if (!identity) return undefined;
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
-  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
+  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl, lookupCatalogJob: createJobLinkCatalogLookup() });
   // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
   registerReasonsCoachRoutes(app, {
     resolveIdentity,
@@ -252,6 +275,8 @@ async function startServer() {
   app.use(requestShareFeatureGateMiddleware);
   // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
   app.use(referralOutcomeFeatureGateMiddleware);
+  // CLARIFY-backend (D-475): pre-accept clarification off answers 404 before body parsers, session renewal or identity work.
+  app.use(preAcceptQuestionFeatureGateMiddleware);
   // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
   app.use(referralDrivesFeatureGateMiddleware);
   // CIRCLE-backend (D-476): circles off answers 404 before body parsers, session renewal or identity work.
@@ -261,6 +286,15 @@ async function startServer() {
   // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
   // and the unsubscribe token route carries the no-referrer/no-robots headers from this first boundary.
   app.use(seekerJobAlertsFeatureGateMiddleware);
+  // ALERTS-channels (D-571) off answers 404 before body parsers, session renewal or identity work;
+  // both ALERTS_CHANNELS_ENABLED and WHATSAPP_ALERTS_ENABLED must be true for the WhatsApp endpoints.
+  app.use(alertChannelsFeatureGateMiddleware);
+  // SEEKER-wait-backend (D-438) off answers 404 before body parsers, session renewal or identity work,
+  // and every answer is private, no-store.
+  app.use(companyResponseTimeFeatureGateMiddleware);
+  // ATS-EMPLOYER-submit (D-179/D-553) off answers 404 before body parsers, session renewal or identity work,
+  // and every answer is private, no-store.
+  app.use(atsEmployerSubmitFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -294,15 +328,24 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerBothRolesPromptRoutes(app, { resolveIdentity });
   // OPEN-seeker-optin (D-425, D-471): seeker consent routes; 404 while OPEN_TO_REFERRALS_ENABLED is off.
   registerOpenToReferralsSeekerRoutes(app, { resolveIdentity });
+  // OPEN-interest-inbox (D-425, D-471, D-480): seeker interest inbox and decision routes; 404 while off.
+  registerOpenToReferralsInterestRoutes(app, { resolveIdentity });
   registerPayForwardInsiderRoutes(app, { resolveIdentity });
   // WARM-ui (D-475): the person's own verified work domains for /warm-paths; 404 while WARM_PATH_FINDER_ENABLED is off.
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  // MATCH-best-bets (D-456, D-475): 404 while BEST_BETS_ENABLED is off, before identity or any read.
+  registerBestBetsRoutes(app, { resolveIdentity });
   // ATS-CONFIRM-backend-ui (D-179/D-475): private receipt status/upload; 404 before identity while the switch is off.
   registerAtsReferralProofRoutes(app, { resolveIdentity });
+  // ATS-EMPLOYER-submit (D-179/D-553): employer ATS connection, seeker consent and referrer send; session-gated,
+  // 404 while ATS_EMPLOYER_SUBMIT_ENABLED is off, private no-store.
+  registerAtsEmployerRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
+  // WALL-refer-from-careers (D-568): a verified referrer ticks open jobs from their own verified employer's catalog.
+  registerWallCareersPicksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
@@ -318,8 +361,16 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // RECORD-referrer-home (D-552): the referrer's private record, guarded by the session gate above.
   registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // GIVING-card (D-557): the referrer's opt-in public giving card, off by default and revocable.
+  registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
+  // REFER-handoff (D-556, D-577): a claim holder hands one pending request to a verified colleague with one line.
+  registerReferHandoffRoutes(app, { resolveIdentity });
+  // VOUCH-backend (D-572): verified past-employer routes and the one referrer evidence read (404 while off).
+  registerVouchEvidenceRoutes(app, { resolveIdentity, storageGetBytes });
+  // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
+  registerPitchCardRoutes(app, { resolveIdentity });
   // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
   const continuityRouteDeps = { resolveIdentity };
   registerReferrerContinuityRoutes(app, continuityRouteDeps);
@@ -337,14 +388,29 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
   // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
+  registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // SEEKER-wait-backend (D-438): private first-visibility answer cohorts; COMPANY_RESPONSE_TIME_ENABLED=false
+  // is the one-line rollback (404 before identity or storage work, UI renders nothing).
+  registerCompanyResponseTimeRoutes(app, { resolveIdentity });
+  registerSeekerRadarRoutes(app, { resolveIdentity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
+  // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED=false.
+  registerPreAcceptQuestionRoutes(app, { resolveIdentity });
   // PROOF-public (D-088, D-426 floors): one public, cached, aggregate-only GET with its source
   // and UTC date. PUBLIC_PROOF_ENABLED=false is the one-line rollback (404, UI renders nothing).
   registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
+  // GROUP-api (D-413, §6.9): buyer orders/quotes/checkout, candidate claim/delegation/send and
+  // recovery routes mount with real storage/provider/identity adapters. Both switches stay off
+  // by default; recovery routes keep working while new creation is off (D-042).
+  registerGroupPlanRoutes(app, { resolveIdentity });
+  // REFERRAL-proof-link (D-556, D-558, D-569): participant list/create/consent/revoke and the
+  // token-only public proof read; the token is never proof and every read re-checks eligibility.
+  registerReferralProofRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -362,6 +428,12 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
   const reachWitness = defaultReachWitnessIssuer();
   registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
+  // WALL-job-marker (D-568): public batch read of which job posting links have a live verified-employee post.
+  registerWallJobMarkerRoutes(app);
+  // WALL-referrer-link (D-568 (3)(c), (4)): opt-in revocable public link per referrer and its public read.
+  registerWallReferrerLinkRoutes(app, { resolveIdentity });
+  // VERIFIED-history (D-553): private verified work history and its opt-in, revocable, expiring share link.
+  registerVerifiedHistoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
@@ -417,10 +489,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     },
     recordActivity: db.recordOperationalActivity,
   });
-  // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
-  // forwards it here: the sitemap's live reads come straight from the DB.
-  // SEARCH-job-pages: the sitemap lists only real pages. Job URLs return once a job has its own path and its own
-  // server-rendered content, in a sitemap of their own.
+  // skipwait.me/sitemap.xml, /sitemap-pages.xml and /sitemap-jobs.xml route to the Worker (wrangler routes),
+  // which forwards them here: the sitemap index and its live child sitemaps read straight from the DB.
+  // SEARCH-job-pages-pages (D-545): each open role has its own server-rendered /jobs/<id>-<slug> page, listed
+  // in its own child sitemap; the index keeps page and job URLs independently managed.
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
@@ -486,6 +558,24 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     listAlerts: userId => db.listSeekerAlerts(userId),
     listResumes: userId => db.listMyUnattachedResumes(userId),
     proposeAsk: (userId, input, grant) => db.proposeAssistantAsk(userId, input, grant),
+  });
+  // RSEARCH-api (D-460): referrer candidate search and seeker interests; every route answers 404 while REFERRER_SEARCH_ENABLED is false.
+  // Seeker routes accept the D-141/D-443 agent grant bearer under the same agent portal gate; referrers use their work-email session.
+  registerReferrerSearchRoutes(app, {
+    resolveIdentity,
+    resolveAgentBearer: async req => {
+      if (!agentPortalEnabled()) return undefined;
+      const match = /^Bearer (\S+)$/.exec(req.header("authorization") ?? "");
+      if (!match) return undefined;
+      const result = await resolveAgentBearer(match[1] ?? "", { store: { findGrantByKeyHash: agentGrantStore.findGrantByKeyHash, isPaused: agentGrantStore.isPaused, touchGrantLastUsed: agentGrantStore.touchLastUsed, verifyLegacyBearer: db.verifyAssistantBearer }, allowed: db.hasAssistantAccess }).catch(() => undefined);
+      if (!result) return undefined;
+      if (!result.ok) return { ok: false, status: result.status, error: result.error };
+      const principal = result.principal;
+      return principal.kind === "grant"
+        ? { ok: true, userId: principal.userId, grant: { grantId: principal.grantId, canDraft: principal.canDraft } }
+        : { ok: true, userId: principal.userId, grant: { grantId: 0, canDraft: false } };
+    },
+    recordActivity: db.recordOperationalActivity,
   });
   // OAuth (authorization code + PKCE) so ChatGPT/Claude can connect without pasting a token.
   registerOAuthRoutes(app, {
@@ -566,6 +656,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
       const pending = await db.listPendingChargebeePaymentIntents();
       return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds: pending.flatMap(row => row.hostedPageId ? [row.hostedPageId] : []) });
     },
+    // GROUP-payments (D-413, §6.5): a durably bound group event is owned here and never falls
+    // through to legacy buyer crediting; unbound events keep the existing consumer obligations.
+    settleGroupPayment: createGroupPlanWebhookSettler(),
   });
   // tRPC API — tRPC handles errors internally and never calls Express
   // error middleware, so report them to Sentry here explicitly.

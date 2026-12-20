@@ -44,6 +44,7 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
+    if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
@@ -137,8 +138,10 @@ describe("Goal /verify", () => {
     const link = await screen.findByRole("link", { name: /Sign in with work email/ });
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fverify");
     assertGoalPage(container, GOAL_PAGE);
-    // The directory may load, but no verification call is made before sign-in.
-    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/companies"]);
+    // The directory and the public passkey availability probe may load, but no verification call is made before sign-in.
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls.filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual(["/api/companies"]);
+    expect(urls).toContain("/api/auth/passkey/referrer/availability");
   });
 
   it("offers no personal email and no social provider on the referrer side", async () => {
@@ -426,11 +429,65 @@ describe("Goal /verify", () => {
     assertGoalPage(company.container, GOAL_PAGE);
   });
 
+  it("mounts the candidate-search entry with the company count after verification", async () => {
+    stubApi({ send: [ok({ sent: true })], check: [ok({ verified: true, receipt: "receipt-search" })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const entry = await screen.findByTestId("find-candidates-entry");
+    await waitFor(() => expect(entry.textContent).toContain("4 people want to work at your company"));
+    expect(screen.getByRole("link", { name: "Find candidates" }).getAttribute("href")).toBe("/referrer/find-candidates");
+  });
+
   it("opens no seeker AuthKit path from any goal verify file", () => {
     const dir = join(__dirname, "goal", "verify");
     const offenders = readdirSync(dir)
       .filter(name => name.endsWith(".tsx") || name.endsWith(".ts"))
       .filter(name => /SignInButton|openSignIn|auth\/workos/.test(readFileSync(join(dir, name), "utf8")));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("Goal /verify company search", () => {
+  it("filters the company list by name and domain and restores it when cleared", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    const search = screen.getByLabelText("Search companies") as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "neutrinos" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Neutrinos/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "tcs.com" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /TCS/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "goneutrinos.com" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Neutrinos/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(LAUNCH_COMPANY_SEED.length);
+  });
+
+  it("shows a no-match line and keeps the Suggest it link", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "zzzz" } });
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getByText(/No companies match/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Suggest it" }).getAttribute("href")).toBe("/suggest-company");
+  });
+
+  it("keeps the selected company selected while filtering", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Neutrinos/ }));
+    expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "neutrinos" } });
+    expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "" } });
+    expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByText("Your Neutrinos email")).toBeTruthy();
   });
 });

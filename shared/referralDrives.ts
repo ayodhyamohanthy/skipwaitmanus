@@ -3,10 +3,12 @@
 import { z } from "zod";
 import { companyDomainSchema, companyIdentityFieldsSchema } from "./companies";
 
-export const REFERRAL_DRIVES_ENABLED = false;
+export const REFERRAL_DRIVES_ENABLED = true;
 export const REFERRAL_DRIVE_TTL_DAYS = 30;
 export const REFERRAL_DRIVE_TTL_MS = REFERRAL_DRIVE_TTL_DAYS * 24 * 60 * 60 * 1000;
 export const REFERRAL_DRIVE_MAX_ROLES = 10;
+/** WALL-front (D-569): the most live drives one public listing answers. */
+export const REFERRAL_DRIVES_LIST_MAX = 50;
 
 /** Application-supplied UTC clock; independent of calendar/DST and request timers. */
 export function referralDriveExpiresAtFrom(now: Date): Date {
@@ -93,3 +95,9 @@ export const publicReferralDriveSchema = z.strictObject({
   }
 });
 export type PublicReferralDrive = z.infer<typeof publicReferralDriveSchema>;
+
+/** GET /api/drives (WALL-front, D-569): the live drives listed beside wall posts. */
+export const publicReferralDrivesResponseSchema = z.strictObject({
+  drives: z.array(publicReferralDriveSchema).max(REFERRAL_DRIVES_LIST_MAX),
+});
+export type PublicReferralDrivesResponse = z.infer<typeof publicReferralDrivesResponseSchema>;

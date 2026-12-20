@@ -21,18 +21,25 @@ afterEach(() => {
 });
 
 describe("global landing hero", () => {
-  it("shows both actions on the mounted page: one black Request a referral commit and the work-email referrer link", () => {
+  it("shows both actions on the mounted page: one primary search action and the work-email referrer link", () => {
     const { container } = render(<GoalLandingV9 />);
     const primaries = container.querySelectorAll('[data-g-primary="true"]');
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
+    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
     const link = container.querySelector('[data-testid="landing-referrer-link"]');
     // REFER-door (D-511): "Give a referral" now meets the policy question and the five
     // employer-rules points before the work email; /refer keeps the sign-in itself unchanged.
     expect(link?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     expect(link?.textContent).toContain(GLOBAL_LANDING.referrerLink);
-    // LANDING-link-first (D-508 (1)): the bar opens on Job link, a real GET to the request form.
-    expect(container.querySelector("form[action='/ask'][method='get'] input[name='jobUrl']")).not.toBeNull();
+    expect(container.querySelector("form[action='/explore'][method='get'] input[name='q']")).not.toBeNull();
+  });
+
+  // D-709 (REGISTRATION-door): a new visitor sees an account door beside the referrer door.
+  it("gives a new visitor an account door beside the referrer door, pointing at the one sign-in flow", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const link = container.querySelector('[data-testid="landing-create-account"]');
+    expect(link?.getAttribute("href")).toBe("/sign-in");
+    expect(link?.textContent).toContain(GLOBAL_LANDING.createAccountLink);
   });
 
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {
@@ -47,10 +54,11 @@ describe("global landing hero", () => {
     // No running animation and no motion control at all until the page can honour it.
     expect(doc.documentElement.dataset.landingMotion).toBeUndefined();
     expect(doc.querySelector('[data-testid="landing-motion-toggle"]')).toBeNull();
-    // The wordmark slot stands statically on its first wordmark (no unpausable loop).
+    // The wordmark slot holds its neutral text in the snapshot: no company is named without a verified referrer.
     const slot = doc.querySelector('[data-testid="hero-logo-slot"]');
     expect(slot?.querySelectorAll(".sw-company-wordmark")).toHaveLength(GLOBAL_LANDING.wordmarks.length);
-    expect(slot?.querySelector(".sw-company-wordmark.sw-active")?.getAttribute("data-company")).toBe(GLOBAL_LANDING.wordmarks[0]);
+    expect(slot?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+    expect(slot?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany);
   });
 
   it("draws nothing that reads as a claim before the art loads: no links, no text", () => {

@@ -178,7 +178,7 @@ describe("referrer-facing reads", () => {
     expect(exposesNote(select)).toBe(true);
     // `coverageVisibleAt` joined the projection with D-038-A: the decision deadline for an allocated ask is
     // computed from first visibility. It stays internal — the returned object names its fields one by one.
-    expect(columnsOf(select)).toEqual(["acceptedByActorAt", "acceptedByActorEventId", "askChannel", "candidateMessage", "candidateName", "companyDomain", "coverageVisibleAt", "grantExpiresAt", "grantId", "grantRevokedAt", "id", "jobFunction", "passId", "referrerId", "revision", "status", "targetRoleUrl", "title"]);
+    expect(columnsOf(select)).toEqual(["acceptedByActorAt", "acceptedByActorEventId", "askChannel", "candidateMessage", "candidateName", "companyDomain", "contactEmail", "contactLinkedIn", "contactPhone", "coverageVisibleAt", "grantExpiresAt", "grantId", "grantRevokedAt", "id", "jobFunction", "passId", "referrerId", "revision", "status", "targetRoleUrl", "title"]);
     // D-019(e): the ask loads on its assignment alone (a claim writes no grant); no grant condition gates the row.
     const where = select?.where ? dialect.sqlToQuery(select.where) : undefined;
     // FIRSTVISIT-hired-ending: "closed" joins the statuses read, so the referrer who accepted keeps the thread after

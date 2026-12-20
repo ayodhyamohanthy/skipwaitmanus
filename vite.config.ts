@@ -152,7 +152,26 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const productionPlugins = [react(), tailwindcss(), gitCommitMetaPlugin(), swBuildStampPlugin()];
+/**
+ * ANALYTICS-dead-placeholder (issue #102): Vite's env hook leaves an undefined placeholder in
+ * the built HTML. The optional Umami loader reads these two values and returns early when they
+ * are empty, so an unset build ships empty strings instead of dead analytics placeholders.
+ * Real values are already substituted by Vite and stay untouched.
+ */
+export function stripUnsetAnalyticsPlaceholders(html: string): string {
+  return html.replaceAll("%VITE_ANALYTICS_ENDPOINT%", "").replaceAll("%VITE_ANALYTICS_WEBSITE_ID%", "");
+}
+
+function analyticsPlaceholderPlugin(): Plugin {
+  return {
+    name: "skipwait-analytics-placeholders",
+    transformIndexHtml(html) {
+      return stripUnsetAnalyticsPlaceholders(html);
+    },
+  };
+}
+
+const productionPlugins = [react(), tailwindcss(), gitCommitMetaPlugin(), analyticsPlaceholderPlugin(), swBuildStampPlugin()];
 const developmentPlugins = [
   ...productionPlugins,
   jsxLocPlugin(),

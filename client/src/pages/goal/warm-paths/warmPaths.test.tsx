@@ -144,7 +144,7 @@ describe("/warm-paths", () => {
     mount();
     await consentAndChoose("First Name,Last Name,Company\r\nLinus,Example,Unlisted Co");
     expect(await screen.findByRole("heading", { name: "No matches yet" })).toBeTruthy();
-    expect(screen.getByText("None of your connections list a company on SkipWait yet.")).toBeTruthy();
+    expect(screen.getByText("None of the people in your lists are at a company on SkipWait yet.")).toBeTruthy();
   });
 
   it("clears every contact from the page and the file picker on Clear from memory", async () => {
