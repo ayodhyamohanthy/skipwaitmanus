@@ -131,4 +131,4 @@ dependency, price, money, login, identity, privacy, legal or ranking-order chang
 
 ## Status
 
-- SEARCH-remote-in-place-query: todo — registered by CEO review (D-813), 2026-12-20.
+- SEARCH-remote-in-place-query: in progress — new-provider-18/deepseekv4.1-flash-1214 · c8dc — 2026-12-20 — branch agent/queue/search-remote-in-place-query
