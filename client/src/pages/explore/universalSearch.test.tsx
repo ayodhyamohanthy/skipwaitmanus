@@ -211,6 +211,15 @@ describe("useUniversalSearch", () => {
     expect(result.current.noMatch).toBe(false);
   });
 
+  it("D-852: exposes a role word that is a company prefix (data jobs) as rankedQuery", async () => {
+    stub(200, answer({ query: "data jobs", splitQuery: "data", jobs: [job({ title: "Data Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("data jobs", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedQuery).toBe("data");
+    expect(result.current.jobs.map(item => item.title)).toEqual(["Data Engineer"]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
   it("D-765: a company-name answer for 'stripe careers' is not a no-match and carries the company and its jobs", async () => {
     stub(200, answer({
       kind: "company-name", query: "stripe careers",

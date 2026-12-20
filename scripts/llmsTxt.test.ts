@@ -354,6 +354,21 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("requesting, checking and downloading that person's own data export through the grant surface");
   });
 
+  it("documents the agent resume routes and the truthful acting sentence (D-443, D-846)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/resumes`");
+    expect(line).toContain("`GET /api/agent/v1/resumes` returns the grant owner's own resumes");
+    expect(line).toContain("`POST /api/agent/v1/resumes` needs the `send` scope");
+    expect(line).toContain("takes the raw file bytes with `Content-Type` one of `application/pdf`");
+    expect(line).toContain("`X-Resume-Filename` the URL-encoded file name");
+    expect(line).toContain("follows the person's own 10 MB cap, signature and active-content checks");
+    expect(line).toContain("answering `201 { resume: { id, fileName, mimeType, fileSize } }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing and uploading that person's own resumes through the grant surface");
+  });
+
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -370,6 +385,5 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("any live grant may list the grant owner's own circles with aggregate-only counts");
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same 500-member cap, owner-only rotation, owner-cannot-leave, idempotent replay and no-member-identity rules as the person's own `/circles` routes");
-    expect(line).toContain("an invite link is returned only to the owner and never logged");
-  });
+    expect(line).toContain("an invite link is returned only to the owner and never logged");  });
 });

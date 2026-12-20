@@ -955,7 +955,10 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         const nameWords = normalizeCompanyName(company.name).split(" ");
         return stripped.words.some(word => nameWords.includes(word));
       });
-      if (strippedMatched.length > 0 && !wordInName) {
+      // D-852: the stripped words must name a listed company exactly; a role word that is only a
+      // prefix or substring of a company name ("doctor" in Time Doctor) falls through to D-783.
+      const exactCompany = strippedMatched.some(company => isExactCompanyName(strippedQuery, company.name, COMPANY_NAME_ALIASES[company.slug]));
+      if (strippedMatched.length > 0 && exactCompany && !wordInName) {
         matched = strippedMatched;
         searchText = strippedQuery;
         if (strippedInline) {
@@ -975,7 +978,10 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   if (remoteJobsLocation === undefined && matched.length === 0 && !exact) {
     const stripped = stripJobSearchWord(searchText);
     const kept = stripped?.query.trim() ?? "";
-    if (stripped && kept.toLowerCase() !== "remote" && matchedFor(kept).length === 0) {
+    // D-852: only an exact company name (or alias) keeps the job-search word; a role word that is a
+    // prefix or substring of a company name ("data" in Databricks, "sales" in Salesloft) still strips.
+    const keptNamesCompany = stripped !== null && matchedFor(kept).some(company => isExactCompanyName(kept, company.name, COMPANY_NAME_ALIASES[company.slug]));
+    if (stripped && kept.toLowerCase() !== "remote" && !keptNamesCompany) {
       let keptQuery = kept;
       let keptInline: { query: string; location: string } | null = inline;
       if (!keptInline && (!location || locationDefault)) {
