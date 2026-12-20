@@ -188,10 +188,16 @@ describe("the catch-up workflow", () => {
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
-    expect(CATCH_UP).toMatch(/if: steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-api\.yml --ref main\s*$/);
+    expect(CATCH_UP).toMatch(/if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-api\.yml --ref main\s*$/);
     const dispatch = CATCH_UP.split("\n").filter(l => /gh workflow run/.test(l));
     expect(dispatch).toEqual(["        run: gh workflow run deploy-api.yml --ref main"]);
     expect(CATCH_UP).not.toMatch(/ -f | -F |--field|--raw-field|--json|reset_reviewer_passwords/);
+  });
+  it("keeps one if key on the dispatch step, combining the once-per-head skip and the owed check (D-900)", () => {
+    // Two `if:` keys in one step is invalid YAML: GitHub refused every catch-up run as a workflow file issue.
+    const step = CATCH_UP.slice(CATCH_UP.indexOf("- name: Dispatch Deploy API on main"));
+    expect(step.match(/^ {8}if:/gm)).toHaveLength(1);
+    expect(step).toMatch(/^ {8}if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.deploy == 'true'$/m);
   });
   it("never deploys itself: no wrangler, no Cloudflare secret, no secret but GITHUB_TOKEN, no gate bypass", () => {
     expect(CATCH_UP).not.toMatch(/wrangler|CLOUDFLARE_|require-green-release/);

@@ -387,7 +387,7 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     const head = tokens.slice(0, size).join(" ");
     const location = foldLocation(head);
     if (!location) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;
     const rest = tokens.slice(size);
     let query = rest.join(" ");
