@@ -1654,7 +1654,7 @@ async function main() {
     const turn = waitForRunTurn(commonDir);
     if (!turn.acquired) {
       if (turn.unreadableLegacy) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or a person removes that file and reruns. Nothing was picked.\n`);
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or remove that file and rerun. Nothing was picked.\n`);
       } else {
         console.log(turn.message);
       }
