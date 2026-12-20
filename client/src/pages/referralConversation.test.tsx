@@ -77,6 +77,8 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     // CLARIFY-release: the pre-accept panel is on; these fixtures have no clarification.
     if (String(input).includes("/pre-accept-question")) return ok({ state: "unavailable" });
+    // REFER-conversation-evidence (D-899): the deciding page mounts the shared evidence section; these fixtures have none.
+    if (String(input).includes("/evidence")) return ok({ requestId: 601, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
     return handler(String(input), init);
   }));
 }
