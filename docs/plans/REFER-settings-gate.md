@@ -5,7 +5,7 @@
 | Task / tier | `REFER-settings-gate` / Tier 2 |
 | Lane / branch | `refer-settings-gate` / `agent/queue/refer-settings-gate` |
 | Packet | `docs/plans/REFER-settings-gate.md` |
-| Checked | main `46bd87961`, D-942 |
+| Checked | main `46bd87961`, D-946 |
 | Depends on | none |
 
 ## Why
@@ -158,4 +158,4 @@ rule stay unchanged.
 
 ## Status
 
-- REFER-settings-gate: registered — CEO review D-942 — 2026-12-21 — branch agent/queue/refer-settings-gate.
+- REFER-settings-gate: registered — CEO review D-946 — 2026-12-21 — branch agent/queue/refer-settings-gate.

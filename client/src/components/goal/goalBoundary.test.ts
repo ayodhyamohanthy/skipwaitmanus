@@ -198,6 +198,10 @@ MOVED_SURFACES.add("components/alerts/SavedAlerts.tsx");
 // goal-native (GoalShareButton and goal tokens only), mounted only by the moved CompanyJobs and
 // CompanySeoSourceState.
 MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
+// REFER-company-verify-link (D-940): the shared company-page and demand-line verify link, new and
+// goal-native (GoalWorkEmailStepUp and goal tokens only), mounted only by the moved company pages
+// and demand lines.
+MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

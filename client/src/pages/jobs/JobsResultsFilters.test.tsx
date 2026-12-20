@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+import React, { useState } from "react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { JobsResultsFilters as Filters } from "@shared/jobsResults";
+import { JobsResultsFilters } from "./JobsResultsFilters";
+import { resultPage } from "./jobsResults.fixtures";
+
+// JOBS-company-filter-row-click (D-914): the Company multi-select row is a label wrapping a
+// checkbox; pressing the row text used to blur the focused control to the body and close the
+// panel before the label click toggled the checkbox. These pin the row click, the checkbox path,
+// the outside click, Escape and Clear companies.
+const facets = resultPage().facets;
+
+function Harness({ onChange }: { onChange?: (next: Filters) => void }) {
+  const [filters, setFilters] = useState<Filters>({ q: "", location: undefined, industry: undefined });
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  return (
+    <QueryClientProvider client={client}>
+      <JobsResultsFilters
+        filters={filters}
+        facets={facets}
+        desktop
+        onChange={next => { setFilters(next); onChange?.(next); }}
+        onPaste={() => {}}
+      />
+    </QueryClientProvider>
+  );
+}
+
+async function openCompanyPanel(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: /^Company/ }));
+  return screen.getByRole("group", { name: "Company options" });
+}
+
+afterEach(() => cleanup());
+
+describe("CompanyMultiSelect row interaction (JOBS-company-filter-row-click)", () => {
+  it("selects a company by clicking the row label text and keeps the panel open for a second pick", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const panel = await openCompanyPanel(user);
+
+    await user.click(within(panel).getByText("Synthetic Co"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ company: ["synthetic"] }));
+    const stillOpen = screen.getByRole("group", { name: "Company options" });
+    expect((within(stillOpen).getByRole("checkbox", { name: "Synthetic Co (14)" }) as HTMLInputElement).checked).toBe(true);
+
+    await user.click(within(stillOpen).getByText("Other Co"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ company: ["synthetic", "other"] }));
+    expect((within(screen.getByRole("group", { name: "Company options" })).getByRole("checkbox", { name: "Other Co (3)" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("button", { name: "Company: 2 companies" })).toBeTruthy();
+  });
+
+  it("still selects by clicking the checkbox itself", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const panel = await openCompanyPanel(user);
+
+    await user.click(within(panel).getByRole("checkbox", { name: "Synthetic Co (14)" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ company: ["synthetic"] }));
+    expect(screen.getByRole("group", { name: "Company options" })).toBeTruthy();
+  });
+
+  it("closes the panel when the person clicks outside it", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await openCompanyPanel(user);
+
+    await user.click(document.body);
+    expect(screen.queryByRole("group", { name: "Company options" })).toBeNull();
+  });
+
+  it("closes on Escape and returns focus to the Company button", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await openCompanyPanel(user);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Company options" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Company/ }));
+  });
+
+  it("clears every selected company with Clear companies", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const panel = await openCompanyPanel(user);
+
+    await user.click(within(panel).getByText("Synthetic Co"));
+    await user.click(within(screen.getByRole("group", { name: "Company options" })).getByRole("button", { name: "Clear companies" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ company: undefined }));
+    expect(screen.getByRole("button", { name: "Company: Any company" })).toBeTruthy();
+    // The Clear button unmounts with the last selection; focus returns to the Company button so
+    // Escape still closes the panel.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Company/ }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Company options" })).toBeNull();
+  });
+});
