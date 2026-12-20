@@ -116,4 +116,4 @@ stay unchanged.
 
 ## Status
 
-- REFER-setup-gate: registered — CEO review D-936 — 2026-12-21 — branch agent/queue/refer-setup-gate.
+- REFER-setup-gate: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · a5b4 — 2026-12-21 — branch agent/queue/refer-setup-gate.
