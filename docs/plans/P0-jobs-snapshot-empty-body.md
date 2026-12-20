@@ -61,6 +61,11 @@ gets 0 bytes until the next hourly warm or the 90-minute max age.
    still served with its age.
 4. Live readback after deploy: `GET /api/jobs/results?offset=0` answers a valid JSON body with `jobs` and
    `total`; `GET /jobs` server HTML carries the jobs list and count.
+5. Note for the fixer: the hourly warm at 11:03:59Z stored another empty body, so the empty 200 repeats
+   on every warm tick (not a one-off). Record the body length and the rejection reason in the warm result
+   (`stored: false, reason: "invalid body"` / `"empty body"`) so the `[snapshot]` log line shows it; the
+   container answers the same URL with 135,674 bytes when the request carries an `Authorization` header
+   (bypassing the snapshot), so the guard is the fix and the warm log is the diagnosis.
 
 ## Acceptance
 
