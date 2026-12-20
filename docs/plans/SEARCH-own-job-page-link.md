@@ -52,7 +52,8 @@ Source on main `cb156940c` (identical to live `1bdd8b3e7`):
   `total: 0`.
 - `server/db.ts:2001-2003` `companyDomainFromTargetUrl` → `directEmployerDomainFromTargetUrl`;
   `:2030-2034` `resolveEmployerFromTargetUrl` returns `{ domain: "skipwait.me", evidence: "direct-domain" }`
-  for the job page URL, so the send path (`:2692`, `:2760`) also resolves skipwait.me.
+  for the job page URL, so the send path (`:2692`, `:2760`) also resolves skipwait.me and refuses a
+  Stripe-selected send with "This posting looks like skipwait.me's, not Stripe's."
 - `client/src/pages/Ask.tsx:93-99` — the ask page maps the preview's `companyDomain` to a directory
   company (`companies.find(item => domainBelongsToCompany(preview.companyDomain, item.domains))`), so
   `/ask?jobUrl=<skipwait job url>` binds the request to `skipwait.me`;
@@ -93,17 +94,25 @@ Source on main `cb156940c` (identical to live `1bdd8b3e7`):
    the D-754 "This role is no longer listed." shape or an honest unreachable link). Keep `skipwait.me`
    as a company for a typed `skipwait.me` query or a real skipwait.me careers page; only the
    `/jobs/<id>` path is a job page.
-5. Red-first tests: `shared/jobPath.test.ts` (own job page URL forms: canonical, no slug, stale slug,
+5. In `server/db.ts` `resolveEmployerFromTargetUrl`, before `companyDomainFromTargetUrl`: when
+   `ownJobPageId(normalizedTargetRoleUrl)` answers an id, read the catalog job's listed company primary
+   domain (same verified-source and listed-company predicates as the lookup) and return
+   `{ domain, evidence: "verified-job-source", companyName }`; an unknown id returns undefined so the
+   send refuses honestly. This keeps the send path (`:2692`, `:2760`) from resolving skipwait.me for a
+   SkipWait job page URL and refusing a Stripe-selected send.
+6. Red-first tests: `shared/jobPath.test.ts` (own job page URL forms: canonical, no slug, stale slug,
    `www.`, http, query string, non-job path, other host), `server/jobLinkPreview.test.ts`
    (`POST /api/job-link/preview` with the skipwait.me job URL answers `companyDomain: "stripe.com"`,
    `companyName: "Stripe"`, `roleTitle` the job title, `catalogListed: true`, `status: "fresh"`; closed
    job answers unreachable; unknown id answers unreachable and never skipwait.me; the Stripe apply URL
    control unchanged), `server/jobLinkCatalogLookup.test.ts` (lookup by id returns the listed company's
-   primary domain and title; closed flag), and `server/search.test.ts`
+   primary domain and title; closed flag), `server/search.test.ts`
    (`q=<skipwait job url>&locationDetails=1` answers `companies: [stripe]`, `jobs: [491182]`, `total: 1`,
    `jobLink.companySlug: "stripe"`; `q=<stripe apply url>` unchanged; `q=skipwait.me` still answers the
-   skipwait.me company; closed/unknown id honest).
-6. Live readback before the row is done: `POST /api/job-link/preview` with
+   skipwait.me company; closed/unknown id honest), and `server/askFromJob.test.ts`
+   (`resolveEmployerDomainFromTargetUrl` on the job page URL answers stripe.com with
+   `verified-job-source`; a Stripe-selected send succeeds; an unknown id is undefined).
+7. Live readback before the row is done: `POST /api/job-link/preview` with
    `https://skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing`
    answers `companyDomain: "stripe.com"`, `companyName: "Stripe"`, `roleTitle` the job title,
    `catalogListed: true`; `GET /api/search?q=<same url>&locationDetails=1&offset=0` answers
@@ -119,4 +128,4 @@ Source on main `cb156940c` (identical to live `1bdd8b3e7`):
 
 ## Status
 
-- SEARCH-own-job-page-link: todo — registered by CEO review (D-866), 2026-12-20.
+- SEARCH-own-job-page-link: in progress — DeepSeek V4.1 Flash 1214 · f4d4 — 2026-12-20 — branch agent/queue/search-own-job-page-link: `ownJobPageId` in `shared/jobPath.ts`; catalog lookups by job id in `server/jobLinkCatalogLookup.ts`; preview route, search and send-path (`server/db.ts`) resolve a SkipWait job page URL to the real employer, never skipwait.me; focused suites (`shared/jobPath`, `jobLinkCatalogLookup`, `jobLinkPreview`, `search`, `askFromJob`) and `pnpm check` pass; live readback pending deploy.

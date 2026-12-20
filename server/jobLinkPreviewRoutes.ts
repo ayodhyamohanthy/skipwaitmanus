@@ -1,9 +1,10 @@
 import express, { type Express } from "express";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
 import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { ownJobPageId } from "../shared/jobPath";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch } from "./jobLinkCatalogLookup";
+import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch, type JobLinkCatalogPreviewByIdLookup } from "./jobLinkCatalogLookup";
 import { employerHandlesFromTargetUrl, employerSuggestionFromTargetUrl, type EmployerSuggestion } from "./employerSuggestion";
 
 type Preview = (url: string, resolve: (url: string) => Promise<string | undefined>) => Promise<JobLinkPreview>;
@@ -15,6 +16,8 @@ export type JobLinkPreviewRouteDeps = {
   suggestEmployer?: SuggestEmployer;
   /** START-catalog-preview (D-754): read-only catalog lookup for a permitted board job link; absent means today's answer. */
   lookupCatalogJob?: JobLinkCatalogLookup;
+  /** SEARCH-own-job-page-link (D-866): catalog lookup by job id for a SkipWait job page URL; defaults to the catalog read. */
+  lookupCatalogJobById?: JobLinkCatalogPreviewByIdLookup;
 };
 
 /** START-catalog-preview (D-754): a catalog-listed job is verified by SkipWait's own catalog, never a fetched page. */
@@ -108,10 +111,24 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
       const suggest = deps.suggestEmployer ?? employerSuggestionFromTargetUrl;
       const forbidden = isForbiddenJobLinkHost(host);
       const canonicalUrl = normalizeTargetRoleUrl(url);
+      // SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job by its id, never
+      // the skipwait.me directory company; answer it from the catalog like the D-754 board preview.
+      let result: JobLinkPreview | undefined;
+      const ownJobId = ownJobPageId(canonicalUrl);
+      if (ownJobId !== null) {
+        let match: JobLinkCatalogMatch | null = null;
+        try {
+          const lookup = deps.lookupCatalogJobById ?? (await import("./jobLinkCatalogLookup")).createJobLinkCatalogPreviewByIdLookup();
+          match = await withJobLinkCatalogLookupTimeout(lookup(ownJobId));
+        } catch { match = null; }
+        result = match ? catalogPreview(canonicalUrl, match) : {
+          canonicalUrl, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+          reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+        };
+      }
       // START-catalog-preview (D-754): answer a permitted board job from the open catalog row before
       // today's hosted-board answer. Forbidden hosts are never looked up; a failed read falls back.
-      let result: JobLinkPreview | undefined;
-      if (!forbidden && deps.lookupCatalogJob) {
+      if (!result && !forbidden && deps.lookupCatalogJob) {
         const board = permittedJobBoardFromUrl(canonicalUrl);
         if (board?.isJobUrl && board.externalId) {
           try {
@@ -127,7 +144,7 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
       }
       // BUG-3329: a permitted hosted board a strict resolver could not name (for example an
       // unknown Lever/Teamtailor tenant) still gets its tenant's exact company as a suggestion.
-      if (!forbidden && !result.companyDomain && !result.companySuggestion) {
+      if (ownJobId === null && !forbidden && !result.companyDomain && !result.companySuggestion) {
         const suggestion = await safeSuggestion(suggest, result.canonicalUrl || canonicalUrl);
         if (suggestion) result = { ...result, companySuggestion: suggestion };
       }
