@@ -30014,7 +30014,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-remote-in-place-query.md",
       "syncedTo": "D-813",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
