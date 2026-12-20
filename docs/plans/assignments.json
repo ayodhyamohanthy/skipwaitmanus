@@ -26299,8 +26299,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/P0-greenhouse-metadata-values.md",
-      "syncedTo": "D-594",
-      "status": "todo",
+      "syncedTo": "D-615",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26876,8 +26876,8 @@
       "tier": 1,
       "lane": "firstvisit-preference-routing-release",
       "branch": "agent/queue/firstvisit-preference-routing-release",
-      "status": "todo",
-      "syncedTo": "D-619",
+      "status": "done",
+      "syncedTo": "D-622",
       "dependsOn": [
         "FIRSTVISIT-preference-routing"
       ],
@@ -27657,8 +27657,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-funnel-sandbox-exclusion.md",
-      "syncedTo": "D-712",
-      "status": "todo",
+      "syncedTo": "D-730",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28813,10 +28813,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/P0-jobs-results-remote-503.md",
       "tier": 2,
-      "syncedTo": "D-761",
+      "syncedTo": "D-767",
       "lane": "p0-jobs-results-remote-503",
       "branch": "agent/queue/p0-jobs-results-remote-503",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/jobExplorerStore.ts",
