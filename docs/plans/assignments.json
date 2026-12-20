@@ -30816,6 +30816,30 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-company-suggestions.md",
+      "syncedTo": "D-874",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-company-suggestions",
+      "title": "An agent acting for a seeker cannot suggest a company or list their suggestions: the company-suggestion routes are session-only and the agent API has no company-suggestions route (D-443)",
+      "lane": "agent-act-company-suggestions",
+      "branch": "agent/queue/agent-act-company-suggestions",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCompanySuggestions.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-company-suggestions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-874 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web cb156940c): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/company-suggestions answers 401 Sign in to suggest a company; GET /api/company-suggestions/mine answers 401 Sign in to view your suggestions; GET/POST /api/agent/v1/company-suggestions and GET /api/agent/v1/company-suggestions/mine answer 404 Not found. On main 150afa3f5: server/safetyRoutes.ts:62 POST /api/company-suggestions (session-only deps.resolveIdentity, reads { companyName, website, role, jobFunction }, calls createCompanySuggestion, records company_suggestion.filed, answers 201 { suggestion }, maps the store plain validation messages to 400), :76 GET /api/company-suggestions/mine (session-only, private no-store, answers { suggestions }); :32 and :53 are the safety-report routes, which stay in the person own signed-in session; server/_core/index.ts:596 mounts the routes with db.createCompanySuggestion and db.listMyCompanySuggestions; server/db.ts:1335 CompanyDemandVote = { id, companyName, jobFunction, alreadyRecorded }, :1344 createCompanySuggestion(userId, input) validates the name (2-160 chars, Name the company you want to see), the optional website (http(s)://, <=512), the optional jobFunction (jobFunctionSchema), and role (employee or seeker, default seeker), returns the person live row with alreadyRecorded: true on a repeat without spending the allowance, and answers You can suggest up to 3 companies a day on a fourth suggestion in 24 hours; :1370 listMyCompanySuggestions(userId) returns { id, companyName, jobFunction, status, createdAt } newest first, limit 50; server/seekerAgentRoutes.ts (56 /api/agent/v1/* routes) has no company-suggestions route; shared/seekerAgents.ts:29 has the three scopes lookup/draft/send and :437 AGENT_ERROR; client/src/pages/goal/seeker-small/GoalSuggestCompany.tsx:55 is the live /suggest-company form and client/src/components/referrer-home/referrerData.ts:407 posts the same route; client/public/llms.txt:51,66 lists the grant REST surface with no company-suggestions path. Add GET /api/agent/v1/company-suggestions (any live grant, own suggestions { id, companyName, jobFunction, status, createdAt }, newest first, limit 50) and POST /api/agent/v1/company-suggestions (send scope, strict { companyName, website?, role?, jobFunction? }, same createCompanySuggestion store: 201 { suggestion: { id, companyName, jobFunction, alreadyRecorded } }, repeat replay with alreadyRecorded: true, 400 with the store plain messages including the three-a-day cap) behind the existing agent switch, agentGuard and a 30/min route limiter; add AGENT_ERROR.companySuggestionScope and strict shared schemas; wire companySuggestions in server/seekerAgentDeps.ts to db.listMyCompanySuggestions and db.createCompanySuggestion; audit agent.company_suggestions_list/agent.company_suggestion_create with only the suggestion id and alreadyRecorded, never the company name, website or job function; llms.txt and pinned test updated; red-first server/seekerAgentCompanySuggestions.test.ts. Safety reports, account preferences, notifications, company alerts, circles, saved roles, resume upload, verified employers, alert channels, ATS consent and account deletion out of scope. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-alert-channels.md",
       "syncedTo": "D-869",
       "status": "done",
