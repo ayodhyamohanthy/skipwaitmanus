@@ -6,7 +6,7 @@
 | Lane / branch | `search-qualified-place-split` / `agent/queue/search-qualified-place-split` |
 | Depends on | none (shares `server/locationSearch.ts` with the open `LOC-typeahead-state-qualified` and `LOC-typeahead-country-short-names` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-816, D-793, D-804, D-770, D-759) |
-| Checked | main `2c2736f95` (live API read 2026-12-20), D-871 |
+| Checked | main `2c2736f95` (live API read 2026-12-20), D-877 |
 
 ## Why
 
@@ -117,4 +117,4 @@ ranking-order change.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-871 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-877 under D-200; docs-only carrier.

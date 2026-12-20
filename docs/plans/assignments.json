@@ -30552,7 +30552,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AUTH-referrer-passkey-gates.md",
       "syncedTo": "D-838",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30961,7 +30961,7 @@
       "tier": 2,
       "lane": "refer-coverage-invite-claim",
       "branch": "agent/queue/refer-coverage-invite-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-855",
       "dependsOn": [],
       "owns": [
@@ -31185,7 +31185,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-role-company-place-alias.md",
       "syncedTo": "D-868",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31235,9 +31235,32 @@
       "note": "D-870 CEO review (seeker journey, search; D-765, D-771, D-783, D-843, D-868, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7) GET /api/jobs/results?q=jobs%20for%20stripe&offset=0 answers total 0; ?q=jobs%20for%20google 1 with splitQuery for, splitLocation google; ?q=jobs%20for%20sofi 0 with splitQuery for, splitLocation sofi; ?q=work%20at%20stripe 0; ?q=work%20at%20google 0 with splitQuery work at, splitLocation google; ?q=work%20at%20sofi 0; ?q=working%20at%20stripe 0; ?q=stripe%20job 0; ?q=stripe%20job%20openings 0; ?q=google%20job 0; ?q=google%20job%20openings 0; while ?q=jobs%20at%20stripe 725, ?q=stripe%20jobs 725, ?q=google%20jobs 4, ?q=sofi%20jobs 67. GET /api/search?q=jobs%20for%20stripe kind job-title total 0; ?q=jobs%20for%20google kind company-name total 672 splitQuery for locationResult google none query for; ?q=work%20at%20stripe 0; ?q=work%20at%20google kind company-name total 35 splitQuery workato locationResult google none query Workato; ?q=stripe%20job 0; ?q=stripe%20job%20openings 0; ?q=google%20job%20openings 0. Code: server/companySearch.ts:41 COMPANY_SEARCH_WORDS has jobs but not singular job; :48-64 stripCompanySearchWord accepts only leading jobs at/careers at; server/search.ts:776-796 D-843 guard and :912 D-765 block call stripCompanySearchWord; server/jobExplorerStore.ts:437-461 resolveCompanySearchWordQuery and :764-771 D-843 pre-check only match a leading COMPANY_SEARCH_WORDS at pair. Fix: add singular job to COMPANY_SEARCH_WORDS; accept leading jobs for, work at and working at pairs beside the existing COMPANY_SEARCH_WORDS at pair in stripCompanySearchWord; export hasLeadingCompanySearchPhrase(query); a word that is part of a company's own name is never stripped and jobs, careers, work, working and jobs for alone stay unchanged. server/search.ts D-843 guard and D-765 block answer the company once the helper is extended; keep jobs in phoenix as the place, jobs for software engineer as the role search, and jobs at stripe, stripe careers, sofi jobs, remote jobs, jobs in bengaluru and engineer in bengaluru unchanged. server/jobExplorerStore.ts uses hasLeadingCompanySearchPhrase(query.q) in the D-843 pre-check before the trailing-place split so jobs for google, work at google, jobs for sofi and work at sofi skip the place split and resolveCompanySearchWordQuery searches the company's jobs first; stripe job, stripe job openings, jobs for stripe and work at stripe work through resolveCompanySearchWordQuery; keep D-795 place-only, D-770/D-815 place splits and D-783 job-search-word strips unchanged. Red-first tests in server/companySearch.test.ts, server/search.test.ts, server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts; live readback after deploy. Shares server/companySearch.ts, server/search.ts, server/jobExplorerStore.ts and server/jobExplorerRoutes.test.ts with the open SEARCH-role-company-place-alias and search rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
+      "id": "SEARCH-abbreviation-place-alias",
+      "title": "\"qa engineer\", \"ai engineer\", \"hr manager\", \"bi analyst\", \"pr manager\", \"pm analyst\" and \"sde engineer\" are split into a place (Qatar, Anguilla, Croatia, Burundi, Puerto Rico, Saint Pierre and Miquelon, Santiago del Estero) and a role word: /jobs answers 0 or 1 and the one search box answers the whole role's jobs",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-abbreviation-place-alias.md",
+      "tier": 2,
+      "lane": "search-abbreviation-place-alias",
+      "branch": "agent/queue/search-abbreviation-place-alias",
+      "status": "todo",
+      "syncedTo": "D-876",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-abbreviation-place-alias.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-876 CEO review (seeker journey, search; D-829, D-815, D-758, D-789, D-810, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5cbe16f7a, API 1bdd8b3e7, web 1bdd8b3e7): GET /api/jobs/results?q=qa%20engineer&offset=0 answers total 0 with splitQuery engineer, splitLocation qa while q=qa%20engineer%20remote answers 7 and /api/search?q=qa%20engineer%20remote answers 261; q=ai%20engineer 0 (engineer/ai) vs 1172; q=hr%20manager 1 (manager/hr) vs 58; q=bi%20analyst 0 (analyst/bi) vs 2; q=pr%20manager 0 (manager/pr) vs 7; q=qa%20analyst 1 vs 12; q=qa%20lead 1 vs 16; q=qa%20manager 1 vs 22; q=qa%20intern 0 vs 13; q=qa%20automation%20engineer 0 vs 26; q=hr%20executive 0 vs 1; q=hr%20recruiter 0 vs 1; q=bi%20developer 0 vs 7; q=ai%20researcher 0 vs 14; q=pm%20analyst 0 vs 0; q=sde%20engineer 0 vs 3249; GET /api/search?q=qa%20engineer&locationDetails=1&offset=0 answers kind job-title, total 11878, locationResult {location qa, state none, query engineer}; q=ai%20engineer 11878 (ai/none/engineer); q=hr%20manager 7331 (hr/matched/manager, locationTotal 1); q=bi%20analyst 901 (bi/none/analyst); q=pr%20manager 7331 (pr/none/manager); /jobs?q=qa%20engineer, /jobs?q=ai%20engineer, /jobs?q=bi%20analyst and /jobs?q=pr%20manager render 0 jobs match this search and /jobs?q=hr%20manager 1 job matches this search. Cause: server/locationSearch.ts:229 COMMON_WORD_PLACE_ALIASES guards only media, center, centre, art, ops, law, mobile, ios, ml and it (D-829); splitLeadingLocation (:270-291, D-815) has no short-alias guard (unlike splitTrailingLocation's location.length <= 2 && !afterIn at :254); server/data/gazetteer.json holds QA (Qatar), AI (Anguilla), HR (Croatia), BI (Burundi), PR (Puerto Rico), PM (Saint Pierre and Miquelon) and SDE (Santiago del Estero) as exact aliases. Fix: add qa, hr, ai, bi, pr, pm and sde to COMMON_WORD_PLACE_ALIASES so a leading or trailing abbreviation is never read as a place; keep real place splits (uk engineer 470, us engineer 5526, uae engineer 18, engineer in qatar, qa engineer in london, qa engineer remote) and every D-758/D-789/D-810/D-829 guard unchanged; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-qualified-place-split.md",
-      "syncedTo": "D-871",
+      "syncedTo": "D-877",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -31255,7 +31278,7 @@
         "docs/plans/SEARCH-qualified-place-split.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-871 CEO review (seeker journey, search; D-503, D-816, D-793, D-804, D-770, D-759, D-837, D-829, D-815, D-813, D-795, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20new%20york,%20ny answers total 3 with no split while ?q=engineer&location=new%20york,%20ny answers 1019; ?q=engineer%20in%20san%20francisco,%20ca 3 vs 1790; ?q=engineer%20in%20london,%20uk 2 vs 269; ?q=engineer%20in%20austin,%20tx 4 vs 201; ?q=engineer%20in%20toronto,%20on 16 vs 233; ?q=engineer%20in%20sydney,%20nsw 0 vs 68; ?q=engineer%20in%20seattle,%20wa 8 vs 507; ?q=engineer%20in%20dublin,%20ie 57 and ?q=engineer%20in%20london,%20united%20kingdom 269 split because ie and united kingdom are gazetteer terms. Code on main 2c2736f95: server/locationSearch.ts:216-243 splitTrailingLocation checks places.search(scoped ?? tail, { exact: true, limit: 1 }) against the gazetteer's own terms only and never applies the everyday country names (withCountryQualifiers, D-793) or the state/province codes (US_STATE_CODES/PROVINCE_CODES in server/jobPlaces.ts, D-816); server/jobExplorerStore.ts and server/search.ts call splitTrailingLocation. Fix: in server/locationSearch.ts splitTrailingLocation resolve a comma-qualified tail through the same qualifier rules the typeahead and the place resolver use — the everyday country names (withCountryQualifiers, D-793) and the state/province codes (US_STATE_CODES/PROVINCE_CODES from server/jobPlaces.ts, D-816) — so engineer in New York, NY returns { query: engineer, location: new york, ny }, engineer in San Francisco, CA { query: engineer, location: san francisco, ca }, engineer in London, UK { query: engineer, location: london, uk }, and engineer in Austin, TX, Toronto, ON, Sydney, NSW and Seattle, WA split the same way; keep the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio), the D-756/D-762/D-778/D-793/D-804/D-816 suggestions and every existing split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts with the open LOC-typeahead-state-qualified and LOC-typeahead-country-short-names rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-qualified-place-split.md."
+      "note": "D-877 CEO review (seeker journey, search; D-503, D-816, D-793, D-804, D-770, D-759, D-837, D-829, D-815, D-813, D-795, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20new%20york,%20ny answers total 3 with no split while ?q=engineer&location=new%20york,%20ny answers 1019; ?q=engineer%20in%20san%20francisco,%20ca 3 vs 1790; ?q=engineer%20in%20london,%20uk 2 vs 269; ?q=engineer%20in%20austin,%20tx 4 vs 201; ?q=engineer%20in%20toronto,%20on 16 vs 233; ?q=engineer%20in%20sydney,%20nsw 0 vs 68; ?q=engineer%20in%20seattle,%20wa 8 vs 507; ?q=engineer%20in%20dublin,%20ie 57 and ?q=engineer%20in%20london,%20united%20kingdom 269 split because ie and united kingdom are gazetteer terms. Code on main 2c2736f95: server/locationSearch.ts:216-243 splitTrailingLocation checks places.search(scoped ?? tail, { exact: true, limit: 1 }) against the gazetteer's own terms only and never applies the everyday country names (withCountryQualifiers, D-793) or the state/province codes (US_STATE_CODES/PROVINCE_CODES in server/jobPlaces.ts, D-816); server/jobExplorerStore.ts and server/search.ts call splitTrailingLocation. Fix: in server/locationSearch.ts splitTrailingLocation resolve a comma-qualified tail through the same qualifier rules the typeahead and the place resolver use — the everyday country names (withCountryQualifiers, D-793) and the state/province codes (US_STATE_CODES/PROVINCE_CODES from server/jobPlaces.ts, D-816) — so engineer in New York, NY returns { query: engineer, location: new york, ny }, engineer in San Francisco, CA { query: engineer, location: san francisco, ca }, engineer in London, UK { query: engineer, location: london, uk }, and engineer in Austin, TX, Toronto, ON, Sydney, NSW and Seattle, WA split the same way; keep the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio), the D-756/D-762/D-778/D-793/D-804/D-816 suggestions and every existing split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts with the open LOC-typeahead-state-qualified, LOC-typeahead-country-short-names and SEARCH-abbreviation-place-alias rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-qualified-place-split.md."
     }
   ]
 }
