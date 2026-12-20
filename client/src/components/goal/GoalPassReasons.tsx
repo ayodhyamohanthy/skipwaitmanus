@@ -2,7 +2,7 @@
 // shared/passReasons.ts, none preselected, Pass stays aria-disabled until a
 // pick. Keys 1-7 check a reason and never confirm (BRIEF.md §177).
 import * as Popover from "@radix-ui/react-popover";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import { cn } from "@/lib/utils";
 import { GoalButton } from "./GoalButton";
@@ -18,9 +18,11 @@ export type GoalPassReasonsProps = {
   confirmLabel: string;
   onConfirm(reason: PassReasonCode): void;
   onCancel(): void;
+  /** Optional content above the general reasons (D-886: rule-named decline choices on a rules request). */
+  children?: ReactNode;
 };
 
-export function GoalPassReasons({ open, onOpenChange, title, description, note, cancelLabel, confirmLabel, onConfirm, onCancel }: GoalPassReasonsProps) {
+export function GoalPassReasons({ open, onOpenChange, title, description, note, cancelLabel, confirmLabel, onConfirm, onCancel, children }: GoalPassReasonsProps) {
   const titleId = useId();
   const [picked, setPicked] = useState<PassReasonCode | null>(null);
 
@@ -48,6 +50,7 @@ export function GoalPassReasons({ open, onOpenChange, title, description, note, 
       >
         <p id={titleId} className="px-2 text-g-heading text-g-ink">{title}</p>
         <p className="px-2 text-g-meta text-g-ink-2">{description}</p>
+        {children}
         <div role="radiogroup" aria-labelledby={titleId} className="mt-2">
           {PASS_REASON_OPTIONS.map((option, index) => (
             <button

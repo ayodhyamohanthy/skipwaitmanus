@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
@@ -180,15 +181,24 @@ describe("the catch-up workflow", () => {
   it("can dispatch and read runs, nothing more", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
-  it("lets the newest CI completion decide", () => {
-    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
+  it("lets the newest CI completion decide, per head (D-865)", () => {
+    // The group is keyed by the head sha: the newest CI completion for a head supersedes an older pending
+    // decision for that same head, and a completion for a different head cannot cancel it. The catch-up
+    // itself also skips a head that an earlier run already decided (scripts/catchUpOncePerHead.mjs).
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \}\}\n {2}cancel-in-progress: true$/m);
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
-    expect(CATCH_UP).toMatch(/if: steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-api\.yml --ref main\s*$/);
+    expect(CATCH_UP).toMatch(/if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-api\.yml --ref main\s*$/);
     const dispatch = CATCH_UP.split("\n").filter(l => /gh workflow run/.test(l));
     expect(dispatch).toEqual(["        run: gh workflow run deploy-api.yml --ref main"]);
     expect(CATCH_UP).not.toMatch(/ -f | -F |--field|--raw-field|--json|reset_reviewer_passwords/);
+  });
+  it("keeps one if key on the dispatch step, combining the once-per-head skip and the owed check (D-900)", () => {
+    // Two `if:` keys in one step is invalid YAML: GitHub refused every catch-up run as a workflow file issue.
+    const step = CATCH_UP.slice(CATCH_UP.indexOf("- name: Dispatch Deploy API on main"));
+    expect(step.match(/^ {8}if:/gm)).toHaveLength(1);
+    expect(step).toMatch(/^ {8}if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.deploy == 'true'$/m);
   });
   it("never deploys itself: no wrangler, no Cloudflare secret, no secret but GITHUB_TOKEN, no gate bypass", () => {
     expect(CATCH_UP).not.toMatch(/wrangler|CLOUDFLARE_|require-green-release/);
@@ -210,9 +220,26 @@ describe("the catch-up workflow", () => {
   // a commit already live, shipped nothing, and no later event re-ran it. Deploy API now starts when CI
   // completes on main, and this pins that trigger rather than forbidding it. The catch-up keeps its own
   // job - a deploy the gate refused, and the case where main moved on before a green CI could ship.
-  it("starts on CI completing on main, not only on the push that preceded it", () => {
-    expect(API).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
-    expect(API).toMatch(/if: github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.conclusion == 'success'/);
+  it("is only dispatched by a path that decides first, never by CI completing on its own", () => {
+    // DEPLOY-one-dispatch-guard: the CI-completion trigger queued a deploy unconditionally, so it could not ask
+    // the shared guard whether one was already pending, and GitHub replaces a pending run in a group rather than
+    // queueing behind it. The catch-up and the reconciliation both decide first and both ask that guard.
+    expect(API).not.toMatch(/^ {2}workflow_run:/m);
+    expect(API).toMatch(/^ {2}workflow_dispatch:/m);
+    const catchUp = workflowText("deploy-api-catch-up.yml");
+    expect(catchUp).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+    const reconcile = workflowText("deploy-reconcile.yml");
+    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+  });
+  it("passes the API workflow selection assertion against the current dispatch-only trigger shape", () => {
+    // P0-deploy-api-workflow-assert (D-932): commit 342e6ba75 removed the workflow_run trigger from
+    // deploy-api.yml; the assertion script the deploy job runs must match the workflow it guards, or every
+    // Deploy API run fails at Assert API workflow selection (incident #4093).
+    const result = spawnSync("bash", ["scripts/assert-api-workflow-selection.sh"], {
+      cwd: new URL("..", import.meta.url),
+      encoding: "utf8",
+    });
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
   });
 });
 

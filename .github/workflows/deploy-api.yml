@@ -15,10 +15,12 @@ on:
   # (deploy only for a runtime change) is still enforced inside the workflow by
   # scripts/classify-api-changes.sh against the last deployed commit, so a docs-only merge still
   # resolves to classification=skip and touches nothing.
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+  # DEPLOY-one-dispatch-guard (D-890): the CI-completion trigger was removed on 20 Dec 2026. It queued a deploy
+  # unconditionally, so it could not ask the shared guard whether one was already pending, and GitHub replaces a
+  # pending run in a concurrency group rather than queueing behind it: 34 runs on main that evening, 22 cancelled
+  # with zero jobs, production stuck for over two hours. Every automatic deploy now comes from a path that decides
+  # first - deploy-api-catch-up.yml and deploy-reconcile.yml, both on CI completion, both through
+  # scripts/deployDispatchGuard.mjs - and a person can still dispatch by hand.
   workflow_dispatch:
     inputs:
       reset_reviewer_passwords:
