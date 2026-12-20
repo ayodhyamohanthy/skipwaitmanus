@@ -189,8 +189,14 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   // D-756: a bare ambiguous city name ("San Francisco", "SF", "Dublin") gets one bare-name
   // suggestion first, matching every spelling the facet groups under that name; the specific
   // City, Region, Country suggestions stay after it, and a qualified query stays precise.
+  // D-854: when the exact city match is only an alias of the query and an exact country match
+  // exists ("USA" → Concord), the country comes first and no bare city name is added.
   const exactCity = sharedRegion ? undefined : exactMatches.find(match => match.place.kind === "city");
-  if (exactCity) {
+  const exactCountry = exactMatches.some(match => match.place.kind === "country");
+  const cityNamedByQuery = exactCity
+    ? [exactCity.place.name, exactCity.place.asciiName].some(name => foldLocation(name) === folded)
+    : false;
+  if (exactCity && (cityNamedByQuery || !exactCountry)) {
     const sameName = places.search(exactCity.place.name, { exact: true, kinds: ["city"], limit: 2 });
     if (sameName.length > 1) addBareName(exactCity.place.name, "city");
   }
