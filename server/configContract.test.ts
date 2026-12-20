@@ -612,3 +612,13 @@ it("one-tap pay sign-in release turns the Pages build flag on and keeps the loca
   expect(build).toMatch(/^\s+VITE_ONE_TAP_PAY_SIGNIN:\s+"true"$/m);
   expect(workerPassthroughKeys()).not.toContain("VITE_ONE_TAP_PAY_SIGNIN");
 });
+
+// BILLING-checkout-host (D-614, D-921): the public billing host override is server config the container
+// reads, so it must be declared blank in .env.example and forwarded through the Worker allowlist.
+// Blank keeps the default billing.skipwait.me; the helper rewrites only Chargebee hosts.
+it("billing checkout host override is declared blank and reaches the container", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^CHARGEBEE_PUBLIC_CHECKOUT_HOST=$/m);
+  expect(workerPassthroughKeys()).toContain("CHARGEBEE_PUBLIC_CHECKOUT_HOST");
+  expect(readFileSync(join(ROOT, "server/chargebeeCheckoutHost.ts"), "utf8")).toContain("CHARGEBEE_PUBLIC_CHECKOUT_HOST");
+});
