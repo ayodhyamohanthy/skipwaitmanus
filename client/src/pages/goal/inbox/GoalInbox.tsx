@@ -33,6 +33,7 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 
 export const GOAL_PAGE = { goalLine: "Keep your referrals moving." };
 const SUBTITLE = "Every referrer is work-email verified. Names stay private until they accept.";
@@ -144,9 +145,13 @@ export default function GoalInbox() {
             <GoalButton variant="primary" leadingIcon={LockKeyhole} className="mt-4" onClick={() => openSignIn()}>Sign in</GoalButton>
           </GoalNextStep>
           {/* D-716: a referrer reading the Inbox gets the work-email-only sign-in, never only the seeker default. */}
-          <p className="mt-4 text-g-meta leading-relaxed text-g-ink-3">
-            Give referrals? You can <a href={referrerSignInHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
-          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="text-g-meta leading-relaxed text-g-ink-3">
+              Give referrals? You can <a href={referrerSignInHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
+            </p>
+            {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+            <ReferrerPasskeySignInLink returnTo="/inbox" primary={false} />
+          </div>
         </div>
       </main>
     );
