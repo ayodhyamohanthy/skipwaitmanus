@@ -113,4 +113,4 @@ keep the local default as `origin/main`.
 
 ## Status
 
-- P0-shared-file-drift-base: in progress — ZCode · 6ac6 — 2026-12-20 — branch agent/queue/p0-shared-file-drift-base.
+- P0-shared-file-drift-base: done — 515c49de1 — ZCode · 6ac6 — 2026-12-20 — branch agent/queue/p0-shared-file-drift-base. `resolveBase()` in `scripts/sharedFileDrift.mjs` uses `HEAD^1` when `GITHUB_REF` is `refs/pull/<n>/merge` and falls back to `origin/main` otherwise; red-first tests in `scripts/sharedFileDrift.test.ts` (12/12 pass: the merge-ref race passes, a merged result that drops a main line still fails, the non-merge-ref default still compares with `origin/main`, `resolveBase` fallback covered).
