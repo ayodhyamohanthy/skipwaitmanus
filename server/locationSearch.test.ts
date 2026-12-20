@@ -465,6 +465,46 @@ describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier in t
   });
 });
 
+describe("SEARCH-leading-place-space-qualifier (D-967): a place-first query with a space-qualified place", () => {
+  it.each([
+    "austin tx", "new york ny", "london uk", "san francisco ca", "bengaluru india", "toronto on", "sydney nsw",
+  ])("isKnownPlaceName(%j) is true", async phrase => {
+    expect(await isKnownPlaceName(phrase, index)).toBe(true);
+  });
+
+  it.each([
+    ["austin tx engineer", "engineer", "austin tx"],
+    ["new york ny engineer", "engineer", "new york ny"],
+    ["london uk engineer", "engineer", "london uk"],
+    ["san francisco ca engineer", "engineer", "san francisco ca"],
+    ["bengaluru india engineer", "engineer", "bengaluru india"],
+    ["toronto on engineer", "engineer", "toronto on"],
+    ["sydney nsw engineer", "engineer", "sydney nsw"],
+  ] as const)("splitLeadingLocation(%j) splits query %j and location %j", async (phrase, query, location) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it.each([
+    "nowhere tx engineer",
+    "zzzz tx engineer",
+    "austin tx",
+    "tx engineer",
+    // A bare work-mode phrase after the place ("austin tx hybrid jobs", "austin tx remote jobs") is
+    // read by the store's placeFirstWorkModeQuery/placeFirstRemoteQuery, not by splitLeadingLocation.
+    "austin tx hybrid jobs",
+    "austin tx remote jobs",
+  ])("splitLeadingLocation(%j) stays unsplit", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it("keeps the unqualified leading place and the trailing space-qualified form unchanged", async () => {
+    expect(await splitLeadingLocation("austin engineer", index)).toEqual({ query: "engineer", location: "austin" });
+    expect(await splitLeadingLocation("new york engineer", index)).toEqual({ query: "engineer", location: "new york" });
+    expect(await splitTrailingLocation("engineer in austin tx", index)).toEqual({ query: "engineer", location: "austin tx" });
+    expect(await splitTrailingLocation("engineer in new york ny", index)).toEqual({ query: "engineer", location: "new york ny" });
+  });
+});
+
 describe("SEARCH-bare-place-query (D-862): a bare multi-word place is the place, not a title word", () => {
   it.each([
     ["san francisco", "san francisco"],
