@@ -116,7 +116,8 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(rendered.rootHtml);
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.robots).toBe("noindex,follow");
-    expect(dom.body.textContent).toContain("No jobs were returned by this successful careers check.");
+    expect(dom.body.textContent).toContain("We can’t read Cedarworks’ job list yet. Its jobs may be on its own careers site.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
     expect(dom.querySelector('[role="alert"]')).toBeNull();
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
     expect(dom.querySelector('a[href="https://cedarworks.com/"]')?.textContent).toContain("official website");
@@ -132,10 +133,20 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(rendered.rootHtml);
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.robots).toBe("noindex,follow");
-    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
+    expect(dom.body.textContent).not.toContain("Check your connection");
     expect(dom.querySelector('a[href="/explore/cedarworks"]')?.textContent).toBe("Try again");
+    expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
+    expect(dom.querySelector('a[href="https://cedarworks.com/"]')?.textContent).toContain("official website");
     expect(dom.querySelector("time, [aria-label='Careers-site jobs'], [data-company-seo-presence]")).toBeNull();
     expect(dom.body.textContent).not.toMatch(/No jobs|0 jobs|No referrers|Referrers here/);
+  });
+
+  it("keeps the checked-sources wording when an empty check read a careers source", () => {
+    const input = ready({ state: "empty", jobs: [], total: 0, truncated: false, indexable: false, presence: "none" });
+    const dom = parse(renderCompanySeoHtml(input, NOW).rootHtml);
+    expect(dom.body.textContent).toContain("No jobs were returned by these checked careers sources.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
   });
 
   it("renders not-found with no company facts or canonical and a working search alternative", () => {
@@ -160,6 +171,31 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
     expect(dom.body.textContent).toContain("This list is partial.");
     expect(dom.body.textContent).toContain("not every company opening");
+  });
+
+  it("D-872: links a truncated directory page see-all line to the complete /jobs company list", () => {
+    const dom = parse(renderCompanySeoHtml(ready({ total: 74, truncated: true }), NOW).rootHtml);
+    const link = dom.querySelector("[data-company-seo-see-all]");
+    expect(link?.textContent).toBe("See all 74 jobs at Cedarworks");
+    expect(link?.getAttribute("href")).toBe("/jobs?company=cedarworks");
+    expect(dom.querySelectorAll('a[href="/jobs?company=cedarworks"]')).toHaveLength(1);
+    expect(dom.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
+    expect(dom.body.textContent).toContain("This list is partial.");
+    expect(dom.querySelector('a[href="#company-seo-source-1"]')?.textContent).toBe("Source 1");
+  });
+
+  it("D-872: omits the see-all link for an untruncated directory page and for a worldwide identity", () => {
+    const untruncated = parse(renderCompanySeoHtml(ready(), NOW).rootHtml);
+    expect(untruncated.querySelector("[data-company-seo-see-all]")).toBeNull();
+    expect(untruncated.querySelector('a[href^="/jobs?company="]')).toBeNull();
+    const worldwide = parse(renderCompanySeoHtml(ready({
+      identity: { kind: "worldwide", domain: "cedarworks.com" }, canonicalPath: "/companies/cedarworks.com",
+      total: 74, truncated: true,
+    }), NOW).rootHtml);
+    expect(worldwide.querySelector("[data-company-seo-see-all]")).toBeNull();
+    expect(worldwide.querySelector('a[href^="/jobs?company="]')).toBeNull();
+    expect(worldwide.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
+    expect(worldwide.body.textContent).toContain("This list is partial.");
   });
 
   it.each(["present", "none", "unknown"] as const)("renders only the known %s presence assertion", presence => {

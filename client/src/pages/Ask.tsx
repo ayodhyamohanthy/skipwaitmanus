@@ -36,7 +36,8 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
-import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { useCompany, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { hapticTick } from "@/lib/deviceNative";
 import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
@@ -75,6 +76,9 @@ export default function Ask() {
 
   const composer = useAskComposer(directoryCompany);
   const company = composer.discoveredCompany ? null : directoryCompany;
+  // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
+  const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
+  const companyPresence = company ? companyDetail.data?.referrerPresence : undefined;
 
   useEffect(() => {
     const companies = directory.data?.companies;
@@ -143,6 +147,12 @@ export default function Ask() {
 
             <div className="mt-5 grid gap-2">
               {company ? <GoalVerifiedMark mutedText className="font-semibold text-g-ink">{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
+              {company && companyPresence === "none" ? (
+                <>
+                  <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
+                  <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                </>
+              ) : null}
               <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
               {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
@@ -247,7 +257,7 @@ function AskFields({ composer, company, companies, getToken }: { composer: AskCo
           </div>
         ) : null}
         {composer.postSelection ? (
-          <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
+          <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your referral request first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
         ) : null}
       </div>
 

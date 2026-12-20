@@ -6,16 +6,22 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
+import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { referralDriveCreateSchema, type PublicReferralDrive } from "@shared/referralDrives";
 
-const { auth, routeState, navigate } = vi.hoisted(() => ({
-  auth: { isLoaded: true, isSignedIn: true },
+const { auth, routeState, navigate, access } = vi.hoisted(() => ({
+  auth: { isLoaded: true, isSignedIn: true, userId: "user-1" as string | null, getToken: async (): Promise<string | null> => "test-token" },
   routeState: { params: { driveSlug: "" } as Record<string, string>, matches: true },
   navigate: vi.fn(),
+  access: { current: null as unknown as ReferrerAccessState },
 }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
+vi.mock("@/hooks/useReferrerAccess", () => ({
+  useReferrerAccess: () => access.current,
+  referrerAccessKey: (userId: string | null) => ["referrer-access", userId],
+}));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useRoute: () => [routeState.matches, routeState.params],
@@ -26,6 +32,10 @@ import GoalReferralDrive, { GOAL_PAGE, askHrefForRole } from "./GoalReferralDriv
 import GoalCreateDrive, { DRIVE_CREATE_API_PATH, GOAL_PAGE as CREATE_GOAL_PAGE } from "./GoalCreateDrive";
 
 const SLUG = "drive_slug_0123456789abcdef";
+const CO_HOST_API_PATH = "/api/drives/co-host";
+const VERIFIED_ACCESS = { verified: true, domain: "acme.com", companyName: "Acme Labs", companyInitials: "AL" };
+const UNVERIFIED_ACCESS = { verified: false, domain: "", companyName: null, companyInitials: null };
+const CODE_REQUIRED_ACCESS = { ...VERIFIED_ACCESS, codeRequired: true };
 
 function makeDrive(overrides: Partial<PublicReferralDrive> = {}): PublicReferralDrive {
   return {
@@ -57,7 +67,10 @@ function mountDrive() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><GoalReferralDrive /></QueryClientProvider>);
 }
-const mountCreate = () => render(<GoalCreateDrive />);
+function mountCreate() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><GoalCreateDrive /></QueryClientProvider>);
+}
 
 function fillCreateForm(overrides: { title?: string; summary?: string; roleTitle?: string; roleUrl?: string; attest?: boolean } = {}) {
   if (overrides.title !== "") fireEvent.change(screen.getByLabelText("Drive title"), { target: { value: overrides.title ?? "Backend roles on our payments team" } });
@@ -70,6 +83,7 @@ const publish = () => fireEvent.click(screen.getByRole("button", { name: "Publis
 
 beforeEach(() => {
   auth.isLoaded = true; auth.isSignedIn = true;
+  access.current = { status: "verified", access: VERIFIED_ACCESS };
   routeState.params = { driveSlug: SLUG }; routeState.matches = true;
   navigate.mockReset();
   sessionStorage.clear();
@@ -100,10 +114,86 @@ describe("/drive/:driveSlug (DRIVE-ui)", () => {
     expect(firstAsk).toBe(`/ask?jobUrl=${encodeURIComponent("https://careers.acme.com/jobs/123")}`);
     expect(screen.getByRole("link", { name: "Request a referral" }).getAttribute("href")).toBe(firstAsk);
     expect(screen.getByRole("link", { name: "Request referral for Senior Backend Engineer" }).getAttribute("href")).toBe(firstAsk);
+    const cohost = screen.getByRole("button", { name: "Co-host this drive" });
+    expect(cohost).toBeTruthy();
+  });
+
+  it("signed-out colleague keeps the work-email sign-in link for co-hosting", async () => {
+    access.current = { status: "signed-out" };
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
     const cohost = screen.getByRole("link", { name: "Co-host this drive (colleagues at Acme Labs)" });
     expect(cohost.getAttribute("href")).toBe(referrerSignInHref(`/drive/${SLUG}`));
     expect(cohost.getAttribute("href")).toContain("intent=referrer");
     expect(cohost.getAttribute("href")).toContain(encodeURIComponent(`/drive/${SLUG}`));
+  });
+
+  it("an unverified signed-in visitor sees /verify in the co-host section, never the standalone sign-in", async () => {
+    access.current = { status: "unverified", access: UNVERIFIED_ACCESS };
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    const verify = screen.getByRole("link", { name: "Verify your work email" });
+    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).not.toContain("intent=referrer");
+    expect(screen.queryByRole("link", { name: /Co-host this drive/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
+  });
+
+  it("a code_required session sees the in-session work-email step-up in the co-host section and never posts co-host", async () => {
+    access.current = { status: "code_required", access: CODE_REQUIRED_ACCESS };
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    expect(await screen.findByText(/Confirm you still work at Acme Labs with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Co-host this drive/ })).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === CO_HOST_API_PATH)).toBe(false);
+  });
+
+  it("shows checking and retryable error states in the co-host section with no co-host action", async () => {
+    access.current = { status: "checking" };
+    const checking = mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    expect(screen.getByText("Checking your work email…")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Co-host this drive/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
+    checking.unmount();
+
+    const retry = vi.fn();
+    access.current = { status: "error", error: new Error("We could not check your work-email verification."), retrying: false, retry };
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    expect(screen.getByText("We could not check your work-email verification.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("link", { name: /Co-host this drive/ })).toBeNull();
+  });
+
+  it("a verified colleague co-hosts in one tap, POSTs the strict slug contract once and sees the success line", async () => {
+    routes[CO_HOST_API_PATH] = json({ slug: SLUG, coHost: true }, 201);
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    fireEvent.click(screen.getByRole("button", { name: "Co-host this drive" }));
+    expect(await screen.findByText("You're a co-host of this drive.")).toBeTruthy();
+    const calls = fetchMock.mock.calls.filter(([input]) => String(input) === CO_HOST_API_PATH);
+    expect(calls).toHaveLength(1);
+    const init = calls[0]![1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("same-origin");
+    expect((init.headers as Record<string, string>)["content-type"]).toContain("application/json");
+    expect(JSON.parse(String(init.body))).toEqual({ slug: SLUG });
+    expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
+  });
+
+  it("explains a company_employee_required co-host refusal plainly and never shows the raw code", async () => {
+    routes[CO_HOST_API_PATH] = json({ error: "company_employee_required" }, 403);
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    fireEvent.click(screen.getByRole("button", { name: "Co-host this drive" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Only verified employees at Acme Labs can co-host this drive.");
+    expect(alert.textContent).not.toContain("company_employee_required");
+    expect(screen.getByRole("button", { name: "Co-host this drive" })).toBeTruthy();
   });
 
   it("prefills the company request for an employee-shared role without a link and never invents a URL", async () => {
@@ -214,5 +304,77 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     routes[DRIVE_CREATE_API_PATH] = json({}, 500);
     publish();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("We couldn't publish this drive. Try again."));
+  });
+
+  it("a code_required session sees the in-session work-email step-up and no composer", async () => {
+    access.current = { status: "code_required", access: CODE_REQUIRED_ACCESS };
+    const { container } = mountCreate();
+    expect(screen.getByRole("heading", { level: 1, name: CREATE_GOAL_PAGE.goalLine })).toBeTruthy();
+    expect(await screen.findByText(/Confirm you still work at Acme Labs with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
+    expect(screen.queryByLabelText("Drive title")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publish drive" })).toBeNull();
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === DRIVE_CREATE_API_PATH)).toBe(false);
+  });
+
+  it("a signed-in unverified account sees the /verify card and no composer", () => {
+    access.current = { status: "unverified", access: UNVERIFIED_ACCESS };
+    const { container } = mountCreate();
+    assertGoalPage(container, CREATE_GOAL_PAGE);
+    const verify = screen.getByRole("link", { name: "Verify your work email" });
+    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).not.toContain("intent=referrer");
+    expect(screen.queryByLabelText("Drive title")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the loading state while the referrer verdict is checking and no composer", () => {
+    access.current = { status: "checking" };
+    const { container } = mountCreate();
+    expect(screen.getByRole("heading", { level: 1, name: CREATE_GOAL_PAGE.goalLine })).toBeTruthy();
+    expect(screen.getByTestId("goal-skeleton-rows")).toBeTruthy();
+    expect(screen.queryByLabelText("Drive title")).toBeNull();
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+  it("shows a retryable access error when the referrer verdict check fails and no composer", () => {
+    const retry = vi.fn();
+    access.current = { status: "error", error: new Error("We could not check your work-email verification."), retrying: false, retry };
+    mountCreate();
+    expect(screen.getByText("We could not check your work-email verification.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("Drive title")).toBeNull();
+  });
+
+  it("maps a verified publish refusal with verify_work_email to a plain sentence and a /verify link, never the raw code", async () => {
+    routes[DRIVE_CREATE_API_PATH] = json({ error: "verify_work_email" }, 403);
+    mountCreate();
+    fillCreateForm();
+    publish();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Verify your work email before publishing a drive.");
+    expect(alert.textContent).not.toContain("verify_work_email");
+    const verify = screen.getByRole("link", { name: "Verify your work email" });
+    expect(verify.getAttribute("href")).toBe("/verify");
+  });
+
+  it("maps rate_limited, operation_conflict and work_email_code_required refusals to plain copy, never raw codes", async () => {
+    routes[DRIVE_CREATE_API_PATH] = json({ error: "rate_limited" }, 429);
+    mountCreate();
+    fillCreateForm();
+    publish();
+    expect((await screen.findByRole("alert")).textContent).toContain("Too many tries. Wait a minute and try again.");
+    expect(screen.getByRole("alert").textContent).not.toContain("rate_limited");
+
+    routes[DRIVE_CREATE_API_PATH] = json({ error: "operation_conflict" }, 409);
+    publish();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("This drive was already published. Reload the page to see it."));
+
+    routes[DRIVE_CREATE_API_PATH] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
+    publish();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Confirm your work email with a code to continue."));
+    expect(screen.getByRole("alert").textContent).not.toContain("work_email_code_required");
   });
 });

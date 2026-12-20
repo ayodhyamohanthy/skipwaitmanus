@@ -9,10 +9,12 @@ import { companySeoDocumentSchema } from "@shared/companySeo";
 import { ASK_PREFILL_KEY, readAskPrefill } from "@/lib/askPrefill";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 
-const { state, go, read, retry, metadata } = vi.hoisted(() => {
+const { state, go, read, retry, metadata, access } = vi.hoisted(() => {
   const state: { enabled: boolean; requests: boolean; online: boolean; document: CompanySeoDocument | undefined; pending: boolean; error: boolean; redirect: string | null } = { enabled: true, requests: true, online: true, document: undefined, pending: false, error: false, redirect: null };
-  return { state, go: vi.fn(), read: vi.fn(), retry: vi.fn(), metadata: vi.fn() };
+  const access: { status: string; access?: Record<string, unknown> } = { status: "signed-out" };
+  return { state, go: vi.fn(), read: vi.fn(), retry: vi.fn(), metadata: vi.fn(), access };
 });
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => access }));
 // These module-boundary mocks preserve the real strict schemas while exercising both dark flags.
 vi.mock("@shared/companySeo", async importOriginal => ({ ...await importOriginal<typeof CompanySeoModule>(), get COMPANY_SEO_ENABLED() { return state.enabled; } }));
 vi.mock("@shared/companies", async importOriginal => ({ ...await importOriginal<typeof CompaniesModule>(), get DISCOVERED_REQUEST_ENABLED() { return state.requests; } }));
@@ -47,6 +49,7 @@ function ready(): CompanySeoDocument {
 
 beforeEach(() => {
   state.enabled = true; state.requests = true; state.online = true; state.document = ready(); state.pending = false; state.error = false; state.redirect = null;
+  access.status = "signed-out"; access.access = undefined;
   sessionStorage.clear(); go.mockReset(); read.mockReset(); retry.mockReset(); metadata.mockReset();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -89,8 +92,18 @@ describe("worldwide company door consumer edges", () => {
     expect(screen.getByRole("heading", { name: "Data Analyst" })).toBeTruthy();
     expect(screen.getByText(/Filters cover only these loaded jobs/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open Acme’s greenhouse careers source/ }).getAttribute("href")).toBe("https://acme.com/jobs");
-    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(referrerSignInHref("/companies/acme.com"));
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(referrerSignInHref());
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it("follows the signed-in referrer verdict on the work-email invitation (D-940)", () => {
+    access.status = "unverified"; access.access = { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null };
+    const unverified = render(<CompanySeoWorldwidePage domain="acme.com" />);
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify");
+    unverified.unmount();
+    access.status = "verified"; access.access = { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false };
+    render(<CompanySeoWorldwidePage domain="acme.com" />);
+    expect(screen.getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
   });
 
   it("never renders another domain or directory content under this worldwide canonical", () => {

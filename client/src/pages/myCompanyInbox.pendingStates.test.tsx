@@ -154,8 +154,9 @@ describe("My Company Inbox pending states", () => {
 });
 
 describe("queue empty state follows routing state", () => {
-  const stubRouting = (state: string) => stubFetch((url) => {
+  const stubRouting = (state: string, notifyNewAsk?: boolean) => stubFetch((url) => {
     if (url.includes("/api/referrer/home")) return { home: { routing: { state } } };
+    if (url.includes("/api/referrer-preferences")) return { preferences: typeof notifyNewAsk === "boolean" ? { notifyNewAsk } : {} };
     if (url.includes("/inbox")) return { requests: [] };
     return {};
   });
@@ -168,14 +169,30 @@ describe("queue empty state follows routing state", () => {
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
 
-  it("active referrers with capacity left see the quiet state and no open-capacity button", async () => {
+  it("active referrers with the review email on see the email promise and no open-capacity button", async () => {
+    stubRouting("active", true);
+    render(<Queue />);
+    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. We'll email you when a private request for your company arrives.")).toBeTruthy();
+    expect(screen.queryByText(/New requests show up here/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+  });
+
+  it("active referrers who turned the review email off see the plain quiet line and no email promise", async () => {
+    stubRouting("active", false);
+    render(<Queue />);
+    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
+    expect(screen.queryByText(/email you/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+  });
+
+  it("keeps the plain quiet line when the email preference is unknown", async () => {
     stubRouting("active");
     render(<Queue />);
     expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText(/New requests show up here/)).toBeTruthy();
-    // No email promise until the Resend key is live in prod (designer copy-truth rule).
+    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
     expect(screen.queryByText(/email you/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
 
   it("at-capacity referrers keep the open-capacity nudge", async () => {

@@ -14,7 +14,7 @@ import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
-import { jobLinkPreviewSchema, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
+import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
@@ -74,7 +74,7 @@ export default function GoalStart() {
     const timer = setTimeout(async () => {
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl }), signal: controller.signal });
+        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl, source: previewSourceLabel(), step: "landing_link_valid" }), signal: controller.signal });
         const payload = response.ok ? jobLinkPreviewSchema.safeParse(await response.json()) : null;
         if (requestId !== requestIdRef.current) return;
         if (payload?.success && payload.data.canonicalUrl === expectedCanonical) {
