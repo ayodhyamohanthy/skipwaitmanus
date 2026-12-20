@@ -30181,7 +30181,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-coverage-gaps-summary.md",
       "syncedTo": "D-820",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
