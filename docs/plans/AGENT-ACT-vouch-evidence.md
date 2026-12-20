@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-vouch-evidence` / `agent/queue/agent-act-vouch-evidence` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `48cd1d1cb` (live reads 2026-12-20), D-855 |
+| Checked | main `48cd1d1cb` (live reads 2026-12-20), D-858 |
 
 ## Why
 
@@ -213,4 +213,4 @@ own verified-employers routes and store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-vouch-evidence: todo — registered by D-855 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-vouch-evidence: todo — registered by D-858 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.

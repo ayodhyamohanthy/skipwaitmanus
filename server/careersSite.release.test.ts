@@ -126,17 +126,30 @@ describe("SEARCH-careers-site-release real-site blockers", () => {
     });
   });
 
-  it.each(["redirect_refused", "over_cap"] as const)("keeps an unread %s uncertain and uncached instead of saying no careers page exists", async reason => {
+  it("keeps an unread over_cap uncertain and uncached instead of saying no careers page exists", async () => {
     const fixture = world({});
     const io: BoardIo = {
       ...fixture,
       text: async (url, host) => new URL(url).pathname === "/" && host === example.domain
-        ? { ok: false, reason }
+        ? { ok: false, reason: "over_cap" }
         : fixture.text(url, host),
     };
     const site = await careersSiteFor(example, { io, now: () => T0 });
     expect.soft(site).toMatchObject({ state: "degraded", careersUrl: null });
     expect.soft(cachedCareersSite(example, T0)).toBeNull();
+  });
+
+  it("treats a redirect to another domain as nothing to read here, not a failed read (D-834)", async () => {
+    const fixture = world({});
+    const io: BoardIo = {
+      ...fixture,
+      text: async (url, host) => new URL(url).pathname === "/" && host === example.domain
+        ? { ok: false, reason: "redirect_refused", location: "https://www.eternal.com/careers" }
+        : fixture.text(url, host),
+    };
+    const site = await careersSiteFor(example, { io, now: () => T0 });
+    expect.soft(site).toMatchObject({ state: "none", careersUrl: null });
+    expect.soft(cachedCareersSite(example, T0)).toMatchObject({ state: "none" });
   });
 
   it.each([403, 429])("keeps HTTP %i degraded and uncached through the one-hour host backoff", async status => {
