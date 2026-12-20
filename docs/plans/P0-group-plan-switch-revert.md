@@ -114,4 +114,4 @@ release conditions were recorded before the flip and are not met:
 
 ## Status
 
-- P0-group-plan-switch-revert: in progress — DeepSeek V4.1 Flash 1214 · e1d6 — 2026-12-20 — branch agent/queue/p0-group-plan-switch-revert
+- P0-group-plan-switch-revert: done — 80423ddaa — DeepSeek V4.1 Flash 1214 · e1d6 — 2026-12-20 — branch agent/queue/p0-group-plan-switch-revert, [PR #3867](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3867). Flipped `GROUP_PLAN_ENABLED` to `"false"` in `wrangler.jsonc` and `VITE_GROUP_PLAN` to `"false"` in `.github/workflows/deploy-pages.yml`, with the comments updated to cite D-826 and the two open conditions (the owner's one-line yes to the exact Group sales and consent wording; `GROUP-qa` passing on the exact commit). `server/configContract.test.ts` and `server/groupPlanFlags.test.ts` 68/68 pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; live readback pending the merge and deploys.
