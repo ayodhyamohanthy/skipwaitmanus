@@ -521,4 +521,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the changed setting keys, never the values");
     expect(line).toContain("never the write-once signup language");
   });
+
+  it("documents the agent open-referrals routes and the truthful acting sentence (D-443, D-905)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own Open to referrals consent through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/open-referrals/consent"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/open-referrals`");
+    expect(line).toContain("`/open-referrals/options`");
+    expect(line).toContain("`/open-referrals/preview`");
+    expect(line).toContain("`/open-referrals/consent`");
+    expect(line).toContain("`GET /api/agent/v1/open-referrals` returns the grant owner's own consent state (any live grant)");
+    expect(line).toContain("`GET /api/agent/v1/open-referrals/options` lists the eligible companies and the requested company's open roles (any live grant, excluding the grant owner's own employers)");
+    expect(line).toContain("`POST /api/agent/v1/open-referrals/preview` returns the exact ceiling cards for a selection (any live grant, read-only)");
+    expect(line).toContain("`POST /api/agent/v1/open-referrals/consent` needs the `send` scope");
+    expect(line).toContain("same strict policy-versioned body with the `settings` source only (`after_request` is refused)");
+    expect(line).toContain("grants or revokes at once, replays an exact `idempotencyKey` without a second row and answers the same state");
+    expect(line).toContain("the audit log records only the consent boolean and company and role counts, never a company name, role title, job function, level band, country, preference or idempotency key");
+  });
 });
