@@ -815,6 +815,58 @@ describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases answer the R
   });
 });
 
+describe("SEARCH-work-from-home-query (D-796): work-from-home phrases answer the Remote work mode list", () => {
+  const remoteFirst = job({ id: 601, title: "Backend Engineer", locations: ["Remote"], workMode: "remote", publishedAt: "2026-12-02T00:00:00.000Z", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const office = job({ id: 602, title: "Backend Engineer", locations: ["Bengaluru"], workMode: "onsite", publishedAt: "2026-12-03T00:00:00.000Z", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteSecond = job({ id: 603, title: "Product Designer", locations: ["Remote"], workMode: "remote", publishedAt: "2026-12-01T00:00:00.000Z", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [remoteFirst, office, remoteSecond];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    searchJobs: async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote") =>
+      workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog,
+    ...over,
+  });
+
+  it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("%j answers only the remote jobs with the Remote location result", async query => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote") =>
+      workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, undefined, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual([601, 603]);
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched" });
+    expect(result.locationResult).not.toHaveProperty("query");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it.each([
+    ["work from home engineer", "engineer"],
+    ["wfh engineer", "engineer"],
+    ["work from home designer", "designer"],
+  ] as const)("%j searches %j with the Remote place", async (query, words) => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? catalog.filter(row => row.locations.includes("Remote")) : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5, "remote");
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: words });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps an explicit location or work mode the seeker chose", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("work from home", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("work from home", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result.jobs).toEqual([]);
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+  });
+
+  it("keeps plain title queries and remote alone unchanged", async () => {
+    const reads = vi.fn(async () => catalog);
+    const plain = await runUniversalSearch("data analyst", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("data analyst", SEARCH_JOB_LIMIT * 5);
+    expect(plain).not.toHaveProperty("locationResult");
+  });
+});
+
 
 describe("SEARCH-company-title-query (D-786): a company word and a role word find that company's jobs", () => {
   const openai = company({ id: 31, slug: "openai", name: "OpenAI", domains: ["openai.com"] });
