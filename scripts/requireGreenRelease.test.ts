@@ -529,6 +529,11 @@ describe.each([
       const conditions = lines.filter(l => /^ {4}if:/.test(l));
       if (file === "deploy-api.yml" && job === "migrate-db") {
         expect(conditions).toEqual(["    if: needs.source-retirement.outputs.mode == 'normal'"]);
+      } else if (file === "deploy-api.yml" && job === "resolve-target") {
+        // DEPLOY-on-ci-completion (20 Dec 2026): a CI run that concluded anything but success must not
+        // start a deploy at all. This is the opposite of a bypass - it refuses earlier than the release
+        // gate can - and it is the only condition this job carries.
+        expect(conditions).toEqual(["    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'"]);
       } else if (file === "deploy-api.yml" && job === "release-gate") {
         // DEPLOY-tip-only: the gate itself is skipped when main has moved past this run's commit, so a stale queued
         // run costs seconds instead of a full build; a manual dispatch is never skipped.
