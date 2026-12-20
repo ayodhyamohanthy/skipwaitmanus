@@ -31921,6 +31921,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-913 CEO review (D-515 stand-in, referrer journey sign-in; D-494, D-495, D-817, D-792, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 4ab702cff): GoalSignInDialog sets skipwait:referrer-otp-landing on mount (client/src/pages/goal/referrer/GoalReferrer.tsx:112) and renders <GoalOtpSignIn /> with no onSignedIn (:134); the page effect consumes the marker and sends the referrer to safeReturnTo || /inbox (:383-386). Under D-494 a returning referrer is password-first (GoalOtpSignIn.tsx:27); code, passkey and password-save paths reload the page when onSignedIn is absent (:88,96,99), but the password path calls window.location.assign(/referrer-home) (:93), so the dialog landing (/inbox or returnTo=/post-opportunity) is skipped and markReferrerOtpLanding(false) (only on dialog close/Escape, GoalReferrer.tsx:117,123) never runs, leaving the marker 1 in sessionStorage so a later /referrer visit in the same tab redirects to /inbox. ReferrerPasswordForm.tsx:31-38 posts { email, password } with no returnTo; server/_core/referrerPassword.ts:197 returns safeSignInReturnTo(body.returnTo, origin) ?? /referrer-home and the wrapper ignores the argument. Fix per packet docs/plans/REFER-password-signin-landing.md: in client/src/pages/goal/referrer/GoalOtpSignIn.tsx:93 change the password path no-onSignedIn fallback to window.location.reload() like the other paths, keeping onSignedIn() when provided; red-first tests in client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx (password with no onSignedIn reloads and never assigns /referrer-home; with onSignedIn calls it and does not reload; code/passkey paths unchanged). Keep ReferrerPasswordForm, GoalReferrerCodeForm, the server password route and the marker module unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-signin-landing.md."
+    },
+    {
+      "id": "ENTRY-wall-link",
+      "title": "The public referrals link page /referrer/wall-link is live but has no in-app entry: the verified-referrer account menu, referrer home and wall offer no public-link action, so a referrer can only reach it by typing the URL (D-481, D-568)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ENTRY-wall-link.md",
+      "tier": 2,
+      "lane": "entry-wall-link",
+      "branch": "agent/queue/entry-wall-link",
+      "status": "todo",
+      "syncedTo": "D-921",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AccountMenu.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "client/src/components/shellParts.goal.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/goal/discovery/GoalWall.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "design/goal-ui/captures/entry-wall-link/**",
+        "docs/plans/ENTRY-wall-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-921 CEO review (D-481 focus, D-153, D-568, D-891, D-898, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 63d82eb96, API 0b1be7b9c, web 1210a3618): GET https://skipwait.me/referrer/wall-link answers 200 and its route is in the live bundle assets/index-BWcmkoWj.js; GET https://skipwait.me/api/wall/referrer-link/me answers 401 Sign in with your work email to manage your public link, not 404; functions/_middleware.ts:135 allow-lists the page. Code read 20 Dec 2026 (main 63d82eb96): route client/src/App.tsx:239; page client/src/pages/goal/wall-link/GoalWallLink.tsx (work-email-only sign-in/verify at :83,:85; Turn on my public link at :93-94; heading at :131); grep -rn referrer/wall-link client/src server shared scripts functions returns only App.tsx:239, the page own sign-in links and functions/_middleware.ts:135; client/src/components/AccountMenu.tsx:82-94 referrer items are Referrer home, My Company Inbox, My impact and Share a referral drive, with Internal openings at :114 -> /wall and no public-link item; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:312-315 lists Verified work history and Share a referral drive; client/src/pages/goal/discovery/GoalWall.tsx:225-226 lists Share an opening you can refer for and, under the verified-referrer gate at :79, Share a referral drive; no email, notification or server path names the route; WALL-referrer-link is done (D-568 (3)(c), (4)) and no open row or PR covers the entry. Fix per packet docs/plans/ENTRY-wall-link.md: add Public referrals link -> /referrer/wall-link to ReferrerMenuItems under the verified/code_required gate, to the verified-referrer links paragraph on GoalReferrerHome, and to GoalWall beside the referrer links under canShareDrive; red-first accountMenu, shellParts.goal, referrerHomeGoal and discovery.goal tests; 1280/390 captures in design/goal-ui/captures/entry-wall-link/. No schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy or legal-text change; the page, its API, the public /w/:token page and stores stay unchanged. Packet docs/plans/ENTRY-wall-link.md."
     }
   ]
 }
