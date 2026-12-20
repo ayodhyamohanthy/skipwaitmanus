@@ -16,7 +16,26 @@
 // a merge deploys (the ten-minute deploy window was removed on 20 Dec 2026: founder, speed not gates).
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
+import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+
+/**
+ * The API paths whose change means the live API is owed a deploy.
+ *
+ * Deploy API used to carry a push trigger with a `paths:` list, and this read it (DEPLOY-on-ci-completion,
+ * 20 Dec 2026, removed that trigger). The list now lives in exactly one place - the runtime regex in
+ * scripts/classify-api-changes.sh, which the workflow itself uses to decide whether a change is runtime,
+ * pipeline or skip - so this reads that instead of a second copy nobody would keep in step.
+ * @returns {string[]} path patterns for matchesAnyPath
+ */
+export function apiPathsOf(classifierText) {
+  const line = /^runtime='\^\((.+)\)'/m.exec(classifierText ?? "");
+  if (!line) throw new Error("classify-api-changes.sh has no runtime pattern");
+  return line[1].split("|").map(part => {
+    const bare = part.replace(/^\^/, "").replace(/\$$/, "").replace(/\\\./g, ".");
+    if (!bare || bare.includes("(")) throw new Error(`classify-api-changes.sh runtime pattern has an unreadable alternative: ${part}`);
+    return bare.endsWith("/") ? `${bare}**` : bare;
+  });
+}
 import { boundedGitReader } from "./provenanceGitOutput.mjs";
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -138,7 +157,7 @@ async function readLiveSha() {
 async function main(env = process.env) {
   const ciHead = env.CI_HEAD_SHA ?? "";
   if (!FULL_SHA.test(ciHead)) throw new Error(`CI_HEAD_SHA is not a full SHA: ${ciHead}`);
-  const paths = webPathsOf(readFileSync(new URL("../.github/workflows/deploy-api.yml", import.meta.url), "utf8"));
+  const paths = apiPathsOf(readFileSync(new URL("./classify-api-changes.sh", import.meta.url), "utf8"));
   const mainTip = git("rev-parse", "HEAD");
   const ciOk = env.CI_CONCLUSION === "success" && env.CI_EVENT === "push" && env.CI_BRANCH === "main" && ciHead === mainTip;
   const liveSha = ciOk ? await readLiveSha() : null;

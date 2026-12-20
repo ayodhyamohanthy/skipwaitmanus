@@ -97,4 +97,4 @@ privacy, legal or ranking-order change. The referrer link uses the existing `ref
 
 ## Status
 
-- COMPANY-claim-referrer-path: todo — registered by CEO review (D-825), 2026-12-20.
+- COMPANY-claim-referrer-path: in progress — new-provider-19/deepseekv4.1-flash-1214 · c3d5 — 2026-12-20 — branch agent/queue/company-claim-referrer-path. Built: `CompanyClaim.tsx` adds `Want to give referrals instead?` + `Verify your work email` → `referrerSignInHref()` under `copy.signin`; `ExploreCompany.tsx` adds `Work at <Company>? Verify your work email` → `referrerSignInHref()` beside the claim link near the top (bottom link kept). Red-first `CompanyClaim.test.tsx` + `explore.test.tsx` 73/73; `pnpm check`, design-token audit, migration lint, deploy triggers, `pnpm build` green; 1280/390 captures + `manifest.json` + `PROOF.md` in `design/goal-ui/captures/company-claim-referrer-path/`. Live readback after deploy remains.
