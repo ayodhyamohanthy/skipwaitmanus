@@ -308,6 +308,8 @@ describe("D-473 private aggregate summary and 10% guardrail", () => {
   });
 
   it("serves the same summary through the database wrapper", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     summaryStore();
     const summary = await getSupplyRewardSummary(SEEKER);
     expect(summary).toMatchObject({ verifiedReferrersBroughtIn: 6, activeRewardRequestsRemaining: 5, monthlyCompaniesUnlocked: 2 });
