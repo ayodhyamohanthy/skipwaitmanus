@@ -23743,8 +23743,8 @@
     {
       "row": "BILLING-checkout-host",
       "packet": "docs/plans/BILLING-checkout-host.md",
-      "syncedTo": "D-511",
-      "status": "in-review",
+      "syncedTo": "D-921",
+      "status": "owner",
       "epic": "ROADMAP",
       "id": "BILLING-checkout-host",
       "title": "Hosted checkout opens on billing.skipwait.me, not skipwait.chargebee.com (Razorpay declines the unregistered provider origin)",
@@ -23763,7 +23763,7 @@
         "server/bandedCheckoutProvider.test.ts",
         "server/chargebeeBillingApi.test.ts"
       ],
-      "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses.",
+      "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses. | D-921 (20 Dec 2026, CEO review): moved status from in-review to owner; carrier PR #2473 merged 255827fb0 on 2026-12-10T20:10:34Z; remaining condition: the owner completes a live checkout on billing.skipwait.me and Razorpay's written website approval names that origin (D-512, D-065, D-434 (3)).",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -26800,8 +26800,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-link-first.md",
-      "syncedTo": "D-617",
-      "status": "in-review",
+      "syncedTo": "D-921",
+      "status": "done",
       "epic": "LANDING-link-first",
       "tier": 2,
       "dependsOn": [],
@@ -26833,7 +26833,7 @@
         "docs/plans/LANDING-link-first.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-617 owner request, Dec 19. Codex is preparing the dedicated implementation PR. Replace the two landing tabs with a single input, preserve the existing search and request destinations, and check localized desktop, phone and prerendered entry. No change to payments, sign-in, employer verification or referral submission."
+      "note": "D-617 owner request, Dec 19. Codex is preparing the dedicated implementation PR. Replace the two landing tabs with a single input, preserve the existing search and request destinations, and check localized desktop, phone and prerendered entry. No change to payments, sign-in, employer verification or referral submission. | D-921 (20 Dec 2026, CEO review): status done; carrier PR #3422 merged 2026-12-18T22:43:05Z; live web 194643ed1 serves the single field on / (\"Job title or job link\"), /es (\"Puesto o enlace\") and /pt-br (\"Cargo ou link da vaga\") with zero \"Job link\" tab text; headless Chromium 1280 and 390: title \"software engineer\" -> Search -> /explore?q=software+engineer, Greenhouse link -> Request a referral -> /ask?jobUrl=https%3A%2F%2Fboards.greenhouse.io%2Fstripe%2Fjobs%2F123456; D-617 acceptance met."
     },
     {
       "id": "FIRSTVISIT-email-steps-release",
@@ -27178,8 +27178,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
-      "syncedTo": "D-634",
-      "status": "in-review",
+      "syncedTo": "D-921",
+      "status": "owner",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27192,7 +27192,7 @@
         "docs/plans/QA-verify-fixed-bug-issues.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-633 CEO review (focus: open GitHub issues labelled bug or incident that no queue row covers yet; D-591, D-409, D-434, D-085): every remaining open bug issue is covered by an open PR/row, an auto-closing live-QA issue, or already fixed in code on main but still open because nobody verified the fix on the live canonical release and closed it. Evidence on main 51bcc2a80 and live (API 1341d952c, 2026-12-19): #3328 fixed in server/companyDirectoryRoutes.ts (live /api/companies/search?q=zscaler answers companies:[] with discovered Zscaler, not Scaler); #3054 fixed in server/jobSources/ashby.ts and lever.ts (live /api/companies/openai/jobs returns posting URLs, not /application); #3329 fixed in server/jobLinkPreviewRoutes.ts + server/employerSuggestion.ts (da2de9af5; live preview returns companySuggestion when the tenant resolves, NVIDIA depends on discovery which was degraded/unavailable at check time); #3177 fixed in server/creditLedger.ts ledgerIdempotencyKey (hashes long keys to h:<sha256>#<n> <=64 chars); #2387/#2382 fixed in client/src/components/CookieConsent.tsx (live Playwright at 1366x768, 1280x800, 390x664, 320x568: notice clear of the primary commit, 84px tall on phones); #1760 live /plans at 390x664 shows Claim Mid to Senior at y=441 within the first screen (page height 2,284 px, down from 3,756); #1731 live /explore/stripe shows 'Request now · goes to Stripe employees as they join' and no 'can't start an ask'; #1996 live /api/companies/stripe/jobs has 76 location facets (down from 204) with one Chicago entry; #3031 fixed in client/src/pages/explore/UniversalSearchResults.tsx; #2935/#2914/#2890/#2850 fixed in server/_core/googleOneTapIdentity.ts, DeviceAutoPrompt.tsx and e2e/one-tap-session.e2e.ts. Covered elsewhere: #3449 (PR #3451), #3396 (JOBS-numbered-pages), #2671/#2908 (PR #2906), #2879/#2661 (PERF-explore-lcp), #2823 (FIX-red-main-install-bar-outcomes), #2240 (PROCESS-git-stdout-bounds), #2239 (GROWTH-perf-budget), #2184/#2888 (auto-closing live-QA, D-409), #3404/#2912 (P0-seo-failing-source-reread), #102 (owner-provisioned analytics). Task: for each of the 14 issues record the exact live check (URL/command, response or measurement, release SHA, date), the fixing commit and the outcome in docs/qa/fixed-bug-issues-verification.md; close verified-fixed issues with an evidence comment; leave any that still reproduces open with the exact failing check and report blocked so a fix row can be registered. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; no issue closed on code reading alone; docs-only, focused script tests and required CI."
+      "note": "D-633 CEO review (focus: open GitHub issues labelled bug or incident that no queue row covers yet; D-591, D-409, D-434, D-085): every remaining open bug issue is covered by an open PR/row, an auto-closing live-QA issue, or already fixed in code on main but still open because nobody verified the fix on the live canonical release and closed it. Evidence on main 51bcc2a80 and live (API 1341d952c, 2026-12-19): #3328 fixed in server/companyDirectoryRoutes.ts (live /api/companies/search?q=zscaler answers companies:[] with discovered Zscaler, not Scaler); #3054 fixed in server/jobSources/ashby.ts and lever.ts (live /api/companies/openai/jobs returns posting URLs, not /application); #3329 fixed in server/jobLinkPreviewRoutes.ts + server/employerSuggestion.ts (da2de9af5; live preview returns companySuggestion when the tenant resolves, NVIDIA depends on discovery which was degraded/unavailable at check time); #3177 fixed in server/creditLedger.ts ledgerIdempotencyKey (hashes long keys to h:<sha256>#<n> <=64 chars); #2387/#2382 fixed in client/src/components/CookieConsent.tsx (live Playwright at 1366x768, 1280x800, 390x664, 320x568: notice clear of the primary commit, 84px tall on phones); #1760 live /plans at 390x664 shows Claim Mid to Senior at y=441 within the first screen (page height 2,284 px, down from 3,756); #1731 live /explore/stripe shows 'Request now · goes to Stripe employees as they join' and no 'can't start an ask'; #1996 live /api/companies/stripe/jobs has 76 location facets (down from 204) with one Chicago entry; #3031 fixed in client/src/pages/explore/UniversalSearchResults.tsx; #2935/#2914/#2890/#2850 fixed in server/_core/googleOneTapIdentity.ts, DeviceAutoPrompt.tsx and e2e/one-tap-session.e2e.ts. Covered elsewhere: #3449 (PR #3451), #3396 (JOBS-numbered-pages), #2671/#2908 (PR #2906), #2879/#2661 (PERF-explore-lcp), #2823 (FIX-red-main-install-bar-outcomes), #2240 (PROCESS-git-stdout-bounds), #2239 (GROWTH-perf-budget), #2184/#2888 (auto-closing live-QA, D-409), #3404/#2912 (P0-seo-failing-source-reread), #102 (owner-provisioned analytics). Task: for each of the 14 issues record the exact live check (URL/command, response or measurement, release SHA, date), the fixing commit and the outcome in docs/qa/fixed-bug-issues-verification.md; close verified-fixed issues with an evidence comment; leave any that still reproduces open with the exact failing check and report blocked so a fix row can be registered. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; no issue closed on code reading alone; docs-only, focused script tests and required CI. | D-921 (20 Dec 2026, CEO review): moved status from in-review to owner; carrier PR #3472 merged 9508dc9a2 on 2026-12-19T02:23:36Z; 10 issues closed with live evidence; remaining condition: the owner confirms #2935 #2914 #2890 #2850 with the Google account picker on Android (docs/qa/fixed-bug-issues-verification.md)."
     },
     {
       "row": "ROADMAP",
@@ -31814,7 +31814,7 @@
       "tier": 2,
       "lane": "search-in-company-query",
       "branch": "agent/queue/search-in-company-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-896",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31948,6 +31948,26 @@
       "note": "D-900 P0 fix (D-864/D-865 regression; D-212, D-541, D-551, D-166, D-085): commit 67d58caab (20 Dec 2026 14:39 IST) added the once-per-head step and left two if keys in the dispatch step of deploy-api-catch-up.yml:70-71, deploy-web-catch-up.yml:67-68 and release-verify-catch-up.yml:65-66; GitHub refuses each workflow file (gh run view 50638359884: This run likely failed because of a workflow file issue, no jobs) and every push to main since produces three failed runs with no catch-up. Fix per packet docs/plans/DEPLOY-catchup-duplicate-if.md: combine each dispatch step into one if (steps.once.outputs.skip != true && steps.owed.outputs.deploy/verify == true), pin one if key in the three workflow tests, add scripts/workflowDuplicateKeys.mjs and run it in scripts/check-deploy-triggers.mjs, red-first scripts/workflowDuplicateKeys.test.ts. No schema, migration, switch, env key, dependency, trigger, permission, deploy workflow, price, money, login, identity, privacy or legal-text change. Packet docs/plans/DEPLOY-catchup-duplicate-if.md."
     },
     {
+      "id": "P0-shared-file-drift-base",
+      "title": "P0: the shared-file-drift gate compares a pull request's merge ref against a live origin/main that moved after the merge ref was built, so valid PRs that touch docs/DECISIONS.md or docs/plans/assignments.json fail with lost status lines (#4005, #4021 and the registration PR #4044 failed only this check): compare against the main snapshot the merge ref merged (HEAD^1) instead",
+      "row": "QUEUE",
+      "packet": "docs/plans/P0-shared-file-drift-base.md",
+      "tier": 2,
+      "lane": "p0-shared-file-drift-base",
+      "branch": "agent/queue/p0-shared-file-drift-base",
+      "status": "todo",
+      "syncedTo": "D-920",
+      "dependsOn": [],
+      "epic": "QUEUE",
+      "owns": [
+        "scripts/sharedFileDrift.mjs",
+        "scripts/sharedFileDrift.test.ts",
+        "docs/plans/P0-shared-file-drift-base.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-920 CEO review (D-515 stand-in, board's red, blocked and re-sync rows focus; D-509, D-082, D-370, D-200, D-085): 20 Dec 2026 CI run 50629624791 for PR #4005 (SEARCH-company-work-phrases, head 478898833) checked out refs/remotes/pull/4005/merge = 035164089 (parents 0d2c9b40e5 main and 478898833 head; created 13:12:12Z; git diff 478898833 035164089 empty; head already contains 0d2c9b40e5) and fetched origin/main at 13:19:01Z = 586901965 (PRs #4016 at 13:15:38Z and #4017 at 13:16:08Z merged after the merge ref's base), so scripts/sharedFileDrift.mjs checkSharedFiles() (origin/main base vs HEAD) failed the queue gate at 13:19:43Z with assignments.json would lose 2 line(s) main carries, e.g. \"status\": \"done\" — one extra status done line and the D-879 REFER-home-public-ref row note; PR #4021 (head 14b62af5b, run 50633895004) failed the same step at 13:56:33Z; the registration PR #4044 failed the same step on 20 Dec at 15:16:38Z, 15:54:34Z, 16:40:17Z, 16:55:01Z and again while queued on newer main; every other check on those heads was SUCCESS. Both red rows later landed. Scratch-repo reproduction: the current script exits 1 on the merge ref after main moves; base HEAD^1 exits 0. Fix: in scripts/sharedFileDrift.mjs use HEAD^1 as the comparison base when GITHUB_REF matches ^refs/pull/\\d+/merge$ and HEAD^1 resolves (the exact main snapshot GitHub merged), keep origin/main for local and other runs; red-first tests in scripts/sharedFileDrift.test.ts (merge-ref race passes; true loss through a merge ref still fails; default unchanged). No app runtime, schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-credits.md",
       "syncedTo": "D-904",
@@ -32067,6 +32087,29 @@
       "note": "D-915 CEO review (seeker journey, search; D-503, D-813, D-833, D-857, D-871, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main deb9565f9, API 0b1be7b9c, web 0b1be7b9c): GET /api/jobs/results?q=jobs%20in%20india%20remote answers total 30 with splitQuery in india and splitLocation remote while location=india&workMode=remote answers 205; q=engineer%20in%20india%20remote 1 vs q=engineer&location=india&workMode=remote 23; q=engineer%20in%20london%20remote 1 vs 17; q=engineer%20in%20usa%20remote 0 vs 721; q=jobs%20in%20bengaluru%20remote 0 vs location=bengaluru&workMode=remote 11; q=engineer%20in%20bengaluru%20remote 0 vs 3; q=engineer%20in%20india%20remote%20jobs 1 vs 23; controls q=bengaluru%20remote%20jobs 11 (splitLocation bengaluru, splitWorkMode remote), q=remote%20jobs%20in%20bengaluru 11, q=remote%20engineer%20in%20india 23, q=remote%20jobs%20in%20india 205; /api/search?q=jobs%20in%20india%20remote&locationDetails=1 answers total 1 with locationResult location remote, state none, query in india and q=engineer%20in%20india%20remote total 1 with query engineer in india. Cause on main deb9565f9: server/locationSearch.ts:331-378 splitTrailingLocation reads the final remote as location remote (:364) and leaves in <place> in the query; shared/jobsResults.ts:313-326 placeFirstRemoteQuery rejects place words containing in (:318); server/jobExplorerStore.ts:753-830 and server/search.ts:585-601,863-945 never read an in <place> remote phrase. Fix per packet docs/plans/SEARCH-in-place-remote-query.md: add inPlaceRemoteQuery(query) in shared/jobsResults.ts (trailing remote phrase after in <place> or in the <place> -> { place, query }), apply it in server/jobExplorerStore.ts and server/search.ts with the gazetteer check and splitWorkMode remote, splitLocation place, splitQuery only when role words remain; red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-in-place-remote-query.md."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-filter-row-click.md",
+      "syncedTo": "D-914",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-company-filter-row-click",
+      "title": "Clicking a company row in the /jobs Company filter closes the dropdown without selecting it: the row is a label wrapping a checkbox and the dropdown's onBlur closes the panel before the label click toggles the checkbox, so only the small checkbox works (D-914)",
+      "lane": "jobs-company-filter-row-click",
+      "branch": "agent/queue/jobs-company-filter-row-click",
+      "owns": [
+        "client/src/pages/jobs/JobsResultsFilters.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/JobsResultsFilters.test.tsx",
+        "design/goal-ui/captures/jobs-company-filter-row-click/**",
+        "docs/plans/tasks/0002-JOBS-company-filter-row-click.json",
+        "docs/plans/JOBS-company-filter-row-click.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-914 CEO review (seeker journey, search; D-432, D-503, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1e43dadc8, API 0b1be7b9c, web 1210a3618): /jobs?q=engineer&location=India shows 545 jobs; open the Company filter (Company: Any company) and click/tap the Okta row text: the Company options panel closes and the URL stays /jobs?q=engineer&location=India with 545 jobs; clicking the small checkbox beside Okta works: /jobs?q=engineer&company=okta&location=India 47 jobs; on a phone (390, touch) tapping the Okta row closes the dropdown without selecting while tapping the checkbox selects. Code: client/src/pages/jobs/JobsResultsFilters.tsx:56-184 CompanyMultiSelect; :99-100 onBlur closes the panel when relatedTarget is outside; :153-171 each option row is a label wrapping a checkbox; clicking the label text blurs with relatedTarget null so setOpen(false) removes the panel before the label click toggles the checkbox. Tests click the checkbox directly (JobsResultsPage.test.tsx:229,231), so the row-click path is untested. Fix per packet docs/plans/JOBS-company-filter-row-click.md: make the company row click/tap select the company without the blur closing the panel first, keeping the checkbox, label, filter input, Escape/outside close and Clear companies; red-first tests for row click, checkbox click, outside click, Escape and Clear; 1280/390 captures in design/goal-ui/captures/jobs-company-filter-row-click/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-company-filter-row-click.md."
+    },
+    {
       "id": "ENTRY-wall-link",
       "title": "The public referrals link page /referrer/wall-link is live but has no in-app entry: the verified-referrer account menu, referrer home and wall offer no public-link action, so a referrer can only reach it by typing the URL (D-481, D-568)",
       "row": "ROADMAP",
@@ -32075,7 +32118,7 @@
       "lane": "entry-wall-link",
       "branch": "agent/queue/entry-wall-link",
       "status": "todo",
-      "syncedTo": "D-921",
+      "syncedTo": "D-928",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -32090,7 +32133,7 @@
         "docs/plans/ENTRY-wall-link.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-921 CEO review (D-481 focus, D-153, D-568, D-891, D-898, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 63d82eb96, API 0b1be7b9c, web 1210a3618): GET https://skipwait.me/referrer/wall-link answers 200 and its route is in the live bundle assets/index-BWcmkoWj.js; GET https://skipwait.me/api/wall/referrer-link/me answers 401 Sign in with your work email to manage your public link, not 404; functions/_middleware.ts:135 allow-lists the page. Code read 20 Dec 2026 (main 63d82eb96): route client/src/App.tsx:239; page client/src/pages/goal/wall-link/GoalWallLink.tsx (work-email-only sign-in/verify at :83,:85; Turn on my public link at :93-94; heading at :131); grep -rn referrer/wall-link client/src server shared scripts functions returns only App.tsx:239, the page own sign-in links and functions/_middleware.ts:135; client/src/components/AccountMenu.tsx:82-94 referrer items are Referrer home, My Company Inbox, My impact and Share a referral drive, with Internal openings at :114 -> /wall and no public-link item; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:312-315 lists Verified work history and Share a referral drive; client/src/pages/goal/discovery/GoalWall.tsx:225-226 lists Share an opening you can refer for and, under the verified-referrer gate at :79, Share a referral drive; no email, notification or server path names the route; WALL-referrer-link is done (D-568 (3)(c), (4)) and no open row or PR covers the entry. Fix per packet docs/plans/ENTRY-wall-link.md: add Public referrals link -> /referrer/wall-link to ReferrerMenuItems under the verified/code_required gate, to the verified-referrer links paragraph on GoalReferrerHome, and to GoalWall beside the referrer links under canShareDrive; red-first accountMenu, shellParts.goal, referrerHomeGoal and discovery.goal tests; 1280/390 captures in design/goal-ui/captures/entry-wall-link/. No schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy or legal-text change; the page, its API, the public /w/:token page and stores stay unchanged. Packet docs/plans/ENTRY-wall-link.md."
+      "note": "D-928 CEO review (D-481 focus, D-153, D-568, D-891, D-898, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 63d82eb96, API 0b1be7b9c, web 1210a3618): GET https://skipwait.me/referrer/wall-link answers 200 and its route is in the live bundle assets/index-BWcmkoWj.js; GET https://skipwait.me/api/wall/referrer-link/me answers 401 Sign in with your work email to manage your public link, not 404; functions/_middleware.ts:135 allow-lists the page. Code read 20 Dec 2026 (main 63d82eb96): route client/src/App.tsx:239; page client/src/pages/goal/wall-link/GoalWallLink.tsx (work-email-only sign-in/verify at :83,:85; Turn on my public link at :93-94; heading at :131); grep -rn referrer/wall-link client/src server shared scripts functions returns only App.tsx:239, the page own sign-in links and functions/_middleware.ts:135; client/src/components/AccountMenu.tsx:82-94 referrer items are Referrer home, My Company Inbox, My impact and Share a referral drive, with Internal openings at :114 -> /wall and no public-link item; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:312-315 lists Verified work history and Share a referral drive; client/src/pages/goal/discovery/GoalWall.tsx:225-226 lists Share an opening you can refer for and, under the verified-referrer gate at :79, Share a referral drive; no email, notification or server path names the route; WALL-referrer-link is done (D-568 (3)(c), (4)) and no open row or PR covers the entry. Fix per packet docs/plans/ENTRY-wall-link.md: add Public referrals link -> /referrer/wall-link to ReferrerMenuItems under the verified/code_required gate, to the verified-referrer links paragraph on GoalReferrerHome, and to GoalWall beside the referrer links under canShareDrive; red-first accountMenu, shellParts.goal, referrerHomeGoal and discovery.goal tests; 1280/390 captures in design/goal-ui/captures/entry-wall-link/. No schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy or legal-text change; the page, its API, the public /w/:token page and stores stay unchanged. Packet docs/plans/ENTRY-wall-link.md."
     }
   ]
 }

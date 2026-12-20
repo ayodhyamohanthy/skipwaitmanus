@@ -514,6 +514,22 @@ describe("D-018 baseline aggregation", () => {
     expect(clean.decisionLatency).toEqual({ sampleSize: 0, medianHours: null, p90Hours: null });
   });
 
+  it("counts company domains off the directory only for real asks inside the window (D-910)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "acme.com", "pending", Date.UTC(2026, 9, 12, 9)),                        // real ask, listed
+        request(2, "unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)),               // real ask, unlisted
+        { ...request(3, "admin-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), role: "admin" },
+        { ...request(4, "suspended-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), userSuspended: true },
+        { ...request(5, "person-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), personSuspended: true },
+        request(6, "old-unlisted.example", "pending", Date.UTC(2026, 7, 1, 9)),            // real ask, outside the window
+      ],
+      loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
+    }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });
+
+    expect(baseline.dataQuality.map(row => [row.id, row.count])).toEqual([["companies_off_directory", 1]]);
+  });
+
   it("carries counts only: the payload has no identity, address or request text", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [request(1, "acme.com", "approved", Date.UTC(2026, 9, 12, 9), 11)],
