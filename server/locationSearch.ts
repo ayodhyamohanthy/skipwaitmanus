@@ -246,7 +246,9 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word))) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;
     const rest = tokens.slice(size);
-    const query = rest.join(" ").replace(/[,\s]+$/, "");
+    let query = rest.join(" ");
+    // Strip trailing commas without a regex on the typed query (CodeQL polynomial-regex guard).
+    while (query.endsWith(",")) query = query.slice(0, -1);
     if (!query || !queryHasJobTitleWords(query)) continue;
     const found = isCountryAlias(places, location) || places.search(head, { exact: true, limit: 1 }).length > 0;
     if (found) return { query, location };
