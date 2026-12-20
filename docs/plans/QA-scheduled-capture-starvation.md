@@ -106,3 +106,7 @@ No product, route, copy, money, login, identity, privacy, legal or ranking-order
   workflow) captures the navigate, a11y and network checks while main is deploying, and the open
   auto-closing issues (#3628–#3636, #3449, #2184, #2888, #2665) close on a passing run.
 - No product, route, copy, money, login, identity, privacy, legal or ranking-order change.
+
+## Status
+
+- QA-scheduled-capture-starvation: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8008 — 2026-12-20 — branch agent/queue/qa-scheduled-capture-starvation; taken over from new-provider-18/deepseekv4.1-flash-1214 · 4c1a (quiet since 07:27Z), no prior work beyond the claim. Settle readiness check and signed-in release stability not yet implemented.
