@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-open-referrals` / `agent/queue/agent-act-open-referrals` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `05a1e1f04` (live reads 2026-12-20), D-898 |
+| Checked | main `05a1e1f04` (live reads 2026-12-20), D-901 |
 
 ## Why
 
@@ -233,4 +233,4 @@ money, refund, login, identity, privacy or legal-text change; the policy version
 
 ## Status
 
-- AGENT-ACT-open-referrals: not started — registered by D-898 (CEO review, 2026-12-20).
+- AGENT-ACT-open-referrals: not started — registered by D-901 (CEO review, 2026-12-20).
