@@ -45,6 +45,21 @@ export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): 
   return isCountryAlias(places, folded) || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
 }
 
+/**
+ * SEARCH-role-company-place-alias (D-868): true when the folded place is only a gazetteer alias, not the
+ * matched place's own name (e.g. "sofi" is an alias of Sofia; "phoenix" is Phoenix's own name). The
+ * company-name guard in the search callers uses this so "engineer in phoenix" stays the city.
+ */
+export async function isPlaceAliasOnly(folded: string, index?: GazetteerIndex): Promise<boolean> {
+  const places = index ?? await loadGazetteer();
+  const matches = places.search(folded, { exact: true, limit: 5 });
+  if (matches.length === 0) return false;
+  return matches.every(match => {
+    const own = [match.place.name, match.place.asciiName].map(foldLocation).filter(Boolean);
+    return !own.includes(folded);
+  });
+}
+
 /** D-793: the everyday country names also match the typeahead, ranked like the gazetteer's own terms: exact first, then prefix by population. */
 function countryAliasMatches(places: GazetteerIndex, query: string): readonly { match: GazetteerMatch; rank: number }[] {
   const folded = foldLocation(query);
