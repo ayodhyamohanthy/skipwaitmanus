@@ -168,7 +168,9 @@ describe("release-verify-catch-up.yml", () => {
   });
 
   it("lets the newest completion decide", () => {
-    expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up\n {2}cancel-in-progress: true$/m);
+    // Keyed by head (D-865): the newest CI completion for a head supersedes an older pending decision for that
+    // same head, and a completion for a different head cannot cancel it.
+    expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \}\}\n {2}cancel-in-progress: true$/m);
   });
 
   it("decides with the module, then dispatches Release verify on main with the unverified SHA", () => {
