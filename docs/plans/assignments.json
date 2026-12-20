@@ -31185,7 +31185,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-role-company-place-alias.md",
       "syncedTo": "D-868",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
