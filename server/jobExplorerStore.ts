@@ -19,7 +19,7 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -552,6 +552,35 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
   return folded;
 }
 
+/**
+ * D-868: whether a place split that names a listed company should read as the company instead. The "at"
+ * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
+ * form ("sofi engineer", "engineer in sofi") prefers it only when the split location is a gazetteer alias,
+ * not the place's own name, so "engineer in phoenix" stays the city.
+ */
+async function companyPlaceAliasWins(snapshot: JobExplorerSnapshot, rawQuery: string, split: { query: string; location: string }): Promise<boolean> {
+  if (!queryHasJobTitleWords(rawQuery)) return false;
+  const location = normalizeCompanyName(split.location);
+  if (!location) return false;
+  const atConnector = stripRoleAtConnector(rawQuery) !== rawQuery;
+  if (!atConnector && !(await isPlaceAliasOnly(split.location))) return false;
+  const listed = rows(z.strictObject({ name: z.string() }), await snapshot.execute(sql`
+    SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND LOWER(c.name) LIKE ${likeSearchPattern(location).slice(1)} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`));
+  return listed.some(company => normalizeCompanyName(company.name) === location);
+}
+
+/** D-868: "engineer in sofi" -> "engineer sofi" when the place split names a listed company; other queries unchanged. */
+function companyPlaceQuery(rawQuery: string, split: { query: string; location: string }): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  const locationTokens = split.location.split(" ");
+  if (tokens.length <= locationTokens.length) return rawQuery;
+  const tail = tokens.slice(tokens.length - locationTokens.length);
+  if (foldLocation(tail.join(" ")) !== split.location) return rawQuery;
+  const before = tokens.slice(0, tokens.length - locationTokens.length);
+  if (before.length < 2 || before[before.length - 1]?.toLowerCase() !== "in") return rawQuery;
+  return [...before.slice(0, -1), ...tail].join(" ");
+}
+
 /** One results read in the caller's snapshot: aggregates (cached 60 s) and the fresh page. */
 async function readJobResults(
   snapshot: JobExplorerSnapshot,
@@ -807,6 +836,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         };
         const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
           `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`)).length > 0;
+        // D-868: "sofi engineer", "engineer at sofi", "engineer in sofi" — a company name that is also a
+        // place alias is the company, not a place, when a role word sits beside it. "engineer in phoenix"
+        // stays the city.
+        if (placeCandidate && query.q && query.exact !== "1" && await companyPlaceAliasWins(snapshot, query.q, placeCandidate)) {
+          query = jobsResultsQuerySchema.parse({ ...query, q: companyPlaceQuery(query.q, placeCandidate) });
+          placeCandidate = null;
+        }
         // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the
         // company, not a place, when the query is a company-search word plus "at" plus a listed company.
         let companySearchWordWins = false;
