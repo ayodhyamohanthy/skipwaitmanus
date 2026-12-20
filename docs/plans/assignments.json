@@ -29346,7 +29346,7 @@
       "syncedTo": "D-766",
       "lane": "queue-row-on-branch",
       "branch": "agent/queue/queue-row-on-branch",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/nextTaskCore.mjs",
