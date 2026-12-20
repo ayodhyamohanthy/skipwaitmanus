@@ -6,7 +6,7 @@
 | Lane / branch | `picker-bug-fix-lookup` / `agent/queue/picker-bug-fix-lookup` |
 | Depends on | none |
 | Tracked issue | #2665 (open, `bug` + `automated`) |
-| Checked | main `8ed91be3d`, D-925 |
+| Checked | main `b386e0ab1`, D-926 |
 
 ## Why
 
@@ -38,7 +38,7 @@ covers that perf gap; the picker lookup defect below is not covered by any row o
 - With no round, the task stays on the base branch `agent/bug/2665-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms`
   whose PR #3271 merged; the board therefore prints `BUG-2665 … done` while the issue stays open and failing.
 
-### Evidence (20 Dec 2026, main `8ed91be3d`)
+### Evidence (20 Dec 2026, main `b386e0ab1`)
 
 - `gh issue view 2665`: state OPEN, labels `bug,automated`, created `2026-12-16T08:41:53Z`, 13 comments.
 - Newest QA filer comment (`2026-12-20T12:33Z`, run
@@ -131,10 +131,10 @@ merges current main and keeps both changes.
 - PRs #2891 (`6906d1615`), #3271 (`346dd7056`), #3987 (`c62622195`); `gh pr list --state open` and
   `/pulls?state=closed&sort=updated&direction=desc&per_page=100` read 20 Dec 2026 ~16:50 UTC (100 items,
   updated 2026-12-20T16:47:00Z to 2026-12-20T08:43:51Z; #3271 and #2891 absent, #3987 present).
-- Code on main `8ed91be3d`: `scripts/next-task.mjs:1046,1091,1093,1506`;
+- Code on main `b386e0ab1`: `scripts/next-task.mjs:1046,1091,1093,1506`;
   `scripts/nextTaskCore.mjs:296-305,328-337`; `scripts/nextTaskBugIssues.test.ts:226+`.
 - Decisions: D-548, D-512, D-409, D-373 (6), D-437, D-434, D-200, D-085.
 
 ## Status
 
-- PICKER-bug-fix-lookup: todo — registered by D-925 CEO review (2026-12-20).
+- PICKER-bug-fix-lookup: todo — registered by D-926 CEO review (2026-12-20).
