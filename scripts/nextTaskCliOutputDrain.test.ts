@@ -192,7 +192,7 @@ describe("actual picker CLI output drain", () => {
   it("drains exact STOP output and preserves the real GitHub error on stderr", async () => {
     await inFixture("todo", async f => {
       const before = f.refs(), expected = expectedReadOnly(f, { state: "unknown" });
-      const stderr = "next-task: GitHub /actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10 answered 500\n";
+      const stderr = "next-task: GitHub /actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100&page=1 answered 500\n";
       const file = f.runFile([], "stop");
       expect(file.status).toBe(2);
       expect(file.stderr.toString()).toBe(stderr);
