@@ -20,6 +20,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
   const asks = baseline.weeks.reduce((total, week) => total + week.asks, 0);
   const coverageSummary = baseline.coverageSummary;
+  const demandSummary = baseline.demandSummary;
   const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
   // D-051: the reverse trial shows only while it is on offer, or when a wallet is inside one anyway.
   const showTrial = REVERSE_TRIAL_ON_OFFER || baseline.subscribers.trialing > 0;
@@ -85,7 +86,14 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-5 gdesk:grid-cols-2">
         <OpsPanel title="Waiting demand by company" subtitle="Where seekers are waiting and for how long — choose a corridor from this, never from a guess.">
-          {baseline.demand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers"]} rows={baseline.demand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers)])} />}
+          {baseline.demand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : (
+            <>
+              <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers"]} rows={baseline.demand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers)])} />
+              {demandSummary && demandSummary.totalCompanies > baseline.demand.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.demand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
+              ) : null}
+            </>
+          )}
         </OpsPanel>
         <OpsPanel title="Data quality" subtitle="Rows that are impossible or degraded in the data itself. Empty means every check passed.">
           {baseline.dataQuality.length === 0 ? (
