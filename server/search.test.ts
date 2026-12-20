@@ -1282,6 +1282,51 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     expect(reads).toHaveBeenCalledWith("engineer in czech", SEARCH_JOB_LIMIT * 5);
   });
 
+  describe("SEARCH-common-word-place-split (D-829): common job-search words are never a trailing place", () => {
+    const socialJob = job({ id: 701, title: "Social Media Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const dataJob = job({ id: 702, title: "Data Center Technician", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const devOpsJob = job({ id: 703, title: "DevOps Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const catalog = [socialJob, dataJob, devOpsJob];
+    const matchingJobs = (query: string) => {
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      return catalog.filter(row => words.every(word => row.title.toLowerCase().includes(word)));
+    };
+    const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+      searchJobs: async (query: string) => matchingJobs(query),
+      ...over,
+    });
+
+    it.each([
+      ["social media", 701],
+      ["data center", 702],
+      ["dev ops", 703],
+    ] as const)("%j answers kind job-title with the catalog's job and no place split", async (query, id) => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.jobs.map(hit => hit.id)).toEqual([id]);
+      expect(result).not.toHaveProperty("locationResult");
+      expect(result.splitQuery).toBeUndefined();
+      expect(reads).toHaveBeenCalledWith(query, SEARCH_JOB_LIMIT * 5);
+    });
+
+    it("q=social media&loc=India keeps the explicit location", async () => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch("social media", searchDeps({ searchJobs: reads }), undefined, "India", true);
+      expect(reads).toHaveBeenCalledWith("social media", SEARCH_JOB_LIMIT * 5, "India");
+      expect(result.locationResult).toMatchObject({ location: "India" });
+      expect(result.splitQuery).toBeUndefined();
+    });
+
+    it("q=social media in india still splits India", async () => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch("social media in india", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.locationResult).toMatchObject({ location: "india", query: "social media" });
+      expect(reads).toHaveBeenCalledWith("social media", SEARCH_JOB_LIMIT * 5, "india");
+    });
+  });
+
   it("exact=1 (Search instead) skips the strip and searches the typed words", async () => {
     const reads = vi.fn(async (q: string) => matchingJobs(q));
     const result = await runUniversalSearch("engineer jobs", searchDeps({ searchJobs: reads }), undefined, undefined, false, false, false, 0, true);

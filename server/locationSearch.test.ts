@@ -226,6 +226,39 @@ describe("worldwide location lookup", () => {
   ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+  it.each([
+    ["social media", null],
+    ["data center", null],
+    ["dev ops", null],
+    ["fine art", null],
+    ["paid media", null],
+    ["digital media", null],
+    ["contact center", null],
+    ["ml ops", null],
+    ["people ops", null],
+    ["revenue ops", null],
+    ["marketing ops", null],
+    ["business ops", null],
+    ["it ops", null],
+    ["corporate law", null],
+    ["react mobile", null],
+    ["apple ios", null],
+    ["call center", null],
+    ["call centre", null],
+    ["graphic art", null],
+    ["creative art", null],
+    ["sec ops", null],
+    ["data ops", null],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["data center remote", { query: "data center", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-829: never splits a common job-search word that is a place alias, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
 });
 
 describe("SEARCH-leading-place-query (D-815): a leading place plus role words splits into the Location filter", () => {

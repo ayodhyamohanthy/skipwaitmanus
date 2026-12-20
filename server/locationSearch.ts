@@ -201,6 +201,12 @@ const JOB_SEARCH_WORDS = new Set(["roles", "jobs", "openings", "careers", "hirin
 // (time -> Time, NO; part -> Perth; day -> Dayton) are never a trailing place, so "part time",
 // "full time", "engineer part" and "engineer day" are searched as typed instead of split.
 const EMPLOYMENT_TYPE_WORDS = new Set(["time", "part", "day"]);
+// SEARCH-common-word-place-split (D-829): common job-search words that are exact gazetteer aliases
+// (media -> Médéa/Mehdya, center -> Ózd/Tallmadge, art -> Watertown, ops -> Sinop, law -> Lawton,
+// mobile -> Mobile, ios -> Ilhéus, ml -> Mali, it -> Italy) are never a trailing or leading place,
+// so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
+// typed instead of split.
+const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
@@ -219,7 +225,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (afterIn) rest = rest.slice(0, -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word))) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
@@ -243,7 +249,7 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     const head = tokens.slice(0, size).join(" ");
     const location = foldLocation(head);
     if (!location) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word))) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;
     const rest = tokens.slice(size);
     let query = rest.join(" ");

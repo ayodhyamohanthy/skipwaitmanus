@@ -1826,6 +1826,44 @@ describe("SEARCH-employment-type-query (D-789): employment-type words are never 
   });
 });
 
+describe("SEARCH-common-word-place-split (D-829): common job-search words are never a trailing place", () => {
+  it.each([
+    "social media", "data center", "dev ops", "fine art", "paid media", "digital media",
+    "contact center", "ml ops", "people ops", "revenue ops", "marketing ops", "business ops",
+    "it ops", "corporate law", "react mobile", "apple ios",
+  ])("D-829: q=%j searches the typed words with no split and no company lookup", async q => {
+    const test = fixture({ total: 38 });
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(38);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements[0]?.sql).toContain("COUNT(*) AS total");
+    expect(statements.some(statement => statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(false);
+  });
+
+  it("D-829: q=social media answers the same catalog jobs as the same query with an explicit location", async () => {
+    const rows = [row(91)];
+    const plain = fixture({ total: 38, rows });
+    const located = fixture({ total: 38, rows, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const plainResult = await plain.store.results(query({ q: "social media" }));
+    const locatedResult = await located.store.results(query({ q: "social media", location: "India" }));
+    expect(plainResult.jobs.map(job => job.id)).toEqual(locatedResult.jobs.map(job => job.id));
+    expect(plainResult.splitQuery).toBeUndefined();
+    expect(plainResult.splitLocation).toBeUndefined();
+    expect(locatedResult.splitQuery).toBeUndefined();
+    expect(locatedResult.splitLocation).toBeUndefined();
+  });
+
+  it("D-829: q=social media in india still splits the place India", async () => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "social media in india" }));
+    expect(result.splitQuery).toBe("social media");
+    expect(result.splitLocation).toBe("india");
+  });
+});
+
 describe("SEARCH-leading-place-query (D-815): a leading place plus role words applies the Location filter", () => {
   it.each([
     ["bengaluru engineer", "engineer", "bengaluru", '["Bengaluru"]'],
