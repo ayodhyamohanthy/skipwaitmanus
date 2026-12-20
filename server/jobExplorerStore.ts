@@ -19,7 +19,7 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -539,6 +539,8 @@ async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: strin
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
 function typedSplitPlace(rawQuery: string, folded: string): string {
+  // D-862: a bare whole-query place ("san francisco", "San Francisco") keeps the typed words.
+  if (foldLocation(rawQuery) === folded) return rawQuery.trim();
   const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
   for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
     const tail = tokens.slice(-size).join(" ");
@@ -783,11 +785,19 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
       // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
       // D-815: with no trailing place, a leading place plus role words splits the same way.
+      // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter
+      // with no title words, not a split that leaves "san" as the query.
       let placeCandidate: { query: string; location: string } | null = null;
+      let barePlace: string | null = null;
       if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
-        try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
-        if (!placeCandidate) {
-          try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+        if (query.exact !== "1") {
+          try { barePlace = await barePlaceQuery(query.q); } catch { barePlace = null; }
+        }
+        if (!barePlace) {
+          try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+          if (!placeCandidate) {
+            try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+          }
         }
       }
       const now = (options.now ?? (() => new Date()))();
@@ -816,7 +826,11 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             companySearchWordWins = (await resolveCompanySearchWordQuery(snapshot, query)).q !== query.q;
           }
         }
-        if (placeCandidate && !companySearchWordWins) {
+        if (barePlace) {
+          // D-862: the whole query is a place; a listed company whose own name is the whole query stays whole.
+          const place = typedSplitPlace(query.q, barePlace);
+          if (!(await wholeCompany())) applyPlaceOnly({ place, remote: false });
+        } else if (placeCandidate && !companySearchWordWins) {
           // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
           const place = typedSplitPlace(query.q, placeCandidate.location);
           const only = placeOnlyJobQuery(query.q, place);
