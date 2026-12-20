@@ -508,6 +508,72 @@ describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases are the Remo
   });
 });
 
+describe("SEARCH-work-from-home-query (D-796): work-from-home phrases are the Remote work mode", () => {
+  it.each([
+    "work from home",
+    "Work From Home",
+    "wfh",
+    "WFH",
+    "work from anywhere",
+    "work from home jobs",
+    "wfh jobs",
+    "remote work from home",
+    "work from home remote",
+  ])("reads %j as the bare Remote work mode", query => {
+    expect(isRemoteJobsQuery(query)).toEqual({ location: "remote" });
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote" });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["work from home engineer", "engineer"],
+    ["wfh engineer", "engineer"],
+    ["work from home data analyst", "data analyst"],
+    ["work from anywhere designer", "designer"],
+    ["engineer work from home", "engineer"],
+    ["remote work from home engineer", "engineer"],
+    ["work from home jobs engineer", "engineer"],
+  ] as const)("searches the role words of %j with the Remote work mode", (query, words) => {
+    expect(isRemoteJobsQuery(query)).toBeNull();
+    expect(splitLeadingRemote(query)).toEqual({ query: words, location: "remote" });
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(split.query).toMatchObject({ q: words, workMode: "remote" });
+    expect(split.splitQuery).toBe(words);
+    expect(split.splitWorkMode).toBe("remote");
+  });
+
+  it("keeps an explicit work mode or place, and lets the phrase win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", workMode: "hybrid" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", location: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", loc: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "wfh engineer", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "wfh engineer", location: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", location: "India", locDefault: "1" }));
+    expect(defaulted.splitWorkMode).toBe("remote");
+    expect(defaulted.splitQuery).toBeUndefined();
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "remote" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("leaves a query with no remote-work phrase and Remote roles unchanged", () => {
+    expect(isRemoteJobsQuery("data analyst")).toBeNull();
+    expect(isRemoteJobsQuery("software engineer")).toBeNull();
+    expect(isRemoteJobsQuery("remote")).toBeNull();
+    expect(isRemoteJobsQuery("remote data analyst")).toBeNull();
+    expect(isRemoteJobsQuery("Remote roles")).toEqual({ location: "Remote" });
+    expect(isRemoteJobsQuery("remote jobs")).toEqual({ location: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "Remote roles" }))).toMatchObject({ query: { q: "", workMode: "remote" }, splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "data analyst" })).splitWorkMode).toBeUndefined();
+  });
+});
+
 describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a place is the Remote work mode in that place", () => {
   it.each([
     ["remote in india", "india"],

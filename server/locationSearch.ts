@@ -1,5 +1,6 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation } from "../shared/jobLocation";
+import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames } from "./jobPlaces";
 
@@ -96,7 +97,8 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     ? regionMatch
     : undefined;
   if (sharedRegion) items.push(suggestion(sharedRegion));
-  if (folded.length > 0 && "remote".startsWith(folded)) items.push(remote);
+  // D-796: "work from home", "wfh" and "work from anywhere" suggest Remote the same way "remote" does.
+  if (folded.length > 0 && ("remote".startsWith(folded) || isRemoteJobsQuery(query))) items.push(remote);
   // D-762: a bare query that names a region (state) and another kind ("New York" city and region)
   // gets one bare-name suggestion first, labelled with the query's canonical name, so it matches
   // every spelling the facet groups under it. A country name whose only other exact match is a city

@@ -140,26 +140,61 @@ const REMOTE_PREFIX_WORDS: ReadonlySet<string> = new Set(["jobs", "roles", "open
 /** D-777: the words that, right after "remote" and nothing else, mean the Remote work mode with no title words. */
 const REMOTE_JOBS_WORDS: ReadonlySet<string> = new Set([...Array.from(REMOTE_PREFIX_WORDS), "work"]);
 
+/** D-796: the everyday remote-work phrases that mean the Remote work mode. */
+const REMOTE_WORK_PHRASES: readonly (readonly string[])[] = [
+  ["work", "from", "home"],
+  ["work", "from", "anywhere"],
+  ["wfh"],
+];
+
+/**
+ * D-796: the remaining role words of a query holding a remote-work phrase ("work from home", "wfh",
+ * "work from anywhere"), after dropping the phrase, any "remote" word and the job-search words
+ * ("work from home jobs" -> []; "work from home engineer" -> ["engineer"]). Null when the query holds
+ * no remote-work phrase.
+ */
+function readRemoteWorkPhrase(query: string): string[] | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let at = 0; at < tokens.length; at++) {
+    for (const phrase of REMOTE_WORK_PHRASES) {
+      if (!phrase.every((word, offset) => tokens[at + offset]?.toLowerCase() === word)) continue;
+      return [...tokens.slice(0, at), ...tokens.slice(at + phrase.length)]
+        .filter(token => token.toLowerCase() !== "remote" && !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+    }
+  }
+  return null;
+}
+
 /**
  * D-777: "remote jobs", "remote roles", "remote openings", "remote careers", "remote hiring", "remote
  * vacancies", "remote positions" or "remote work" — only a leading "remote" plus a job-search word — is
- * the Remote work mode with no title words. Returns the typed place token; null for every other query
- * ("remote" alone stays the company Remote; "remote data analyst" keeps its D-772 reading).
+ * the Remote work mode with no title words. D-796: the everyday remote-work phrases ("work from home",
+ * "wfh", "work from anywhere", with optional job-search words or a "remote" word around them) are the
+ * same bare Remote work mode. Returns the typed place token (or "remote" for the phrases); null for
+ * every other query ("remote" alone stays the company Remote; "remote data analyst" keeps its D-772
+ * reading).
  */
 export function isRemoteJobsQuery(query: string): { location: string } | null {
   const tokens = query.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length !== 2 || tokens[0]?.toLowerCase() !== "remote") return null;
-  if (!REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase())) return null;
-  return { location: tokens[0]! };
+  if (tokens.length === 2 && tokens[0]?.toLowerCase() === "remote" && REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase())) {
+    return { location: tokens[0]! };
+  }
+  const phrase = readRemoteWorkPhrase(query);
+  if (phrase && phrase.length === 0) return { location: "remote" };
+  return null;
 }
 
 /**
  * D-772: "remote data analyst", "remote jobs data analyst", "Remote software engineer" — a leading
  * "remote" is the place Remote, not a required title word. Returns the remaining words and the typed
  * place; null when the query does not start with "remote" followed by a role ("remote" alone and the
- * bare D-777 phrases answered by isRemoteJobsQuery stay unchanged).
+ * bare D-777 phrases answered by isRemoteJobsQuery stay unchanged). D-796: "work from home engineer",
+ * "wfh engineer", "engineer work from home" — a remote-work phrase is the place Remote and the other
+ * words are the title search; a bare phrase stays for isRemoteJobsQuery.
  */
 export function splitLeadingRemote(query: string): { query: string; location: string } | null {
+  const phrase = readRemoteWorkPhrase(query);
+  if (phrase) return phrase.length > 0 ? { query: phrase.join(" "), location: "remote" } : null;
   const tokens = query.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "remote") return null;
   let rest = tokens.slice(1);
@@ -226,7 +261,8 @@ function leadingRemotePlace(remaining: string): string | null {
  * no explicit place (a connection default, `locDefault=1`, does not count as a chosen place, D-514):
  * the leading "remote" becomes the Remote work mode and the rest of the words the title search.
  * D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") is the Remote work
- * mode with no title words, so no `splitQuery` is returned.
+ * mode with no title words, so no `splitQuery` is returned. D-796: the same for "work from home",
+ * "wfh" and "work from anywhere" (with optional job-search words or a "remote" word around them).
  * D-798: a leading remote phrase followed only by "in <place>" ("remote in india", "remote jobs in
  * india") is the Remote work mode in that place, with no title words: `location` and `splitLocation`
  * carry the typed place and no `splitQuery` is returned. The store confirms the place with the gazetteer.
