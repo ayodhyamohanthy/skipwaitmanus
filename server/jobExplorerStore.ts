@@ -508,7 +508,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string; splitPlaceOnly?: true } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);

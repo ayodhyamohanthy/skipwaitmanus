@@ -598,7 +598,7 @@ describe("UniversalSearchResults", () => {
 
   it("D-811: a hybrid engineer answer links See all jobs to /jobs?workMode=hybrid&q=engineer and pages in that work mode", async () => {
     const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
-    const page = resultPage({ jobs: many, total: 120, nextOffset: null });
+    const page = resultPage({ jobs: Array.from({ length: 20 }, (_, i) => resultJob(1000 + i)), total: 120, nextOffset: null });
     const fetchMock = vi.fn(async (input: string) => {
       if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
       if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
