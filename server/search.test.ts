@@ -1750,6 +1750,59 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     });
   });
 
+  describe("SEARCH-tech-word-place-alias (D-931): tech-skill and role words are never a leading or trailing place", () => {
+    const rustJob = job({ id: 721, title: "Rust Developer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const springJob = job({ id: 722, title: "Spring Boot Developer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const seoJob = job({ id: 723, title: "SEO Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const crmJob = job({ id: 724, title: "CRM Developer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const sreJob = job({ id: 725, title: "SRE Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const dbaJob = job({ id: 726, title: "SQL DBA", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const mbaJob = job({ id: 727, title: "MBA Intern", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const catalog = [rustJob, springJob, seoJob, crmJob, sreJob, dbaJob, mbaJob];
+    const matchingJobs = (query: string) => {
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      return catalog.filter(row => words.every(word => row.title.toLowerCase().includes(word)));
+    };
+    const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+      searchJobs: async (query: string) => matchingJobs(query),
+      ...over,
+    });
+
+    it.each([
+      ["rust developer", 721],
+      ["spring boot developer", 722],
+      ["seo manager", 723],
+      ["crm developer", 724],
+      ["sre engineer", 725],
+      ["sql dba", 726],
+      ["mba intern", 727],
+    ] as const)("%j answers kind job-title with the catalog's job and no place split", async (query, id) => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.jobs.map(hit => hit.id)).toEqual([id]);
+      expect(result).not.toHaveProperty("locationResult");
+      expect(result.splitQuery).toBeUndefined();
+      expect(reads).toHaveBeenCalledWith(query, SEARCH_JOB_LIMIT * 5);
+    });
+
+    it("q=rust developer&loc=India keeps the explicit location", async () => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch("rust developer", searchDeps({ searchJobs: reads }), undefined, "India", true);
+      expect(reads).toHaveBeenCalledWith("rust developer", SEARCH_JOB_LIMIT * 5, "India");
+      expect(result.locationResult).toMatchObject({ location: "India" });
+      expect(result.splitQuery).toBeUndefined();
+    });
+
+    it("q=rust developer in london still splits London", async () => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch("rust developer in london", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.locationResult).toMatchObject({ location: "london", query: "rust developer" });
+      expect(reads).toHaveBeenCalledWith("rust developer", SEARCH_JOB_LIMIT * 5, "london");
+    });
+  });
+
   it("exact=1 (Search instead) skips the strip and searches the typed words", async () => {
     const reads = vi.fn(async (q: string) => matchingJobs(q));
     const result = await runUniversalSearch("engineer jobs", searchDeps({ searchJobs: reads }), undefined, undefined, false, false, false, 0, true);

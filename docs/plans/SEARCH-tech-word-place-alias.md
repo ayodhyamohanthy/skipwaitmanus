@@ -168,8 +168,10 @@ Register Tier 2 row `SEARCH-tech-word-place-alias` (lane `search-tech-word-place
 branch `agent/queue/search-tech-word-place-alias`, packet
 `docs/plans/SEARCH-tech-word-place-alias.md`, `syncedTo: D-931`, dependsOn none): in
 `server/locationSearch.ts`, add a reviewed `TECH_WORD_PLACE_ALIASES` set with the 49 words
-below and skip a leading or trailing place whose words are in it beside the existing guards
-at `:320`, `:362` and `:390`, so the queries above are searched as typed:
+below and skip a leading or trailing place whose folded location is in it (exact single-word
+match, so multi-word places like Spring, Texas and Salt Lake City still split) beside the
+existing guards at `:320`, `:362` and `:390` (main `980df56a9`; after the change `:335`,
+`:378` and `:407`), so the queries above are searched as typed:
 
 `rust`, `spring`, `unity`, `julia`, `perl`, `crystal`, `sap`, `ada`, `zig`, `nim`, `pascal`,
 `erlang`, `basic`, `git`, `sql`, `dbt`, `rest`, `bun`, `cordova`, `jira`, `salt`, `suse`,
@@ -224,4 +226,4 @@ as today (a person typing a place still gets El Cerrito, Spring, Séguéla and t
 
 ## Status
 
-- SEARCH-tech-word-place-alias: in progress — DeepSeek V4.1 Flash 1214 · 9d55 — 2026-12-21 — branch agent/queue/search-tech-word-place-alias.
+- SEARCH-tech-word-place-alias: in progress — DeepSeek V4.1 Flash 1214 · 9d55 — 2026-12-21 — branch agent/queue/search-tech-word-place-alias. Guard and red-first tests implemented; focused 1565 tests pass; full gate pending.
