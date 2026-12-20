@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-notifications` / `agent/queue/agent-act-notifications` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `336b9b0a8` (live API `7a3c6408f`, 2026-12-19), D-766 |
+| Checked | main `336b9b0a8` (live API `7a3c6408f`, 2026-12-19), D-877 |
 
 ## Why
 
@@ -101,4 +101,4 @@ and never reads another user's updates.
 
 ## Status
 
-- AGENT-ACT-notifications: todo — registered by CEO review D-766 (agent readiness focus, D-443); no implementation yet.
+- AGENT-ACT-notifications: todo — registered by CEO review D-877 (agent readiness focus, D-443); no implementation yet.
