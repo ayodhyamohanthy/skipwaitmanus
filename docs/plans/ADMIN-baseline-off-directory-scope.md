@@ -109,4 +109,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- ADMIN-baseline-off-directory-scope: todo — registered by CEO review (D-910), 2026-12-20.
+- ADMIN-baseline-off-directory-scope: in progress — new-provider-19/deepseekv4.1-flash-1214 · 74b1 — 2026-12-20 — branch agent/queue/admin-baseline-off-directory-scope
