@@ -30981,7 +30981,7 @@
       "tier": 2,
       "lane": "search-bare-place-query",
       "branch": "agent/queue/search-bare-place-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-862",
       "dependsOn": [],
       "epic": "ROADMAP",
