@@ -8,12 +8,12 @@
 //
 // Fixture assumptions (named, never inferred from production):
 // - The quote witness declares `volumeDiscountBasis: "order"` and `institutionApproved: false`.
-//   Production still refuses `group_terms_unconfirmed` until the owner confirms the pooling
-//   basis and an admin institution-approval store exists; this fixture exercises the approved
-//   D-413 policy arithmetic with an explicit basis.
+//   Production leaves the pooling basis open (pricing identically-priced orders, refusing only
+//   where the two readings differ) and resolves the institution 10% from the admin
+//   institution-approval store (GROUP-qa gap 3); this fixture exercises the approved D-413
+//   policy arithmetic with an explicit basis.
 // - The mock provider supports the multi-component composition (recurring plan + one-time
-//   referrals) that the real Chargebee adapter currently refuses as `unsupported_composition`.
-//   That refusal is recorded as a remaining gap in docs/qa/group-plan-acceptance.md.
+//   referrals) as one page per component, matching the real Chargebee adapter (GROUP-qa gap 2).
 // - The identity resolver maps a QA-only `x-qa-actor` header to the fictional account, standing
 //   in for the session layer; every ownership, canonical-person and verified-alias check still
 //   runs against real rows.

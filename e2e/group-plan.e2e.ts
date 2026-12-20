@@ -8,8 +8,10 @@
 // buyer refusals; included/free/purchased spend through the real creator; candidate-approved
 // on-behalf send with replay; buyer/candidate privacy; decline; revocation; refund before
 // claim, unspent-lot revocation and spent-shortfall review; and recovery after a process
-// restart (fresh app instance and jobs). Remaining gaps are recorded in
-// docs/qa/group-plan-acceptance.md.
+// restart (fresh app instance and jobs). The nine GROUP-qa gaps (D-949) are fixed and pinned
+// here: multi-seat grant, real provider composition, quote witness institution approval,
+// automatic activation enqueue, mounted refund recovery, candidate view privacy, banded plan
+// entitlements, claim-start seat term and the allocation UUID claim response.
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { expect, test } from "playwright/test";
