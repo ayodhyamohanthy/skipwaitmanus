@@ -289,9 +289,13 @@ const BARE_NUMBER_LABEL = /^\d+$/;
 const STREET_ADDRESS_LABEL = /^(?:\d+[A-Za-z]?\s+.*\b(?:st|street|drive|dr|road|rd|ave|avenue|blvd|boulevard|lane|ln|way|court|ct|place|pl)\b\.?|\d+[A-Za-z]?\s+(?:[NSEW]|north|south|east|west)\s+\d+\s*(?:[NSEW]|north|south|east|west)?|.*\b(?:st|street|drive|dr|road|rd|ave|avenue|blvd|boulevard|lane|ln|way|court|ct|place|pl)\b\.?)$/i;
 const REGION_PHRASE_LABEL = /^(?:(?:US|USA)\s+(?:Central|West Coast|East Coast|West|East|North|South)|USCA|(?:West Coast|East Coast|Central|Northeast|Southeast|Midwest|Southwest|Northwest|Mountain)\s*[-–—]\s*United States|Central\s*&\s*Texas\s+Region)$/i;
 
-/** Drop a trailing numeric suffix from a city label ("Tel Aviv 1" -> "Tel Aviv"). */
+/** Drop a trailing numeric suffix from a known city label ("Tel Aviv 1" -> "Tel Aviv"); other labels stay as written. */
 function stripTrailingNumericSuffix(value: string): string {
-  return value.replace(/\s+\d+$/, "").trim();
+  const match = /^(.*?)\s+\d+$/.exec(value.trim());
+  if (!match) return value;
+  const base = match[1]!.trim();
+  const key = base.toLowerCase();
+  return ASHBY_CITY_NAMES.has(key) || LOCATION_ALIASES.has(key) ? base : value;
 }
 
 /** True when a parsed label names no place: a bare number, a street address, a placeholder or a region phrase. */

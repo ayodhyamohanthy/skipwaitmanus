@@ -998,6 +998,8 @@ describe("street, numeric and region labels (JOBS-1930-location-street-numeric, 
     ["Carol Stream, IL", ["Carol Stream, IL"]],
     ["Chicago", ["Chicago"]],
     ["Tel Aviv", ["Tel Aviv"]],
+    ["Fictional Harbor 1", ["Fictional Harbor 1"]],
+    ["Fictional Harbor 18", ["Fictional Harbor 18"]],
     ["US East Coast", ["United States"]],
     ["East Coast", ["United States"]],
   ] as const)("keeps the real place label %s unchanged", (raw, locations) => {
