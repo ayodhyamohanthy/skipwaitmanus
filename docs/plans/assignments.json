@@ -31302,6 +31302,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-877 CEO review (seeker journey, search; D-503, D-816, D-793, D-804, D-770, D-759, D-837, D-829, D-815, D-813, D-795, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20new%20york,%20ny answers total 3 with no split while ?q=engineer&location=new%20york,%20ny answers 1019; ?q=engineer%20in%20san%20francisco,%20ca 3 vs 1790; ?q=engineer%20in%20london,%20uk 2 vs 269; ?q=engineer%20in%20austin,%20tx 4 vs 201; ?q=engineer%20in%20toronto,%20on 16 vs 233; ?q=engineer%20in%20sydney,%20nsw 0 vs 68; ?q=engineer%20in%20seattle,%20wa 8 vs 507; ?q=engineer%20in%20dublin,%20ie 57 and ?q=engineer%20in%20london,%20united%20kingdom 269 split because ie and united kingdom are gazetteer terms. Code on main 2c2736f95: server/locationSearch.ts:216-243 splitTrailingLocation checks places.search(scoped ?? tail, { exact: true, limit: 1 }) against the gazetteer's own terms only and never applies the everyday country names (withCountryQualifiers, D-793) or the state/province codes (US_STATE_CODES/PROVINCE_CODES in server/jobPlaces.ts, D-816); server/jobExplorerStore.ts and server/search.ts call splitTrailingLocation. Fix: in server/locationSearch.ts splitTrailingLocation resolve a comma-qualified tail through the same qualifier rules the typeahead and the place resolver use — the everyday country names (withCountryQualifiers, D-793) and the state/province codes (US_STATE_CODES/PROVINCE_CODES from server/jobPlaces.ts, D-816) — so engineer in New York, NY returns { query: engineer, location: new york, ny }, engineer in San Francisco, CA { query: engineer, location: san francisco, ca }, engineer in London, UK { query: engineer, location: london, uk }, and engineer in Austin, TX, Toronto, ON, Sydney, NSW and Seattle, WA split the same way; keep the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio), the D-756/D-762/D-778/D-793/D-804/D-816 suggestions and every existing split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts with the open LOC-typeahead-state-qualified, LOC-typeahead-country-short-names and SEARCH-abbreviation-place-alias rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-qualified-place-split.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-page-keyword-search.md",
+      "syncedTo": "D-884",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-company-page-keyword-search",
+      "title": "The company page's \"Title or team\" search only filters the loaded first page (50 jobs): on Stripe it shows 13 of 206 manager jobs and says \"search covers loaded jobs. Load more to search further.\" — send the keyword to /api/companies/:slug/jobs?q= and match whole words on the server so the box searches the company's whole job list",
+      "lane": "jobs-company-page-keyword-search",
+      "branch": "agent/queue/jobs-company-page-keyword-search",
+      "owns": [
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobsApi.ts",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "docs/plans/JOBS-company-page-keyword-search.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-884 CEO review (seeker journey, company page jobs search; D-503, D-174, D-753, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7): GET https://skipwait.me/explore/stripe renders \"Showing 50 of 725 jobs from these checked sources.\"; GET /api/companies/stripe/jobs answers 50 jobs with nextCursor \"50\", and 15 cursor pages hold 725 jobs of which 206 titles contain \"manager\" (13 on page 1); GET /api/companies/stripe/jobs?q=manager answers 50 jobs with nextCursor \"50\"; GET /api/companies/stripe/jobs?q=hr answers 7 jobs, 5 matching \"hr\" inside \"through\"/\"their\" in the snippet; GET https://skipwait.me/explore/xero renders \"Showing 50 of 108 jobs\", 9 manager titles on page 1 of 22 across all pages; GET /api/discovered-companies/jobs?name=Xero&domain=xero.com&q=hr answers 0 and ?q=ai 14 AI roles. Cause: client/src/pages/explore/CompanyJobs.tsx:82-83 filters the loaded jobs array locally, :190 prints \"search covers loaded jobs. Load more to search further.\", :197 the Load more jobs button; client/src/pages/explore/companyJobsApi.ts:25-50 never sends q; server/jobCatalogRoutes.ts:128,136 reads q as a raw title/snippet substring match. Fix per packet docs/plans/JOBS-company-page-keyword-search.md: send the debounced keyword as q to /api/companies/:slug/jobs (reset cursor on change), match whole words with the reviewed title terms on the server like the discovered-jobs endpoint and the one search box, keep the loaded-jobs note only when the server cannot search; red-first tests in companyJobs.test.tsx and jobCatalogRoutes.test.ts; live readback before done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
