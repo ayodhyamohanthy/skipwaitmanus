@@ -194,6 +194,10 @@ MOVED_SURFACES.add("components/wall-front/WallDrivesSection.tsx");
 // D-048-K-kit-saved-alerts (D-580): the released /alerts Saved tab rebuilt on Goal primitives, mounted only by
 // the moved GoalAlerts page.
 MOVED_SURFACES.add("components/alerts/SavedAlerts.tsx");
+// COMPANY-presence-empty-source (D-818): the shared presence line, explainer and share prompt, new and
+// goal-native (GoalShareButton and goal tokens only), mounted only by the moved CompanyJobs and
+// CompanySeoSourceState.
+MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

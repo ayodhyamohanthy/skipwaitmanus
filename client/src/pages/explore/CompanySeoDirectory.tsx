@@ -5,6 +5,7 @@ import { GoalAppShell, GoalButton, GoalEmptyState, useOnlineStatus } from "@/com
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
 import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
+import { CompanyPresence } from "./CompanyPresence";
 
 export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 interface Props {
@@ -69,10 +70,12 @@ export function CompanySeoSourceState({ document, retry }: { document: Directory
   const online = useOnlineStatus();
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
+    <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} />
     <p role="status" className="mt-3 text-g-body text-g-ink-2">{document.state === "empty" ? "No listed jobs were found in the latest careers-source check." : "We couldn’t check the careers sources. This does not mean there are no jobs."}</p>
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton>
       <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
+    <CompanyPresence part="share" presence={document.presence} name={document.name} path={document.canonicalPath} />
   </section>;
 }

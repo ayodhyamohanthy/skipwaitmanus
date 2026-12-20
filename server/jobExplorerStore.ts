@@ -5,8 +5,8 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeOnlyJobQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
-  type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
+  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
@@ -19,7 +19,7 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { splitTrailingLocation } from "./locationSearch";
+import { splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -498,6 +498,11 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
     const tail = tokens.slice(-size).join(" ");
     if (foldLocation(tail) === folded) return tail;
   }
+  // D-815: the place may be the leading words instead ("Bengaluru software engineer").
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const head = tokens.slice(0, size).join(" ");
+    if (foldLocation(head) === folded) return head;
+  }
   return folded;
 }
 
@@ -508,7 +513,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -645,6 +650,7 @@ async function readJobResults(
     ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery }),
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     ...(split.splitPlaceOnly === true ? { splitPlaceOnly: true as const } : {}),
+    ...(split.splitEmploymentType === undefined ? {} : { splitEmploymentType: split.splitEmploymentType }),
     facets: aggregates.facets, nextOffset,
   });
   if (!cachedFresh) {
@@ -667,7 +673,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true } = split;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType } = split;
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
@@ -709,9 +715,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       }
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
       // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      // D-815: with no trailing place, a leading place plus role words splits the same way.
       let placeCandidate: { query: string; location: string } | null = null;
       if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
         try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+        if (!placeCandidate) {
+          try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+        }
       }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
@@ -772,6 +782,17 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             }
           }
         }
+        // D-812: "full time", "full-time", "contract jobs", "internship", "temporary" — a bare
+        // employment-type phrase is the employment-type filter with no title words; an explicit
+        // employmentType or exact=1 wins, and the phrase keeps any place split applied above.
+        if (query.q && query.exact !== "1" && query.employmentType === undefined) {
+          const employment = splitEmploymentTypeQuery(query.q);
+          if (employment) {
+            query = jobsResultsQuerySchema.parse({ ...query, q: "", employmentType: employment.employmentType });
+            const { splitQuery: _splitQuery, ...restSplit } = splitValues;
+            splitValues = { ...restSplit, splitEmploymentType: employment.employmentType };
+          }
+        }
         const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);
         // D-773: only a query that names no company and no job title, finds no jobs and did not ask for
         // the typed words exactly is a typo candidate; a clear correction re-runs the search as that company.
@@ -785,6 +806,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           ...(splitValues.splitWorkMode === undefined ? {} : { splitWorkMode: splitValues.splitWorkMode }),
           ...(splitValues.splitQuery === undefined ? {} : { splitQuery: splitValues.splitQuery }),
           ...(splitValues.splitLocation === undefined ? {} : { splitLocation: splitValues.splitLocation }),
+          ...(splitValues.splitEmploymentType === undefined ? {} : { splitEmploymentType: splitValues.splitEmploymentType }),
           correctedQuery: corrected,
         });
 

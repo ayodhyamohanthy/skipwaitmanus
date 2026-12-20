@@ -14,6 +14,10 @@ import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
 export const SEARCH_QUERY_MAX = 200;
+/** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
+export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
+export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
+export type JobsResultsEmploymentType = z.infer<typeof jobsResultsEmploymentTypeSchema>;
 /** At most this many companies in one answer (the typeahead's own limit). */
 export const SEARCH_COMPANY_LIMIT = 10;
 /** At most this many catalog jobs in one answer. */
@@ -121,6 +125,8 @@ export const searchResponseSchema = z
     splitPlaceOnly: z.literal(true).optional(),
     /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
     splitLocation: z.string().trim().min(1).max(160).optional(),
+    /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
+    splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
