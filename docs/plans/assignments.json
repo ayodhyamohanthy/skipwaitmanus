@@ -29792,6 +29792,29 @@
       "note": "D-800 CEO review (money and funnel numbers; D-018, D-086, D-593, D-610, D-704, D-710, D-153, D-437, D-434, D-200, D-085): server/flowBaseline.ts:103 excludes operator domains and non-demand-eligible seekers (!operatorSet.has(domain) && isDemandEligibleSeeker(request), shared/companyDemand.ts:81-86, pinned shared/companyDemand.test.ts:124-127) from waiting demand, but the weekly bucket loop (:109-115) adds every request row in the window to bucket.asks, its outcome column and bucket.uncovered, and the referred-within-7-days loop (:156-169) counts every request in referredWithin7DaysTotal and the windowAsks denominator. Fixture on main fc79a3750 with clock 2026-12-20 12:00 UTC and operatorDomains skipwait.me, reviewer.skipwait.me, ops@skipwait.me: one real pending acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask (one fresh verified acme.com referrer) give demand acme.com waitingAsks 1 but latest week asks 5, accepted 1, waiting 4, uncovered 1; the real-ask week is asks 1, accepted 0, waiting 1, uncovered 0. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) before the weekly bucket accumulation (:109-115, feeding uncovered), before createdById feeds latency samples, and in the referred-within-7-days loop (:157-167) so referredWithin7Days, referredWithin7DaysTotal, windowAsks and referredWithin7DaysPct use the same real-ask cohort; keep waiting demand, expiries, external referrers, coverage, coverageSummary and every other field unchanged; red-first tests in server/flowBaseline.test.ts; shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-active-reverify (PR #3786), whoever lands second keeps both. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-sandbox-ask-release.md",
+      "syncedTo": "D-801",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-sandbox-ask-release",
+      "title": "Turn on the admin support view's 'Try this in the sandbox' control now that QA-sandbox-requests is done: flip SANDBOX_ASKS_AVAILABLE true, replace the stale disabled reason and prove the handoff opens /ask for the demo seeker (D-800)",
+      "lane": "admin-sandbox-ask-release",
+      "branch": "agent/queue/admin-sandbox-ask-release",
+      "owns": [
+        "shared/adminSupport.ts",
+        "client/src/pages/goal/admin/GoalAdminSupport.tsx",
+        "server/adminSupport.test.ts",
+        "client/src/pages/goal/admin/adminSupport.goal.test.tsx",
+        "design/goal-ui/captures/admin-sandbox-ask-release/",
+        "docs/plans/ADMIN-sandbox-ask-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-801 CEO review (D-481 final-version list, D-393, D-153, D-086, D-087, D-437, D-434, D-200, D-085): live web 20 Dec 2026 (main 64c3933e0) assets/GoalAdminSupport-mhkCBAzY.js carries 'Sandbox requests arrive with QA-sandbox-requests; until then a demo send would reach a real company.' and 'Try this in the sandbox'; shared/adminSupport.ts:21-26 keeps SANDBOX_ASKS_AVAILABLE = false and :215-216 sandboxAskTarget answers available false; server/adminSupport.ts:210 passes it to the support view; client/src/pages/goal/admin/GoalAdminSupport.tsx:121-135 renders the disabled control; server/adminSupport.test.ts:206-211 and client/src/pages/goal/admin/adminSupport.goal.test.tsx:114-120 pin the off state and stale reason; QA-sandbox-requests is done and server/db.ts:3018-3100 routes every sandbox request to the demo referrer alone and out of every real count. Fix: set SANDBOX_ASKS_AVAILABLE = true and update the comment; replace the stale disabled reason with a truthful no-job-link reason; keep the enabled handoff (saveAskPrefill then /ask), helper line and rest of the page unchanged; red-first tests in server/adminSupport.test.ts and client/src/pages/goal/admin/adminSupport.goal.test.tsx; 1280/390 captures in design/goal-ui/captures/admin-sandbox-ask-release/; live readback after deploy (chunk has no stale reason; admin session GET /api/admin/support answers sandbox.available true for a request with a job link). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "LOC-inline-country-alias",
       "title": "Inline country names in the search box fail to split: \"engineer in uk\" answers 25 jobs (not 470), \"engineer in uae\" 3 (not 18), \"engineer in korea\" 19 (not 148), \"engineer in great britain\" 0 (not 467), \"engineer in czech republic\" splits off \"republic\" and \"engineer in united states of america\" 0 (not 5560): make splitTrailingLocation know the everyday country names",
       "row": "ROADMAP",
