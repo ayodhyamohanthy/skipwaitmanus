@@ -326,6 +326,88 @@ describe("runUniversalSearch", () => {
     expect(result.companies.map(hit => hit.slug)).toEqual(["google"]);
   });
 
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL answers the company's own jobs like a typed company name", async () => {
+    const notion = company({ id: 6, slug: "notion", name: "Notion", domains: ["notion.so"] });
+    const rows = [
+      job({ id: 601, title: "Stripe Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", applyUrl: "https://stripe.com/jobs/601" }),
+      job({ id: 602, title: "Stripe Designer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", applyUrl: "https://stripe.com/jobs/602" }),
+      job({ id: 603, title: "Google Software Engineer", companyId: google.id, companySlug: "google", companyName: "Google", applyUrl: "https://google.com/jobs/603" }),
+      job({ id: 604, title: "Notion Product Engineer", companyId: notion.id, companySlug: "notion", companyName: "Notion", applyUrl: "https://notion.so/jobs/604" }),
+    ];
+    const searchJobs = vi.fn(async (_q: string, _limit: number, _loc?: string, own?: readonly number[]) => rows.filter(row => own?.includes(row.companyId)));
+    const readJobPosting = vi.fn(async () => undefined);
+    const source = deps({
+      loadDirectory: async () => ({ companies: [acme, stripe, google, neutrinos, notion], presentIds: new Set<number>() }),
+      searchJobs,
+      readJobPosting,
+    });
+    for (const [typed, slug, ownId, expected] of [
+      ["https://stripe.com/careers", "stripe", stripe.id, [601, 602]],
+      ["https://www.google.com/careers", "google", google.id, [603]],
+      ["https://notion.so/careers", "notion", notion.id, [604]],
+      ["https://stripe.com/jobs", "stripe", stripe.id, [601, 602]],
+      ["https://stripe.com/about", "stripe", stripe.id, [601, 602]],
+    ] as const) {
+      const result = await runUniversalSearch(typed, source);
+      expect(result.kind).toBe("company-website");
+      expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+      expect(result.jobLink).toBeNull();
+      expect(result.jobs.map(hit => hit.id).sort()).toEqual([...expected].sort());
+      expect(result.catalogState).toBe("ok");
+      expect(searchResponseSchema.parse(result)).toEqual(result);
+      expect(searchJobs.mock.calls.some(([, , , own]) => JSON.stringify(own) === JSON.stringify([ownId]))).toBe(true);
+    }
+  });
+
+  it("SEARCH-careers-page-url (D-819): keeps total, nextOffset and location ranking on a careers page URL", async () => {
+    const rows = Array.from({ length: 25 }, (_, index) => job({
+      id: 700 + index, title: `Stripe Role ${index + 1}`, companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+      applyUrl: `https://stripe.com/jobs/${700 + index}`, locations: [index === 0 ? "Bengaluru" : "London"],
+    }));
+    const searchJobsPage = vi.fn(async (q: string, _limit: number, offset: number, _loc?: string, own?: readonly number[]) => {
+      expect(q).toBe("Stripe");
+      expect(own).toEqual([stripe.id]);
+      return { jobs: rows.slice(offset, offset + 20), total: rows.length, localTotal: offset === 0 ? 1 : 0 };
+    });
+    const readJobPosting = vi.fn(async () => undefined);
+    const first = await runUniversalSearch("https://stripe.com/careers", deps({ searchJobsPage, readJobPosting }), undefined, "Bengaluru", true, false, false, 0);
+    expect(first.kind).toBe("company-website");
+    expect(first.jobs).toHaveLength(20);
+    expect(first.total).toBe(25);
+    expect(first.nextOffset).toBe(20);
+    expect(first.jobs[0]?.locationMatch).toBe(true);
+    expect(first.locationResult).toEqual({ location: "Bengaluru", state: "matched" });
+    const second = await runUniversalSearch("https://stripe.com/careers", deps({ searchJobsPage, readJobPosting }), undefined, undefined, false, false, false, 20);
+    expect(second.jobs).toHaveLength(5);
+    expect(second.total).toBe(25);
+    expect(second.nextOffset).toBeNull();
+  });
+
+  it("SEARCH-careers-page-url (D-819): a specific job URL the posting read resolves stays a job-link", async () => {
+    const readJobPosting = vi.fn(async () => ({
+      job: { externalId: "1", title: "Payments Engineer", rawLocation: "Bengaluru", locations: ["Bengaluru"], workMode: "onsite" as const, department: null, applyUrl: "https://stripe.com/jobs/123", snippet: "", publishedAt: null },
+      companyName: "Stripe", companyDomain: "stripe.com", canonicalUrl: "https://stripe.com/jobs/123",
+    }));
+    const result = await runUniversalSearch("https://stripe.com/jobs/123", deps({ readJobPosting }));
+    expect(result.kind).toBe("job-link");
+    expect(result.jobLink?.roleTitle).toBe("Payments Engineer");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+  });
+
+  it("SEARCH-careers-page-url (D-819): an unknown domain, a forbidden host and a board job URL stay unchanged", async () => {
+    const readJobPosting = vi.fn(async () => undefined);
+    const unknown = await runUniversalSearch("https://unknown.example/careers", deps({ readJobPosting, discover: async () => ({ companies: [], degraded: false }) }));
+    expect(unknown.kind).toBe("job-link");
+    expect(unknown.companies).toEqual([]);
+    expect(unknown.jobs).toEqual([]);
+    const forbidden = await runUniversalSearch("https://www.linkedin.com/jobs/view/123", deps({ readJobPosting }));
+    expect(forbidden.kind).toBe("job-link");
+    expect(forbidden.jobs).toEqual([]);
+    const board = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ readJobPosting, findCatalogJobByBoard: async () => null }));
+    expect(board.kind).toBe("job-link");
+    expect(board.jobs).toEqual([]);
+  });
+
   it("answers a company name from the directory, presence included", async () => {
     const result = await runUniversalSearch("Neutrinos", deps());
     expect(result.kind).toBe("company-name");

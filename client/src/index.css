@@ -60,7 +60,10 @@ input, textarea { caret-color: var(--g-ink); }
 @media (prefers-reduced-motion: no-preference) {
   .referral-success-mark { animation: referral-success-pop 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* BUG-3844: reduced motion runs no transition at all, so a focus ring (box-shadow) appears on the first
+   frame instead of interpolating from transparent; a .01ms transition still started from the old value and
+   the keyboard walk's first-frame focus snapshot read a transparent ring. Animations stay .01ms. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: 0s !important; scroll-behavior: auto !important; } }
 
 /* Still-live classes carried over from the retired kit.css (D-332): same sizes
    and spacing, drawn on goal tokens so no live page loses its layout. */
