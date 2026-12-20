@@ -104,8 +104,9 @@ referrer-search visibility) stay in the person's own signed-in session.
     own status and plain message (400 invalid type/signature, 413 size); a missing dep or any
     other failure answers 503 with a plain message.
   - Record one audit event per call (`agent.resumes_list`, `agent.resume_upload`) with outcome
-    `success` / `denied` / `failure`; the detail names only the MIME type and byte size — never
-    the file name, bytes or content.
+    `success` / `denied` / `failure`; the detail names only a fixed phrase and, on success, the
+    validated MIME type and byte size from the upload pipeline — never the file name, raw request
+    header values, bytes or content (CodeQL parameter-tampering rule).
 - **`server/seekerAgentDeps.ts`**: add an optional `uploadResume` dep (`(userId, input: { fileName,
   mimeType, buffer }) => Promise<{ id, fileName, mimeType, fileSize }>`) to
   `SeekerAgentRouteDeps` in `server/seekerAgentRoutes.ts`, wire it in
