@@ -38,8 +38,8 @@ function writeExplorePage(page: number, replace = false): void {
 export function SearchJobsPaged({ query, location, workMode, onOpenJobLink, fallback }: {
   query: string;
   location: string;
-  /** D-811: the Hybrid or On-site work mode a phrase set; absent for a plain search. */
-  workMode?: "hybrid" | "onsite";
+  /** D-811/D-813: the work mode a phrase set; absent for a plain search. */
+  workMode?: "remote" | "hybrid" | "onsite";
   onOpenJobLink(slug: string, url: string): void;
   /** The search box's first matches, kept visible while the full list loads or if it fails. */
   fallback?: ReactNode;

@@ -88,13 +88,17 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // D-768: a pasted company website searches the resolved company's name, never the URL.
   // D-777: a bare remote-job phrase answered the Remote work-mode list; its "See all jobs" link opens /jobs?workMode=remote.
   // D-795: a place-only answer ("jobs in Bengaluru") lists that place's jobs with no title words to save.
+  // D-813: a remote-in-place answer ("remote in india") lists the Remote work mode in that place; its "See all jobs"
+  // link opens /jobs?workMode=remote&location=<place> (with the role words when any remain).
   const remoteJobs = state.remoteJobs === true;
   // D-811: a hybrid or onsite phrase answered that work mode's list; the alert is hidden and the links carry the mode.
   const splitWorkMode = state.splitWorkMode;
   const workModeJobs = remoteJobs || splitWorkMode !== undefined;
   const splitPlaceOnly = state.splitPlaceOnly === true;
+  const splitLocation = state.splitLocation;
+  const remoteInPlace = splitWorkMode === "remote" && Boolean(splitLocation);
   const splitQuery = state.rankedQuery;
-  const rankedQuery = splitQuery ?? (named && state.kind === "company-website" ? named.name : state.query.trim());
+  const rankedQuery = splitQuery ?? (remoteInPlace ? "" : named && state.kind === "company-website" ? named.name : state.query.trim());
   const alertLocation = splitQuery || workModeJobs ? rankedLocation : location;
   // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
   // digest switch is off). A company or a job link is not a title search, so it never offers one. A work-mode
@@ -122,8 +126,10 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
   // relevance with the chosen place first (D-441). Short answers keep the plain list below.
   // D-811: a work-mode answer pages in that work mode with the split role words (or no words for a bare phrase).
+  // D-813: a remote-in-place answer keeps the plain list (the paged read ranks the place first, not filters it)
+  // and links to /jobs above.
   const pagedQuery = splitWorkMode ? (state.splitQuery ?? "") : rankedQuery;
-  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && (splitWorkMode !== undefined || rankedQuery.length > 0);
+  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && (splitWorkMode !== undefined || rankedQuery.length > 0);
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.

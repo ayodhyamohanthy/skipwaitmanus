@@ -62,6 +62,11 @@ export const flowBaselineSchema = z.object({
     atOrAboveTwoAvailable: z.number().int().nonnegative().optional(),
     atOrAboveThreeAvailable: z.number().int().nonnegative(),
   }).optional(),
+  /** Counts over every company with waiting demand before the demand table's top-12 slice (D-799). Optional so older API answers still parse. */
+  demandSummary: z.object({
+    totalCompanies: z.number().int().nonnegative(),
+    shownCompanies: z.number().int().nonnegative(),
+  }).optional(),
   demand: z.array(z.object({
     companyDomain: z.string(),
     waitingAsks: z.number().int().nonnegative(),
@@ -220,6 +225,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
     coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 },
+    demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },
