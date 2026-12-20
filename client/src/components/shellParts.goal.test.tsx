@@ -96,6 +96,8 @@ const MENU_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["Notifications", "/notifications"],
   ["Direct messages", "/messages"],
   ["My requests", "/requests"],
+  ["Referral proofs", "/referral-proof"],
+  ["Verified work history", "/verified-history"],
   ["Internal openings", "/wall"],
   ["Employer dashboard", "/employer"],
   ["Share skipwait.me", "/share"],
@@ -104,6 +106,7 @@ const MENU_ITEMS: ReadonlyArray<readonly [string, string]> = [
 const REFERRER_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["My Company Inbox", "/inbox"],
   ["My impact", "/referrer/impact"],
+  ["Share a referral drive", "/drives/new"],
 ];
 
 function renderMenu() {

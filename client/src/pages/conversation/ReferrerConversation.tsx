@@ -428,6 +428,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
         <p className="mt-4 text-pretty text-g-meta text-g-ink-3">
           {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href="/report" className="underline underline-offset-2">Report or block</Link>
+          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2">Share proof</Link></> : null}
         </p>
       </div>
     </GoalAppShell>
