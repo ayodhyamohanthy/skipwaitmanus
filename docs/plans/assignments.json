@@ -32646,6 +32646,56 @@
       "note": "D-948 CEO review (D-515 stand-in, D-064 supply focus; D-508, D-511, D-514, D-030, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 46bd87961, web a8147264c): GET https://skipwait.me/explore/google, /explore/openai, /explore/microsoft and /companies/intel.com serve <a data-company-seo-invitation href=/sign-in?intent=referrer&returnTo=%2Freferrer-setup>Work at <Company>? Verify your work email to help.</a> (shared/companySeoHtml.ts:44-48 employeeInvitation); the hydrated company page, worldwide page, loading fallback and demand line/list use ReferrerVerifyLink whose signed-out branch is referrerSignInHref() (client/src/components/refer/ReferrerVerifyLink.tsx:38); the app shell Give a referral link defaults to referrerSignInHref() (client/src/components/goal/GoalShell.tsx:167, pinned by client/src/pages/explore.test.tsx:350); /refer (client/src/pages/ReferDoor.tsx, client/src/components/refer/PolicyCheck.tsx) is the referrer door D-508 (5) and D-511 (1) require before any work-email field and its commit is the same referrerSignInHref(); the landing actions and the two employee guides point at /refer (REFER-door, D-514), but the highest-intent supply entries skip the employer-policy question and the five employer-rules points. Fix per packet docs/plans/REFER-door-entries.md: point shared/companySeoHtml.ts employeeInvitation at REFER_DOOR_ROUTE (/refer); make ReferrerVerifyLink signed-out state link to /refer while keeping error on referrerSignInHref(), checking plain text, unverified /verify, code_required GoalWorkEmailStepUp and verified queue/share as D-940 defines; default GoalShell giveReferralHref to /refer; red-first updates in shared/companySeoHtml.test.ts, server/companySeoEdge.test.ts, client/src/components/refer/referrerVerifyLink.test.tsx, client/src/pages/exploreCompany.verifyReturn.test.tsx, client/src/pages/companySeoWorld.test.tsx, client/src/pages/explore/companySeoLoading.test.tsx, client/src/components/demand/companyDemand.test.tsx, client/src/pages/explore.test.tsx, client/src/components/appShell.test.tsx and client/src/components/goal/goalComposites.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-door-entries.md."
     },
     {
+      "id": "BOARD-stuck-docs-prs",
+      "title": "32 DIRTY CEO review docs PRs are stuck behind shared-file conflicts and colliding decision IDs: merge main, re-add only each PR's own lines, renumber colliding IDs and land or close each one (D-949)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/BOARD-stuck-docs-prs.md",
+      "tier": 2,
+      "lane": "board-stuck-docs-prs",
+      "branch": "agent/queue/board-stuck-docs-prs",
+      "status": "todo",
+      "syncedTo": "D-949",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/BOARD-stuck-docs-prs.md",
+        "docs/plans/tasks/1296-BOARD-stuck-docs-prs.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-949 CEO review (red/blocked/re-sync rows focus; D-200, D-085, D-515, D-509, D-434, D-153, D-437): on main 51102d20f 32 open CEO review docs PRs are mergeStateStatus DIRTY (gh pr list) and several carry a decision ID already on main (D-914 #4060, D-884 #4000, D-882 #3949, D-869 #3963, D-877 #3995/#3988/#3976, D-946 #4124, D-798 #3785, D-637 #3474) or shared with another open PR (D-925 #4082/#4075, D-871 #3974/#3973, D-881 #3999/#3884, D-878 #3992/#3968/#3700, D-930 #4057 vs #4090, D-878 in #4055). Two fresh PRs were fixed by the same review (#4119 D-944 register order, #4090 D-930 merge conflict); #4124's session is resolving its D-946 collision. PR #3919's .gitattributes merge=union is already on main (superseded, close it); PR #4055's row-files mechanism is already on main as scripts/taskRows.mjs but its D-849/D-878/D-890 and three rows are missing and its D-878 collides with #3700. Fix per packet docs/plans/BOARD-stuck-docs-prs.md: for each PR in the table merge current origin/main, take main's copy of docs/DECISIONS.md and docs/plans/assignments.json and re-add only that PR's own lines (D-920), move its decision row into ascending ID order, renumber a colliding ID to the next free ID (D-947 and D-948 are taken by open PRs #4127 and #4124; start at D-949), update the row's syncedTo, packet and task file, run scripts/registerShape.test.ts, scripts/decisionIdCheck.test.ts and node scripts/queueJsonCanonical.mjs --write, push to the PR's own branch (never force-push), and close superseded PRs with the main commit named; record the final disposition in the packet. No runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/BOARD-stuck-docs-prs.md."
+    },
+    {
+      "id": "GROUP-qa-gaps",
+      "title": "The nine QA gaps blocking GROUP-release (multi-seat grant ER_DUP_ENTRY, real Chargebee plan/recurring mapping, quote witness, activation enqueue, recoverRefund caller, candidate view leak, banded entitlements, term start, claim route id) have no open queue row: fix them with both Group switches off (D-949)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROUP-qa-gaps.md",
+      "tier": 2,
+      "lane": "group-qa-gaps",
+      "branch": "agent/queue/group-qa-gaps",
+      "status": "todo",
+      "syncedTo": "D-949",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/groupPlanProvider.ts",
+        "server/groupPlanCheckout.ts",
+        "server/groupPlanRoutes.ts",
+        "server/groupPlanQuote.ts",
+        "server/groupPlanNotifications.ts",
+        "server/groupPlanRecovery.ts",
+        "server/db.ts",
+        "shared/groupPlan*.ts",
+        "e2e/group-plan.e2e.ts",
+        "e2e/group-plan-fixtures.ts",
+        "docs/qa/group-plan-acceptance.md",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/GROUP-qa-gaps.md",
+        "docs/plans/tasks/1296-GROUP-qa-gaps.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-949 CEO review (red/blocked/re-sync rows focus; D-200, D-085, D-515, D-509, D-434, D-153, D-437): GROUP-release is parked at owner (D-760, D-826) on the owner's one-line yes to the Group sales/consent wording (D-434 (3), D-542 (3)) and on QA gaps 1-9 in docs/qa/group-plan-acceptance.md § Remaining gaps (blocking a real-provider or live release); the 22 GROUP build rows are done (board GROUP 22/23 done, 1 PR = GROUP-release) and no open queue row covers any gap. Gaps: (1) multi-seat shared plan component cannot grant the second candidate (tokenBalances.subscriptionId unique index token_balances_subscription_unique, ER_DUP_ENTRY, pinned in e2e/group-plan.e2e.ts); (2) real Chargebee adapter refuses plan/recurring components (unsupported_composition in validatedOrder, server/groupPlanProvider.ts); (3) production quote witness refuses group_terms_unconfirmed (volumeDiscountBasis unconfirmed, institutionApproved false, no admin institution-approval store); (4) activation email enqueue only via admin retry (retryAllocation); (5) recoverRefund has no mounted route or job caller; (6) candidate proposal view exposes numeric buyerId and proposal idempotencyKey; (7) banded plan wallets resolve to Free entitlements (planEntitlementsFor falls back to FREE_PLAN, openRequests 3) - needs a recorded ruling; (8) term starts at payment, not at candidate claim as D-413 (4) states; (9) claim route returns the numeric activation-outbox id, not the allocation UUID. Fix per packet docs/plans/GROUP-qa-gaps.md: fix gaps 1-6, 8 and 9 with red-first tests, record a ruling for gap 7 before code, flip the pinned multi-seat assertion, re-run the composed journey on the exact candidate SHA and record the evidence in docs/qa/group-plan-acceptance.md. Keep GROUP_PLAN_ENABLED and GROUP_DELEGATED_SEND_ENABLED false and VITE_GROUP_PLAN false; no price, legal, login, identity, privacy or money-rule change; the owner's one-line yes to the sales/consent wording stays with the owner. Packet docs/plans/GROUP-qa-gaps.md."
+    },
+    {
       "id": "REFER-shell-surface-routes",
       "title": "The shell's referrer-surface check misses /drives/new and /verified-history: their signed-out Sign in opens the seeker sign-in and a verified referrer sees the seeker allowance pill and claim offer (D-030, D-055, D-222)",
       "row": "ROADMAP",
