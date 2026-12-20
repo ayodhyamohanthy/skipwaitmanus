@@ -34,7 +34,13 @@ zero `/api/company-demand` reads, zero unmocked routes and zero page errors.
 - Affected referrer suites: `referrer.otp.test.tsx`, `ColleagueInviteCard.test.tsx`,
   `claimedReview.test.tsx`, `referrerGoal.test.tsx` — 65 passed.
 - Gate on the branch merged with `origin/main` (`e4a209475`): `pnpm check` OK; design-token audit OK;
-  migration lint OK; deploy-trigger check OK; `pnpm build` exit 0; full `pnpm vitest run` result below.
+  migration lint OK; deploy-trigger check OK; `pnpm build` exit 0; full `LANG=en_US.UTF-8 pnpm vitest run`
+  26,878 passed / 70 skipped with 17 failures in 15 unrelated files: 5 passed when re-run alone
+  (`adminSupport`, `configContract`, `adminPaymentsReview`, `explore`, `JobsResultsPage`), 5 reproduced
+  on unchanged main `23489aaf5` in a separate clone (`postOpportunity.stepUp`, `jobAsk`,
+  `nextTaskSingleFlight` three tests), 4 known macOS host script/path failures (`branchHygiene`,
+  `syncClone`, `syncTidy`, `nextTaskCommonDirLock`) and 3 sibling render failures (`postOpportunity`,
+  `goalPostOpportunity`, `bothRolesSheet`). Required CI is the authoritative gate on the exact head.
 
 ## Unchanged
 
