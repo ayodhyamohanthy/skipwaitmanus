@@ -9,14 +9,21 @@
  * clean merge would have taken the older copy and reverted every row other lanes had added since. That is
  * silent data loss that looks like a clean merge, so it gets a check rather than good luck.
  *
- * The rule: for each shared file a pull request touches, every line in main's copy must still be present in
- * the head's copy. Appending passes. Reverting main's newer lines fails, and the failure names the file and
- * how many lines would be lost.
+ * The rule: for each shared file a branch touches, every line the file had at the branch's MERGE BASE with
+ * main must still be present in the head's copy. Appending passes. Dropping a line the file already had when
+ * the branch started fails, and the failure names the file and how many lines would be lost.
+ *
+ * The merge base, not main's tip, is the comparison. A branch is only ever responsible for what existed when
+ * it started: a line another lane adds to main while this branch's CI runs is not a line this branch dropped,
+ * and comparing with the tip failed every pull request whose CI outlived a single merge (second incident,
+ * 21 Dec 2026: rows added by #4016 and #4017 failed #4005 and #4021 on a diff that reverted nothing). Git's
+ * own three-way merge keeps the tip's newer lines; the check guards the branch's own side, which is the only
+ * place a clean merge can delete a line.
  *
  * On a GitHub pull_request job the checked-out ref is the pull-request merge ref
  * (refs/remotes/pull/<n>/merge): a merge commit whose first parent is the main snapshot GitHub merged the
- * PR head into. Main advancing after that merge ref was built is not the pull request losing lines, so the
- * comparison base is that first parent (HEAD^1). Local, push and workflow_dispatch runs keep origin/main.
+ * PR head into, so HEAD^1 is that snapshot and merge-base(HEAD^1, HEAD) is HEAD^1 itself. Local, push and
+ * workflow_dispatch runs resolve the base from origin/main and take its merge base with HEAD.
  *
  * Usage: node scripts/sharedFileDrift.mjs   (needs origin/main fetched; exits 1 on drift)
  */
@@ -72,13 +79,11 @@ export function checkSharedFiles({ base = "origin/main", head = "HEAD", files = 
   const mergeBase = git(["merge-base", base, head]).trim();
   const problems = [];
   for (const file of files) {
-    const mainText = read(base, file);
-    const headText = read(head, file);
-    if (mainText === null || headText === null) continue;
-    if (mainText === headText) continue;
     const atBase = read(mergeBase, file);
+    const headText = read(head, file);
+    if (atBase === null || headText === null) continue;
     if (atBase === headText) continue; // the branch did not touch this file
-    const lost = lostLines(mainText, headText);
+    const lost = lostLines(atBase, headText);
     if (lost.length) problems.push({ file, lost });
   }
   return problems;
@@ -95,12 +100,12 @@ export function runSharedFileDrift() {
     return 1;
   }
   if (!problems.length) {
-    console.log("shared-file-drift: every shared doc file this branch touches still carries main's lines");
+    console.log("shared-file-drift: every shared doc file this branch touches still carries the lines it had at its merge base");
     return 0;
   }
   for (const { file, lost } of problems) {
     const total = lost.reduce((sum, item) => sum + item.missing, 0);
-    console.error(`shared-file-drift: ${file} would lose ${total} line(s) main carries, e.g. ${JSON.stringify(lost[0].line.slice(0, 120))}`);
+    console.error(`shared-file-drift: ${file} would lose ${total} line(s) it had at its merge base, e.g. ${JSON.stringify(lost[0].line.slice(0, 120))}`);
   }
   console.error("shared-file-drift: this is the stale-copy revert that merges clean and deletes other lanes' rows. Take main's copy of the file wholesale and re-add only your own lines.");
   return 1;

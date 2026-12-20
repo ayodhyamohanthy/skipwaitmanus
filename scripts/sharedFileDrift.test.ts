@@ -92,22 +92,37 @@ describe("the shared-file drift check", () => {
     expect(result.status, result.stderr).toBe(0);
   });
 
-  it("fails the incident: a branch holding an older copy of a file main has moved on", () => {
+  it("fails a branch that drops a line the file had at its merge base", () => {
+    const { dir, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\nrow-theirs\n");
+    commit("base, carrying another lane's row");
+    spawnSync("git", ["update-ref", "refs/remotes/origin/main", "main"], { cwd: dir });
+    spawnSync("git", ["checkout", "-q", "-b", "work"], { cwd: dir });
+    // the branch replaces the file with an older copy to escape a conflict, dropping a line it started with
+    write("docs/DECISIONS.md", "row-1\nrow-mine\n");
+    commit("mine, on an older copy");
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: localEnv() });
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain("docs/DECISIONS.md would lose 1 line(s) it had at its merge base");
+    expect(result.stderr).toContain("row-theirs");
+  });
+
+  it("passes a branch whose CI outlives a merge: a row another lane adds after the branch started is not a lost line", () => {
     const { dir, write, commit } = repo();
     write("docs/DECISIONS.md", "row-1\n");
     commit("base");
-    // main moves on: another lane adds its row
-    write("docs/DECISIONS.md", "row-1\nrow-theirs\n");
-    commit("their row");
-    spawnSync("git", ["update-ref", "refs/remotes/origin/main", "main"], { cwd: dir });
-    // the branch reverts to the base copy to escape a conflict, then adds its own row
-    spawnSync("git", ["checkout", "-q", "-b", "work", "main~1"], { cwd: dir });
+    spawnSync("git", ["checkout", "-q", "-b", "work"], { cwd: dir });
     write("docs/DECISIONS.md", "row-1\nrow-mine\n");
-    commit("mine, on a stale copy");
+    commit("append my row");
+    // another lane lands on main while this branch's CI is still running
+    spawnSync("git", ["checkout", "-q", "main"], { cwd: dir });
+    write("docs/DECISIONS.md", "row-1\nrow-theirs\n");
+    commit("their row lands mid-CI");
+    spawnSync("git", ["update-ref", "refs/remotes/origin/main", "main"], { cwd: dir });
+    spawnSync("git", ["checkout", "-q", "work"], { cwd: dir });
     const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: localEnv() });
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain("docs/DECISIONS.md would lose 1 line(s) main carries");
-    expect(result.stderr).toContain("row-theirs");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("row-theirs");
   });
 
   it("ignores a file the branch never touched", () => {
@@ -180,14 +195,14 @@ describe("the shared-file drift check on a pull-request merge ref", () => {
     git("checkout", "-q", M);
     const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: pullMergeEnv() });
     expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain("docs/DECISIONS.md would lose 1 line(s) main carries");
+    expect(result.stderr).toContain("docs/DECISIONS.md would lose 1 line(s) it had at its merge base");
     expect(result.stderr).toContain("row-keep");
   });
 
-  it("keeps comparing with origin/main when the ref is not a pull-request merge ref", () => {
+  it("compares with the merge base on a non-pull-request ref, so main advancing after the branch point does not fail it", () => {
     const { dir } = mergeRefRace();
     const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_REF: "refs/heads/feature" } });
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain("row-theirs2");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("row-theirs2");
   });
 });
