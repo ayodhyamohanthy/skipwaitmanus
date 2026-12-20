@@ -131,4 +131,4 @@ price, money, login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-short-country-jobs-query: todo — registered by CEO review (D-888), 2026-12-20.
+- SEARCH-short-country-jobs-query: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/search-short-country-jobs-query
