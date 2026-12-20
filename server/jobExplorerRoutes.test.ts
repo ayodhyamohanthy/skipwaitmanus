@@ -1,5 +1,7 @@
 import express from "express";
 import request from "supertest";
+import { MySqlDialect } from "drizzle-orm/mysql-core";
+import type { SQL } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { jobFunctionSchema } from "../shared/jobFunctions";
@@ -595,14 +597,96 @@ describe("SEARCH-employment-type-query (D-789): part time and full time reach th
   });
 });
 
+describe("SEARCH-new-grad-query (D-810): new grad reaches the real store with no split", () => {
+  const newGradRow = {
+    id: 91, companyId: 42, companySlug: "acme", companyName: "Acme", title: "New Grad Software Engineer", locations: '["India"]',
+    workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/new-grad", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  const engineerRow = { ...newGradRow, id: 92, title: "Engineer", applyUrl: "https://acme.example/careers/engineer" };
+  const usNewGradRow = { ...newGradRow, locations: '["United States"]' };
+
+  function liveStore(total: number, jobRow: object = newGradRow, vocabulary: object[] = [{ locations: '["India"]', workMode: "hybrid" }]) {
+    const summary = {
+      total: String(total), location_total: String(total), updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[jobRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = new MySqlDialect().sqlToQuery(statement).sql;
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [vocabulary, []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it("D-810: q=new grad answers total 142 with no split fields", async () => {
+    const response = await request(liveStore(142)).get("/api/jobs/results").query({ q: "new grad" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(142);
+    expect(response.body.jobs[0].title).toBe("New Grad Software Engineer");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("D-810: q=engineer mid answers the same as q=engineer with no split", async () => {
+    const mid = await request(liveStore(11_869, engineerRow)).get("/api/jobs/results").query({ q: "engineer mid" });
+    const plain = await request(liveStore(11_869, engineerRow)).get("/api/jobs/results").query({ q: "engineer" });
+    expect(mid.status).toBe(200);
+    expect(mid.body.total).toBe(plain.body.total);
+    expect(mid.body.jobs).toEqual(plain.body.jobs);
+    expect(mid.body).not.toHaveProperty("splitQuery");
+    expect(mid.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("D-810: q=new grad&loc=United States keeps the explicit location with no split", async () => {
+    const free = await request(liveStore(142, usNewGradRow)).get("/api/jobs/results").query({ q: "new grad" });
+    const located = await request(liveStore(142, usNewGradRow, [{ locations: '["United States"]', workMode: "hybrid" }]))
+      .get("/api/jobs/results").query({ q: "new grad", loc: "United States" });
+    expect(free.status).toBe(200);
+    expect(located.status).toBe(200);
+    expect(located.body.total).toBe(142);
+    expect(located.body.jobs.map((job: { id: number }) => job.id)).toEqual(free.body.jobs.map((job: { id: number }) => job.id));
+    expect(located.body).not.toHaveProperty("splitQuery");
+    expect(located.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("D-810: q=new grad in india still splits the place India", async () => {
+    const response = await request(liveStore(1)).get("/api/jobs/results").query({ q: "new grad in india" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("new grad");
+    expect(response.body.splitLocation).toBe("india");
+  });
+});
+
 describe("SEARCH-common-word-place-split (D-829): common job-search words reach the real store with no split", () => {
-  const jobRow = {
+  const socialRow = {
     id: 92, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Social Media Manager", locations: '["Remote"]',
     workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
     applyUrl: "https://acme.example/careers/social-media", snippet: "Stored public snippet", publishedAt: null,
     employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
   };
-  function liveStore(total: number, options: { wholeCompany?: boolean; vocabulary?: object[] } = {}) {
+  function commonWordStore(total: number, options: { wholeCompany?: boolean; vocabulary?: object[] } = {}) {
     const summary = {
       total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
       posted_day: "0", posted_week: "0", posted_month: "0",
@@ -618,7 +702,7 @@ describe("SEARCH-common-word-place-split (D-829): common job-search words reach 
       [[], []],
       [[], []],
       [[], []],
-      [[jobRow], []],
+      [[socialRow], []],
     ];
     let index = 0;
     const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
@@ -637,7 +721,7 @@ describe("SEARCH-common-word-place-split (D-829): common job-search words reach 
     ["data center", 99],
     ["dev ops", 81],
   ] as const)("q=%j answers total %i with no splitQuery or splitLocation", async (q, total) => {
-    const response = await request(liveStore(total)).get("/api/jobs/results").query({ q });
+    const response = await request(commonWordStore(total)).get("/api/jobs/results").query({ q });
     expect(response.status).toBe(200);
     expect(response.body.total).toBe(total);
     expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([92]);
@@ -646,8 +730,8 @@ describe("SEARCH-common-word-place-split (D-829): common job-search words reach 
   });
 
   it("q=social media answers the same catalog jobs as the same query with an explicit location", async () => {
-    const plain = await request(liveStore(38)).get("/api/jobs/results").query({ q: "social media" });
-    const located = await request(liveStore(38, { vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "social media", location: "India" });
+    const plain = await request(commonWordStore(38)).get("/api/jobs/results").query({ q: "social media" });
+    const located = await request(commonWordStore(38, { vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "social media", location: "India" });
     expect(plain.status).toBe(200);
     expect(located.status).toBe(200);
     expect(plain.body.jobs.map((job: { id: number }) => job.id)).toEqual(located.body.jobs.map((job: { id: number }) => job.id));
@@ -656,7 +740,7 @@ describe("SEARCH-common-word-place-split (D-829): common job-search words reach 
   });
 
   it("q=social media in india still splits the place India", async () => {
-    const response = await request(liveStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "social media in india" });
+    const response = await request(commonWordStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "social media in india" });
     expect(response.status).toBe(200);
     expect(response.body.splitQuery).toBe("social media");
     expect(response.body.splitLocation).toBe("india");

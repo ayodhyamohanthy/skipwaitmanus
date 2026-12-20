@@ -227,6 +227,21 @@ describe("worldwide location lookup", () => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
   it.each([
+    ["new grad", null],
+    ["software engineer grad", null],
+    ["engineer mid", null],
+    ["mid grad", null],
+    ["new grad in india", { query: "new grad", location: "india" }],
+    ["new grad remote", { query: "new grad", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-810: never splits a career-stage word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
     ["social media", null],
     ["data center", null],
     ["dev ops", null],
