@@ -1,6 +1,6 @@
 {
   "note": "Fictional local fixtures over the built production bundle; no account, provider or production write; every external request is blocked.",
-  "sourceCommit": "550979074c4cb0d0670909ffa48cbfc537a5b1ef",
+  "sourceCommit": "97d7658c792c6e6edf0131ef0ed047e143563533",
   "browser": "151.0.7922.34",
   "cases": [
     {
