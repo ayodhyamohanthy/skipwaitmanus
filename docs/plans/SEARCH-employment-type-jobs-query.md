@@ -150,3 +150,7 @@ ranking-order change.
   `server/search.ts:149,195,684,696,1289`; `server/locationSearch.ts:140,156`;
   `client/src/pages/jobs/JobsResultsPage.tsx:84-109`; `client/src/pages/explore/universalSearch.ts:164`; D-503,
   D-501, D-772, D-777, D-783, D-789, D-796, D-811, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- SEARCH-employment-type-jobs-query: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8aed — 2026-12-20 — branch agent/queue/search-employment-type-jobs-query.
