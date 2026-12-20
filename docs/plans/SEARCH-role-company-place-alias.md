@@ -65,4 +65,4 @@ Shares `server/search.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerRout
 
 ## Status
 
-- SEARCH-role-company-place-alias: todo — registered by CEO review (D-868), 2026-12-20.
+- SEARCH-role-company-place-alias: in progress — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-20 — branch agent/queue/search-role-company-place-alias
