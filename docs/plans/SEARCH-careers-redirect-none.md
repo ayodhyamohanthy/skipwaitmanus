@@ -61,3 +61,7 @@ Source on main `ff9a492fd`:
 - `pnpm check` and `server/careersSite.test.ts` pass; the live readback above is recorded in the row report.
 - No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal
   or ranking-order change; no new source is read (the redirect target is never fetched).
+
+## Status
+
+- SEARCH-careers-redirect-none: in progress — new-provider-18/deepseekv4.1-flash-1214 · 999b — 2026-12-20 — branch agent/queue/search-careers-redirect-none
