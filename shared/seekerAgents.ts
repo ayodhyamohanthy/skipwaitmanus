@@ -4,6 +4,7 @@ import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
+import { vouchPastEmployerSchema } from "./vouchEvidence";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -411,6 +412,28 @@ export const agentResumeUploadResponseSchema = z.strictObject({
 });
 export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
 
+/**
+ * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the agent's view of one verified past employer —
+ * the same fields the person's own Settings -> Verified employers list returns (id, company name,
+ * work-email domain and verification date), never the raw work email or another account's rows.
+ */
+export const agentVerifiedEmployerSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  ...vouchPastEmployerSchema.shape,
+});
+export type AgentVerifiedEmployer = z.infer<typeof agentVerifiedEmployerSchema>;
+export const agentVerifiedEmployersResponseSchema = z.strictObject({ employers: z.array(agentVerifiedEmployerSchema) });
+export type AgentVerifiedEmployersResponse = z.infer<typeof agentVerifiedEmployersResponseSchema>;
+export const agentVerifiedEmployerCodeResponseSchema = z.strictObject({ verificationId: z.string().min(1).max(128) });
+export type AgentVerifiedEmployerCodeResponse = z.infer<typeof agentVerifiedEmployerCodeResponseSchema>;
+export const agentVerifiedEmployerVerifyResponseSchema = z.strictObject({ employer: agentVerifiedEmployerSchema });
+export type AgentVerifiedEmployerVerifyResponse = z.infer<typeof agentVerifiedEmployerVerifyResponseSchema>;
+export const agentVerifiedEmployerRemoveResponseSchema = z.strictObject({
+  removed: z.literal(true),
+  id: z.number().int().positive().max(2_147_483_647),
+});
+export type AgentVerifiedEmployerRemoveResponse = z.infer<typeof agentVerifiedEmployerRemoveResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -473,4 +496,6 @@ export const AGENT_ERROR = {
   resumeScope: "This agent cannot upload a resume",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
+  /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
+  vouchScope: "This agent cannot manage verified employers",
 } as const;
