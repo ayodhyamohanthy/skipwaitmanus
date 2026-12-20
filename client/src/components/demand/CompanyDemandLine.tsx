@@ -2,10 +2,9 @@
 // payload only, and nothing at all while the switch is off, while loading, on a
 // failed read, or at zero demand (packet §5.2).
 import { GoalNum } from "@/components/goal/GoalNum";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import { trackClarityEvent } from "@/lib/clarity";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { COMPANY_DEMAND_PUBLIC_ENABLED, demandCountLine, demandFewLine, demandHelpLine } from "@shared/companyDemand";
-import { Link } from "wouter";
 import { useCompanyDemand } from "./useCompanyDemand";
 
 /** The count sentence with its figure in mono (DESIGN.md rule 4). */
@@ -20,24 +19,24 @@ function CountedSentence({ companyName, people }: { companyName: string; people:
 }
 
 /** One copy string, with its instruction as the link so no sentence is retyped. */
-function HelpLine({ companyName }: { companyName: string }) {
+function HelpLine({ companyName, companyDomain }: { companyName: string; companyDomain?: string | null }) {
   const copy = demandHelpLine(companyName);
   const splitAt = copy.lastIndexOf("?");
   return (
-    <p data-testid="demand-help-line" className="text-g-meta text-g-ink-2">
+    <div data-testid="demand-help-line" className="text-g-meta text-g-ink-2">
       {splitAt === -1 ? null : <>{copy.slice(0, splitAt + 1)} </>}
-      <Link
+      <ReferrerVerifyLink
+        companyDomain={companyDomain}
         className="text-g-ink underline underline-offset-2"
-        href={referrerSignInHref()}
         onClick={() => trackClarityEvent("demand_help_clicked")}
       >
         {splitAt === -1 ? copy : copy.slice(splitAt + 2)}
-      </Link>
-    </p>
+      </ReferrerVerifyLink>
+    </div>
   );
 }
 
-export function CompanyDemandLine({ slug, companyName }: { slug: string; companyName: string }) {
+export function CompanyDemandLine({ slug, companyName, companyDomain }: { slug: string; companyName: string; companyDomain?: string | null }) {
   const { data } = useCompanyDemand(slug);
   if (!COMPANY_DEMAND_PUBLIC_ENABLED || !data || data.state === "none") return null;
   return (
@@ -45,7 +44,7 @@ export function CompanyDemandLine({ slug, companyName }: { slug: string; company
       {data.state === "count"
         ? <CountedSentence companyName={companyName} people={data.people} />
         : <p data-testid="demand-sentence" className="text-g-body text-g-ink">{demandFewLine(companyName)}</p>}
-      <HelpLine companyName={companyName} />
+      <HelpLine companyName={companyName} companyDomain={companyDomain} />
     </section>
   );
 }
