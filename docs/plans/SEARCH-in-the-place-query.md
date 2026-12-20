@@ -129,3 +129,4 @@ ranking-order change.
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-837 under D-200; docs-only carrier.
+- SEARCH-in-the-place-query: in progress — DeepSeek V4.1 Flash · 2daa — 2026-12-20 — branch agent/queue/search-in-the-place-query
