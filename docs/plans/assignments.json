@@ -31377,8 +31377,8 @@
       "tier": 2,
       "lane": "explore-company-jobs-more",
       "branch": "agent/queue/explore-company-jobs-more",
-      "status": "todo",
-      "syncedTo": "D-872",
+      "status": "done",
+      "syncedTo": "D-889",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
