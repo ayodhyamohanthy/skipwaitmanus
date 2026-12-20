@@ -21,6 +21,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const asks = baseline.weeks.reduce((total, week) => total + week.asks, 0);
   const coverageSummary = baseline.coverageSummary;
   const demandSummary = baseline.demandSummary;
+  const domainFamilyNote = <p className="mt-2 text-g-meta text-g-ink-2">A listed company&rsquo;s email domains count as one company.</p>;
   const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
   // D-805: the D-064 weekly reading's 1+ and 2+ pipeline counts, shown only when the API answer carries them.
   const oneAvailable = coverageSummary?.atOrAboveOneAvailable;
@@ -67,6 +68,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
               {coverageSummary && coverageSummary.totalCompanies > baseline.coverage.length ? (
                 <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.coverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
               ) : null}
+              {domainFamilyNote}
             </>
           )}
         </OpsPanel>
@@ -98,6 +100,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
               {demandSummary && demandSummary.totalCompanies > baseline.demand.length ? (
                 <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.demand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
               ) : null}
+              {domainFamilyNote}
             </>
           )}
         </OpsPanel>
