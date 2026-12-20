@@ -31349,6 +31349,31 @@
       "note": "D-879 CEO review (D-515 stand-in, referrer journey focus; D-089, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 583ae51dd): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:107 renders Ref-<GoalNum>{1000 + item.id}</GoalNum> (Ref-1031 for request 31) while server/privateReferralRoutes.ts:1630 loadInbox adds publicRef: publicAskRef(id) to every inbox row and server/askRef.ts:5,17 publicAskRef returns the HMAC R-XXXXX ref instead of the sequential database id, which leaks volume and ordering; the queue detail pane shows it (client/src/pages/MyCompanyInbox.tsx:58,485 refId={preview?.publicRef ?? item.publicRef}); the approved comp uses R-8F3K2 (design/goal-ui/pick/referral-queue.html); docs/KIT_V4_AUDIT.md:224 flagged the Ref-#### suffix. Cause: client/src/components/referrer-home/referrerData.ts:29-48 inboxRowSchema has no publicRef field, so Zod strips the server ref, and client/src/pages/referrerHomeGoal.test.tsx:172,399,405,407-408,422,426-427 pins Ref-1031 for id 31. Fix: add optional publicRef to inboxRowSchema; render item.publicRef in the goal-referrer-row-ref span and omit the ref when absent (never 1000 + item.id); keep the ref first and visible at 390; red-first tests in client/src/pages/referrerHomeGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
+      "id": "EXPLORE-company-jobs-more",
+      "title": "A company page lists 50 of its 725 jobs with no link to the rest, while /jobs?company=<slug> has all 725; /api/companies/<slug>/jobs pages 50 at a time with a nextCursor and no total that llms.txt never names",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-company-jobs-more.md",
+      "tier": 2,
+      "lane": "explore-company-jobs-more",
+      "branch": "agent/queue/explore-company-jobs-more",
+      "status": "todo",
+      "syncedTo": "D-872",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/companySeoHtml.ts",
+        "shared/companySeoHtml.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "client/public/llms.txt",
+        "docs/plans/EXPLORE-company-jobs-more.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-872 CEO review (agent read and company-page completeness; D-443, D-503, D-360 (4)/D-363, D-612, D-174, D-753, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 80fbe5d9b, web cb156940c, API 1bdd8b3e7): GET https://skipwait.me/explore/stripe states \"Showing 50 of 725 jobs from these checked sources.\" and the only skipwait.me links on the page are /, /explore, /explore/stripe and /explore/stripe?open=1 - no /jobs link, no <link rel=\"next\"> - while the complete list already exists at /jobs?company=stripe (\"725 jobs match this search.\" with /jobs?company=stripe&page=2, &page=3, &page=15); /explore/openai shows \"Showing 50 of 904 jobs\" with the same four links; the truncation sentence \"This list is partial. More jobs may be listed on the careers sources below.\" sends the reader off-site. The JSON read GET /api/companies/stripe/jobs answers 50 jobs with nextCursor \"50\" and keys jobs,nextCursor,facets,source,syncedAt,completeness (no total), needing 15 pages for 725 (openai 19 pages/904, coinbase 5 pages/221). client/public/llms.txt:51-52 documents that endpoint only as accepting location=<place> and never names cursor, the 50-job page size, nextCursor or a total - the word \"cursor\" appears 0 times in the file - while the neighbouring /api/search and /api/jobs/results sentences do describe their paging. Code on main 80fbe5d9b: shared/companySeoHtml.ts:57-77 (jobsMarkup; count line :66; truncation sentence :75); server/companySeoSources.ts:24,169-176 (COMPANY_SEO_JOB_LIMIT = 50, jobs.slice(0, COMPANY_SEO_JOB_LIMIT) with total and truncated); shared/companySeo.ts:151-154 (document carries jobs max 50, total, truncated); server/jobCatalogRoutes.ts:104-190 (cursor read :132, page :164, nextCursor :165, no total in the body); shared/jobCatalog.ts:13,97-107 (JOB_CATALOG_PAGE_SIZE = 50, strict response with no total); client/src/pages/explore/CompanyJobs.tsx:196 (the client's Load more jobs). Fix: in shared/companySeoHtml.ts render one link beside the count line for a ready, truncated document - \"See all <total> jobs at <Name>\" to /jobs?company=<slug> for a directory identity, and none for a worldwide identity (no catalog company) - keeping the 50 rows, the source anchors, the \"This list is partial.\" sentence and every untruncated page unchanged; in client/public/llms.txt state the company-jobs contract (50 jobs a page, nextCursor null on the last page, and total when cursor is sent, total being the matching jobs for those filters) beside the /jobs?company=<slug> complete-list sentence; in server/jobCatalogRoutes.ts and shared/jobCatalog.ts add that opt-in total only when cursor is sent, so a plain call keeps today's six keys and older strict clients keep parsing (the D-748/D-788 opt-in rule), with JOB_CATALOG_PAGE_SIZE still 50; red-first tests in shared/companySeoHtml.test.ts, server/jobCatalogRoutes.test.ts and shared/jobCatalog.test.ts; live readback (/explore/stripe shows \"See all 725 jobs at Stripe\" linking /jobs?company=stripe, GET /api/companies/stripe/jobs?cursor=0 answers total 725) before done. Shares shared/companySeoHtml.ts, shared/companySeoHtml.test.ts, server/jobCatalogRoutes.ts, server/jobCatalogRoutes.test.ts, shared/jobCatalog.ts, shared/jobCatalog.test.ts and client/public/llms.txt with the open company-page, jobs and agent rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, ranking-order or page-size change. Packet docs/plans/EXPLORE-company-jobs-more.md."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-impact-verify-link.md",
       "syncedTo": "D-882",
