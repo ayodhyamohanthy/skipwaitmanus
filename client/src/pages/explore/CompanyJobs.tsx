@@ -5,12 +5,10 @@ import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob, CompanyJobsResponse } from "@shared/jobCatalog";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import type { JobLevel } from "@shared/jobLevel";
-import { SITE_ORIGIN } from "@shared/publicRoutes";
 import { GoalButton, GoalJobTitleLink, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
-import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { CompanyPresence } from "./CompanyPresence";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
@@ -85,7 +83,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const hasFilters = Boolean(filters.location || filters.level || filters.function);
   const available = Boolean(first?.source && first.source.status !== "unverified" && first.completeness !== "unavailable");
   const viewed = useRef(false);
-  const companyUrl = new URL(`/explore/${encodeURIComponent(company.slug)}`, SITE_ORIGIN).href;
+  const companyPath = `/explore/${encodeURIComponent(company.slug)}`;
   const facets = first?.facets ?? knownFacets;
   const showFilters = available || Boolean(query.isError && knownFacets);
   // D-441: the location picked on /explore pre-picks the busiest matching place once per company and choice;
@@ -172,8 +170,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   <WarmFirstSection company={{ slug: company.slug, name: company.name }} variant="company" />
   <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
-    {company.referrerPresence ? <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{company.referrerPresence === "none" ? referrerPresenceLabel("none", company.name) : "Verified referrers have joined"}</p> : null}
-    {company.referrerPresence === "none" ? <p data-testid="company-jobs-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p> : null}
+    <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
       <p className="mt-3 text-g-meta text-g-ink-3"><GoalNum>{initial.jobs.length}</GoalNum> of <GoalNum>{initial.total}</GoalNum> jobs from the latest source check.{initial.checkedAt ? <> Checked <GoalNum>{formatDay(initial.checkedAt)}</GoalNum>.</> : null}</p>
       {initial.truncated ? <p className="mt-1 text-g-meta text-g-ink-2">This preview is partial. Open a careers source to see its full list.</p> : null}
@@ -198,10 +195,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
       {query.isFetchNextPageError ? <p role="alert" className="mt-3 text-g-meta text-g-ink-2">We couldn’t load the next jobs. Your loaded results are still here.</p> : null}
       {query.hasNextPage ? <GoalButton variant="outline" className="mt-3" busy={query.isFetchingNextPage} busyLabel="Loading more…" disabledReason={!online ? "Go online to load more jobs" : query.isFetching ? "Wait for jobs to finish loading" : undefined} onClick={() => { void query.fetchNextPage(); }}>{query.isFetchNextPageError ? "Try loading more again" : "Load more jobs"}</GoalButton> : null}
     </> : null}
-    {company.referrerPresence === "none" ? <div className="mt-4 text-g-meta text-g-ink-3">
-      <p>Know someone at {company.name}? Share this page so your request reaches them sooner.</p>
-      <GoalShareButton title={`${company.name} on SkipWait`} text={`Work at ${company.name}? Verify your work email on SkipWait to see referral requests for your company. You decide each one.`} url={companyUrl} copyLabel="Copy company link" shareLabel="Share company page" copiedText="Company link copied." />
-    </div> : null}
+    <CompanyPresence part="share" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {available ? <details className="mt-3 text-g-meta text-g-ink-3"><summary className="min-h-11 cursor-pointer py-3 text-g-ink-2">Careers source details</summary>
       <p>Jobs from {company.name}’s verified careers source.{first?.syncedAt ? <> Last synced <GoalNum>{formatDay(first.syncedAt)}</GoalNum>.</> : null}</p>
       {first?.completeness === "partial" ? null : <p className="mt-1">This list covers this source only, not every company opening.</p>}

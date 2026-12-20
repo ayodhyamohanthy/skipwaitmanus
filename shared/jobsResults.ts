@@ -4,7 +4,15 @@ import { z } from "zod";
 import { companySlugSchema } from "./companies";
 import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
-import { SEARCH_QUERY_MAX, searchJobHitSchema } from "./search";
+import {
+  JOBS_RESULTS_EMPLOYMENT_TYPES,
+  SEARCH_QUERY_MAX,
+  jobsResultsEmploymentTypeSchema,
+  searchJobHitSchema,
+  type JobsResultsEmploymentType,
+} from "./search";
+export { JOBS_RESULTS_EMPLOYMENT_TYPES, jobsResultsEmploymentTypeSchema };
+export type { JobsResultsEmploymentType };
 
 /** Both route and UI read this source switch; off means 404 and the existing /jobs UI. */
 export const JOBS_RESULTS_V2 = true;
@@ -57,9 +65,6 @@ export function jobsResultsPostingAge(
 }
 
 /** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
-export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
-export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
-export type JobsResultsEmploymentType = z.infer<typeof jobsResultsEmploymentTypeSchema>;
 
 /** "posted" keeps only jobs whose posting states a salary amount; never an estimate (JOBS-filters-more). */
 export const jobsResultsPostedSalaryFilterSchema = z.enum(["posted"]);
@@ -424,6 +429,47 @@ export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   };
 }
 
+const EMPLOYMENT_TYPE_QUERY_FILLERS: ReadonlySet<string> = new Set([
+  "job", "jobs", "role", "roles", "opening", "openings", "career", "careers",
+  "position", "positions", "vacancy", "vacancies", "hiring", "work",
+]);
+
+const EMPLOYMENT_TYPE_QUERY_PHRASES: readonly (readonly [readonly string[], JobsResultsEmploymentType])[] = [
+  [["full", "time"], "full_time"],
+  [["part", "time"], "part_time"],
+  [["contract"], "contract"],
+  [["temporary"], "temporary"],
+  [["temp"], "temporary"],
+  [["internship"], "internship"],
+  [["internships"], "internship"],
+];
+
+/** D-812: lowercase words with hyphens folded to spaces and the concatenated spellings split ("fulltime" -> "full time"). */
+function employmentTypeWords(query: string): string[] {
+  return query.trim().toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean)
+    .flatMap(token => token === "fulltime" ? ["full", "time"] : token === "parttime" ? ["part", "time"] : [token]);
+}
+
+/**
+ * D-812 (SEARCH-employment-type-jobs-query): a bare employment-type phrase ("full time", "full-time",
+ * "fulltime", "part time", "part-time", "parttime", "contract", "temporary", "temp", "internship",
+ * "internships"), optionally followed by one job-search word ("contract jobs", "full time roles",
+ * "temporary work"), is the employment-type filter with no title words. A phrase followed by role words
+ * ("contract manager", "temporary assistant", "internship coordinator") is not a filter phrase. Work-mode
+ * and remote phrases stay with D-772/D-777/D-796/D-811; callers keep an explicit filter and `exact=1`
+ * ahead of this helper.
+ */
+export function splitEmploymentTypeQuery(query: string): { employmentType: JobsResultsEmploymentType } | null {
+  const words = employmentTypeWords(query);
+  if (words.length === 0) return null;
+  for (const [phrase, employmentType] of EMPLOYMENT_TYPE_QUERY_PHRASES) {
+    if (!phrase.every((word, offset) => words[offset] === word)) continue;
+    const rest = words.slice(phrase.length);
+    if (rest.length === 0 || (rest.length === 1 && EMPLOYMENT_TYPE_QUERY_FILLERS.has(rest[0]!))) return { employmentType };
+  }
+  return null;
+}
+
 const applyUrlSchema = z.string().max(2_048).url().refine(value => {
   try {
     const url = new URL(value);
@@ -508,6 +554,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitWorkMode: z.enum(["remote", "hybrid", "onsite"]).optional(),
   /** D-770: the place split from the trailing words of q, as the seeker typed it; absent when no split. */
   splitLocation: z.string().trim().min(1).max(200).optional(),
+  /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
+  splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
   /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
   splitPlaceOnly: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */

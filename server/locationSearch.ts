@@ -1,8 +1,9 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation } from "../shared/jobLocation";
+import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
-import { extraNames } from "./jobPlaces";
+import { extraNames, regionPostalCode } from "./jobPlaces";
 
 const remote: LocationSuggestion = { id: "remote", kind: "remote", label: "Remote" };
 const suggestion = ({ place, label }: GazetteerMatch): LocationSuggestion => ({ id: `${place.kind}:${place.id}`, kind: place.kind, label });
@@ -57,6 +58,50 @@ function withCountryQualifiers(places: GazetteerIndex, query: string): string {
   return [parts[0], ...parts.slice(1).map(part => aliases.get(foldLocation(part)) ?? part)].join(",");
 }
 
+type RegionCodeNames = ReadonlyMap<string, readonly string[]>;
+const regionCodeCache = new WeakMap<GazetteerIndex, RegionCodeNames>();
+/** D-816: the state and province postal codes the job place resolver knows, mapped to their region's gazetteer name. */
+function regionNamesByCode(places: GazetteerIndex): RegionCodeNames {
+  let rows = regionCodeCache.get(places);
+  if (!rows) {
+    const map = new Map<string, string[]>();
+    for (const place of places.places) {
+      if (place.kind !== "region") continue;
+      const code = regionPostalCode(place);
+      if (!code) continue;
+      const key = foldLocation(code);
+      const names = map.get(key) ?? [];
+      if (!names.includes(place.name)) names.push(place.name);
+      map.set(key, names);
+    }
+    rows = map;
+    regionCodeCache.set(places, rows);
+  }
+  return rows;
+}
+
+/** D-816: a state or province postal code after a comma ("New York, NY", "San Francisco, CA", "Sydney, NSW")
+ * reads as the region's gazetteer name, so the gazetteer's qualifier check finds the city. The original
+ * part stays a candidate too, so "Toronto, CA" (Canada's country code) and "ON, CA" keep their meaning. */
+function withRegionQualifiers(places: GazetteerIndex, query: string): readonly string[] {
+  const parts = query.split(",");
+  if (parts.length < 2) return [];
+  const names = regionNamesByCode(places);
+  const head = parts.slice(0, -2);
+  const tail = parts.slice(-2);
+  let changed = false;
+  const options = tail.map(part => {
+    const found = names.get(foldLocation(part));
+    if (!found) return [part];
+    changed = true;
+    return Array.from(new Set([...found, part]));
+  });
+  if (!changed) return [];
+  let queries: string[][] = [[]];
+  for (const option of options) queries = queries.flatMap(prefix => option.map(value => [...prefix, value]));
+  return queries.slice(0, 16).map(tail => [...head, ...tail].join(",")).filter(candidate => candidate !== query);
+}
+
 /** D-793: the gazetteer's own matches plus the everyday country names, ranked together (exact, then prefix by population). */
 function mergedMatches(places: GazetteerIndex, query: string, options: { kinds?: readonly GazetteerPlace["kind"][]; limit: number }): readonly GazetteerMatch[] {
   const found = places.search(query, options);
@@ -85,7 +130,20 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   if (scoped) return locationSearchResponseSchema.parse({
     suggestions: mergedMatches(places, scoped, { kinds: ["country"], limit: LOCATION_SEARCH_LIMIT }).map(remoteCountry),
   });
-  const matches = mergedMatches(places, withCountryQualifiers(places, query), { limit: LOCATION_SEARCH_LIMIT });
+  const base = withCountryQualifiers(places, query);
+  let matches = mergedMatches(places, base, { limit: LOCATION_SEARCH_LIMIT });
+  if (!matches.length) {
+    const seen = new Set<number>();
+    const merged: GazetteerMatch[] = [];
+    for (const rewritten of withRegionQualifiers(places, base)) {
+      for (const match of mergedMatches(places, rewritten, { limit: LOCATION_SEARCH_LIMIT })) {
+        if (seen.has(match.place.id)) continue;
+        seen.add(match.place.id);
+        merged.push(match);
+      }
+    }
+    matches = merged.slice(0, LOCATION_SEARCH_LIMIT);
+  }
   const folded = foldLocation(query);
   const items: LocationSuggestion[] = [];
   const termsMatch = (match: GazetteerMatch) => [...foldedTerms(match.place), ...(match.place.kind === "country" ? extraNames(match.place).map(foldLocation) : [])]
@@ -167,6 +225,33 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0;
     if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
+  }
+  return null;
+}
+
+// SEARCH-leading-place-query (D-815): a place typed first ("london engineer", "bengaluru software
+// engineer") is the Location filter, not a title word. Exact gazetteer names and everyday country names
+// only; a job-search, employment-type or title word is never a leading place, a leading "in" is not a
+// place, and a leading "remote" stays with the remote phrases (D-772/D-777/D-796/D-813).
+export async function splitLeadingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const first = foldLocation(tokens[0] ?? "");
+  if (!first || first === "in" || first === "remote") return null;
+  const places = index ?? await loadGazetteer();
+  for (let size = Math.min(4, tokens.length - 1); size >= 1; size--) {
+    const head = tokens.slice(0, size).join(" ");
+    const location = foldLocation(head);
+    if (!location) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word))) continue;
+    if (size > 3 && !isCountryAlias(places, location)) continue;
+    const rest = tokens.slice(size);
+    let query = rest.join(" ");
+    // Strip trailing commas without a regex on the typed query (CodeQL polynomial-regex guard).
+    while (query.endsWith(",")) query = query.slice(0, -1);
+    if (!query || !queryHasJobTitleWords(query)) continue;
+    const found = isCountryAlias(places, location) || places.search(head, { exact: true, limit: 1 }).length > 0;
+    if (found) return { query, location };
   }
   return null;
 }

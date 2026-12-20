@@ -19949,7 +19949,7 @@
       "lane": "group-release",
       "branch": "agent/queue/group-release",
       "status": "owner",
-      "syncedTo": "D-760",
+      "syncedTo": "D-826",
       "dependsOn": [
         "GROUP-qa",
         "GROUP-terms",
@@ -29940,7 +29940,9 @@
         "scripts/live-qa-seeker-journey.mjs",
         "scripts/liveQaSeekerJourney.test.ts",
         "docs/plans/QA-seeker-journey-smooth-scroll.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts"
       ],
       "note": "D-808 CEO review (D-515 stand-in, open bug issues focus; D-409, D-462, D-437, D-434, D-200, D-085): issue #3729 (open, bug, automated) from manual live QA run 50534609201 (2026-12-19T20:15Z, mode seeker-journey, stable release API 8accee1ff, web c4fc4ce799) reports Could not prove: The visible one-referral price matches the free-only allocation at 320x640 with status null and failureCode journey_step_failed, so the 390 and 1280 viewports never ran. summary.json route /ask#quote width 320 fails; quote-320.yml shows the page fully rendered with the cost line Uses 1 from your balance when a verified employee can see it and the Send referral request button present, so the quote arrived and the price line matched; the step last check is keyboardStep(page, { selector: main button[data-g-primary=true] }) (Send was not reachable with visible keyboard focus). client/src/index.css:34 sets html { scroll-behavior: smooth; } and scripts/live-qa-seeker-journey.mjs:119 creates the browser context as browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: block }) without reducedMotion: reduce, so scripts/liveQaA11y.mjs:203-206 presses Tab and immediately evaluates focusSnapshot, whose inViewport requires the focused element rect to intersect the viewport; with smooth scrolling the focus scroll is animated, so right after Tab the focused element can still be outside the viewport and focusProblem returns focus is not visible in the viewport; at 320px the /ask page is 3,744 px tall (quote-320.png), so the scroll from the reasons to the Send button is long. The same class of failure was already fixed for the agent live QA on branch agent/bug/live-agent-oauth-code-dot (af4a5dfc8, reducedMotion: reduce on the context), which is not on main. No queue row or open PR covers #3729 (QA-seeker-journey-live is the older D-462 runner-build row). Fix: create the seeker and referrer browser contexts in scripts/live-qa-seeker-journey.mjs with reducedMotion: reduce beside viewport and serviceWorkers: block, so the app @media (prefers-reduced-motion: reduce) rule turns the global smooth scroll off and the keyboard walk focus snapshot sees the focused element in the viewport immediately; keep every step, selector, timeout and assertion unchanged; red-first test in scripts/liveQaSeekerJourney.test.ts that runSeekerJourney creates its contexts with reducedMotion: reduce (and the existing viewport/serviceWorkers options) and that the quote step keyboard walk still runs; keep every existing fixture unchanged. After the fix lands, a manual Live QA (signed in) seeker-journey dispatch on the exact head completes the quote step at 320, 390 and 1280 and closes #3729 (D-409). No product, copy, price, money, login, identity, privacy, legal, schema, migration, switch, environment key, dependency or ranking change; the product smooth scroll stays as it is for users. Packet docs/plans/QA-seeker-journey-smooth-scroll.md."
     },
@@ -29948,7 +29950,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-supply-counts.md",
       "syncedTo": "D-805",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30004,7 +30006,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-employment-type-jobs-query.md",
       "syncedTo": "D-812",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30199,6 +30201,188 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-820 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-729, D-799, D-624, D-704, D-710, D-174, D-153, D-437, D-434, D-515, D-085): shared/flowBaseline.ts:179-201 computeCoverageGaps filters verifiedCoverage 0, sorts by waiting count and slices limit 12; server/db.ts:4577-4581 returns only the sliced array, no total; GoalAdminFlowHealth.tsx:199-204 renders the table with no top-12 note and a Verified coverage column that is always 0 by construction. Fixture on main 7830dd953 with 15 pending requests at 15 uncovered domains: computeCoverageGaps returns 12 rows gap01..gap12, verifiedCoverage all 0; gap13..gap15 absent and no count. Fix: shared/flowBaseline.ts extract full sorted list helper while computeCoverageGaps keeps top 12; server/db.ts add coverageGapsSummary {totalCompanies,shownCompanies} from the full list (zeros fallback); adminOpsApi.ts optional coverageGapsSummary in flowHealthSchema and zeros in EMPTY_FLOW_HEALTH; GoalAdminFlowHealth.tsx show Showing the top {shown} of {total} uncovered companies by waiting requests. when present and total > rows, today's output when missing; red-first tests in shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. No schema, migration, API break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-mixpanel-release.md",
+      "syncedTo": "D-823",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ANALYTICS-mixpanel-release",
+      "title": "Release the consent-gated Mixpanel journey sink: wire VITE_MIXPANEL_TOKEN into the Pages build env from the owner's public project token and prove the four journey events arrive (D-715, D-481)",
+      "lane": "analytics-mixpanel-release",
+      "branch": "agent/queue/analytics-mixpanel-release",
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "server/configContract.test.ts",
+        "docs/qa/mixpanel-release.md",
+        "docs/plans/ANALYTICS-mixpanel-release.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-823 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-715, D-481, D-054, D-204 (3), D-466 (4), D-434 (3), D-437, D-085): the consent-gated Mixpanel sink is built and merged (ANALYTICS-mixpanel-consent done, PR #3542, commit ab64abbc6) and in the live bundle assets/index-CR8QIiom.js, but the Pages build env (.github/workflows/deploy-pages.yml:88-112) sets every other live VITE_* switch and no VITE_MIXPANEL_TOKEN; .env.example:275-277 keeps it blank; client/src/lib/mixpanelConfig.ts:9-16 mixpanelToken() returns null when blank or unset; client/src/lib/mixpanel.ts:100-115 initMixpanel() returns false when !token and never appends cdn.mxpnl.com/libs/mixpanel-2-latest.min.js; client/src/lib/journeyEvents.ts:13-18 defines landing_view, signup_start, signup_complete and first_qualified_action; CookieConsent.tsx:50-54,186 calls initMixpanel only on Accept all and opts out otherwise. No row or open pull request carries it: ANALYTICS-mixpanel-consent owns stop at .env.example and server/configContract.test.ts; D-715 left arrival proof as an owner step; FINAL-open-all.md §5 does not name it. Build: add VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }} to the Build web app env in .github/workflows/deploy-pages.yml beside the other VITE_* switches (unset variable expands empty, sink stays off), pin that line in server/configContract.test.ts with .env.example still blank and no token, secret or Worker pass-through, and record proof in docs/qa/mixpanel-release.md. Owner step (D-434 (3)): create/confirm the Mixpanel project and add its public project token as the GitHub repository variable VITE_MIXPANEL_TOKEN (never the Mixpanel secret). Prove on the exact head: build with an empty variable yields no script/calls, local build with a test token loads the SDK only after Accept all, and after the owner adds the variable and the Pages deploy runs, a consenting desktop and 390 visit loads cdn.mxpnl.com only after Accept all and the four events arrive in the Mixpanel project while Essential only and withdrawal opt out; label anything needing the owner's Mixpanel login unverified until supplied. Rollback: remove the line or clear the variable (sink never loads). No price, money-rule, login-rule, identity, privacy-text, legal-text, schema, migration, dependency or API-shape change. Packet docs/plans/ANALYTICS-mixpanel-release.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-domain-family.md",
+      "syncedTo": "D-828",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-supply-domain-family",
+      "title": "The D-064 corridor list and flow-health coverage gaps split a multi-domain company by email domain: group waiting demand, verified coverage and coverage gaps across a listed company's whole domain family (D-064, D-018, D-610, D-363)",
+      "lane": "admin-supply-domain-family",
+      "branch": "agent/queue/admin-supply-domain-family",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/db.ts",
+        "server/flowBaseline.test.ts",
+        "server/flowHealth.test.ts",
+        "shared/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-supply-domain-family.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-828 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-363, D-704, D-710, D-729, D-794, D-799, D-800, D-805, D-820, D-174, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:86-123,195-216 builds coverageByDomain from profiles.workEmailDomain and waitingByDomain from jobs.company and marks uncovered by exact-domain coverage; server/flowBaselineSource.ts:58 loadCompanyDomains has no isPrimary and no listed filter; shared/flowBaseline.ts:191-201 computeCoverageGaps compares exact domains; server/db.ts:4578 calls it. Delivery resolves the listed domain family (resolveListedCompanyDomainFamily, D-363), public demand counts across all of a company's domains (shared/companyDemand.ts:103-116), and directory presence joins every domain (server/companyDirectory.ts:26-49). Live 20 Dec 2026: /api/companies?limit=1000 has 749 companies, one multi-domain: go-neutrinos (neutrinos.com primary + goneutrinos.com alias); /api/companies/go-neutrinos answers referrerPresence present; SUPPLY_SPRINT.md:47 lists goneutrinos.com. Fixture on main 308b93785 (one listed company with both domains, one fresh available referrer at neutrinos.com, 2 asks at goneutrinos.com + 1 at neutrinos.com): demand goes from two rows to one, coverage waitingAsks 1 not 3, latest week uncovered 2, coverageGaps false gap goneutrinos.com verifiedCoverage 0. Fix: pure company-domain-family helper in shared/flowBaseline.ts (listed family maps to primary domain; unlisted/hidden stay exact singletons); optional company-domain input in computeCoverageGaps keeping the 3-argument call unchanged; loadCompanyDomains returns {companyId,domain,isPrimary} for listed companies; group waiting/coverage/demand/uncovered/coverageSummary in server/flowBaseline.ts; pass family rows in server/db.ts getReferralFlowHealth; one note line in GoalFlowBaselinePanel.tsx; red-first tests in server/flowBaseline.test.ts, server/flowHealth.test.ts, shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. Shares shared/flowBaseline.ts, server/db.ts and tests with open ADMIN-coverage-gaps-summary (D-820) and ADMIN-supply-counts (D-805). No schema, migration, API shape break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "id": "REFER-queue-email-promise",
+      "title": "The referrer queue's empty state never promises the review email the settings page offers and the server sends: the stale EMAIL_DELIVERY_LIVE = false gate hides \"We'll email you when a private request for your company arrives.\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-email-promise.md",
+      "tier": 2,
+      "syncedTo": "D-824",
+      "lane": "refer-queue-email-promise",
+      "branch": "agent/queue/refer-queue-email-promise",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-email-promise.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-824 CEO review (D-153, D-060, D-481, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 31782c69a, live web e2f7ca72c): live assets/MyCompanyInbox-kVgEsjLp.js carries Enjoy the quiet and New requests show up here with no email promise; live assets/GoalSettings-bLSB7Mb9.js carries Email when a new referral request arrives (2x) and Off means no review emails while you stay verified; live GET /api/health/jobs answers review-delivery-retry ok. Code: client/src/pages/MyCompanyInbox.tsx:83-85 const EMAIL_DELIVERY_LIVE = false with the stale comment Prod has no Resend key yet, so ask emails are not reliably sent. Do not promise email in copy until the key is live; then the promise also respects notifyNewAsk; :344 body EMAIL_DELIVERY_LIVE && notifyNewAsk ? Enjoy the quiet. We'll email you when a private request for your company arrives. : Enjoy the quiet. New requests show up here.; client/src/pages/myCompanyInbox.pendingStates.test.tsx:171-176 pins the stale No email promise until the Resend key is live in prod assertion; client/src/pages/goal/settings/NotificationsSection.tsx:30-31 offers the live Email when a new referral request arrives switch; server/referralReviewDispatch.ts:35-40 sends the review email on request creation via server/referrerReviewEmail.ts createTransactionalEmailSender (ZeptoMail, not Resend); server/db.ts:3335-3365 prepareReferrerReviewEmailNotifications respects notifyNewAsk !== false. Fix: remove the stale EMAIL_DELIVERY_LIVE gate in MyCompanyInbox.tsx (or set it true with the comment corrected to the live ZeptoMail review email and notifyNewAsk), so the active-routing empty state says Enjoy the quiet. We'll email you when a private request for your company arrives. when notifyNewAsk is on and Enjoy the quiet. New requests show up here. when the referrer turned the email off; keep the paused and at-capacity states, the open-capacity button and every other queue state unchanged; red-first client/src/pages/myCompanyInbox.pendingStates.test.tsx for the promise with notifyNewAsk on, the plain line with notifyNewAsk false, and the stale Resend assertion replaced; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-email-promise.md."
+    },
+    {
+      "id": "COMPANY-claim-referrer-path",
+      "title": "The company page's \"Claim this company if you work here\" link leads to the company-claim page, which says it does not enroll you as a referrer and offers no link to the referrer sign-up",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-claim-referrer-path.md",
+      "tier": 2,
+      "lane": "company-claim-referrer-path",
+      "branch": "agent/queue/company-claim-referrer-path",
+      "status": "todo",
+      "syncedTo": "D-825",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/CompanyClaim.tsx",
+        "client/src/pages/CompanyClaim.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore.test.tsx",
+        "design/goal-ui/captures/company-claim-referrer-path/",
+        "docs/plans/COMPANY-claim-referrer-path.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-825 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-107, D-030, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d665dfc2f, API 4834fab27, web e2f7ca72c): /explore/google at 1280 and 390 shows Claim this company -> /company/claim near the top and Work at Google? Verify your work email -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup at the bottom after the jobs section; /company/claim at 1280 and 390 says Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in. and its only links are skip, skipwait.me -> / and For companies -> /for-companies — no link to /refer, /sign-in?intent=referrer or /referrer-setup. Code: client/src/pages/ExploreCompany.tsx:219 renders the claim link near the top and :249 the referrer link at the bottom; client/src/pages/CompanyClaim.tsx:79 renders <p>{copy.signin}</p><SeekerSignIn ... /> with no referrer link; design/goal-ui/content.json:1140 holds the claimCompany.signin sentence; client/src/lib/referrerSignIn.ts referrerSignInHref() (default /referrer-setup) is the only referrer sign-in link (D-030). Fix: in client/src/pages/CompanyClaim.tsx, under the sign-in prompt (copy.signin unchanged), add Want to give referrals instead? with a Verify your work email link -> referrerSignInHref() (work-email sign-in only, D-030) on the signed-out claim page at 1280 and 390; in client/src/pages/ExploreCompany.tsx, make the two employee paths explicit beside the claim link near the top (keep Claim this company -> /company/claim for the company dashboard and add Work at <Company>? Verify your work email -> referrerSignInHref() beside it; keep the bottom link); red-first tests in client/src/pages/CompanyClaim.test.tsx and client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/company-claim-referrer-path/. Shares client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row and client/src/pages/CompanyClaim.tsx with the todo D-048-K-kit-company-claim-signin row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "P0-group-plan-switch-revert",
+      "title": "P0: the Group Plan is switched on live (GROUP_PLAN_ENABLED and VITE_GROUP_PLAN true via PR #3752) before the owner's one-line yes to the sales and consent wording or GROUP-qa passing: switch both flags back off until D-542 (3) and D-760 are met",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-group-plan-switch-revert.md",
+      "tier": 1,
+      "lane": "group-plan-switch-revert",
+      "branch": "agent/queue/p0-group-plan-switch-revert",
+      "status": "done",
+      "syncedTo": "D-826",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P0",
+      "priorityBy": "D-826",
+      "owns": [
+        "wrangler.jsonc",
+        ".github/workflows/deploy-pages.yml",
+        "docs/plans/P0-group-plan-switch-revert.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes release: e2f7ca72c505638376236188f738733a1d9ea452\nD-826 CEO review (live money switch; D-019, D-413, D-434 (3), D-542 (3), D-760, D-393, D-153, D-437, D-200, D-085): PR #3752 (feat/group-plan-on, 685aaef4f, merged 68af2fde3 at 2026-12-19T22:43:47Z) set GROUP_PLAN_ENABLED true in wrangler.jsonc:86 and VITE_GROUP_PLAN true in .github/workflows/deploy-pages.yml:112 while D-760 parked GROUP-release at owner for the owner's one-line yes to the exact Group sales and consent wording (D-434 (3)) and QA gaps 1-9, GROUP-qa is still todo, and docs/qa/group-plan-acceptance.md still says both switches stay off and lists nine gaps that block a real-provider or live release (real Chargebee adapter refuses plan/recurring components unsupported_composition; production quote witness refuses group_terms_unconfirmed; multi-seat grant ER_DUP_ENTRY on token_balances_subscription_unique; no automatic activation email; no recoverRefund caller; candidate view exposes buyerId and proposal idempotencyKey; banded plan wallets resolve to Free; term starts at payment not claim; claim returns native outbox id). No decision on main records the owner's wording yes or a GROUP-qa pass. Live 20 Dec 2026 03:15Z: GET /api/health commitSha 4834fab273644d7b5297f2d8d325fe133c912b99 and home git-commit meta e2f7ca72c505638376236188f738733a1d9ea452 (both contain 68af2fde3); POST https://skipwait.me/api/group-plans/orders with content-type application/json, Origin https://skipwait.me and {} answers 401 sign_in_required (with no Origin 403 forbidden_origin), while the off gate at server/groupPlanRoutes.ts:534-538 answers 404 not_available before origin/identity; POST /api/group-plans/delegations answers 401 sign_in_required too. PR #3752's own comment (21:33:47Z) says the payment leg is not proven and a buyer may be declined at the hosted page. Fix: switch both flags back to false (the exact rollback PR #3752 documents) and update the comments beside them to cite D-826; keep every Group Plan route, store, table and test intact; no schema, migration, price, money, dependency, env-key or API-shape change. GROUP-release stays owner until the owner's wording yes and GROUP-qa passing on the exact commit. Proof: focused config/group-flag tests and checks, green required CI, then live 404 not_available on both POST routes on the exact release. Proof: PR #3867 (head 80423ddaa) flipped GROUP_PLAN_ENABLED false in wrangler.jsonc and VITE_GROUP_PLAN false in .github/workflows/deploy-pages.yml; server/configContract.test.ts and server/groupPlanFlags.test.ts 68/68 pass; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; live readback pending the merge and deploys."
+    },
+    {
+      "id": "DEPLOY-incident-close-all",
+      "title": "Two duplicate Deploy failed: Deploy Web (Cloudflare Pages) incidents (#3846, #3847) stay open because the notify step closes only one on success, so light 7 (No open incident) stays red and holds every landing: close every matching incident and stop the did-not-converge step creating a second one",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-incident-close-all.md",
+      "tier": 2,
+      "syncedTo": "D-827",
+      "lane": "deploy-incident-close-all",
+      "branch": "agent/queue/deploy-incident-close-all",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        ".github/workflows/deploy-api.yml",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/DEPLOY-incident-close-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-827 CEO review (D-212, D-240, D-520, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 4260c8921): gh issue list --label incident --state open answers #3846 (created 03:03:57Z) and #3847 (03:03:58Z), both titled Deploy failed: Deploy Web (Cloudflare Pages) and both for commit f4927d3953279cc07c29029804f3cc8a19241564, run 50567990942; #3846 carries the API did not converge ... the web was NOT deployed (REL-rollback-skew) line from the Record that the web was not deployed because the API did not converge step (deploy-pages.yml:127-149), #3847 the marker line from the Notify sync status step (deploy-pages.yml:180-215); both steps ran on the same failed run and each created an incident because neither saw the other issue yet. On the next successful Deploy Web the notify step closes only the first matching open incident (const existing = open.find(ours); ... state: closed, deploy-pages.yml:194-201, same in deploy-api.yml:485-492) and the release verify Release verified step closes only Release not verified: incidents (release-verify.yml:100-108), so one duplicate stays open, light 7 stays red (scripts/nextTaskReleaseCore.mjs:22-40) and the picker prints Live release e2f7ca72 has red lights 7: landings only are held (D-212). gh run list --workflow Deploy Web (Cloudflare Pages): last success e2f7ca72c (00:46:49Z), f4927d395 failed 02:01:06Z, d4e25aed0 failed 03:00:20Z, newer runs cancelled or in progress. Fix: in deploy-pages.yml and deploy-api.yml, on success close every open incident matching ours (open.filter(ours) loop) instead of only the first; in the deploy-pages did-not-converge step, reuse an existing matching incident (title or body marker) or leave creation to the notify step so one failed run yields one incident; red-first scripts/releaseSmoke.test.ts pinning the close-all loop in both workflows and the did-not-converge reuse; after the next successful Deploy Web, gh issue list --label incident --state open answers no Deploy failed: Deploy Web (Cloudflare Pages) incident and the picker live release lights show light 7 green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-close-all.md."
+    },
+    {
+      "id": "SEARCH-common-word-place-split",
+      "title": "Common job-search words that are exact gazetteer aliases fail: \"social media\", \"data center\", \"dev ops\" and \"fine art\" answer 0 jobs on /jobs and wrong company-first results on /explore because the trailing-place splitter reads \"media\", \"center\", \"ops\" and \"art\" as places",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-common-word-place-split.md",
+      "tier": 2,
+      "lane": "search-common-word-place-split",
+      "branch": "agent/queue/search-common-word-place-split",
+      "status": "todo",
+      "syncedTo": "D-829",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-common-word-place-split.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-829 CEO review (D-503, D-758, D-789, D-810, D-770, D-798, D-804, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 4260c8921 (API 4834fab27, web e2f7ca72c), GET /api/jobs/results?q=social%20media answers total 0 with splitQuery social and splitLocation media while &loc=India answers 38 and &location=United%20States 17; ?q=data%20center 0 (splitQuery data, splitLocation center) vs &loc=India 99 and &location=United%20States 87; ?q=paid%20media 0 vs &loc=India 14; ?q=digital%20media 0 vs &loc=India 3; ?q=contact%20center 0 vs &loc=India 8; ?q=ml%20ops 0 vs &loc=India 9; ?q=dev%20ops 0 vs &loc=India 81; ?q=fine%20art 0 vs &loc=India 32; ?q=it%20ops 0 vs &loc=India 17; ?q=people%20ops 0 vs &loc=India 6; ?q=revenue%20ops 0 vs &loc=India 6; ?q=react%20mobile 0 vs &loc=India 4; ?q=marketing%20ops 0 vs &loc=India 3; ?q=business%20ops 0 vs &loc=India 3; ?q=creative%20art 0 vs &loc=India 2; ?q=corporate%20law 0 vs &loc=India 1; ?q=sec%20ops 0 vs &loc=India 1; ?q=data%20ops 0 vs &loc=India 1; ?q=call%20center 0 (splitQuery call, splitLocation center); ?q=call%20centre 0 (splitLocation centre); ?q=graphic%20art 0 (splitLocation art); ?q=apple%20ios 0 (splitLocation ios); GET /api/search?q=social%20media&locationDetails=1&typos=1&offset=0 answers kind company-name, total 151, locationResult {location media, state none, query social} while &loc=India answers kind job-title, total 38, locationTotal 3; ?q=data%20center 1291 (location center, query data) vs &loc=India 99; ?q=dev%20ops 11868 (location ops, query dev) vs &loc=India 81; ?q=fine%20art 11 (location art, query fine) vs &loc=India 32; ?q=it%20ops 286 (location ops, query it) vs &loc=India 1; ?q=people%20ops 212 (location ops, query people) vs &loc=India 6; ?q=corporate%20law 214 (location law, query corporate) vs &loc=India 1; ?q=react%20mobile 27 (location mobile, query react) vs &loc=India 4; /jobs?q=social%20media, /jobs?q=data%20center, /jobs?q=paid%20media and /jobs?q=ml%20ops render 0 jobs match this search. No jobs match this search. Code: server/locationSearch.ts:205-226 splitTrailingLocation guards only JOB_SEARCH_WORDS (:198, D-758), EMPLOYMENT_TYPE_WORDS (:202, D-789) and the open D-810 CAREER_STAGE_WORDS (grad, mid); server/data/gazetteer.json holds exact aliases media (Medea DZ id 2488835, Mehdya MA id 2542768), center (Ozd HU id 716671, Tallmadge US id 5173623), centre (Centre regions CM/HT/BF), art (Watertown US id 5143396), ops (Sinop BR id 6318696), law (Lawton US id 96655), mobile (Mobile US id 183289) and ios (Ilheus BR id 189149); server/jobExplorerStore.ts:713-715; server/search.ts:748. No open row or PR covers these words: SEARCH-try-chips (D-758) guards job-search words; SEARCH-employment-type-query (D-789) guards time/part/day; SEARCH-new-grad-query (D-810, open) guards career-stage words grad/mid; JOBS-inline-place-query (D-770), JOBS-remote-in-place (D-798), LOC-inline-country-alias (D-804), SEARCH-jobs-in-place-query (D-795), SEARCH-role-jobs-query (D-783) and SEARCH-work-from-home-query (D-796) cover other query shapes. In server/locationSearch.ts, add a reviewed COMMON_WORD_PLACE_ALIASES set (media, center, centre, art, ops, law, mobile, ios) and skip a trailing place whose words are in it beside the existing JOB_SEARCH_WORDS and EMPLOYMENT_TYPE_WORDS guards at :221, so social media, data center, dev ops, fine art, paid media, digital media, contact center, ml ops, people ops, revenue ops, marketing ops, business ops, it ops, corporate law, react mobile and apple ios are never split; keep real place splits (social media in india -> {query social media, location india}; data center remote -> {query data center, location remote}; Engineer in Bengaluru; engineer Raleigh), the D-758/D-789/D-810 guards and every D-756/D-762/D-778/D-793 suggestion unchanged. Red-first tests in server/locationSearch.test.ts (the words above null; social media in india, data center remote, Engineer in Bengaluru, engineer Raleigh, Remote roles, part time, full time controls; existing fixtures unchanged), server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts (q=social media answers the same catalog jobs as the same query with an explicit location and returns no splitQuery/splitLocation; q=data center and q=dev ops likewise; q=social media in india still splits India), server/search.test.ts (q=social media has no locationResult.query social/location media split and answers kind job-title with the catalog's Social Media jobs on the fixture; q=data center and q=dev ops likewise; q=social media&loc=India keeps the explicit location; q=social media in india still splits India). Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts with the open SEARCH-new-grad-query (D-810) row and the other open search rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-work-query.md",
+      "syncedTo": "D-830",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-remote-work-query",
+      "title": "\"remote work data analyst\" answers 0 jobs and \"remote work engineer\" 3 (vs 10 and 1,413) because \"work\" stays in the title search: treat \"remote work <role>\" and \"remote work jobs\" as the Remote work mode",
+      "lane": "search-remote-work-query",
+      "branch": "agent/queue/search-remote-work-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-remote-work-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-830 CEO review (seeker journey, search; D-503, D-772, D-777, D-796, D-811, D-783, D-770, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main af7d8104d): GET /api/jobs/results?q=remote%20work%20engineer&offset=0 answers total 3, splitQuery work engineer, splitWorkMode remote; ?q=remote%20work%20data%20analyst 0 (splitQuery work data analyst); ?q=remote%20work%20software%20engineer 2; ?q=remote%20work%20jobs 23 (splitQuery work jobs); ?q=work%20remote%20engineer 0 with no split, while ?q=remote%20work 4709, ?q=remote%20engineer 1413, ?q=remote%20data%20analyst 10, ?q=remote%20software%20engineer 475, ?q=remote%20jobs 4709, ?workMode=remote&q=engineer 1413 and ?workMode=remote&q=data%20analyst 10. GET /api/search?q=remote%20work%20engineer&locationDetails=1&offset=0 answers kind job-title, total 39, locationResult location remote state matched query work engineer; ?q=remote%20work%20data%20analyst 0; ?q=remote%20work%20software%20engineer 13; ?q=remote%20work%20jobs answers kind company-name, total 206, companies Workato / Workhuman / Cato Networks, jobs Workforce Management - Real Time Analyst and Workday Finance Specialist, locationResult query work, while ?q=remote%20data%20analyst answers 103 with query data analyst and ?q=remote%20jobs 4709; GET /api/locations?q=remote%20work%20jobs returns no suggestions while remote work suggests Remote. Cause: REMOTE_PREFIX_WORDS (shared/jobsResults.ts:143) has no work; readRemoteWorkPhrase (:161-171) knows only work from home, work from anywhere and wfh; isRemoteJobsQuery (:237-246) accepts only the two-token remote work; splitLeadingRemote (:255-265) strips only one prefix word; stripJobSearchWord (server/search.ts:933) turns remote work jobs into work; locationSearch.ts:164 suggests Remote only for isRemoteJobsQuery; JobsResultsPage.tsx:86-110 and universalSearch.ts:172 already apply the split fields. Fix: in shared/jobsResults.ts treat a leading remote work (and work remote) followed by role words as the Remote work mode with those role words as title search (remote work engineer -> q engineer, workMode remote; remote work data analyst -> q data analyst; work remote engineer -> the same), and a bare remote work plus a job-search word (remote work jobs, remote work roles) as the Remote work mode with no title words (splitWorkMode remote, no splitQuery); explicit workMode or chosen place still wins (locDefault=1 does not, D-514); remote work alone (4709), remote, remote engineer, remote data analyst, remote jobs, remote roles, work from home, wfh, work from anywhere and the D-798 place form unchanged; remote work in india / remote work jobs in india are the Remote work mode in India. server/jobExplorerStore.ts and server/search.ts use the shared helper; server/locationSearch.ts suggests Remote for remote work jobs and work remote jobs through the same helper. Red-first shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/locationSearch.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and the /jobs and /explore clients with open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

@@ -160,7 +160,7 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
       const pathname = new URL(response.url()).pathname;
       if (response.request().method() !== "POST" || response.status() !== 201) return;
       if (pathname === "/api/documents/uploads") uploadRead = json(response).then(body => { uploadId = typeof body?.sessionId === "string" && /^[a-zA-Z0-9_-]+$/.test(body.sessionId) ? body.sessionId : null; });
-      if (uploadId && pathname === `/api/documents/uploads/${uploadId}/complete`) attachmentRead = json(response).then(body => { state.attachmentId = uploadedAttachment({ status: 201, body }); });
+      if (uploadId && pathname === `/api/documents/uploads/${uploadId}/complete`) attachmentRead = json(response).then(body => { state.attachmentId = uploadedAttachment({ status: 201, body }, state.fileName); });
     });
     const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
     await seeker.route("**/*", async route => {

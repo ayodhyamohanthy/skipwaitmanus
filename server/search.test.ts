@@ -326,6 +326,88 @@ describe("runUniversalSearch", () => {
     expect(result.companies.map(hit => hit.slug)).toEqual(["google"]);
   });
 
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL answers the company's own jobs like a typed company name", async () => {
+    const notion = company({ id: 6, slug: "notion", name: "Notion", domains: ["notion.so"] });
+    const rows = [
+      job({ id: 601, title: "Stripe Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", applyUrl: "https://stripe.com/jobs/601" }),
+      job({ id: 602, title: "Stripe Designer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", applyUrl: "https://stripe.com/jobs/602" }),
+      job({ id: 603, title: "Google Software Engineer", companyId: google.id, companySlug: "google", companyName: "Google", applyUrl: "https://google.com/jobs/603" }),
+      job({ id: 604, title: "Notion Product Engineer", companyId: notion.id, companySlug: "notion", companyName: "Notion", applyUrl: "https://notion.so/jobs/604" }),
+    ];
+    const searchJobs = vi.fn(async (_q: string, _limit: number, _loc?: string, own?: readonly number[]) => rows.filter(row => own?.includes(row.companyId)));
+    const readJobPosting = vi.fn(async () => undefined);
+    const source = deps({
+      loadDirectory: async () => ({ companies: [acme, stripe, google, neutrinos, notion], presentIds: new Set<number>() }),
+      searchJobs,
+      readJobPosting,
+    });
+    for (const [typed, slug, ownId, expected] of [
+      ["https://stripe.com/careers", "stripe", stripe.id, [601, 602]],
+      ["https://www.google.com/careers", "google", google.id, [603]],
+      ["https://notion.so/careers", "notion", notion.id, [604]],
+      ["https://stripe.com/jobs", "stripe", stripe.id, [601, 602]],
+      ["https://stripe.com/about", "stripe", stripe.id, [601, 602]],
+    ] as const) {
+      const result = await runUniversalSearch(typed, source);
+      expect(result.kind).toBe("company-website");
+      expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+      expect(result.jobLink).toBeNull();
+      expect(result.jobs.map(hit => hit.id).sort()).toEqual([...expected].sort());
+      expect(result.catalogState).toBe("ok");
+      expect(searchResponseSchema.parse(result)).toEqual(result);
+      expect(searchJobs.mock.calls.some(([, , , own]) => JSON.stringify(own) === JSON.stringify([ownId]))).toBe(true);
+    }
+  });
+
+  it("SEARCH-careers-page-url (D-819): keeps total, nextOffset and location ranking on a careers page URL", async () => {
+    const rows = Array.from({ length: 25 }, (_, index) => job({
+      id: 700 + index, title: `Stripe Role ${index + 1}`, companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+      applyUrl: `https://stripe.com/jobs/${700 + index}`, locations: [index === 0 ? "Bengaluru" : "London"],
+    }));
+    const searchJobsPage = vi.fn(async (q: string, _limit: number, offset: number, _loc?: string, own?: readonly number[]) => {
+      expect(q).toBe("Stripe");
+      expect(own).toEqual([stripe.id]);
+      return { jobs: rows.slice(offset, offset + 20), total: rows.length, localTotal: offset === 0 ? 1 : 0 };
+    });
+    const readJobPosting = vi.fn(async () => undefined);
+    const first = await runUniversalSearch("https://stripe.com/careers", deps({ searchJobsPage, readJobPosting }), undefined, "Bengaluru", true, false, false, 0);
+    expect(first.kind).toBe("company-website");
+    expect(first.jobs).toHaveLength(20);
+    expect(first.total).toBe(25);
+    expect(first.nextOffset).toBe(20);
+    expect(first.jobs[0]?.locationMatch).toBe(true);
+    expect(first.locationResult).toEqual({ location: "Bengaluru", state: "matched" });
+    const second = await runUniversalSearch("https://stripe.com/careers", deps({ searchJobsPage, readJobPosting }), undefined, undefined, false, false, false, 20);
+    expect(second.jobs).toHaveLength(5);
+    expect(second.total).toBe(25);
+    expect(second.nextOffset).toBeNull();
+  });
+
+  it("SEARCH-careers-page-url (D-819): a specific job URL the posting read resolves stays a job-link", async () => {
+    const readJobPosting = vi.fn(async () => ({
+      job: { externalId: "1", title: "Payments Engineer", rawLocation: "Bengaluru", locations: ["Bengaluru"], workMode: "onsite" as const, department: null, applyUrl: "https://stripe.com/jobs/123", snippet: "", publishedAt: null },
+      companyName: "Stripe", companyDomain: "stripe.com", canonicalUrl: "https://stripe.com/jobs/123",
+    }));
+    const result = await runUniversalSearch("https://stripe.com/jobs/123", deps({ readJobPosting }));
+    expect(result.kind).toBe("job-link");
+    expect(result.jobLink?.roleTitle).toBe("Payments Engineer");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+  });
+
+  it("SEARCH-careers-page-url (D-819): an unknown domain, a forbidden host and a board job URL stay unchanged", async () => {
+    const readJobPosting = vi.fn(async () => undefined);
+    const unknown = await runUniversalSearch("https://unknown.example/careers", deps({ readJobPosting, discover: async () => ({ companies: [], degraded: false }) }));
+    expect(unknown.kind).toBe("job-link");
+    expect(unknown.companies).toEqual([]);
+    expect(unknown.jobs).toEqual([]);
+    const forbidden = await runUniversalSearch("https://www.linkedin.com/jobs/view/123", deps({ readJobPosting }));
+    expect(forbidden.kind).toBe("job-link");
+    expect(forbidden.jobs).toEqual([]);
+    const board = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ readJobPosting, findCatalogJobByBoard: async () => null }));
+    expect(board.kind).toBe("job-link");
+    expect(board.jobs).toEqual([]);
+  });
+
   it("answers a company name from the directory, presence included", async () => {
     const result = await runUniversalSearch("Neutrinos", deps());
     expect(result.kind).toBe("company-name");
@@ -2751,23 +2833,160 @@ describe("SEARCH-employment-type-query (D-789): part time and full time are not 
   const fullTimeJob = job({ id: 602, title: "Full Time Nurse Practitioner", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
 
   it.each([
-    ["part time", "part time", partTimeJob],
-    ["full time", "full time", fullTimeJob],
-  ] as const)("D-789: q=%j searches the typed words with no location split or locationResult.query", async (typed, words, hit) => {
-    const reads = vi.fn(async () => [hit]);
+    ["part time", "part_time", partTimeJob],
+    ["full time", "full_time", fullTimeJob],
+  ] as const)("D-789/D-812: q=%j sets the %s filter with no location split or locationResult.query", async (typed, employmentType, hit) => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, filter?: string) => filter ? [hit] : []);
     const result = await runUniversalSearch(typed, deps({ searchJobs: reads }), undefined, undefined, true);
-    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5);
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[5]).toBe(employmentType);
+    expect(result.splitEmploymentType).toBe(employmentType);
     expect(result.jobs.map(row => row.id)).toEqual([hit.id]);
     expect(result).not.toHaveProperty("locationResult");
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("D-789: part time in India still splits the place India", async () => {
+  it("D-789/D-812: part time in India splits the place India and sets the part_time filter", async () => {
     const indiaJob = job({ id: 603, title: "Part Time - Advanced Practice Provider", locations: ["India"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
-    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [indiaJob] : []);
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, employmentType?: string) => employmentType ? [indiaJob] : []);
     const result = await runUniversalSearch("part time in India", deps({ searchJobs: reads }), undefined, undefined, true);
-    expect(reads).toHaveBeenCalledWith("part time", SEARCH_JOB_LIMIT * 5, "India");
-    expect(result).toHaveProperty("locationResult", { location: "India", state: "matched", query: "part time" });
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[2]).toBe("India");
+    expect(reads.mock.calls[0]?.[5]).toBe("part_time");
+    expect(result.splitEmploymentType).toBe("part_time");
+    expect(result).toHaveProperty("locationResult", { location: "India", state: "matched" });
     expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+});
+
+describe("SEARCH-leading-place-query (D-815): a leading place plus role words searches that place's jobs", () => {
+  const londonEngineer = job({ id: 901, title: "Software Engineer", locations: ["London"], workMode: "onsite" });
+  const bengaluruEngineer = job({ id: 902, title: "Software Engineer", locations: ["Bengaluru"], workMode: "onsite" });
+  const newYorkEngineer = job({ id: 903, title: "Software Engineer", locations: ["New York"], workMode: "onsite" });
+  const indiaDesigner = job({ id: 904, title: "Designer", locations: ["India"], workMode: "hybrid" });
+  const catalog = [londonEngineer, bengaluruEngineer, newYorkEngineer, indiaDesigner];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ loadDirectory: async () => snapshot([]), ...over });
+  const matchingJobs = (q: string, _limit?: number, location?: string) => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return catalog.filter(row => words.every(word => row.title.toLowerCase().includes(word))
+      && (!location || row.locations.some(place => place.toLowerCase() === location.toLowerCase())));
+  };
+
+  it.each([
+    ["london engineer", "engineer", "london", 901],
+    ["bengaluru software engineer", "software engineer", "bengaluru", 902],
+    ["new york engineer", "engineer", "new york", 903],
+    ["india designer", "designer", "india", 904],
+  ] as const)("%j searches %j in %j and answers its jobs", async (queryText, words, place, id) => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5, place);
+    expect(result.locationResult).toMatchObject({ location: place, query: words });
+    expect(result.jobs[0]?.id).toBe(id);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("composes the leading place with the job-search-word strip", async () => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch("london engineer jobs", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitQuery).toBe("engineer");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
+    expect(result.jobs[0]?.id).toBe(901);
+  });
+
+  it("keeps an explicit location the seeker chose over a leading place", async () => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    await runUniversalSearch("london engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
+    expect(reads).toHaveBeenCalledWith("london engineer", SEARCH_JOB_LIMIT * 5, "India");
+    const readsAgain = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch("london engineer", searchDeps({ searchJobs: readsAgain }), undefined, "India");
+    expect(result.locationResult).toBeUndefined();
+  });
+
+  it("lets the leading place win over the connection's country default (locDefault=1)", async () => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch("london engineer", searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.locationResult).toMatchObject({ location: "london", query: "engineer" });
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
+  });
+
+  it("keeps a company whose name starts with a place and no-place queries unchanged", async () => {
+    const companyReads = vi.fn(async () => catalog);
+    const company = await runUniversalSearch("London Stock Exchange", searchDeps({ searchJobs: companyReads }), undefined, undefined, true);
+    expect(company.locationResult).toBeUndefined();
+    expect(companyReads.mock.calls[0]?.[0]).toBe("London Stock Exchange");
+    const plainReads = vi.fn(async () => catalog);
+    const plain = await runUniversalSearch("engineer", searchDeps({ searchJobs: plainReads }), undefined, undefined, true);
+    expect(plain.locationResult).toBeUndefined();
+    expect(plainReads.mock.calls[0]?.[0]).toBe("engineer");
+  });
+});
+
+describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrases apply the employmentType filter", () => {
+  const fullTimeJob = job({ id: 901, title: "Platform Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const partTimeJob = job({ id: 902, title: "Advocate", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+
+  it.each([
+    ["full-time", "full_time", fullTimeJob],
+    ["full time", "full_time", fullTimeJob],
+    ["fulltime", "full_time", fullTimeJob],
+    ["part-time", "part_time", partTimeJob],
+    ["part time", "part_time", partTimeJob],
+    ["parttime", "part_time", partTimeJob],
+    ["contract", "contract", fullTimeJob],
+    ["contract jobs", "contract", fullTimeJob],
+    ["temporary", "temporary", fullTimeJob],
+    ["temp", "temporary", fullTimeJob],
+    ["internship", "internship", fullTimeJob],
+    ["internships", "internship", fullTimeJob],
+  ] as const)("D-812: %j searches employmentType=%s with no title words and returns splitEmploymentType", async (typed, employmentType, hit) => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, _employmentType?: string) => [hit]);
+    const result = await runUniversalSearch(typed, deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitEmploymentType).toBe(employmentType);
+    expect(result.splitQuery).toBeUndefined();
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[5]).toBe(employmentType);
+    expect(result.jobs.map(row => row.id)).toEqual([hit.id]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-812: pages the filtered results with the same employmentType and no title words", async () => {
+    const page = vi.fn(async () => ({ jobs: [fullTimeJob], total: 13268 }));
+    const result = await runUniversalSearch("full-time", deps({ searchJobsPage: page }), undefined, undefined, true, false, false, 0);
+    expect(result.splitEmploymentType).toBe("full_time");
+    expect(result.total).toBe(13268);
+    expect(page.mock.calls[0]?.[0]).toBe("");
+    expect(page.mock.calls[0]?.[6]).toBe("full_time");
+    expect(result.locationResult).toBeUndefined();
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-812: full-time in india keeps the place and sets the employmentType filter", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, employmentType?: string) => employmentType ? [fullTimeJob] : []);
+    const result = await runUniversalSearch("full-time in india", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.splitEmploymentType).toBe("full_time");
+    expect(result.locationResult).toEqual({ location: "india", state: "matched" });
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[5]).toBe("full_time");
+    expect(result.jobs).toHaveLength(1);
+  });
+
+  it.each(["contract manager", "temporary assistant", "internship coordinator"])("D-812: %j stays a title search", async q => {
+    const reads = vi.fn(async () => [fullTimeJob]);
+    const result = await runUniversalSearch(q, deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.splitEmploymentType).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(reads.mock.calls[0]?.[0]).toBe(q);
+    expect(reads.mock.calls[0]?.[5]).toBeUndefined();
+  });
+
+  it("D-812: exact=1 skips the employmentType reading and searches the typed words", async () => {
+    const reads = vi.fn(async () => [fullTimeJob]);
+    const result = await runUniversalSearch("full-time", deps({ searchJobs: reads }), undefined, undefined, false, false, false, 0, true);
+    expect(result.splitEmploymentType).toBeUndefined();
+    expect(reads.mock.calls[0]?.[0]).toBe("full-time");
   });
 });
