@@ -32545,6 +32545,27 @@
       "note": "D-943 CEO review (D-515 stand-in, open bug/incident issues focus; D-941, D-618, D-478, D-521, D-409, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 46bd87961): git show origin/main:docs/plans/assignments.json shows PERF-phone-budget-2500 status todo, syncedTo D-941, owns [docs/plans/PERF-phone-budget-2500.md, docs/plans/tasks/1293-PERF-phone-budget-2500.json, docs/plans/assignments.json] only, while the packet asks to reproduce the 2500 ms baseline and fix /explore first; GROWTH-perf-budget owns e2e/perfBudget.e2e.ts, scripts/perf-budget.mjs, scripts/perfBudget.test.ts; PERF-explore-lcp owns scripts/routePreload.ts, scripts/routePreload.test.ts, scripts/prerender-public-pages.tsx, scripts/prerenderOutput.test.ts, client/src/pages/Explore.tsx, client/src/pages/Explore.test.tsx, client/src/pages/explore.test.tsx. Fix per packet docs/plans/PERF-phone-budget-2500-owns.md: in docs/plans/assignments.json widen PERF-phone-budget-2500 owns to add scripts/perf-budget.mjs, scripts/perfBudget.test.ts, e2e/perfBudget.e2e.ts, scripts/routePreload.ts, scripts/routePreload.test.ts, scripts/prerender-public-pages.tsx, scripts/prerenderOutput.test.ts, client/src/pages/Explore.tsx, client/src/pages/Explore.test.tsx, client/src/pages/explore.test.tsx, docs/qa/perf-phone-budget-2500.md and design/goal-ui/captures/perf-phone-budget-2500/**, keeping the three existing paths and every other row unchanged; run node scripts/queueJsonCanonical.mjs --write and validateAssignments (must return []). No code, test, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-phone-budget-2500-owns.md."
     },
     {
+      "id": "REFER-setup-dialog-capacity",
+      "title": "The /referrer setup dialog promises a monthly capacity choice but only offers a Function select: add the labelled 1-15 capacity range, send referralCapacity with preferAreas and correct the copy (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-setup-dialog-capacity.md",
+      "tier": 2,
+      "lane": "refer-setup-dialog-capacity",
+      "branch": "agent/queue/refer-setup-dialog-capacity",
+      "status": "todo",
+      "syncedTo": "D-945",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "docs/plans/REFER-setup-dialog-capacity.md",
+        "docs/plans/tasks/1295-REFER-setup-dialog-capacity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-945 CEO review (D-515 stand-in, referrer journey setup; D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ce0968bf9): client/src/pages/goal/referrer/GoalReferrer.tsx:205-206 renders Choose your lane. with Pick the kinds of roles you can assess and how many referral requests you want to receive., but :207-209 renders only a Function select (WORK_FUNCTIONS), :149-155 saves only { preferAreas: orderAreas(area, saved) } and :169-173 finish never sends referralCapacity; the full /referrer-setup wizard and /referrer?view=setup capacity form both offer the 1-15 monthly capacity control and save referralCapacity (GoalReferrerSetup.tsx:121-134, capacitySettingsData.ts:13-14,27,58,69-73), and saveReferrerPreferences accepts referralCapacity (referrerData.ts:53-60,73,170-172). Fix per packet docs/plans/REFER-setup-dialog-capacity.md: in GoalReferrer.tsx add a capacity state (useState<number | null>(null)) and derive capacityValue = Math.min(CAPACITY_MAX, Math.max(CAPACITY_MIN, capacity ?? settings.data?.capacity ?? 3)) so the control shows the saved capacity once settings load and never overwrites a saved value with the default 3 before load; render a labelled range input in step 2 (aria-label Monthly referral capacity, min CAPACITY_MIN, max CAPACITY_MAX) with a visible {capacityValue} referral requests each month line; include referralCapacity: capacityValue in the saveReferrerPreferences PUT body beside preferAreas; correct the step 2 copy to Pick the main kind of role you can assess and how many referral requests you want to receive.; red-first tests in client/src/pages/referrerGoal.test.tsx (step 2 shows the capacity control, changing it to 7 and pressing Finish sends referralCapacity: 7 with preferAreas, a saved capacity other than 3 shows as saved before any change, existing dialog test stays green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-setup-dialog-capacity.md."
+    },
+    {
       "id": "PICKER-shared-file-drift-edits",
       "title": "The shared-file-drift gate flags a legitimate row edit (status todo→done, owns appended) as lines lost from main: compare only lines main added after the PR's fork point, against the PR head (HEAD^2 on a merge ref), with red-first tests (D-920, D-868)",
       "row": "ROADMAP",
