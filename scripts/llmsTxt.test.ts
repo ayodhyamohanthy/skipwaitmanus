@@ -242,6 +242,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("safety reports stay in the person's own signed-in session");
   });
 
+  it("documents the agent talent-hides routes on the grant REST surface and the truthful acting sentence (D-443, D-930)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("listing, adding and removing that person's own hidden companies through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/talent-hides/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/talent-hides`");
+    expect(line).toContain("`/talent-hides/<id>`");
+    expect(line).toContain("any live grant may list the grant owner's own hidden companies");
+    expect(line).toContain("adding or removing one needs the `send` scope");
+    expect(line).toContain("same directory-resolution, duplicate and ownership rules as Settings → Privacy");
+    expect(line).toContain("never changes talent-discovery consent");
+    expect(line).toContain("never the hidden company's name or domain");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
