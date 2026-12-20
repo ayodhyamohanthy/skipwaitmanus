@@ -1,7 +1,7 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
-import { foldLocation } from "../shared/jobLocation";
+import { foldLocation, locationTerms } from "../shared/jobLocation";
 import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
-import { isRemoteJobsQuery } from "../shared/jobsResults";
+import { isBareWorkModePhrase, isRemoteJobsQuery, JOB_SEARCH_QUERY_WORDS } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames, regionPostalCode } from "./jobPlaces";
 
@@ -298,6 +298,34 @@ const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
 // so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
 // typed instead of split.
 const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
+// SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations that are exact gazetteer
+// aliases (qa -> Qatar, ai -> Anguilla, hr -> Croatia, bi -> Burundi, pr -> Puerto Rico, pm -> Saint
+// Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing place, so
+// "qa engineer" and "ai engineer" stay title searches.
+const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde"]);
+// Connector words are never a two-letter place in the D-888 exception ("remote in" is not India).
+const CONNECTOR_WORDS = new Set(["in", "the", "at", "for", "of", "on", "to", "and", "or"]);
+
+// SEARCH-bare-place-query (D-862): a whole query that is only a known place ("san francisco", "new york",
+// "navi mumbai", "bay area") is the Location filter with no title words, not a split that leaves the first
+// word as a title search. A job-search, employment-type, career-stage or title word, a common-word place
+// alias, a two-letter name or a single word stays as typed.
+export async function barePlaceQuery(phrase: string, index?: GazetteerIndex): Promise<string | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const folded = foldLocation(phrase);
+  if (!folded || folded.length <= 2) return null;
+  if (folded.split(" ").some(word =>
+    JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word)
+    || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) return null;
+  const places = index ?? await loadGazetteer();
+  // An exact gazetteer name or everyday country name, a shared alias group ("bay area" -> San Francisco),
+  // or a gazetteer prefix ("navi mumbai" is part of Panvel's alias "Navi Mumbai Panvel Raigarh").
+  const known = await isKnownPlaceName(phrase, places)
+    || locationTerms(folded).length > 1
+    || places.search(phrase.trim(), { limit: 1 }).length > 0;
+  return known ? folded : null;
+}
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
@@ -322,9 +350,16 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     let rest = before;
     if (afterIn) rest = before.slice(0, endsInThe ? -2 : -1);
     const location = foldLocation(tail);
-    if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
+    const restText = rest.join(" ");
+    // SEARCH-short-country-jobs-query (D-888): a two-letter country alias ("uk", "us") splits before a
+    // job-search word or a bare work-mode phrase ("jobs uk", "remote jobs uk") so the D-795 leading-place
+    // probe and the D-798 remote-place reading confirm it; "engineer uk" keeps the two-letter rule.
+    const twoLetterAllowed = location.length > 2 || afterIn
+      || (!CONNECTOR_WORDS.has(location) && (rest.every(word => JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))
+        || isBareWorkModePhrase(restText) !== null));
+    if (!rest.length || !foldLocation(restText) || !twoLetterAllowed) continue;
     if (location.split(" ").some(word =>
-      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) continue;
+      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
@@ -352,7 +387,7 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     const head = tokens.slice(0, size).join(" ");
     const location = foldLocation(head);
     if (!location) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;
     const rest = tokens.slice(size);
     let query = rest.join(" ");
