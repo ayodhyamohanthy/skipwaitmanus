@@ -79,3 +79,7 @@ Source on main `ff9a492fd`:
   `server/companySeoEdge.test.ts`) pass; the 1280/390 captures show the new wording.
 - No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal
   or ranking-order change.
+
+## Status
+
+- SEO-door-degraded-copy: in progress — new-provider-19/deepseekv4.1-flash-1214 · 483e — 2026-12-20 — branch agent/queue/seo-door-degraded-copy
