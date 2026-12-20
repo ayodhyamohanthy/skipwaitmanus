@@ -308,9 +308,15 @@ describe("D-473 private aggregate summary and 10% guardrail", () => {
   });
 
   it("serves the same summary through the database wrapper", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     summaryStore();
+    // The wrapper reads the real clock, so the fixture's fixed NOW cannot be the oracle: its grants expired
+    // at 2026-12-20T12:00Z and this test started failing the minute that passed (20 Dec 2026 17:30 IST).
+    // Read the same store at the same clock instead, which is what "the same summary" means.
+    const at = new Date();
     const summary = await getSupplyRewardSummary(SEEKER);
-    expect(summary).toMatchObject({ verifiedReferrersBroughtIn: 6, activeRewardRequestsRemaining: 5, monthlyCompaniesUnlocked: 2 });
+    expect(summary).toEqual(await readSupplyRewardSummaryTx(tx(), SEEKER, at));
   });
 
   it("counts monthly supply and paid extra sends and flags only a share strictly over 10%", async () => {

@@ -17,8 +17,8 @@ import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
-import { isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
@@ -509,6 +509,8 @@ export function companiesNamedBy(matched: readonly AdminCompany[], text: string)
  * to the folded place when the tail cannot be found.
  */
 function typedPlace(query: string, folded: string): string {
+  // D-862: a bare whole-query place ("san francisco", "San Francisco") keeps the typed words.
+  if (foldLocation(query) === folded) return query.trim();
   const tokens = query.trim().split(/\s+/).filter(Boolean);
   for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
     const tail = tokens.slice(-size).join(" ");
@@ -830,8 +832,14 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).
   // A company whose own name ends with a place still matches whole.
   const whole = matchedFor(query);
+  // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter with
+  // no title words; a company the whole query names stays whole.
+  let barePlace: string | null = null;
+  if ((!location || locationDefault) && whole.length === 0 && !exact) {
+    try { barePlace = await barePlaceQuery(query); } catch { barePlace = null; }
+  }
   let split: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
-  if ((!location || locationDefault) && whole.length === 0) {
+  if ((!location || locationDefault) && whole.length === 0 && !barePlace) {
     let splitFailed = false;
     try {
       split = await splitTrailingLocation(query);
@@ -947,7 +955,11 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // D-811: "hybrid jobs", "hybrid engineer", "onsite jobs", "on-site engineer", "work from office",
   // "in office jobs" — the phrase sets the Hybrid or On-site work mode; the remaining words are the
   // title search, and "in <place>" or a trailing place after a bare phrase is the D-798 place form.
+  // D-857: a place before the phrase ("bengaluru hybrid jobs") is the Location filter, and so is a place
+  // trailing the phrase's role words ("hybrid engineer in bengaluru"); both answer the work mode in that
+  // place, as choosing the two filters does.
   let workModePhrase: { mode: "hybrid" | "onsite"; query: string; location?: string } | undefined;
+  let workModeSplitLocation: string | undefined;
   if (remoteJobsLocation === undefined && whole.length === 0 && (!location || locationDefault)) {
     const phrase = splitWorkModePhrase(query);
     if (phrase) {
@@ -965,16 +977,42 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
             if (!inPlace || foldLocation(candidate.location) === foldLocation(inPlace[1]!)) place = inPlace ? inPlace[1]! : candidate.location;
           }
         } catch { place = undefined; }
+        // D-857: a place before the phrase, when the phrase leaves only that place as its words.
+        if (!place) {
+          const candidate = placeFirstWorkModeQuery(query);
+          let known = false;
+          if (candidate) {
+            try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+          }
+          if (candidate && known) place = candidate.place;
+        }
         if (place) {
           workModePhrase = { mode: phrase.mode, query: "", location: place };
           searchText = "";
           effectiveLocation = place;
           inline = null;
+          workModeSplitLocation = place;
         } else {
-          workModePhrase = { mode: phrase.mode, query: phrase.query };
-          searchText = phrase.query;
-          effectiveLocation = undefined;
-          inline = null;
+          // D-857: a place trailing the phrase's role words ("hybrid engineer in bengaluru").
+          let kept: { query: string; location: string } | null = null;
+          try { kept = await splitTrailingLocation(phrase.query); } catch { kept = null; }
+          const role = kept?.query.trim() ?? "";
+          let known = false;
+          if (kept) {
+            try { known = await isKnownPlaceName(kept.location); } catch { known = false; }
+          }
+          if (kept && known && role.length > 0) {
+            workModePhrase = { mode: phrase.mode, query: role, location: kept.location };
+            searchText = role;
+            effectiveLocation = kept.location;
+            inline = { query: role, location: kept.location };
+            workModeSplitLocation = kept.location;
+          } else {
+            workModePhrase = { mode: phrase.mode, query: phrase.query };
+            searchText = phrase.query;
+            effectiveLocation = undefined;
+            inline = null;
+          }
         }
       }
     }
@@ -982,10 +1020,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // D-795: "jobs in bengaluru", "bengaluru jobs", "openings in bengaluru" — a query of job-search words
   // plus a place is that place's jobs with no title words. A company the typed words name ("google
   // careers", "stripe careers") stays a company query, and exact=1 searches the typed words.
+  // D-862: a bare multi-word place ("san francisco", "new york", "bay area") takes the same path.
   let splitPlaceOnly = false;
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && whole.length === 0 && matched.length === 0 && !exact && (!location || locationDefault)) {
     let only: { place: string; remote: boolean } | null = null;
-    if (inline) only = placeOnlyJobQuery(query, effectiveLocation ?? inline.location);
+    if (barePlace) only = { place: typedPlace(query, barePlace), remote: false };
+    if (!only && inline) only = placeOnlyJobQuery(query, effectiveLocation ?? inline.location);
     if (!only) {
       const candidate = leadingPlaceCandidate(query);
       if (candidate && matchedFor(candidate).length === 0) {
@@ -1236,7 +1276,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     ...(locationResult ? { locationResult } : {}),
     ...(splitQuery ? { splitQuery } : workModePhrase?.query ? { splitQuery: workModePhrase.query } : {}),
     ...(splitWorkMode ? { splitWorkMode } : workModePhrase ? { splitWorkMode: workModePhrase.mode } : {}),
-    ...(splitLocation ? { splitLocation } : {}),
+    ...(splitLocation ?? workModeSplitLocation ? { splitLocation: splitLocation ?? workModeSplitLocation } : {}),
     ...(splitEmploymentType ? { splitEmploymentType } : {}),
     ...(splitPlaceOnly ? { splitPlaceOnly: true as const } : {}),
     ...typo,

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
+import { jobFunctionSchema } from "./jobFunctions";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
@@ -476,6 +477,46 @@ export const agentVerifiedEmployerRemoveResponseSchema = z.strictObject({
 });
 export type AgentVerifiedEmployerRemoveResponse = z.infer<typeof agentVerifiedEmployerRemoveResponseSchema>;
 
+/**
+ * D-443 (2), D-874 (AGENT-ACT-company-suggestions): the person's own company suggestions as the
+ * agent routes speak them — the same rows and plain validation the person's /suggest-company form
+ * uses, never the submitter id, website or role.
+ */
+export const agentCompanySuggestionStatusSchema = z.enum(["open", "under_review", "approved", "dismissed"]);
+export const agentCompanySuggestionSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  companyName: z.string().min(1).max(160),
+  jobFunction: jobFunctionSchema.nullable(),
+  status: agentCompanySuggestionStatusSchema,
+  createdAt: z.iso.datetime(),
+});
+export type AgentCompanySuggestion = z.infer<typeof agentCompanySuggestionSchema>;
+export const agentCompanySuggestionsResponseSchema = z.strictObject({
+  suggestions: z.array(agentCompanySuggestionSchema),
+});
+export type AgentCompanySuggestionsResponse = z.infer<typeof agentCompanySuggestionsResponseSchema>;
+export const agentCompanySuggestionCreateResponseSchema = z.strictObject({
+  suggestion: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    companyName: z.string().min(1).max(160),
+    jobFunction: jobFunctionSchema.nullable(),
+    alreadyRecorded: z.boolean(),
+  }),
+});
+export type AgentCompanySuggestionCreateResponse = z.infer<typeof agentCompanySuggestionCreateResponseSchema>;
+
+/** D-443 (2), D-874: strict body for `POST /api/agent/v1/company-suggestions`. */
+export const agentCompanySuggestionInputSchema = z.strictObject({
+  companyName: z.string().trim().min(2).max(160),
+  website: z.preprocess(
+    value => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().max(512).regex(/^https?:\/\/[^\s/$.?#].[^\s]*$/i).nullish(),
+  ),
+  role: z.enum(["seeker", "employee"]).optional(),
+  jobFunction: jobFunctionSchema.nullish(),
+});
+export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -548,4 +589,8 @@ export const AGENT_ERROR = {
   dmsUnavailable: "Direct messages are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
   alertChannelScope: "This agent cannot change your alert channel",
+  /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
+  companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */
+  referralProofScope: "This agent cannot manage your referral proof links",
 } as const;

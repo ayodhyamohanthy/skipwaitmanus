@@ -117,4 +117,5 @@ ranking-order change.
 
 ## Status
 
+- SEARCH-qualified-place-split: done — duplicate of D-850 (SEARCH-place-postal-qualifier, PR #3965, merge 649503406) — new-provider-19/deepseekv4.1-flash-1214 · a289 — 2026-12-20 — branch agent/queue/search-qualified-place-split. The comma-qualified place split already landed on main in `server/locationSearch.ts` `commaQualifiedPlace` (`withCountryQualifiers`/`withRegionQualifiers`), so "engineer in New York, NY", "engineer in San Francisco, CA", "engineer in London, UK", "engineer in Austin, TX", "engineer in Toronto, ON" and "engineer in Sydney, NSW" split to query "engineer" + the typed place; tests in `server/locationSearch.test.ts` (187 pass), `server/jobExplorerStore.test.ts` (332 pass) and `server/search.test.ts` (414 pass) cover it. No code change needed; live API `47fb0d200` predates D-850, so the live symptom clears on the next deploy.
 - 20 Dec 2026: registered by CEO review D-877 under D-200; docs-only carrier.
