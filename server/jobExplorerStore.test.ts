@@ -1747,6 +1747,49 @@ describe("D-770 inline place split", () => {
   });
 });
 
+describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a trailing place", () => {
+  it.each([
+    ["engineer in the united states", "united states"],
+    ["engineer in the uk", "uk"],
+  ] as const)("q=%j answers the same catalog jobs as q=engineer&location=%j with splitQuery engineer", async (q, place) => {
+    const splitTest = fixture({ total: 10, vocabulary: [{ locations: `["${place}"]`, workMode: "hybrid" }] });
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(query({ q }));
+    const explicitTest = fixture({ total: 10, vocabulary: [{ locations: `["${place}"]`, workMode: "hybrid" }] });
+    const explicit = await explicitTest.store.results(query({ q: "engineer", location: place }));
+    expect(split.splitQuery).toBe("engineer");
+    expect(split.splitLocation).toBe(place);
+    expect(split.total).toBe(10);
+    expect(explicit.splitQuery).toBeUndefined();
+    expect(explicit.splitLocation).toBeUndefined();
+    expect(explicit.total).toBe(split.total);
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+
+  it.each([
+    ["engineer in the united states", "united states"],
+    ["engineer in the uk", "uk"],
+  ] as const)("lets the inline place win over the connection default for %j (locDefault=1)", async (q, place) => {
+    const splitTest = fixture({ total: 10, vocabulary: [{ locations: `["${place}"]`, workMode: "hybrid" }] });
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(query({ q, location: "India", locDefault: "1" }));
+    const explicitTest = fixture({ total: 10, vocabulary: [{ locations: `["${place}"]`, workMode: "hybrid" }] });
+    const explicit = await explicitTest.store.results(query({ q: "engineer", location: place }));
+    expect(split.splitQuery).toBe("engineer");
+    expect(split.splitLocation).toBe(place);
+    expect(split.total).toBe(10);
+    expect(explicit.splitQuery).toBeUndefined();
+    expect(explicit.splitLocation).toBeUndefined();
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+});
+
 describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () => {
   const listedCompanies = (names: Array<{ slug: string; name: string }>) => [names, []];
   const listed = [{ slug: "acme", name: "Acme" }, { slug: "stripe", name: "Stripe" }];
