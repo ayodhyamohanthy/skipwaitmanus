@@ -5,8 +5,8 @@
 | Task / tier | `SEARCH-in-company-query` / Tier 2 |
 | Lane / branch | `search-in-company-query` / `agent/queue/search-in-company-query` |
 | Packet | `docs/plans/SEARCH-in-company-query.md` |
-| Checked | main `4ab702cff` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-896 |
-| Depends on | none (shares the search files with the open `SEARCH-company-work-phrases`, D-870, the open `SEARCH-abbreviation-place-alias`, D-876, and the merged `SEARCH-role-company-place-alias`, D-868) |
+| Checked | main `8b767eec3` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-896 |
+| Depends on | none (shares the search files with the merged `SEARCH-company-work-phrases`, D-870, `SEARCH-abbreviation-place-alias`, D-876, and `SEARCH-role-company-place-alias`, D-868) |
 
 ## Why
 
@@ -78,16 +78,17 @@ to the text search; the D-843 pre-check (`:851`) also accepts only the `at` pair
 Since the evidence read, main added D-862 (a bare place takes the whole-query path in
 `server/search.ts` and `server/jobExplorerStore.ts`) and D-877 (a comma-qualified trailing
 place splits in `server/locationSearch.ts`). Neither reads a trailing `in <listed company>`
-as the company. Run the new rewrite before the bare-place and place-split reads so the
-`in` company forms are seen first.
+as the company. On `/api/search` the new rewrite runs before the bare-place and place-split
+reads. On `/jobs` the splitter runs before the database snapshot, so the rewrite drops a split
+matching the rewritten tail; both paths see the company first.
 
 No open row or pull request covers this: `SEARCH-company-careers-query` (D-765) and
 `JOBS-company-careers-query` (D-771) are "careers"/"jobs" beside a company name;
 `SEARCH-role-jobs-query` (D-783) is a role plus "jobs"/"roles"; `SEARCH-company-work-phrases`
-(D-870, open) adds "jobs for", "work at", "working at" and singular "job" but its packet
+(D-870, merged) adds "jobs for", "work at", "working at" and singular "job" but its packet
 keeps "jobs in phoenix" as the place and adds no "in" pair; `SEARCH-role-company-place-alias`
 (D-868, merged) is a role word beside a company place alias; `SEARCH-abbreviation-place-alias`
-(D-876, open) is two-letter job-title abbreviations read as places.
+(D-876, merged) is two-letter job-title abbreviations read as places.
 
 ## What to build (`owns`)
 
@@ -118,15 +119,16 @@ keeps "jobs in phoenix" as the place and adds no "in" pair; `SEARCH-role-company
   The existing `at` readers (D-868, D-843, D-765, the mixed company+role path) then answer
   the company; keep every D-765/D-771/D-783/D-795/D-815/D-843/D-868/D-870 control.
 - **`server/jobExplorerStore.ts`** (+ `server/jobExplorerStore.test.ts`): apply the same
-  rewrite before the trailing-place split and before `resolveCompanySearchWordQuery`
+  rewrite when the snapshot opens, before the D-843/D-845 flow and `resolveCompanySearchWordQuery`
   (`server/jobExplorerStore.ts:605`), using the listed-company lookup already used here
   (D-868's `companyPlaceAliasWins` query at `:561`) and the existing `isKnownPlaceName` /
-  `isPlaceAliasOnly` predicates. The rewrite must happen before `splitTrailingLocation`, so
-  "jobs in google" and "jobs in sofi" do not become the place aliases; `resolveCompanySearchWordQuery`
-  and the mixed company+role path then see the `at` form. Keep the D-843 pre-check (`:851`)
-  and `resolveCompanySearchWordQuery` (`:437-461`) consistent; do not regress D-770/D-815
-  place splits, D-783 job-search-word strips, D-795 place-only or D-868's role+place-alias
-  tests.
+  `isPlaceAliasOnly` predicates. The pre-snapshot splitter already ran on the raw words, so
+  the rewrite drops a place split whose location matches the rewritten tail; "jobs in google"
+  and "jobs in sofi" then reach the company readers instead of the place aliases.
+  `resolveCompanySearchWordQuery` and the mixed company+role path see the `at` form. Keep the
+  D-843 pre-check (`:851`) and `resolveCompanySearchWordQuery` (`:437-461`) consistent; do
+  not regress D-770/D-815 place splits, D-783 job-search-word strips, D-795 place-only or
+  D-868's role+place-alias tests.
 - **`server/jobExplorerRoutes.test.ts`**: the new forms pass through the strict route
   response with the counts and first page matching the `at` form.
 - Red-first tests in `server/companySearch.test.ts`, `server/search.test.ts`,
@@ -141,7 +143,7 @@ keeps "jobs in phoenix" as the place and adds no "in" pair; `SEARCH-role-company
 - This packet and `docs/plans/assignments.json` (row state).
 
 Shares `server/companySearch.ts`, `server/search.ts`, `server/jobExplorerStore.ts` and the
-search tests with the open `SEARCH-company-work-phrases` (D-870),
+search tests with the merged `SEARCH-company-work-phrases` (D-870),
 `SEARCH-abbreviation-place-alias` (D-876) and `SEARCH-role-company-place-alias` (D-868);
 whoever lands second merges current `main` and keeps both changes. No schema, migration,
 switch, environment key, dependency, price, money, login, identity, privacy, legal or

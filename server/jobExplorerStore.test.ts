@@ -1435,6 +1435,81 @@ describe("SEARCH-role-company-place-alias (D-868): role + company when the name 
   });
 });
 
+describe("SEARCH-in-company-query (D-896): 'jobs/engineer in <listed company>' reads the company", () => {
+  it.each([
+    ["jobs in stripe", "Stripe", "stripe", 725],
+    ["jobs in microsoft", "Microsoft", "microsoft", 7],
+    ["jobs in amazon", "Amazon", "amazon", 5],
+    ["jobs in openai", "OpenAI", "openai", 906],
+    ["jobs in google", "Google", "google", 4],
+    ["jobs in sofi", "SoFi", "sofi", 67],
+  ] as const)("%j reads %j with no place split", async (typed, companyName, company, total) => {
+    const test = companySearchFixture({
+      checks: [[companyName], [], [companyName]],
+      listed: [{ slug: company, name: companyName }],
+      listedAfter: 1,
+      total,
+    });
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.total).toBe(total);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(test.execute).toHaveBeenCalledTimes(10);
+    const helper = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(helper.sql).toContain("FROM companies c WHERE c.status = 'listed'");
+    expect(helper.sql).toContain("SELECT c.name AS name");
+    expect(helper.params).toContain(`${company}%`);
+    // D-783 still reads the listed companies after the new lookup; D-771's two checks follow it.
+    expect(render(test.execute.mock.calls[1]![0] as SQL).sql).toContain("SELECT c.slug AS slug, c.name AS name");
+    const summary = render(test.execute.mock.calls[4]![0] as SQL);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(company))).toBe(true);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+  });
+
+  it("engineer in stripe reads the engineer at stripe query and keeps no split", async () => {
+    const test = companySearchFixture({ checks: [["Stripe"]], total: 157 });
+    const result = await test.store.results(query({ q: "engineer in stripe" }));
+    expect(result.total).toBe(157);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(test.execute).toHaveBeenCalledTimes(7);
+    expect(render(test.execute.mock.calls[0]![0] as SQL).params).toContain("stripe%");
+    const summary = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(summary.params).toContain("%engineer at stripe%");
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase() === "%engineer in stripe%")).toBe(false);
+  });
+
+  it("keeps jobs in phoenix, bengaluru and london and engineer in phoenix as places", async () => {
+    for (const [typed, place, label] of [
+      ["jobs in phoenix", "phoenix", "Phoenix"],
+      ["jobs in bengaluru", "bengaluru", "Bengaluru"],
+      ["jobs in london", "london", "London"],
+    ] as const) {
+      const test = fixture({ total: 1, vocabulary: [{ locations: JSON.stringify([label]), workMode: "hybrid" }] });
+      test.execute.mockResolvedValueOnce([[], []]);
+      const result = await test.store.results(query({ q: typed }));
+      expect(result.splitPlaceOnly, typed).toBe(true);
+      expect(result.splitLocation, typed).toBe(place);
+      // The prepended whole-company read is the first SQL read, so no company-name lookup ran first.
+      expect(render(test.execute.mock.calls[0]![0] as SQL).sql).toContain("SELECT c.id AS id");
+    }
+    const engineer = fixture({ total: 112, vocabulary: [{ locations: '["Phoenix"]', workMode: "hybrid" }] });
+    engineer.execute.mockResolvedValueOnce([[], []]);
+    const result = await engineer.store.results(query({ q: "engineer in phoenix" }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("phoenix");
+  });
+
+  it("keeps D-868's engineer in sofi as the company", async () => {
+    const test = companySearchFixture({ checks: [["SoFi"]], total: 67 });
+    const result = await test.store.results(query({ q: "engineer in sofi" }));
+    expect(result.total).toBe(67);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(render(test.execute.mock.calls[0]![0] as SQL).params).toContain("sofi%");
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
   const remoteFacets = () => {
     const facets = DEFAULT_FACETS();
@@ -1933,6 +2008,7 @@ describe("D-770 inline place split", () => {
 
   it("D-804: leaves a country prefix with no full alias unsplit", async () => {
     const test = fixture({ total: 2 });
+    test.execute.mockResolvedValueOnce([[], []]);
     const result = await test.store.results(query({ q: "engineer in czech" }));
     expect(result.splitQuery).toBeUndefined();
     expect(result.splitLocation).toBeUndefined();
@@ -1957,6 +2033,7 @@ describe("SEARCH-place-postal-qualifier (D-850): a comma-qualified place splits 
 
   it("keeps a comma-qualified tail that resolves to no place unsplit", async () => {
     const test = fixture({ total: 2 });
+    test.execute.mockResolvedValueOnce([[], []]);
     const result = await test.store.results(query({ q: "engineer in San Francisco, ZZ" }));
     expect(result.splitQuery).toBeUndefined();
     expect(result.splitLocation).toBeUndefined();

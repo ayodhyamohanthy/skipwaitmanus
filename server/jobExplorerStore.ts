@@ -13,7 +13,7 @@ import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
@@ -555,6 +555,22 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
   return folded;
 }
 
+/** D-868/D-896: the listed company names the D-868 capped LIKE read returns for the normalised text. */
+async function listedCompanyNamesMatching(snapshot: JobExplorerSnapshot, text: string): Promise<string[]> {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return [];
+  return rows(z.strictObject({ name: z.string() }), await snapshot.execute(sql`
+    SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`))
+    .map(company => company.name);
+}
+
+/** D-896: whether the text names a listed company exactly; no prefix or contains match (D-852). */
+async function listedCompanyNameEquals(snapshot: JobExplorerSnapshot, text: string): Promise<boolean> {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return false;
+  return (await listedCompanyNamesMatching(snapshot, text)).some(name => normalizeCompanyName(name) === normalized);
+}
+
 /**
  * D-868: whether a place split that names a listed company should read as the company instead. The "at"
  * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
@@ -563,13 +579,10 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
  */
 async function companyPlaceAliasWins(snapshot: JobExplorerSnapshot, rawQuery: string, split: { query: string; location: string }): Promise<boolean> {
   if (!queryHasJobTitleWords(rawQuery)) return false;
-  const location = normalizeCompanyName(split.location);
-  if (!location) return false;
+  if (!normalizeCompanyName(split.location)) return false;
   const atConnector = stripRoleAtConnector(rawQuery) !== rawQuery;
   if (!atConnector && !(await isPlaceAliasOnly(split.location))) return false;
-  const listed = rows(z.strictObject({ name: z.string() }), await snapshot.execute(sql`
-    SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND LOWER(c.name) LIKE ${likeSearchPattern(location).slice(1)} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`));
-  return listed.some(company => normalizeCompanyName(company.name) === location);
+  return listedCompanyNameEquals(snapshot, split.location);
 }
 
 /** D-868: "engineer in sofi" -> "engineer sofi" when the place split names a listed company; other queries unchanged. */
@@ -868,6 +881,31 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
+        // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company,
+        // not a place, when the head is a company-search or role phrase and the tail is not a real place (or
+        // is only a place alias). The existing "at" readers answer the rewritten form. The place splitter
+        // already ran on the raw words, so a split it found for this tail is dropped: the company wins.
+        if (query.q && query.exact !== "1") {
+          let inCompanyTailPlace: { query: string; location: string } | null = null;
+          const placeForTail = (tail: string): { query: string; location: string } | null => {
+            if (!placeCandidate) return null;
+            const tailFolded = foldLocation(tail);
+            const locationFolded = foldLocation(placeCandidate.location);
+            if (tailFolded !== locationFolded && tailFolded !== `the ${locationFolded}`) return null;
+            inCompanyTailPlace = placeCandidate;
+            return placeCandidate;
+          };
+          const inCompany = await inCompanyAtQuery(query.q, {
+            isListedCompany: tail => listedCompanyNameEquals(snapshot, tail),
+            isKnownPlace: async tail => placeForTail(tail) !== null || await isKnownPlaceName(tail),
+            isPlaceAliasOnly: async tail => isPlaceAliasOnly((placeForTail(tail) ?? { location: foldLocation(tail) }).location),
+          });
+          if (inCompany) {
+            query = jobsResultsQuerySchema.parse({ ...query, q: inCompany });
+            if (inCompanyTailPlace) placeCandidate = null;
+            barePlace = null;
+          }
+        }
         const applyPlaceOnly = (only: { place: string; remote: boolean }): void => {
           const { location: _location, loc: _loc, locDefault: _locDefault, ...rest } = query;
           // D-897: a place-only split has no title words to search, so drop any splitQuery the phrase read.

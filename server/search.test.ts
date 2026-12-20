@@ -929,6 +929,89 @@ describe("SEARCH-role-company-place-alias (D-868): role + company when the name 
   });
 });
 
+describe("SEARCH-in-company-query (D-896): 'jobs/engineer in <listed company>' uses the company reader", () => {
+  const microsoft = company({ id: 31, slug: "microsoft", name: "Microsoft", domains: ["microsoft.com"] });
+  const amazon = company({ id: 32, slug: "amazon", name: "Amazon", domains: ["amazon.com"] });
+  const openai = company({ id: 33, slug: "openai", name: "OpenAI", domains: ["openai.com"] });
+  const sofi = company({ id: 34, slug: "sofi", name: "SoFi", domains: ["sofi.com"] });
+  const phoenix = company({ id: 35, slug: "phoenix", name: "Phoenix", domains: ["phoenix.example"] });
+  const companies = [acme, stripe, google, microsoft, amazon, openai, sofi, phoenix];
+  const catalog = [
+    job({ id: 601, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+    job({ id: 602, title: "Software Engineer", companyId: microsoft.id, companySlug: "microsoft", companyName: "Microsoft" }),
+    job({ id: 603, title: "Operations Manager", companyId: amazon.id, companySlug: "amazon", companyName: "Amazon" }),
+    job({ id: 604, title: "Research Engineer", companyId: openai.id, companySlug: "openai", companyName: "OpenAI" }),
+    job({ id: 605, title: "Software Engineer", companyId: google.id, companySlug: "google", companyName: "Google" }),
+    job({ id: 606, title: "Software Engineer", companyId: sofi.id, companySlug: "sofi", companyName: "SoFi" }),
+    job({ id: 607, title: "Product Designer", companyId: phoenix.id, companySlug: "phoenix", companyName: "Phoenix" }),
+  ];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies, presentIds: new Set<number>() }),
+    searchJobs: async () => catalog,
+    ...over,
+  });
+
+  it.each([
+    ["jobs in stripe", "stripe", 601],
+    ["jobs in microsoft", "microsoft", 602],
+    ["jobs in amazon", "amazon", 603],
+    ["jobs in openai", "openai", 604],
+    ["jobs in google", "google", 605],
+    ["jobs in sofi", "sofi", 606],
+  ] as const)("%j answers the listed company and its own jobs first", async (query, slug, ownJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.jobs[0]?.id).toBe(ownJobId);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("engineer in stripe searches the same company reading as engineer at stripe", async () => {
+    const inStripe = await runUniversalSearch("engineer in stripe", searchDeps());
+    const atStripe = await runUniversalSearch("engineer at stripe", searchDeps());
+    expect(inStripe.kind).toBe("job-title");
+    expect(inStripe.companies).toEqual([]);
+    expect(inStripe.jobs.map(hit => hit.id)).toEqual([601]);
+    expect(inStripe.jobs.map(hit => hit.id)).toEqual(atStripe.jobs.map(hit => hit.id));
+    expect(inStripe).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(inStripe)).toEqual(inStripe);
+  });
+
+  it("keeps jobs in phoenix, bengaluru and london and engineer in phoenix as places", async () => {
+    const phoenix = await runUniversalSearch("jobs in phoenix", searchDeps(), undefined, undefined, true);
+    expect(phoenix.splitPlaceOnly).toBe(true);
+    expect(phoenix).toHaveProperty("locationResult", { location: "phoenix", state: "matched" });
+    for (const place of ["bengaluru", "london"]) {
+      const result = await runUniversalSearch(`jobs in ${place}`, searchDeps(), undefined, undefined, true);
+      expect(result.splitPlaceOnly, place).toBe(true);
+      expect(result).toHaveProperty("locationResult", { location: place, state: "matched" });
+    }
+    const engineer = await runUniversalSearch("engineer in phoenix", searchDeps(), undefined, undefined, true);
+    expect(engineer.kind).toBe("job-title");
+    expect(engineer.companies).toEqual([]);
+    expect(engineer.locationResult).toMatchObject({ location: "phoenix", query: "engineer" });
+  });
+
+  it("keeps D-868's engineer in sofi as the company", async () => {
+    const result = await runUniversalSearch("engineer in sofi", searchDeps(), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs.map(hit => hit.id)).toEqual([606]);
+    expect(result).not.toHaveProperty("locationResult");
+  });
+
+  it("keeps the jobs at and engineer at forms unchanged", async () => {
+    const jobsAtStripe = await runUniversalSearch("jobs at stripe", searchDeps());
+    expect(jobsAtStripe.kind).toBe("company-name");
+    expect(jobsAtStripe.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(jobsAtStripe.jobs[0]?.id).toBe(601);
+    const engineerAtStripe = await runUniversalSearch("engineer at stripe", searchDeps());
+    expect(engineerAtStripe.kind).toBe("job-title");
+    expect(engineerAtStripe.jobs[0]?.id).toBe(601);
+  });
+});
+
 describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer + stripe", () => {
   const companies = [acme, stripe, google, neutrinos];
   const catalog = [
