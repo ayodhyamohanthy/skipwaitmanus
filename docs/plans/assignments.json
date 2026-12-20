@@ -31876,6 +31876,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-900 P0 fix (D-864/D-865 regression; D-212, D-541, D-551, D-166, D-085): commit 67d58caab (20 Dec 2026 14:39 IST) added the once-per-head step and left two if keys in the dispatch step of deploy-api-catch-up.yml:70-71, deploy-web-catch-up.yml:67-68 and release-verify-catch-up.yml:65-66; GitHub refuses each workflow file (gh run view 50638359884: This run likely failed because of a workflow file issue, no jobs) and every push to main since produces three failed runs with no catch-up. Fix per packet docs/plans/DEPLOY-catchup-duplicate-if.md: combine each dispatch step into one if (steps.once.outputs.skip != true && steps.owed.outputs.deploy/verify == true), pin one if key in the three workflow tests, add scripts/workflowDuplicateKeys.mjs and run it in scripts/check-deploy-triggers.mjs, red-first scripts/workflowDuplicateKeys.test.ts. No schema, migration, switch, env key, dependency, trigger, permission, deploy workflow, price, money, login, identity, privacy or legal-text change. Packet docs/plans/DEPLOY-catchup-duplicate-if.md."
+    },
+    {
+      "id": "SEARCH-in-place-remote-query",
+      "title": "\"jobs in india remote\" and \"engineer in india remote\" read the trailing \"remote\" as the Location and leave \"in india\" in the title query: read an \"in <place> remote\" phrase as the Remote work mode in that place on /jobs and the one search box",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-in-place-remote-query.md",
+      "tier": 2,
+      "lane": "search-in-place-remote-query",
+      "branch": "agent/queue/search-in-place-remote-query",
+      "status": "todo",
+      "syncedTo": "D-915",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-in-place-remote-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-915 CEO review (seeker journey, search; D-503, D-813, D-833, D-857, D-871, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main deb9565f9, API 0b1be7b9c, web 0b1be7b9c): GET /api/jobs/results?q=jobs%20in%20india%20remote answers total 30 with splitQuery in india and splitLocation remote while location=india&workMode=remote answers 205; q=engineer%20in%20india%20remote 1 vs q=engineer&location=india&workMode=remote 23; q=engineer%20in%20london%20remote 1 vs 17; q=engineer%20in%20usa%20remote 0 vs 721; q=jobs%20in%20bengaluru%20remote 0 vs location=bengaluru&workMode=remote 11; q=engineer%20in%20bengaluru%20remote 0 vs 3; q=engineer%20in%20india%20remote%20jobs 1 vs 23; controls q=bengaluru%20remote%20jobs 11 (splitLocation bengaluru, splitWorkMode remote), q=remote%20jobs%20in%20bengaluru 11, q=remote%20engineer%20in%20india 23, q=remote%20jobs%20in%20india 205; /api/search?q=jobs%20in%20india%20remote&locationDetails=1 answers total 1 with locationResult location remote, state none, query in india and q=engineer%20in%20india%20remote total 1 with query engineer in india. Cause on main deb9565f9: server/locationSearch.ts:331-378 splitTrailingLocation reads the final remote as location remote (:364) and leaves in <place> in the query; shared/jobsResults.ts:313-326 placeFirstRemoteQuery rejects place words containing in (:318); server/jobExplorerStore.ts:753-830 and server/search.ts:585-601,863-945 never read an in <place> remote phrase. Fix per packet docs/plans/SEARCH-in-place-remote-query.md: add inPlaceRemoteQuery(query) in shared/jobsResults.ts (trailing remote phrase after in <place> or in the <place> -> { place, query }), apply it in server/jobExplorerStore.ts and server/search.ts with the gazetteer check and splitWorkMode remote, splitLocation place, splitQuery only when role words remain; red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-in-place-remote-query.md."
     }
   ]
 }
