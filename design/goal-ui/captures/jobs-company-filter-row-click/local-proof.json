@@ -1,5 +1,5 @@
 {
-  "origin": "http://127.0.0.1:59797",
+  "origin": "http://127.0.0.1:57166",
   "scope": "Synthetic fixture rows only; real MySQL SQL, live sign-in and canonical release proof are separate",
   "viewports": [
     {
@@ -111,5 +111,5 @@
       "globex-demo"
     ]
   ],
-  "checkedAt": "2026-12-20T18:02:27.023Z"
+  "checkedAt": "2026-12-20T19:53:02.883Z"
 }
