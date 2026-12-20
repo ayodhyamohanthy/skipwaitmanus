@@ -768,3 +768,23 @@ describe("require-green-release: a renamed job is a refusal, not a wait", () => 
     expect(ciVerdict({ sha: T, runs: [run], jobsByRun: new Map([[1, jobs]]) }).state).toBe("pending");
   });
 });
+
+describe("require-green-release: the CI-completion trigger releases", () => {
+  // DEPLOY-on-ci-completion (20 Dec 2026): deploy-api.yml starts when CI completes on main. The gate refused
+  // every one of those runs ("a workflow_run run never releases"), which is why nothing shipped after the push
+  // trigger was removed. A workflow_run on CI success is the strongest form of the gate's own condition.
+  const sha = T;
+  it("accepts a run started by CI completing on main", () => {
+    expect(contextProblem({ sha, ref: "refs/heads/main", event: "workflow_run", target: "api" })).toBeNull();
+  });
+
+  it("still refuses any other trigger, and still refuses a run off main", () => {
+    expect(contextProblem({ sha, ref: "refs/heads/main", event: "schedule", target: "api" })).toMatch(/never releases/);
+    expect(contextProblem({ sha, ref: "refs/heads/some-branch", event: "workflow_run", target: "api" })).toMatch(/releases run from main only/);
+  });
+
+  it("does not treat a workflow_run as evidence of a commit's CI", () => {
+    const run = { id: 9, name: "Deploy API", path: ".github/workflows/deploy-api.yml", event: "workflow_run", head_branch: "main", head_sha: sha, status: "completed", conclusion: "success", run_attempt: 1 };
+    expect(ciVerdict({ sha, runs: [run], jobsByRun: new Map() }).state).toBe("missing");
+  });
+});
