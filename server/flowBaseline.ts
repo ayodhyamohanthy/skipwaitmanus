@@ -133,13 +133,16 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   }
 
   // Expiries are the sweep's own events: when the ask actually lapsed, not when it was written.
+  // D-907: count an expire only for a real ask (createdById holds every request that passed
+  // isRealAsk, including one created before the window); operator, admin, suspended and
+  // sandbox asks never inflate the card.
   let expiriesTotal = 0;
   let expiriesLast7 = 0;
   // Time to a referrer's first decision: the earliest accept or pass per ask.
   const firstDecision = new Map<number, number>();
   for (const transition of transitions) {
     const at = toMs(transition.createdAt);
-    if (transition.action === "expire") {
+    if (transition.action === "expire" && createdById.has(transition.requestId)) {
       expiriesTotal += 1;
       if (at >= nowMs - WEEK_MS) expiriesLast7 += 1;
     }
