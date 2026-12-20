@@ -24620,10 +24620,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-requests-usable.md",
       "tier": 2,
-      "lane": "perf-requests-usable-live",
-      "branch": "agent/queue/perf-requests-usable-live",
-      "status": "todo",
-      "syncedTo": "D-925",
+      "lane": "perf-requests-usable",
+      "branch": "agent/queue/perf-requests-usable",
+      "status": "done",
+      "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
         "scripts/routePreload.ts",
@@ -24636,7 +24636,7 @@
         "docs/qa/perf-requests-usable.md",
         "design/goal-ui/captures/perf-requests-usable/**"
       ],
-      "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change. D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; this fresh branch measures the live 390 waterfall and fixes the remaining measured cause; the QA filer closes #2665 only on a matching live pass."
+      "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
     },
     {
       "id": "PERF-inbox-usable",
@@ -28203,15 +28203,15 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
-      "syncedTo": "D-925",
+      "syncedTo": "D-751",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
       "id": "PERF-jobs-lcp",
       "title": "`/jobs` at 390 slow 4G: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
-      "lane": "perf-jobs-lcp-live",
-      "branch": "agent/queue/perf-jobs-lcp-live",
+      "lane": "perf-jobs-lcp",
+      "branch": "agent/queue/perf-jobs-lcp",
       "owns": [
         "scripts/routePreload.ts",
         "scripts/routePreload.test.ts",
@@ -28228,7 +28228,7 @@
         "scripts/jobsListPageFunction.test.ts",
         "docs/plans/assignments.json"
       ],
-      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free. D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; this fresh branch measures the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fixes the remaining measured cause; the QA filer closes #3633 only on a matching live pass."
+      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
     },
     {
       "row": "ROADMAP",
@@ -32131,6 +32131,61 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-908 CEO review (D-515 stand-in, referrer journey focus; D-572, D-893, D-899, D-517, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 0b1be7b9c, web 0b1be7b9c): GET https://skipwait.me/email-review/not-a-real-token answers 200; GET https://skipwait.me/api/referrer-review-links/not-a-real-token signed out answers 401 Sign in with your verified company email to use this private review link; GET https://skipwait.me/api/company-referrals/1/evidence signed out answers 401 Sign in with your work email to review this request. Code read 20 Dec 2026 (main 68b702292): D-572 (3) gives the referrer one shared VouchEvidence section (send-time pinned work snapshot, verified past employer domains and date, opted-in AI brief) while VOUCH_EVIDENCE_ENABLED = true, mounted on the queue detail (client/src/pages/MyCompanyInbox.tsx:574) and the old /referrer?request=:id card (client/src/components/referrer/ClaimedReview.tsx:120). Every review email links to /email-review/:linkToken (server/referralReviewDispatch.ts:39) and prepareReferrerReviewEmailNotifications (server/db.ts:3356-3394) prepares that link for every eligible employee. On that page client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:34-42 ReviewReadySchema reads review { ready, decisions, ask, rules } with no requestId and no evidence; :366-388 renders Role, Company, Note, Files and PostRulesReview; :392 VouchChoice; :417 PostRulesDeclineChoices. shared/referrerAskView.ts:62-81 carries no evidence or request id. server/privateReferralRoutes.ts:1820-1836 answers { review: { ready, decisions, ask?, rules? } } and reads link.requestId at :1828 without sending it; server/db.ts:3432 resolveReferrerReviewEmailLink already returns { requestId, ask?, rules? }. server/vouchEvidenceService.ts:53-59 authorizes the evidence read through getClaimedCompanyReferralDetail (pending with referrerId = userId, server/db.ts:5193-5202) or getUnclaimedCompanyReferralPreview (server/db.ts:3694), and review-email recipients are already filtered by the same first-look, employment, block, pass and assignment rules (server/db.ts:3374-3384). client/src/components/referrer-review/VouchEvidence.tsx already fetches /api/company-referrals/:requestId/evidence, hides while the switch is off and handles loading, empty, error, offline and retry; client/src/test/goalPagesBoundary.test.ts:66 already records it as goal-styled. No open row or pull request covers it: VOUCH-evidence is done, REFER-email-review-rules (D-893) added only the rules facts and the rule-named decline, REFER-conversation-evidence (D-899) is the conversation page, and no open row or PR names VouchEvidence on /email-review or GoalEmailReviewAction (board and open PRs checked 20 Dec 2026). Fix per packet docs/plans/REFER-email-review-evidence.md: in server/privateReferralRoutes.ts include requestId: link.requestId in the GET /api/referrer-review-links/:linkToken review payload beside ask and rules; in client/src/pages/goal/email-review/GoalEmailReviewAction.tsx read requestId: z.number().int().positive().optional() on ReviewReadySchema, keep it in state from both load paths and in resumeAfterStepUp, and in the review state mount {requestId ? <VouchEvidence requestId={requestId} /> : null} after the ask summary beside PostRulesReview (a payload without requestId renders no evidence block); red-first client/src/pages/goal/email-review/GoalEmailReviewAction.evidence.test.tsx and server/referrerReviewLinkEvidence.test.ts; confirm the existing goal-styled boundary entry covers the mount. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Shares GoalEmailReviewAction.tsx, privateReferralRoutes.ts and the review-link payload with REFER-email-review-rules (D-893; code merged in PR #4031, row remains todo for acceptance) — whoever edits second merges current main and keeps both. Packet docs/plans/REFER-email-review-evidence.md."
+    },
+    {
+      "id": "PERF-jobs-lcp-live",
+      "title": "`/jobs` at 390 slow 4G still fails its live budget after PERF-jobs-lcp merged: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lcp.md",
+      "tier": 2,
+      "lane": "perf-jobs-lcp-live",
+      "branch": "agent/queue/perf-jobs-lcp-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "docs/plans/PERF-jobs-lcp.md",
+        "docs/qa/perf-jobs-lcp.md",
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; measure the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fix the remaining measured cause; the QA filer closes #3633 only on a matching live pass (D-409)."
+    },
+    {
+      "id": "PERF-requests-usable-live",
+      "title": "`/requests` at 390 slow 4G still fails its live budget after PERF-requests-usable and BUG-2665 merged: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-requests-usable.md",
+      "tier": 2,
+      "lane": "perf-requests-usable-live",
+      "branch": "agent/queue/perf-requests-usable-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.*.test.tsx",
+        "docs/plans/PERF-requests-usable.md",
+        "docs/qa/perf-requests-usable.md",
+        "design/goal-ui/captures/perf-requests-usable/**"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; measure the live 390 waterfall and fix the remaining measured cause; the QA filer closes #2665 only on a matching live pass (D-409)."
     },
     {
       "id": "PERF-explore-company-lcp",
