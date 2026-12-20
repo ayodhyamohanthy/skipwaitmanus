@@ -33044,7 +33044,7 @@
       "tier": 2,
       "lane": "search-company-place-jobs-query",
       "branch": "agent/queue/search-company-place-jobs-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-966",
       "dependsOn": [],
       "epic": "ROADMAP",
