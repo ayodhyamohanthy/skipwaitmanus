@@ -150,15 +150,21 @@ export function ReferrerPasskeySkipStep({ onDone }: { onDone: () => void }) {
  * Gates use it to make the work-email link outline only when the passkey button is shown primary.
  */
 export function useReferrerPasskeyLead(active = true): boolean {
-  const { enabled } = useReferrerPasskeyAvailability(REFERRER_PASSKEY_SIGNIN_ENABLED && active);
-  return REFERRER_PASSKEY_SIGNIN_ENABLED && active && enabled && browserSupportsWebAuthn() && shouldLeadWithPasskey("referrer");
+  const supported = REFERRER_PASSKEY_SIGNIN_ENABLED && active && browserSupportsWebAuthn();
+  const { enabled } = useReferrerPasskeyAvailability(supported);
+  return supported && enabled && shouldLeadWithPasskey("referrer");
 }
 
-/** Switch-gated wrapper for the referrer pages' signed-out blocks (D-408 (2) point 4; D-817 passkey-first). */
-export function ReferrerPasskeySignInLink({ returnTo }: { returnTo: string }) {
-  const { enabled } = useReferrerPasskeyAvailability(REFERRER_PASSKEY_SIGNIN_ENABLED);
-  if (!REFERRER_PASSKEY_SIGNIN_ENABLED || !enabled) return null;
-  return <ReferrerPasskeyButton enabled primary={shouldLeadWithPasskey("referrer")} onSignedIn={() => window.location.assign(returnTo)} />;
+/**
+ * Switch-gated wrapper for the referrer pages' signed-out blocks (D-408 (2) point 4; D-817 passkey-first).
+ * `primary` overrides the device-lead default: shared seeker/referrer gates pass false so their one
+ * primary stays the seeker Sign in (D-838).
+ */
+export function ReferrerPasskeySignInLink({ returnTo, primary }: { returnTo: string; primary?: boolean }) {
+  const supported = REFERRER_PASSKEY_SIGNIN_ENABLED && browserSupportsWebAuthn();
+  const { enabled } = useReferrerPasskeyAvailability(supported);
+  if (!supported || !enabled) return null;
+  return <ReferrerPasskeyButton enabled primary={primary ?? shouldLeadWithPasskey("referrer")} onSignedIn={() => window.location.assign(returnTo)} />;
 }
 
 type SaveState = { kind: "idle" | "saving" | "saved" } | { kind: "failed"; message: string };
