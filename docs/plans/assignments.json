@@ -31397,6 +31397,28 @@
       "note": "D-879 CEO review (D-515 stand-in, referrer journey focus; D-089, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 583ae51dd): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:107 renders Ref-<GoalNum>{1000 + item.id}</GoalNum> (Ref-1031 for request 31) while server/privateReferralRoutes.ts:1630 loadInbox adds publicRef: publicAskRef(id) to every inbox row and server/askRef.ts:5,17 publicAskRef returns the HMAC R-XXXXX ref instead of the sequential database id, which leaks volume and ordering; the queue detail pane shows it (client/src/pages/MyCompanyInbox.tsx:58,485 refId={preview?.publicRef ?? item.publicRef}); the approved comp uses R-8F3K2 (design/goal-ui/pick/referral-queue.html); docs/KIT_V4_AUDIT.md:224 flagged the Ref-#### suffix. Cause: client/src/components/referrer-home/referrerData.ts:29-48 inboxRowSchema has no publicRef field, so Zod strips the server ref, and client/src/pages/referrerHomeGoal.test.tsx:172,399,405,407-408,422,426-427 pins Ref-1031 for id 31. Fix: add optional publicRef to inboxRowSchema; render item.publicRef in the goal-referrer-row-ref span and omit the ref when absent (never 1000 + item.id); keep the ref first and visible at 390; red-first tests in client/src/pages/referrerHomeGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Done 2026-12-20 (new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · be52): inboxRowSchema in client/src/components/referrer-home/referrerData.ts now parses optional publicRef (regex ^R-[0-9A-HJKMNP-TV-Z]{5}$, absent or malformed -> undefined) and GoalReferrerHome.tsx renders item.publicRef first in goal-referrer-row-ref, omitting the ref when absent and never deriving 1000 + item.id; red-first referrerHomeGoal.test.tsx plus the same-row pin in referrerHome.test.tsx updated (62/62 focused pass); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build green; full local vitest 27228 passed / 70 skipped / 7 failed (3 known macOS host git-hook/path script tests, the red-main supplyReward clock test covered by PR #4009, 2 load flakes that pass alone); exact-head CI and signed-in live readback pending deploy."
     },
     {
+      "id": "REFER-home-share-profile-link",
+      "title": "The referrer home's first-time empty state says \"Share your profile when you are ready.\" but offers no link to the profile or share page; the only \"Share my profile\" link is on the setup done step",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-home-share-profile-link.md",
+      "tier": 2,
+      "lane": "refer-home-share-profile-link",
+      "branch": "agent/queue/refer-home-share-profile-link",
+      "status": "todo",
+      "syncedTo": "D-959",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "design/goal-ui/captures/refer-home-share-profile-link/",
+        "docs/plans/REFER-home-share-profile-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-959 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-153, D-430, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 96c5f032c): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:87-92 renders GoalEmptyState title Your first referral request will appear here. body Referral requests for <Company> now reach you privately. Share your profile when you are ready. with no action or link; the only Share my profile link in the product is on the setup done step (GoalReferrerSetup.tsx:161: <Link href={profileHandle ? /p/<handle> : /profile?focus=handle}>Share my profile</Link>); client/src/components/referrer-home/referrerData.ts:295-298 fetchProfileHandle(getToken) already reads /api/profile/me for the handle; client/src/pages/referrerHomeGoal.test.tsx:306-307 pins the empty-state copy and referrerSetup.test.tsx:114,145 pins the setup link; /referrer-home signed out redirects to sign-in (title Get referred by a verified employee — skipwait.me), so the signed-in empty state is evidenced by the component tests. Fix: in client/src/pages/goal/referrer-home/GoalReferrerHome.tsx, add a Share my profile link beside the first-time empty-state body (same target as setup: /p/<handle> when the handle is known, else /profile?focus=handle), carrying profileHandle: string | null on ReferrerHomeData/ReferrerHomeView from the existing fetchProfileHandle read (fail-soft null, never blocking the empty state); keep the existing title, body copy and data-testid goal-empty-state contract; red-first tests in client/src/pages/referrerHomeGoal.test.tsx; 1280/390 captures in design/goal-ui/captures/refer-home-share-profile-link/. Shares client/src/pages/goal/referrer-home/GoalReferrerHome.tsx with the todo REFER-queue-email-promise row if still open; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "EXPLORE-company-jobs-more",
       "title": "A company page lists 50 of its 725 jobs with no link to the rest, while /jobs?company=<slug> has all 725; /api/companies/<slug>/jobs pages 50 at a time with a nextCursor and no total that llms.txt never names",
       "row": "ROADMAP",
@@ -32765,28 +32787,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "id": "REFER-home-share-profile-link",
-      "title": "The referrer home's first-time empty state says \"Share your profile when you are ready.\" but offers no link to the profile or share page; the only \"Share my profile\" link is on the setup done step",
-      "row": "ROADMAP",
-      "packet": "docs/plans/REFER-home-share-profile-link.md",
-      "tier": 2,
-      "lane": "refer-home-share-profile-link",
-      "branch": "agent/queue/refer-home-share-profile-link",
-      "status": "todo",
-      "syncedTo": "D-959",
-      "dependsOn": [],
-      "owns": [
-        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
-        "client/src/components/referrer-home/referrerData.ts",
-        "client/src/pages/referrerHomeGoal.test.tsx",
-        "client/src/pages/referrerHome.test.tsx",
-        "design/goal-ui/captures/refer-home-share-profile-link/",
-        "docs/plans/REFER-home-share-profile-link.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-959 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-153, D-430, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 96c5f032c): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:87-92 renders GoalEmptyState title Your first referral request will appear here. body Referral requests for <Company> now reach you privately. Share your profile when you are ready. with no action or link; the only Share my profile link in the product is on the setup done step (GoalReferrerSetup.tsx:161: <Link href={profileHandle ? /p/<handle> : /profile?focus=handle}>Share my profile</Link>); client/src/components/referrer-home/referrerData.ts:295-298 fetchProfileHandle(getToken) already reads /api/profile/me for the handle; client/src/pages/referrerHomeGoal.test.tsx:306-307 pins the empty-state copy and referrerSetup.test.tsx:114,145 pins the setup link; /referrer-home signed out redirects to sign-in (title Get referred by a verified employee — skipwait.me), so the signed-in empty state is evidenced by the component tests. Fix: in client/src/pages/goal/referrer-home/GoalReferrerHome.tsx, add a Share my profile link beside the first-time empty-state body (same target as setup: /p/<handle> when the handle is known, else /profile?focus=handle), carrying profileHandle: string | null on ReferrerHomeData/ReferrerHomeView from the existing fetchProfileHandle read (fail-soft null, never blocking the empty state); keep the existing title, body copy and data-testid goal-empty-state contract; red-first tests in client/src/pages/referrerHomeGoal.test.tsx; 1280/390 captures in design/goal-ui/captures/refer-home-share-profile-link/. Shares client/src/pages/goal/referrer-home/GoalReferrerHome.tsx with the todo REFER-queue-email-promise row if still open; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
