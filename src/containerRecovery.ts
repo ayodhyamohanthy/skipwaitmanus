@@ -32,6 +32,16 @@ async function isProxyDiagnostic(response: Response, diagnostic: string): Promis
  */
 const STARTING_RETRY_DELAY_MS = 400;
 
+/**
+ * DEPLOY-restart-503, made observable (owner, 20 Dec): a plain in-process count of the retries this process has
+ * served, exposed on /api/health so a deploy or a probe can see whether the retry has ever fired. It resets when
+ * the process restarts, which is honest: it describes the process that is answering.
+ */
+let startingRetries = 0;
+export function containerStartingRetries(): number {
+  return startingRetries;
+}
+
 async function retryOnceWhenStarting(
   container: ContainerRecoveryStub,
   request: Request,
@@ -40,6 +50,7 @@ async function retryOnceWhenStarting(
   if (response.status !== 503 || !isSafeMethod(request)) return response;
   await new Promise(resolve => setTimeout(resolve, STARTING_RETRY_DELAY_MS));
   const retry = await container.fetch(request.clone());
+  startingRetries += 1;
   console.warn("[container] 503 answered while the container was starting; retried once", {
     path: new URL(request.url).pathname,
     retryStatus: retry.status,

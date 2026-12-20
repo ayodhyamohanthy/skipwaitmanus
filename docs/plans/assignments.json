@@ -29446,7 +29446,7 @@
       "syncedTo": "D-786",
       "lane": "search-company-title-query",
       "branch": "agent/queue/search-company-title-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/search.ts",
@@ -29507,7 +29507,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-employment-type-query.md",
       "syncedTo": "D-789",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29724,9 +29724,100 @@
       "note": "D-797 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-501, D-503, D-490, D-498, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 922309ef6, API d9f819dee, web 83ca3b8e6): GET /api/search?q=Meta&offset=0 answers kind company-name, companies [metal|Metal|metal.ai, hofmann-metall-gmbh|Hofmann Metall GmbH|hofmann-metall.de], discovered [Meta Platforms|meta.com, Meta-Regalbau|meta-online.com, Meta|spaceglasses.com]; ?q=Intel&offset=0 answers companies [solve-intelligence|Solve Intelligence|solveintelligence.com], discovered [Intel|intel.com]; ?q=EY&offset=0 answers companies [beyond-reach-labs, loyalty-key-a-s, priestley-management-company, weekend-fmr-volley], discovered [Ernst & Young|ey.com]; ?q=Ola&offset=0 answers companies [doola, taboola], discovered []; /explore?q=Meta typeahead options are Metal, Hofmann Metall GmbH, Meta Platforms (meta.com), ... and Enter takes the top option (B8, D-490), opening /explore/metal; /explore?q=Intel options are Solve Intelligence, Intel (intel.com); /explore?q=EY options are Beyond Reach Labs, Loyalty Key A/S, Priestley Management Company, Weekend (fmr. Volley), Ernst & Young (ey.com); /explore?q=Ola options are doola, Taboola; the 50-employer live check (scripts/firstvisit-directory-check.mjs) reports 19 listed, 18 discovered-official, 4 listed-other (Meta, Intel, EY, Ola), 8 degraded, 1 missing (HCLTech). Code: client/src/pages/Explore.tsx:552-555 builds options = [...suggestions, ...discovered], so every directory suggestion precedes every discovered company whatever the match quality; :581-587 Enter takes options[0]; server/companySearch.ts:21-27 ranks a name prefix 0 (Metal starts with meta); server/search.ts:402-406 discoveredOnly keeps worldwide candidates the directory does not hold; server/companyDiscoveryRanking.ts:185-199 rankAndProject already ranks exact/alias relevance first; client/src/pages/explore/UniversalSearchResults.tsx:30-42 namedCompany matches only an exact name/slug. Fix: add a pure client/src/pages/explore/companyOptionOrder.ts orderCompanyOptions(query, suggestions, discovered) that merges the typeahead options and sorts by match quality — 0 exact normalized name/slug, 1 whole-word prefix or domain label equal to the query (Meta Platforms for Meta, ey.com for EY), 2 mid-word prefix (Metal), 3 word-contains, 4 contains, 5 otherwise (alias match, server order kept) — stable within a quality with directory before discovered on a tie, and a discovered company moves above a directory suggestion only when its quality is strictly better; client/src/pages/Explore.tsx CompanyTypeahead uses it; exact directory matches (Stripe, Wipro, Google), alias matches, the confirm card, keyboard navigation, the no-match line and the server answer stay unchanged; red-first tests in client/src/pages/explore/companyOptionOrder.test.ts and client/src/pages/explore/companySearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-top-employer-first/. Shares client/src/pages/Explore.tsx and client/src/pages/explore/companySearch.test.tsx with the todo SEARCH-universal, LOC-typeahead, REACH-ui, SEARCH-company-careers-query and SEARCH-role-at-company rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
+      "id": "JOBS-remote-in-place",
+      "title": "Remote-in-place queries fail: \"remote in india\" answers 30 jobs and \"remote in bengaluru\" 0 while the Remote work mode in that place has 205 and 11; split \"in <place>\" after a leading \"remote\" into the Location filter on /jobs",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-remote-in-place.md",
+      "tier": 2,
+      "lane": "jobs-remote-in-place",
+      "branch": "agent/queue/jobs-remote-in-place",
+      "status": "todo",
+      "syncedTo": "D-798",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/JOBS-remote-in-place.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-798 CEO review (D-503, D-772, D-777, D-770, D-758, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 31f15b737 (API d9f819dee), GET /api/jobs/results?q=remote%20in%20india answers total 30 with splitQuery in india and splitWorkMode remote; ?q=remote%20in%20bengaluru 0; ?q=remote%20in%20usa 4; ?q=remote%20in%20london 3; ?q=remote%20jobs%20in%20india 30; ?q=remote%20engineer%20in%20india 23 (splitQuery engineer, splitWorkMode remote, already works via D-770 + D-772). Reference: ?workMode=remote&location=India 205; &location=Bengaluru 11; &location=United%20States 2214; &location=London 74. Code: shared/jobsResults.ts:138-205 REMOTE_PREFIX_WORDS, splitLeadingRemote, splitLeadingRemoteQuery; server/jobExplorerStore.ts:659 results() applies splitLeadingRemoteQuery; server/locationSearch.ts:76 splitTrailingLocation requires words before the place so in india alone does not split; client/src/pages/jobs/JobsResultsPage.tsx:84-91 applies splitQuery/splitWorkMode only. No open row or PR covers remote in <place>: SEARCH-remote-prefix-query (D-772) is a leading remote with the rest as title words; SEARCH-remote-jobs-query (D-777) is a bare remote jobs/remote roles/remote work; JOBS-inline-place-query (D-770) is a trailing place in a plain query. In shared/jobsResults.ts, extend the leading-remote reading so a leading remote (optionally followed by a job-search word such as jobs/roles) followed by in <place> or a trailing place splits the place out: remote in india -> q empty, workMode remote, location india; remote jobs in india -> the same; remote in bengaluru -> location bengaluru; remote in usa -> location usa; remote engineer in india keeps today q engineer, workMode remote, location india; add an optional splitLocation (the place the server applied as the location filter; absent when no split) to jobsResultsResponseSchema, keeping splitQuery (absent when empty) and splitWorkMode remote; an explicit work mode or location the seeker chose wins; a query with no place stays as today (D-772/D-777); Remote roles (D-758), engineer in bengaluru (D-770), remote data analyst (D-772) and remote jobs (D-777) stay unchanged. In server/jobExplorerStore.ts, results() applies the split location as the location filter and returns splitLocation; in client/src/pages/jobs/JobsResultsPage.tsx, when the response carries splitLocation, set the Location filter to that place and the URL to /jobs?workMode=remote&location=India (the query box shows the remaining words, empty for remote in india), keeping the D-772/D-777 split handling and the equality guard. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query, JOBS-company-careers-query, JOBS-company-typo-query, SEARCH-remote-prefix-query and SEARCH-remote-jobs-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-demand-summary.md",
+      "syncedTo": "D-799",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-demand-summary",
+      "title": "The D-064 corridor list silently drops companies beyond the top 12: report the demand total and show the top-12 note like the coverage table (D-729)",
+      "lane": "admin-demand-summary",
+      "branch": "agent/queue/admin-demand-summary",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-demand-summary.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-799 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-729, D-624, D-704, D-710, D-610, D-153, D-437, D-434, D-515, D-085): on main fc79a3750 server/flowBaseline.ts:26 sets MAX_COMPANY_ROWS = 12 and :195-197 builds demand from waitingByDomain, sorts by waiting asks desc, oldest waiting desc, then domain, and slices to 12; shared/flowBaseline.ts:57-65 has coverageSummary but no demandSummary; client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:87-88 renders baseline.demand with no note (the coverage table's note is at :61, D-729). Fixture on main fc79a3750 (buildFlowBaseline, fixed clock 2026-10-16 12:00 UTC, 15 companies each with one pending unassigned ask created 1-15 days before nowMs): demand.length 12, demand domains demand15.example..demand04.example, demandSummary undefined — demand01.example, demand02.example and demand03.example are absent with no count on the panel. Live /api/company-demand is empty and the admin panel was not read live (no admin session). Fix: add optional demandSummary { totalCompanies, shownCompanies } to flowBaselineSchema in shared/flowBaseline.ts (zeros in emptyFlowBaseline); in server/flowBaseline.ts keep the full sorted demand list before slicing and return demandSummary beside the unchanged top-12 demand rows; in GoalFlowBaselinePanel.tsx show the coverage-table note style when demandSummary is present and totalCompanies > demand.length (Showing the top {demand.length} of {totalCompanies} companies with waiting demand.); keep the 12 rows, their order, coverage, coverageSummary and every other baseline number unchanged. Red-first tests in server/flowBaseline.test.ts (15 companies with waiting demand -> demand.length 12 and demandSummary { totalCompanies: 15, shownCompanies: 12 }; empty baseline { totalCompanies: 0, shownCompanies: 0 }; existing demand tests green) and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx (note renders when totalCompanies > demand.length and is absent when equal or missing); keep every existing fixture unchanged. No schema, migration, API shape break, panel copy for existing rows, switch, environment key, dependency, provider call, price, money, login, identity, privacy or legal-text change; aggregates only. Packet docs/plans/ADMIN-demand-summary.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-weekly-scope.md",
+      "syncedTo": "D-800",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-weekly-scope",
+      "title": "D-018 baseline weekly asks, outcomes, No-coverage column and north-star denominator still count operator-domain and admin/suspended asks: apply the same real-ask scope the demand row uses",
+      "lane": "admin-baseline-weekly-scope",
+      "branch": "agent/queue/admin-baseline-weekly-scope",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-weekly-scope.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-800 CEO review (money and funnel numbers; D-018, D-086, D-593, D-610, D-704, D-710, D-153, D-437, D-434, D-200, D-085): server/flowBaseline.ts:103 excludes operator domains and non-demand-eligible seekers (!operatorSet.has(domain) && isDemandEligibleSeeker(request), shared/companyDemand.ts:81-86, pinned shared/companyDemand.test.ts:124-127) from waiting demand, but the weekly bucket loop (:109-115) adds every request row in the window to bucket.asks, its outcome column and bucket.uncovered, and the referred-within-7-days loop (:156-169) counts every request in referredWithin7DaysTotal and the windowAsks denominator. Fixture on main fc79a3750 with clock 2026-12-20 12:00 UTC and operatorDomains skipwait.me, reviewer.skipwait.me, ops@skipwait.me: one real pending acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask (one fresh verified acme.com referrer) give demand acme.com waitingAsks 1 but latest week asks 5, accepted 1, waiting 4, uncovered 1; the real-ask week is asks 1, accepted 0, waiting 1, uncovered 0. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) before the weekly bucket accumulation (:109-115, feeding uncovered), before createdById feeds latency samples, and in the referred-within-7-days loop (:157-167) so referredWithin7Days, referredWithin7DaysTotal, windowAsks and referredWithin7DaysPct use the same real-ask cohort; keep waiting demand, expiries, external referrers, coverage, coverageSummary and every other field unchanged; red-first tests in server/flowBaseline.test.ts; shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-active-reverify (PR #3786), whoever lands second keeps both. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-sandbox-ask-release.md",
+      "syncedTo": "D-801",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-sandbox-ask-release",
+      "title": "Turn on the admin support view's 'Try this in the sandbox' control now that QA-sandbox-requests is done: flip SANDBOX_ASKS_AVAILABLE true, replace the stale disabled reason and prove the handoff opens /ask for the demo seeker (D-800)",
+      "lane": "admin-sandbox-ask-release",
+      "branch": "agent/queue/admin-sandbox-ask-release",
+      "owns": [
+        "shared/adminSupport.ts",
+        "client/src/pages/goal/admin/GoalAdminSupport.tsx",
+        "server/adminSupport.test.ts",
+        "client/src/pages/goal/admin/adminSupport.goal.test.tsx",
+        "design/goal-ui/captures/admin-sandbox-ask-release/",
+        "docs/plans/ADMIN-sandbox-ask-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-801 CEO review (D-481 final-version list, D-393, D-153, D-086, D-087, D-437, D-434, D-200, D-085): live web 20 Dec 2026 (main 64c3933e0) assets/GoalAdminSupport-mhkCBAzY.js carries 'Sandbox requests arrive with QA-sandbox-requests; until then a demo send would reach a real company.' and 'Try this in the sandbox'; shared/adminSupport.ts:21-26 keeps SANDBOX_ASKS_AVAILABLE = false and :215-216 sandboxAskTarget answers available false; server/adminSupport.ts:210 passes it to the support view; client/src/pages/goal/admin/GoalAdminSupport.tsx:121-135 renders the disabled control; server/adminSupport.test.ts:206-211 and client/src/pages/goal/admin/adminSupport.goal.test.tsx:114-120 pin the off state and stale reason; QA-sandbox-requests is done and server/db.ts:3018-3100 routes every sandbox request to the demo referrer alone and out of every real count. Fix: set SANDBOX_ASKS_AVAILABLE = true and update the comment; replace the stale disabled reason with a truthful no-job-link reason; keep the enabled handoff (saveAskPrefill then /ask), helper line and rest of the page unchanged; red-first tests in server/adminSupport.test.ts and client/src/pages/goal/admin/adminSupport.goal.test.tsx; 1280/390 captures in design/goal-ui/captures/admin-sandbox-ask-release/; live readback after deploy (chunk has no stale reason; admin session GET /api/admin/support answers sandbox.available true for a request with a job link). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-seeker-journey-smooth-scroll.md",
-      "syncedTo": "D-800",
+      "syncedTo": "D-802",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -29741,7 +29832,7 @@
         "docs/plans/QA-seeker-journey-smooth-scroll.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-800 CEO review (D-515 stand-in, open bug issues focus; D-409, D-462, D-437, D-434, D-200, D-085): issue #3729 (open, bug, automated) from manual live QA run 50534609201 (2026-12-19T20:15Z, mode seeker-journey, stable release API 8accee1ff, web c4fc4ce799) reports Could not prove: The visible one-referral price matches the free-only allocation at 320x640 with status null and failureCode journey_step_failed, so the 390 and 1280 viewports never ran. summary.json route /ask#quote width 320 fails; quote-320.yml shows the page fully rendered with the cost line Uses 1 from your balance when a verified employee can see it and the Send referral request button present, so the quote arrived and the price line matched; the step last check is keyboardStep(page, { selector: main button[data-g-primary=true] }) (Send was not reachable with visible keyboard focus). client/src/index.css:34 sets html { scroll-behavior: smooth; } and scripts/live-qa-seeker-journey.mjs:119 creates the browser context as browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: block }) without reducedMotion: reduce, so scripts/liveQaA11y.mjs:203-206 presses Tab and immediately evaluates focusSnapshot, whose inViewport requires the focused element rect to intersect the viewport; with smooth scrolling the focus scroll is animated, so right after Tab the focused element can still be outside the viewport and focusProblem returns focus is not visible in the viewport; at 320px the /ask page is 3,744 px tall (quote-320.png), so the scroll from the reasons to the Send button is long. The same class of failure was already fixed for the agent live QA on branch agent/bug/live-agent-oauth-code-dot (af4a5dfc8, reducedMotion: reduce on the context), which is not on main. No queue row or open PR covers #3729 (QA-seeker-journey-live is the older D-462 runner-build row). Fix: create the seeker and referrer browser contexts in scripts/live-qa-seeker-journey.mjs with reducedMotion: reduce beside viewport and serviceWorkers: block, so the app @media (prefers-reduced-motion: reduce) rule turns the global smooth scroll off and the keyboard walk focus snapshot sees the focused element in the viewport immediately; keep every step, selector, timeout and assertion unchanged; red-first test in scripts/liveQaSeekerJourney.test.ts that runSeekerJourney creates its contexts with reducedMotion: reduce (and the existing viewport/serviceWorkers options) and that the quote step keyboard walk still runs; keep every existing fixture unchanged. After the fix lands, a manual Live QA (signed in) seeker-journey dispatch on the exact head completes the quote step at 320, 390 and 1280 and closes #3729 (D-409). No product, copy, price, money, login, identity, privacy, legal, schema, migration, switch, environment key, dependency or ranking change; the product smooth scroll stays as it is for users. Packet docs/plans/QA-seeker-journey-smooth-scroll.md."
+      "note": "D-802 CEO review (D-515 stand-in, open bug issues focus; D-409, D-462, D-437, D-434, D-200, D-085): issue #3729 (open, bug, automated) from manual live QA run 50534609201 (2026-12-19T20:15Z, mode seeker-journey, stable release API 8accee1ff, web c4fc4ce799) reports Could not prove: The visible one-referral price matches the free-only allocation at 320x640 with status null and failureCode journey_step_failed, so the 390 and 1280 viewports never ran. summary.json route /ask#quote width 320 fails; quote-320.yml shows the page fully rendered with the cost line Uses 1 from your balance when a verified employee can see it and the Send referral request button present, so the quote arrived and the price line matched; the step last check is keyboardStep(page, { selector: main button[data-g-primary=true] }) (Send was not reachable with visible keyboard focus). client/src/index.css:34 sets html { scroll-behavior: smooth; } and scripts/live-qa-seeker-journey.mjs:119 creates the browser context as browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: block }) without reducedMotion: reduce, so scripts/liveQaA11y.mjs:203-206 presses Tab and immediately evaluates focusSnapshot, whose inViewport requires the focused element rect to intersect the viewport; with smooth scrolling the focus scroll is animated, so right after Tab the focused element can still be outside the viewport and focusProblem returns focus is not visible in the viewport; at 320px the /ask page is 3,744 px tall (quote-320.png), so the scroll from the reasons to the Send button is long. The same class of failure was already fixed for the agent live QA on branch agent/bug/live-agent-oauth-code-dot (af4a5dfc8, reducedMotion: reduce on the context), which is not on main. No queue row or open PR covers #3729 (QA-seeker-journey-live is the older D-462 runner-build row). Fix: create the seeker and referrer browser contexts in scripts/live-qa-seeker-journey.mjs with reducedMotion: reduce beside viewport and serviceWorkers: block, so the app @media (prefers-reduced-motion: reduce) rule turns the global smooth scroll off and the keyboard walk focus snapshot sees the focused element in the viewport immediately; keep every step, selector, timeout and assertion unchanged; red-first test in scripts/liveQaSeekerJourney.test.ts that runSeekerJourney creates its contexts with reducedMotion: reduce (and the existing viewport/serviceWorkers options) and that the quote step keyboard walk still runs; keep every existing fixture unchanged. After the fix lands, a manual Live QA (signed in) seeker-journey dispatch on the exact head completes the quote step at 320, 390 and 1280 and closes #3729 (D-409). No product, copy, price, money, login, identity, privacy, legal, schema, migration, switch, environment key, dependency or ranking change; the product smooth scroll stays as it is for users. Packet docs/plans/QA-seeker-journey-smooth-scroll.md."
     }
   ]
 }

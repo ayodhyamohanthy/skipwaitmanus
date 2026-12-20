@@ -5,7 +5,7 @@
 | Task / tier | `QA-seeker-journey-smooth-scroll` / Tier 2 |
 | Lane / branch | `qa-seeker-journey-smooth-scroll` / `agent/queue/qa-seeker-journey-smooth-scroll` |
 | Tracked issue | #3729 |
-| Checked | main `307cb63f2`, D-800 |
+| Checked | main `dc92a6ca5`, D-802 |
 
 ## Why
 
@@ -47,4 +47,4 @@ No product, copy, price, money, login, identity, privacy, legal, schema, migrati
 
 ## Status
 
-- QA-seeker-journey-smooth-scroll: todo — registered by CEO review (D-800), 2026-12-20.
+- QA-seeker-journey-smooth-scroll: todo — registered by CEO review (D-802), 2026-12-20.
