@@ -115,4 +115,4 @@ legal or ranking-order change.
 
 ## Status
 
-- AUTH-referrer-passkey-gates: todo — registered by CEO review D-838, 2026-12-20.
+- AUTH-referrer-passkey-gates: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · fc04 — 2026-12-20 — branch agent/queue/referrer-passkey-gates
