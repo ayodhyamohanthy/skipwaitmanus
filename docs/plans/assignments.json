@@ -30774,7 +30774,7 @@
       "tier": 2,
       "lane": "search-jobs-word-place-query",
       "branch": "agent/queue/search-jobs-word-place-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-845",
       "dependsOn": [],
       "epic": "ROADMAP",
