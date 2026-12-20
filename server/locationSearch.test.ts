@@ -556,3 +556,46 @@ describe("SEARCH-place-alias-group-split (D-897): a shared place alias group spl
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
 });
+
+describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations are never a leading or trailing place", () => {
+  it.each([
+    "qa engineer",
+    "ai engineer",
+    "hr manager",
+    "bi analyst",
+    "pr manager",
+    "pm analyst",
+    "sde engineer",
+    "qa analyst",
+    "qa lead",
+    "qa manager",
+    "qa intern",
+    "qa automation engineer",
+    "hr executive",
+    "hr recruiter",
+    "bi developer",
+    "ai researcher",
+  ])("keeps the leading abbreviation in %j as a title word", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each([
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["us engineer", { query: "engineer", location: "us" }],
+    ["uae engineer", { query: "engineer", location: "uae" }],
+  ] as const)("keeps the real place-first split in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["qa engineer in london", { query: "qa engineer", location: "london" }],
+    ["qa engineer remote", { query: "qa engineer", location: "remote" }],
+    ["engineer in qatar", { query: "engineer", location: "qatar" }],
+  ] as const)("keeps the real trailing place split in %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each(["qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer"])("keeps the trailing abbreviation in %j as a title word", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+});

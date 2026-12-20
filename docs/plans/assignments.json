@@ -31310,7 +31310,7 @@
       "tier": 2,
       "lane": "search-abbreviation-place-alias",
       "branch": "agent/queue/search-abbreviation-place-alias",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-876",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31756,6 +31756,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-894 CEO review (D-515 stand-in, referrer journey focus; D-477, D-435, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 194643ed1): /referrer-home is the verified referrer desk home (waiting list, thank-you notes, colleague invite, referral link, DM kit, impact card, pause/resume, open candidates, candidate search; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx). On desktop the 240px sidebar renders a Refer item to /referrer-home (client/src/components/goal/nav.ts:23 GOAL_SIDEBAR_EXTRAS.refer.verifiedHref, GoalShell.tsx:249-256). On a phone there is no counterpart: goalNavFor(verifiedReferrer) returns only find, wall, asks, queue and inbox (nav.ts:29-33); the phone bottom bar maps those items plus GoalMoreMenu (GoalShell.tsx:343-359); GoalMoreMenu lists only Help & safety, Terms, Privacy and Support (GoalMoreMenu.tsx:15-20); AccountMenu ReferrerMenuItems lists only My Company Inbox (/inbox), My impact (/referrer/impact) and Share a referral drive (/drives/new) (AccountMenu.tsx:81-93); on referrer surfaces (/queue, /inbox, /referrer, /verify, /post-opportunity) the account menu role switch is Go to asking -> /explore (SignedInAs.tsx:96-101); SignedInWelcome is one-time per sign-in; the queue header (MyCompanyInbox.tsx:341-345) and impact GoalWorkspaceNav (GoalReferrerImpact.tsx:47) do not link /referrer-home. A phone referrer on /queue or /inbox reaches /referrer-home only by a two-step detour through /explore or typing the URL. Fix per packet docs/plans/REFER-phone-referrer-home-link.md: add a MenuItem labelled Referrer home -> /referrer-home inside ReferrerMenuItems in client/src/components/AccountMenu.tsx under the existing verified/code_required gate, beside My Company Inbox, My impact and Share a referral drive, using an already imported icon; keep the phone bottom bar five tabs plus More and every other menu item unchanged; red-first tests in client/src/components/accountMenu.test.tsx (verified referrer sees it and lands on /referrer-home; unverified and failed-check accounts do not). No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-phone-referrer-home-link.md."
+    },
+    {
+      "id": "SEARCH-in-company-query",
+      "title": "\"jobs in stripe\" answers 5 jobs and \"engineer in stripe\" 4 while \"jobs at stripe\" answers 725 and \"engineer at stripe\" 157: the one search box answers 0 for the same query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-in-company-query.md",
+      "tier": 2,
+      "lane": "search-in-company-query",
+      "branch": "agent/queue/search-in-company-query",
+      "status": "todo",
+      "syncedTo": "D-896",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/SEARCH-in-company-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-896 CEO review (seeker journey, search; D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d6cb39af9, API 47fb0d200, web cb156940c): GET /api/jobs/results?q=jobs%20in%20stripe&offset=0 answers total 5 with splitQuery in stripe, splitLocation null while jobs at stripe 725; jobs in microsoft 6 vs jobs at microsoft 7; jobs in amazon 1 vs 5; jobs in openai 26 vs 906; jobs in google 1 (split google) vs 4; jobs in sofi 1 (split sofi) vs 67; engineer in stripe 4 vs engineer at stripe 157; /api/search?q=jobs%20in%20stripe answers kind job-title 0 while jobs at stripe is kind company-name 725. Cause: stripCompanySearchWord accepts only a leading <COMPANY_SEARCH_WORDS> at pair; D-843 needs a place split; D-765 is limited to queries with no job-title word; D-868 needs a role word beside a place alias; /jobs resolveCompanySearchWordQuery finds no company in in stripe. Fix: add shared inCompanyAtQuery that rewrites a trailing <COMPANY_SEARCH_WORDS> in <listed company> to at when the company is not a real place (jobs in google and jobs in sofi included) and a role word in <listed company> only when the company is not known to the gazetteer, in search.ts and jobExplorerStore.ts before the place split; keep jobs in phoenix 252, jobs in bengaluru 908, jobs in london 1588, engineer in phoenix 112, engineer in sofi and all at forms; red-first tests; live readback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "REFER-password-signin-landing",
