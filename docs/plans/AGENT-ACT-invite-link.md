@@ -192,4 +192,4 @@ referrer's claim and the `askInvites` store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-invite-link: todo — registered by D-895 (CEO review, agent readiness, 2026-12-20).
+- AGENT-ACT-invite-link: in progress — DeepSeek v4.1 Flash · 1642 — 2026-12-20 — branch agent/queue/agent-act-invite-link
