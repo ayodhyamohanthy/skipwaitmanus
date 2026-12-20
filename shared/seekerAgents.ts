@@ -498,4 +498,6 @@ export const AGENT_ERROR = {
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
+  /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
+  alertChannelScope: "This agent cannot change your alert channel",
 } as const;

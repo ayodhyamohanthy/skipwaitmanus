@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-in-company-query` / Tier 2 |
 | Lane / branch | `search-in-company-query` / `agent/queue/search-in-company-query` |
 | Packet | `docs/plans/SEARCH-in-company-query.md` |
-| Checked | main `d6cb39af9` (live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-885 |
+| Checked | main `f053f70bd` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-885 |
 | Depends on | none (shares the search files with the open `SEARCH-company-work-phrases`, D-870, the open `SEARCH-abbreviation-place-alias`, D-876, and the merged `SEARCH-role-company-place-alias`, D-868) |
 
 ## Why
@@ -74,6 +74,12 @@ queries with no job-title word. The D-868 helper (`server/search.ts:531`,
 gazetteer. On `/jobs`, `resolveCompanySearchWordQuery` (`server/jobExplorerStore.ts:437-461`)
 strips "jobs" and looks for a listed company in "in stripe", finds none, and the page falls
 to the text search; the D-843 pre-check (`:851`) also accepts only the `at` pair.
+
+Since the evidence read, main added D-862 (a bare place takes the whole-query path in
+`server/search.ts` and `server/jobExplorerStore.ts`) and D-877 (a comma-qualified trailing
+place splits in `server/locationSearch.ts`). Neither reads a trailing `in <listed company>`
+as the company. Run the new rewrite before the bare-place and place-split reads so the
+`in` company forms are seen first.
 
 No open row or pull request covers this: `SEARCH-company-careers-query` (D-765) and
 `JOBS-company-careers-query` (D-771) are "careers"/"jobs" beside a company name;
@@ -204,7 +210,8 @@ ranking-order change.
   `?q=engineer%20in%20phoenix` (11878, locationResult phoenix, query engineer).
 - `server/companySearch.ts:45,52-64`; `server/search.ts:531,855-878,1017`;
   `server/jobExplorerStore.ts:437-461,561,605,851`; D-870, D-868, D-843, D-765, D-771, D-783,
-  D-795, D-815, D-829, D-790, D-770, D-876, D-503, D-153, D-437, D-434, D-200, D-085, D-885.
+  D-795, D-815, D-829, D-790, D-770, D-876, D-862, D-877, D-503, D-153, D-437, D-434, D-200,
+  D-085, D-885.
 
 ## Status
 
