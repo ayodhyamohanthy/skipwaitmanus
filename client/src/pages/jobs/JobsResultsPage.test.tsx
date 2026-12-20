@@ -440,6 +440,34 @@ describe("SEARCH-work-from-home-query (D-796): work-from-home phrases become the
   });
 });
 
+describe("JOBS-remote-in-place (D-798): remote in a place becomes the Remote work mode in that place", () => {
+  it("clears the query box, sets the Location and Work mode filters and the URL once", async () => {
+    window.history.replaceState(null, "", "/jobs?q=remote+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "remote in india"
+        ? resultPage({ splitWorkMode: "remote", splitLocation: "india", total: 205 })
+        : resultPage({ total: 205 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("location")).toBe("india");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("india");
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+  });
+});
+
 describe("D-770 inline place split", () => {
   it("applies the split to the search box, the Location filter and the URL", async () => {
     respond(resultPage({ splitQuery: "Engineer", splitLocation: "Bengaluru" }));

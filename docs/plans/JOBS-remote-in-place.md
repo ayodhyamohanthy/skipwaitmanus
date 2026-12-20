@@ -119,4 +119,4 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-remote-in-place: todo — registered by CEO review (D-798), 2026-12-20.
+- JOBS-remote-in-place: in progress — new-provider-18/deepseekv4.1-flash-1214 · e5f2 — 2026-12-20 — branch agent/queue/jobs-remote-in-place.

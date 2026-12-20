@@ -1258,6 +1258,86 @@ describe("SEARCH-work-from-home-query (D-796): work-from-home phrases search the
   });
 });
 
+describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a place is the Remote work mode in that place", () => {
+  const remoteFacets = () => {
+    const facets = DEFAULT_FACETS();
+    facets[2] = [{ value: "remote", count: 10 }];
+    return facets;
+  };
+
+  it.each([
+    ["remote in india", "india", '["India"]'],
+    ["remote jobs in india", "india", '["India"]'],
+    ["remote in bengaluru", "bengaluru", '["Bengaluru"]'],
+  ] as const)("q=%j applies the Remote work mode and the Location filter %j with no title words", async (q, place, stored) => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: stored, workMode: "remote" }], filtered: ["workModes"], facets: remoteFacets() });
+    const result = await test.store.results(query({ q }));
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.total).toBe(10);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes("remote"))).toBe(true);
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+    expect(statements.every(statement => !statement.params.some(param => String(param).toLowerCase().includes("remote in") || String(param).toLowerCase().includes("remote jobs in")))).toBe(true);
+  });
+
+  it("keeps remote engineer in india as today's D-772 + D-770 split (q engineer, Remote, location india)", async () => {
+    const test = fixture({ total: 23, vocabulary: [{ locations: '["India"]', workMode: "remote" }], filtered: ["workModes"], facets: remoteFacets() });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "remote engineer in india" }));
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("india");
+    expect(result.total).toBe(23);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes("remote"))).toBe(true);
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes('["India"]'))).toBe(true);
+  });
+
+  it("keeps an explicit work mode or place as typed", async () => {
+    const hybrid = fixture({ total: 10, filtered: ["workModes"] });
+    const kept = await hybrid.store.results(query({ q: "remote in", workMode: "hybrid" }));
+    expect(kept.splitWorkMode).toBeUndefined();
+    expect(kept.splitLocation).toBeUndefined();
+    const placed = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const located = await placed.store.results(query({ q: "remote in india", location: "India" }));
+    expect(located.splitWorkMode).toBeUndefined();
+    expect(located.splitLocation).toBeUndefined();
+  });
+
+  it("lets the typed place win over the connection's country default (locDefault=1)", async () => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "remote" }], filtered: ["workModes"], facets: remoteFacets() });
+    const result = await test.store.results(query({ q: "remote in india", location: "United States", locDefault: "1" }));
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("india");
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it("keeps a query whose place is not a known place as today's D-772 title search", async () => {
+    const test = fixture({ total: 2, filtered: ["workModes"], facets: remoteFacets() });
+    const result = await test.store.results(query({ q: "remote in sales" }));
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitQuery).toBe("in sales");
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.every(statement => !statement.sql.includes("j.locations in"))).toBe(true);
+  });
+
+  it("keeps remote data analyst (D-772) and remote jobs (D-777) unchanged", async () => {
+    const analyst = fixture({ total: 10, filtered: ["workModes"], facets: remoteFacets() });
+    const data = await analyst.store.results(query({ q: "remote data analyst" }));
+    expect(data.splitQuery).toBe("data analyst");
+    expect(data.splitWorkMode).toBe("remote");
+    expect(data.splitLocation).toBeUndefined();
+    const jobs = fixture({ total: 10, filtered: ["workModes"], facets: remoteFacets() });
+    const bare = await jobs.store.results(query({ q: "remote jobs" }));
+    expect(bare.splitWorkMode).toBe("remote");
+    expect(bare.splitQuery).toBeUndefined();
+    expect(bare.splitLocation).toBeUndefined();
+  });
+});
+
 describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay whole tokens in /api/jobs results", () => {
   const summaryFor = (q: string) => render(buildJobExplorerQueries(query({ q }), now).summary);
   const pageFor = (q: string, sort?: "newest" | "relevant") => render(buildJobExplorerQueries(query({ q, ...(sort ? { sort } : {}) }), now).page);

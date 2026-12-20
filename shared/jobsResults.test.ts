@@ -27,6 +27,7 @@ import {
   jobsResultsPagination,
   readJobsResultsUrl,
   JOB_SEARCH_QUERY_WORDS,
+  isBareRemotePhrase,
   isRemoteJobsQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
@@ -570,6 +571,60 @@ describe("SEARCH-work-from-home-query (D-796): work-from-home phrases are the Re
     expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "Remote roles" }))).toMatchObject({ query: { q: "", workMode: "remote" }, splitWorkMode: "remote" });
     expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
     expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "data analyst" })).splitWorkMode).toBeUndefined();
+  });
+});
+
+describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a place is the Remote work mode in that place", () => {
+  it.each([
+    ["remote in india", "india"],
+    ["remote jobs in india", "india"],
+    ["remote in bengaluru", "bengaluru"],
+    ["remote in usa", "usa"],
+    ["remote in london", "london"],
+    ["remote in new york", "new york"],
+    ["Remote in India", "India"],
+  ] as const)("splits %j into the Remote work mode in %j with no title words", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote", location: place });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it("keeps remote engineer in india as today's D-772 split so the store's trailing-place split still applies", () => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote engineer in india" }));
+    expect(split.query).toMatchObject({ q: "engineer in india", workMode: "remote" });
+    expect(split.splitQuery).toBe("engineer in india");
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+  });
+
+  it("keeps an explicit work mode or place, and lets the typed place win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", workMode: "hybrid" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", location: "India" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", loc: "India" })).splitLocation).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", location: "India", locDefault: "1" }));
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "remote", location: "india" });
+    expect(defaulted.splitWorkMode).toBe("remote");
+    expect(defaulted.splitLocation).toBe("india");
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("leaves a query with no place unchanged (D-772, D-777, D-758)", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" }))).toMatchObject({ splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in" }))).toMatchObject({ splitQuery: "in", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in" })).splitLocation).toBeUndefined();
+  });
+
+  it("reads a bare remote phrase (remote, remote jobs, remote work) and never a role query", () => {
+    for (const q of ["remote", "remote jobs", "remote roles", "remote work", "Remote roles"]) expect(isBareRemotePhrase(q), q).toBe(true);
+    for (const q of ["remote engineer", "remote data analyst", "remote engineer in india", "data analyst", "  "]) expect(isBareRemotePhrase(q), q).toBe(false);
   });
 });
 
