@@ -176,4 +176,4 @@ routes, `parsePreferencesPatch` and the preferences store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-account-preferences: todo — registered by CEO review (D-911), 2026-12-20.
+- AGENT-ACT-account-preferences: in progress — new-provider-18/deepseekv4.1-flash-1214 · c297 — 2026-12-20 — branch agent/queue/agent-act-account-preferences.
