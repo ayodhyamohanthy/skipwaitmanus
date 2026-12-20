@@ -30621,6 +30621,25 @@
       "note": "D-840 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-494, D-724, D-794, D-360 (5)/D-363, D-174, D-153, D-437, D-434, D-515, D-085): server/companyDirectory.ts:37-40 isJoinedReferrer checks accountType, domain, workEmailVerifiedAt and suspension but not D-494 freshness; loader already reads workEmailBouncedAt (companyDirectorySource.ts:36-45); wrangler.jsonc:101 REVERIFY_ENFORCE true forwarded worker.ts:29; isOpenReferrer (referrerAvailability.ts:81-88) and flowBaseline coverage (:79, D-794) exclude stale/bounced, but computePresentCompanyIds (companyDirectory.ts:42-50), presenceForDomain (:163-168) and createCompanySeoPresence (companySeoDirectory.ts:62-72) answer present. Fixture on main c2265f61a REVERIFY_ENFORCE=true with a referrer verified 40 days ago and a bounced work email verified 2 days ago: stale present ids 1 vs open supply false; bounced present ids 1 vs open supply false; seo stale/bounced presence present. Fix: isJoinedReferrer(candidate, domain, nowMs=Date.now()) also requires isReferrerReverifyCurrent(workEmailVerifiedAt, nowMs, workEmailBouncedAt); thread nowMs through computePresentCompanyIds and presenceForDomain/get; pass clock in createCompanySeoPresence (optional now injection), keep unknown on failure, fresh paused/full present, suspended none; red-first tests in companyDirectory.test.ts and companySeoService.test.ts. No schema, migration, API shape, switch, env key, dependency, provider, price, money, login, identity, privacy, legal or ranking change."
     },
     {
+      "id": "DEPLOY-on-ci-completion",
+      "title": "Every Deploy API run since PR #3837 failed at the release gate with \"a workflow_run run never releases\", so live release light 4 stayed red and the live API stayed on 4834fab27: accept a workflow_run started by CI completing on main as a deploy trigger while keeping RELEASE_EVENTS as the CI-evidence set",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-on-ci-completion.md",
+      "tier": 2,
+      "syncedTo": "D-841",
+      "lane": "deploy-on-ci-completion",
+      "branch": "agent/queue/deploy-on-ci-completion",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "docs/plans/DEPLOY-on-ci-completion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-841 CEO review (D-515 stand-in, red/blocked/re-sync rows focus; D-212, D-240, D-520, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d3765b842, API 4834fab27, web 6c6d5c73) the picker printed Live release 6c6d5c73 has red lights 4: landings only are held (D-212). gh run list --workflow=deploy-api.yml: 50585085711 (d3765b842), 50584939396 (fb6c7d245), 50584449098 (fb6c7d245), 50584365021 (c51c326aa), 50583706843 (3611d1020) all workflow_run and failure; release-gate log: RELEASE GATE REFUSED (api): ... a workflow_run run never releases; only a push to main or a manual dispatch of main does. Cause: PR #3837 (58090839c, merged ca6f2c6ac) switched deploy-api.yml to workflow_run on CI completion while scripts/require-green-release.mjs:62 RELEASE_EVENTS = new Set([push, workflow_dispatch]) and :65 refused every other event. PR #3880 (fix/gate-accept-ci-completion, fix(deploy): let the release gate accept a run started by CI completing) was open, every check SUCCESS, mergeStateStatus CLEAN, auto-merge off; its diff adds DEPLOY_EVENTS = new Set([push, workflow_dispatch, workflow_run]) for contextProblem, leaves RELEASE_EVENTS as the CI-evidence set, and adds red-first tests in scripts/requireGreenRelease.test.ts. Auto-merge enabled 05:22:36Z; merged 0f7ba9205b9d27c67540b553f5dc4989f7f57ed1. Proof: Deploy API run 50586644914 (head 8da42012a, event workflow_run) passed resolve-target, release-gate, reviewer-reset-preflight, source-retirement, migrate-db and deploy and concluded success; GET https://skipwait.me/api/health then answered commitSha ff9a492fd97a36ec4b0aee16487358eb034492b2 (moved off 4834fab27). Board: no red rows; all 14 blocked rows at owner (owner-reserved); no open re-sync row. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-on-ci-completion.md."
+    },
+    {
       "id": "SEARCH-company-role-typos",
       "title": "A misspelled company name plus role words (\"stirpe engineer\", \"googel engineer\", \"amazn manager\") answers 0 jobs on /jobs and /explore while the correctly spelled query answers 157, 1 and 4",
       "row": "ROADMAP",
