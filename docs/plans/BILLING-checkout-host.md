@@ -1,6 +1,6 @@
 # BILLING-checkout-host: hosted checkout must open on billing.skipwait.me, not the raw Chargebee origin
 
-Status: in-review. Registered 2026-12-11 by the SkipWait build session under D-200 (2), because the live
+Status: owner (D-901, 20 Dec 2026). Registered 2026-12-11 by the SkipWait build session under D-200 (2), because the live
 payment failure of 2026-12-09 has no open row and the cause is in shipped code.
 
 ## What is broken
@@ -48,3 +48,7 @@ kit, Skippie cards) hands the browser the same public origin.
 - No change to Chargebee's own configuration; if Chargebee later returns the custom domain itself the helper
   becomes a no-op.
 - No change to the reviewer demo accounts (that is the separate reviewer-password reset).
+
+## Status
+
+- BILLING-checkout-host: owner — D-901 (CEO review, 20 Dec 2026) — carrier PR #2473 merged `255827fb0` on 2026-12-10T20:10:34Z; remaining condition: the owner completes a live checkout on `billing.skipwait.me` and Razorpay's written website approval names that origin (D-512, D-065, D-434 (3)).

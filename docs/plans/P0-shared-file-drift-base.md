@@ -6,7 +6,7 @@
 | Lane / branch | `p0-shared-file-drift-base` / `agent/queue/p0-shared-file-drift-base` |
 | Depends on | none |
 | Tracked issue | none open (CEO review finding, filed with this packet) |
-| Checked | main `c507cf05b` (evidence 2026-12-20), D-899 |
+| Checked | main `c507cf05b` (evidence 2026-12-20), D-900 |
 
 ## Why
 
@@ -45,6 +45,8 @@ Local reproduction (scratch git repository, `scripts/sharedFileDrift.mjs` copied
 earlier base that merges T and adds its own change; the GitHub-style merge commit `merge(T, head)` checked out
 detached; then main advances to T′ and `origin/main` is T′. The current script exits 1 naming T′'s line; with the
 comparison base set to the merge ref's first parent (T) it exits 0.
+
+Live confirmation: this registration's own docs PR #4044 failed the same step at 15:16:38Z on a newer main (`would lose 1 line(s) main carries, e.g. status: done`) — the race reproduced in production during the same session.
 
 ## What to build (`owns`)
 
