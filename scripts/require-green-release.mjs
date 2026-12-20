@@ -216,15 +216,38 @@ const parseRun = r => ({
 const parseJob = j => ({ name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha") });
 
 /** The GitHub REST reads the gate makes (no writes). */
-export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch }) {
-  const get = async (path, { missingOk = false } = {}) => {
+// A read that can hang is a gate that can hang, and a gate that hangs for sixteen minutes makes a green
+// board meaningless. Every call is bounded: a 20 s timeout, at most READ_ATTEMPTS tries, backoff between
+// them, and then it throws so the caller refuses loudly instead of waiting.
+const READ_ATTEMPTS = 3;
+const READ_BACKOFF_MS = [250, 1_000];
+// Worth another try: a timeout, a network failure, a rate limit, or a server error. A 404 (when allowed),
+// a 401 or a 422 is an answer, not a hiccup, and retrying it only wastes the gate's minutes.
+const retryable = status => status === undefined || status === 429 || status >= 500;
+
+export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+  const once = async (path, missingOk) => {
     const res = await fetchImpl(`${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`, {
       headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       signal: AbortSignal.timeout(20_000),
     });
     if (missingOk && res.status === 404) return null;
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${path.split("?")[0]}`);
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
     return res.json();
+  };
+  const get = async (path, { missingOk = false } = {}) => {
+    let last;
+    for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+      try {
+        return await once(path, missingOk);
+      } catch (error) {
+        last = error;
+        if (!retryable(error?.status)) break;
+        if (attempt < READ_ATTEMPTS - 1) await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+      }
+    }
+    const why = last instanceof Error ? last.message : String(last);
+    throw new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`);
   };
   return {
     async compare(base, head) {

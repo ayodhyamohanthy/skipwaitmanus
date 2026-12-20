@@ -712,3 +712,38 @@ describe("workflow YAML", () => {
     }
   });
 });
+
+describe("require-green-release: every read is bounded", () => {
+  // A gate that can hang makes a green board meaningless: on 20 Dec 2026 the API release gate sat in its
+  // single step for sixteen minutes on a commit whose CI was green. These pin the client's bounds.
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
+  const bad = (status: number) => ({ ok: false, status, json: async () => ({}) }) as unknown as Response;
+
+  it("retries a server error and succeeds", async () => {
+    const answers = [bad(502), ok({ status: "identical", ahead_by: 0, behind_by: 0 })];
+    const client = gitHubClient({ apiUrl: "https://api", repo: "o/r", token: "t", fetchImpl: (async () => answers.shift()) as never, sleep: async () => {} });
+    await expect(client.compare("a", "b")).resolves.toMatchObject({ status: "identical" });
+  });
+
+  it("gives up after three attempts and says so, rather than waiting", async () => {
+    const client = gitHubClient({ apiUrl: "https://api", repo: "o/r", token: "t", fetchImpl: (async () => bad(500)) as never, sleep: async () => {} });
+    await expect(client.compare("a", "b")).rejects.toThrow(/gave up after 3 attempts reading \/compare/);
+  });
+
+  it("does not retry an answer it will never get differently", async () => {
+    let calls = 0;
+    const client = gitHubClient({ apiUrl: "https://api", repo: "o/r", token: "t", fetchImpl: (async () => { calls += 1; return bad(401); }) as never, sleep: async () => {} });
+    await expect(client.compare("a", "b")).rejects.toThrow(/HTTP 401/);
+    expect(calls).toBe(1);
+  });
+
+  it("treats a 404 on the tag read as an answer, and a 500 as retryable", async () => {
+    const seen: string[] = [];
+    const client = gitHubClient({
+      apiUrl: "https://api", repo: "o/r", token: "t", sleep: async () => {},
+      fetchImpl: (async (url: string) => { seen.push(String(url)); return String(url).includes("/git/ref/tags/") ? bad(404) : bad(500); }) as never,
+    });
+    await expect(client.apiRuntimeMarker()).resolves.toBeNull();
+    expect(seen).toHaveLength(1);
+  });
+});
