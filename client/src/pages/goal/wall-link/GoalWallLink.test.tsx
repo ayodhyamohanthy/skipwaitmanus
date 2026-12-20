@@ -4,7 +4,7 @@
 // stays for signed-out visitors only.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -63,5 +63,42 @@ describe("GoalWallLink work-email verification destination (D-919)", () => {
     expect(await screen.findByRole("button", { name: "Turn on my public link" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Sign in with your work email" })).toBeNull();
+  });
+});
+
+describe("GoalWallLink access gate (D-935)", () => {
+  const codeRequiredAccess = { verified: true, verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: true };
+
+  it("shows the in-session work-email step-up for a code_required session and never the verify card or manage fetch", () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }));
+    vi.stubGlobal("fetch", fetchMock);
+    state.access = { status: "code_required", access: codeRequiredAccess } as unknown as ReferrerAccessState;
+    renderWallLink();
+    expect(screen.getByText("Confirm you still work at Acme with a code to your work email.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/wall/referrer-link/me"))).toBe(false);
+  });
+
+  it("shows a loading status while the verdict is checking and no verify card", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    state.access = { status: "checking" } as unknown as ReferrerAccessState;
+    renderWallLink();
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a retryable access error when the verdict check fails", () => {
+    const retry = vi.fn();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    state.access = { status: "error", error: new Error("Network down"), retrying: false, retry } as unknown as ReferrerAccessState;
+    renderWallLink();
+    expect(screen.getByRole("alert").textContent).toContain("We could not check your verification.");
+    expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
