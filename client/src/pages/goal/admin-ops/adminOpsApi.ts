@@ -124,7 +124,7 @@ export const signInCodeFunnelSchema = z.object({
 });
 export type SignInCodeFunnel = z.infer<typeof signInCodeFunnelSchema>;
 
-/** D-054: aggregate server-side activation funnel; visit and ask drafted are honestly not measured. */
+/** D-054: aggregate server-side activation funnel; ask drafted is honestly not measured. */
 export const activationFunnelStepSchema = z.object({
   key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
   label: z.string(),
@@ -133,10 +133,18 @@ export const activationFunnelStepSchema = z.object({
   conversionPct: z.number().int().nonnegative().nullable(),
 });
 export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
+/** D-937: valid job-link preview counts by closed source and device labels; optional for older API answers. */
+export const activationFunnelVisitCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: z.enum(["direct", "internal", "search", "social", "referral", "unknown"]), count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: z.enum(["desktop", "mobile", "tablet", "unknown"]), count: z.number().int().nonnegative() })),
+});
+export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
 export const activationFunnelSchema = z.object({
   windowDays: z.number().int().positive(),
   generatedAt: z.string(),
   steps: z.array(activationFunnelStepSchema),
+  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
 });
 export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
 

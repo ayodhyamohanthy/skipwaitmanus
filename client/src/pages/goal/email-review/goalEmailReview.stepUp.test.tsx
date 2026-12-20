@@ -80,7 +80,8 @@ describe("direct email-review step-up", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Use your company email.");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 
   it("shows an unavailable review link in plain language", async () => {

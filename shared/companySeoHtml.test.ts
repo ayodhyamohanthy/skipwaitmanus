@@ -173,6 +173,31 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.body.textContent).toContain("not every company opening");
   });
 
+  it("D-872: links a truncated directory page see-all line to the complete /jobs company list", () => {
+    const dom = parse(renderCompanySeoHtml(ready({ total: 74, truncated: true }), NOW).rootHtml);
+    const link = dom.querySelector("[data-company-seo-see-all]");
+    expect(link?.textContent).toBe("See all 74 jobs at Cedarworks");
+    expect(link?.getAttribute("href")).toBe("/jobs?company=cedarworks");
+    expect(dom.querySelectorAll('a[href="/jobs?company=cedarworks"]')).toHaveLength(1);
+    expect(dom.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
+    expect(dom.body.textContent).toContain("This list is partial.");
+    expect(dom.querySelector('a[href="#company-seo-source-1"]')?.textContent).toBe("Source 1");
+  });
+
+  it("D-872: omits the see-all link for an untruncated directory page and for a worldwide identity", () => {
+    const untruncated = parse(renderCompanySeoHtml(ready(), NOW).rootHtml);
+    expect(untruncated.querySelector("[data-company-seo-see-all]")).toBeNull();
+    expect(untruncated.querySelector('a[href^="/jobs?company="]')).toBeNull();
+    const worldwide = parse(renderCompanySeoHtml(ready({
+      identity: { kind: "worldwide", domain: "cedarworks.com" }, canonicalPath: "/companies/cedarworks.com",
+      total: 74, truncated: true,
+    }), NOW).rootHtml);
+    expect(worldwide.querySelector("[data-company-seo-see-all]")).toBeNull();
+    expect(worldwide.querySelector('a[href^="/jobs?company="]')).toBeNull();
+    expect(worldwide.body.textContent).toContain("Showing 1 of 74 jobs from these checked sources.");
+    expect(worldwide.body.textContent).toContain("This list is partial.");
+  });
+
   it.each(["present", "none", "unknown"] as const)("renders only the known %s presence assertion", presence => {
     const input = ready({ presence });
     const dom = parse(renderCompanySeoHtml(input, NOW).rootHtml);

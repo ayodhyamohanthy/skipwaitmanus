@@ -252,6 +252,7 @@ describe("UnifiedInbox", () => {
     expect(screen.getByRole("heading", { name: "Keep your referrals moving." })).toBeTruthy();
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 });
