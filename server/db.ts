@@ -4547,7 +4547,7 @@ export async function getReferralFlowHealth() {
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const nowMs = Date.now();
   const activationSince = new Date(nowMs - DEFAULT_ACTIVATION_FUNNEL_DAYS * 86_400_000);
-  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers] = await Promise.all([
+  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers, companyDomainRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
     // the current status. The builder ignores ids outside the non-sandbox request list.
@@ -4572,12 +4572,16 @@ export async function getReferralFlowHealth() {
       .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
+    // D-828: listed companies' registered domains only, so coverage gaps count a company's whole domain family.
+    db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+      .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
   ]);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
   // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
+  // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
   const coverageReferrers = referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }));
-  const allCoverageGaps = listCoverageGaps(coverageReferrers, requests, operatorDomains());
+  const allCoverageGaps = listCoverageGaps(coverageReferrers, requests, operatorDomains(), companyDomainRows);
   const coverageGaps = allCoverageGaps.slice(0, COVERAGE_GAP_LIMIT);
   const coverageGapsSummary = { totalCompanies: allCoverageGaps.length, shownCompanies: coverageGaps.length };
   return {
