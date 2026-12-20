@@ -506,4 +506,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same owner-only, waiting-only, one-live-link, five-per-rolling-seven-days, seven-day expiry and idempotent-revoke rules as the person's own invite link");
     expect(line).toContain("the raw token and `/r/<token>` URL are returned only to the grant owner in the 201 that creates the link");
   });
+  it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own referral balance, plan usage and credit history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/credits/ledger"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/credits`");
+    expect(line).toContain("`/credits/ledger`");
+    expect(line).toContain("`GET /api/agent/v1/credits` returns the grant owner's own job-seeker summary");
+    expect(line).toContain("`GET /api/agent/v1/credits/ledger` returns the grant owner's own job-seeker credit history");
+    expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
+    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout, refund or plan change stay person-only");
+  });
 });
