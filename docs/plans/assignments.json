@@ -30665,8 +30665,36 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/AGENT-ACT-circles.md",
+      "packet": "docs/plans/SEARCH-jobs-at-company-place-alias.md",
       "syncedTo": "D-843",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-jobs-at-company-place-alias",
+      "title": "\"Jobs at <company>\" and \"careers at <company>\" answer 0 jobs when the company name is also a place alias (Google, SoFi, Act, Phoenix, Snyk, Vanta, Zeta): read the listed company, not the place, on /jobs and the one search box",
+      "lane": "search-jobs-at-company-place-alias",
+      "branch": "agent/queue/search-jobs-at-company-place-alias",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "docs/plans/SEARCH-jobs-at-company-place-alias.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-843 CEO review (D-765, D-771, D-783, D-795, D-770, D-815, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 6c6d5c739): GET /api/jobs/results?q=jobs%20at%20sofi&offset=0 answers total 0 splitQuery jobs at splitLocation sofi while ?q=sofi%20jobs answers 67; ?q=careers%20at%20sofi 0 vs ?q=sofi%20careers 67; ?q=jobs%20at%20act 0 vs ?q=act%20jobs 559; ?q=jobs%20at%20snyk 0 vs 37; ?q=jobs%20at%20vanta 0 vs 37; ?q=jobs%20at%20zeta 0 vs 32; ?q=jobs%20at%20harper 0 vs 41; ?q=jobs%20at%20prosper 0 vs 18; ?q=jobs%20at%20duffel 0 vs 12; ?q=jobs%20at%20junction 0 vs 12; ?q=jobs%20at%20wave 0 vs 11; ?q=jobs%20at%20arketa 0 vs 8; ?q=jobs%20at%20jiga 0 vs 7; ?q=jobs%20at%20sim 0 vs 128; ?q=jobs%20at%20phoenix 0 vs 30; ?q=jobs%20at%20vapi 0 vs 4; ?q=jobs%20at%20lob 0 vs 4; ?q=jobs%20at%20fam 0 vs 16; ?q=jobs%20at%20google 0 vs 4; GET /api/search?q=jobs%20at%20sofi&locationDetails=1&typos=1&offset=0 answers kind job-title total 0 locationResult {location: sofi, state: none, query: jobs at} while ?q=sofi%20jobs answers kind company-name total 95 companies [sofi]; ?q=jobs%20at%20vanta 0 vs ?q=vanta%20jobs kind company-name 37; ?q=jobs%20at%20zeta 0 vs ?q=zeta%20jobs kind company-name 32; ?q=jobs%20at%20google 0 with locationResult {location: google, state: none, query: jobs at}; /jobs?q=jobs%20at%20sofi renders 0 jobs match this search while /jobs?q=sofi%20jobs shows 67. Cause: server/data/gazetteer.json holds exact aliases for these company names (Google -> Topeka, SoFi -> Sofia, Act -> Waco, Phoenix, Wave, Vanta, Snyk, Zeta, Harper, Prosper, Duffel, Junction, Lob, Sim, Vapi, Jiga, Arketa, Fam), splitTrailingLocation (server/locationSearch.ts:216) reads the trailing company name as a place and returns {query: jobs at, location: sofi}, server/search.ts:754-776 applies that split before the D-765 company strip (:888-925) which then reads the post-split searchText jobs at and finds no company, and server/jobExplorerStore.ts:719-755 applies placeCandidate before resolveCompanySearchWordQuery (:437-461, called at :530), so the company strip also sees only jobs at. Fix per packet docs/plans/SEARCH-jobs-at-company-place-alias.md: when a trailing-place split is found and the split query names no company, try stripCompanySearchWord on the original query and answer as the listed company when the stripped words name one; keep jobs in phoenix (the in form) as the Phoenix place, phoenix jobs as today, jobs at stripe and stripe careers unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-circles.md",
+      "syncedTo": "D-844",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -30685,7 +30713,7 @@
         "docs/plans/AGENT-ACT-circles.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-843 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 4834fab27, main d5dde8712): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/circles, POST /api/circles, POST /api/circles/join, POST /api/circles/1/invite/revoke and POST /api/circles/1/leave answer 401 Sign in to use circles. with code sign_in_required; GET/POST /api/agent/v1/circles answer 404 Not found. On main d5dde8712: shared/referralCircles.ts:6 REFERRAL_CIRCLES_ENABLED = true; strict shared contracts :42,85,92,98,105,114,121,126,133,179; server/referralCirclesRoutes.ts:154,175,199,223,248 are the session-only routes behind isTrustedAuthPost and signedInUserId (:126-142), a 60/min limiter and the feature gate (:85-98), wired at server/_core/index.ts:283,406; server/referralCirclesStore.ts:403,410,482,548,589,621; live UI client/src/pages/goal/circles/GoalCircles.tsx (paths :35-37); server/seekerAgentRoutes.ts (42 agent routes) has no circles route; server/seekerAgentDeps.ts:219,360 has no circles dep; shared/seekerAgents.ts:28,363; client/public/llms.txt:67 lists the grant REST surface with no circles path; server/mcpServer.ts:35-59 has no circles tool. Task: add GET /api/agent/v1/circles (any live grant, own aggregate-only summaries, no member identity or invite path), POST /api/agent/v1/circles, POST /api/agent/v1/circles/join, POST /api/agent/v1/circles/:circleId/invite/revoke and POST /api/agent/v1/circles/:circleId/leave (existing send scope, strict shared schemas, UUID idempotency keys, exact path/body id match, 201/200 replay, owner-only 403, owner-cannot-leave 409, circle_full 409, same 500-member cap and k=3 exclusion) behind the agent switch, circles feature switch, agentGuard and a 60/min limiter on the same referralCirclesStore with grant.userId; AGENT_ERROR.circlesScope; circles dep in seekerAgentDeps; invitePath returns only to the grant owner and never to audit events, logs or errors; llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentCircles.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+      "note": "D-844 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 4834fab27, main d5dde8712): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/circles, POST /api/circles, POST /api/circles/join, POST /api/circles/1/invite/revoke and POST /api/circles/1/leave answer 401 Sign in to use circles. with code sign_in_required; GET/POST /api/agent/v1/circles answer 404 Not found. On main d5dde8712: shared/referralCircles.ts:6 REFERRAL_CIRCLES_ENABLED = true; strict shared contracts :42,85,92,98,105,114,121,126,133,179; server/referralCirclesRoutes.ts:154,175,199,223,248 are the session-only routes behind isTrustedAuthPost and signedInUserId (:126-142), a 60/min limiter and the feature gate (:85-98), wired at server/_core/index.ts:283,406; server/referralCirclesStore.ts:403,410,482,548,589,621; live UI client/src/pages/goal/circles/GoalCircles.tsx (paths :35-37); server/seekerAgentRoutes.ts (42 agent routes) has no circles route; server/seekerAgentDeps.ts:219,360 has no circles dep; shared/seekerAgents.ts:28,363; client/public/llms.txt:67 lists the grant REST surface with no circles path; server/mcpServer.ts:35-59 has no circles tool. Task: add GET /api/agent/v1/circles (any live grant, own aggregate-only summaries, no member identity or invite path), POST /api/agent/v1/circles, POST /api/agent/v1/circles/join, POST /api/agent/v1/circles/:circleId/invite/revoke and POST /api/agent/v1/circles/:circleId/leave (existing send scope, strict shared schemas, UUID idempotency keys, exact path/body id match, 201/200 replay, owner-only 403, owner-cannot-leave 409, circle_full 409, same 500-member cap and k=3 exclusion) behind the agent switch, circles feature switch, agentGuard and a 60/min limiter on the same referralCirclesStore with grant.userId; AGENT_ERROR.circlesScope; circles dep in seekerAgentDeps; invitePath returns only to the grant owner and never to audit events, logs or errors; llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentCircles.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
