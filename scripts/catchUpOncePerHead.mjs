@@ -47,15 +47,19 @@ async function main() {
     return;
   }
   const runs = (await res.json())?.workflow_runs ?? [];
-  const decided = runs.filter(run => String(run.id) !== runId && run.status === "completed");
+  // A run that is still queued or in progress is a decision in flight: the three catch-ups for one head are
+  // created in the same second, so waiting for a sibling to finish let all three decide the head (measured
+  // 20 Dec 2026: three whole dispatch batches, 25 runs on one head). Only a cancelled run is ignored, so a
+  // head whose only run was cancelled can still be decided.
+  const decided = runs.filter(run => String(run.id) !== runId && !(run.status === "completed" && run.conclusion === "cancelled"));
   if (!decided.length) {
     console.log("skip=false");
-    console.error(`catch-up-once: no earlier completed run for ${head}; deciding it`);
+    console.error(`catch-up-once: no earlier run for this head; deciding ${head}`);
     return;
   }
   const first = decided.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))[0];
   console.log("skip=true");
-  console.error(`catch-up-once: ${head} was already decided by run ${first.id} (${first.conclusion}); skipping this repeat`);
+  console.error(`catch-up-once: ${head} was already decided by run ${first.id} (${first.status}/${first.conclusion}); skipping this repeat`);
 }
 
 async function readEvent() {

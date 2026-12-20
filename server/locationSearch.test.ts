@@ -599,3 +599,20 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
     expect(await splitTrailingLocation(phrase, index)).toBeNull();
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): a career-stage word is never a leading place", () => {
+  it.each([
+    ["mid level engineer", null],
+    ["mid engineer", null],
+    ["grad engineer", null],
+  ] as const)("keeps %j as typed with no leading place split", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["Bengaluru software engineer", { query: "software engineer", location: "bengaluru" }],
+    ["london engineer", { query: "engineer", location: "london" }],
+  ] as const)("keeps the real leading place in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+});

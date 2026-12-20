@@ -353,6 +353,44 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 2, referredWithin7Days: 1 });
   });
 
+  it("counts an expire transition only for a real ask, not operator, admin, suspended or sandbox asks (D-907)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 11, 15, 9, 0, 0);
+    const expired = Date.UTC(2026, 11, 18, 9, 0, 0);
+    const expire = (requestId: number) => ({ requestId, actorUserId: 11, action: "expire", createdAt: new Date(expired) });
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "closed", created), role: "user", userSuspended: false, personSuspended: false }, // real ask
+        { ...request(2, "skipwait.me", "closed", created), role: "user", userSuspended: false, personSuspended: false }, // operator domain
+        { ...request(3, "acme.com", "closed", created), role: "admin", userSuspended: false, personSuspended: false }, // admin account
+        { ...request(4, "acme.com", "closed", created), role: "user", userSuspended: true, personSuspended: false }, // suspended user
+        { ...request(5, "acme.com", "closed", created), role: "user", userSuspended: false, personSuspended: true }, // suspended person
+      ],
+      // Request 99 is a sandbox request absent from loadRequests: its expire event must not count either.
+      loadTransitionsSince: async () => [expire(1), expire(2), expire(3), expire(4), expire(5), expire(99)],
+    }), { nowMs: DEC20, operatorDomains: ["skipwait.me"] });
+
+    expect(baseline.expiries).toEqual({ total: 1, last7Days: 1 });
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 1, expired: 1 });
+  });
+
+  it("counts a real ask created before the window when its expire transition is inside the window (D-907)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 10, 1, 9, 0, 0); // before the 28-day window
+    const expired = Date.UTC(2026, 11, 18, 9, 0, 0); // inside the last 7 days
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "closed", created), role: "user", userSuspended: false, personSuspended: false },
+      ],
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "expire", createdAt: new Date(expired) },
+      ],
+    }), { nowMs: DEC20, operatorDomains: ["skipwait.me"] });
+
+    expect(baseline.expiries).toEqual({ total: 1, last7Days: 1 });
+    expect(baseline.weeks.every(week => week.asks === 0)).toBe(true);
+  });
+
   it("counts a pending unassigned ask older than the 28-day window in demand and coverage", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [

@@ -37,6 +37,15 @@ describe("GoalStaticFrame", () => {
     expect(html).not.toContain("goal-credits-pill");
   });
 
+  it("keeps the default header Sign in on /sign-in and uses signInHref when given", async () => {
+    const { referrerSignInHref } = await import("@/lib/referrerSignIn");
+    const plain = renderToStaticMarkup(<GoalStaticFrame><p>body</p></GoalStaticFrame>);
+    expect(plain).toContain('href="/sign-in"');
+    const referrer = renderToStaticMarkup(<GoalStaticFrame signInHref={referrerSignInHref()}><p>body</p></GoalStaticFrame>);
+    expect(referrer).toContain(`href="${referrerSignInHref().replace(/&/g, "&amp;")}"`);
+    expect(referrer).not.toContain('href="/sign-in"');
+  });
+
   it("uses goal tokens only (no hex literals in the frame source)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");

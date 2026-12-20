@@ -36,6 +36,7 @@ import {
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   splitEmploymentTypeQuery,
+  splitCareerStageQuery,
   stripJobSearchWord,
 } from "./jobsResults";
 
@@ -1031,5 +1032,55 @@ describe("SEARCH-work-mode-place-query (D-857): place-first hybrid and onsite ph
     "bengaluru jobs",
   ])("leaves %j unchanged", query => {
     expect(placeFirstWorkModeQuery(query)).toBeNull();
+  });
+});
+
+describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () => {
+  it.each([
+    ["fresher", 2],
+    ["freshers", 2],
+    ["entry level", 2],
+    ["entry-level", 2],
+    ["entrylevel", 2],
+    ["junior", 2],
+    ["mid level", 4],
+    ["mid-level", 4],
+    ["midlevel", 4],
+  ] as const)("reads %j as level %i with no title words", (query, level) => {
+    expect(splitCareerStageQuery(query)).toEqual({ query: "", level });
+  });
+
+  it.each([
+    ["fresher engineer", "engineer", 2],
+    ["Fresher Software Engineer", "Software Engineer", 2],
+    ["software engineer fresher", "software engineer", 2],
+    ["entry level software engineer", "software engineer", 2],
+    ["entry-level engineer", "engineer", 2],
+    ["junior engineer", "engineer", 2],
+    ["mid level engineer", "engineer", 4],
+    ["mid-level engineer", "engineer", 4],
+    ["fresher jobs", "", 2],
+    ["entry level jobs", "", 2],
+    ["mid level roles", "", 4],
+    ["fresher engineer jobs", "engineer jobs", 2],
+    ["fresher social work engineer", "social work engineer", 2],
+  ] as const)("reads %j as query %j with level %i", (query, kept, level) => {
+    expect(splitCareerStageQuery(query)).toEqual({ query: kept, level });
+  });
+
+  it.each([
+    "entry", "entry clerk", "data entry", "grad", "new grad engineer", "graduate engineer",
+    "mid", "mid engineer", "senior engineer", "intern", "internship", "jr engineer",
+    "engineer", "remote jobs", "work from home", "hybrid", "jobs", "", "  ",
+  ])("leaves %j as typed", query => {
+    expect(splitCareerStageQuery(query)).toBeNull();
+  });
+
+  it("accepts the optional splitLevel on the strict response and refuses an unknown level", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitLevel: 2 })).toMatchObject({ splitLevel: 2 });
+    expect(jobsResultsResponseSchema.parse(base).splitLevel).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 11 }).success).toBe(false);
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 0 }).success).toBe(false);
   });
 });
