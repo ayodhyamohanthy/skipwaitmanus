@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -410,5 +410,15 @@ describe("isKnownPlaceName (D-833)", () => {
 
   it.each(["stripe", "engineer", "", "zzzzzz", "remote jobs"])("rejects %j", async phrase => {
     expect(await isKnownPlaceName(phrase, index)).toBe(false);
+  });
+});
+
+describe("isPlaceAliasOnly (D-868)", () => {
+  it.each(["sofi", "snyk", "vanta", "google", "act"])("treats %j as an alias of another place", async phrase => {
+    expect(await isPlaceAliasOnly(phrase, index)).toBe(true);
+  });
+
+  it.each(["phoenix", "zeta", "bengaluru", "india", "not-a-place"])("keeps %j as a place's own name or unknown", async phrase => {
+    expect(await isPlaceAliasOnly(phrase, index)).toBe(false);
   });
 });

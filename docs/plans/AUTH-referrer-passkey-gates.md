@@ -115,4 +115,4 @@ legal or ranking-order change.
 
 ## Status
 
-- AUTH-referrer-passkey-gates: todo — registered by CEO review D-838, 2026-12-20.
+- AUTH-referrer-passkey-gates: done — 62aada470 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · fc04 — 2026-12-20 — branch agent/queue/referrer-passkey-gates. Signed-out `/email-review/:token`, `/queue`, `/inbox` and `/conversation/:id` gates render `ReferrerPasskeySignInLink`; referrer-only gates lead with the passkey when the device's last confirmed sign-in was a referrer passkey, shared gates keep the seeker `Sign in` primary, and availability off hides it; 11 new cases in `ReferrerPasskeySignIn.test.tsx`; affected suites 293 tests pass; live readback pending deploy.

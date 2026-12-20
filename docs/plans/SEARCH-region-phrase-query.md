@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-region-phrase-query` / Tier 2 |
 | Lane / branch | `search-region-phrase-query` / `agent/queue/search-region-phrase-query` |
 | Packet | `docs/plans/SEARCH-region-phrase-query.md` |
-| Checked | main `649503406` (live API `1bdd8b3e7`, read 2026-12-20), D-871 |
+| Checked | main `649503406` (live API `1bdd8b3e7`, read 2026-12-20), D-877 |
 | Depends on | none (shares `server/locationSearch.ts` and its tests with the open search rows) |
 
 ## Why
@@ -87,7 +87,7 @@ filter's bare region codes, not the inline split.
     africa"`, "engineer in southeast asia" → `location: "southeast asia"`; keep the D-758/D-789/
     D-810/D-829 guards, the two-letter rule, "in the" (D-837), the comma/postal qualifiers (D-850/
     D-856), the leading-place split (D-815) and every existing split unchanged.
-- **`server/locationSearch.test.ts`** (red first): a D-871 block pinning the region phrases above
+- **`server/locationSearch.test.ts`** (red first): a D-877 block pinning the region phrases above
   to `{ query: "engineer", location: "<phrase>" }`; controls "engineer in america" →
   `{ query: "engineer", location: "america" }` (US), "engineer in europe" stays unsplit,
   "Engineer in Bengaluru", "engineer Raleigh", "social media", "part time", "new grad"; keep every
@@ -172,4 +172,4 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 ## Status
 
-- SEARCH-region-phrase-query: todo — registered by CEO review (D-871), 2026-12-20.
+- SEARCH-region-phrase-query: todo — registered by CEO review (D-877), 2026-12-20.
