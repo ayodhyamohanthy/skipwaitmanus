@@ -3,10 +3,17 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type * as ReferralCirclesContract from "@shared/referralCircles";
 import { AccountMenu } from "./AccountMenu";
 
 const signOut = vi.fn().mockResolvedValue(undefined);
 const getToken = vi.fn().mockResolvedValue("t");
+// CIRCLE-release (D-565): the Circles entry follows the shared switch, so a rollback leaves no dead link.
+const circles = vi.hoisted(() => ({ on: true }));
+vi.mock("@shared/referralCircles", async importOriginal => ({
+  ...await importOriginal<typeof ReferralCirclesContract>(),
+  get REFERRAL_CIRCLES_ENABLED() { return circles.on; },
+}));
 // workEmailOnSession: the sign-in account itself carries a company address. It never decides the referrer links.
 const authUser = vi.hoisted(() => ({ imageUrl: "https://images.example.test/avery.png" as string | null, workEmailOnSession: false }));
 vi.mock("@/_core/auth", () => ({
@@ -51,8 +58,8 @@ async function openMenuAndSettle() {
 }
 
 describe("AccountMenu", () => {
-  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; employerReply = { status: 200, body: { account: null } }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; window.history.replaceState({}, "", "/"); });
+  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; employerReply = { status: 200, body: { account: null } }; circles.on = true; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; circles.on = true; window.history.replaceState({}, "", "/"); });
 
   it("uses the signed-in profile image as the compact menu trigger", () => {
     renderMenu();
@@ -106,6 +113,21 @@ describe("AccountMenu", () => {
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Verified work history" }));
     expect(window.location.pathname).toBe("/verified-history");
+  });
+
+  it("shows Circles for a signed-in person and routes to /circles", async () => {
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Circles" }));
+    expect(window.location.pathname).toBe("/circles");
+  });
+
+  it("keeps Circles out of the menu when the circles switch is off (D-153 zero dead links)", async () => {
+    circles.on = false;
+    renderMenu();
+    openMenu();
+    await screen.findByRole("menuitem", { name: "Settings" });
+    expect(screen.queryByRole("menuitem", { name: "Circles" })).toBeNull();
   });
 
   it("shows Share a referral drive only for a server-verified referrer and opens /drives/new", async () => {
