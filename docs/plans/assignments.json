@@ -32243,6 +32243,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-933 CEO review (D-515 stand-in, referrer journey focus; D-460, D-475, D-057, D-245, D-721, D-901, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 7894b050c): client/src/pages/goal/referrer/FindCandidates.tsx:1-20 imports neither useReferrerAccess nor GoalWorkEmailStepUp; :302-310 only gates on !isLoaded and !signedIn; :312-318 renders the search page for every signed-in account. server/referrerSearchRoutes.ts:162-172 answers 403 Verify your work email to see candidates. for an unverified account and 403 workEmailCodeRequiredBody() for a personal-login session without fresh work-email proof (D-057). The page puts that refusal into error (FindCandidates.tsx:252-255) and shows We couldn't load candidates with a Try again button that repeats the same 403, with no verify action and no step-up (loadInterests :232-242 shows the same refusal), while GoalReferrerImpact.tsx:95-115 and REFER-inbox-home-stepup (D-901) show the in-portal /verify and GoalWorkEmailStepUp gates on the other referrer surfaces. Fix per packet docs/plans/REFER-find-candidates-gate.md: read useReferrerAccess in FindCandidates.tsx and gate the signed-in page — checking shows the heading and skeleton, error shows a retryable access error, code_required shows GoalWorkEmailStepUp, unverified shows Verify your work email linking to /verify, only verified renders the search page and enables its fetches; keep the signed-out gate on referrerSignInHref(/referrer/find-candidates) and the switch-off null return; red-first tests in client/src/pages/goal/referrer/findCandidates.test.tsx (mock useReferrerAccess; code_required step-up with no search fetch, unverified /verify link with no search fetch, checking/error states, existing verified and signed-out tests green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-find-candidates-gate.md."
+    },
+    {
+      "id": "BOARD-landed-rows-resync",
+      "title": "Four landed rows still say todo and trail the decision that named them (P0-greenhouse-metadata-values, FIRSTVISIT-preference-routing-release, ADMIN-funnel-sandbox-exclusion, P0-jobs-results-remote-503), so the picker's out-of-sync check returns a re-sync for shipped work",
+      "row": "ROADMAP",
+      "packet": "docs/plans/BOARD-landed-rows-resync.md",
+      "tier": 2,
+      "lane": "board-landed-rows-resync",
+      "branch": "agent/queue/board-landed-rows-resync",
+      "status": "todo",
+      "syncedTo": "D-934",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/assignments.json",
+        "docs/plans/BOARD-landed-rows-resync.md",
+        "docs/plans/tasks/1290-BOARD-landed-rows-resync.json"
+      ],
+      "note": "D-934 CEO review (D-515 stand-in, board's re-sync rows focus; D-202, D-509, D-200, D-085): live 21 Dec 2026 (main bfe9cafa9, API d218554fa, web a8147264c): git show origin/main:docs/plans/assignments.json shows P0-greenhouse-metadata-values status todo syncedTo D-594 (named by D-615, PR #3350 merged 24fc121d, issue #2912 closed, live GET /api/companies/cloudflare/jobs 200), FIRSTVISIT-preference-routing-release status todo syncedTo D-619 (named by D-622, PR #3432, REFERRER_PREFERENCE_ROUTING_ENABLED true at wrangler.jsonc:109), ADMIN-funnel-sandbox-exclusion status todo syncedTo D-712 (named by D-730, PR #3524) and P0-jobs-results-remote-503 status todo syncedTo D-761 (named by D-767, PR #3684, live GET /api/jobs/results?location=India&workMode=remote&offset=0 200). outOfSyncOf (scripts/nextTaskCore.mjs:1307-1316) returns D-615, D-622, D-730 and D-767 for them; the --status board hides it because v.done wins over stale (:2022-2024), but if the landed evidence is unavailable the picker hands shipped work as a re-sync and then a build. Fix per packet docs/plans/BOARD-landed-rows-resync.md: in docs/plans/assignments.json set the four rows status done and syncedTo to D-615, D-622, D-730 and D-767, keeping every other field and row unchanged; run node scripts/queueJsonCanonical.mjs --write and validateAssignments (must return []). No code, test, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/BOARD-landed-rows-resync.md."
     }
   ]
 }
