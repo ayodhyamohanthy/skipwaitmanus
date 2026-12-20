@@ -10181,6 +10181,24 @@
       "epic": "D-212"
     },
     {
+      "id": "QA-alerts-channels-welcome-target",
+      "title": "The ALERTS-channels-release e2e fails at 390 with an axe target-size violation on the \"Dismiss welcome\" button when the welcome banner is partially scrolled out of view, holding unrelated pull requests' required CI",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-alerts-channels-welcome-target.md",
+      "tier": 2,
+      "lane": "qa-alerts-channels-welcome-target",
+      "branch": "agent/queue/qa-alerts-channels-welcome-target",
+      "status": "todo",
+      "syncedTo": "D-880",
+      "dependsOn": [],
+      "owns": [
+        "e2e/alert-channels-release.e2e.ts",
+        "docs/plans/QA-alerts-channels-welcome-target.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-880 CEO review (D-212, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5cbe16f7a, PR #3947 head 15b6111bb, CI run 50602411160): e2e journeys shard 2/4 failed only ALERTS-channels-release: connect Slack and Teams through the real routes and settings at 390 with teams axe WCAG 2.2 AA at 390 -> target-size (serious): .-mr-1 <button type=\"button\" aria-label=\"Dismiss welcome\" class=\"g-hit -mr-1 inline-flex size-8 shrink-0 ...\">, while the same journey passed at 1280 and 320 in the same run and the PR's search files are unrelated; gh run rerun 50602411160 --failed completed success with 0 failed jobs and PR #3947 is CLEAN/mergeable. Code: client/src/components/goal/SignedInWelcome.tsx:61-69 renders the 32px size-8 dismiss button with g-hit and -mr-1; client/src/index.css:473-474 gives g-hit::after a max(100%, var(--g-touch)) (44px) hit area; client/src/components/AppShell.tsx:12,93 renders the banner at the top of the shell; e2e/alert-channels-release.e2e.ts:99-160 scrolls to the notifications section and calls captureState (axe) at the teams state without dismissing the welcome banner. Fix: in e2e/alert-channels-release.e2e.ts, dismiss the signed-in welcome banner (the Dismiss welcome button) or scroll to the top before each captureState axe scan so the banner is never partially clipped at the viewport edge at 390, and keep the axe scan clean at 1280, 390 and 320; no product, copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Red-first proof: the test fails at 390 before the fix when the banner is partially scrolled out of view and passes after; keep every existing fixture unchanged. Packet docs/plans/QA-alerts-channels-welcome-target.md."
+    },
+    {
       "id": "FIX-migration-lint-bash32",
       "title": "The deploy-migration lint runs on macOS Bash 3.2 (no associative arrays), so agents on the owner's Mac stop failing it (agent report Nov 26)",
       "row": "D-212",
@@ -32765,24 +32783,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "id": "QA-alerts-channels-welcome-target",
-      "title": "The ALERTS-channels-release e2e fails at 390 with an axe target-size violation on the \"Dismiss welcome\" button when the welcome banner is partially scrolled out of view, holding unrelated pull requests' required CI",
-      "row": "ROADMAP",
-      "packet": "docs/plans/QA-alerts-channels-welcome-target.md",
-      "tier": 2,
-      "lane": "qa-alerts-channels-welcome-target",
-      "branch": "agent/queue/qa-alerts-channels-welcome-target",
-      "status": "todo",
-      "syncedTo": "D-880",
-      "dependsOn": [],
-      "owns": [
-        "e2e/alert-channels-release.e2e.ts",
-        "docs/plans/QA-alerts-channels-welcome-target.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-880 CEO review (D-212, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5cbe16f7a, PR #3947 head 15b6111bb, CI run 50602411160): e2e journeys shard 2/4 failed only ALERTS-channels-release: connect Slack and Teams through the real routes and settings at 390 with teams axe WCAG 2.2 AA at 390 -> target-size (serious): .-mr-1 <button type=\"button\" aria-label=\"Dismiss welcome\" class=\"g-hit -mr-1 inline-flex size-8 shrink-0 ...\">, while the same journey passed at 1280 and 320 in the same run and the PR's search files are unrelated; gh run rerun 50602411160 --failed completed success with 0 failed jobs and PR #3947 is CLEAN/mergeable. Code: client/src/components/goal/SignedInWelcome.tsx:61-69 renders the 32px size-8 dismiss button with g-hit and -mr-1; client/src/index.css:473-474 gives g-hit::after a max(100%, var(--g-touch)) (44px) hit area; client/src/components/AppShell.tsx:12,93 renders the banner at the top of the shell; e2e/alert-channels-release.e2e.ts:99-160 scrolls to the notifications section and calls captureState (axe) at the teams state without dismissing the welcome banner. Fix: in e2e/alert-channels-release.e2e.ts, dismiss the signed-in welcome banner (the Dismiss welcome button) or scroll to the top before each captureState axe scan so the banner is never partially clipped at the viewport edge at 390, and keep the axe scan clean at 1280, 390 and 320; no product, copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Red-first proof: the test fails at 390 before the fix when the banner is partially scrolled out of view and passes after; keep every existing fixture unchanged. Packet docs/plans/QA-alerts-channels-welcome-target.md."
     }
   ]
 }
