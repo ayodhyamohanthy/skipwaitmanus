@@ -30291,6 +30291,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-825 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-107, D-030, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d665dfc2f, API 4834fab27, web e2f7ca72c): /explore/google at 1280 and 390 shows Claim this company -> /company/claim near the top and Work at Google? Verify your work email -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup at the bottom after the jobs section; /company/claim at 1280 and 390 says Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in. and its only links are skip, skipwait.me -> / and For companies -> /for-companies — no link to /refer, /sign-in?intent=referrer or /referrer-setup. Code: client/src/pages/ExploreCompany.tsx:219 renders the claim link near the top and :249 the referrer link at the bottom; client/src/pages/CompanyClaim.tsx:79 renders <p>{copy.signin}</p><SeekerSignIn ... /> with no referrer link; design/goal-ui/content.json:1140 holds the claimCompany.signin sentence; client/src/lib/referrerSignIn.ts referrerSignInHref() (default /referrer-setup) is the only referrer sign-in link (D-030). Fix: in client/src/pages/CompanyClaim.tsx, under the sign-in prompt (copy.signin unchanged), add Want to give referrals instead? with a Verify your work email link -> referrerSignInHref() (work-email sign-in only, D-030) on the signed-out claim page at 1280 and 390; in client/src/pages/ExploreCompany.tsx, make the two employee paths explicit beside the claim link near the top (keep Claim this company -> /company/claim for the company dashboard and add Work at <Company>? Verify your work email -> referrerSignInHref() beside it; keep the bottom link); red-first tests in client/src/pages/CompanyClaim.test.tsx and client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/company-claim-referrer-path/. Shares client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row and client/src/pages/CompanyClaim.tsx with the todo D-048-K-kit-company-claim-signin row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "P0-group-plan-switch-revert",
+      "title": "P0: the Group Plan is switched on live (GROUP_PLAN_ENABLED and VITE_GROUP_PLAN true via PR #3752) before the owner's one-line yes to the sales and consent wording or GROUP-qa passing: switch both flags back off until D-542 (3) and D-760 are met",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-group-plan-switch-revert.md",
+      "tier": 1,
+      "lane": "group-plan-switch-revert",
+      "branch": "agent/queue/p0-group-plan-switch-revert",
+      "status": "todo",
+      "syncedTo": "D-826",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P0",
+      "priorityBy": "D-826",
+      "owns": [
+        "wrangler.jsonc",
+        ".github/workflows/deploy-pages.yml",
+        "docs/plans/P0-group-plan-switch-revert.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes release: e2f7ca72c505638376236188f738733a1d9ea452\nD-826 CEO review (live money switch; D-019, D-413, D-434 (3), D-542 (3), D-760, D-393, D-153, D-437, D-200, D-085): PR #3752 (feat/group-plan-on, 685aaef4f, merged 68af2fde3 at 2026-12-19T22:43:47Z) set GROUP_PLAN_ENABLED true in wrangler.jsonc:86 and VITE_GROUP_PLAN true in .github/workflows/deploy-pages.yml:112 while D-760 parked GROUP-release at owner for the owner's one-line yes to the exact Group sales and consent wording (D-434 (3)) and QA gaps 1-9, GROUP-qa is still todo, and docs/qa/group-plan-acceptance.md still says both switches stay off and lists nine gaps that block a real-provider or live release (real Chargebee adapter refuses plan/recurring components unsupported_composition; production quote witness refuses group_terms_unconfirmed; multi-seat grant ER_DUP_ENTRY on token_balances_subscription_unique; no automatic activation email; no recoverRefund caller; candidate view exposes buyerId and proposal idempotencyKey; banded plan wallets resolve to Free; term starts at payment not claim; claim returns native outbox id). No decision on main records the owner's wording yes or a GROUP-qa pass. Live 20 Dec 2026 03:15Z: GET /api/health commitSha 4834fab273644d7b5297f2d8d325fe133c912b99 and home git-commit meta e2f7ca72c505638376236188f738733a1d9ea452 (both contain 68af2fde3); POST https://skipwait.me/api/group-plans/orders with content-type application/json, Origin https://skipwait.me and {} answers 401 sign_in_required (with no Origin 403 forbidden_origin), while the off gate at server/groupPlanRoutes.ts:534-538 answers 404 not_available before origin/identity; POST /api/group-plans/delegations answers 401 sign_in_required too. PR #3752's own comment (21:33:47Z) says the payment leg is not proven and a buyer may be declined at the hosted page. Fix: switch both flags back to false (the exact rollback PR #3752 documents) and update the comments beside them to cite D-826; keep every Group Plan route, store, table and test intact; no schema, migration, price, money, dependency, env-key or API-shape change. GROUP-release stays owner until the owner's wording yes and GROUP-qa passing on the exact commit. Proof: focused config/group-flag tests and checks, green required CI, then live 404 not_available on both POST routes on the exact release."
     }
   ]
 }
