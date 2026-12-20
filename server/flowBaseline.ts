@@ -241,7 +241,14 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     byPlan: Array.from(byPlan.entries()).map(([plan, planCount]) => ({ plan, count: planCount })).sort((a, b) => b.count - a.count || a.plan.localeCompare(b.plan)),
   };
 
-  const unmappedCompanies = new Set(requests.map(request => request.companyDomain.trim().toLowerCase()).filter(domain => domain && !companyByDomain.has(domain)));
+  // D-910: the data-quality row counts the same real-ask cohort inside the window as the weekly table,
+  // not every request row ever (admin, suspended and out-of-window asks are not current market asks).
+  const unmappedCompanies = new Set(requests
+    .filter(request => {
+      const domain = request.companyDomain.trim().toLowerCase();
+      return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
+    })
+    .map(request => request.companyDomain.trim().toLowerCase()));
   const dataQuality = [
     { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row in this window with no transition event at all, sandbox excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },
