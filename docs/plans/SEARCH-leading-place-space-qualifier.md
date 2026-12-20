@@ -7,7 +7,7 @@
 | Packet | `docs/plans/SEARCH-leading-place-space-qualifier.md` |
 | Depends on | none (shares `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts` and `server/search.test.ts` with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-815, D-856, D-897, D-153, D-437) |
-| Checked | main `494c77732` (live API and web `0b1be7b9c`, 20 Dec 2026), D-922 |
+| Checked | main `494c77732` (live API and web `0b1be7b9c`, 20 Dec 2026), D-967 |
 
 ## Why
 
@@ -171,4 +171,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-leading-place-space-qualifier: todo — registered by CEO review (D-922), 2026-12-20.
+- SEARCH-leading-place-space-qualifier: todo — registered by CEO review (D-967), 2026-12-20.
