@@ -1,0 +1,43 @@
+name: Deploy reconcile
+
+# DEPLOY-reconcile (D-890): production is reconciled with main on a clock instead of queued behind a trigger.
+#
+# Deploy API is triggered by each CI completion on main, and GitHub keeps one pending run per concurrency group,
+# so each new green commit queued a deploy that replaced the one before it. On 20 Dec 2026 the last successful
+# Deploy API run was at 10:39Z; the 34 runs after it were 22 cancelled (none of them ever started a job), 11
+# skipped and 1 failed, because main moved every one to two minutes while a queued run waited many minutes for a
+# runner. Production served one commit for over two hours while merges piled up behind it.
+#
+# This workflow asks the question directly every ten minutes: is the live commit behind the newest main commit
+# whose own CI passed? If it is, it dispatches the deploy. A tick that is late or missed costs a delay, never a
+# deploy: the next tick reconciles from scratch. It never decides what to ship - deploy-api.yml's own release
+# gate still resolves the target and refuses a commit whose checks are not green.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: deploy-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reconcile production with main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SKIPWAIT_HEALTH_URL: https://skipwait.me/api/health
+          DEPLOY_WORKFLOW: deploy-api.yml
+        run: node scripts/deployReconcile.mjs
