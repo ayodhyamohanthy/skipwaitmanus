@@ -2,7 +2,7 @@
 // This is a catalog projection, never a crawler, request creator or billing path.
 import { z } from "zod";
 import { companySlugSchema } from "./companies";
-import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema } from "./jobCatalog";
+import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema, type JobLevel } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES,
@@ -561,6 +561,50 @@ export function splitEmploymentTypeQuery(query: string): { employmentType: JobsR
   return null;
 }
 
+// SEARCH-career-stage-level-query (D-892): common career-stage phrases are the job-level filter
+// (Level 2 "Entry / junior", Level 4 "Mid-level") with the remaining words as the title search.
+const CAREER_STAGE_QUERY_PHRASES: readonly (readonly [readonly string[], JobLevel])[] = [
+  [["entry", "level"], 2],
+  [["fresher"], 2],
+  [["freshers"], 2],
+  [["junior"], 2],
+  [["mid", "level"], 4],
+];
+
+/** D-892: lowercase words with hyphens folded to spaces and the concatenated spellings split ("entrylevel" -> "entry level"). */
+function careerStageWords(query: string): string[] {
+  return query.trim().toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean)
+    .flatMap(token => token === "entrylevel" ? ["entry", "level"] : token === "midlevel" ? ["mid", "level"] : [token]);
+}
+
+/**
+ * D-892 (SEARCH-career-stage-level-query): a query that names a career stage ("fresher engineer",
+ * "entry level jobs", "junior engineer", "mid level engineer") is that job-level filter with the
+ * remaining words as the title search. Bare "entry" (Data Entry), "grad", "graduate", "mid" alone,
+ * "senior", "intern", "internship" and "jr" stay as typed. Job-search fillers are consumed like D-812,
+ * so a bare phrase ("fresher jobs", "entry level") returns no title words. Returns null when the query
+ * has no career-stage phrase; callers keep an explicit level filter and `exact=1` ahead of this helper.
+ */
+export function splitCareerStageQuery(query: string): { query: string; level: JobLevel } | null {
+  const words = careerStageWords(query);
+  if (words.length === 0) return null;
+  const kept: string[] = [];
+  let level: JobLevel | undefined;
+  for (let index = 0; index < words.length;) {
+    const found = CAREER_STAGE_QUERY_PHRASES.find(([phrase]) => phrase.every((word, offset) => words[index + offset] === word));
+    if (found) {
+      level ??= found[1];
+      index += found[0].length;
+      continue;
+    }
+    kept.push(words[index]!);
+    index += 1;
+  }
+  if (level === undefined) return null;
+  const remaining = kept.filter(word => !EMPLOYMENT_TYPE_QUERY_FILLERS.has(word));
+  return { query: remaining.join(" "), level };
+}
+
 const applyUrlSchema = z.string().max(2_048).url().refine(value => {
   try {
     const url = new URL(value);
@@ -647,6 +691,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitLocation: z.string().trim().min(1).max(200).optional(),
   /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
   splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
+  /** D-892: the job-level filter a career-stage phrase ("fresher engineer", "mid level engineer", "entry level jobs") set; absent when no split. */
+  splitLevel: jobLevelSchema.optional(),
   /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
   splitPlaceOnly: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */

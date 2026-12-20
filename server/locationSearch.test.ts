@@ -521,3 +521,20 @@ describe("SEARCH-short-country-jobs-query (D-888): a leading two-letter country 
     expect(await splitTrailingLocation("jobs in uk", index)).toEqual({ query: "jobs", location: "uk" });
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): a career-stage word is never a leading place", () => {
+  it.each([
+    ["mid level engineer", null],
+    ["mid engineer", null],
+    ["grad engineer", null],
+  ] as const)("keeps %j as typed with no leading place split", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["Bengaluru software engineer", { query: "software engineer", location: "bengaluru" }],
+    ["london engineer", { query: "engineer", location: "london" }],
+  ] as const)("keeps the real leading place in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+});
