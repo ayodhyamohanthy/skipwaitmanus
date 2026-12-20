@@ -8973,7 +8973,7 @@
       "tier": 2,
       "lane": "auth-one-tap-auto-silent",
       "branch": "agent/queue/auth-one-tap-auto-silent",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-925",
       "dependsOn": [],
       "epic": "ROADMAP",
