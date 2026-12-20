@@ -116,7 +116,7 @@ cartagena:CO;cary:US;casablanca:MA;cascavel:BR;castries:LC;catania:IT;cayenne:GF
 chattogram:BD;chengdu:CN;chennai:IN;chicago:US;chiclayo:PE;chisinau:MD;chon buri:TH;chongqing:CN;christchurch:NZ;cincinnati:US;city of london:GB;ciudad del este:PY;ciudad juarez:MX;cleveland:US;
 cluj napoca:RO;cmx:MX;cobb county:US;cockburn town:TC;coimbatore:IN;coimbra:PT;colombo:LK;colorado springs:US;columbia:US;columbus:US;conakry:GN;coney island:US;constanta:RO;copenhagen:DK;cordoba:AR;
 cork:IE;corpus christi:US;cotonou:BJ;covington:US;crolles:FR;cucuta:CO;culver city:US;cupertino:US;curitiba:BR;curno:IT;da nang:VN;daegu:KR;daejeon:KR;dakar:SN;dakhla:EH;dakshina kannada:IN;
-dalap uliga dorrit:MH;dallas:US;dallas fort worth:US;daly city:US;damascus:SY;dammam:SA;dar es salaam:TZ;daugavpils:LV;davao:PH;debrecen:HU;dededo village:GU;deedwana kuchaman:IN;
+dalap uliga dorrit:MH;dallas:US;dallas fort worth:US;daly city:US;damascus:SY;dammam:SA;dar es salaam:TZ;darwin:AU;daugavpils:LV;davao:PH;debrecen:HU;dededo village:GU;deedwana kuchaman:IN;
 dehiwala mount lavinia:LK;delhi:IN;delhi ncr:IN;den dolder:NL;denver:US;deoli:IN;depok:ID;derabassi:IN;detroit:US;dhaka:BD;dharamapuri:IN;dharwad:IN;dili:TL;diyarbakır:TR;djibouti:DJ;dnipro:UA;doha:QA;
 donetsk:UA;dongguan:CN;dortmund:DE;douala:CM;douglas:IM;dr b r ambedkar konaseema:IN;drammen:NO;dresden:DE;dubai:AE;dublin:IE;durban:ZA;durham:US;durres:AL;dushanbe:TJ;dusseldorf:DE;east bay area:US;
 ecatepec de morelos:MX;edinburgh:GB;edmonton:CA;eindhoven:NL;el paso:US;el segundo:US;eldoret:KE;erdenet:MN;esbjerg:DK;esch sur alzette:LU;espoo:FI;essen:DE;evanston:US;faaa:PF;faisalabad:PK;
@@ -133,21 +133,21 @@ kamrup:IN;kano:NG;kanpur:IN;kansas city:US;karachi:PK;karanataka:IN;kathmandu:NP
 king abdullah economic city:SA;kingston:JM;kingstown:VC;kinshasa:CD;kirkland:US;kitchener waterloo:CA;kitwe:ZM;klagenfurt am worthersee:AT;kobe:JP;kochi:IN;kodagu:IN;kolar:IN;kolkata:IN;koln:DE;
 kopavogur:IS;kosice:SK;kota:IN;kottayam:IN;koungou:YT;krakow:PL;kralendijk:BQ;kristiansand:NO;kuala lumpur:MY;kumanovo:MK;kumasi:GH;kurukshetra:IN;kyiv:UA;kyoto:JP;la paz:BO;laayoune:EH;lacanau:FR;
 lae:PG;lagos:NG;lahore:PK;landquart:CH;larisa:GR;las palmas de gran canaria:ES;las vegas:US;lausanne:CH;le bourget du lac:FR;le lamentin:MQ;lecce cavallino:IT;leeds:GB;leicester:GB;leiria:PT;
-lelydorp:SR;leon:MX;leon de los aldama:MX;les abymes:GP;les escaldes:AD;levittown:US;lewes:US;lexington:US;lexington fayette:US;liberec:CZ;libreville:GA;liege:BE;lille:FR;lilongwe:MW;lima:PE;
-limassol:CY;limerick:IE;limon:CR;lincoln:US;linden:GY;linkoping:SE;linz:AT;lisbon:PT;lisses:FR;livermore:US;liverpool:GB;ljubljana:SI;łodz:PL;logan city:AU;lome:TG;lonato del garda:IT;london:GB;
-long beach:US;longyearbyen:SJ;los altos:US;los angeles:US;los angeles metropolitan area:US;los gatos:US;louisville:US;luanda:AO;lubumbashi:CD;lucaya:BS;lucknow:IN;ludhiana:IN;lusaka:ZM;luxembourg:LU;
-lviv:UA;lyon:FR;macau:MO;madinah:SA;madison:US;madrid:ES;madurai:IN;mahabubabad:IN;maharagama:LK;maipu:CL;majuro:MH;makkah:SA;malabo:GQ;malaga:ES;male:MV;maliana:TL;malingao:PH;malmo:SE;mamoudzou:YT;
-managua:NI;manama:BH;manaus:BR;manchester:GB;mandalay:MM;manhattan:US;manila:PH;manukau city:NZ;manzini:SZ;maputo:MZ;maputsoe:LS;mar del plata:AR;maracaibo:VE;maradi:NE;maribor:SI;mariehamn:AX;
-marietta:US;marigot:MF;marne la vallee:FR;maroochydore:AU;marseille:FR;maseru:LS;mashhad:IR;mata utu:WF;matola:MZ;matoury:GF;mau:IN;mbabane:SZ;mclean:US;meads:US;medan:ID;medchal malkajgiri:IN;
-medellin:CO;media:US;melbourne:AU;memphis:US;menlo park:US;merida:MX;mesa:US;metro manila:PH;mexico city:MX;mhesana:IN;miami:US;milan:IT;milpitas:US;milwaukee:US;mindelo:CV;minneapolis:US;minsk:BY;
-mirzapur:IN;miskolc:HU;mississauga:CA;mogadishu:SO;mombasa:KE;mon repos:TT;monaco:MC;monrovia:LR;mont dore:NC;montevideo:UY;montpellier:FR;montreal:CA;moroni:KM;moscow:RU;mosul:IQ;moundou:TD;
-mountain view:US;moutsamoudou:KM;mt laurel:US;mueang nonthaburi:TH;mulenvos:AO;mumbai:IN;munich:DE;munster:DE;murcia:ES;muscat:OM;mwanza:TZ;n djamena:TD;nagoya:JP;nagpur:IN;nairobi:KE;najafgarh:IN;
-nakuru:KE;nalanda:IN;nansana:UG;nantes:FR;nantong:CN;napa:US;naperville:US;naples:IT;nashik:IN;nashville:US;nasinu:FJ;nassau:BS;navi mumbai:IN;new orleans:US;new taipei city:TW;new york city:US;
-new york city metro:US;new york city metropolitan area:US;new york metropolitan area:US;newark:US;newburgh:US;newcastle:GB;newmarket:CA;ngerulmud:PW;nghe an:VN;niamey:NE;nice:FR;nicosia:CY;nijmegen:NL;
-niksic:ME;nis:RS;noord:AW;nouadhibou:MR;nouakchott:MR;noumea:NC;novato:US;nuapada:IN;nuku alofa:TO;nuremberg:DE;nuuk:GL;nyc:US;oakland:US;oberaargau:CH;odense:DK;odesa:UA;oklahoma city:US;olomouc:CZ;
-olympia:US;omaha:US;omdurman:SD;oran:DZ;oranjestad:AW;orebro:SE;orio al serio:IT;orissa:IN;orlando:US;orleans:FR;osaka:JP;osh:KG;oslo:NO;ostrava:CZ;osun:NG;ottawa:CA;ouagadougou:BF;oulu:FI;oxford:GB;
-oyo:NG;pago pago:AS;palembang:ID;palermo:IT;pali:IN;palikir:FM;palma:ES;palnadu:IN;palo alto:US;panama city:PA;papeete:PF;paramaribo:SR;paris:FR;paris 15 vaugirard:FR;parsdorf:DE;
-parvathipuram manyam:IN;pasadena:US;patan:NP;patna:IN;patra:GR;pecs:HU;peristeri:GR;perth:AU;peschiera borromeo:IT;peshawar:PK;petah tiqva:IL;petaling jaya:MY;petaluma:US;pfaffenweiler:DE;
+lelydorp:SR;lelystad:NL;leon:MX;leon de los aldama:MX;les abymes:GP;les escaldes:AD;levittown:US;lewes:US;lexington:US;lexington fayette:US;liberec:CZ;libreville:GA;liege:BE;lille:FR;lilongwe:MW;
+lima:PE;limassol:CY;limerick:IE;limon:CR;lincoln:US;linden:GY;linkoping:SE;linz:AT;lisbon:PT;lisses:FR;livermore:US;liverpool:GB;ljubljana:SI;łodz:PL;logan city:AU;lome:TG;lonato del garda:IT;
+london:GB;long beach:US;longyearbyen:SJ;los altos:US;los angeles:US;los angeles metropolitan area:US;los gatos:US;louisville:US;luanda:AO;lubumbashi:CD;lucaya:BS;lucknow:IN;ludhiana:IN;lusaka:ZM;
+luxembourg:LU;lviv:UA;lyon:FR;macau:MO;madinah:SA;madison:US;madrid:ES;madurai:IN;mahabubabad:IN;maharagama:LK;maipu:CL;majuro:MH;makkah:SA;malabo:GQ;malaga:ES;male:MV;maliana:TL;malingao:PH;malmo:SE;
+mamoudzou:YT;managua:NI;manama:BH;manaus:BR;manchester:GB;mandalay:MM;manhattan:US;manila:PH;manukau city:NZ;manzini:SZ;maputo:MZ;maputsoe:LS;mar del plata:AR;maracaibo:VE;maradi:NE;maribor:SI;
+mariehamn:AX;marietta:US;marigot:MF;marne la vallee:FR;maroochydore:AU;marseille:FR;maseru:LS;mashhad:IR;mata utu:WF;matola:MZ;matoury:GF;mau:IN;mbabane:SZ;mclean:US;meads:US;medan:ID;
+medchal malkajgiri:IN;medellin:CO;media:US;melbourne:AU;memphis:US;menlo park:US;merida:MX;mesa:US;metro manila:PH;mexico city:MX;mhesana:IN;miami:US;milan:IT;milpitas:US;milwaukee:US;mindelo:CV;
+minneapolis:US;minsk:BY;mirzapur:IN;miskolc:HU;mississauga:CA;mogadishu:SO;mombasa:KE;mon repos:TT;monaco:MC;monrovia:LR;mont dore:NC;montevideo:UY;montpellier:FR;montreal:CA;moroni:KM;moscow:RU;
+mosul:IQ;moundou:TD;mountain view:US;moutsamoudou:KM;mt laurel:US;mueang nonthaburi:TH;mulenvos:AO;mumbai:IN;munich:DE;munster:DE;murcia:ES;muscat:OM;mwanza:TZ;n djamena:TD;nagoya:JP;nagpur:IN;
+nairobi:KE;najafgarh:IN;nakuru:KE;nalanda:IN;nansana:UG;nantes:FR;nantong:CN;napa:US;naperville:US;naples:IT;nashik:IN;nashville:US;nasinu:FJ;nassau:BS;navi mumbai:IN;new orleans:US;new taipei city:TW;
+new york city:US;new york city metro:US;new york city metropolitan area:US;new york metropolitan area:US;newark:US;newburgh:US;newcastle:GB;newmarket:CA;ngerulmud:PW;nghe an:VN;niamey:NE;nice:FR;
+nicosia:CY;nijmegen:NL;niksic:ME;nis:RS;noord:AW;nouadhibou:MR;nouakchott:MR;noumea:NC;novato:US;nuapada:IN;nuku alofa:TO;nuremberg:DE;nuuk:GL;nyc:US;oakland:US;oberaargau:CH;odense:DK;odesa:UA;
+oklahoma city:US;olomouc:CZ;olympia:US;omaha:US;omdurman:SD;oran:DZ;oranjestad:AW;orebro:SE;orio al serio:IT;orissa:IN;orlando:US;orleans:FR;osaka:JP;osh:KG;oslo:NO;ostrava:CZ;osun:NG;ottawa:CA;
+ouagadougou:BF;oulu:FI;oxford:GB;oyo:NG;pago pago:AS;palembang:ID;palermo:IT;pali:IN;palikir:FM;palma:ES;palnadu:IN;palo alto:US;panama city:PA;papeete:PF;paramaribo:SR;paris:FR;paris 15 vaugirard:FR;
+parsdorf:DE;parvathipuram manyam:IN;pasadena:US;patan:NP;patna:IN;patra:GR;pecs:HU;peristeri:GR;perth:AU;peschiera borromeo:IT;peshawar:PK;petah tiqva:IL;petaling jaya:MY;petaluma:US;pfaffenweiler:DE;
 philadelphia:US;philipsburg:SX;phnom penh:KH;phoenix:US;phra pradaeng:TH;phuntsholing:BT;pikine:SN;pilsen:CZ;pimpri chinchwad:IN;piraeus:GR;pittsburgh:US;piura:PE;plainview:US;plano:US;pleasanton:US;
 plovdiv:BG;plymouth:MS;podgorica:ME;pointe noire:CG;pokhara:NP;pontevedra:ES;poortugaal:NL;port au prince:HT;port aux francais:TF;port gentil:GA;port harcourt:NG;port louis:MU;port moresby:PG;
 port said:EG;port vila:VU;portland:US;porto:PT;poznan:PL;prague:CZ;praia:CV;pretoria:ZA;princeton:US;pristina:XK;prizren:XK;providenciales:TC;provincia di bergamo:IT;provincia di napoli:IT;puebla:MX;
@@ -167,11 +167,12 @@ sunshine coast:AU;surabaya:ID;surat:IN;surrey:CA;suva:FJ;suwon:KR;swansea:GB;syd
 tamilnadu:IN;tampa:US;tampere:FI;tandai:SB;tangerang:ID;tarawa:KI;tartu:EE;tashkent:UZ;tauranga:NZ;tbilisi:GE;tegucigalpa:HN;tehran:IR;tel aviv:IL;telegana:IN;tempe:US;terfens:AT;thane:IN;the bronx:US;
 the hague:NL;the valley:AI;thessaloniki:GR;thimphu:BT;tianjin:CN;tijuana:MX;tilburg:NL;timisoara:RO;tirana:AL;tiraspol:MD;tirunelveli:IN;tirupathur:IN;toamasina:MG;tokyo:JP;toronto:CA;
 torreano di martignacco:IT;torshavn:FO;toulouse:FR;trento:IT;tripoli:LB;trondheim:NO;trujillo:PE;tucson:US;tuen mun:HK;tulsa:US;tunis:TN;turin:IT;turkmenabat:TM;turku:FI;udaipur:IN;ugchelen:NL;
-ulan bator:MN;ulsan:KR;ulu bedok:SG;uppsala:SE;utrecht:NL;uttrakhand:IN;uxbridge:GB;vacoas:MU;vadodara:IN;vaduz:LI;vaishali:IN;valencia:ES;valmontone:IT;valparaiso:CL;vancouver:CA;vantaa:FI;
-vatican city:VA;venice:IT;victoria:HK;vienna:AT;vientiane:LA;vignate:IT;vijayapura:IN;vijaywada:IN;villa nueva:GT;vilnius:LT;vina del mar:CL;virginia beach:US;wakefield:US;walnut creek:US;waltham:US;
-warsaw:PL;washington:US;washington dc:US;washington dc baltimore area:US;waterford:IE;waterloo:CA;weinfelden:CH;wellington:NZ;west bay:KY;west chester:US;west island:CC;west tripura:IN;westlake:US;
-wichita:US;willemstad:CW;willow glen:US;winchester:US;windhoek:NA;windsor:CA;winejok:SS;winnipeg:CA;winterthur:CH;woodbridge:US;woodside:US;wrocław:PL;wuhan:CN;wuxi:CN;xi an:CN;yangon:MM;yaounde:CM;
-yaren:NR;yerevan:AM;yigo village:GU;yokkaichi:JP;yokohama:JP;zagreb:HR;zamboanga:PH;zaragoza:ES;zarqa:JO;zell im wiesental:DE;zhuhai:CN;zoersel:BE;zuid holland:NL;zurich:CH;zurich oberland:CH
+ulaanbaatar:MN;ulan bator:MN;ulsan:KR;ulu bedok:SG;uppsala:SE;utrecht:NL;uttrakhand:IN;uxbridge:GB;vacoas:MU;vadodara:IN;vaduz:LI;vaishali:IN;valencia:ES;valletta:MT;valmontone:IT;valparaiso:CL;
+vancouver:CA;vantaa:FI;vatican city:VA;venice:IT;victoria:HK;vienna:AT;vientiane:LA;vignate:IT;vijayapura:IN;vijaywada:IN;villa nueva:GT;vilnius:LT;vina del mar:CL;virginia beach:US;wakefield:US;
+walnut creek:US;waltham:US;warsaw:PL;washington:US;washington dc:US;washington dc baltimore area:US;waterford:IE;waterloo:CA;weinfelden:CH;wellington:NZ;west bay:KY;west chester:US;west island:CC;
+west tripura:IN;westlake:US;wichita:US;willemstad:CW;willow glen:US;winchester:US;windhoek:NA;windsor:CA;winejok:SS;winnipeg:CA;winterthur:CH;woodbridge:US;woodside:US;wrocław:PL;wuhan:CN;wuxi:CN;
+xi an:CN;yangon:MM;yaounde:CM;yaren:NR;yerevan:AM;yigo village:GU;yokkaichi:JP;yokohama:JP;zagreb:HR;zamboanga:PH;zaragoza:ES;zarqa:JO;zell im wiesental:DE;zhuhai:CN;zoersel:BE;zuid holland:NL;
+zurich:CH;zurich oberland:CH
 `;
 
 const CITY_BY_NAME = new Map<string, string>();
@@ -248,9 +249,9 @@ export function postalAddress(place: string): PostalAddress | null {
   const countryPart = parts.find(part => part.kind === "country");
   const cityPart = parts.find(part => part.kind === "city");
   const regionPart = parts.find(part => part.kind === "region");
-  const country = countryPart?.country ?? cityPart?.country ?? regionPart?.region.country ?? null;
+  const country = countryPart?.country ?? regionPart?.region.country ?? cityPart?.country ?? null;
   if (!country) return null;
-  const regionCode = regionPart?.region.code ?? null;
+  const regionCode = regionPart && regionPart.region.country === country ? regionPart.region.code : null;
   const locality = parts.find(part => part.kind !== "country" && part.kind !== "region" && part.kind !== "remote")?.raw ?? null;
   return {
     "@type": "PostalAddress",

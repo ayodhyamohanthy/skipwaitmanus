@@ -54,6 +54,23 @@ describe("postalAddress (D-871)", () => {
     expect(postalAddress("Ontario")).toEqual({ "@type": "PostalAddress", addressRegion: "ON", addressCountry: "CA" });
   });
 
+  it("reads a trailing two-letter code as the state or province beside its city", () => {
+    expect(postalAddress("Plymouth, MA")).toEqual({
+      "@type": "PostalAddress", addressLocality: "Plymouth", addressRegion: "MA", addressCountry: "US",
+    });
+    expect(postalAddress("Birmingham, AL")).toEqual({
+      "@type": "PostalAddress", addressLocality: "Birmingham", addressRegion: "AL", addressCountry: "US",
+    });
+    expect(postalAddress("Amsterdam, NH")).toEqual({
+      "@type": "PostalAddress", addressLocality: "Amsterdam", addressRegion: "NH", addressCountry: "NL",
+    });
+    expect(postalAddress("Darwin, NT")).toEqual({
+      "@type": "PostalAddress", addressLocality: "Darwin", addressRegion: "NT", addressCountry: "AU",
+    });
+    expect(postalAddress("Paris, FR")).toEqual({ "@type": "PostalAddress", addressLocality: "Paris", addressCountry: "FR" });
+    expect(postalAddress("Macau, MO")).toEqual({ "@type": "PostalAddress", addressCountry: "MO" });
+  });
+
   it("never turns Remote or a placeholder into a locality", () => {
     expect(postalAddress("Remote")).toBeNull();
     expect(postalAddress("remote")).toBeNull();
