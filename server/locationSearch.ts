@@ -302,7 +302,9 @@ const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "
 // aliases (qa -> Qatar, ai -> Anguilla, hr -> Croatia, bi -> Burundi, pr -> Puerto Rico, pm -> Saint
 // Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing place, so
 // "qa engineer" and "ai engineer" stay title searches.
-const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde"]);
+// SEARCH-abbreviation-place-alias-more (D-906): sr -> Suriname and ba -> Bosnia and Herzegovina are
+// job-title abbreviations too, so "sr engineer" and "ba analyst" stay title searches.
+const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde", "sr", "ba"]);
 // SEARCH-tech-word-place-alias (D-931): tech-skill and role words that are exact gazetteer aliases
 // (rust -> El Cerrito, spring -> Spring, unity -> Unity, sap -> San Pedro Sula, sql -> San Carlos,
 // git -> Geita, seo -> Séguéla, crm -> Catarman, sre -> Sucre, dba -> Duba, mba -> Mombasa, ...) are
