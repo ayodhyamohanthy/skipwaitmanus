@@ -145,9 +145,11 @@ function GoalSetupDialog({ initialStep = 0, onClose }: { initialStep?: number; o
   const settings = useQuery({ queryKey: capacitySettingsKey, queryFn: () => fetchCapacitySettings(fetchToken), retry: false });
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 0), SETUP_LAST_STEP));
   const [picked, setPicked] = useState("");
+  const [capacity, setCapacity] = useState<number | null>(null);
   const area = picked || settings.data?.areas[0] || WORK_FUNCTIONS[0];
+  const capacityValue = Math.min(CAPACITY_MAX, Math.max(CAPACITY_MIN, capacity ?? settings.data?.capacity ?? 3));
   const save = useMutation({
-    mutationFn: (saved: readonly string[]) => saveReferrerPreferences(fetchToken, { preferAreas: orderAreas(area, saved) }),
+    mutationFn: (saved: readonly string[]) => saveReferrerPreferences(fetchToken, { preferAreas: orderAreas(area, saved), referralCapacity: capacityValue }),
     onSuccess: () => {
       for (const queryKey of [capacitySettingsKey, ["referrer-home"], ["referrer-setup"]]) void queryClient.invalidateQueries({ queryKey });
       onClose();
@@ -203,10 +205,15 @@ function GoalSetupDialog({ initialStep = 0, onClose }: { initialStep?: number; o
           <div className="mt-5">
             <BriefcaseBusiness className="h-5 w-5 text-g-ink" aria-hidden="true" />
             <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Choose your lane.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the kinds of roles you can assess and how many referral requests you want to receive.</p>
+            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the main kind of role you can assess and how many referral requests you want to receive.</p>
             <label className="mt-4 block text-g-label text-g-ink">Function
               <span className="relative mt-2 block"><select className="h-(--g-control-h) w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
             </label>
+            <label className="mt-4 grid gap-2 text-g-label text-g-ink">
+              <span>Monthly referral capacity <strong>{capacityValue}</strong></span>
+              <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacityValue} aria-label="Monthly referral capacity" onChange={event => { setCapacity(Number(event.target.value)); if (save.isError) save.reset(); }} className="accent-g-ink" />
+            </label>
+            <p className="mt-1 text-g-meta text-g-ink-2">{capacityValue} referral requests each month</p>
             {settings.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{settings.error.message || "We could not load your referrer settings."} Finish tries again.</p> : null}
             {save.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{save.error.message || "We could not save your referrer settings."}</p> : null}
           </div>

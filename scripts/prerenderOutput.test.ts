@@ -452,9 +452,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
+          // Refs #2344, #2880; PERF-phone-budget-2500 (#2239): the company shell, the /jobs snapshot and
+          // /explore never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && !TOKEN_SHELL_FILES.includes(expected.file));
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && expected.file !== "explore.html" && !TOKEN_SHELL_FILES.includes(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
