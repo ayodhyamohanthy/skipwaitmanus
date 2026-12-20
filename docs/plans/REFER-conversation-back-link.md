@@ -110,4 +110,4 @@ conversation page's own back destination for a signed-in referrer.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-853 (D-515 stand-in, referrer journey focus); docs-only carrier.
+- REFER-conversation-back-link: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 83f2 — 2026-12-20 — branch agent/queue/refer-conversation-back-link. Commit b8a8b5c16: `ReferralConversation.tsx` derives `returnPath` from role and query (`from=inbox` → `/inbox`; referrer → `/queue`; seeker/signed-out → `/requests`); red-first tests in `referralConversation.test.tsx` (66/66) and 12 related files (145 tests) pass; `pnpm check`, token audit, migration lint, deploy triggers and build pass; full local Vitest running; no live proof yet.
