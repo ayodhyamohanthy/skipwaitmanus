@@ -2259,6 +2259,77 @@ describe("SEARCH-common-word-place-split (D-829): common job-search words are ne
   });
 });
 
+describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations are never a leading or trailing place", () => {
+  const abbreviationPlaceResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+      { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+      { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+    ],
+    places: [
+      { kind: "country", id: 1, name: "Qatar", asciiName: "Qatar", aliases: ["Qatar", "QA", "QAT"], countryCode: "QA", population: 2_900_000 },
+      { kind: "country", id: 2, name: "Anguilla", asciiName: "Anguilla", aliases: ["Anguilla", "AI", "AIA"], countryCode: "AI", population: 15_000 },
+      { kind: "country", id: 3, name: "Croatia", asciiName: "Croatia", aliases: ["Croatia", "HR", "HRV"], countryCode: "HR", population: 3_800_000 },
+      { kind: "country", id: 4, name: "Burundi", asciiName: "Burundi", aliases: ["Burundi", "BI", "BDI"], countryCode: "BI", population: 12_000_000 },
+      { kind: "country", id: 5, name: "Puerto Rico", asciiName: "Puerto Rico", aliases: ["Puerto Rico", "PR", "PRI"], countryCode: "PR", population: 3_200_000 },
+      { kind: "country", id: 6, name: "Saint Pierre and Miquelon", asciiName: "Saint Pierre and Miquelon", aliases: ["Saint Pierre and Miquelon", "PM", "SPM"], countryCode: "PM", population: 6_000 },
+      { kind: "country", id: 7, name: "United Kingdom", asciiName: "United Kingdom", aliases: ["United Kingdom", "UK", "GB"], countryCode: "GB", population: 67_000_000 },
+      { kind: "country", id: 8, name: "India", asciiName: "India", aliases: ["India", "IN"], countryCode: "IN", population: 1_400_000_000 },
+      { kind: "country", id: 9, name: "Argentina", asciiName: "Argentina", aliases: ["Argentina", "AR"], countryCode: "AR", population: 46_000_000 },
+      { kind: "region", id: 10, name: "Santiago del Estero", asciiName: "Santiago del Estero", aliases: [], countryCode: "AR", regionCode: "AR.22", population: 0 },
+      { kind: "region", id: 11, name: "England", asciiName: "England", aliases: [], countryCode: "GB", regionCode: "GB.ENG", population: 0 },
+      { kind: "city", id: 100, name: "Santiago del Estero", asciiName: "Santiago del Estero", aliases: ["SDE"], countryCode: "AR", regionCode: "AR.22", population: 400_000, latitude: -27.78, longitude: -64.26, featureCode: "PPL" },
+      { kind: "city", id: 101, name: "London", asciiName: "London", aliases: [], countryCode: "GB", regionCode: "GB.ENG", population: 8_900_000, latitude: 51.5, longitude: -0.12, featureCode: "PPL" },
+    ],
+  })));
+
+  it.each([
+    "qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer",
+    "qa analyst", "qa lead", "qa manager", "qa intern", "qa automation engineer",
+    "hr executive", "hr recruiter", "bi developer", "ai researcher",
+  ])("D-876: q=%j searches the typed words with no split and no company lookup", async q => {
+    const test = fixture({ total: 261, places: abbreviationPlaceResolver });
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(261);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements[0]?.sql).toContain("COUNT(*) AS total");
+    expect(statements.some(statement => statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(false);
+  });
+
+  it("D-876: q=qa engineer answers the same catalog jobs as the same query with an explicit location", async () => {
+    const rows = [row(91)];
+    const plain = fixture({ total: 261, rows, places: abbreviationPlaceResolver });
+    const located = fixture({ total: 261, rows, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }], places: abbreviationPlaceResolver });
+    const plainResult = await plain.store.results(query({ q: "qa engineer" }));
+    const locatedResult = await located.store.results(query({ q: "qa engineer", location: "India" }));
+    expect(plainResult.jobs.map(job => job.id)).toEqual(locatedResult.jobs.map(job => job.id));
+    expect(plainResult.splitQuery).toBeUndefined();
+    expect(plainResult.splitLocation).toBeUndefined();
+    expect(locatedResult.splitQuery).toBeUndefined();
+    expect(locatedResult.splitLocation).toBeUndefined();
+  });
+
+  it("D-876: q=qa engineer in london still splits the place London", async () => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }], places: abbreviationPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "qa engineer in london" }));
+    expect(result.splitQuery).toBe("qa engineer");
+    expect(result.splitLocation).toBe("london");
+  });
+
+  it("D-876: q=uk engineer still splits the place UK", async () => {
+    const test = fixture({ total: 470, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }], places: abbreviationPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "uk engineer" }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("uk");
+  });
+});
+
 describe("SEARCH-new-grad-query (D-810): career-stage words are never a trailing place", () => {
   const newGradRow = { ...row(), title: "New Grad Software Engineer", locations: '["India"]' };
   const engineerRow = { ...row(), title: "Engineer", locations: '["India"]' };

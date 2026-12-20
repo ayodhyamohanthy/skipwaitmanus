@@ -250,7 +250,12 @@ const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
 // mobile -> Mobile, ios -> Ilhéus, ml -> Mali, it -> Italy) are never a trailing or leading place,
 // so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
 // typed instead of split.
-const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
+// SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations that are exact
+// gazetteer aliases (qa -> Qatar, ai -> Anguilla, hr -> Croatia, bi -> Burundi, pr -> Puerto Rico,
+// pm -> Saint Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing
+// place, so "qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst"
+// and "sde engineer" are searched as typed instead of split.
+const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it", "qa", "hr", "ai", "bi", "pr", "pm", "sde"]);
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
