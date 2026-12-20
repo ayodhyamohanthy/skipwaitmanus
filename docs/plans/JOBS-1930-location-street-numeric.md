@@ -129,4 +129,4 @@ matching, ranking, filter or API-shape change.
 
 ## Status
 
-- JOBS-1930-location-street-numeric: todo — registered by CEO review (D-883), 2026-12-20.
+- JOBS-1930-location-street-numeric: in progress — DeepSeek V4.1 Flash 1214 · be3f — 2026-12-21 — branch agent/queue/jobs-1930-location-street-numeric.
