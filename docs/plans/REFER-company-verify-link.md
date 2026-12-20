@@ -183,4 +183,4 @@ signed-out links still use `referrerSignInHref()`; only the signed-in states cha
 
 ## Status
 
-- REFER-company-verify-link: in progress — new-provider-18/deepseekv4.1-flash-1214 · 1e12 — 2026-12-21 — branch agent/queue/refer-company-verify-link.
+- REFER-company-verify-link: review — new-provider-18/deepseekv4.1-flash-1214 · 1e12 — 2026-12-21 — branch agent/queue/refer-company-verify-link, [PR #4115](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4115). Added `client/src/components/refer/ReferrerVerifyLink.tsx` and wired all six company-page and demand links (`ExploreCompany.tsx:219,249`, `ExploreDiscoveredCompany.tsx:97`, `CompanySeoLoading.tsx:77`, `CompanyDemandLine.tsx:31`, `CompanyDemandList.tsx:48`); red-first `referrerVerifyLink.test.tsx` 9/9; affected suites 112 + follow-up 29 pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` green; full vitest 28,193 passed (only the known macOS script failures and two load-flaky tests that pass in isolation). Exact-head CI pending.
