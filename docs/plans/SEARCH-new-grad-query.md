@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-new-grad-query` / Tier 2 |
 | Lane / branch | `search-new-grad-query` / `agent/queue/search-new-grad-query` |
 | Packet | `docs/plans/SEARCH-new-grad-query.md` |
-| Checked | main `e2f7ca72c`, D-808 |
+| Checked | main `e2f7ca72c`, D-810 |
 | Depends on | none |
 
 ## Why
@@ -61,7 +61,7 @@ for job-title words (sales/data/intern); `JOBS-inline-place-query` (D-770), `SEA
     place splits ("new grad in India" -> `{query: "new grad", location: "india"}`, "new grad remote"
     -> `{query: "new grad", location: "remote"}`, "Engineer in Bengaluru", "engineer Raleigh"), the
     D-758/D-789 guards and every D-756/D-762/D-778/D-793 suggestion unchanged.
-- **`server/locationSearch.test.ts`** (red first): a D-808 block pinning `splitTrailingLocation`
+- **`server/locationSearch.test.ts`** (red first): a D-810 block pinning `splitTrailingLocation`
   null for "new grad", "software engineer grad", "engineer mid"; controls "new grad in india" ->
   `{query: "new grad", location: "india"}`, "new grad remote" -> `{query: "new grad", location: "remote"}`,
   "Engineer in Bengaluru", "engineer Raleigh", "Remote roles", "part time", "full time"; keep every
@@ -136,4 +136,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-new-grad-query: todo — registered by CEO review (D-808), 2026-12-20.
+- SEARCH-new-grad-query: todo — registered by CEO review (D-810), 2026-12-20.
