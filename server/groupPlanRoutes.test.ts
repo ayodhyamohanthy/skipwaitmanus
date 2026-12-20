@@ -406,6 +406,52 @@ describe("Group Plan API composition", () => {
     expect(owned.result?.status).toBe("requires_review");
   });
 
+  it("enqueues the activation email automatically after a settled payment (GROUP-qa gap 4)", async () => {
+    const enqueued: string[] = [];
+    let dueLimit = 0;
+    const settledStore: GroupPlanPaymentStore = {
+      hasBoundPayment: async () => true,
+      withBoundPayment: async () => ({
+        matched: true,
+        value: {
+          status: "settled", orderId: "order_1", componentIds: ["comp_1"],
+          settledAllocationIds: ["alloc_1", "alloc_2"], orderState: "paid", eventRecorded: true,
+        },
+      }),
+    };
+    const settler = createGroupPlanWebhookSettler({
+      stores: {
+        payment: settledStore,
+        notifications: {
+          enqueuePaidActivation: async (allocationId: string) => { enqueued.push(allocationId); return { status: "enqueued", allocationId }; },
+          runDue: async (input?: { limit?: number }) => {
+            dueLimit = input?.limit ?? 0;
+            return { claimed: 2, sent: 2, failed: 0, unknown: 0, review: 0, deferred: 0, skipped: 0, stale: 0 };
+          },
+        } as unknown as GroupActivationNotifier,
+      },
+      site: () => SITE, now: () => NOW,
+      providerReads: {
+        readCreditNote: async () => { throw new Error("unused"); },
+        readSubscription: async () => null,
+        readInvoice: async () => ({
+          invoiceId: "inv_1", customerId: "cus_1", subscriptionId: null, status: "paid", currency: "INR",
+          total: 22900, amountPaid: 22900, amountDue: 0, paidAt: new Date(NOW), resourceVersion: 1, paid: true,
+          lineItemsNextOffset: null,
+          lineItems: [{
+            lineItemId: "li_1", entityId: "item_1", entityType: "plan_item_price", quantity: 1, amount: 22900,
+            unitAmount: 22900, discountAmount: 0, taxAmount: 0, pricingModel: "flat_fee", dateFrom: null, dateTo: null, subscriptionId: null,
+          }],
+        }),
+      },
+    });
+    const outcome = await settler({ site: SITE.site, environment: SITE.environment, payment: { eventId: "evt_3", eventType: "payment_succeeded", invoiceId: "inv_1" } });
+    expect(outcome.owned).toBe(true);
+    expect(outcome.result?.status).toBe("settled");
+    expect(enqueued).toEqual(["alloc_1", "alloc_2"]);
+    expect(dueLimit).toBe(2);
+  });
+
   it("runs the bounded reconcile, activation and email jobs and reports their counts", async () => {
     let batchLimit = 0;
     let dueLimit = 0;

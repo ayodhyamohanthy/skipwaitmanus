@@ -310,17 +310,39 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
 }
 
 /** Chargebee webhook settler for GROUP-payments; owned=false leaves legacy obligations unchanged. */
-export function createGroupPlanWebhookSettler(deps: Pick<GroupPlanRouteDeps, "getDb" | "site" | "now" | "stores" | "providerReads"> = {}): (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome> {
+export function createGroupPlanWebhookSettler(deps: Pick<GroupPlanRouteDeps, "getDb" | "site" | "now" | "stores" | "providerReads" | "send" | "origin" | "canEmail"> = {}): (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome> {
   const loadDb = deps.getDb ?? (async () => (await getDb()) as GroupPlanDb | null);
   const loadSite = deps.site ?? currentChargebeeSite;
+  const now = deps.now ?? (() => new Date());
   const store = deps.stores?.payment ?? lazyDbStore(loadDb, createGroupPlanPaymentStore);
   const reads = deps.providerReads ?? defaultProviderReads(loadSite);
-  return createGroupPaymentWebhookSettler({
+  const notificationStore = deps.stores?.notificationStore ?? lazyDbStore(loadDb, createGroupNotificationStore);
+  const notifications = deps.stores?.notifications ?? createGroupActivationNotifier({
+    store: notificationStore, send: deps.send, origin: deps.origin, now, canEmail: deps.canEmail,
+  });
+  const settle = createGroupPaymentWebhookSettler({
     store,
     readInvoice: invoiceId => reads.readInvoice(loadSite().site, loadSite().environment, invoiceId),
     readSubscription: subscriptionId => reads.readSubscription(loadSite().site, loadSite().environment, subscriptionId),
     now: deps.now,
   });
+  return async input => {
+    const outcome = await settle(input);
+    // GROUP-qa gap 4: a settled payment enqueues each newly paid allocation's activation email
+    // automatically. The settlement already committed; a failure here is recovered by the
+    // reconcile batch (enqueueMissingPaid), never by failing the webhook.
+    if (outcome.owned && outcome.result?.status === "settled" && outcome.result.settledAllocationIds.length > 0) {
+      try {
+        for (const allocationId of outcome.result.settledAllocationIds) {
+          await notifications.enqueuePaidActivation(allocationId);
+        }
+        await notifications.runDue({ limit: outcome.result.settledAllocationIds.length });
+      } catch {
+        // The reconcile batch retries any missing activation obligation.
+      }
+    }
+    return outcome;
+  };
 }
 
 export type GroupPlanJobs = {

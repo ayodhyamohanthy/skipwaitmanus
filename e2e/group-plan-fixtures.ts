@@ -458,6 +458,7 @@ export function buildGroupPlanQaApp(world: QaWorld, mock: MockGroupPlanProvider,
   });
   const settler = createGroupPlanWebhookSettler({
     getDb: deps.getDb, site: deps.site, now: deps.now, providerReads: mock.reads,
+    send: mock.send, origin: deps.origin, canEmail: deps.canEmail,
   });
   return { app, jobs, settler, afterSend };
 }
