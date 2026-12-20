@@ -30360,7 +30360,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-remote-work-query.md",
       "syncedTo": "D-830",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

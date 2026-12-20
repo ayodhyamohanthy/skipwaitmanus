@@ -519,11 +519,15 @@ function typedPlace(query: string, folded: string): string {
 /**
  * D-813: the words before a trailing place when the query is a leading "remote" phrase. "remote in india"
  * and "remote jobs in india" have no title words; "remote engineer in india" keeps "engineer" as the title
- * search. Null when the words before the place are not a leading "remote" phrase.
+ * search. D-830: "remote work in india", "remote work jobs in india" and "work remote in india" are the
+ * same leading remote phrase. Null when the words before the place are not a leading "remote" phrase.
  */
 function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
   const tokens = splitQuery.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0 || tokens[0]!.toLowerCase() !== "remote") return null;
+  if (tokens.length === 0) return null;
+  const first = tokens[0]!.toLowerCase();
+  const second = tokens[1]?.toLowerCase() ?? "";
+  if (first !== "remote" && !(first === "work" && second === "remote")) return null;
   if (isBareRemotePhrase(splitQuery) || isRemoteJobsQuery(splitQuery)) return { query: "" };
   const leading = splitLeadingRemote(splitQuery);
   return leading ? { query: leading.query } : null;
