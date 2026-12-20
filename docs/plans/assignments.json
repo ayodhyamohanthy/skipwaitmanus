@@ -31825,6 +31825,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-907 CEO review (money and funnel numbers; D-018, D-086, D-393 (a), D-593, D-704, D-710, D-800, D-174, D-153, D-437, D-434, D-200, D-085): main 68b702292. server/flowBaseline.ts:135-145 counts every expire transition in transitions (expiriesTotal/expiriesLast7), while loadTransitionsSince (server/flowBaselineSource.ts:47-48) reads every referralTransitionEvents row since the window start with no request filter; the weekly table, latency samples and north-star share apply isRealAsk (!operatorSet.has(domain) && isDemandEligibleSeeker(request), server/flowBaseline.ts:110, shared/companyDemand.ts:83-87, D-704/D-710/D-800) and loadRequests drops the sandbox seeker's rows (server/flowBaselineSource.ts:36-39, D-393 (a)). GoalFlowBaselinePanel.tsx:53 labels the card Expiries, last 7 days with detail N unclaimed asks expired in the window. Fixture on main 68b702292 (clock 2026-12-20 12:00 UTC, operatorDomains [skipwait.me], five asks created 2026-12-15 each with an expire transition on 2026-12-18: one real acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask, plus an expire transition for request id 99 absent from loadRequests) reports expiries {total:6,last7Days:6} while the latest week reads asks 1, expired 1. D-800's packet explicitly kept expiries unchanged; no open row or PR covers the Expiries card (ADMIN-baseline-hired-outcome D-736 is the weekly outcome classification; ADMIN-baseline-active-reverify D-794 is external referrer freshness). Fix: in server/flowBaseline.ts count an expire transition only when createdById.has(transition.requestId) (the map already holds every real ask, including one created before the window, set before the weekly bucket lookup at :125-126); keep the weekly table, latency, north-star share, waiting demand, external referrers, coverage, coverageSummary, demandSummary, subscribers and dataQuality unchanged. Red-first server/flowBaseline.test.ts: the fixture above gives expiries {total:1,last7Days:1}; a real ask created before the window whose expire transition is inside the window still counts; existing fixtures unchanged. Shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-hired-outcome and ADMIN-baseline-weekly-scope rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "REFER-employee-header-signin",
+      "title": "The header Sign in on the referrer door /refer and the employee guides /for-employees and /how-employees-refer-candidates opens the seeker sign-in instead of the work-email referrer sign-in: point GoalStaticFrame's link at referrerSignInHref() on those three pages (D-030, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-employee-header-signin.md",
+      "tier": 2,
+      "lane": "refer-employee-header-signin",
+      "branch": "agent/queue/refer-employee-header-signin",
+      "status": "todo",
+      "syncedTo": "D-909",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/pages/ReferDoor.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/components/goal/goalStaticFrame.test.tsx",
+        "client/src/pages/referDoor.test.tsx",
+        "client/src/pages/goal/policy/guideNextStep.test.tsx",
+        "docs/plans/REFER-employee-header-signin.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-909 CEO review (D-515 stand-in, referrer supply focus; D-030, D-064, D-153, D-508, D-511, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web 194643ed1, API ef668b890): GET https://skipwait.me/refer, GET https://skipwait.me/for-employees and GET https://skipwait.me/how-employees-refer-candidates each serve the prerendered header <nav aria-label=\"Site\"> with <a href=\"/sign-in\" ...>Sign in</a>; /sign-in with no intent query defaults to the seeker side (Find a referral, personal email or Google) at client/src/pages/goal/sign-in/GoalSignInPage.tsx:86-91, while D-030 says referrer-facing surfaces use referrerSignInHref() and never offer personal email or social login. Code read 20 Dec 2026 (main 25ea719e0): client/src/components/goal/GoalStaticFrame.tsx:50-51 hardcodes <a href=\"/sign-in\">Sign in</a>; client/src/pages/ReferDoor.tsx:36 renders <GoalStaticFrame> with no sign-in option; client/src/pages/goal/policy/GoalGuidePage.tsx:62 renders <GoalStaticFrame chromeLang=...> and the two employee guides carry callout (client/src/content/guides.ts:235,239 and :412,416) pointing at /refer, and client/src/components/refer/PolicyCheck.tsx:73 already uses referrerSignInHref() for the door's single commit. Fix per packet docs/plans/REFER-employee-header-signin.md: add optional signInHref?: string (default /sign-in) to GoalStaticFrame and use it for the header Sign in link; pass signInHref={referrerSignInHref()} from client/src/pages/ReferDoor.tsx and from client/src/pages/goal/policy/GoalGuidePage.tsx when guide.callout is set, keeping other guides and static pages on /sign-in; red-first tests in client/src/components/goal/goalStaticFrame.test.tsx (default keeps /sign-in; signInHref renders the referrer href), client/src/pages/referDoor.test.tsx (header Sign in is referrerSignInHref()) and a guide test (employee guides use referrerSignInHref(), a seeker guide keeps /sign-in). Keep the door's policy question, commit href, callout, next step and the /sign-in page unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-employee-header-signin.md."
     }
   ]
 }

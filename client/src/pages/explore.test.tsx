@@ -1049,6 +1049,22 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
   });
 
+  it("D-892: a career-stage answer shows its jobs and links See all jobs to /jobs?q=<words>&level=2", async () => {
+    searchState.value = "?q=fresher%20engineer";
+    const levelJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 2,
+      referrerPresence: "none",
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "fresher engineer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: levelJobs, splitQuery: "engineer", splitLevel: 2,
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “fresher engineer”" }).getAttribute("href")).toBe("/jobs?q=engineer&level=2");
+  });
+
   it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
     searchState.value = "?q=wipro.com";
     stubDirectory(ALL_OPEN, [], { search: {
