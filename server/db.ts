@@ -55,7 +55,7 @@ import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
 import { buildSignInCodeFunnel, emptySignInCodeFunnel } from "./signInCodeFunnel";
 import { SIGN_IN_CODE_ACTIONS } from "../shared/signInCodeFunnel";
-import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel } from "../shared/activationFunnel";
+import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
@@ -4686,6 +4686,26 @@ export async function getDomainIntegrity(limit = 100) {
   return buildDomainIntegrityReport(rows, limit);
 }
 
+/**
+ * D-937: read the aggregate visit counter for the same window as the activation funnel. A missing
+ * table or failed read returns null so the visit step stays not measured rather than showing zero.
+ */
+async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, since: Date, nowMs: number): Promise<ActivationFunnelVisitRow[] | null> {
+  try {
+    const sinceDay = since.toISOString().slice(0, 10);
+    const todayDay = new Date(nowMs).toISOString().slice(0, 10);
+    const result = await db.execute(sql`
+      SELECT DATE_FORMAT(\`day\`, '%Y-%m-%d') AS \`day\`, \`step\`, \`source\`, \`device\`, \`count\`
+      FROM funnelDaily
+      WHERE \`day\` >= ${sinceDay} AND \`day\` <= ${todayDay}
+    `);
+    const rows = result[0] as unknown as Array<{ day: string; step: string; source: string; device: string; count: number | string }>;
+    return rows.map(row => ({ day: row.day, step: row.step, source: row.source, device: row.device, count: Number(row.count) }));
+  } catch {
+    return null;
+  }
+}
+
 export async function getReferralFlowHealth() {
   const db = await getDb();
   if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
@@ -4694,7 +4714,7 @@ export async function getReferralFlowHealth() {
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const nowMs = Date.now();
   const activationSince = new Date(nowMs - DEFAULT_ACTIVATION_FUNNEL_DAYS * 86_400_000);
-  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers, companyDomainRows] = await Promise.all([
+  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
     // the current status. The builder ignores ids outside the non-sandbox request list.
@@ -4722,6 +4742,8 @@ export async function getReferralFlowHealth() {
     // D-828: listed companies' registered domains only, so coverage gaps count a company's whole domain family.
     db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
       .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
+    // D-937: aggregate valid job-link preview counts by source and device for the same window.
+    readFunnelDailyRows(db, activationSince, nowMs),
   ]);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
@@ -4743,7 +4765,7 @@ export async function getReferralFlowHealth() {
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), Date.now()),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter) }),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows }),
   };
 }
 
