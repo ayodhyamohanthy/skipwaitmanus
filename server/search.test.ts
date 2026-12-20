@@ -1662,6 +1662,9 @@ describe("SEARCH-jobs-in-place-query (D-795): a place-only job query answers tha
     ["careers in india", "india"],
     ["new york jobs", "new york"],
     ["jobs in usa", "usa"],
+    ["jobs in the uk", "uk"],
+    ["jobs in the united states", "united states"],
+    ["careers in the uk", "uk"],
   ] as const)("%j reads %j's jobs with no title words and splitPlaceOnly", async (query, place) => {
     const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
       workMode === "place" ? [bengaluruJob] : catalog);
@@ -1736,7 +1739,9 @@ describe("SEARCH-remote-in-place-query (D-813): a leading remote plus a place is
   const remoteUs = job({ id: 904, title: "Software Engineer", locations: ["USA"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
   const remoteLondon = job({ id: 905, title: "Software Engineer", locations: ["London"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
   const onsiteIndia = job({ id: 906, title: "Backend Engineer", locations: ["India"], workMode: "onsite", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
-  const catalog = [remoteIndia, remoteBengaluru, remoteIndiaAnalyst, remoteUs, remoteLondon, onsiteIndia];
+  const remoteUk = job({ id: 907, title: "Software Engineer", locations: ["UK"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteUnitedStates = job({ id: 908, title: "Data Analyst", locations: ["United States"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [remoteIndia, remoteBengaluru, remoteIndiaAnalyst, remoteUs, remoteLondon, onsiteIndia, remoteUk, remoteUnitedStates];
   const remoteInPlace = (query: string, location?: string) => catalog.filter(row =>
     row.workMode === "remote"
     && (!location || row.locations.some(place => place.toLowerCase() === location.toLowerCase()))
@@ -1758,6 +1763,10 @@ describe("SEARCH-remote-in-place-query (D-813): a leading remote plus a place is
     ["remote work in india", "india", [901, 903]],
     ["remote in usa", "usa", [904]],
     ["remote in london", "london", [905]],
+    ["remote in the uk", "uk", [907]],
+    ["remote jobs in the uk", "uk", [907]],
+    ["remote in the united states", "united states", [908]],
+    ["remote jobs in the united states", "united states", [908]],
   ] as const)("%j reads the Remote work mode in %j with no title words", async (query, place, ids) => {
     const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
       workMode === "remote" ? remoteInPlace(q, location) : catalog);
