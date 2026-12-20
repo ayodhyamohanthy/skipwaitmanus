@@ -30035,6 +30035,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-813 CEO review (seeker journey, search; D-503, D-798, D-772, D-777, D-770, D-795, D-464, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 6de6f114c, API 68af2fde3) GET /api/search?q=remote%20in%20india&locationDetails=1&offset=0 answers kind company-name, total 1505, discovered [Remote], locationResult {location india, state matched, query remote}; ?q=remote%20in%20bengaluru 1505; ?q=remote%20jobs%20in%20india 0; ?q=remote%20engineer%20in%20india 11878; ?q=remote%20in%20india&loc=India and &loc=Remote 0; while /api/jobs/results?workMode=remote&location=India answers 205, &location=Bengaluru 11, &location=United%20States 2214, &location=London 74; controls ?q=remote%20jobs (20 jobs, total 4710, locationResult remote matched) and ?q=remote%20data%20analyst (locationResult remote matched query data analyst) work. Code: server/search.ts:670 splitTrailingLocation splits the trailing place first so remote in india becomes query remote + location india; :684 isRemoteJobsQuery null; :696 splitLeadingRemote null for the single word remote; :149,195 rankedSearchJobs/rankedSearchPage support workMode remote or place but not remote+place; shared/jobsResults.ts:178-205; shared/search.ts:101-153 has splitQuery/splitPlaceOnly but no splitWorkMode/splitLocation; client/src/pages/explore/universalSearch.ts:164; UniversalSearchResults.tsx:91-117. Fix: in server/search.ts read a leading remote (optionally with a job-search word) plus in <place> or a trailing place as the Remote work mode in that place (workMode remote + location filter), returning kind job-title, the place's remote jobs, total = remote-in-place count, locationResult {location <place>, state matched}, additive splitWorkMode remote and splitLocation <place> (no splitQuery); explicit loc/workMode wins; remote data analyst, remote jobs, engineer in bengaluru, jobs in bengaluru and every existing fixture unchanged. shared/search.ts optional splitWorkMode/splitLocation; client universalSearch.ts/UniversalSearchResults.tsx See all jobs link /jobs?workMode=remote&location=<place>, paged list uses the place, alert offer hidden. Red-first tests in server/search.test.ts, shared/search.test.ts, client/src/pages/explore/universalSearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-in-place-query/; live readback after deploy. Shares server/search.ts, shared/search.ts, client/src/pages/explore/universalSearch.ts and UniversalSearchResults.tsx with the open JOBS-remote-in-place, SEARCH-employment-type-jobs-query, SEARCH-work-mode-phrases, SEARCH-company-title-query and LOC-typeahead rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SUPPLY-kit-truth.md",
+      "syncedTo": "D-814",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SUPPLY-kit-truth",
+      "title": "The D-064 supply outreach kit has drifted from live product truth: rewrite its referral-link location, no-expiry demand, money wording, obsolete gaps and retired openToReferrals field against current decisions and pin the truth",
+      "lane": "supply-kit-truth",
+      "branch": "agent/queue/supply-kit-truth",
+      "owns": [
+        "docs/SUPPLY_SPRINT.md",
+        "scripts/supplyKitContract.test.ts",
+        "docs/plans/SUPPLY-kit-truth.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-814 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-015, D-128, D-173, D-180, D-174, D-219, D-089/D-421, D-147, D-176, D-624, D-729, D-805, D-153, D-437, D-434, D-515, D-085): docs/SUPPLY_SPRINT.md (last touched Oct 24) says waiting requests expire after 7 days (line 32); the referral link is a Fast-Track Link card on /queue (116, 241); quotes 3 free credits and credits wording (128, 131, 252); lists D-050 not live, deleted CandidatePreviewCard.tsx and rejected D-035 (142, 247-250); reads openToReferrals:true from /api/companies (264). Current main f4927d395: ASK_NO_EXPIRY_ENABLED true (shared/askNoExpiry.ts:15), REQUEST_INBOX_LINK_ENABLED true and Your referral link (GoalReferralLinkPanel) only on /referrer-home (GoalReferrerHome.tsx:327), /queue has no link card (MyCompanyInbox.tsx:337-351), moneyCopy.ts:30-41 is referral-only and banded sale on, ReferrerCreditsCard unmounted, D-050 done and D-147 keeps declines charged, live /api/companies?limit=1000 returns 749 companies with keys blurb, domains, functions, industry, initials, location, name, slug and 0 openToReferrals. Fix: rewrite docs/SUPPLY_SPRINT.md to current truth and check every link live; add scripts/supplyKitContract.test.ts (node env, briefContract.test.ts pattern) pinning the live link location/name, no-expiry demand, current money facts, founder-only and private-copy rules, and absence of Fast-Track Link, openToReferrals, Referral credits, 3 free credits, expire after 7 days, CandidatePreviewCard, D-050 not live and standalone credit(s). Docs only; no outreach sent; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
