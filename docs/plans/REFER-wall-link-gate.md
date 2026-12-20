@@ -112,4 +112,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-wall-link-gate: todo — registered by CEO review (D-935) — 2026-12-21.
+- REFER-wall-link-gate: in progress — DeepSeek V4.1 Flash 1214 · 22ff — 2026-12-21 — branch agent/queue/refer-wall-link-gate. `GoalWallLink.tsx` gates on `access.status` (`checking` loading, `error` retryable `GoalErrorState`, `code_required` `GoalWorkEmailStepUp`, `unverified` `/verify` card, `verified` manage page); red-first tests in `GoalWallLink.test.tsx` (6 pass); `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` green; full vitest 28,129 passed with the 3 known macOS temp-path script failures and 1 flaky test that passes in isolation; PR opened.
