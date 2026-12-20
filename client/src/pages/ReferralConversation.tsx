@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRoute } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
+import { GoalAppShell, GoalEmptyState, GoalErrorState } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ConversationSignInGate, SeekerConversation } from "./conversation/SeekerConversation";
 import { ReferrerConversation } from "./conversation/ReferrerConversation";
 import { useLiveMessages } from "./conversation/useLiveMessages";
 import { ShareWinCard } from "@/components/thread/ShareWinCard";
 import { canMessage, companyName, isAccepted } from "@/components/thread/threadModel";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { acceptReview, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, withdrawThreadRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { acceptReview, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, ThreadCodeRequiredError, withdrawThreadRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
 import { trpc } from "@/lib/trpc";
 
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
@@ -33,6 +36,10 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // REFER-conversation-stepup (D-057/D-245): the thread read was refused until this session confirms
+  // the work email; the page shows the in-session step-up and then opens the same thread in place.
+  const [codeRequired, setCodeRequired] = useState(false);
+  const access = useReferrerAccess();
   const [passed, setPassed] = useState(false);
   // #2078: a step back ends this referrer's access, so the page closes in place instead of reloading a refused request.
   const [steppedBack, setSteppedBack] = useState(false);
@@ -61,6 +68,7 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
     setLoading(true); setError("");
     try {
       const thread = await loadThread(requestId, fetchToken);
+      setCodeRequired(false);
       setRole(thread.role); setRequest(thread.request);
       if (!canMessage(thread.role, thread.request)) { setMessages([]); return; }
       try {
@@ -69,11 +77,23 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         messagesLoadFailed.current = false;
         setMessageError("");
       } catch (reason) { messagesLoadFailed.current = true; setMessageError(errorText(reason, "We could not load these private messages")); }
-    } catch (reason) { setError(errorText(reason, "We could not open this private thread")); }
+    } catch (reason) {
+      if (reason instanceof ThreadCodeRequiredError) { setCodeRequired(true); setError(""); }
+      else { setCodeRequired(false); setError(errorText(reason, "We could not open this private thread")); }
+    }
     finally { setLoading(false); }
   }, [fetchToken, isSignedIn, requestId, validId]);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  // After GoalWorkEmailStepUp confirms the code, useReferrerAccess re-checks and flips to verified:
+  // reload the same thread in place so the person never has to reopen the link.
+  const lastAccessStatus = useRef(access.status);
+  useEffect(() => {
+    const previous = lastAccessStatus.current;
+    lastAccessStatus.current = access.status;
+    if (codeRequired && previous !== "verified" && access.status === "verified") void reload();
+  }, [access.status, codeRequired, reload]);
 
   // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages
   // every few seconds (visible and online only) so a reply appears without a reload. An answer that raced a send,
@@ -94,6 +114,30 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   });
 
   if (!isSignedIn) return <ConversationSignInGate returnPath={returnPath} />;
+
+  // REFER-conversation-stepup (D-057/D-245): a referrer whose session needs the in-session work-email
+  // step-up confirms the work email here; the same thread opens in place once the verdict is verified.
+  // Never the standalone code sign-in, and no request detail is shown before the code.
+  if (codeRequired) {
+    return (
+      <GoalAppShell active={returnPath === "/inbox" ? "inbox" : "queue"} pageTitle="Conversation" referrerSurface>
+        {access.status === "code_required" ? <GoalWorkEmailStepUp access={access.access} /> : null}
+        {access.status === "error" ? (
+          <div data-skipwait-screen="referral-conversation-step-up" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
+            <GoalErrorState className="px-0" title="We couldn’t check your verification." body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
+          </div>
+        ) : null}
+        {access.status === "unverified" ? (
+          <div data-skipwait-screen="referral-conversation-step-up" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
+            <GoalEmptyState title="Verify your work email." body="A one-time code confirms your company before you can open this conversation." action={{ label: "Add work email", href: "/verify" }} />
+          </div>
+        ) : null}
+        {access.status === "checking" || access.status === "verified" || access.status === "signed-out" ? (
+          <p role="status" className="mx-auto max-w-[520px] px-4 py-8 text-g-body text-g-ink-2">{loading ? "Opening this private thread…" : "Checking your verification…"}</p>
+        ) : null}
+      </GoalAppShell>
+    );
+  }
 
   const send = async () => {
     const body = draft.trim();

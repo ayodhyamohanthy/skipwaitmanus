@@ -2,10 +2,11 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
@@ -18,6 +19,7 @@ import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
@@ -197,8 +199,13 @@ export default function GoalReferrerHome() {
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
+  const referrerAccess = useReferrerAccess();
   const queryKey = ["referrer-home", userId ?? null] as const;
   const home = useQuery({ queryKey, queryFn: () => fetchReferrerHome(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
+  // D-057 (D-901): once the in-session work-email code is confirmed, re-read the home now this session passes the gate.
+  useEffect(() => {
+    if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
+  }, [referrerAccess.status, home.data?.access.codeRequired, home.refetch]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -220,6 +227,13 @@ export default function GoalReferrerHome() {
   const nowMs = Date.now();
   const view = home.data ? deriveReferrerHome(home.data, nowMs) : null;
   const company = view?.company ?? null;
+  // D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; never the
+  // load error and its retry that can never pass the session gate.
+  const stepUpAccess = referrerAccess.status === "code_required"
+    ? referrerAccess.access
+    : home.data?.access.codeRequired
+      ? home.data.access
+      : null;
   const setPaused = (paused: boolean) => { if (!pause.isPending && online) pause.mutate(paused); };
   const nextStep = view?.atCapacity
     ? { reason: "Your referral capacity is full. Raise it in referral settings to receive new requests.", href: "/referrer-setup", label: "Review referral settings" }
@@ -233,11 +247,13 @@ export default function GoalReferrerHome() {
 
   return (
     <main data-skipwait-screen="referrer-home" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
-      <GoalIntro companyName={view?.verified ? company?.name ?? "work email" : undefined} />
+      <GoalIntro companyName={stepUpAccess ? undefined : view?.verified ? company?.name ?? "work email" : undefined} />
       {!online ? <OfflineNotice /> : null}
 
       <div className="mt-6 max-w-[760px]">
-        {home.isPending ? (
+        {stepUpAccess ? (
+          <GoalWorkEmailStepUp access={stepUpAccess} />
+        ) : home.isPending ? (
           <>
             <GoalNextStep reason="We are checking your verified access and referral queue.">
               <GoalButton variant="primary" touch="large" asChild><Link href="/queue">Open referral queue</Link></GoalButton>

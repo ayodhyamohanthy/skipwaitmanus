@@ -7,7 +7,7 @@ import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { readCompanySeoBootstrap } from "@/lib/companySeo";
 import { formatDay } from "@/lib/displayPrefs";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 
@@ -74,6 +74,6 @@ export function CompanySeoRouteLoading({ fallback }: { fallback: ReactNode }) {
         <a href={source.boardUrl} target="_blank" rel="noopener noreferrer" className={LINK}>Open {company.name}’s {source.provider} careers source<span className="sr-only"> (opens in a new tab)</span></a>{" · Checked "}<GoalNum>{formatDay(source.checkedAt)}</GoalNum>
       </li>)}</ul>
     </section>
-    <p className="mt-4 text-g-meta text-g-ink-2">Work at {company.name}? <a href={referrerSignInHref()} className={LINK}>Verify your work email to give referrals</a>. You decide each request.</p>
+    <div className="mt-4 text-g-meta text-g-ink-2">Work at {company.name}? <ReferrerVerifyLink companyDomain={company.identity.domain} className={LINK}>Verify your work email to give referrals</ReferrerVerifyLink>. You decide each request.</div>
   </main>;
 }
