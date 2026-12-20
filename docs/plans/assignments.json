@@ -204,6 +204,36 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-for-connector-query",
+      "title": "The connector \"for\" is read as a place (Fortaleza alias FOR) and stays in the title query: \"remote jobs for software engineer\" answers 0 on /jobs and 85 on /explore (vs 475 and 3,644), \"for software engineer\" 0 on /jobs (vs 3,644), \"engineer for stripe\" 3 (vs 157), \"designer for stripe\" 0 (vs 23)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-for-connector-query.md",
+      "tier": 2,
+      "lane": "search-for-connector-query",
+      "branch": "agent/queue/search-for-connector-query",
+      "status": "todo",
+      "syncedTo": "D-964",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-for-connector-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-964 CEO review (seeker journey, search; D-790, D-829, D-783, D-770, D-772, D-777, D-796, D-811, D-813, D-815, D-830, D-837, D-845, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 47fb0d200, main 5deb95e5b): GET /api/jobs/results?q=for%20software%20engineer answers total 0 with splitQuery software engineer and splitLocation for while ?q=software%20engineer answers 3,644; ?q=for%20engineer 0 (splitLocation for) vs ?q=engineer 11,878; ?q=remote%20jobs%20for%20software%20engineer 0 (splitQuery software engineer, splitWorkMode remote, splitLocation for) vs ?q=remote%20software%20engineer 475; ?q=remote%20jobs%20for%20data%20analyst 0 vs 10; ?q=remote%20jobs%20for%20designer 0 vs 826; ?q=remote%20jobs%20for%20product%20manager 0 vs 1,281; ?q=remote%20work%20for%20data%20analyst 0 vs 10; ?q=engineer%20for%20stripe 3 vs ?q=engineer%20stripe 157; ?q=designer%20for%20stripe 0 vs 23; ?q=software%20engineer%20for%20stripe 1 vs 50; ?q=jobs%20for%20software%20engineer 3,644 (works: stripJobSearchWord drops the leading jobs for pair); GET /api/search?q=remote%20jobs%20for%20software%20engineer answers total 85 with locationResult remote matched query for software engineer while ?q=remote%20software%20engineer answers 3,644 with query software engineer; ?q=remote%20jobs%20for%20data%20analyst 0 (query for data analyst) vs 103; ?q=remote%20jobs%20for%20designer 7 vs 826; ?q=remote%20jobs%20for%20product%20manager 11 vs 1,281; ?q=for%20software%20engineer 3,644 with locationResult for none query software engineer; ?q=engineer%20for%20stripe 3 vs 157; ?q=designer%20for%20stripe 0 vs 23; ?q=software%20engineer%20for%20stripe 1 vs 50. Code on main 5deb95e5b: server/locationSearch.ts:253 (COMMON_WORD_PLACE_ALIASES), :256-290 (splitTrailingLocation), :294-320 (splitLeadingLocation); shared/jobsResults.ts:277-294 (splitLeadingRemote); shared/jobTitleTerms.ts:159-180 (stripRoleAtConnector, at only); server/data/gazetteer.json Fortaleza BR id 3399415 population 2,400,000 alias FOR; server/jobExplorerStore.ts:817 (placeCandidate), :868-918 (D-783 strip). Fix: guard for as a common connector word in splitLeadingLocation and splitTrailingLocation (never a place, like COMMON_WORD_PLACE_ALIASES); drop a leading connector for from the title reading (like stripRoleAtConnector for at: for software engineer -> software engineer; engineer for stripe -> engineer stripe; designer for stripe -> designer stripe; software engineer for stripe -> software engineer stripe); drop a leading for after a leading remote phrase in splitLeadingRemote (remote jobs for software engineer -> software engineer; remote work for data analyst -> data analyst); so /api/jobs/results?q=remote%20jobs%20for%20software%20engineer answers 475 with splitQuery software engineer and splitWorkMode remote, ?q=for%20software%20engineer 3,644 with no splitLocation for, ?q=engineer%20for%20stripe 157, ?q=designer%20for%20stripe 23, ?q=software%20engineer%20for%20stripe 50, ?q=remote%20jobs%20for%20data%20analyst 10, ?q=remote%20jobs%20for%20designer 826, ?q=remote%20jobs%20for%20product%20manager 1,281, ?q=remote%20work%20for%20data%20analyst 10; /api/search?q=remote%20jobs%20for%20software%20engineer answers 3,644 with locationResult remote/software engineer, ?q=remote%20jobs%20for%20data%20analyst 103, ?q=engineer%20for%20stripe 157, ?q=for%20software%20engineer 3,644 with no locationResult for; keep every existing control unchanged (jobs for software engineer 3,644, remote software engineer 475, remote jobs 4,709, remote work jobs 4,709, engineer stripe 157, engineer at stripe 157, for alone, a company whose name contains for, explicit workMode/location and exact=1). Red-first tests in shared/jobTitleTerms.test.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-for-connector-query.md."
+    },
+    {
       "id": "SENTRY-dec3",
       "title": "Fix the recurring production errors in the Dec 3 Sentry list: a page that fails to load after a deploy reloads once, the health probes stop creating performance issues, and the scheduled-job health read uses one query",
       "row": "ROADMAP",
@@ -32765,36 +32795,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "id": "SEARCH-for-connector-query",
-      "title": "The connector \"for\" is read as a place (Fortaleza alias FOR) and stays in the title query: \"remote jobs for software engineer\" answers 0 on /jobs and 85 on /explore (vs 475 and 3,644), \"for software engineer\" 0 on /jobs (vs 3,644), \"engineer for stripe\" 3 (vs 157), \"designer for stripe\" 0 (vs 23)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-for-connector-query.md",
-      "tier": 2,
-      "lane": "search-for-connector-query",
-      "branch": "agent/queue/search-for-connector-query",
-      "status": "todo",
-      "syncedTo": "D-964",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/jobTitleTerms.ts",
-        "shared/jobTitleTerms.test.ts",
-        "shared/jobsResults.ts",
-        "shared/jobsResults.test.ts",
-        "server/locationSearch.ts",
-        "server/locationSearch.test.ts",
-        "server/jobExplorerStore.ts",
-        "server/jobExplorerStore.test.ts",
-        "server/search.ts",
-        "server/search.test.ts",
-        "client/src/pages/jobs/JobsResultsPage.test.tsx",
-        "client/src/pages/explore/universalSearch.test.tsx",
-        "docs/plans/SEARCH-for-connector-query.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-964 CEO review (seeker journey, search; D-790, D-829, D-783, D-770, D-772, D-777, D-796, D-811, D-813, D-815, D-830, D-837, D-845, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 47fb0d200, main 5deb95e5b): GET /api/jobs/results?q=for%20software%20engineer answers total 0 with splitQuery software engineer and splitLocation for while ?q=software%20engineer answers 3,644; ?q=for%20engineer 0 (splitLocation for) vs ?q=engineer 11,878; ?q=remote%20jobs%20for%20software%20engineer 0 (splitQuery software engineer, splitWorkMode remote, splitLocation for) vs ?q=remote%20software%20engineer 475; ?q=remote%20jobs%20for%20data%20analyst 0 vs 10; ?q=remote%20jobs%20for%20designer 0 vs 826; ?q=remote%20jobs%20for%20product%20manager 0 vs 1,281; ?q=remote%20work%20for%20data%20analyst 0 vs 10; ?q=engineer%20for%20stripe 3 vs ?q=engineer%20stripe 157; ?q=designer%20for%20stripe 0 vs 23; ?q=software%20engineer%20for%20stripe 1 vs 50; ?q=jobs%20for%20software%20engineer 3,644 (works: stripJobSearchWord drops the leading jobs for pair); GET /api/search?q=remote%20jobs%20for%20software%20engineer answers total 85 with locationResult remote matched query for software engineer while ?q=remote%20software%20engineer answers 3,644 with query software engineer; ?q=remote%20jobs%20for%20data%20analyst 0 (query for data analyst) vs 103; ?q=remote%20jobs%20for%20designer 7 vs 826; ?q=remote%20jobs%20for%20product%20manager 11 vs 1,281; ?q=for%20software%20engineer 3,644 with locationResult for none query software engineer; ?q=engineer%20for%20stripe 3 vs 157; ?q=designer%20for%20stripe 0 vs 23; ?q=software%20engineer%20for%20stripe 1 vs 50. Code on main 5deb95e5b: server/locationSearch.ts:253 (COMMON_WORD_PLACE_ALIASES), :256-290 (splitTrailingLocation), :294-320 (splitLeadingLocation); shared/jobsResults.ts:277-294 (splitLeadingRemote); shared/jobTitleTerms.ts:159-180 (stripRoleAtConnector, at only); server/data/gazetteer.json Fortaleza BR id 3399415 population 2,400,000 alias FOR; server/jobExplorerStore.ts:817 (placeCandidate), :868-918 (D-783 strip). Fix: guard for as a common connector word in splitLeadingLocation and splitTrailingLocation (never a place, like COMMON_WORD_PLACE_ALIASES); drop a leading connector for from the title reading (like stripRoleAtConnector for at: for software engineer -> software engineer; engineer for stripe -> engineer stripe; designer for stripe -> designer stripe; software engineer for stripe -> software engineer stripe); drop a leading for after a leading remote phrase in splitLeadingRemote (remote jobs for software engineer -> software engineer; remote work for data analyst -> data analyst); so /api/jobs/results?q=remote%20jobs%20for%20software%20engineer answers 475 with splitQuery software engineer and splitWorkMode remote, ?q=for%20software%20engineer 3,644 with no splitLocation for, ?q=engineer%20for%20stripe 157, ?q=designer%20for%20stripe 23, ?q=software%20engineer%20for%20stripe 50, ?q=remote%20jobs%20for%20data%20analyst 10, ?q=remote%20jobs%20for%20designer 826, ?q=remote%20jobs%20for%20product%20manager 1,281, ?q=remote%20work%20for%20data%20analyst 10; /api/search?q=remote%20jobs%20for%20software%20engineer answers 3,644 with locationResult remote/software engineer, ?q=remote%20jobs%20for%20data%20analyst 103, ?q=engineer%20for%20stripe 157, ?q=for%20software%20engineer 3,644 with no locationResult for; keep every existing control unchanged (jobs for software engineer 3,644, remote software engineer 475, remote jobs 4,709, remote work jobs 4,709, engineer stripe 157, engineer at stripe 157, for alone, a company whose name contains for, explicit workMode/location and exact=1). Red-first tests in shared/jobTitleTerms.test.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-for-connector-query.md."
     }
   ]
 }
