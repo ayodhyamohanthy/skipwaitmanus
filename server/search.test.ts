@@ -4128,6 +4128,58 @@ describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier in t
   });
 });
 
+describe("SEARCH-leading-place-space-qualifier (D-967): a place-first query with a space-qualified place in the one search box", () => {
+  const austinJob = job({ id: 951, title: "Backend Engineer", locations: ["Austin"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const austinRemoteJob = job({ id: 954, title: "Backend Engineer", locations: ["Austin"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const nyJob = job({ id: 952, title: "Backend Engineer", locations: ["New York City"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const londonJob = job({ id: 953, title: "Backend Engineer", locations: ["London"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [austinJob, austinRemoteJob, nyJob, londonJob];
+  const storedPlace = (place: string) => place === "austin tx" || place === "austin" ? "Austin" : place === "new york ny" ? "New York City" : place === "london uk" || place === "london" ? "London" : "";
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ loadDirectory: async () => snapshot([]), ...over });
+
+  it.each([
+    ["austin tx engineer", "austin tx", [951, 954]],
+    ["new york ny engineer", "new york ny", [952]],
+    ["london uk engineer", "london uk", [953]],
+  ] as const)("%j splits query engineer with the typed location %j", async (queryText, place, ids) => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => catalog.filter(row => row.locations.includes(storedPlace(location ?? ""))));
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    expect(result.jobs.map(hit => hit.id).sort()).toEqual([...ids].sort());
+    expect(result.locationResult).toMatchObject({ location: place, state: "matched", query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it.each([
+    ["austin tx hybrid jobs", "hybrid", "austin tx", 951],
+    ["austin tx remote jobs", "remote", "austin tx", 954],
+    ["london uk remote jobs", "remote", "london uk", 953],
+  ] as const)("%j reads the %j work mode in %j with no title words", async (queryText, mode, place, jobId) => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === mode && location === place ? catalog.filter(row => row.workMode === mode && row.locations.includes(storedPlace(place))) : catalog);
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, place, [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual([jobId]);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe(place);
+    expect(result).not.toHaveProperty("splitQuery");
+    expect(result).toHaveProperty("locationResult", { location: place, state: "matched" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps the unqualified leading place and the trailing space-qualified form unchanged", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => catalog.filter(row => row.locations.includes(storedPlace(location ?? ""))));
+    const leading = await runUniversalSearch("austin engineer", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "austin");
+    expect(leading.locationResult).toMatchObject({ location: "austin", query: "engineer" });
+    const trailing = await runUniversalSearch("engineer in austin tx", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "austin tx");
+    expect(trailing.locationResult).toMatchObject({ location: "austin tx", query: "engineer" });
+  });
+});
+
 describe("SEARCH-bare-place-query (D-862): a bare multi-word place is the place's jobs, not a title word", () => {
   const sfJob = job({ id: 901, title: "Software Engineer", locations: ["San Francisco"], workMode: "onsite", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
   const nyJob = job({ id: 902, title: "Data Analyst", locations: ["New York"], workMode: "onsite", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
