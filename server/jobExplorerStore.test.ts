@@ -1812,6 +1812,30 @@ describe("D-770 inline place split", () => {
   });
 });
 
+describe("SEARCH-place-postal-qualifier (D-850): a comma-qualified place splits into the Location filter", () => {
+  it.each([
+    ["engineer in San Francisco, CA", "San Francisco, CA"],
+    ["engineer in London, UK", "London, UK"],
+    ["engineer in New York, NY", "New York, NY"],
+    ["engineer in Austin, TX", "Austin, TX"],
+    ["engineer in Toronto, ON", "Toronto, ON"],
+    ["engineer in Sydney, NSW", "Sydney, NSW"],
+  ] as const)("q=%j splits to query engineer and location %j", async (q, place) => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: JSON.stringify([place.split(",")[0]]), workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe(place);
+  });
+
+  it("keeps a comma-qualified tail that resolves to no place unsplit", async () => {
+    const test = fixture({ total: 2 });
+    const result = await test.store.results(query({ q: "engineer in San Francisco, ZZ" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+});
+
 describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a trailing place", () => {
   it.each([
     ["engineer in the united states", "united states"],
@@ -1851,8 +1875,7 @@ describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a 
     const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
     const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
     expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
-    expect(splitStatements.slice(1)).toEqual(explicitStatements);
-  });
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);  });
 });
 
 describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () => {
