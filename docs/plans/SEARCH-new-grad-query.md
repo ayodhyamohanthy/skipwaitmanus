@@ -136,4 +136,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-new-grad-query: todo — registered by CEO review (D-810), 2026-12-20.
+- SEARCH-new-grad-query: in progress — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/search-new-grad-query
