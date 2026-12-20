@@ -31606,6 +31606,30 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-notifications.md",
+      "syncedTo": "D-878",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-notifications",
+      "title": "An agent acting for a seeker cannot read or mark read their private updates: the notifications routes are session-only and the agent API has no notifications route (D-443)",
+      "lane": "agent-act-notifications",
+      "branch": "agent/queue/agent-act-notifications",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-878 CEO review (D-443, D-178, D-141, D-434, D-085): live API 7a3c6408f with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/interests, 401 Sign in to view your private updates on GET /api/notifications, 401 Sign in to update your private notifications on POST /api/notifications/1/read, and 404 Not found on GET /api/agent/v1/notifications. server/privateReferralRoutes.ts:527,569 are session-only (list whitelists id, category, title, body, readAt, createdAt, kind, refId, requestWithdrawn at :534; read validates a positive integer id and calls deps.markNotificationRead(identity.account.id, notificationId) at :576); server/db.ts:5793 listNotifications(userId) and :5804 markNotificationRead(userId, notificationId) (own-only where id and userId, idempotent readAt update); drizzle/schema.ts:1957 the notifications table; server/seekerAgentRoutes.ts has no notifications route; client/public/llms.txt:67 lists the grant REST surface with no notifications path; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes, propose_ask with no notifications tool. Add GET /api/agent/v1/notifications (any live grant: own updates with the person's whitelist, newest first) and POST /api/agent/v1/notifications/:notificationId/read (needs the draft scope, AGENT_ERROR.notificationsScope, strict positive integer id, same markNotificationRead(grant.userId, notificationId), { success: true }, never reports another user's id) behind the existing agent switch and agentGuard; wire listNotifications/markNotificationRead through optional deps in server/seekerAgentDeps.ts; one audit event naming only the action and notification id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; notification creation, email delivery and preferences stay person-only."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/REFER-impact-verify-link.md",
       "syncedTo": "D-882",
       "status": "done",
