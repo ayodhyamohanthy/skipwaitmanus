@@ -45,6 +45,7 @@ import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
+import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { useReachTelemetry } from "./explore/reachTelemetry";
@@ -549,10 +550,8 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
   const { suggestions, discovered, query } = search;
   // Only Explore knows whether the directory also has no row for the query.
   const noMatch = unlisted;
-  const options: ({ kind: "directory"; item: (typeof suggestions)[number] } | { kind: "discovered"; item: DiscoveredCompany })[] = [
-    ...suggestions.map(item => ({ kind: "directory" as const, item })),
-    ...discovered.map(item => ({ kind: "discovered" as const, item })),
-  ];
+  // SEARCH-top-employer-first (D-797): merge directory suggestions and discovered companies by match quality.
+  const options = orderCompanyOptions(query, suggestions, discovered);
   const open = !dismissed && !confirm && options.length > 0;
 
   useEffect(() => { setActive(-1); }, [query, suggestions, discovered]);

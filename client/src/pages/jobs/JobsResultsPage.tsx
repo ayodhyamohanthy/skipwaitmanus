@@ -88,7 +88,8 @@ export default function JobsResultsPage() {
   // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
   // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
   // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
-  const nextQuery = splitLocation ? splitQuery : splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
+  // D-798: "remote in india" comes back with splitWorkMode and splitLocation but no splitQuery; clear the words.
+  const nextQuery = splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
   useEffect(() => {
     if (nextQuery === undefined || (!splitLocation && splitWorkMode !== "remote")) return;
     const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
