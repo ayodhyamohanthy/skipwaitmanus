@@ -29775,7 +29775,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-summary.md",
       "syncedTo": "D-799",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
