@@ -94,7 +94,7 @@ function WorldwideContent({ document, online, retry }: { document: IdentifiedDoc
         {document.sources.map(source => <li key={source.key} className="break-words"><a href={source.boardUrl} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>Open {document.name}’s {source.provider} careers source<span className="sr-only"> (opens in a new tab)</span></a>{" · Checked "}<GoalNum>{formatDay(source.checkedAt)}</GoalNum></li>)}
       </ul> : null}
     </section>
-    <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2">Work at {document.name}? <Link href={referrerSignInHref(`/companies/${document.identity.domain}`)} className={TEXT_LINK}>Verify your work email to give referrals</Link>. You decide each request.</p>
+    <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2">Work at {document.name}? <Link href={referrerSignInHref()} className={TEXT_LINK}>Verify your work email to give referrals</Link>. You decide each request.</p>
   </>;
 }
 
