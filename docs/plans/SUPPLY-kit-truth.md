@@ -143,4 +143,5 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 ## Status
 
 - SUPPLY-kit-truth: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8b06 — 2026-12-20 — branch agent/queue/supply-kit-truth
+- 20 Dec 2026: kit rewritten against current product truth, pinned by `scripts/supplyKitContract.test.ts` (red before the rewrite: 4 failed, 1 passed; green after: 5/5); every `/` route named in the kit checked live on skipwait.me (all HTTP 200: `/sign-in?intent=referrer`, `/queue`, `/inbox`, `/referrer-home`, `/referrer-setup`, `/referrer/impact`, `/verify`, `/post-opportunity`, `/explore`, `/explore/wipro`, `/wall`, `/help`, `/support`); `/api/companies?limit=1000` live read 20 Dec 2026: 749 companies, keys `blurb, domains, functions, industry, initials, location, name, slug`, 0 `openToReferrals`. Full gate evidence follows after the local gate.
 - 20 Dec 2026: registered by CEO review D-814 (D-515 stand-in, D-064 supply focus); docs-only carrier.
