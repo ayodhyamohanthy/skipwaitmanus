@@ -303,6 +303,23 @@ describe("Group Plan API composition", () => {
     expect(quoted.body.code).toBe("group_terms_unconfirmed");
   });
 
+  // GROUP-draft-cancel (owner, 20 Dec): a buyer who walks away from a draft can clear it, and only a draft.
+  it("cancels the buyer's draft, is idempotent, and hides another buyer's order", async () => {
+    // A quote does not move the order out of draft (confirm does), so the refusal for a non-draft order is
+    // proven where the state machine lives: server/groupPlanOrders.test.ts covers quoted, paid and complete.
+    const { app } = world({}, { identity: buyerIdentity });
+    const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
+    const order = created.body.order;
+    const cancelled = await request(app).post(`/api/group-plans/orders/${order.id}/cancel`).set(SAME_ORIGIN).send({ groupId: order.groupId });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.order.state).toBe("cancelled");
+    // The same call again is a no-op for the buyer, not an error.
+    expect((await request(app).post(`/api/group-plans/orders/${order.id}/cancel`).set(SAME_ORIGIN).send({ groupId: order.groupId })).status).toBe(200);
+
+    const other = world({}, { identity: otherBuyerIdentity });
+    expect((await request(other.app).post(`/api/group-plans/orders/${order.id}/cancel`).set(SAME_ORIGIN).send({ groupId: order.groupId })).status).toBe(404);
+  });
+
   it("resolves a claim token without consuming it, refuses the wrong address and binds the verified candidate once", async () => {
     const { app, claim } = world({}, { identity: candidateIdentity, dbRows: [{ canonicalPersonId: 11, suspended: false }] });
     const resolved = await request(app).get("/api/group/claim/gpc_token");
