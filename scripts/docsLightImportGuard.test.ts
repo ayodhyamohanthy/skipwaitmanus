@@ -18,7 +18,10 @@ import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const SOURCE_DIRS = ["client/src", "server", "shared", "src"];
 const SOURCE_FILE = /\.(?:ts|tsx|js|jsx|mjs|cjs)$/;
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
+// Every way a module reaches another module: `from "x"`, `import("x")`, `require("x")` and the bare
+// side-effect form `import "x"`. The side-effect form matters most here: it is the one a type check
+// would reject today, and this guard exists for the case where the type check does not run.
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   let entries: string[];
@@ -42,11 +45,10 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-/** Repo-relative targets of every relative import in the source tree. */
-function admittedImports() {
+/** Admitted docs-only targets of every relative import in the given sources. Pure, so a test can plant one. */
+export function admittedImportsIn(entries: Array<{ file: string; text: string }>) {
   const found: Array<{ from: string; to: string }> = [];
-  for (const file of SOURCE_DIRS.flatMap((dir) => sourceFiles(dir))) {
-    const text = readFileSync(join(root, file), "utf8");
+  for (const { file, text } of entries) {
     for (const match of text.matchAll(SPECIFIER)) {
       const specifier = match[1];
       if (!specifier.startsWith(".")) continue;
@@ -57,9 +59,31 @@ function admittedImports() {
   return found;
 }
 
+/** Repo-relative targets of every relative import in the real source tree. */
+function admittedImports() {
+  return admittedImportsIn(
+    SOURCE_DIRS.flatMap((dir) => sourceFiles(dir)).map((file) => ({ file, text: readFileSync(join(root, file), "utf8") })),
+  );
+}
+
 describe("no build imports a file the docs-light path would skip", () => {
   it("finds no source import of an admitted docs-only path", () => {
     expect(admittedImports()).toEqual([]);
+  });
+
+  it("catches every import form, including the bare side-effect one", () => {
+    const forms = [
+      'import x from "../docs/DECISIONS.md";',
+      'const x = await import("../docs/DECISIONS.md");',
+      'const x = require("../docs/DECISIONS.md");',
+      'import "../docs/DECISIONS.md";',
+    ];
+    for (const text of forms) {
+      expect(admittedImportsIn([{ file: "shared/probe.ts", text }]), text).toEqual([
+        { from: "shared/probe.ts", to: "docs/DECISIONS.md" },
+      ]);
+    }
+    expect(admittedImportsIn([{ file: "shared/probe.ts", text: 'import x from "./fine.ts";' }])).toEqual([]);
   });
 
   it("keeps the known build input out of the allow-list", () => {
