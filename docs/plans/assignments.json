@@ -10188,7 +10188,7 @@
       "tier": 2,
       "lane": "qa-alerts-channels-welcome-target",
       "branch": "agent/queue/qa-alerts-channels-welcome-target",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-880",
       "dependsOn": [],
       "owns": [
