@@ -48,7 +48,7 @@ describe("REFER-email-review-rules (D-893): rules facts on the review-link paylo
     const { app } = appFor({ resolveReferrerReviewEmailLink: resolve });
     const response = await request(app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(response.status).toBe(200);
-    expect(response.body.review).toEqual({ ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], rules: { rules, ruleAnswers: answers, rulesStillMatch: true } });
+    expect(response.body.review).toEqual({ ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], rules: { rules, ruleAnswers: answers, rulesStillMatch: true } });
     expect(response.headers["cache-control"]).toBe("private, no-store");
     expect(JSON.stringify(response.body)).not.toMatch(/candidateName|fileName|Ada/);
   });
@@ -58,7 +58,7 @@ describe("REFER-email-review-rules (D-893): rules facts on the review-link paylo
     const { app } = appFor({ resolveReferrerReviewEmailLink: resolve });
     const response = await request(app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(response.status).toBe(200);
-    expect(response.body.review).toEqual({ ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
+    expect(response.body.review).toEqual({ ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
   });
 
   it("drops a malformed rules payload instead of failing the review link", async () => {
@@ -66,6 +66,6 @@ describe("REFER-email-review-rules (D-893): rules facts on the review-link paylo
     const { app } = appFor({ resolveReferrerReviewEmailLink: resolve });
     const response = await request(app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(response.status).toBe(200);
-    expect(response.body.review).toEqual({ ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
+    expect(response.body.review).toEqual({ ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
   });
 });

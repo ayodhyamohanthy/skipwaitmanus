@@ -94,15 +94,17 @@ function GoalPostOpportunityBody() {
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return <div data-skipwait-screen="post-opportunity-step-up">{accessHeading}<GoalWorkEmailStepUp access={access.access} /></div>;
   if (access.status === "signed-out" || access.status === "unverified") {
+    // D-919: a signed-in account without a verified work email adds one at the in-portal /verify
+    // enrollment; a signed-out visitor keeps the canonical referrer sign-in helper href (never a
+    // hand-written URL and never a seeker sign-in control).
+    const verifyHref = access.status === "unverified" ? "/verify" : referrerSignInHref("/post-opportunity");
     return (
       <div data-skipwait-screen="post-opportunity-access" className="max-w-[560px] px-5 py-8 max-gdesk:px-4">
         <span className="grid h-11 w-11 place-items-center rounded-[10px] border border-g-hairline text-g-ink"><Lock className="h-5 w-5" aria-hidden="true" /></span>
         <div className="mt-5"><Kicker>YOUR NEXT STEP</Kicker></div>
         <h1 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Verify your work email first.</h1>
         <p className="mt-3 text-g-body leading-[1.6] text-g-ink-2">Company opportunities are shared only by verified employees. Your name and work email remain private.</p>
-        {/* Packet guardrail 2: the referrer sign-in is the canonical helper href, never a
-            hand-written URL and never a seeker sign-in control. */}
-        <div className="mt-6"><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/post-opportunity")}>Verify work email</Link></GoalButton></div>
+        <div className="mt-6"><GoalButton variant="primary" asChild><Link href={verifyHref}>Verify work email</Link></GoalButton></div>
       </div>
     );
   }

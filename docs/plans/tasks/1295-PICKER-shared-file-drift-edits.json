@@ -1,0 +1,21 @@
+{
+  "id": "PICKER-shared-file-drift-edits",
+  "title": "The shared-file-drift gate flags a legitimate row edit (status todo→done, owns appended) as lines lost from main: compare only lines main added after the PR's fork point, against the PR head (HEAD^2 on a merge ref), with red-first tests (D-920, D-868)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-shared-file-drift-edits.md",
+  "tier": 2,
+  "lane": "picker-shared-file-drift-edits",
+  "branch": "agent/queue/picker-shared-file-drift-edits",
+  "status": "todo",
+  "syncedTo": "D-946",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/sharedFileDrift.mjs",
+    "scripts/sharedFileDrift.test.ts",
+    "docs/plans/PICKER-shared-file-drift-edits.md",
+    "docs/plans/tasks/1295-PICKER-shared-file-drift-edits.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-946 CEO review (board truth focus; D-920, D-868, D-166, D-370, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 7fde66a85): scripts/sharedFileDrift.mjs:75-95 checkSharedFiles compares main's copy (base = HEAD^1 on a pull-request merge ref) with the merge ref's copy (head = HEAD) line-by-line; merge-base(base, head) is base itself, so atBase is main's copy and the atBase === headText short-circuit never fires for a PR that touched the file; lostLines (:48-57) then counts every line of main's copy missing from the merge ref's copy, so a PR that edits a row's own field (status todo to done, or appending owns entries so the previous last line gains a comma) fails the queue gate (branch naming, D-166) with the stale-copy-revert message. Evidence 21 Dec 2026: PR #4115 (REFER-company-verify-link, merged ce0968bf9) run 50677139515 failed docs/plans/assignments.json would lose 1 line(s) main carries, e.g. docs/plans/assignments.json (owns appended); PR #4112 (ANALYTICS-funnel-visit) run 50675031097 failed would lose 2 line(s) main carries (status todo to done + owns edit); PR #4117 (DRIVE-referrer-gate) run 50677271529 failed would lose 1 line(s) main carries, e.g. status todo (status todo to done); PR #4101 and PR #4109 also failed; PRs that did not edit assignments.json (#4096, #4097, #4099, #4106) passed. Fix per packet docs/plans/PICKER-shared-file-drift-edits.md: add resolveHead (HEAD^2 on a pull-request merge ref, HEAD otherwise) and forkPoint (merge-base of base and the PR head); make lostLines(mainText, headText, forkText) ignore lines present at the fork point and report only lines main added after the fork that the PR head lacks; compare main's copy with the PR head's copy in checkSharedFiles; keep resolveBase, the output wording and exit codes; red-first scripts/sharedFileDrift.test.ts (keep the incident and merge-ref race tests, add fork-aware lostLines and resolveHead tests, add a passing status/owns edit test and a failing main-added-line test). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-shared-file-drift-edits.md."
+}
