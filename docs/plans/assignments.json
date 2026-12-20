@@ -30407,7 +30407,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-unmarked-fixed-bug-issues.md",
       "syncedTo": "D-884",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
