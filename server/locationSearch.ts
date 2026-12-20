@@ -189,8 +189,14 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   // D-756: a bare ambiguous city name ("San Francisco", "SF", "Dublin") gets one bare-name
   // suggestion first, matching every spelling the facet groups under that name; the specific
   // City, Region, Country suggestions stay after it, and a qualified query stays precise.
+  // D-854: when the exact city match is only an alias of the query and an exact country match
+  // exists ("USA" → Concord), the country comes first and no bare city name is added.
   const exactCity = sharedRegion ? undefined : exactMatches.find(match => match.place.kind === "city");
-  if (exactCity) {
+  const exactCountry = exactMatches.some(match => match.place.kind === "country");
+  const cityNamedByQuery = exactCity
+    ? [exactCity.place.name, exactCity.place.asciiName].some(name => foldLocation(name) === folded)
+    : false;
+  if (exactCity && (cityNamedByQuery || !exactCountry)) {
     const sameName = places.search(exactCity.place.name, { exact: true, kinds: ["city"], limit: 2 });
     if (sameName.length > 1) addBareName(exactCity.place.name, "city");
   }
@@ -234,9 +240,16 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     // D-804: a tail longer than three words is still a place when it is an everyday country name
     // ("united states of america"); every other long tail stays unsplit as before.
     if ((!scoped && size > 3 && !isCountryAlias(places, countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
-    let rest = tokens.slice(0, -size);
-    const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
-    if (afterIn) rest = rest.slice(0, -1);
+    // D-837: "in the" is one connector, so "engineer in the united states" and "engineer in the uk"
+    // leave neither word in the title query and the two-letter place rule still sees "in".
+    const before = tokens.slice(0, -size);
+    const endsIn = foldLocation(before[before.length - 1] ?? "") === "in";
+    const endsInThe = !endsIn
+      && foldLocation(before[before.length - 1] ?? "") === "the"
+      && foldLocation(before[before.length - 2] ?? "") === "in";
+    const afterIn = endsIn || endsInThe;
+    let rest = before;
+    if (afterIn) rest = before.slice(0, endsInThe ? -2 : -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
     if (location.split(" ").some(word =>

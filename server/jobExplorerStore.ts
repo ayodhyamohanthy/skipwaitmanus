@@ -853,8 +853,30 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
               const only = leadingPlace ? placeOnlyJobQuery(query.q, leadingPlace) : null;
               if (only && !(only.remote && query.workMode !== undefined)) applyPlaceOnly(only);
               else {
-                query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
-                splitValues = { ...splitValues, splitQuery: stripped.query };
+                // D-845: after the job-search word is stripped, re-read the kept words for a leading remote
+                // phrase or a trailing place (an explicit work mode or chosen place still wins, D-514).
+                const keptQuery = jobsResultsQuerySchema.parse({ ...query, q: kept });
+                const remoteKept = splitLeadingRemoteQuery(keptQuery);
+                let keptPlace: { query: string; location: string } | null = null;
+                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")) {
+                  try { keptPlace = await splitTrailingLocation(kept); } catch { keptPlace = null; }
+                }
+                if (remoteKept.splitWorkMode === "remote") {
+                  query = remoteKept.query;
+                  splitValues = {
+                    ...splitValues,
+                    ...(remoteKept.splitQuery === undefined ? {} : { splitQuery: remoteKept.splitQuery }),
+                    splitWorkMode: remoteKept.splitWorkMode,
+                    ...(remoteKept.splitLocation === undefined ? {} : { splitLocation: remoteKept.splitLocation }),
+                  };
+                } else if (keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query)) {
+                  const place = typedSplitPlace(kept, keptPlace.location);
+                  query = jobsResultsQuerySchema.parse({ ...query, q: keptPlace.query, location: place });
+                  splitValues = { ...splitValues, splitQuery: keptPlace.query, splitLocation: place };
+                } else {
+                  query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
+                  splitValues = { ...splitValues, splitQuery: stripped.query };
+                }
               }
             }
           }
