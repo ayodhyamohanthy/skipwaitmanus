@@ -112,8 +112,8 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -132,21 +132,27 @@ jobs:
       - name: Classify the change from the pinned diff
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           # H1: the event's own counts, evaluated here so `toJSON()` still tells
           # the number 0 from the string "0". The job always starts; this value
           # only lets the classifier fail red when the counts contradict the
           # pinned diff.
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           # M1: only a pull request against the default branch may fast-path.
-          BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
+          BASE_IS_DEFAULT_BRANCH: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch) || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Canonical task list
         run: node scripts/queueJsonCanonical.mjs --check
+      # CI-docs-light-on-main: a push whose every changed path is documentation installs nothing and
+      # typechecks nothing, because the code in that commit is the code of the commit before it. The
+      # script gates below still run, so the register, the queue, the row files and the review gate are
+      # checked on exactly the commits that change them.
       - name: Install dependencies
+        if: ${{ steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Typecheck
+        if: ${{ steps.classify.outputs.docs_only != 'true' }}
         # tsc needs more than the default old-space on this tree; OOM exits 1
         # with no diagnostics (verified: 8GB local run passes with zero errors).
         run: NODE_OPTIONS=--max-old-space-size=6144 pnpm check
@@ -213,8 +219,8 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -230,10 +236,10 @@ jobs:
       - name: Classify the change from the pinned diff
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
-          BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
+          BASE_IS_DEFAULT_BRANCH: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch) || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
         if: ${{ steps.classify.outputs.marker_only != 'true' && (steps.classify.outputs.docs_only != 'true' || matrix.shard == 1) }}
@@ -295,8 +301,8 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -312,10 +318,10 @@ jobs:
       - name: Classify the change from the pinned diff
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
-          BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
+          BASE_IS_DEFAULT_BRANCH: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch) || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
