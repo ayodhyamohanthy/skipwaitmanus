@@ -580,3 +580,38 @@ describe("short country names (LOC-typeahead-country-short-names, D-854)", () =>
     expect(places.matcher("India")(["Bengaluru, India"])).toBe(true);
   });
 });
+
+describe("SEARCH-place-space-qualifier (D-856): a space-separated state or country qualifier resolves and matches the place alone", () => {
+  it("resolves space-qualified locations without a comma", () => {
+    const places = resolver();
+    expect(places.resolve(["Austin TX"]).placeIds).toEqual(expect.arrayContaining([4671654, 1002, 6252001]));
+    expect(places.resolve(["New York NY"]).placeIds).toEqual(expect.arrayContaining([7010, 6252001]));
+    expect(places.resolve(["Toronto ON"]).placeIds).toEqual(expect.arrayContaining([6167865, 6093943, 6251999]));
+    expect(places.resolve(["San Francisco CA"]).placeIds).toEqual(expect.arrayContaining([5391959, 1004, 6252001]));
+    expect(places.resolve(["London UK"]).placeIds).toEqual(expect.arrayContaining([2643743]));
+    expect(places.resolve(["Bengaluru India"]).placeIds).toEqual(expect.arrayContaining([1277333, 1267701, 1269750]));
+  });
+
+  it("matches space-qualified queries the same as the place alone", () => {
+    const places = resolver();
+    for (const [query, stored] of [
+      ["Austin TX", "Austin"],
+      ["New York NY", "New York"],
+      ["Toronto ON", "Toronto"],
+      ["San Francisco CA", "San Francisco"],
+      ["London UK", "London"],
+      ["Bengaluru India", "Bengaluru"],
+    ] as const) {
+      expect(places.matcher(query)([stored]), `${query} vs ${stored}`).toBe(true);
+    }
+    expect(places.matcher("Austin TX")(["London"])).toBe(false);
+  });
+
+  it("keeps comma-qualified and mixed-order places as they were", () => {
+    const places = resolver();
+    expect(places.matcher("Austin, TX")(["Austin"])).toBe(true);
+    expect(places.matcher("India - Bengaluru")(["Bengaluru, India"])).toBe(true);
+    expect(places.matcher("Paris Brazil")(["Paris, France"])).toBe(false);
+    expect(places.resolve(["Paris Brazil"]).placeIds).toEqual([]);
+  });
+});

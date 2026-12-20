@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-role-remote-place-query` / Tier 2 |
 | Lane / branch | `search-role-remote-place-query` / `agent/queue/search-role-remote-place-query` |
 | Packet | `docs/plans/SEARCH-role-remote-place-query.md` |
-| Checked | main `80fbe5d9b`, live API `de39dc424`, D-871 |
+| Checked | main `80fbe5d9b`, live API `de39dc424`, D-957 |
 | Depends on | none (shares `server/search.ts`, `shared/jobsResults.ts` and `server/jobExplorerStore.ts` with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 
 ## Why
@@ -147,4 +147,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-remote-place-query: todo — registered by CEO review (D-871), 2026-12-20.
+- SEARCH-role-remote-place-query: todo — registered by CEO review (D-957), 2026-12-20.
