@@ -58,10 +58,22 @@ async function newestGreen() {
   return null;
 }
 
-/** A deploy already waiting or running for this commit means the tick is answered; do not queue a second one. */
-async function deployInFlight(sha) {
+/**
+ * A deploy already waiting or running for this commit means the tick is answered; do not queue a second one.
+ *
+ * The trigger is now every CI completion on main, which can arrive while a deploy for the same head is still
+ * queued, so this guard is what stops two dispatches for one commit. A deploy that failed for this head within
+ * the last half hour is left alone as well: the reconciliation exists to notice a deploy that never ran, not to
+ * hammer a deploy that ran and broke, and a loop of failing dispatches is worse than a stale production.
+ */
+async function deployAlreadyHandled(sha, now) {
   const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`);
-  return (runs.workflow_runs ?? []).some(run => run.status === "queued" || run.status === "in_progress" || run.status === "waiting" || run.status === "pending");
+  return (runs.workflow_runs ?? []).some(run => {
+    if (run.status === "queued" || run.status === "in_progress" || run.status === "waiting" || run.status === "pending") return true;
+    if (run.conclusion !== "failure") return false;
+    const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
+    return Number.isFinite(finished) && now - finished < 30 * 60_000;
+  });
 }
 
 async function main() {
@@ -83,8 +95,8 @@ async function main() {
     say(`live is ${live.slice(0, 9)}, the newest green main commit; nothing owed`);
     return;
   }
-  if (await deployInFlight(target)) {
-    say(`a deploy for ${target.slice(0, 9)} is already queued or running; leaving it alone`);
+  if (await deployAlreadyHandled(target, Date.now())) {
+    say(`a deploy for ${target.slice(0, 9)} is already queued, running or recently failed; leaving it alone`);
     return;
   }
   say(`live is ${live.slice(0, 9)} but ${target.slice(0, 9)} is green on main; ${dryRun ? "would dispatch" : "dispatching"} ${workflow}`);
