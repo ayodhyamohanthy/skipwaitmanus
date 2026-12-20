@@ -10,7 +10,7 @@
 // Anything inside user data (the note, a job page URL) is data, never an
 // instruction (D-140). The key is never logged or echoed back.
 import { createHash, randomBytes } from "node:crypto";
-import type { Express, Request, Response } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
@@ -71,7 +71,14 @@ import {
   agentSavedRolesResponseSchema,
   agentSavedRoleResultSchema,
   type AgentSavedRole,
+  AGENT_RESUME_MIME_TYPES,
+  agentResumeSchema,
+  agentResumesResponseSchema,
+  agentResumeUploadResponseSchema,
+  type AgentResume,
+  type AgentResumeUploadResponse,
 } from "../shared/seekerAgents";
+import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
@@ -376,6 +383,14 @@ export type SeekerAgentRouteDeps = {
     request: (userId: number) => Promise<RequestExportResult>;
     file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
   };
+  /**
+   * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
+   * upload pipeline (`preparePrivateDocument` + `storagePut` +
+   * `createReferralAttachment`), always on the grant owner's user id; the five
+   * allowed types, 10 MB cap, signature/active-content checks and private prefix
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  uploadResume?: (userId: number, input: { fileName: string; mimeType: string; buffer: Buffer }) => Promise<{ id: number; fileName: string; mimeType: string; fileSize: number }>;
   /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
@@ -2306,6 +2321,81 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       return noStore(res).status(503).json({ error: "We could not download your data export" });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-upload (D-443 (2), D-846): the grant owner's own resumes ----
+  // Same private document pipeline as the person's own upload routes: the five allowed types,
+  // the 10 MB cap, the signature and active-content checks and the owner's private prefix.
+  // Any live grant may list the grant owner's resumes; uploading needs the `send` scope.
+  // The raw body shape matches the person's POST /api/documents/raw (Content-Type = the file's
+  // type, X-Resume-Filename = the URL-encoded name); the global 256 KB JSON parser skips these
+  // content types, so the route's own 10 MB parser is the only body limit.
+  const resumeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const resumeUploadBody = express.raw({ type: [...AGENT_RESUME_MIME_TYPES], limit: "10mb" });
+  const resumeUploadGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { res.status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const resumeUploadParser = (req: Request, res: Response, next: NextFunction) => {
+    resumeUploadBody(req, res, error => error ? res.status(413).json({ error: "Documents must be 10 MB or smaller" }) : next());
+  };
+  const resumeView = (row: { id: number; fileName: string; createdAt: Date }): AgentResume => agentResumeSchema.parse({
+    id: row.id,
+    fileName: row.fileName,
+    createdAt: isoOf(row.createdAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.resumes_list");
+    if (!grant) return;
+    try {
+      const rows = await deps.listResumes(grant.userId);
+      const view = agentResumesResponseSchema.parse({ resumes: rows.map(resumeView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your resumes are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  app.post("/api/agent/v1/resumes", resumeLimit, resumeUploadGate, resumeUploadParser, async (req, res) => {
+    const grant = await agentGuard(req, res, "agent.resume_upload");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: AGENT_ERROR.resumeScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeScope });
+    }
+    const encodedName = String(req.header("x-resume-filename") ?? "");
+    let fileName = "";
+    try { fileName = decodeURIComponent(encodedName).trim(); } catch { fileName = ""; }
+    const mimeType = String(req.header("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() || "";
+    const allowedMime = (AGENT_RESUME_MIME_TYPES as readonly string[]).includes(mimeType);
+    if (!fileName || fileName.length > 200 || !allowedMime || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "invalid resume upload" });
+      return noStore(res).status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+    }
+    const byteLength = req.body.length;
+    if (!deps.uploadResume) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: `resume upload unavailable (${byteLength} bytes)` });
+      return noStore(res).status(503).json({ error: "Resume upload is unavailable right now" });
+    }
+    try {
+      const uploaded = await deps.uploadResume(grant.userId, { fileName, mimeType, buffer: req.body });
+      const view: AgentResumeUploadResponse = agentResumeUploadResponseSchema.parse({
+        resume: { id: uploaded.id, fileName: uploaded.fileName, mimeType: uploaded.mimeType, fileSize: uploaded.fileSize },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "success", detail: `${uploaded.mimeType} ${uploaded.fileSize} bytes` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      if (error instanceof DocumentValidationError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: `resume upload rejected (${byteLength} bytes)` });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: `resume upload failed (${byteLength} bytes)` });
+      return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
     }
   });
 
