@@ -1097,6 +1097,30 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     expect(aloneReads.mock.calls[0]?.[0]).toBe("jobs");
   });
 
+  it.each([
+    ["engineer in uk", "uk"],
+    ["engineer in uae", "uae"],
+    ["engineer in korea", "korea"],
+    ["engineer in great britain", "great britain"],
+    ["engineer in czech republic", "czech republic"],
+    ["engineer in united states of america", "united states of america"],
+    ["engineer in united kingdom", "united kingdom"],
+  ] as const)("D-804: %j splits the everyday country name as the inline place", async (query, place) => {
+    const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.locationResult).toMatchObject({ location: place, query: "engineer" });
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+  });
+
+  it("D-804: leaves a country prefix with no full alias unsplit", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+    const result = await runUniversalSearch("engineer in czech", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.locationResult).toBeUndefined();
+    expect(reads).toHaveBeenCalledWith("engineer in czech", SEARCH_JOB_LIMIT * 5);
+  });
+
   it("exact=1 (Search instead) skips the strip and searches the typed words", async () => {
     const reads = vi.fn(async (q: string) => matchingJobs(q));
     const result = await runUniversalSearch("engineer jobs", searchDeps({ searchJobs: reads }), undefined, undefined, false, false, false, 0, true);
