@@ -1826,6 +1826,79 @@ describe("SEARCH-employment-type-query (D-789): employment-type words are never 
   });
 });
 
+describe("SEARCH-new-grad-query (D-810): career-stage words are never a trailing place", () => {
+  const newGradRow = { ...row(), title: "New Grad Software Engineer", locations: '["India"]' };
+  const engineerRow = { ...row(), title: "Engineer", locations: '["India"]' };
+
+  /** Shape-aware replies so the same fixture is valid before and after the D-810 guard removes the extra reads. */
+  function careerStageStore(options: { total: number; rows?: object[]; vocabulary?: object[] } = { total: 1 }) {
+    const replies: object[] = [
+      ...aggregateReplies(options.total),
+      [options.rows ?? [newGradRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = render(statement).sql;
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [options.vocabulary ?? [], []];
+      return replies[index++] ?? [[], []];
+    });
+    const presentCompanyIds = vi.fn(async (): Promise<ReadonlySet<number>> => new Set<number>());
+    const presentCompanyIdsAll = vi.fn(async (): Promise<ReadonlySet<number>> => new Set<number>());
+    const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds, presentCompanyIdsAll };
+    const readSnapshot = vi.fn(async <T>(read: (source: JobExplorerSnapshot) => Promise<T>): Promise<T> => read(snapshot));
+    const database: JobExplorerDatabase = { readSnapshot };
+    return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver }), execute };
+  }
+
+  it.each(["new grad", "software engineer grad", "engineer mid", "mid grad"])(
+    "D-810: q=%j searches the typed words with no split and no company lookup", async q => {
+      const test = careerStageStore({ total: 1 });
+      const result = await test.store.results(query({ q }));
+      expect(result.total).toBe(1);
+      expect(result.splitQuery).toBeUndefined();
+      expect(result.splitLocation).toBeUndefined();
+      const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+      expect(statements.some(statement => statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(false);
+    });
+
+  it("D-810: q=new grad answers the same catalog jobs as an explicit location with no split", async () => {
+    const typed = careerStageStore({ total: 142, rows: [newGradRow] });
+    const located = careerStageStore({
+      total: 142, rows: [newGradRow], vocabulary: [{ locations: '["India"]', workMode: "hybrid" }],
+    });
+    const freeResult = await typed.store.results(query({ q: "new grad" }));
+    const locationResult = await located.store.results(query({ q: "new grad", location: "India" }));
+    expect(freeResult.total).toBe(locationResult.total);
+    expect(freeResult.jobs.map(job => job.id)).toEqual(locationResult.jobs.map(job => job.id));
+    expect(freeResult.jobs[0]?.title).toBe("New Grad Software Engineer");
+    expect(freeResult.splitQuery).toBeUndefined();
+    expect(freeResult.splitLocation).toBeUndefined();
+    expect(locationResult.splitQuery).toBeUndefined();
+    expect(locationResult.splitLocation).toBeUndefined();
+  });
+
+  it("D-810: q=engineer mid answers the same as q=engineer and returns no split", async () => {
+    const mid = careerStageStore({ total: 11_869, rows: [engineerRow] });
+    const plain = careerStageStore({ total: 11_869, rows: [engineerRow] });
+    const midResult = await mid.store.results(query({ q: "engineer mid" }));
+    const plainResult = await plain.store.results(query({ q: "engineer" }));
+    expect(midResult.total).toBe(plainResult.total);
+    expect(midResult.jobs.map(job => job.id)).toEqual(plainResult.jobs.map(job => job.id));
+    expect(midResult.splitQuery).toBeUndefined();
+    expect(midResult.splitLocation).toBeUndefined();
+  });
+
+  it("D-810: q=new grad in india still splits the place India", async () => {
+    const test = careerStageStore({
+      total: 1, rows: [newGradRow], vocabulary: [{ locations: '["India"]', workMode: "hybrid" }],
+    });
+    const result = await test.store.results(query({ q: "new grad in india" }));
+    expect(result.splitQuery).toBe("new grad");
+    expect(result.splitLocation).toBe("india");
+  });
+});
+
 describe("SEARCH-leading-place-query (D-815): a leading place plus role words applies the Location filter", () => {
   it.each([
     ["bengaluru engineer", "engineer", "bengaluru", '["Bengaluru"]'],
