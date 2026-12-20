@@ -31182,6 +31182,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-868 CEO review (D-843, D-790, D-815, D-770, D-765, D-783, D-795, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API f3d46a346, web 6aa70aba2): GET /api/jobs/results?q=sofi%20engineer&offset=0 answers total 0 splitQuery engineer splitLocation sofi while ?q=stripe%20engineer answers 157; ?q=engineer%20sofi 0 vs ?q=engineer%20stripe 157; ?q=sofi%20software%20engineer 0 vs ?q=stripe%20software%20engineer 50; ?q=software%20engineer%20sofi 0 vs ?q=software%20engineer%20stripe 50; ?q=engineer%20at%20sofi 0 splitQuery engineer at splitLocation sofi vs ?q=engineer%20at%20stripe 157; ?q=software%20engineer%20at%20sofi 0 vs ?q=engineer%20at%20openai 407; ?q=engineer%20at%20snyk 0 vs ?q=snyk%20jobs 37; ?q=engineer%20at%20vanta 0 vs ?q=vanta%20jobs 37; ?q=engineer%20at%20zeta 0 vs ?q=zeta%20jobs 32; ?q=engineer%20at%20google 0 vs ?q=google%20jobs 4; ?q=engineer%20at%20act 0 vs ?q=act%20jobs 559; ?q=engineer%20in%20sofi 0 vs ?q=engineer%20in%20phoenix 112 (the city); ?q=engineer%20in%20snyk 0; ?q=engineer%20in%20vanta 0; ?q=engineer%20in%20google 0; GET /api/search?q=sofi%20engineer&locationDetails=1&typos=1&offset=0 answers kind job-title total 11878 locationResult {location: sofi, state: none, query: engineer} while ?q=stripe%20engineer answers total 157 with no locationResult; ?q=engineer%20at%20sofi answers total 14 locationResult {location: sofi, state: none, query: engineer at} while ?q=engineer%20at%20stripe answers 157; ?q=engineer%20at%20snyk, ?q=engineer%20at%20vanta, ?q=engineer%20at%20zeta, ?q=engineer%20at%20act and ?q=engineer%20at%20google answer total 14; ?q=engineer%20in%20sofi answers total 11878 with locationResult {location: sofi, state: none, query: engineer}. Cause: splitTrailingLocation (server/locationSearch.ts:232) and splitLeadingLocation (:270) read the company name as a place (SoFi -> Sofia, Snyk -> Sneek, Vanta -> Vantaa, Zeta -> Zeta, Google -> Topeka, Act -> Waco, Wave -> Wavre, Harper -> Harper, Prosper -> Prosper, Duffel -> Duffel, Junction -> Junction City, Arketa -> Arcata, Jiga -> Djidja, Sim -> Sim, Phoenix -> Phoenix, Vapi -> Vapi, Lob -> Lop, Fam -> Farmington), server/search.ts:754-776 and server/jobExplorerStore.ts:719-755 apply that split before the mixed company+title reading (companyNameSearchSql, D-790/D-611), and the D-843 guard (server/search.ts:778-796, server/jobExplorerStore.ts:810-818) covers only a company-search word plus at (jobs at sofi), not a role word beside the company. Fix per packet docs/plans/SEARCH-role-company-place-alias.md: when a trailing or leading place split yields a location that names a listed company and is not the place own name, prefer the mixed company+title reading for a role word beside the company, the at connector and the in form; keep engineer in phoenix (the city), jobs in phoenix, phoenix jobs, jobs at sofi (D-843), stripe engineer and engineer at stripe unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-job-posting-required-fields.md",
+      "syncedTo": "D-871",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEO-job-posting-required-fields",
+      "title": "Every job page JobPosting fails Google required fields: addressCountry is never written (38,443 pages), remote roles carry TELECOMMUTE with no applicantLocationRequirements and \"Remote\" as a locality, and description is a 400-character snippet cut mid-word",
+      "lane": "seo-job-posting-required-fields",
+      "branch": "agent/queue/seo-job-posting-required-fields",
+      "owns": [
+        "shared/jobPostingPlace.ts",
+        "shared/jobPostingPlace.test.ts",
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "docs/plans/SEO-job-posting-required-fields.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-871 CEO review (seeker journey, search and agent-readiness; D-545, D-465 (6), D-443, D-793, D-854, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7) every /jobs/<id> JobPosting writes addressLocality from the board label and never addressCountry (/jobs/536383 San Francisco, /jobs/413749 India onsite, /jobs/504626 three countries remote) while Google requires addressCountry; /jobs/510213, /jobs/544460 and /jobs/517829 put the literal Remote or a US state in addressLocality with jobLocationType TELECOMMUTE and no applicantLocationRequirements, and /jobs/491129 (no location) claims TELECOMMUTE with nothing else; description is the stored 400-character snippet cut mid-word (/jobs/517829 ends evaluated, and mon) against Google incomplete-content policy; directApply absent although every apply finishes on the employer ATS. total 38443 with facet Remote 4712. D-545 built these pages so SkipWait can appear in Google job results, so the markup cannot currently qualify on any page."
     }
   ]
 }
