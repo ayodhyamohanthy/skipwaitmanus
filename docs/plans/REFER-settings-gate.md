@@ -158,4 +158,4 @@ rule stay unchanged.
 
 ## Status
 
-- REFER-settings-gate: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0e27 — 2026-12-21 — branch agent/queue/refer-settings-gate.
+- REFER-settings-gate: built — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0e27 — 2026-12-21 — branch agent/queue/refer-settings-gate; NotificationsSection gates Referrer alerts on useReferrerAccess (checking status, retryable error, code_required GoalWorkEmailStepUp, verified controls, unverified/signed-out hidden); red-first client/src/pages/settings.slackTriage.test.tsx and alertChannels.test.tsx updated to mock useReferrerAccess; focused 38/38 pass, pnpm check/design-token-audit/lint-deploy-migrations/check-deploy-triggers/build pass; required CI pending.
