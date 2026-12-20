@@ -8966,6 +8966,26 @@
       "epic": "D-212"
     },
     {
+      "id": "AUTH-one-tap-auto-silent",
+      "title": "A signed-out first visit on a slow or flaky connection shows an unprompted Google sign-in error toast when the background One Tap ceremony request fails: fail quietly before any prompt or user action",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-one-tap-auto-silent.md",
+      "tier": 2,
+      "lane": "auth-one-tap-auto-silent",
+      "branch": "agent/queue/auth-one-tap-auto-silent",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "docs/plans/AUTH-one-tap-auto-silent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
+    },
+    {
       "id": "D-048-R-employer-talent",
       "title": "Release the goal employer-talent page to production: add \"employer-talent\" to RELEASED (built and landed in D-048-p3-employer-talent) (D-317)",
       "row": "D-048",
@@ -24801,6 +24821,31 @@
       "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
     },
     {
+      "id": "PERF-requests-usable-live",
+      "title": "`/requests` at 390 slow 4G still fails its live budget after PERF-requests-usable and BUG-2665 merged: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-requests-usable.md",
+      "tier": 2,
+      "lane": "perf-requests-usable-live",
+      "branch": "agent/queue/perf-requests-usable-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.*.test.tsx",
+        "docs/plans/PERF-requests-usable.md",
+        "docs/qa/perf-requests-usable.md",
+        "design/goal-ui/captures/perf-requests-usable/**"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; measure the live 390 waterfall and fix the remaining measured cause; the QA filer closes #2665 only on a matching live pass (D-409)."
+    },
+    {
       "id": "PERF-inbox-usable",
       "title": "`/inbox` at 390 slow 4G: primary action usable under 5000 ms after the preload fix (#2739)",
       "row": "ROADMAP",
@@ -25131,6 +25176,34 @@
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-explore-company-lcp",
+      "title": "`/explore/<slug>` company page at 390 slow 4G: bring the primary action usable under 5000 ms (and LCP under 4000 ms) without changing what a seeker or employer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-company-lcp.md",
+      "tier": 2,
+      "lane": "perf-explore-company-lcp",
+      "branch": "agent/queue/perf-explore-company-lcp",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/companyPagePreloads.ts",
+        "scripts/companyPagePreloads.test.ts",
+        "scripts/companyPageFunction.test.ts",
+        "functions/explore/[slug].ts",
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/exploreCompany.*.test.tsx",
+        "docs/plans/PERF-explore-company-lcp.md",
+        "docs/qa/perf-explore-company-lcp.md",
+        "design/goal-ui/captures/perf-explore-company-lcp/**",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-409, D-438, D-437, D-434, D-200): Live QA network-public at 390 on web cb156940 measured document 200, LCP 2752 ms and commit usable 5613 ms > 5000 ms on /explore/wipro (run 50625460050, issue #3632 open); the 19 Dec 05:23 UTC run 50448562678 (web cf8a4695) measured 2524/4409 ms. Reproduce at 390 on a production build and live with the slow-4G profile, record the waterfall (document, entry, CSS, company preload chunks, API), make the smallest measured change, keep every public company fact, JSON-LD, cache-control, layout and accessible name unchanged; the QA filer closes #3632 only on a matching live pass (D-409)."
     },
     {
       "row": "ROADMAP",
@@ -28433,6 +28506,36 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
+    },
+    {
+      "id": "PERF-jobs-lcp-live",
+      "title": "`/jobs` at 390 slow 4G still fails its live budget after PERF-jobs-lcp merged: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lcp.md",
+      "tier": 2,
+      "lane": "perf-jobs-lcp-live",
+      "branch": "agent/queue/perf-jobs-lcp-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "docs/plans/PERF-jobs-lcp.md",
+        "docs/qa/perf-jobs-lcp.md",
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; measure the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fix the remaining measured cause; the QA filer closes #3633 only on a matching live pass (D-409)."
     },
     {
       "row": "ROADMAP",
@@ -31924,6 +32027,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-891 CEO review (D-481 focus, D-153, D-556, D-558, D-569, D-553, D-177, D-476, D-889, D-437, D-434, D-085): live 20 Dec 2026 (main 4fd1ffc76, API 47fb0d200, web cb156940c): GET https://skipwait.me/referral-proof, GET https://skipwait.me/verified-history and GET https://skipwait.me/drives/new answer 200. /referral-proof: route client/src/App.tsx:292; page client/src/pages/goal/referral-proof/GoalReferralProof.tsx; shared/referralProof.ts:15 REFERRAL_PROOF_PAGE_PATH = /referral-proof is never referenced in client/src; grep -rn referral-proof client/src returns only App.tsx, the page folder and its tests; client/src/components/AccountMenu.tsx:205-216 lists Notifications, Direct messages, My requests, Groups, Skippy, Internal openings, Employer dashboard, Share skipwait.me, Settings, Language, Give feedback and Sign out — no proof link; no server email or notification names the path; D-889 already recorded the /referral-proof page has no in-app entry link today (only the route). /verified-history: route client/src/App.tsx:295; page client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx; shared/verifiedHistory.ts:13 VERIFIED_HISTORY_OWNER_PATH = /verified-history is never referenced in client/src; grep -rn verified-history client/src returns only App.tsx, the page folder and its tests; the account menu has no entry; no server email or notification names the path. /drives/new: route client/src/App.tsx:316; page client/src/pages/goal/drives/GoalCreateDrive.tsx; shared/referralDrives.ts:6 REFERRAL_DRIVES_ENABLED = true (DRIVE-ui and DRIVE-release done); grep -rn drives/new client/src returns only App.tsx and the page itself (plus its test); the account menu and referrer home have no entry; /wall offers Share an opening you can refer for -> /post-opportunity (client/src/pages/goal/discovery/GoalWall.tsx:222) but no drive link; no server email or notification names the path. All three pages are goal-native with loading, signed-out, empty, error and offline states (docs/plans/GOAL_UI_COVERAGE.md:98-99,147-148; docs/SYSTEM_MAP.md:17,92). Fix per packet docs/plans/ENTRY-live-pages.md: add Referral proofs -> /referral-proof and Verified work history -> /verified-history to client/src/components/AccountMenu.tsx for every signed-in person, and Share a referral drive -> /drives/new in ReferrerMenuItems for a verified referrer; add a quiet Share proof link to /referral-proof on an accepted or referred request in SeekerConversation.tsx and ReferrerConversation.tsx; add Verified work history and Share a referral drive links on GoalReferrerHome.tsx for a verified referrer; add a Share a referral drive link beside the opening link on GoalWall.tsx; pin them red-first in accountMenu.test.tsx, shellParts.goal.test.tsx, SeekerConversation.goal.test.tsx, ReferrerConversation.goal.test.tsx, referrerHomeGoal.test.tsx and discovery.goal.test.tsx; capture 1280/390 in design/goal-ui/captures/entry-live-pages/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change; the pages, routes and stores stay unchanged. Packet docs/plans/ENTRY-live-pages.md."
+    },
+    {
+      "id": "ENTRY-wall-link",
+      "title": "The public referrals link page /referrer/wall-link is live but has no in-app entry: the verified-referrer account menu, referrer home and wall offer no public-link action, so a referrer can only reach it by typing the URL (D-481, D-568)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ENTRY-wall-link.md",
+      "tier": 2,
+      "lane": "entry-wall-link",
+      "branch": "agent/queue/entry-wall-link",
+      "status": "todo",
+      "syncedTo": "D-928",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AccountMenu.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "client/src/components/shellParts.goal.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/goal/discovery/GoalWall.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "design/goal-ui/captures/entry-wall-link/**",
+        "docs/plans/ENTRY-wall-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-928 CEO review (D-481 focus, D-153, D-568, D-891, D-898, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 63d82eb96, API 0b1be7b9c, web 1210a3618): GET https://skipwait.me/referrer/wall-link answers 200 and its route is in the live bundle assets/index-BWcmkoWj.js; GET https://skipwait.me/api/wall/referrer-link/me answers 401 Sign in with your work email to manage your public link, not 404; functions/_middleware.ts:135 allow-lists the page. Code read 20 Dec 2026 (main 63d82eb96): route client/src/App.tsx:239; page client/src/pages/goal/wall-link/GoalWallLink.tsx (work-email-only sign-in/verify at :83,:85; Turn on my public link at :93-94; heading at :131); grep -rn referrer/wall-link client/src server shared scripts functions returns only App.tsx:239, the page own sign-in links and functions/_middleware.ts:135; client/src/components/AccountMenu.tsx:82-94 referrer items are Referrer home, My Company Inbox, My impact and Share a referral drive, with Internal openings at :114 -> /wall and no public-link item; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:312-315 lists Verified work history and Share a referral drive; client/src/pages/goal/discovery/GoalWall.tsx:225-226 lists Share an opening you can refer for and, under the verified-referrer gate at :79, Share a referral drive; no email, notification or server path names the route; WALL-referrer-link is done (D-568 (3)(c), (4)) and no open row or PR covers the entry. Fix per packet docs/plans/ENTRY-wall-link.md: add Public referrals link -> /referrer/wall-link to ReferrerMenuItems under the verified/code_required gate, to the verified-referrer links paragraph on GoalReferrerHome, and to GoalWall beside the referrer links under canShareDrive; red-first accountMenu, shellParts.goal, referrerHomeGoal and discovery.goal tests; 1280/390 captures in design/goal-ui/captures/entry-wall-link/. No schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy or legal-text change; the page, its API, the public /w/:token page and stores stay unchanged. Packet docs/plans/ENTRY-wall-link.md."
     },
     {
       "id": "SEARCH-career-stage-level-query",
