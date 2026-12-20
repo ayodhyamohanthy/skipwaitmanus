@@ -29393,6 +29393,32 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-role-remote-place-query.md",
+      "syncedTo": "D-957",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-role-remote-place-query",
+      "title": "\"engineer remote jobs in india\" and \"software engineer remote jobs in usa\" search \"engineer remote\" as title words instead of the Remote work mode with the role in that place: read <role words> remote [job-search word] plus \"in <place>\" or a trailing place as the Remote work mode with the role words in that place (D-957)",
+      "lane": "search-role-remote-place-query",
+      "branch": "agent/queue/search-role-remote-place-query",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/SEARCH-role-remote-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-957 CEO review (seeker journey, search; D-813, D-833, D-772, D-798, D-811, D-857, D-861, D-770, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API de39dc424, web aa70aba2) GET /api/search?q=engineer%20remote%20jobs%20in%20india&locationDetails=1&offset=0 answers kind job-title, total 81, locationResult {location india, state matched, query engineer remote}, splitQuery engineer remote; ?q=software%20engineer%20remote%20jobs%20in%20india 11; ?q=engineer%20remote%20jobs%20in%20bengaluru 81 (locationResult bengaluru none); ?q=software%20engineer%20remote%20jobs%20in%20usa 11; GET /api/jobs/results?q=engineer%20remote%20jobs%20in%20india&offset=0 answers total 11, splitLocation india, splitQuery engineer remote; ?q=software%20engineer%20remote%20jobs%20in%20india 1; ?q=engineer%20remote%20jobs%20in%20bengaluru 0; ?q=software%20engineer%20remote%20jobs%20in%20usa 4; while GET /api/jobs/results?q=engineer&workMode=remote&location=India&offset=0 answers 23, ?q=software%20engineer&workMode=remote&location=India 7, ?q=engineer&workMode=remote&location=Bengaluru 3, ?q=software%20engineer&workMode=remote&location=United%20States 241; leading-remote controls work: GET /api/search?q=remote%20engineer%20jobs%20in%20india 23 (splitWorkMode remote, splitLocation india, splitQuery engineer), ?q=remote%20software%20engineer%20jobs%20in%20india 7, ?q=bengaluru%20remote%20engineer%20jobs 3, ?q=engineer%20remote%20jobs 11878 (locationResult remote matched query engineer). Code: server/search.ts remoteInPlaceQuery only accepts words before the place that start with remote; splitLeadingRemote only reads a leading remote; stripJobSearchWord leaves engineer remote as title words; server/jobExplorerStore.ts D-798 trailing-place block only helps a bare remote phrase (isBareRemotePhrase(engineer remote) false); shared/jobsResults.ts splitLeadingRemote/isBareRemotePhrase/leadingRemotePlace. Fix: read <role words> remote [job-search word] plus in <place> or a trailing place as the Remote work mode with the role words in that place on both /api/search and /jobs (workMode remote + location filter), returning kind job-title, the place's remote jobs for the role, total = remote-in-place count for the role (India 23/7, Bengaluru 3, USA 241), locationResult {location <place>, state matched, query <role words>}, splitWorkMode remote, splitLocation <place>, splitQuery <role words>; explicit loc wins; remote engineer jobs in india (D-813), bengaluru remote engineer jobs (D-833), engineer remote jobs (D-772), remote engineer jobs, remote in india, work from home jobs in india (D-861), engineer in bengaluru (D-770), jobs in bengaluru (D-795) and every existing fixture unchanged. Red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/jobs/JobsResultsPage.test.tsx (and shared/jobsResults.test.ts if a helper is added); live readback after deploy. Shares server/search.ts, shared/jobsResults.ts and server/jobExplorerStore.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/JOBS-freshness-watchdog-condition.md",
       "syncedTo": "D-784",
       "status": "done",
@@ -32765,32 +32791,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-role-remote-place-query.md",
-      "syncedTo": "D-957",
-      "status": "todo",
-      "epic": "ROADMAP",
-      "tier": 2,
-      "dependsOn": [],
-      "id": "SEARCH-role-remote-place-query",
-      "title": "\"engineer remote jobs in india\" and \"software engineer remote jobs in usa\" search \"engineer remote\" as title words instead of the Remote work mode with the role in that place: read <role words> remote [job-search word] plus \"in <place>\" or a trailing place as the Remote work mode with the role words in that place (D-957)",
-      "lane": "search-role-remote-place-query",
-      "branch": "agent/queue/search-role-remote-place-query",
-      "owns": [
-        "server/search.ts",
-        "server/search.test.ts",
-        "shared/jobsResults.ts",
-        "shared/jobsResults.test.ts",
-        "server/jobExplorerStore.ts",
-        "server/jobExplorerStore.test.ts",
-        "client/src/pages/explore/universalSearch.test.tsx",
-        "client/src/pages/jobs/JobsResultsPage.test.tsx",
-        "docs/plans/SEARCH-role-remote-place-query.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-957 CEO review (seeker journey, search; D-813, D-833, D-772, D-798, D-811, D-857, D-861, D-770, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API de39dc424, web aa70aba2) GET /api/search?q=engineer%20remote%20jobs%20in%20india&locationDetails=1&offset=0 answers kind job-title, total 81, locationResult {location india, state matched, query engineer remote}, splitQuery engineer remote; ?q=software%20engineer%20remote%20jobs%20in%20india 11; ?q=engineer%20remote%20jobs%20in%20bengaluru 81 (locationResult bengaluru none); ?q=software%20engineer%20remote%20jobs%20in%20usa 11; GET /api/jobs/results?q=engineer%20remote%20jobs%20in%20india&offset=0 answers total 11, splitLocation india, splitQuery engineer remote; ?q=software%20engineer%20remote%20jobs%20in%20india 1; ?q=engineer%20remote%20jobs%20in%20bengaluru 0; ?q=software%20engineer%20remote%20jobs%20in%20usa 4; while GET /api/jobs/results?q=engineer&workMode=remote&location=India&offset=0 answers 23, ?q=software%20engineer&workMode=remote&location=India 7, ?q=engineer&workMode=remote&location=Bengaluru 3, ?q=software%20engineer&workMode=remote&location=United%20States 241; leading-remote controls work: GET /api/search?q=remote%20engineer%20jobs%20in%20india 23 (splitWorkMode remote, splitLocation india, splitQuery engineer), ?q=remote%20software%20engineer%20jobs%20in%20india 7, ?q=bengaluru%20remote%20engineer%20jobs 3, ?q=engineer%20remote%20jobs 11878 (locationResult remote matched query engineer). Code: server/search.ts remoteInPlaceQuery only accepts words before the place that start with remote; splitLeadingRemote only reads a leading remote; stripJobSearchWord leaves engineer remote as title words; server/jobExplorerStore.ts D-798 trailing-place block only helps a bare remote phrase (isBareRemotePhrase(engineer remote) false); shared/jobsResults.ts splitLeadingRemote/isBareRemotePhrase/leadingRemotePlace. Fix: read <role words> remote [job-search word] plus in <place> or a trailing place as the Remote work mode with the role words in that place on both /api/search and /jobs (workMode remote + location filter), returning kind job-title, the place's remote jobs for the role, total = remote-in-place count for the role (India 23/7, Bengaluru 3, USA 241), locationResult {location <place>, state matched, query <role words>}, splitWorkMode remote, splitLocation <place>, splitQuery <role words>; explicit loc wins; remote engineer jobs in india (D-813), bengaluru remote engineer jobs (D-833), engineer remote jobs (D-772), remote engineer jobs, remote in india, work from home jobs in india (D-861), engineer in bengaluru (D-770), jobs in bengaluru (D-795) and every existing fixture unchanged. Red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/jobs/JobsResultsPage.test.tsx (and shared/jobsResults.test.ts if a helper is added); live readback after deploy. Shares server/search.ts, shared/jobsResults.ts and server/jobExplorerStore.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
