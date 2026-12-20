@@ -30888,7 +30888,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-active-decline.md",
-      "syncedTo": "D-856",
+      "syncedTo": "D-857",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -30903,7 +30903,27 @@
         "docs/plans/ADMIN-baseline-active-decline.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-856 CEO review (D-515 stand-in, supply/funnel focus; D-018, D-757, D-794, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:28 ACTIVITY_ACTIONS = new Set([claim,approve,pass,review]) omits decline; shared/referral.ts:29 REFERRAL_DECISION_ACTIONS includes decline; decision latency at flowBaseline.ts:144 uses DECISION_ACTIONS; flowHealthFunnel.ts:16-17 includes decline; server/db.ts:3421 records action decline for a rules-post decline. Fixture on main 48cd1d1cb with one fresh external referrer, one declined request and one decline transition: decline active {activeLast7Days:0,activeInWindow:0} with latency sample 1; approve control active 1/1 latency sample 1. Fix: derive ACTIVITY_ACTIONS from [claim, ...REFERRAL_DECISION_ACTIONS] (or add decline) in server/flowBaseline.ts; keep D-794 freshness filter and operator exclusion; red-first tests in server/flowBaseline.test.ts (decline-only fresh external referrer counts active 1/1 beside approve/pass; operator and stale/bounced decline still excluded; existing fixtures unchanged). No schema, migration, API, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+      "note": "D-857 CEO review (D-515 stand-in, supply/funnel focus; D-018, D-757, D-794, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:28 ACTIVITY_ACTIONS = new Set([claim,approve,pass,review]) omits decline; shared/referral.ts:29 REFERRAL_DECISION_ACTIONS includes decline; decision latency at flowBaseline.ts:144 uses DECISION_ACTIONS; flowHealthFunnel.ts:16-17 includes decline; server/db.ts:3421 records action decline for a rules-post decline. Fixture on main 48cd1d1cb with one fresh external referrer, one declined request and one decline transition: decline active {activeLast7Days:0,activeInWindow:0} with latency sample 1; approve control active 1/1 latency sample 1. Fix: derive ACTIVITY_ACTIONS from [claim, ...REFERRAL_DECISION_ACTIONS] (or add decline) in server/flowBaseline.ts; keep D-794 freshness filter and operator exclusion; red-first tests in server/flowBaseline.test.ts (decline-only fresh external referrer counts active 1/1 beside approve/pass; operator and stale/bounced decline still excluded; existing fixtures unchanged). No schema, migration, API, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "id": "REFER-coverage-invite-claim",
+      "title": "The colleague invite landing page claims \"<domain> has a waiting private referral request\" for any company domain, including domains with zero waiting requests (Google: demand none; the public demand list is empty)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-coverage-invite-claim.md",
+      "tier": 2,
+      "lane": "refer-coverage-invite-claim",
+      "branch": "agent/queue/refer-coverage-invite-claim",
+      "status": "todo",
+      "syncedTo": "D-855",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/CoverageInviteBanner.tsx",
+        "client/src/pages/referrer.otp.test.tsx",
+        "design/goal-ui/captures/refer-coverage-invite-claim/",
+        "docs/plans/REFER-coverage-invite-claim.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-855 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-086, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d5dde8712, API 4834fab27, web e2f7ca72c): /referrer?company=google.com at 1280 and 390 renders STRENGTHEN PRIVATE COVERAGE — google.com has a waiting private referral request. Share one link with a trusted colleague there — they verify a work email and choose whether to help. and the share message A private referral request is waiting at google.com. If you work there, verify a work email and choose whether to help:, while GET /api/company-demand/google answers {\"demand\":{\"state\":\"none\"}} (0 people), GET /api/company-demand answers {\"companies\":[]} (no listed company has any waiting request; orderDemandList includes few entries too) and /api/company-demand/tcs, /wipro, /openai answer none. Code: client/src/components/referrer/CoverageInviteBanner.tsx:12-25 renders the claim for any companyDomain with no demand read; client/src/pages/goal/referrer/GoalReferrer.tsx:129,310 renders the banner from the ?company= query param; client/src/components/referrer/ClaimedReview.tsx:251 renders the same banner after an approved request; client/src/components/referrer-home/ColleagueInviteCard.tsx:68-72 has the real waitingCount from /api/referrer/colleague-invite and shows the link even when waitingCount === 0; shared/colleagueInvite.ts:16-20 colleagueInviteUrl(companyDomain) = /referrer?company=<domain>; shared/companyDemand.ts:119-123 toPublicDemand returns none for 0, few for 1-2 and count for 3+ (D-086), so the banner bypasses the k-anonymity floor and states a falsehood when there are 0. Fix: in client/src/components/referrer/CoverageInviteBanner.tsx, replace the waiting-request claim with a neutral invitation — body A colleague at <domain> invited you to verify your work email and choose whether to help. Your name and work email stay private. and share message If you work at <domain>, verify a work email and choose whether to help: — keeping the Strengthen private coverage eyebrow, the aria-label Strengthen private coverage at <domain>, the link shape /referrer?company=<domain> (+ invite code) and the share actions; keep the real waitingCount line on ColleagueInviteCard when above 0; red-first tests in client/src/pages/referrer.otp.test.tsx; 1280/390 captures in design/goal-ui/captures/refer-coverage-invite-claim/. Shares client/src/pages/referrer.otp.test.tsx with the todo AUTH-referrer-passkey-surfaces row if still open; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
