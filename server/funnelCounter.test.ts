@@ -41,12 +41,12 @@ describe("funnel counter (D-937)", () => {
     await expect(incrementFunnelStep("landing_link_valid", "search", "mobile", NOW)).resolves.toBe(true);
     expect(execute).toHaveBeenCalledTimes(1);
     const text = sqlText(execute.mock.calls[0][0]);
-    expect(text).toContain("INSERT INTO funnelDaily (day, step, source, device, count)");
+    expect(text).toContain("INSERT INTO funnelDaily (`day`, `step`, `source`, `device`, `count`)");
     expect(text).toContain("2026-12-21");
     expect(text).toContain("landing_link_valid");
     expect(text).toContain("search");
     expect(text).toContain("mobile");
-    expect(text).toContain("ON DUPLICATE KEY UPDATE count = count + 1");
+    expect(text).toContain("ON DUPLICATE KEY UPDATE `count` = `count` + 1");
     expect(text).not.toMatch(/NOW\(\)|CURRENT_TIMESTAMP|userId|email|ip|userAgent|referrer/i);
   });
 

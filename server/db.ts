@@ -4695,9 +4695,9 @@ async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof get
     const sinceDay = since.toISOString().slice(0, 10);
     const todayDay = new Date(nowMs).toISOString().slice(0, 10);
     const result = await db.execute(sql`
-      SELECT DATE_FORMAT(day, '%Y-%m-%d') AS day, step, source, device, count
+      SELECT DATE_FORMAT(\`day\`, '%Y-%m-%d') AS \`day\`, \`step\`, \`source\`, \`device\`, \`count\`
       FROM funnelDaily
-      WHERE day >= ${sinceDay} AND day <= ${todayDay}
+      WHERE \`day\` >= ${sinceDay} AND \`day\` <= ${todayDay}
     `);
     const rows = result[0] as unknown as Array<{ day: string; step: string; source: string; device: string; count: number | string }>;
     return rows.map(row => ({ day: row.day, step: row.step, source: row.source, device: row.device, count: Number(row.count) }));

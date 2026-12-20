@@ -43,9 +43,9 @@ export async function incrementFunnelStep(
     const db = await getDb();
     if (!db) return false;
     await db.execute(sql`
-      INSERT INTO funnelDaily (day, step, source, device, count)
+      INSERT INTO funnelDaily (\`day\`, \`step\`, \`source\`, \`device\`, \`count\`)
       VALUES (${funnelDayKey(nowMs)}, ${step}, ${source}, ${device}, 1)
-      ON DUPLICATE KEY UPDATE count = count + 1
+      ON DUPLICATE KEY UPDATE \`count\` = \`count\` + 1
     `);
     return true;
   } catch (error) {
