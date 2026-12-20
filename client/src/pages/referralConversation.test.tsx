@@ -249,6 +249,56 @@ describe("ReferralConversation thread", () => {
     expect(await screen.findByText("You passed privately.")).toBeTruthy();
   });
 
+  it("shows the poster's rules and the seeker's answers for a rules request preview (D-886)", async () => {
+    const rulesPreview = {
+      ...referrerPreview,
+      rules: [{ kind: "check", text: "Meet every must-have in the job post" }, { kind: "ask", text: "Tell me in one line why this role" }],
+      ruleAnswers: [{ kind: "check", met: true }, { kind: "ask", answer: "I have shipped two payments platforms." }],
+      rulesStillMatch: true,
+    };
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: rulesPreview }) : fail(404, "gone"));
+    renderPage();
+    const block = await screen.findByTestId("post-rules-review");
+    expect(within(block).getByText("2 rules before asking")).toBeTruthy();
+    expect(within(block).getByText("Meet every must-have in the job post")).toBeTruthy();
+    expect(within(block).getByText("Seeker confirmed they meet this.")).toBeTruthy();
+    expect(within(block).getByText("Tell me in one line why this role")).toBeTruthy();
+    expect(within(block).getByText("Answer: “I have shipped two payments platforms.”")).toBeTruthy();
+  });
+
+  it("renders no rules block for a plain request preview (D-886)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
+    renderPage();
+    await screen.findByText("Would you refer this person?");
+    expect(screen.queryByTestId("post-rules-review")).toBeNull();
+  });
+
+  it("declines naming the rule the seeker did not follow and sends declineRuleIndex (D-886)", async () => {
+    const rulesPreview = {
+      ...referrerPreview,
+      rules: [{ kind: "check", text: "Meet every must-have in the job post" }],
+      ruleAnswers: [{ kind: "check", met: true }],
+      rulesStillMatch: true,
+    };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/mine")) return ok({ requests: [] });
+      if (String(url).endsWith("/preview")) return ok({ request: rulesPreview });
+      if (String(url).includes("/one-click-review")) {
+        expect(JSON.parse(String(init?.body))).toEqual({ decision: "declined", declineReason: "role_not_a_fit", declineRuleIndex: 0 });
+        return ok({ status: "passed", companyDomain: "acme.com", declineReason: "role_not_a_fit", declineMessage: "Didn't follow: Meet every must-have in the job post" });
+      }
+      return fail(404, "gone");
+    });
+    stubFetch(fetchMock);
+    renderPage();
+    await screen.findByText("Would you refer this person?");
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const choices = await screen.findByTestId("post-rules-decline");
+    fireEvent.click(within(choices).getByRole("button", { name: "Didn't follow: Meet every must-have in the job post" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/one-click-review", expect.objectContaining({ method: "POST" })));
+    expect(await screen.findByText("You passed privately.")).toBeTruthy();
+  });
+
   it("returns a signed-in referrer to the queue from a conversation opened without from=inbox (D-853)", async () => {
     stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
     window.history.replaceState({}, "", "/conversation/601");
