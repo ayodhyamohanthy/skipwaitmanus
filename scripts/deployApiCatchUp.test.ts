@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
-import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
+import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
+import { matchesAnyPath } from "./deployWebCatchUp.mjs";
 
 // DEPLOY-api-catch-up (D-541): a Deploy API run refused while main CI was cancelled or red ships by
 // itself once a later main CI is green, never over a rollback or a real deploy failure.
@@ -20,7 +20,7 @@ const base = {
   liveSha: LIVE,
   liveIsAncestor: true,
   changedFiles: ["docs/DEPLOY.md", "server/db.ts"],
-  paths: webPathsOf(API),
+  paths: apiPathsOf(readFileSync(new URL("../scripts/classify-api-changes.sh", import.meta.url), "utf8")),
   rollback: "none",
   activeDeploy: false,
   newestFinished: "refused",
@@ -89,10 +89,10 @@ describe("the owed-deploy decision", () => {
   });
 });
 
-describe("path matching reads the Deploy API push filter", () => {
-  const paths = webPathsOf(API);
-  it("takes the list from deploy-api.yml push.paths", () => {
-    for (const p of ["server/**", "shared/**", "drizzle/**", "src/worker.ts", "wrangler.jsonc", ".github/workflows/deploy-api.yml"]) expect(paths).toContain(p);
+describe("path matching reads the API change classifier", () => {
+  const paths = apiPathsOf(readFileSync(new URL("../scripts/classify-api-changes.sh", import.meta.url), "utf8"));
+  it("takes the list from the classifier the workflow runs", () => {
+    for (const p of ["server/**", "shared/**", "drizzle/**", "src/worker.ts", "wrangler.jsonc"]) expect(paths).toContain(p);
     expect(paths.some(p => p.startsWith("#"))).toBe(false);
   });
   it("matches API files and leaves docs, client and the README alone", () => {
@@ -213,5 +213,20 @@ describe("the catch-up workflow", () => {
   it("starts on CI completing on main, not only on the push that preceded it", () => {
     expect(API).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
     expect(API).toMatch(/if: github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.conclusion == 'success'/);
+  });
+});
+
+describe("the API paths the catch-up watches", () => {
+  // DEPLOY-on-ci-completion: Deploy API has no push trigger any more, so its `paths:` list is gone. The
+  // catch-up reads the one copy that still exists - the classifier the workflow itself runs.
+  const classifier = readFileSync(new URL("../scripts/classify-api-changes.sh", import.meta.url), "utf8");
+
+  it("derives them from the classifier, covering every API build input", () => {
+    const paths = apiPathsOf(classifier);
+    expect(paths).toEqual(expect.arrayContaining(["server/**", "shared/**", "drizzle/**", "src/worker.ts", "Dockerfile", "wrangler.jsonc", "tsconfig.json", "package.json", "pnpm-lock.yaml", "patches/**"]));
+  });
+
+  it("fails loudly if the classifier's runtime pattern disappears", () => {
+    expect(() => apiPathsOf("no pattern here")).toThrow(/no runtime pattern/);
   });
 });
