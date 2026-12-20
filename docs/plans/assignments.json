@@ -30296,7 +30296,7 @@
       "syncedTo": "D-827",
       "lane": "deploy-incident-close-all",
       "branch": "agent/queue/deploy-incident-close-all",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/deploy-pages.yml",
