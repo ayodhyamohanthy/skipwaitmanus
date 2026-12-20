@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { barePlaceQuery, findLocationSuggestions, isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -433,5 +433,15 @@ describe("SEARCH-bare-place-query (D-862): a bare multi-word place is the place,
     "part time", "full time", "bengaluru", "london", "bay", "area", "zzzzzz", "",
   ])("leaves %j to the existing split", async phrase => {
     expect(await barePlaceQuery(phrase, index)).toBeNull();
+  });
+});
+
+describe("isPlaceAliasOnly (D-868)", () => {
+  it.each(["sofi", "snyk", "vanta", "google", "act"])("treats %j as an alias of another place", async phrase => {
+    expect(await isPlaceAliasOnly(phrase, index)).toBe(true);
+  });
+
+  it.each(["phoenix", "zeta", "bengaluru", "india", "not-a-place"])("keeps %j as a place's own name or unknown", async phrase => {
+    expect(await isPlaceAliasOnly(phrase, index)).toBe(false);
   });
 });
