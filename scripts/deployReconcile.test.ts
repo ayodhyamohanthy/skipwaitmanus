@@ -123,7 +123,7 @@ describe("reconcile production with main", () => {
     const result = run(server.url);
     const dispatched = await server.dispatched();
     await server.close();
-    expect(result.stderr).toContain("already queued, running or recently failed");
+    expect(result.stderr).toMatch(/is (queued|pending|in_progress|waiting) since/);
     expect(dispatched).toHaveLength(0);
   });
 
@@ -133,7 +133,7 @@ describe("reconcile production with main", () => {
     const result = run(server.url);
     const dispatched = await server.dispatched();
     await server.close();
-    expect(result.stderr).toContain("recently failed");
+    expect(result.stderr).toContain("failed in the last half hour");
     expect(dispatched).toHaveLength(0);
   });
 
