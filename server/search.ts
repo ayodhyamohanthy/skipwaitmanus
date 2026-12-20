@@ -18,10 +18,11 @@ import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
-import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { ownJobPageId } from "../shared/jobPath";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { parseCareerPage } from "./jobSources/careerPage";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
@@ -34,7 +35,7 @@ import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { createJobLinkCatalogJobLookup, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
+import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, type JobLinkCatalogJobRow, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { captureServerError } from "./sentry";
@@ -335,6 +336,11 @@ export type UniversalSearchDeps = {
    * applyUrl match and the posting read decide as before.
    */
   findCatalogJobByBoard?: (input: JobLinkCatalogLookupInput) => Promise<CatalogJobCandidateRow | null>;
+  /**
+   * SEARCH-own-job-page-link (D-866): the catalog row a SkipWait job page URL names, by its catalog
+   * id (open or closed). Absent, the URL falls through to the posting read as before.
+   */
+  findCatalogJobById?: (jobId: number) => Promise<JobLinkCatalogJobRow | null>;
   /** JOBS-url-any: read the single JobPosting on a permitted board's job URL or a company's own page. */
   readJobPosting?: (canonicalUrl: string) => Promise<JobPostingRead | undefined>;
   /** JOBS-url-any: queue a permitted board for jobs-index admission (best effort; never fails the answer). */
@@ -517,17 +523,52 @@ function typedPlace(query: string, folded: string): string {
 }
 
 /**
+ * D-868: whether a place split that names a listed company should read as the company instead. The "at"
+ * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
+ * form ("sofi engineer", "engineer in sofi") prefers it only when the split location is a gazetteer alias,
+ * not the place's own name, so "engineer in phoenix" stays the city.
+ */
+async function companyPlaceAliasWins(query: string, split: { query: string; location: string }, companies: readonly { name: string }[]): Promise<boolean> {
+  if (!queryHasJobTitleWords(query)) return false;
+  const location = normalizeCompanyName(split.location);
+  if (!location) return false;
+  const atConnector = stripRoleAtConnector(query) !== query;
+  if (!atConnector && !(await isPlaceAliasOnly(split.location))) return false;
+  return companies.some(company => normalizeCompanyName(company.name) === location);
+}
+
+/** D-868: "engineer in sofi" -> "engineer sofi" when the place split names a listed company; other queries unchanged. */
+function companyPlaceQuery(query: string, split: { query: string; location: string }): string {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const locationTokens = split.location.split(" ");
+  if (tokens.length <= locationTokens.length) return query;
+  const tail = tokens.slice(tokens.length - locationTokens.length);
+  if (foldLocation(tail.join(" ")) !== split.location) return query;
+  const before = tokens.slice(0, tokens.length - locationTokens.length);
+  if (before.length < 2 || before[before.length - 1]?.toLowerCase() !== "in") return query;
+  return [...before.slice(0, -1), ...tail].join(" ");
+}
+
+/**
  * D-813: the words before a trailing place when the query is a leading "remote" phrase. "remote in india"
  * and "remote jobs in india" have no title words; "remote engineer in india" keeps "engineer" as the title
  * search. D-830: "remote work in india", "remote work jobs in india" and "work remote in india" are the
- * same leading remote phrase. Null when the words before the place are not a leading "remote" phrase.
+ * same leading remote phrase. D-861: a D-796 remote-work phrase ("work from home", "wfh", "work from
+ * anywhere", with optional job-search words or a "remote" word) before the place is the same Remote work
+ * mode in that place; its remaining role words ("work from home engineer in india") stay the title search.
+ * Null when the words before the place are not a remote phrase.
  */
 function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
   const tokens = splitQuery.trim().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return null;
   const first = tokens[0]!.toLowerCase();
   const second = tokens[1]?.toLowerCase() ?? "";
-  if (first !== "remote" && !(first === "work" && second === "remote")) return null;
+  const leadingRemote = first === "remote" || (first === "work" && second === "remote");
+  if (!leadingRemote) {
+    if (isRemoteJobsQuery(splitQuery)) return { query: "" };
+    const phrase = splitLeadingRemote(splitQuery);
+    return phrase ? { query: phrase.query } : null;
+  }
   if (isBareRemotePhrase(splitQuery) || isRemoteJobsQuery(splitQuery)) return { query: "" };
   const leading = splitLeadingRemote(splitQuery);
   return leading ? { query: leading.query } : null;
@@ -550,7 +591,8 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
  * company-name typo correction and no job-search word strip (D-783).
  */
 export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false, locationDefault = false, offset?: number, exact = false): Promise<SearchResponse> {
-  const query = rawQuery.trim();
+  const typedQuery = rawQuery.trim();
+  let query = typedQuery;
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
   let catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
@@ -565,11 +607,29 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     let jobs: SearchJobHit[] = [];
     let updatedAt: string | undefined;
     let owner: AdminCompany | undefined;
+    let ownJobPage = false;
     const forbidden = host ? isForbiddenJobLinkHost(host) : false;
     const board = host && !forbidden ? permittedJobBoardFromUrl(url) : null;
     if (shape === "job-link" && isValidTargetRoleUrl(url) && canonicalUrl) {
       let exact: CatalogJobRow | undefined;
-      if (deps.findCatalogJobByUrl && deps.catalogEnabled()) {
+      // SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job by its id, never
+      // the skipwait.me directory company; resolve it from the catalog before any posting read.
+      const ownJobId = ownJobPageId(canonicalUrl);
+      ownJobPage = ownJobId !== null;
+      if (ownJobId !== null) {
+        if (deps.findCatalogJobById && deps.catalogEnabled()) {
+          try {
+            const row = await deps.findCatalogJobById(ownJobId);
+            if (row) [exact] = createCatalogRowValidator().validate([row]);
+          } catch (error) {
+            catalogState = "unavailable";
+            if (!(error instanceof SearchRecoveryError && error.reported)) {
+              reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+            }
+          }
+        }
+      }
+      if (ownJobId === null && deps.findCatalogJobByUrl && deps.catalogEnabled()) {
         try {
           exact = await deps.findCatalogJobByUrl(canonicalUrl);
         } catch (error) {
@@ -582,7 +642,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       // SEARCH-board-job-link (D-763): a permitted board job URL with a provider, board token and job id
       // answers from the open catalog row by that identity (the lookup the preview route uses) before the
       // posting read, which a board's cross-site redirect defeats. The exact applyUrl match stays first.
-      if (!exact && catalogState === "ok" && board?.isJobUrl && board.externalId && deps.findCatalogJobByBoard) {
+      if (ownJobId === null && !exact && catalogState === "ok" && board?.isJobUrl && board.externalId && deps.findCatalogJobByBoard) {
         try {
           const row = await deps.findCatalogJobByBoard({ provider: board.provider, boardToken: board.boardToken, externalId: board.externalId });
           if (row) [exact] = createCatalogRowValidator().validate([row]);
@@ -593,7 +653,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           }
         }
       }
-      if (exact) {
+      if (exact && exact.closedAt === null) {
         // 1. Exact catalog match on the canonical apply URL: that job.
         updatedAt = exact.updatedAt ?? undefined;
         owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
@@ -610,6 +670,25 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           }
         } else {
           jobs = [jobHit(exact, snapshot.presentIds, false)];
+        }
+      } else if (ownJobId !== null) {
+        // SEARCH-own-job-page-link (D-866): a closed or unknown SkipWait job page URL answers honestly
+        // with the real company (or none), never the skipwait.me directory company.
+        if (exact) {
+          owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
+          jobLink = searchJobLinkSchema.parse({
+            url: canonicalUrl,
+            companySlug: owner?.slug ?? null,
+            companyName: owner?.name ?? exact.companyName ?? null,
+            roleTitle: exact.title.trim() || null,
+            employerConfidence: "verified",
+            status: "unreachable",
+          });
+        } else {
+          jobLink = searchJobLinkSchema.parse({
+            url: canonicalUrl, companySlug: null, companyName: null, roleTitle: null,
+            employerConfidence: "unreachable", status: "unreachable",
+          });
         }
       } else if (forbidden) {
         // 4. A host we may not read: never fetched to check; the company comes only from the link text when unambiguous.
@@ -650,7 +729,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     } else if (shape === "job-link" && !forbidden) {
       owner = host ? companyForHost(snapshot, host) : undefined;
     }
-    owner ??= host && !forbidden ? companyForHost(snapshot, host) : undefined;
+    owner ??= host && !forbidden && !ownJobPage ? companyForHost(snapshot, host) : undefined;
     // SEARCH-careers-page-url (D-819): a pasted careers page URL on a directory company's own domain
     // ("https://stripe.com/careers") resolves the company but no specific job; answer it like a company
     // website (D-768): the company's own open jobs, total/nextOffset and location ranking.
@@ -695,7 +774,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
-    if (!owner && host && !forbidden && !board) {
+    if (!owner && host && !forbidden && !board && !ownJobPage) {
       const workDomain = workDomainFor(host);
       const brand = shape === "company-website" ? getDomainWithoutSuffix(workDomain) : null;
       const label = brand ?? workDomain.split(".")[0] ?? "";
@@ -770,6 +849,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         reportSearchFailure("location_split");
       }
     }
+  }
+  // D-868: "sofi engineer", "engineer at sofi", "engineer in sofi" — a company name that is also a place
+  // alias is the company, not a place, when a role word sits beside it. "engineer in phoenix" stays the city.
+  if (split && await companyPlaceAliasWins(query, split, snapshot.companies)) {
+    query = companyPlaceQuery(query, split);
+    split = null;
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
   let inline = whole.length === 0 && split ? split : null;
@@ -1140,7 +1225,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const updatedAt = (offsetRequested ? pageUpdatedAt : undefined) ?? latestUpdatedAt(rankedJobs);
   return searchResponseSchema.parse({
     kind,
-    query,
+    query: typedQuery,
     companies,
     discovered,
     ...(COMPANY_DISCOVERY_ENABLED && !titleSearch && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
@@ -1837,6 +1922,7 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
     catalogEnabled: () => JOB_CATALOG_ENABLED,
     findCatalogJobByUrl: findCatalogJobByApplyUrl,
     findCatalogJobByBoard: createJobLinkCatalogJobLookup(),
+    findCatalogJobById: createJobLinkCatalogJobByIdLookup(),
     readJobPosting: readJobPostingFromPage,
     queueJobBoard: queueJobBoardForIndex,
   };

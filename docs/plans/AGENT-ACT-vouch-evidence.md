@@ -213,4 +213,4 @@ own verified-employers routes and store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-vouch-evidence: todo — registered by D-858 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-vouch-evidence: in progress — new-provider-19/deepseekv4.1-flash-1214 · 3614 — 2026-12-20 — branch agent/queue/agent-act-vouch-evidence.

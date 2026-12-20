@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -325,6 +325,49 @@ describe("worldwide location lookup", () => {
   ] as const)("D-829: never splits a common job-search word that is a place alias, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+  it.each([
+    ["engineer in the united states", { query: "engineer", location: "united states" }],
+    ["engineer in the uk", { query: "engineer", location: "uk" }],
+    ["engineer in the united kingdom", { query: "engineer", location: "united kingdom" }],
+    ["engineer in the philippines", { query: "engineer", location: "philippines" }],
+    ["engineer in the czech republic", { query: "engineer", location: "czech republic" }],
+    ["engineer in the usa", { query: "engineer", location: "usa" }],
+  ] as const)("D-837: treats 'in the' as the connector before a trailing place: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["engineer in united states", { query: "engineer", location: "united states" }],
+    ["engineer in uk", { query: "engineer", location: "uk" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["remote in india", { query: "remote", location: "india" }],
+    ["engineer in the netherlands", { query: "engineer", location: "the netherlands" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["new grad", null],
+  ] as const)("D-837: keeps every other split unchanged: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
+describe("SEARCH-place-postal-qualifier (D-850): a comma-qualified place splits through the shared qualifier rewriting", () => {
+  it.each([
+    ["engineer in San Francisco, CA", { query: "engineer", location: "san francisco ca" }],
+    ["engineer in London, UK", { query: "engineer", location: "london uk" }],
+    ["engineer in New York, NY", { query: "engineer", location: "new york ny" }],
+    ["engineer in Austin, TX", { query: "engineer", location: "austin tx" }],
+    ["engineer in Toronto, ON", { query: "engineer", location: "toronto on" }],
+    ["engineer in Sydney, NSW", { query: "engineer", location: "sydney nsw" }],
+    ["engineer in Bengaluru, Karnataka", { query: "engineer", location: "bengaluru karnataka" }],
+  ] as const)("splits %j into the place the typeahead resolves", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it("keeps a comma-qualified tail that resolves to no place unsplit", async () => {
+    expect(await splitTrailingLocation("engineer in San Francisco, ZZ", index)).toBeNull();
+    expect(await splitTrailingLocation("engineer in Nowhere, CA", index)).toBeNull();
+  });
 });
 
 describe("SEARCH-leading-place-query (D-815): a leading place plus role words splits into the Location filter", () => {
@@ -367,5 +410,15 @@ describe("isKnownPlaceName (D-833)", () => {
 
   it.each(["stripe", "engineer", "", "zzzzzz", "remote jobs"])("rejects %j", async phrase => {
     expect(await isKnownPlaceName(phrase, index)).toBe(false);
+  });
+});
+
+describe("isPlaceAliasOnly (D-868)", () => {
+  it.each(["sofi", "snyk", "vanta", "google", "act"])("treats %j as an alias of another place", async phrase => {
+    expect(await isPlaceAliasOnly(phrase, index)).toBe(true);
+  });
+
+  it.each(["phoenix", "zeta", "bengaluru", "india", "not-a-place"])("keeps %j as a place's own name or unknown", async phrase => {
+    expect(await isPlaceAliasOnly(phrase, index)).toBe(false);
   });
 });

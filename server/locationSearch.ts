@@ -45,6 +45,21 @@ export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): 
   return isCountryAlias(places, folded) || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
 }
 
+/**
+ * SEARCH-role-company-place-alias (D-868): true when the folded place is only a gazetteer alias, not the
+ * matched place's own name (e.g. "sofi" is an alias of Sofia; "phoenix" is Phoenix's own name). The
+ * company-name guard in the search callers uses this so "engineer in phoenix" stays the city.
+ */
+export async function isPlaceAliasOnly(folded: string, index?: GazetteerIndex): Promise<boolean> {
+  const places = index ?? await loadGazetteer();
+  const matches = places.search(folded, { exact: true, limit: 5 });
+  if (matches.length === 0) return false;
+  return matches.every(match => {
+    const own = [match.place.name, match.place.asciiName].map(foldLocation).filter(Boolean);
+    return !own.includes(folded);
+  });
+}
+
 /** D-793: the everyday country names also match the typeahead, ranked like the gazetteer's own terms: exact first, then prefix by population. */
 function countryAliasMatches(places: GazetteerIndex, query: string): readonly { match: GazetteerMatch; rank: number }[] {
   const folded = foldLocation(query);
@@ -110,6 +125,15 @@ function withRegionQualifiers(places: GazetteerIndex, query: string): readonly s
   let queries: string[][] = [[]];
   for (const option of options) queries = queries.flatMap(prefix => option.map(value => [...prefix, value]));
   return queries.slice(0, 16).map(tail => [...head, ...tail].join(",")).filter(candidate => candidate !== query);
+}
+
+/** D-850: a comma-qualified tail ("San Francisco, CA", "London, UK") resolves through the same country and
+ * region qualifier rewriting the typeahead uses, so the splitter reads the place the filter resolves. */
+function commaQualifiedPlace(places: GazetteerIndex, tail: string): boolean {
+  if (!tail.includes(",")) return false;
+  const base = withCountryQualifiers(places, tail);
+  if (places.search(base, { exact: true, limit: 1 }).length > 0) return true;
+  return withRegionQualifiers(places, base).some(candidate => places.search(candidate, { exact: true, limit: 1 }).length > 0);
 }
 
 /** D-793: the gazetteer's own matches plus the everyday country names, ranked together (exact, then prefix by population). */
@@ -240,9 +264,16 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     // D-804: a tail longer than three words is still a place when it is an everyday country name
     // ("united states of america"); every other long tail stays unsplit as before.
     if ((!scoped && size > 3 && !isCountryAlias(places, countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
-    let rest = tokens.slice(0, -size);
-    const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
-    if (afterIn) rest = rest.slice(0, -1);
+    // D-837: "in the" is one connector, so "engineer in the united states" and "engineer in the uk"
+    // leave neither word in the title query and the two-letter place rule still sees "in".
+    const before = tokens.slice(0, -size);
+    const endsIn = foldLocation(before[before.length - 1] ?? "") === "in";
+    const endsInThe = !endsIn
+      && foldLocation(before[before.length - 1] ?? "") === "the"
+      && foldLocation(before[before.length - 2] ?? "") === "in";
+    const afterIn = endsIn || endsInThe;
+    let rest = before;
+    if (afterIn) rest = before.slice(0, endsInThe ? -2 : -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
     if (location.split(" ").some(word =>
@@ -250,7 +281,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
-    }).length > 0;
+    }).length > 0 || (!scoped && commaQualifiedPlace(places, tail));
     if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
   }
   return null;

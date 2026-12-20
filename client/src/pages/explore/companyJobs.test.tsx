@@ -256,6 +256,24 @@ describe("Careers jobs browsing", () => {
     expect(within(rows[0]).queryByRole("link", { name: /careers site/ })).toBeNull();
   });
 
+  it("shows Location not stated for a placeholder rawLocation and keeps real locations", async () => {
+    const placeholderJob: CatalogJob = { ...job, id: 704, externalId: "placeholder-1", title: "Engineering Manager, Dashboard", rawLocation: "N/A", locations: [] };
+    const realJob: CatalogJob = { ...job, id: 705, externalId: "real-1", title: "Compliance Lead", rawLocation: "US - National", locations: [] };
+    const remoteJob: CatalogJob = { ...job, id: 706, externalId: "remote-1", title: "Support Engineer", rawLocation: "Remote", locations: ["Remote"] };
+    stubCatalog({ ...catalog, jobs: [placeholderJob, realJob, remoteJob] });
+    renderJobs();
+    const placeholderRow = (await screen.findByRole("heading", { name: placeholderJob.title })).closest("li") as HTMLElement;
+    expect(within(placeholderRow).getByTitle("Location not stated")).toBeTruthy();
+    expect(placeholderRow.textContent).toContain("Location not stated · Senior");
+    expect(placeholderRow.textContent).not.toContain("N/A");
+    const realRow = (await screen.findByRole("heading", { name: realJob.title })).closest("li") as HTMLElement;
+    expect(within(realRow).getByTitle("US - National")).toBeTruthy();
+    expect(realRow.textContent).toContain("US - National · Senior");
+    const remoteRow = (await screen.findByRole("heading", { name: remoteJob.title })).closest("li") as HTMLElement;
+    expect(within(remoteRow).getByTitle("Remote")).toBeTruthy();
+    expect(remoteRow.textContent).toContain("Remote · Senior");
+  });
+
   it("offers the supplied paste-link handoff without a catalog selection", async () => {
     stubCatalog({ ...catalog, source: null, completeness: "unavailable", jobs: [] });
     const paste = vi.fn();

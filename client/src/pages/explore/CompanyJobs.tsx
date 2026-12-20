@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob, CompanyJobsResponse } from "@shared/jobCatalog";
+import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import type { JobLevel } from "@shared/jobLevel";
 import { GoalButton, GoalJobTitleLink, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
@@ -151,10 +152,10 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     body = <>
       {!online ? <p role="status" className="mt-4 text-g-meta text-g-ink-3">You’re offline. Showing the last loaded jobs.</p> : null}
       <ul aria-label="Careers-site jobs" className="mt-2 divide-y divide-g-hairline border-t border-g-hairline">
-        {shownJobs.map(job => { const markerPost = markerPostFor(job.applyUrl); return <li key={job.id} className="grid min-w-0 gap-x-4 py-3 gdesk:grid-cols-[minmax(0,1fr)_auto] max-gdesk:py-2">
+        {shownJobs.map(job => { const markerPost = markerPostFor(job.applyUrl); const listedLocation = job.locations.join(" · ") || ("rawLocation" in job && !isPlaceholderLocation(job.rawLocation ?? "") ? job.rawLocation : "") || "Location not stated"; return <li key={job.id} className="grid min-w-0 gap-x-4 py-3 gdesk:grid-cols-[minmax(0,1fr)_auto] max-gdesk:py-2">
           <div className="min-h-11 min-w-0">
             <h3 className="line-clamp-2 break-words text-g-label text-g-ink"><GoalJobTitleLink title={job.title} companyName={company.name} applyUrl={job.applyUrl} /></h3>
-            <p className="mt-1 flex min-w-0 items-baseline gap-2 text-g-meta text-g-ink-3"><span className="min-w-0 truncate" title={job.locations.join(" · ") || ("rawLocation" in job ? job.rawLocation : "") || "Location not stated"}>{job.locations.join(" · ") || ("rawLocation" in job ? job.rawLocation : "") || "Location not stated"}</span><span className="shrink-0"> · {levelLabel(job.level)}</span></p>
+            <p className="mt-1 flex min-w-0 items-baseline gap-2 text-g-meta text-g-ink-3"><span className="min-w-0 truncate" title={listedLocation}>{listedLocation}</span><span className="shrink-0"> · {levelLabel(job.level)}</span></p>
             {markerPost ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1 gdesk:flex-col gdesk:items-end gdesk:justify-center">
