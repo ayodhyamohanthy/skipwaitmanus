@@ -7,7 +7,7 @@
 | Packet | `docs/plans/SEARCH-company-place-jobs-query.md` |
 | Depends on | none (shares `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.test.ts`, `server/search.ts`, `server/search.test.ts` with the open search rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-783, D-795, D-815, D-862, D-870, D-153, D-437) |
-| Checked | main `5af6d55a5` (live API `0b1be7b9c`, web `0b1be7b9c`, 20 Dec 2026), D-924 |
+| Checked | main `5af6d55a5` (live API `0b1be7b9c`, web `0b1be7b9c`, 20 Dec 2026), D-927 |
 
 ## Why
 
@@ -145,4 +145,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-company-place-jobs-query: todo — registered by CEO review (D-924), 2026-12-20.
+- SEARCH-company-place-jobs-query: todo — registered by CEO review (D-927), 2026-12-20.
