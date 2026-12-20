@@ -95,5 +95,10 @@ describe("CompanyMultiSelect row interaction (JOBS-company-filter-row-click)", (
     await user.click(within(screen.getByRole("group", { name: "Company options" })).getByRole("button", { name: "Clear companies" }));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ company: undefined }));
     expect(screen.getByRole("button", { name: "Company: Any company" })).toBeTruthy();
+    // The Clear button unmounts with the last selection; focus returns to the Company button so
+    // Escape still closes the panel.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Company/ }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Company options" })).toBeNull();
   });
 });

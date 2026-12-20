@@ -177,7 +177,14 @@ function CompanyMultiSelect({ selected, companies, onChange }: {
           )}
           {selected.length > 0 ? (
             <div className="mt-2 border-t border-g-hairline pt-2">
-              <GoalButton type="button" size="sm" variant="ghost" onClick={() => onChange([])}>
+              <GoalButton
+                type="button"
+                size="sm"
+                variant="ghost"
+                // Clear removes the only selected companies, so the button itself unmounts; keep
+                // focus on the Company button so Escape and keyboard navigation still work.
+                onClick={() => { onChange([]); document.getElementById(buttonId)?.focus(); }}
+              >
                 Clear companies
               </GoalButton>
             </div>
