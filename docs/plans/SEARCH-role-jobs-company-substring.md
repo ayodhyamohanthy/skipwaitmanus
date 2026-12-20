@@ -145,4 +145,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-jobs-company-substring: todo — registered by CEO review (D-852), 2026-12-20.
+- SEARCH-role-jobs-company-substring: in progress — new-provider-19/deepseekv4.1-flash-1214 · fbc8 — 2026-12-20 — branch agent/queue/search-role-jobs-company-substring.
