@@ -57,7 +57,8 @@ describe("Cloudflare container acceptance", () => {
     expect(preflight).not.toContain("CLOUDFLARE_API_TOKEN:");
     expect(preflight).not.toContain("upload-artifact");
     expect(job(workflow, "migrate-db")).toContain("needs: [release-gate, source-retirement, reviewer-reset-preflight]");
-    expect(job(workflow, "deploy")).toContain("needs: migrate-db");
+    // DEPLOY-newest-tested: the deploy job also needs the job that resolves which commit to ship.
+    expect(job(workflow, "deploy")).toContain("needs: [resolve-target, migrate-db]");
     expect(job(workflow, "deploy")).toContain("REVIEWER_RESET: ${{ inputs.reset_reviewer_passwords == true }}");
     expect(workflow).toContain("Re-check green CI before migrating");
     expect(workflow).toContain("Verify administrator sign-in gate");
