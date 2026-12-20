@@ -99,7 +99,11 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentCreditsSummarySchema,
+  agentCreditsResponseSchema,
+  type AgentCreditsSummary,
 } from "../shared/seekerAgents";
+import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
 import {
@@ -579,6 +583,17 @@ export type SeekerAgentRouteDeps = {
     }>;
   };
   /**
+   * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker referral balance and
+   * credit history through the same wallet (`getTokenWallet`, fail-open `getOpenAskSlots`) and
+   * ledger (`listCreditLedger`) the person's `/api/credits/summary` and `/api/credits/ledger`
+   * routes call, always fixed to `job_seeker` and the grant owner's user id. Optional so an older
+   * caller answers 503 until wired.
+   */
+  credits?: {
+    summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
+    ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
    * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
    * store (`createReferralProofStore`), always on the grant owner's user id; the
    * two-sided consent, 90-day expiry, one-live-link, idempotent replay and
@@ -605,6 +620,24 @@ export type SeekerAgentRouteDeps = {
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
   };
   now?: () => number;
+};
+
+export type AgentCreditsSummaryRow = {
+  plan: string;
+  monthlyAllowance: number;
+  monthlyCreditsRemaining: number;
+  purchasedCreditsRemaining: number;
+  promoCreditsRemaining: number;
+  promoExpiresAt: Date | string | null;
+  promoStatus: string | null;
+  promoOfferActive: boolean;
+  totalAvailable: number;
+  cycleKey: string;
+  subscriptionStatus: string | null;
+  subscriptionCurrentTermEnd: Date | string | null;
+  ledger?: unknown;
+  cardValidated: boolean;
+  freeCreditsLocked: boolean;
 };
 
 /**
@@ -3749,6 +3782,87 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   };
   app.post("/api/agent/v1/referral-proof/:id/consent", referralProofLimit, referralProofAction("consent"));
   app.post("/api/agent/v1/referral-proof/:id/revoke", referralProofLimit, referralProofAction("revoke"));
+
+  // ---- AGENT-ACT-credits (D-443 (2), D-904): the person's own referral balance and credit history ----
+  // Same job-seeker wallet and ledger the person's /api/credits/summary and /api/credits/ledger routes
+  // read: any live grant reads the grant owner's own rows; no role query, no Chargebee reconcile call,
+  // no credit movement. Audit detail names only the ledger limit, never balances, amounts or references.
+  const creditsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const CREDITS_MESSAGES = {
+    summary: "We could not load your referral credits",
+    ledger: "We could not load your credit history",
+    ledgerLimit: "Choose a page size of 1 to 100",
+  };
+  const creditsSummaryView = (row: AgentCreditsSummaryRow, slots?: unknown): AgentCreditsSummary => agentCreditsSummarySchema.parse({
+    plan: row.plan,
+    monthlyAllowance: row.monthlyAllowance,
+    monthlyCreditsRemaining: row.monthlyCreditsRemaining,
+    purchasedCreditsRemaining: row.purchasedCreditsRemaining,
+    promoCreditsRemaining: row.promoCreditsRemaining,
+    promoExpiresAt: isoOf(row.promoExpiresAt),
+    promoStatus: row.promoStatus,
+    promoOfferActive: row.promoOfferActive,
+    totalAvailable: row.totalAvailable,
+    cycleKey: row.cycleKey,
+    subscriptionStatus: row.subscriptionStatus,
+    subscriptionCurrentTermEnd: isoOf(row.subscriptionCurrentTermEnd),
+    ...(row.ledger !== undefined ? { ledger: row.ledger } : {}),
+    cardValidated: row.cardValidated,
+    freeCreditsLocked: row.freeCreditsLocked,
+    ...(slots !== undefined ? { slots } : {}),
+  });
+  const creditsLedgerLimit = (query: Request["query"]): number | undefined => {
+    for (const key of Object.keys(query)) if (key !== "limit") return undefined;
+    if (query.limit === undefined) return 50;
+    if (typeof query.limit !== "string" || !/^[1-9]\d{0,2}$/.test(query.limit)) return undefined;
+    const limit = Number(query.limit);
+    return limit >= 1 && limit <= 100 ? limit : undefined;
+  };
+
+  app.get("/api/agent/v1/credits", creditsLimit, async (req, res) => {
+    const action = "agent.credits_summary";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.credits) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.summary });
+    }
+    try {
+      const { summary, slots } = await deps.credits.summary(grant.userId);
+      const view = agentCreditsResponseSchema.parse({ summary: creditsSummaryView(summary, slots) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.summary });
+    }
+  });
+
+  app.get("/api/agent/v1/credits/ledger", creditsLimit, async (req, res) => {
+    const action = "agent.credits_ledger";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const limit = creditsLedgerLimit(req.query);
+    if (limit === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: CREDITS_MESSAGES.ledgerLimit });
+    }
+    if (!deps.credits) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+    try {
+      const entries = await deps.credits.ledger(grant.userId, limit);
+      const view = creditLedgerResponseSchema.parse({ entries });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `limit ${limit}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
 
   // ---- AGENT-ACT-account-preferences (D-443 (2), D-911): the grant owner's own account preferences ----
   // Same parsePreferencesPatch validation, clear and language rules and the same preferences store

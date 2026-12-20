@@ -116,4 +116,4 @@ destination changes to the existing in-portal `/verify` enrollment.
 
 ## Status
 
-- REFER-verify-link-remaining: todo — registered by CEO review (D-919) — 2026-12-20.
+- REFER-verify-link-remaining: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 4caa — 2026-12-20 — branch agent/queue/refer-verify-link-remaining — built: GoalWallLink !verified link and GoalPostOpportunity unverified gate link now point at /verify while signed-out gates keep referrerSignInHref; red-first GoalWallLink.test.tsx and updated goalPostOpportunity.test.tsx fail before then pass; 15 affected suites 207/207, pnpm check, design-token audit, migration lint, deploy triggers and build OK; PR pending
