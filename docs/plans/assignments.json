@@ -32094,7 +32094,7 @@
       "tier": 2,
       "lane": "refer-conversation-stepup",
       "branch": "agent/queue/refer-conversation-stepup",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-923",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -32139,7 +32139,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-company-filter-row-click.md",
       "syncedTo": "D-914",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -32341,7 +32341,7 @@
       "tier": 2,
       "lane": "drive-referrer-gate",
       "branch": "agent/queue/drive-referrer-gate",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-936",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -32464,7 +32464,11 @@
         "client/src/pages/explore.test.tsx",
         "docs/plans/REFER-company-verify-link.md",
         "docs/plans/tasks/1293-REFER-company-verify-link.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/explore/companyOutcomes.test.tsx"
       ],
       "note": "D-940 CEO review (referrer journey sign-in; D-057, D-245, D-494, D-408, D-702, D-825, D-844, D-882, D-919, D-935, D-936, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 553505e35): D-919 fixed /referrer/wall-link and /post-opportunity; the company pages and demand lines still ignore the signed-in state and render referrerSignInHref() for every visitor: client/src/pages/ExploreCompany.tsx:219 (claim-section link when VITE_COMPANY_CLAIM is true: Work at <Company>? Verify your work email), :249 (bottom link: seoDocument ? referrerSignInHref() : /post-opportunity), client/src/pages/ExploreDiscoveredCompany.tsx:97 (worldwide page: Verify your work email to give referrals), client/src/pages/explore/CompanySeoLoading.tsx:77 (route-code loading fallback), client/src/components/demand/CompanyDemandLine.tsx:31 (demand help line: Work at <Company>? Verify your work email to help.), client/src/components/demand/CompanyDemandList.tsx:48 (demand list employee line: Work at a company that isn't listed? Verify your work email to help people asking there.). Live 21 Dec 2026 (API bfe9cafa9, web a8147264c): GET https://skipwait.me/explore/openai and GET https://skipwait.me/companies/intel.com both serve href=/sign-in?intent=referrer&returnTo=%2Freferrer-setup. A signed-in unverified account goes to the standalone work-email sign-in (which mints a session for the work-email account, not the account already signed in: server/_core/otpLogin.ts) instead of /verify; a code_required session goes to the sign-in instead of GoalWorkEmailStepUp; a verified referrer goes to the sign-in page. Tests pin the current behaviour: exploreCompany.verifyReturn.test.tsx:98-104, companySeoWorld.test.tsx:92, explore/companySeoLoading.test.tsx:60-70, demand/companyDemand.test.tsx:131,211, explore.test.tsx:830-831. Fix per packet docs/plans/REFER-company-verify-link.md: add client/src/components/refer/ReferrerVerifyLink.tsx reading useReferrerAccess (signed-out referrerSignInHref(), checking plain text, error referrerSignInHref(), unverified /verify, code_required GoalWorkEmailStepUp, verified same-domain Review referral requests -> /queue else Share a role -> /post-opportunity) and use it at all six links; red-first client/src/components/refer/referrerVerifyLink.test.tsx; update the pinned tests and add useReferrerAccess mocks. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-company-verify-link.md."
     },
@@ -32483,9 +32487,83 @@
       "owns": [
         "docs/plans/PERF-phone-budget-2500.md",
         "docs/plans/tasks/1293-PERF-phone-budget-2500.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "e2e/perfBudget.e2e.ts",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/Explore.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/qa/perf-phone-budget-2500.md",
+        "design/goal-ui/captures/perf-phone-budget-2500/**"
       ],
       "note": "D-941 CEO review (D-515 stand-in, open bug/incident issues focus; D-409, D-451, D-478, D-521, D-543, D-751, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main b22d4e2a8, API/web bee08b7d4): gh issue view 2239 is OPEN, labelled bug, opened 2026-12-06, body lists six routes over the 2500 ms phone speed budget at 390 px (/, /explore 7859.6 ms, /requests 7172.8, /referrer-home 7002.5, /queue 7285.0, /inbox 6972.7; PR #2216 CI 47663209357) and asks for a focused trace/micro-measurement and a fix carrier for the worst route (/explore); GROWTH-perf-budget is marked done by the picker via merged PR #2216 (the benchmark); PERF-explore-lcp (D-521, Refs #2566), PERF-jobs-lcp (D-751) and PERF-signin-lcp (D-543) target the 4000 ms live-QA LCP budget; no open row mentions #2239 or the 2500 ms budget. Fix per packet docs/plans/PERF-phone-budget-2500.md: reproduce the 2500 ms baseline on current main with a focused trace/micro-measurement of the cold-load boundary (no assumption about the cause, no rerun of the same slow baseline merely to seek green), fix the worst route (/explore) first and then the remaining routes, keep real data readiness, authentication/privacy and the 2500 ms target unchanged, and close issue #2239 only when a matching valid CI sample meets the target on all six routes; keep the PERF-*-lcp rows and GROWTH-perf-budget unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-phone-budget-2500.md."
+    },
+    {
+      "id": "BOARD-landed-report-status",
+      "title": "163 landed reports still have non-done assignment rows (including BOARD-landed-rows-resync and FREE-credits-card-release-resync), and ANALYTICS-funnel-visit is done with only a review report: make landing truth durable in the register and report stream so a latest-landed task is never handed as open",
+      "row": "ROADMAP",
+      "packet": "docs/plans/BOARD-landed-report-status.md",
+      "tier": 2,
+      "lane": "board-landed-report-status",
+      "branch": "agent/queue/board-landed-report-status",
+      "status": "todo",
+      "syncedTo": "D-942",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/BOARD-landed-report-status.md",
+        "docs/plans/tasks/1294-BOARD-landed-report-status.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-942 CEO review (D-515 stand-in, board truth focus; D-934, D-938, D-939, D-937, D-235, D-085): at main 46bd87961 (reports log b458f5221, 21 Dec 2026) 163 tasks whose latest agent/reports/log report is landed still have a non-done assignments row, including BOARD-landed-rows-resync (landed 9770c1218) and FREE-credits-card-release-resync (landed b6007b4bc), REFER-wall-link-gate, REFER-find-candidates-gate and older rows; the D-934 board resync fixed four out-of-sync rows and its own row is still todo; the visible --status board shows these done only through GitHub landed evidence; ANALYTICS-funnel-visit (D-937) merged in PR #4112 and its row is done but its latest report is still review; the picker at 02:04 IST on 46bd87961 returns P0 7 · P1 16 · P2 1 · P3 1 and NEXT: CEO REVIEW (D-085), with the P1s REFER-company-verify-link and PERF-phone-budget-2500 in progress by other sessions. Fix per packet docs/plans/BOARD-landed-report-status.md: reconcile the 163 latest-landed rows to done, make the latest report and row status consistent in both directions (repair ANALYTICS-funnel-visit's landed report and flag a done row without one), add the report-vs-row guard with red-first tests in scripts/nextTask.test.ts, and set this task's own row done and emit landed in its landing PR. No live product code, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change; live release hold D-520(5) remains. Packet docs/plans/BOARD-landed-report-status.md."
+    },
+    {
+      "id": "PERF-phone-budget-2500-owns",
+      "title": "The new row for open bug issue #2239 (PERF-phone-budget-2500, D-941) declares only docs files in owns, so its build cannot touch the performance harness or /explore code it must change",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-phone-budget-2500-owns.md",
+      "tier": 2,
+      "lane": "perf-phone-budget-2500-owns",
+      "branch": "agent/queue/perf-phone-budget-2500-owns",
+      "status": "todo",
+      "syncedTo": "D-943",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/assignments.json",
+        "docs/plans/PERF-phone-budget-2500-owns.md",
+        "docs/plans/tasks/1294-PERF-phone-budget-2500-owns.json"
+      ],
+      "note": "D-943 CEO review (D-515 stand-in, open bug/incident issues focus; D-941, D-618, D-478, D-521, D-409, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 46bd87961): git show origin/main:docs/plans/assignments.json shows PERF-phone-budget-2500 status todo, syncedTo D-941, owns [docs/plans/PERF-phone-budget-2500.md, docs/plans/tasks/1293-PERF-phone-budget-2500.json, docs/plans/assignments.json] only, while the packet asks to reproduce the 2500 ms baseline and fix /explore first; GROWTH-perf-budget owns e2e/perfBudget.e2e.ts, scripts/perf-budget.mjs, scripts/perfBudget.test.ts; PERF-explore-lcp owns scripts/routePreload.ts, scripts/routePreload.test.ts, scripts/prerender-public-pages.tsx, scripts/prerenderOutput.test.ts, client/src/pages/Explore.tsx, client/src/pages/Explore.test.tsx, client/src/pages/explore.test.tsx. Fix per packet docs/plans/PERF-phone-budget-2500-owns.md: in docs/plans/assignments.json widen PERF-phone-budget-2500 owns to add scripts/perf-budget.mjs, scripts/perfBudget.test.ts, e2e/perfBudget.e2e.ts, scripts/routePreload.ts, scripts/routePreload.test.ts, scripts/prerender-public-pages.tsx, scripts/prerenderOutput.test.ts, client/src/pages/Explore.tsx, client/src/pages/Explore.test.tsx, client/src/pages/explore.test.tsx, docs/qa/perf-phone-budget-2500.md and design/goal-ui/captures/perf-phone-budget-2500/**, keeping the three existing paths and every other row unchanged; run node scripts/queueJsonCanonical.mjs --write and validateAssignments (must return []). No code, test, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-phone-budget-2500-owns.md."
+    },
+    {
+      "id": "REFER-setup-dialog-capacity",
+      "title": "The /referrer setup dialog promises a monthly capacity choice but only offers a Function select: add the labelled 1-15 capacity range, send referralCapacity with preferAreas and correct the copy (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-setup-dialog-capacity.md",
+      "tier": 2,
+      "lane": "refer-setup-dialog-capacity",
+      "branch": "agent/queue/refer-setup-dialog-capacity",
+      "status": "todo",
+      "syncedTo": "D-945",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "docs/plans/REFER-setup-dialog-capacity.md",
+        "docs/plans/tasks/1295-REFER-setup-dialog-capacity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-945 CEO review (D-515 stand-in, referrer journey setup; D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ce0968bf9): client/src/pages/goal/referrer/GoalReferrer.tsx:205-206 renders Choose your lane. with Pick the kinds of roles you can assess and how many referral requests you want to receive., but :207-209 renders only a Function select (WORK_FUNCTIONS), :149-155 saves only { preferAreas: orderAreas(area, saved) } and :169-173 finish never sends referralCapacity; the full /referrer-setup wizard and /referrer?view=setup capacity form both offer the 1-15 monthly capacity control and save referralCapacity (GoalReferrerSetup.tsx:121-134, capacitySettingsData.ts:13-14,27,58,69-73), and saveReferrerPreferences accepts referralCapacity (referrerData.ts:53-60,73,170-172). Fix per packet docs/plans/REFER-setup-dialog-capacity.md: in GoalReferrer.tsx add a capacity state (useState<number | null>(null)) and derive capacityValue = Math.min(CAPACITY_MAX, Math.max(CAPACITY_MIN, capacity ?? settings.data?.capacity ?? 3)) so the control shows the saved capacity once settings load and never overwrites a saved value with the default 3 before load; render a labelled range input in step 2 (aria-label Monthly referral capacity, min CAPACITY_MIN, max CAPACITY_MAX) with a visible {capacityValue} referral requests each month line; include referralCapacity: capacityValue in the saveReferrerPreferences PUT body beside preferAreas; correct the step 2 copy to Pick the main kind of role you can assess and how many referral requests you want to receive.; red-first tests in client/src/pages/referrerGoal.test.tsx (step 2 shows the capacity control, changing it to 7 and pressing Finish sends referralCapacity: 7 with preferAreas, a saved capacity other than 3 shows as saved before any change, existing dialog test stays green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-setup-dialog-capacity.md."
     }
   ]
 }
