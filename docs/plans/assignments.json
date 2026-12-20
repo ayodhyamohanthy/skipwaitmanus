@@ -27812,6 +27812,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-mixpanel-live.md",
+      "syncedTo": "D-962",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ANALYTICS-mixpanel-live",
+      "title": "The Mixpanel sink is still dark live after ANALYTICS-mixpanel-release was counted done: the owner adds the public project token as the repository variable VITE_MIXPANEL_TOKEN, then prove the consent-gated SDK load and four journey events at 1280/390 (D-962)",
+      "lane": "analytics-mixpanel-live",
+      "branch": "agent/queue/analytics-mixpanel-live",
+      "owns": [
+        "docs/plans/ANALYTICS-mixpanel-live.md",
+        "docs/qa/mixpanel-live.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-962 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-823, D-865, D-715, D-481, D-373 (6), D-434 (3), D-153, D-437, D-085): ANALYTICS-mixpanel-release is done (9fd32b473, PR #3905 31497ed1d) and its rows status says the owner step and live arrival proof remain unverified, but the repository has no VITE_MIXPANEL_TOKEN Actions variable (gh api repos/ayodhyamohanthy/skipwaitmanus/actions/variables lists only SKIPWAIT_DB_HOST/NAME/PORT/USER, SKIPWAIT_NEWDB_HOST/USER and VITE_GOOGLE_ONE_TAP_CLIENT_ID) and live web cb156940c (which already contains 31497ed1d) serves assets/index-Dqhz9G6U.js whose Mixpanel token reader inlines an empty string, so mixpanelToken() is null and initMixpanel() never loads cdn.mxpnl.com; no open row carries the owner variable or the live proof (FINAL-open-all.md 5.6 and D-865 counted the done row as the finishing row). Parked at owner with the release condition: create or confirm the Mixpanel project and add its public project token (never the project secret) as the GitHub repository variable VITE_MIXPANEL_TOKEN under Settings -> Secrets and variables -> Actions -> Variables; then this row returns to todo. On the deployed exact head at 1280 and 390 prove the bundle carries the token, the SDK loads only after Accept all, landing_view, signup_start, signup_complete and first_qualified_action are sent with source, device, experiment and channel labels, Essential only and withdrawal opt out, and no email, token, free text or person id is in any event; record proof in docs/qa/mixpanel-live.md; arrival in the Mixpanel dashboard is the owner confirmation or labelled unverified. Rollback: clear the variable or remove the workflow line and redeploy (the sink never loads). No schema, migration, switch constant, dependency, price, money, login, identity, privacy-text, legal-text or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/QA-demo-test-billing-parts.md",
       "syncedTo": "D-723",
       "status": "done",
@@ -32765,26 +32785,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "row": "ROADMAP",
-      "packet": "docs/plans/ANALYTICS-mixpanel-live.md",
-      "syncedTo": "D-962",
-      "status": "owner",
-      "epic": "ROADMAP",
-      "tier": 2,
-      "dependsOn": [],
-      "id": "ANALYTICS-mixpanel-live",
-      "title": "The Mixpanel sink is still dark live after ANALYTICS-mixpanel-release was counted done: the owner adds the public project token as the repository variable VITE_MIXPANEL_TOKEN, then prove the consent-gated SDK load and four journey events at 1280/390 (D-962)",
-      "lane": "analytics-mixpanel-live",
-      "branch": "agent/queue/analytics-mixpanel-live",
-      "owns": [
-        "docs/plans/ANALYTICS-mixpanel-live.md",
-        "docs/qa/mixpanel-live.md",
-        "docs/plans/FINAL-open-all.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-962 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-823, D-865, D-715, D-481, D-373 (6), D-434 (3), D-153, D-437, D-085): ANALYTICS-mixpanel-release is done (9fd32b473, PR #3905 31497ed1d) and its rows status says the owner step and live arrival proof remain unverified, but the repository has no VITE_MIXPANEL_TOKEN Actions variable (gh api repos/ayodhyamohanthy/skipwaitmanus/actions/variables lists only SKIPWAIT_DB_HOST/NAME/PORT/USER, SKIPWAIT_NEWDB_HOST/USER and VITE_GOOGLE_ONE_TAP_CLIENT_ID) and live web cb156940c (which already contains 31497ed1d) serves assets/index-Dqhz9G6U.js whose Mixpanel token reader inlines an empty string, so mixpanelToken() is null and initMixpanel() never loads cdn.mxpnl.com; no open row carries the owner variable or the live proof (FINAL-open-all.md 5.6 and D-865 counted the done row as the finishing row). Parked at owner with the release condition: create or confirm the Mixpanel project and add its public project token (never the project secret) as the GitHub repository variable VITE_MIXPANEL_TOKEN under Settings -> Secrets and variables -> Actions -> Variables; then this row returns to todo. On the deployed exact head at 1280 and 390 prove the bundle carries the token, the SDK loads only after Accept all, landing_view, signup_start, signup_complete and first_qualified_action are sent with source, device, experiment and channel labels, Essential only and withdrawal opt out, and no email, token, free text or person id is in any event; record proof in docs/qa/mixpanel-live.md; arrival in the Mixpanel dashboard is the owner confirmation or labelled unverified. Rollback: clear the variable or remove the workflow line and redeploy (the sink never loads). No schema, migration, switch constant, dependency, price, money, login, identity, privacy-text, legal-text or API-shape change."
     }
   ]
 }
