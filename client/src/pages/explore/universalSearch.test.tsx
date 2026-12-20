@@ -218,10 +218,49 @@ describe("useUniversalSearch", () => {
     expect(result.current.rankedLocation).toBe("remote");
     expect(result.current.rankedQuery).toBeUndefined();
   });
+
+  it("D-795: exposes splitPlaceOnly with an empty rankedQuery for a place-only job query", async () => {
+    stub(200, answer({
+      query: "jobs in bengaluru", splitPlaceOnly: true, jobs: [job({ id: 13, title: "Backend Engineer", locations: ["Bengaluru"] })],
+      locationResult: { location: "bengaluru", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("jobs in bengaluru", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitPlaceOnly).toBe(true);
+    expect(result.current.rankedQuery).toBe("");
+    expect(result.current.rankedLocation).toBe("bengaluru");
+    expect(result.current.jobs.map(item => item.title)).toEqual(["Backend Engineer"]);
+  });
+
+  it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: flags %j as the remote work-mode list", async query => {
+    stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it.each([["hybrid jobs", "hybrid"], ["onsite jobs", "onsite"], ["work from office", "onsite"]])("D-811: carries splitWorkMode %s for %j", async (query, mode) => {
+    stub(200, answer({ query, splitWorkMode: mode as "hybrid" | "onsite", jobs: [job({ id: 14 })] }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe(mode);
+    expect(result.current.remoteJobs).toBe(false);
+  });
+
+  it("D-811: carries splitWorkMode and splitQuery for hybrid engineer", async () => {
+    stub(200, answer({ query: "hybrid engineer", splitWorkMode: "hybrid", splitQuery: "engineer", jobs: [job({ id: 15 })] }));
+    const { result } = renderHook(() => useUniversalSearch("hybrid engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("hybrid");
+    expect(result.current.splitQuery).toBe("engineer");
+    expect(result.current.rankedQuery).toBe("engineer");
+  });
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs" | "splitPlaceOnly">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -533,6 +572,50 @@ describe("UniversalSearchResults", () => {
     expect(within(screen.getByRole("list", { name: "Matching jobs in remote" })).getAllByRole("listitem")).toHaveLength(20);
     expect(screen.getByRole("link", { name: "See all jobs for “remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-795: a place-only answer lists the place's jobs, hides the alert and links See all jobs to /jobs?location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locations: ["Bengaluru"], locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "jobs in bengaluru", splitPlaceOnly: true, rankedQuery: "", rankedLocation: "bengaluru", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in bengaluru" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “jobs in bengaluru”" }).getAttribute("href")).toBe("/jobs?location=bengaluru");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-795: a place-only remote answer links See all jobs to /jobs?workMode=remote", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "jobs in remote", splitPlaceOnly: true, rankedQuery: "", rankedLocation: "remote", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “jobs in remote”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-811: a hybrid-jobs answer hides the alert and links See all jobs to /jobs?workMode=hybrid", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    renderResults(<UniversalSearchResults state={ready({ query: "hybrid jobs", splitWorkMode: "hybrid", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-811: a hybrid engineer answer links See all jobs to /jobs?workMode=hybrid&q=engineer and pages in that work mode", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 20 }, (_, i) => resultJob(1000 + i)), total: 120, nextOffset: null });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ query: "hybrid engineer", splitWorkMode: "hybrid", splitQuery: "engineer", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&workMode=hybrid&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid engineer”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&q=engineer");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-811: a hybrid jobs in india answer links See all jobs to /jobs?workMode=hybrid&location=india", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locations: ["Bengaluru"], locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "hybrid jobs in india", splitWorkMode: "hybrid", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs in india”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&location=india");
   });
 });
 

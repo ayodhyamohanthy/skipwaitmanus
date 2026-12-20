@@ -115,6 +115,10 @@ export const searchResponseSchema = z
     locationResult: searchLocationResultSchema.optional(),
     /** D-783: the words actually searched when a job-search word ("jobs", "roles") was stripped from a role query; absent when no split. */
     splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
+    /** D-811: the work mode a hybrid or onsite phrase set ("hybrid jobs", "onsite jobs", "work from office"); absent when none. */
+    splitWorkMode: z.enum(["hybrid", "onsite"]).optional(),
+    /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */
+    splitPlaceOnly: z.literal(true).optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
@@ -143,6 +147,9 @@ export const searchResponseSchema = z
     if (value.nextOffset !== undefined && value.nextOffset !== null
       && (value.nextOffset <= 0 || (value.total !== undefined && value.nextOffset >= value.total))) {
       ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset stays inside the matches" });
+    }
+    if (value.splitPlaceOnly === true && value.splitQuery !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["splitQuery"], message: "A place-only split has no title words to search" });
     }
   });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

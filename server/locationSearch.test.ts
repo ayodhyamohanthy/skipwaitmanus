@@ -148,6 +148,13 @@ describe("worldwide location lookup", () => {
   ] as const)("D-758: never splits a common job-search word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+  it.each(["work from home", "Work From Home", "wfh", "WFH", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-796: leaves a query with no remote-work phrase unchanged", async () => {
+    expect((await findLocationSuggestions("work from home engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("data analyst", index)).suggestions).toEqual([]);
+  });
   it.each([
     ["part time", null],
     ["full time", null],
@@ -161,6 +168,26 @@ describe("worldwide location lookup", () => {
     ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
     ["Remote roles", null],
   ] as const)("D-789: never splits an employment-type word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["engineer in uk", { query: "engineer", location: "uk" }],
+    ["engineer in uae", { query: "engineer", location: "uae" }],
+    ["engineer in korea", { query: "engineer", location: "korea" }],
+    ["engineer in great britain", { query: "engineer", location: "great britain" }],
+    ["engineer in czech republic", { query: "engineer", location: "czech republic" }],
+    ["engineer in united states of america", { query: "engineer", location: "united states of america" }],
+    ["engineer in türkiye", { query: "engineer", location: "turkiye" }],
+    ["engineer remote in uk", { query: "engineer", location: "remote in uk" }],
+    ["engineer in united kingdom", { query: "engineer", location: "united kingdom" }],
+    ["engineer in bengaluru", { query: "engineer", location: "bengaluru" }],
+    ["engineer in india", { query: "engineer", location: "india" }],
+    ["engineer in london", { query: "engineer", location: "london" }],
+    ["engineer in new york", { query: "engineer", location: "new york" }],
+    ["engineer in remote", { query: "engineer", location: "remote" }],
+    ["remote roles", null],
+    ["engineer in czech", null],
+  ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
 });

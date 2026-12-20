@@ -1,5 +1,6 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation } from "../shared/jobLocation";
+import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames } from "./jobPlaces";
 
@@ -26,6 +27,11 @@ function countryAliases(places: GazetteerIndex): readonly CountryAlias[] {
     countryAliasCache.set(places, rows);
   }
   return rows;
+}
+
+/** D-804: the everyday country names the job place resolver knows also split as a trailing place. */
+function isCountryAlias(places: GazetteerIndex, folded: string): boolean {
+  return countryAliases(places).some(({ terms }) => terms.includes(folded));
 }
 
 /** D-793: the everyday country names also match the typeahead, ranked like the gazetteer's own terms: exact first, then prefix by population. */
@@ -96,7 +102,8 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     ? regionMatch
     : undefined;
   if (sharedRegion) items.push(suggestion(sharedRegion));
-  if (folded.length > 0 && "remote".startsWith(folded)) items.push(remote);
+  // D-796: "work from home", "wfh" and "work from anywhere" suggest Remote the same way "remote" does.
+  if (folded.length > 0 && ("remote".startsWith(folded) || isRemoteJobsQuery(query))) items.push(remote);
   // D-762: a bare query that names a region (state) and another kind ("New York" city and region)
   // gets one bare-name suggestion first, labelled with the query's canonical name, so it matches
   // every spelling the facet groups under it. A country name whose only other exact match is a city
@@ -145,7 +152,10 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
   for (let size = Math.min(5, tokens.length - 1); size >= 1; size--) {
     const tail = tokens.slice(-size).join(" ");
     const scoped = scopedCountry(tail);
-    if ((!scoped && size > 3) || (scoped && scoped.split(" ").length > 3)) continue;
+    const countryName = foldLocation(scoped ?? tail);
+    // D-804: a tail longer than three words is still a place when it is an everyday country name
+    // ("united states of america"); every other long tail stays unsplit as before.
+    if ((!scoped && size > 3 && !isCountryAlias(places, countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
     let rest = tokens.slice(0, -size);
     const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
     if (afterIn) rest = rest.slice(0, -1);
@@ -153,7 +163,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
     if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
-    const found = location === "remote" || places.search(scoped ?? tail, {
+    const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0;
     if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
