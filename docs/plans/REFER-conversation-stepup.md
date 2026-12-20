@@ -165,5 +165,5 @@ server rule stay unchanged.
 
 ## Status
 
-- REFER-conversation-stepup: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · d734 — 2026-12-20 — branch agent/queue/refer-conversation-stepup.
+- REFER-conversation-stepup: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · b1c8 — 2026-12-21 — branch agent/queue/refer-conversation-stepup.
 - 20 Dec 2026: registered by CEO review (D-923).
