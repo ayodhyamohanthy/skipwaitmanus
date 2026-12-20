@@ -454,7 +454,6 @@ export type SeekerAgentRouteDeps = {
     remove: (userId: number, employerId: number) => Promise<void>;
   };
   /**
-<<<<<<< HEAD
    * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
    * gates (`server/dmRoutes.ts` / `server/db.ts`), always on the grant owner's
    * user id; the referrer gate, mutual-follow gate, refusal limit, 30-per-hour
@@ -470,7 +469,8 @@ export type SeekerAgentRouteDeps = {
     mutualFollow: (userA: number, userB: number) => Promise<boolean>;
     referrerGate: (senderUserId: number, recipientUserId: number) => Promise<ReferrerDmGate>;
     recentRefusals: (senderUserId: number) => Promise<number>;
-=======
+  };
+  /**
    * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
    * store (`getAlertChannelsStore()`), always on the grant owner's user id; the
    * webhook validation, encryption, one-destination-per-person, destination-taken
@@ -482,7 +482,6 @@ export type SeekerAgentRouteDeps = {
     status: (userId: number) => Promise<AlertChannelStatusResponse>;
     connect: (userId: number, channel: "slack" | "teams", input: unknown) => Promise<AlertChannelMutation>;
     disconnect: (userId: number) => Promise<AlertChannelStatusResponse>;
->>>>>>> origin/main
   };
   now?: () => number;
 };
@@ -2847,7 +2846,6 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-<<<<<<< HEAD
   // ---- AGENT-ACT-dms (D-443 (2), D-867): the grant owner's own direct messages ----
   // Same DM store and gates as the person's own /api/dms routes: the referrer gate, the
   // mutual-follow gate, the hourly refusal limit, the 30-per-hour sender limit, the
@@ -3029,7 +3027,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(404).json({ error: "This member is not available" });
       }
       return unavailable();
-=======
+    }
+  });
+
   // ---- AGENT-ACT-alert-channels (D-443 (2), D-869): the grant owner's own Slack/Teams alert channel ----
   // Same alert-channels store, webhook validators, one-destination-per-person, destination-taken
   // and masked-hint rules as the person's own Settings -> Notifications routes. Any live grant may
@@ -3130,7 +3130,6 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof AlertChannelsStoreError && error.status < 500;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: denied ? "denied" : "failure" });
       return alertChannelError(res, error, "We could not disconnect your alert channel right now. Try again.");
->>>>>>> origin/main
     }
   });
 

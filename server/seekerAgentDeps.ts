@@ -235,11 +235,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-<<<<<<< HEAD
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "dms"> {  const requireRequestShareStore = async () => {
-=======
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "alertChannels"> {  const requireRequestShareStore = async () => {
->>>>>>> origin/main
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "dms" | "alertChannels"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -491,7 +487,6 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       },
     },
     /**
-<<<<<<< HEAD
      * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
      * gates (`server/dmRoutes.ts` / `server/db.ts`), always on the grant owner's
      * user id; the referrer gate, mutual-follow gate, refusal limit, 30-per-hour
@@ -506,7 +501,8 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       mutualFollow: (userA, userB) => isMutualFollow(userA, userB),
       referrerGate: async (senderUserId, recipientUserId) => loadReferrerDmGate(await requireDb(), senderUserId, recipientUserId),
       recentRefusals: async senderUserId => countRecentDmRefusals(await requireDb(), senderUserId),
-=======
+    },
+    /**
      * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
      * store (`getAlertChannelsStore()`), always on the grant owner's user id; the
      * webhook validation, encryption, one-destination-per-person, destination-taken
@@ -517,7 +513,6 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       status: async userId => (await getAlertChannelsStore()).getStatus(userId),
       connect: async (userId, channel, input) => (await getAlertChannelsStore()).connectWebhook(userId, channel, input),
       disconnect: async userId => (await getAlertChannelsStore()).disconnect(userId),
->>>>>>> origin/main
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

@@ -408,7 +408,6 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never a job title, dates or current employment");
   });
 
-<<<<<<< HEAD
   it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -423,7 +422,8 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("an `Idempotency-Key` header (16-64 printable characters)");
     expect(line).toContain("a 1-3,000-character body");
     expect(line).toContain("same referrer gate, mutual-follow gate, hourly refusal limit, 30-per-hour sender limit and idempotent replay as the person's own `/messages`");
-=======
+  });
+
   it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -440,6 +440,5 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`DELETE /api/agent/v1/alert-channels` needs the `send` scope");
     expect(line).toContain("WhatsApp alerts stay person-only");
     expect(line).toContain("never the stored webhook URL");
->>>>>>> origin/main
   });
 });
