@@ -176,4 +176,4 @@ money, refund, login, identity, privacy or legal-text change. The person's own `
 
 ## Status
 
-- AGENT-ACT-landed-journey: todo — registered by CEO review (D-885), 2026-12-20.
+- AGENT-ACT-landed-journey: in progress — DeepSeek V4.1 Flash · b94b — 2026-12-20 — branch agent/queue/agent-act-landed-journey
