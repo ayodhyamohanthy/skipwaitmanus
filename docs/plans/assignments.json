@@ -30977,7 +30977,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-seeker-journey-reverify.md",
       "syncedTo": "D-860",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
