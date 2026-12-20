@@ -224,9 +224,16 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     // D-804: a tail longer than three words is still a place when it is an everyday country name
     // ("united states of america"); every other long tail stays unsplit as before.
     if ((!scoped && size > 3 && !isCountryAlias(places, countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
-    let rest = tokens.slice(0, -size);
-    const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
-    if (afterIn) rest = rest.slice(0, -1);
+    // D-837: "in the" is one connector, so "engineer in the united states" and "engineer in the uk"
+    // leave neither word in the title query and the two-letter place rule still sees "in".
+    const before = tokens.slice(0, -size);
+    const endsIn = foldLocation(before[before.length - 1] ?? "") === "in";
+    const endsInThe = !endsIn
+      && foldLocation(before[before.length - 1] ?? "") === "the"
+      && foldLocation(before[before.length - 2] ?? "") === "in";
+    const afterIn = endsIn || endsInThe;
+    let rest = before;
+    if (afterIn) rest = before.slice(0, endsInThe ? -2 : -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
     if (location.split(" ").some(word =>

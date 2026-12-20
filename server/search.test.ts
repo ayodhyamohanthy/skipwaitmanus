@@ -1283,7 +1283,7 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
   });
 
   describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a trailing place", () => {
-    const ukJob = job({ id: 821, title: "Backend Engineer", locations: ["London"], workMode: "onsite", locationMatch: true });
+    const ukJob = job({ id: 821, title: "Backend Engineer", locations: ["London, UK"], workMode: "onsite", locationMatch: true });
     const usJob = job({ id: 822, title: "Backend Engineer", locations: ["New York"], workMode: "onsite", locationMatch: true });
     const byPlace: Record<string, typeof ukJob> = { uk: ukJob, "united states": usJob };
     const readsFor = () => vi.fn(async (q: string, _limit: number, place?: string) =>
