@@ -1,6 +1,6 @@
 # BOARD-landed-report-status
 
-Status: in progress — DeepSeek V4.1 Flash 1214 · 6805 — 2026-12-21 — branch agent/queue/board-landed-report-status.
+Status: done — f6e6df722 — DeepSeek V4.1 Flash 1214 · 6805 — 2026-12-21 — branch agent/queue/board-landed-report-status — PR #4122 (D-942).
 
 ## Why
 
@@ -44,6 +44,6 @@ No live product code, switch, environment key, schema, migration, price, money, 
 
 ## Result
 
-At the landing read (reports log `d1e6461f8`, 21 Dec 2026), the 163 D-942 snapshot rows plus the concurrent latest-landed `AGENT-ACT-open-referrals` and `REFER-company-verify-link` rows are done (165 latest-landed rows), and this task's own row is done; the PR changes 166 statuses. The guard now finds 0 latest-landed rows not done. Its done-without-landed flag has 309 rows, including `ANALYTICS-funnel-visit`, and 173 older done rows still have no report; this task's own row is a 174th until its post-merge `landed` report, and the 173 remain after it. The tests cover latest-landed/todo, latest-landed/done, latest-review/todo, latest-review/done and done/no-report; they failed before the guard and pass after. `--status` prints the mismatch summary.
+At the landing read (reports log `d1e6461f8`, 21 Dec 2026), the 163 D-942 snapshot rows plus the concurrent latest-landed `AGENT-ACT-open-referrals` and `REFER-company-verify-link` rows are done (165 latest-landed rows), and this task's own row is done; PR #4122 changes 166 statuses. The guard now finds 0 latest-landed rows not done. Its done-without-landed flag has 309 rows, including `ANALYTICS-funnel-visit`, and 173 older done rows still have no report; this task's own row is a 174th until its post-merge `landed` report, and the 173 remain after it. The tests cover latest-landed/todo, latest-landed/done, latest-review/todo, latest-review/done and done/no-report; they failed before the guard and pass after. `--status` prints the mismatch summary.
 
 `ANALYTICS-funnel-visit` therefore remains `done` and its latest report remains `review`. This session cannot emit the report: `mayReport` requires its builder, reviewer, fixer, lander, unblocker or the CEO/architect, and its work and review branches are gone. Handoff: its lander/builder, or a Claude Code session under D-085, runs `node scripts/next-task.mjs --report landed --task ANALYTICS-funnel-visit --as <holder> --note <PR and main reference>`. The guard lists the other 308; each needs its own holder's landed report or a documented exception, and this task does not rewrite their report stream.
