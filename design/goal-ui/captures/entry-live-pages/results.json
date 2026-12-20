@@ -1,0 +1,114 @@
+[
+  {
+    "screen": "menu",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [
+      "GET /api/referrer/home-bundle",
+      "GET /api/wall/careers-jobs",
+      "GET /api/referrer/colleague-invite",
+      "GET /api/referrer-fast-track/me",
+      "GET /api/trust/score-summary"
+    ]
+  },
+  {
+    "screen": "conversation",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [
+      "GET /api/chargebee/banded/offer",
+      "GET /api/giving-card/request/601",
+      "GET /api/company-referrals/601/outcomes"
+    ]
+  },
+  {
+    "screen": "referrer-home",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": [
+      "GET /api/referrer/home-bundle",
+      "GET /api/wall/careers-jobs",
+      "GET /api/referrer/colleague-invite",
+      "GET /api/referrer-fast-track/me",
+      "GET /api/trust/score-summary"
+    ]
+  },
+  {
+    "screen": "wall",
+    "width": 1280,
+    "overflow": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "errors": [],
+    "unmocked": []
+  },
+  {
+    "screen": "menu",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [
+      "GET /api/referrer/home-bundle",
+      "GET /api/wall/careers-jobs",
+      "GET /api/referrer/colleague-invite",
+      "GET /api/referrer-fast-track/me",
+      "GET /api/trust/score-summary"
+    ]
+  },
+  {
+    "screen": "conversation",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [
+      "GET /api/chargebee/banded/offer",
+      "GET /api/giving-card/request/601",
+      "GET /api/company-referrals/601/outcomes"
+    ]
+  },
+  {
+    "screen": "referrer-home",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": [
+      "GET /api/referrer/home-bundle",
+      "GET /api/wall/careers-jobs",
+      "GET /api/referrer/colleague-invite",
+      "GET /api/referrer-fast-track/me",
+      "GET /api/trust/score-summary"
+    ]
+  },
+  {
+    "screen": "wall",
+    "width": 390,
+    "overflow": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "errors": [],
+    "unmocked": []
+  }
+]

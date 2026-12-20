@@ -214,13 +214,20 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       .map(part => part.trim()).filter(Boolean).flatMap(splitTrailingCountry);
     return { remote, parts };
   };
-  /** "London UK", "Bengaluru-India", "CA United States": a country written after a known name without a comma. */
+  /** "London UK", "Austin TX", "Toronto ON", "CA United States": a country or state/province code written
+   * after a known name without a comma (D-856 adds the region postal codes to the country names D-743 read). */
+  const isQualifierWord = (word: string): boolean => {
+    const term = fold(word);
+    if (!term) return false;
+    if (regionPostalCodes.has(term)) return true;
+    return (byTerm.get(term) ?? []).some(place => place.kind === "country" || place.kind === "region");
+  };
   const splitTrailingCountry = (part: string): readonly string[] => {
     if (byTerm.has(fold(part))) return [part];
     for (const cut of Array.from(part.matchAll(/[\s-]+/g))) {
       const head = part.slice(0, cut.index).trim();
       const tail = part.slice(cut.index + cut[0].length).trim();
-      if (head && byTerm.has(fold(head)) && (byTerm.get(fold(tail)) ?? []).some(place => place.kind === "country")) return [head, tail];
+      if (head && byTerm.has(fold(head)) && isQualifierWord(tail)) return [head, tail];
     }
     return [part];
   };
@@ -322,7 +329,13 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       : [];
     // D-854: "America" is also a word in multi-region labels ("North America", "Europe America"), which name no
     // single country (D-743); the US alias matches resolved US places only, never raw text.
-    const baseRawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean)
+    // D-856: a no-comma space-qualified place ("London UK", "Austin TX") matches every job the place alone
+    // matches when the qualifier resolves beside it; a tail that resolves to no place ("Paris Brazil") stays raw.
+    const lastWord = query.trim().split(/\s+/).filter(Boolean).at(-1) ?? "";
+    const spaceQualified = !query.includes(",") && parts.length > 1 && matches.length > 0 && isQualifierWord(lastWord);
+    const baseRawTerms = spaceQualified
+      ? Array.from(new Set([...normalizedTerms(parts[0] ?? ""), fold(parts.join(" "))].filter(Boolean)))
+      : parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean)
       : normalizedTerms(parts[0] ?? "").filter(term => term !== "america");
     // D-816: a state- or province-qualified city ("San Francisco, CA", "Sydney, NSW") also matches stored
     // bare-name jobs ("San Francisco") when it is the dominant city of that name; a country-qualified

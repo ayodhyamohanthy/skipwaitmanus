@@ -15,7 +15,7 @@ import {
   snapshotKey,
   snapshotUsable,
 } from "../shared/pageSnapshots";
-import { cacheableJobsLocation, isPersonalisedRequest } from "../shared/edgeJobsCache";
+import { CACHE_HEADER, cacheableJobsLocation, edgeCacheKey, isPersonalisedRequest } from "../shared/edgeJobsCache";
 
 /** The D1 row for one country's copy. `body` is the page's bytes exactly as the container returned them. */
 export type SnapshotRow = { body: ArrayBuffer; storedAt: number; contentType: string | null };
@@ -53,6 +53,8 @@ export type SnapshotContext = {
   readonly store: SnapshotStore | null;
   readonly buildId: string;
   readonly now: () => number;
+  /** Lets a copy served from D1 also land in the edge cache, so the next visitor does not pay the read again. */
+  readonly waitUntil?: (promise: Promise<unknown>) => void;
 };
 
 /**
@@ -66,9 +68,58 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
   const view = cacheableJobsLocation(url);
   if (!view.cacheable) return null;
   const now = context.now();
+  // The edge cache answers the second visitor in a country for a few tens of milliseconds; a D1 read on every
+  // request answered them in 3-5 s on 20 Dec 2026, which made a country with a copy slower than one without.
+  // Same key as the jobs edge cache, so the build is still in it and two builds never share an entry.
+  const edgeCaches = typeof caches !== "undefined" ? (caches as CacheStorage & { default?: Cache }) : undefined;
+  const cache = edgeCaches?.default;
+  const key = edgeCacheKey(context.buildId, view.location);
+  if (cache) {
+    const hit = await cache.match(key).catch(() => undefined);
+    if (hit) {
+      const storedAt = Number(hit.headers.get(SNAPSHOT_STORED_AT_HEADER) || 0);
+      if (Number.isFinite(storedAt) && storedAt > 0 && snapshotUsable(storedAt, now)) {
+        const served = new Response(hit.body, { status: 200, headers: snapshotHeaders(storedAt, now, hit.headers.get("content-type")) });
+        served.headers.set(CACHE_HEADER, "snapshot-edge");
+        return served;
+      }
+    }
+  }
   const row = await context.store.read(snapshotKey(context.buildId, view.location));
   if (!row || !snapshotUsable(row.storedAt, now)) return null;
-  return new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
+  const response = new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
+  if (cache && context.waitUntil) {
+    const stored = new Headers(response.headers);
+    stored.set(SNAPSHOT_STORED_AT_HEADER, String(row.storedAt));
+    context.waitUntil(cache.put(key, new Response(row.body, { status: 200, headers: stored })).catch(() => undefined));
+  }
+  return response;
+}
+
+/**
+ * Store the page a visitor just received, so the next visitor in that country reads bytes.
+ *
+ * The hourly cron alone leaves the copy cold for up to an hour after every deploy, because the key carries the
+ * build and each deploy changes it: on 20 Dec 2026 the snapshot was deployed, wired and never served, with
+ * `x-edge-cache: miss` and no snapshot headers on the exact India request, because the current build had no row
+ * yet. This is the background half - the first visitor still pays the render, and the copy exists for the second.
+ *
+ * It stores only what the container itself answered for this URL: status 200, no `set-cookie`, not a signed-in
+ * request, not a filtered view. A failure here is swallowed: a visitor's page is never held up by a cache write.
+ */
+export async function storePageSnapshot(request: Request, response: Response, context: SnapshotContext): Promise<boolean> {
+  try {
+    if (!context.store || request.method !== "GET") return false;
+    if (isPersonalisedRequest(request)) return false;
+    const view = cacheableJobsLocation(new URL(request.url));
+    if (!view.cacheable) return false;
+    if (response.status !== 200 || response.headers.has("set-cookie")) return false;
+    const body = await response.clone().arrayBuffer();
+    await context.store.write(snapshotKey(context.buildId, view.location), body, response.headers.get("content-type"), context.now());
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export type WarmResult = { country: string | null; stored: boolean; status?: number; reason?: string };

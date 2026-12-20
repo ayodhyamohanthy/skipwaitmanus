@@ -5,7 +5,10 @@ grep -q 'workflow_dispatch:' "$workflow"
 # DEPLOY-on-ci-completion (20 Dec 2026): Deploy API no longer triggers on a push, so it has no push path
 # list. The selection those paths made - deploy only when a runtime input changed - is now made inside the
 # workflow by classify-api-changes.sh against the last deployed commit, so that is what this asserts.
-grep -q 'workflow_run:' "$workflow"
+# DEPLOY-one-dispatch-guard (20 Dec 2026, 342e6ba75): the workflow_run trigger was removed too, so every
+# automatic deploy comes from deploy-api-catch-up.yml or deploy-reconcile.yml through the shared guard;
+# Deploy API itself is manual dispatch only.
+! grep -q '^  workflow_run:' "$workflow"
 ! grep -q '^  push:' "$workflow"
 grep -q 'scripts/classify-api-changes.sh' "$workflow"
 classifier=scripts/classify-api-changes.sh
