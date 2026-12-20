@@ -98,6 +98,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const splitLocation = state.splitLocation;
   const remoteInPlace = splitWorkMode === "remote" && Boolean(splitLocation);
   const splitEmploymentType = state.splitEmploymentType;
+  const splitLevel = state.splitLevel;
   const splitQuery = state.rankedQuery;
   const rankedQuery = splitQuery ?? (remoteInPlace ? "" : named && state.kind === "company-website" ? named.name : state.query.trim());
   const alertLocation = splitQuery || workModeJobs ? rankedLocation : location;
@@ -116,6 +117,11 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
     ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
       ? `/jobs?${new URLSearchParams({ ...(splitWorkMode ? { workMode: splitWorkMode } : {}), employmentType: splitEmploymentType, ...(state.splitQuery ? { q: state.splitQuery } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
       : null)
+    // D-892: a career-stage answer keeps its level and kept words in the /jobs link.
+    : splitLevel !== undefined
+      ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
+        ? `/jobs?${new URLSearchParams({ ...(state.splitQuery ? { q: state.splitQuery } : {}), level: String(splitLevel), ...(splitWorkMode ? { workMode: splitWorkMode } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
+        : null)
     : splitPlaceOnly
     ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
       ? (rankedLocation.toLowerCase() === "remote" ? "/jobs?workMode=remote" : rankedLocation ? `/jobs?location=${encodeURIComponent(rankedLocation)}` : null)
@@ -133,8 +139,8 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // D-811: a work-mode answer pages in that work mode with the split role words (or no words for a bare phrase).
   // D-813: a remote-in-place answer keeps the plain list (the paged read ranks the place first, not filters it)
   // and links to /jobs above.
-  const pagedQuery = splitEmploymentType || splitWorkMode ? (state.splitQuery ?? "") : rankedQuery;
-  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && (splitWorkMode !== undefined || splitEmploymentType !== undefined || rankedQuery.length > 0);
+  const pagedQuery = splitEmploymentType || splitWorkMode || splitLevel !== undefined ? (state.splitQuery ?? "") : rankedQuery;
+  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && (splitWorkMode !== undefined || splitEmploymentType !== undefined || splitLevel !== undefined || rankedQuery.length > 0);
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.
@@ -151,7 +157,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
           {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${namedLabel}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
         </>
       ) : paged ? (
-        <SearchJobsPaged key={`${pagedQuery}|${rankedLocation}|${splitWorkMode ?? ""}|${splitEmploymentType ?? ""}`} query={pagedQuery} location={rankedLocation} workMode={splitWorkMode} employmentType={splitEmploymentType} onOpenJobLink={onOpenJobLink} fallback={plainList} />
+        <SearchJobsPaged key={`${pagedQuery}|${rankedLocation}|${splitWorkMode ?? ""}|${splitEmploymentType ?? ""}|${splitLevel ?? ""}`} query={pagedQuery} location={rankedLocation} workMode={splitWorkMode} employmentType={splitEmploymentType} level={splitLevel} onOpenJobLink={onOpenJobLink} fallback={plainList} />
       ) : plainList}
       {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{namedLabel}”</Link></p> : null}
     </section>

@@ -136,6 +136,8 @@ export function SeekerConversation(props: Props) {
   const line = nextLine(request, company, unknown);
   const canWithdraw = request.status === "pending" && (request.referrerId === null || request.heldForReferrer === true || request.unclaimedAssignment === true);
   const closedFor = ["Declined", "Expired", "Withdrawn"].includes(stage);
+  // ENTRY-live-pages (D-891): an accepted or referred seeker can share proof of the referral.
+  const proofEligible = ["Accepted", "Referred", "Interviewing", "Offer", "Hired"].includes(stage);
   const confirmEmailPending = request.status === "approved" && REFERRED_DEADLINE_ENABLED && confirm !== "email";
   // The immediate next milestone is this screen's one black commit, so it moves
   // into the next-step block; the later milestones stay available as secondary
@@ -199,6 +201,7 @@ export function SeekerConversation(props: Props) {
           {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner. */}
           {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton> : null}
           {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
+          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2">Share proof</Link> : null}
           {laterMilestones.map(m => (
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}

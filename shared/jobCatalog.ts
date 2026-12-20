@@ -99,6 +99,8 @@ export const companyJobsResponseSchema = z
   .object({
     jobs: z.array(catalogJobSchema).max(JOB_CATALOG_PAGE_SIZE),
     nextCursor: z.string().nullable().optional(),
+    /** D-872: present only when the caller sent `cursor`; the number of open jobs matching the same filters. */
+    total: z.number().int().nonnegative().optional(),
     facets: catalogFacetsSchema,
     source: companyJobSourceSchema.nullable(),
     syncedAt: z.string().datetime().nullable(),
