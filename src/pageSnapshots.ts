@@ -71,6 +71,32 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
   return new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
 }
 
+/**
+ * Store the page a visitor just received, so the next visitor in that country reads bytes.
+ *
+ * The hourly cron alone leaves the copy cold for up to an hour after every deploy, because the key carries the
+ * build and each deploy changes it: on 20 Dec 2026 the snapshot was deployed, wired and never served, with
+ * `x-edge-cache: miss` and no snapshot headers on the exact India request, because the current build had no row
+ * yet. This is the background half - the first visitor still pays the render, and the copy exists for the second.
+ *
+ * It stores only what the container itself answered for this URL: status 200, no `set-cookie`, not a signed-in
+ * request, not a filtered view. A failure here is swallowed: a visitor's page is never held up by a cache write.
+ */
+export async function storePageSnapshot(request: Request, response: Response, context: SnapshotContext): Promise<boolean> {
+  try {
+    if (!context.store || request.method !== "GET") return false;
+    if (isPersonalisedRequest(request)) return false;
+    const view = cacheableJobsLocation(new URL(request.url));
+    if (!view.cacheable) return false;
+    if (response.status !== 200 || response.headers.has("set-cookie")) return false;
+    const body = await response.clone().arrayBuffer();
+    await context.store.write(snapshotKey(context.buildId, view.location), body, response.headers.get("content-type"), context.now());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type WarmResult = { country: string | null; stored: boolean; status?: number; reason?: string };
 
 /**
