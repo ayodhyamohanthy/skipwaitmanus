@@ -821,12 +821,24 @@ describe("Goal redesign of the find surfaces", () => {
 
   // COMPANY-claim-referrer-path (D-825): an employee who wants to give referrals
   // finds the work-email referrer path beside the claim link, not only at the bottom.
+  // REFER-company-verify-link (D-940): the link follows the signed-in referrer verdict.
   it("the door offers the referrer path beside the claim link", async () => {
     stubDirectory();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
     const claim = await screen.findByRole("link", { name: "Claim this company" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
+    const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
+    expect(referrer.getAttribute("href")).toBe("/verify");
+  });
+
+  it("keeps the signed-out claim-section referrer path on the work-email sign-in", async () => {
+    stubDirectory();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    authState.isSignedIn = false;
+    accessState.status = "signed-out";
+    renderWithQuery(<ExploreCompany />);
+    await screen.findByRole("link", { name: "Claim this company" });
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
   });
@@ -1047,6 +1059,22 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     renderWithQuery(<Explore />);
     expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
+  });
+
+  it("D-892: a career-stage answer shows its jobs and links See all jobs to /jobs?q=<words>&level=2", async () => {
+    searchState.value = "?q=fresher%20engineer";
+    const levelJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 2,
+      referrerPresence: "none",
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "fresher engineer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: levelJobs, splitQuery: "engineer", splitLevel: 2,
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “fresher engineer”" }).getAttribute("href")).toBe("/jobs?q=engineer&level=2");
   });
 
   it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {

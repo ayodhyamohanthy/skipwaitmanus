@@ -29,6 +29,7 @@ import {
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
@@ -171,6 +172,10 @@ export default function GoalInbox() {
     <main data-skipwait-screen="inbox" className="g-scope pb-10">
       <PageHeading />
 
+      {/* D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; the seeker
+          side stays available and no referring read runs before the code. */}
+      {access.status === "code_required" ? <GoalWorkEmailStepUp access={access.access} /> : null}
+
       {showSkeleton ? (
         <div role="status" aria-busy="true" aria-live="polite" data-skipwait-loading="true" className="mt-4">
           <p className="sr-only">Loading your conversations…</p>
@@ -205,7 +210,7 @@ export default function GoalInbox() {
 
       {!showSkeleton && !(failed.length > 0 && !partial) ? (
         <>
-          <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />
+          {access.status === "code_required" ? null : <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />}
           {activeThreads.length > 0 ? (
             <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 gdesk:mx-5">
               <GoalFilterChip label="All" pressed={side === "all"} onPressedChange={pressed => { if (pressed) setSide("all"); }} count={activeThreads.length} />
