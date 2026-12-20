@@ -471,4 +471,6 @@ export const AGENT_ERROR = {
   dataExportScope: "This agent cannot request or download your data export",
   /** D-443 (2), D-846 (AGENT-ACT-resume-upload): uploading a resume needs the `send` scope. */
   resumeScope: "This agent cannot upload a resume",
+  /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
+  circlesScope: "This agent cannot change your circles",
 } as const;
