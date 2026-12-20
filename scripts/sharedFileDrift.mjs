@@ -13,6 +13,11 @@
  * the head's copy. Appending passes. Reverting main's newer lines fails, and the failure names the file and
  * how many lines would be lost.
  *
+ * On a GitHub pull_request job the checked-out ref is the pull-request merge ref
+ * (refs/remotes/pull/<n>/merge): a merge commit whose first parent is the main snapshot GitHub merged the
+ * PR head into. Main advancing after that merge ref was built is not the pull request losing lines, so the
+ * comparison base is that first parent (HEAD^1). Local, push and workflow_dispatch runs keep origin/main.
+ *
  * Usage: node scripts/sharedFileDrift.mjs   (needs origin/main fetched; exits 1 on drift)
  */
 import { execFileSync } from "node:child_process";
@@ -47,6 +52,22 @@ export function lostLines(mainText, headText) {
   return lost;
 }
 
+/**
+ * Which main revision the check compares against. On a pull-request merge ref (GITHUB_REF set by GitHub to
+ * refs/pull/<n>/merge, checked out as refs/remotes/pull/<n>/merge) HEAD is the merge of the main snapshot
+ * GitHub merged into (first parent) and the PR head (second parent); compare against that snapshot, HEAD^1.
+ * Any other run (local, push, workflow_dispatch) or an unreadable HEAD^1 keeps origin/main.
+ */
+export function resolveBase(env = process.env, run = git) {
+  if (!/^refs\/pull\/\d+\/merge$/.test(env.GITHUB_REF ?? "")) return "origin/main";
+  try {
+    const parent = run(["rev-parse", "--verify", "--quiet", "HEAD^1"]).trim();
+    return parent || "origin/main";
+  } catch {
+    return "origin/main";
+  }
+}
+
 export function checkSharedFiles({ base = "origin/main", head = "HEAD", files = SHARED_FILES, read = show } = {}) {
   const mergeBase = git(["merge-base", base, head]).trim();
   const problems = [];
@@ -64,11 +85,13 @@ export function checkSharedFiles({ base = "origin/main", head = "HEAD", files = 
 }
 
 export function runSharedFileDrift() {
+  const base = resolveBase();
   let problems;
   try {
-    problems = checkSharedFiles();
+    problems = checkSharedFiles({ base });
   } catch (error) {
-    console.error(`shared-file-drift: could not compare with origin/main (${error instanceof Error ? error.message : String(error)}) — run git fetch origin main first`);
+    const label = base === "origin/main" ? "origin/main" : "HEAD^1";
+    console.error(`shared-file-drift: could not compare with ${label} (${error instanceof Error ? error.message : String(error)}) — run git fetch origin main first`);
     return 1;
   }
   if (!problems.length) {

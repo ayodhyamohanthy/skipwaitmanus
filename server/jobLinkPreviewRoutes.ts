@@ -6,6 +6,9 @@ import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
 import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch, type JobLinkCatalogPreviewByIdLookup } from "./jobLinkCatalogLookup";
 import { employerHandlesFromTargetUrl, employerSuggestionFromTargetUrl, type EmployerSuggestion } from "./employerSuggestion";
+import { classifyDevice, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
+import type { FunnelCounterStep } from "../shared/activationFunnel";
+import { incrementFunnelStep, isFunnelCounterStep, isJourneySource } from "./funnelCounter";
 
 type Preview = (url: string, resolve: (url: string) => Promise<string | undefined>) => Promise<JobLinkPreview>;
 type SuggestEmployer = (targetRoleUrl: string) => Promise<EmployerSuggestion | undefined>;
@@ -18,7 +21,28 @@ export type JobLinkPreviewRouteDeps = {
   lookupCatalogJob?: JobLinkCatalogLookup;
   /** SEARCH-own-job-page-link (D-866): catalog lookup by job id for a SkipWait job page URL; defaults to the catalog read. */
   lookupCatalogJobById?: JobLinkCatalogPreviewByIdLookup;
+  /** D-937: best-effort aggregate visit counter; defaults to the funnelDaily increment. */
+  recordFunnelVisit?: (step: FunnelCounterStep, source: JourneySource, device: JourneyDevice) => void | Promise<unknown>;
 };
+
+/**
+ * D-937: count one valid preview request. The client sends the closed `source` and `step` labels;
+ * the server validates them and derives the device from the User-Agent. Missing or invalid labels
+ * and obvious bots are not counted, and the request's Referer is never read as the source. The
+ * increment is fired without awaiting it ahead of the response, and a failure never fails the preview.
+ */
+function recordPreviewVisit(req: express.Request, deps: JobLinkPreviewRouteDeps): void {
+  const userAgent = req.headers["user-agent"];
+  if (isBotUserAgent(userAgent)) return;
+  const source = req.body?.source;
+  const step = req.body?.step;
+  if (!isJourneySource(source) || !isFunnelCounterStep(step)) return;
+  const device = classifyDevice(userAgent);
+  const record = deps.recordFunnelVisit ?? incrementFunnelStep;
+  try {
+    void Promise.resolve(record(step, source, device)).catch(() => undefined);
+  } catch { /* a counter failure never fails the preview */ }
+}
 
 /** START-catalog-preview (D-754): a catalog-listed job is verified by SkipWait's own catalog, never a fetched page. */
 function catalogPreview(canonicalUrl: string, match: JobLinkCatalogMatch): JobLinkPreview {
@@ -149,6 +173,7 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
         if (suggestion) result = { ...result, companySuggestion: suggestion };
       }
       res.set("Cache-Control", `public, max-age=${result.status === "fresh" ? 120 : 15}`);
+      recordPreviewVisit(req, deps);
       return res.json(result);
     } catch {
       return res.set("Cache-Control", "no-store").status(400).json({ error: "We could not safely preview this job link." });

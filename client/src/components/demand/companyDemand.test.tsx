@@ -20,12 +20,13 @@ import {
 } from "@shared/companyDemand";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 
-const flag = vi.hoisted(() => ({ publicOn: false, events: [] as string[] }));
+const flag = vi.hoisted(() => ({ publicOn: false, events: [] as string[], access: { status: "signed-out" } as { status: string; access?: Record<string, unknown> } }));
 vi.mock("@shared/companyDemand", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/companyDemand")>();
   return { ...actual, get COMPANY_DEMAND_PUBLIC_ENABLED() { return flag.publicOn; } };
 });
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: (event: string) => flag.events.push(event) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => flag.access }));
 
 import { CompanyDemandLine } from "./CompanyDemandLine";
 import { CompanyDemandList } from "./CompanyDemandList";
@@ -33,7 +34,7 @@ import { CompanyDemandList } from "./CompanyDemandList";
 const COMPANY = "Acme";
 const FORBIDDEN = [/credit/i, /\bask\b/i, /\bwaiting\b/i, /\bopen\b/i, /not open yet/i, /suggest/i];
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); flag.publicOn = false; flag.events = []; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); flag.publicOn = false; flag.events = []; flag.access = { status: "signed-out" }; });
 
 function renderInRouter(ui: ReactElement) {
   const location = memoryLocation({ path: "/explore", record: true });
@@ -134,6 +135,20 @@ describe("CompanyDemandLine", () => {
     expect(flag.events).toEqual(["demand_help_clicked"]);
   });
 
+  it("follows the signed-in referrer verdict on the help link (D-940)", async () => {
+    flag.publicOn = true;
+    respond(200, detail({ state: "count", people: 12 }));
+    flag.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
+    const unverified = renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
+    const line = await screen.findByTestId("company-demand-line");
+    expect(within(line).getByRole("link").getAttribute("href")).toBe("/verify");
+    unverified.unmount();
+    flag.access = { status: "verified", access: { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } };
+    renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
+    const verifiedLine = await screen.findByTestId("company-demand-line");
+    expect(within(verifiedLine).getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
+  });
+
   it("renders no bonus line (D-374: drop the bonus lead)", async () => {
     flag.publicOn = true;
     respond(200, detail({ state: "count", people: 12 }));
@@ -211,6 +226,20 @@ describe("CompanyDemandList", () => {
     expect(employee.getAttribute("href")).toBe(referrerSignInHref());
     await userEvent.click(employee);
     expect(flag.events).toEqual(["demand_help_clicked"]);
+  });
+
+  it("follows the signed-in referrer verdict on the demand-list employee line (D-940)", async () => {
+    flag.publicOn = true;
+    respond(200, { companies: [countEntry("acme", "Acme", 5)] });
+    flag.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
+    const unverified = renderInRouter(<CompanyDemandList />);
+    await screen.findByTestId("company-demand-list");
+    expect(screen.getByRole("link", { name: /Verify your work email to help people asking there/ }).getAttribute("href")).toBe("/verify");
+    unverified.unmount();
+    flag.access = { status: "verified", access: { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } };
+    renderInRouter(<CompanyDemandList />);
+    await screen.findByTestId("company-demand-list");
+    expect(screen.getByRole("link", { name: "Share a role" }).getAttribute("href")).toBe("/post-opportunity");
   });
 
   it("renders no total, no number below 3 and none of the retired wording", async () => {

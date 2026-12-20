@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
@@ -229,6 +230,16 @@ describe("the catch-up workflow", () => {
     expect(catchUp).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
     const reconcile = workflowText("deploy-reconcile.yml");
     expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+  });
+  it("passes the API workflow selection assertion against the current dispatch-only trigger shape", () => {
+    // P0-deploy-api-workflow-assert (D-932): commit 342e6ba75 removed the workflow_run trigger from
+    // deploy-api.yml; the assertion script the deploy job runs must match the workflow it guards, or every
+    // Deploy API run fails at Assert API workflow selection (incident #4093).
+    const result = spawnSync("bash", ["scripts/assert-api-workflow-selection.sh"], {
+      cwd: new URL("..", import.meta.url),
+      encoding: "utf8",
+    });
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
   });
 });
 
