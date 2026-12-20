@@ -14,8 +14,8 @@ import {
 } from "./installSupport";
 export { notifyInstallSuccess } from "@/lib/appBadge";
 export { isInstalledApp } from "./installSupport";
-
-export const MOBILE_INSTALL_PROMPT = true;
+export { MOBILE_INSTALL_PROMPT } from "./installFlags";
+import { MOBILE_INSTALL_PROMPT } from "./installFlags";
 
 function rememberOffer(): boolean {
   try {
