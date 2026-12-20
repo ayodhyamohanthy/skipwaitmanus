@@ -30662,6 +30662,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-842 CEO review (D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 87ba4ed5e (API 4834fab27, web e2f7ca72c), GET /api/companies/stripe/jobs?limit=50&cursor=0 returns job 462728 Engineering Manager, Dashboard Agentic Experiences with rawLocation N/A and locations []; /explore/stripe at 1280 and 390 renders N/A for that job, US - National for Staff Program Manager, Security Business Enablement and US - Premium for Security GRC, Staff Program Manager; the ask drawer opened from that job's Ask for a referral shows N/A as the job's location; /jobs?q=Dashboard%20Agentic%20Experiences shows Location not specified for the same job; a scan of /api/companies/stripe/jobs finds 30 jobs with placeholder rawLocation and empty locations (N/A 21, na 3, LOCATION 6). Code: client/src/pages/explore/CompanyJobs.tsx:157 and client/src/pages/explore/AskDrawer.tsx:268 fall back to rawLocation without checking placeholders; server/jobPlaces.ts:51-56 holds PLACEHOLDERS and isPlaceholderLocation (server-only); server/jobSources/catalogSyncStore.ts:197 and server/jobSources/sync.ts:115 drop placeholder places from locations at sync; client/src/pages/jobs/JobsResultsList.tsx:24 and JobsResultsDetail.tsx:20 show Location not specified when locations is empty. No open row or PR covers it: FIRSTVISIT-location-facets (done) removed the LOCATION placeholder from the Location filter options; JOBS-1930-location-* rows cover the filter labels; SEARCH-full-description and the company-page rows cover other surfaces. Move the placeholder check to shared/jobLocation.ts as an exported isPlaceholderLocation(value: string): boolean with the same folded PLACEHOLDERS set (location, locations, tbd, tba, n a, na, none, null, undefined, unknown, not specified, unspecified, to be determined, to be announced); import and re-export it from server/jobPlaces.ts so existing server imports stay valid; use it in client/src/pages/explore/CompanyJobs.tsx:157 and client/src/pages/explore/AskDrawer.tsx:268 on the rawLocation fallback so a placeholder falls back to Location not stated (and the title attribute matches); keep real locations (Remote, Bengaluru, US - National, US - Premium, AMER) and every existing fixture unchanged. Red-first tests in shared/jobLocation.test.ts (isPlaceholderLocation true for N/A, na, LOCATION, TBD, not specified, unknown, empty and false for Remote, Bengaluru, US - National, US - Premium, AMER), client/src/pages/explore/companyJobs.test.tsx (a job with rawLocation N/A and locations [] renders Location not stated, not N/A; US - National and locations [Remote] controls; existing fixtures unchanged) and client/src/pages/explore/jobAsk.test.tsx (the ask drawer for a job with rawLocation N/A and locations [] shows Location not stated; existing fixtures unchanged). No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-jobs-at-company-place-alias.md",
+      "syncedTo": "D-843",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-jobs-at-company-place-alias",
+      "title": "\"Jobs at <company>\" and \"careers at <company>\" answer 0 jobs when the company name is also a place alias (Google, SoFi, Act, Phoenix, Snyk, Vanta, Zeta): read the listed company, not the place, on /jobs and the one search box",
+      "lane": "search-jobs-at-company-place-alias",
+      "branch": "agent/queue/search-jobs-at-company-place-alias",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "docs/plans/SEARCH-jobs-at-company-place-alias.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-843 CEO review (D-765, D-771, D-783, D-795, D-770, D-815, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 6c6d5c739): GET /api/jobs/results?q=jobs%20at%20sofi&offset=0 answers total 0 splitQuery jobs at splitLocation sofi while ?q=sofi%20jobs answers 67; ?q=careers%20at%20sofi 0 vs ?q=sofi%20careers 67; ?q=jobs%20at%20act 0 vs ?q=act%20jobs 559; ?q=jobs%20at%20snyk 0 vs 37; ?q=jobs%20at%20vanta 0 vs 37; ?q=jobs%20at%20zeta 0 vs 32; ?q=jobs%20at%20harper 0 vs 41; ?q=jobs%20at%20prosper 0 vs 18; ?q=jobs%20at%20duffel 0 vs 12; ?q=jobs%20at%20junction 0 vs 12; ?q=jobs%20at%20wave 0 vs 11; ?q=jobs%20at%20arketa 0 vs 8; ?q=jobs%20at%20jiga 0 vs 7; ?q=jobs%20at%20sim 0 vs 128; ?q=jobs%20at%20phoenix 0 vs 30; ?q=jobs%20at%20vapi 0 vs 4; ?q=jobs%20at%20lob 0 vs 4; ?q=jobs%20at%20fam 0 vs 16; ?q=jobs%20at%20google 0 vs 4; GET /api/search?q=jobs%20at%20sofi&locationDetails=1&typos=1&offset=0 answers kind job-title total 0 locationResult {location: sofi, state: none, query: jobs at} while ?q=sofi%20jobs answers kind company-name total 95 companies [sofi]; ?q=jobs%20at%20vanta 0 vs ?q=vanta%20jobs kind company-name 37; ?q=jobs%20at%20zeta 0 vs ?q=zeta%20jobs kind company-name 32; ?q=jobs%20at%20google 0 with locationResult {location: google, state: none, query: jobs at}; /jobs?q=jobs%20at%20sofi renders 0 jobs match this search while /jobs?q=sofi%20jobs shows 67. Cause: server/data/gazetteer.json holds exact aliases for these company names (Google -> Topeka, SoFi -> Sofia, Act -> Waco, Phoenix, Wave, Vanta, Snyk, Zeta, Harper, Prosper, Duffel, Junction, Lob, Sim, Vapi, Jiga, Arketa, Fam), splitTrailingLocation (server/locationSearch.ts:216) reads the trailing company name as a place and returns {query: jobs at, location: sofi}, server/search.ts:754-776 applies that split before the D-765 company strip (:888-925) which then reads the post-split searchText jobs at and finds no company, and server/jobExplorerStore.ts:719-755 applies placeCandidate before resolveCompanySearchWordQuery (:437-461, called at :530), so the company strip also sees only jobs at. Fix per packet docs/plans/SEARCH-jobs-at-company-place-alias.md: when a trailing-place split is found and the split query names no company, try stripCompanySearchWord on the original query and answer as the listed company when the stripped words name one; keep jobs in phoenix (the in form) as the Phoenix place, phoenix jobs as today, jobs at stripe and stripe careers unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
