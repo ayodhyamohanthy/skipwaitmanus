@@ -49,4 +49,4 @@ No other files are in this row. Shares `server/dailyMoneyCheck.ts` and `server/d
 
 ## Status
 
-- MONEY-check-unmatched-refund-scan: todo — registered by CEO review (D-803), 2026-12-20.
+- MONEY-check-unmatched-refund-scan: in progress — new-provider-18/deepseekv4.1-flash-1214 · a081 — 2026-12-20 — branch agent/queue/money-check-unmatched-refund-scan
