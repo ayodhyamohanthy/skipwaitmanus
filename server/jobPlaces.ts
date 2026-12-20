@@ -1,4 +1,4 @@
-import { locationTerms } from "../shared/jobLocation";
+import { isPlaceholderLocation, locationTerms } from "../shared/jobLocation";
 import { loadGazetteer, type GazetteerIndex, type GazetteerPlace } from "./gazetteer";
 import { captureServerError } from "./sentry";
 
@@ -47,13 +47,8 @@ const normalizedTerms = (value: string): readonly string[] => Array.from(new Set
   fold(value), ...locationTerms(value).map(fold),
 ].filter(Boolean)));
 
-// What boards send when they have no place at all. Dropped at sync and never offered as a filter.
-const PLACEHOLDERS = new Set(["location", "locations", "tbd", "tba", "n a", "na", "none", "null", "undefined",
-  "unknown", "not specified", "unspecified", "to be determined", "to be announced"]);
-export function isPlaceholderLocation(value: string): boolean {
-  const folded = fold(value);
-  return !folded || PLACEHOLDERS.has(folded);
-}
+// D-842: the placeholder rule is shared with the client's company-page and ask-drawer location fallbacks.
+export { isPlaceholderLocation };
 
 // JOBS-1930-location-state-codes (D-628): the 50 USPS state codes plus DC. A bare code is a US state,
 // never a country ISO alias (GA Gabon, AZ Azerbaijan, CA Canada) or a same-named foreign city (Pa, Wa).

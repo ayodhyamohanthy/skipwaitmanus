@@ -7,7 +7,7 @@ import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 
-import { createJobLinkCatalogJobLookup, createJobLinkCatalogLookup } from "./jobLinkCatalogLookup";
+import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, createJobLinkCatalogLookup, createJobLinkCatalogPreviewByIdLookup } from "./jobLinkCatalogLookup";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const ASHBY_ID = "b942f43e-6684-47f5-8caf-36af4cbfa7e8";
@@ -126,5 +126,46 @@ describe("createJobLinkCatalogJobLookup (SEARCH-board-job-link, D-763)", () => {
     await expect(lookup({ provider: "ashby", boardToken: "hiddenco", externalId: "hidden-1" })).resolves.toBeNull();
     database.getDb.mockResolvedValue(null);
     await expect(lookup({ provider: "greenhouse", boardToken: "palantir-gh", externalId: "8467511" })).resolves.toBeNull();
+  });
+});
+
+// SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job by its id; the
+// preview and search lookups answer the real employer, open or closed, never skipwait.me.
+describe("createJobLinkCatalogJobByIdLookup / createJobLinkCatalogPreviewByIdLookup (SEARCH-own-job-page-link, D-866)", () => {
+  it("returns the open catalog row by id for search", async () => {
+    const lookup = createJobLinkCatalogJobByIdLookup();
+    await expect(lookup(105)).resolves.toEqual({
+      id: 105, companyId: 20, companySlug: "palantir", companyName: "Palantir",
+      title: "Head of Specialist Solutions Architecture", locations: JSON.stringify(["Bengaluru"]),
+      applyUrl: "https://palantir.com/jobs/search?gh_jid=8467511", publishedAt: NOW, level: 7,
+      closedAt: null, workMode: "hybrid", updatedAt: NOW,
+    });
+  });
+
+  it("returns a closed catalog row with closedAt set so the caller can answer honestly", async () => {
+    const lookup = createJobLinkCatalogJobByIdLookup();
+    await expect(lookup(106)).resolves.toMatchObject({ id: 106, companySlug: "palantir", title: "Closed Greenhouse Role", closedAt: NOW });
+  });
+
+  it("returns the real employer match for the preview, open and closed", async () => {
+    const lookup = createJobLinkCatalogPreviewByIdLookup();
+    await expect(lookup(105)).resolves.toEqual({
+      companyDomain: "palantir.com", companyName: "Palantir", roleTitle: "Head of Specialist Solutions Architecture", closed: false,
+    });
+    await expect(lookup(106)).resolves.toEqual({
+      companyDomain: "palantir.com", companyName: "Palantir", roleTitle: "Closed Greenhouse Role", closed: true,
+    });
+  });
+
+  it("returns null for an unknown id, an unverified source, a hidden company, an invalid id or no database", async () => {
+    const search = createJobLinkCatalogJobByIdLookup();
+    const preview = createJobLinkCatalogPreviewByIdLookup();
+    for (const id of [999, 103, 104, 0, -1, 1.5]) {
+      await expect(search(id), String(id)).resolves.toBeNull();
+      await expect(preview(id), String(id)).resolves.toBeNull();
+    }
+    database.getDb.mockResolvedValue(null);
+    await expect(search(105)).resolves.toBeNull();
+    await expect(preview(105)).resolves.toBeNull();
   });
 });
