@@ -31347,6 +31347,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-879 CEO review (D-515 stand-in, referrer journey focus; D-089, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 583ae51dd): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:107 renders Ref-<GoalNum>{1000 + item.id}</GoalNum> (Ref-1031 for request 31) while server/privateReferralRoutes.ts:1630 loadInbox adds publicRef: publicAskRef(id) to every inbox row and server/askRef.ts:5,17 publicAskRef returns the HMAC R-XXXXX ref instead of the sequential database id, which leaks volume and ordering; the queue detail pane shows it (client/src/pages/MyCompanyInbox.tsx:58,485 refId={preview?.publicRef ?? item.publicRef}); the approved comp uses R-8F3K2 (design/goal-ui/pick/referral-queue.html); docs/KIT_V4_AUDIT.md:224 flagged the Ref-#### suffix. Cause: client/src/components/referrer-home/referrerData.ts:29-48 inboxRowSchema has no publicRef field, so Zod strips the server ref, and client/src/pages/referrerHomeGoal.test.tsx:172,399,405,407-408,422,426-427 pins Ref-1031 for id 31. Fix: add optional publicRef to inboxRowSchema; render item.publicRef in the goal-referrer-row-ref span and omit the ref when absent (never 1000 + item.id); keep the ref first and visible at 390; red-first tests in client/src/pages/referrerHomeGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "AGENT-ACT-landed-journey",
+      "title": "An agent acting for a seeker cannot send the landed thank-you, share it on the referrer's private wall or answer pay-it-forward: the landed-journey route is session-only and the agent API has no landed-journey route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-landed-journey.md",
+      "tier": 2,
+      "lane": "agent-act-landed-journey",
+      "branch": "agent/queue/agent-act-landed-journey",
+      "status": "todo",
+      "syncedTo": "D-885",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentLandedJourney.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-landed-journey.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-885 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 47fb0d200, web cb156940c): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/landed/journey with {} answers 401 Sign in to send your thank-you; POST /api/agent/v1/landed/journey answers 404 Not found; GET /landed answers 200. On main 8a883cd0e: shared/landedJourney.ts:7 PAY_FORWARD_CHOICES = [yes, later], :11 THANK_YOU_MAX_LENGTH = 600, :18-27 landedJourneyRequestSchema (strict { referralRequestId, message?, shareOnWall?, payForward? } with at least one of message/shareOnWall/payForward), :31-38 landedJourneyStateSchema ({ referralRequestId, thankYouMessage, shareOnWall, payForward, delivered }); server/privateReferralRoutes.ts:1962 POST /api/landed/journey (session-only deps.resolveIdentity, :1972 503 when the dep is absent, :1973 calls deps.recordLandedJourney); server/db.ts:5622 recordLandedJourney (owner-only ask.jobSeekerId === userId, hired-only ask.status === closed with a referrer, create-if-absent row, message trimmed to 600, one delivery claim in a transaction that also writes the conversation message, delivered false when the note is saved but not delivered); client/src/pages/goal/seeker-small/GoalLanded.tsx:33,40,48 (the /landed page send-thanks and pay-forward mutations), client/src/components/landed/landedModel.ts:40-44 (sendLandedJourney posts /api/landed/journey), client/src/App.tsx:247 the /landed route; server/seekerAgentRoutes.ts has /requests/:requestId/outcomes (:936, :969) and /requests/:requestId/conversation (:711, :769) but no landed-journey route; server/seekerAgentDeps.ts:236 createSeekerAgentSourceDeps does not carry recordLandedJourney; shared/seekerAgents.ts:437-508 AGENT_ERROR has no landed-journey scope message; client/public/llms.txt:51,66 lists the grant surface and never names the landed thank-you. Fix per packet docs/plans/AGENT-ACT-landed-journey.md: add POST /api/agent/v1/requests/:requestId/landed-journey on the same recordLandedJourney store, needing the existing send scope, taking the same strict landedJourneyRequestSchema body, following the same ownership (the grant owner's own request), hired-only (closed with a referrer), 600-character message, shareOnWall, payForward and deliver-once rules, returning landedJourneyStateSchema; wire recordLandedJourney through createSeekerAgentSourceDeps; document the route in client/public/llms.txt beside the outcomes and conversation sentences; red-first route tests (401 unknown key, 403 without send, 400 invalid body, 404 another user's request, 409 not hired, 200 state, replay delivers once, no second conversation message). No schema, migration, new scope, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /landed route and the referrer's private wall stay as they are. Shares server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, shared/seekerAgents.ts, client/public/llms.txt and scripts/llmsTxt.test.ts with the open agent rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/AGENT-ACT-landed-journey.md."
     }
   ]
 }
