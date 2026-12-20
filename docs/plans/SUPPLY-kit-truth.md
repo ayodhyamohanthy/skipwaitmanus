@@ -142,4 +142,5 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
+- SUPPLY-kit-truth: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8b06 — 2026-12-20 — branch agent/queue/supply-kit-truth
 - 20 Dec 2026: registered by CEO review D-814 (D-515 stand-in, D-064 supply focus); docs-only carrier.
