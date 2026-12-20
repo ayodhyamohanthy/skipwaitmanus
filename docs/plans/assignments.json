@@ -32262,6 +32262,27 @@
         "docs/plans/tasks/1290-BOARD-landed-rows-resync.json"
       ],
       "note": "D-934 CEO review (D-515 stand-in, board's re-sync rows focus; D-202, D-509, D-200, D-085): live 21 Dec 2026 (main bfe9cafa9, API d218554fa, web a8147264c): git show origin/main:docs/plans/assignments.json shows P0-greenhouse-metadata-values status todo syncedTo D-594 (named by D-615, PR #3350 merged 24fc121d, issue #2912 closed, live GET /api/companies/cloudflare/jobs 200), FIRSTVISIT-preference-routing-release status todo syncedTo D-619 (named by D-622, PR #3432, REFERRER_PREFERENCE_ROUTING_ENABLED true at wrangler.jsonc:109), ADMIN-funnel-sandbox-exclusion status todo syncedTo D-712 (named by D-730, PR #3524) and P0-jobs-results-remote-503 status todo syncedTo D-761 (named by D-767, PR #3684, live GET /api/jobs/results?location=India&workMode=remote&offset=0 200). outOfSyncOf (scripts/nextTaskCore.mjs:1307-1316) returns D-615, D-622, D-730 and D-767 for them; the --status board hides it because v.done wins over stale (:2022-2024), but if the landed evidence is unavailable the picker hands shipped work as a re-sync and then a build. Fix per packet docs/plans/BOARD-landed-rows-resync.md: in docs/plans/assignments.json set the four rows status done and syncedTo to D-615, D-622, D-730 and D-767, keeping every other field and row unchanged; run node scripts/queueJsonCanonical.mjs --write and validateAssignments (must return []). No code, test, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/BOARD-landed-rows-resync.md."
+    },
+    {
+      "id": "REFER-wall-link-gate",
+      "title": "/referrer/wall-link treats checking, error and code_required sessions as unverified and sends them to /verify: gate the page on access.status with GoalWorkEmailStepUp and a retryable error (D-057, D-901)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-wall-link-gate.md",
+      "tier": 2,
+      "lane": "refer-wall-link-gate",
+      "branch": "agent/queue/refer-wall-link-gate",
+      "status": "todo",
+      "syncedTo": "D-935",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "docs/plans/REFER-wall-link-gate.md",
+        "docs/plans/tasks/1290-REFER-wall-link-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-935 CEO review (D-515 stand-in, referrer journey focus; D-568, D-057, D-245, D-901, D-919, D-928, D-933, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main e901356f6): client/src/pages/goal/wall-link/GoalWallLink.tsx:28-44 reads useReferrerAccess and sets verified = access.status === verified; :80-90 collapses checking, error, unverified and code_required into one !verified branch that renders Verify your work email with a link to /verify. A personal-login referrer (D-057) is verified but needs the in-session GoalWorkEmailStepUp that /queue, /referrer-home, /referrer/impact, /post-opportunity, /inbox, /conversation/:id and /referrer/find-candidates show; a checking verdict shows the verify card instead of loading; a failed verdict check shows the verify card instead of a retryable error. Fix per packet docs/plans/REFER-wall-link-gate.md: gate the signed-in page on access.status — checking shows a loading status with no verify card or manage fetch, error shows a retryable GoalErrorState with access.retry, code_required shows GoalWorkEmailStepUp, unverified keeps the Verify your work email card linking to /verify, verified renders the existing manage page; keep the signed-out gate on referrerSignInHref(/referrer/wall-link) and the GoalAppShell frame; red-first tests in a new client/src/pages/goal/wall-link/GoalWallLink.test.tsx (mock useReferrerAccess and @/_core/auth; code_required step-up with no verify link or manage fetch, checking loading, error retry, unverified /verify link, signed-out sign-in href, verified manage page). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-wall-link-gate.md."
     }
   ]
 }
