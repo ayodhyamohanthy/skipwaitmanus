@@ -87,8 +87,16 @@ filter; `LOC-typeahead-country-short-names` (D-854) is short country names; `LOC
    `/jobs?q=engineer%20in%20london%20uk` and `/explore?q=engineer%20in%20london%20uk` show the
    London jobs.
 
-Owns: `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts`,
-`server/search.test.ts`, `docs/plans/SEARCH-place-space-qualifier.md`, `docs/plans/assignments.json`.
+Owns: `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/jobPlaces.ts`,
+`server/jobPlaces.test.ts`, `server/jobExplorerStore.test.ts`, `server/search.test.ts`,
+`docs/plans/SEARCH-place-space-qualifier.md`, `docs/plans/assignments.json`.
+
+`server/jobPlaces.ts` and `server/jobPlaces.test.ts` are added to the packet's owns because the
+space-qualified state/province tails must also resolve in the Location filter: today
+`places.resolve(["Austin TX"])` and `["New York NY"]` resolve no place (the filter answers 144 vs 201
+and 0 vs 1059) and a no-comma qualified query's raw term does not widen to the city name ("London UK"
+272 vs "London" 488); the space-qualified forms must answer the same totals as the place alone while
+the comma-qualified forms (D-850/D-816) stay unchanged.
 
 Shares `server/locationSearch.ts` with the open `SEARCH-place-postal-qualifier` (D-850) and
 `LOC-typeahead-country-short-names` (D-854) rows; whoever lands second merges current main and keeps
@@ -107,4 +115,4 @@ both changes.
 
 ## Status
 
-- Registered by CEO review D-856 (20 Dec 2026): Tier 2, todo, no dependency.
+- SEARCH-place-space-qualifier: done — 7b40eb5c7 — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/search-place-space-qualifier. Landed after merging origin/main (ef668b890) and resolving the append-only test conflicts in `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts` and `server/search.test.ts`; focused 6 files 1603/1603; full gate green.
