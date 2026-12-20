@@ -53,10 +53,13 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
-  /** Counts over every verified company before the coverage table's top-12 slice (D-729). Optional so older API answers still parse. */
+  /** Counts over every verified company before the coverage table's top-12 slice (D-729, D-805). Optional so older API answers still parse. */
   coverageSummary: z.object({
     totalCompanies: z.number().int().nonnegative(),
     shownCompanies: z.number().int().nonnegative(),
+    /** D-064 pipeline counts: companies with 1+ and 2+ available referrers (D-805). Optional so older API answers still parse. */
+    atOrAboveOneAvailable: z.number().int().nonnegative().optional(),
+    atOrAboveTwoAvailable: z.number().int().nonnegative().optional(),
     atOrAboveThreeAvailable: z.number().int().nonnegative(),
   }).optional(),
   demand: z.array(z.object({
@@ -216,7 +219,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
-    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 },
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 },
     demand: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },

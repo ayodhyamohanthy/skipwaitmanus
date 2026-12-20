@@ -191,9 +191,12 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain));
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
   // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
+  // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
   const coverageSummary = {
     totalCompanies: coverageRows.length,
     shownCompanies: coverage.length,
+    atOrAboveOneAvailable: coverageRows.filter(row => row.availableReferrers >= 1).length,
+    atOrAboveTwoAvailable: coverageRows.filter(row => row.availableReferrers >= 2).length,
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
   };
 
