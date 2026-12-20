@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { findLocationSuggestions, isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -313,5 +313,15 @@ describe("SEARCH-leading-place-query (D-815): a leading place plus role words sp
     "london",
   ])("keeps %j unchanged", async phrase => {
     expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+});
+
+describe("isKnownPlaceName (D-833)", () => {
+  it.each(["bengaluru", "Bengaluru", "new york", "uk", "united states", "india", "san francisco"])("accepts %j", async phrase => {
+    expect(await isKnownPlaceName(phrase, index)).toBe(true);
+  });
+
+  it.each(["stripe", "engineer", "", "zzzzzz", "remote jobs"])("rejects %j", async phrase => {
+    expect(await isKnownPlaceName(phrase, index)).toBe(false);
   });
 });

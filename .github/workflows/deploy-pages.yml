@@ -110,6 +110,10 @@ jobs:
           VITE_COMPANY_RESPONSE_SIGNAL: "true"
           # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
           VITE_GROUP_PLAN: "false"
+          # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
+          # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
+          # the line or clear the variable.
+          VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
