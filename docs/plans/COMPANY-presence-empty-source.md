@@ -75,6 +75,8 @@ empty-state company page.
   joined` and no explainer; the unavailable state keeps the presence line and share block; a ready company
   keeps today's presence line, explainer and share block; `client/src/pages/explore/companyJobs.test.tsx`
   keeps passing unchanged.
+- **`client/src/components/goal/goalBoundary.test.ts`**: add `pages/explore/CompanyPresence.tsx` to
+  `MOVED_SURFACES` (the new goal-native component imports `GoalShareButton`).
 - **Captures**: `design/goal-ui/captures/company-presence-empty-source/` — 1280 and 390 of the empty-state
   company page with the presence line, explainer and share block.
 - **This packet**: Status line, evidence.
@@ -119,4 +121,5 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- COMPANY-presence-empty-source: todo — registered by CEO review (D-818), 2026-12-20.
+- COMPANY-presence-empty-source: in progress — new-provider-18/deepseekv4.1-flash-1214 · 32dc — 2026-12-20 — branch agent/queue/company-presence-empty-source
+- Evidence: `client/src/pages/explore/CompanyPresence.tsx` shared by `CompanyJobs` and `CompanySeoSourceState`; red-first `client/src/pages/companySeo.test.tsx` 13/13 (empty none/present, unavailable, ready), `client/src/pages/explore/companyJobs.test.tsx` 37/37, related share/invite 39/39; `pnpm check`, design-token audit and `pnpm build` pass; 1280/390 captures in `design/goal-ui/captures/company-presence-empty-source/` (`PROOF.md`, `manifest.json`). Live readback after deploy pending.

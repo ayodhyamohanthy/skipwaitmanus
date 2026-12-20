@@ -712,3 +712,79 @@ describe("workflow YAML", () => {
     }
   });
 });
+
+describe("require-green-release: every read is bounded", () => {
+  // A gate that can hang makes a green board meaningless: on 20 Dec 2026 the API release gate sat in its
+  // single step for sixteen minutes on a commit whose CI was green. These pin the client's bounds.
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
+  const bad = (status: number) => ({ ok: false, status, json: async () => ({}) }) as unknown as Response;
+
+  it("retries a server error and succeeds", async () => {
+    const answers = [bad(502), ok({ status: "identical", ahead_by: 0, behind_by: 0 })];
+    const client = gitHubClient({ apiUrl: "https://api", repo: "o/r", token: "t", fetchImpl: (async () => answers.shift()) as never, sleep: async () => {} });
+    await expect(client.compare("a", "b")).resolves.toMatchObject({ status: "identical" });
+  });
+
+  it("gives up after three attempts and says so, rather than waiting", async () => {
+    const client = gitHubClient({ apiUrl: "https://api", repo: "o/r", token: "t", fetchImpl: (async () => bad(500)) as never, sleep: async () => {} });
+    await expect(client.compare("a", "b")).rejects.toThrow(/gave up after 3 attempts reading \/compare/);
+  });
+
+  it("does not retry an answer it will never get differently", async () => {
+    let calls = 0;
+    const client = gitHubClient({ apiUrl: "https://api", repo: "o/r", token: "t", fetchImpl: (async () => { calls += 1; return bad(401); }) as never, sleep: async () => {} });
+    await expect(client.compare("a", "b")).rejects.toThrow(/HTTP 401/);
+    expect(calls).toBe(1);
+  });
+
+  it("treats a 404 on the tag read as an answer, and a 500 as retryable", async () => {
+    const seen: string[] = [];
+    const client = gitHubClient({
+      apiUrl: "https://api", repo: "o/r", token: "t", sleep: async () => {},
+      fetchImpl: (async (url: string) => { seen.push(String(url)); return String(url).includes("/git/ref/tags/") ? bad(404) : bad(500); }) as never,
+    });
+    await expect(client.apiRuntimeMarker()).resolves.toBeNull();
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe("require-green-release: a renamed job is a refusal, not a wait", () => {
+  // A completed run never gains a job. If the gate's required names and the workflow's job names drift apart,
+  // waiting cannot fix it - on 20 Dec 2026 the CI workflow was re-sharded and renamed repeatedly in one night.
+  const run = { id: 1, name: "CI", path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: T, status: "completed", conclusion: "success", run_attempt: 1 };
+  const job = (name: string): Job => ({ name, status: "completed", conclusion: "success", head_sha: T });
+
+  it("refuses at once and prints the names it wanted against the names it found", () => {
+    const jobs = [job("typecheck"), job("production build"), job("unit tests (shard 1/4)"), job("e2e journeys (shard 1/4)")];
+    const verdict = ciVerdict({ sha: T, runs: [run], jobsByRun: new Map([[1, jobs]]) });
+    expect(verdict.state).toBe("red");
+    expect(verdict.reason).toContain('no "unit + component + route tests" job');
+    expect(verdict.reason).toContain("required: typecheck, unit + component + route tests, production build");
+    expect(verdict.reason).toContain("found: e2e journeys (shard 1/4), production build, typecheck, unit tests (shard 1/4)");
+  });
+
+  it("still waits for a job that exists and is running", () => {
+    const jobs = [job("typecheck"), job("production build"), { name: "unit + component + route tests", status: "in_progress", conclusion: null, head_sha: T }];
+    expect(ciVerdict({ sha: T, runs: [run], jobsByRun: new Map([[1, jobs]]) }).state).toBe("pending");
+  });
+});
+
+describe("require-green-release: the CI-completion trigger releases", () => {
+  // DEPLOY-on-ci-completion (20 Dec 2026): deploy-api.yml starts when CI completes on main. The gate refused
+  // every one of those runs ("a workflow_run run never releases"), which is why nothing shipped after the push
+  // trigger was removed. A workflow_run on CI success is the strongest form of the gate's own condition.
+  const sha = T;
+  it("accepts a run started by CI completing on main", () => {
+    expect(contextProblem({ sha, ref: "refs/heads/main", event: "workflow_run", target: "api" })).toBeNull();
+  });
+
+  it("still refuses any other trigger, and still refuses a run off main", () => {
+    expect(contextProblem({ sha, ref: "refs/heads/main", event: "schedule", target: "api" })).toMatch(/never releases/);
+    expect(contextProblem({ sha, ref: "refs/heads/some-branch", event: "workflow_run", target: "api" })).toMatch(/releases run from main only/);
+  });
+
+  it("does not treat a workflow_run as evidence of a commit's CI", () => {
+    const run = { id: 9, name: "Deploy API", path: ".github/workflows/deploy-api.yml", event: "workflow_run", head_branch: "main", head_sha: sha, status: "completed", conclusion: "success", run_attempt: 1 };
+    expect(ciVerdict({ sha, runs: [run], jobsByRun: new Map() }).state).toBe("missing");
+  });
+});

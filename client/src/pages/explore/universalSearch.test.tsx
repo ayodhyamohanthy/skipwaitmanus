@@ -254,6 +254,29 @@ describe("useUniversalSearch", () => {
     expect(result.current.rankedQuery).toBeUndefined();
   });
 
+  it.each(["remote work jobs", "remote work roles", "work remote jobs"])("D-830: flags %j as the remote work-mode list", async query => {
+    stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it.each([
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["work remote engineer", "engineer"],
+  ] as const)("D-830: carries splitWorkMode remote and splitQuery %j for %j", async (query, words) => {
+    stub(200, answer({ query, splitWorkMode: "remote", splitQuery: words, jobs: [job({ id: 15, locationMatch: true })], locationResult: { location: "remote", state: "matched", query: words } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitQuery).toBe(words);
+    expect(result.current.rankedQuery).toBe(words);
+    expect(result.current.remoteJobs).toBe(false);
+  });
+
   it.each([["hybrid jobs", "hybrid"], ["onsite jobs", "onsite"], ["work from office", "onsite"]])("D-811: carries splitWorkMode %s for %j", async (query, mode) => {
     stub(200, answer({ query, splitWorkMode: mode as "hybrid" | "onsite", jobs: [job({ id: 14 })] }));
     const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
@@ -497,6 +520,18 @@ describe("UniversalSearchResults", () => {
     />);
     expect(listNames()).toEqual(["Jobs at Stripe"]);
     expect(screen.getByRole("link", { name: "See all jobs for “Stripe”" }).getAttribute("href")).toBe("/jobs?q=Stripe");
+  });
+
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "https://stripe.com/careers", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    const seeAll = screen.getByRole("link", { name: "See all jobs for “Stripe”" });
+    expect(seeAll.getAttribute("href")).toBe("/jobs?q=Stripe");
+    expect(seeAll.getAttribute("href")).not.toContain("stripe.com");
   });
 
   it("D-768: a company-website answer labels other companies' mentions by the company name, not the URL", () => {
@@ -862,5 +897,38 @@ describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
     expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe(hit.applyUrl);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(screen.queryByText("No matching companies yet")).toBeNull();
+  });
+});
+
+describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on /explore", () => {
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs" | "splitPlaceOnly" | "splitEmploymentType">> = {}) => ({
+    status: "ready" as const, query: "full-time", kind: "job-title" as const,
+    suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
+    retry: () => undefined, ...over,
+  });
+
+  it("D-812: exposes splitEmploymentType with an empty rankedQuery for an employment-type phrase", async () => {
+    stub(200, answer({ query: "full-time", splitEmploymentType: "full_time", jobs: [job({ id: 14, title: "Platform Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("full-time", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitEmploymentType).toBe("full_time");
+    expect(result.current.rankedQuery).toBe("");
+    expect(result.current.jobs.map(item => item.id)).toEqual([14]);
+  });
+
+  it("D-812: links See all jobs to /jobs?employmentType=<type>, keeps the filter on page 2 and hides the alert", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 13268, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ splitEmploymentType: "full_time", rankedQuery: "", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?employmentType=full_time&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “full-time”" }).getAttribute("href")).toBe("/jobs?employmentType=full_time");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
 });

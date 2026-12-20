@@ -1,5 +1,6 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation } from "../shared/jobLocation";
+import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames, regionPostalCode } from "./jobPlaces";
@@ -200,6 +201,16 @@ const JOB_SEARCH_WORDS = new Set(["roles", "jobs", "openings", "careers", "hirin
 // (time -> Time, NO; part -> Perth; day -> Dayton) are never a trailing place, so "part time",
 // "full time", "engineer part" and "engineer day" are searched as typed instead of split.
 const EMPLOYMENT_TYPE_WORDS = new Set(["time", "part", "day"]);
+// SEARCH-new-grad-query (D-810): common career-stage words that are exact gazetteer aliases
+// (grad -> region Grad, SI; mid -> Mérida alias MID) are never a trailing place, so "new grad",
+// "software engineer grad", "engineer mid" and "mid grad" are searched as typed instead of split.
+const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
+// SEARCH-common-word-place-split (D-829): common job-search words that are exact gazetteer aliases
+// (media -> Médéa/Mehdya, center -> Ózd/Tallmadge, art -> Watertown, ops -> Sinop, law -> Lawton,
+// mobile -> Mobile, ios -> Ilhéus, ml -> Mali, it -> Italy) are never a trailing or leading place,
+// so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
+// typed instead of split.
+const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
@@ -218,12 +229,40 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (afterIn) rest = rest.slice(0, -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word))) continue;
+    if (location.split(" ").some(word =>
+      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0;
     if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
+  }
+  return null;
+}
+
+// SEARCH-leading-place-query (D-815): a place typed first ("london engineer", "bengaluru software
+// engineer") is the Location filter, not a title word. Exact gazetteer names and everyday country names
+// only; a job-search, employment-type or title word is never a leading place, a leading "in" is not a
+// place, and a leading "remote" stays with the remote phrases (D-772/D-777/D-796/D-813).
+export async function splitLeadingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const first = foldLocation(tokens[0] ?? "");
+  if (!first || first === "in" || first === "remote") return null;
+  const places = index ?? await loadGazetteer();
+  for (let size = Math.min(4, tokens.length - 1); size >= 1; size--) {
+    const head = tokens.slice(0, size).join(" ");
+    const location = foldLocation(head);
+    if (!location) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) continue;
+    if (size > 3 && !isCountryAlias(places, location)) continue;
+    const rest = tokens.slice(size);
+    let query = rest.join(" ");
+    // Strip trailing commas without a regex on the typed query (CodeQL polynomial-regex guard).
+    while (query.endsWith(",")) query = query.slice(0, -1);
+    if (!query || !queryHasJobTitleWords(query)) continue;
+    const found = isCountryAlias(places, location) || places.search(head, { exact: true, limit: 1 }).length > 0;
+    if (found) return { query, location };
   }
   return null;
 }

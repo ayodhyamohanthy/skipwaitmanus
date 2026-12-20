@@ -637,3 +637,72 @@ describe("SEARCH-jobs-in-place-query (D-795): a place-only job query clears the 
     expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
   });
 });
+
+describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrases apply the Employment type filter", () => {
+  it("applies splitEmploymentType to the filter, clears the query box and writes the URL once", async () => {
+    window.history.replaceState(null, "", "/jobs?q=full-time");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitEmploymentType: "full_time", total: 13268 }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("employmentType")).toBe("full_time");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Employment type/ }) as HTMLSelectElement).value).toBe("full_time");
+  });
+
+  it("keeps a split location beside the employment type", async () => {
+    window.history.replaceState(null, "", "/jobs?q=full+time+jobs+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "full time jobs in india"
+        ? resultPage({ splitEmploymentType: "full_time", splitLocation: "india", total: 13268 })
+        : resultPage({ total: 13268 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("employmentType")).toBe("full_time");
+      expect(params.get("location")).toBe("india");
+    });
+  });
+});
+
+describe("SEARCH-remote-work-query (D-830): remote work phrases become the Remote work mode", () => {
+  it.each([
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["work remote engineer", "engineer"],
+  ] as const)("applies the server's split for %j to the query box, the Work mode filter and the URL", async (query, words) => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: words, splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe(words);
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe(words);
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+
+  it.each(["remote work jobs", "remote work roles", "work remote jobs"])("clears the query box and applies the Remote filter and /jobs?workMode=remote URL for %j", async query => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});

@@ -108,8 +108,8 @@ jobs:
           VITE_SHARE_WIN_CARD: "true"
           # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
           VITE_COMPANY_RESPONSE_SIGNAL: "true"
-          # GROUP-plan-release (D-413); rollback: set "false" here and GROUP_PLAN_ENABLED in the API Worker vars.
-          VITE_GROUP_PLAN: "true"
+          # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          VITE_GROUP_PLAN: "false"
           # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
           # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
           # the line or clear the variable.
@@ -141,10 +141,11 @@ jobs:
           echo "### ${msg}" >> "$GITHUB_STEP_SUMMARY"
           title="Deploy failed: ${WORKFLOW}"
           gh label create incident --color B60205 >/dev/null 2>&1 || true
-          num=$(gh issue list --label incident --state open --limit 100 --json number,title | TITLE="$title" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=JSON.parse(s||"[]").find(x=>x.title===process.env.TITLE);process.stdout.write(i?String(i.number):"")})' || true)
+          # DEPLOY-incident-close-all (D-827): the notify step below opens the one incident for this failed
+          # run. Comment here on an existing matching incident (title or body marker) and never create a
+          # second one: two steps creating at once is how #3846 and #3847 both opened for one run.
+          num=$(gh issue list --label incident --state open --limit 100 --json number,title,body | TITLE="$title" WORKFLOW="$WORKFLOW" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=process.env.TITLE,w=process.env.WORKFLOW,m=`— workflow: ${w}, commit: `;const i=JSON.parse(s||"[]").find(x=>x.title===t||(/^Deploy [a-z]+ — workflow: /.test(x.body||"")&&(x.body||"").split("\n")[0].includes(m)));process.stdout.write(i?String(i.number):"")})' || true)
           if [ -n "$num" ]; then gh issue comment "$num" --body "$msg" || true
-          # First line is the notify step's marker, so a retitled issue still closes on the next success.
-          else gh issue create --title "$title" --label incident --body "$(printf 'Deploy failure — workflow: %s, commit: %s, run: %s/%s/actions/runs/%s\n\n%s' "$WORKFLOW" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$msg")" || true
           fi
 
       # Last look before the production write: CI may have been re-run red since
@@ -199,12 +200,14 @@ jobs:
               const marker = `— workflow: ${{ github.workflow }}, commit: `;
               const ours = issue => !issue.pull_request && (issue.title === title
                 || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
-              const existing = open.find(ours);
+              // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
+              // open (#3846 and #3847); a success closes every one of them, not only the first.
+              const matching = open.filter(ours);
               if (status === 'success') {
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
-                  await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });
-                  console.log('Closed #' + existing.number);
+                for (const issue of matching) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed #' + issue.number);
                 }
               } else {
                 try {
@@ -213,9 +216,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
-                  console.log('Updated #' + existing.number);
+                if (matching.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
+                  console.log('Updated #' + matching[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);

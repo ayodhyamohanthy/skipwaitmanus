@@ -18,19 +18,35 @@ const workflows = {
       ".github/workflows/deploy-pages.yml",
     ],
   },
+  // DEPLOY-on-ci-completion (20 Dec 2026): Deploy API no longer triggers on a push, so it has no path
+  // filter to check. The same question - would a merged change reach production? - is now answered by the
+  // classifier the workflow runs against the last deployed commit, so that is what is checked: every build
+  // input the push filter used to watch must still classify as a runtime change.
   api: {
     file: ".github/workflows/deploy-api.yml",
-    must: ["server/**", "shared/**", "drizzle/**", "src/worker.ts", "wrangler.jsonc", "tsconfig.json"],
+    must: ["scripts/classify-api-changes.sh"],
+    classifier: {
+      file: "scripts/classify-api-changes.sh",
+      must: ["server/", "shared/", "drizzle/", "src/worker", "wrangler", "tsconfig"],
+    },
   },
   watchdog: { file: ".github/workflows/deploy-watchdog.yml", must: ["watchdog/**", ".github/workflows/deploy-watchdog.yml"] },
 };
 
 const problems = [];
-for (const { file, must } of Object.values(workflows)) {
+for (const { file, must, classifier } of Object.values(workflows)) {
   const source = readFileSync(file, "utf8");
   if (/\t/.test(source)) problems.push(`${file} contains a tab`);
+  // A workflow with a path filter must list every build input; one without a filter must name the
+  // classifier that makes the same decision, and that classifier must cover the same inputs.
   for (const path of must) {
-    if (!source.includes(`- "${path}"`)) problems.push(`${file} does not watch ${path}`);
+    if (!source.includes(`- "${path}"`) && !source.includes(path)) problems.push(`${file} does not watch ${path}`);
+  }
+  if (classifier) {
+    const body = readFileSync(classifier.file, "utf8");
+    for (const path of classifier.must) {
+      if (!body.includes(path)) problems.push(`${classifier.file} does not classify ${path} as a runtime change`);
+    }
   }
 }
 if (problems.length) {

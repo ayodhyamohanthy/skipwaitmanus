@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, splitTrailingLocation } from "./locationSearch";
+import { findLocationSuggestions, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -155,6 +155,13 @@ describe("worldwide location lookup", () => {
     expect((await findLocationSuggestions("work from home engineer", index)).suggestions).toEqual([]);
     expect((await findLocationSuggestions("data analyst", index)).suggestions).toEqual([]);
   });
+  it.each(["remote work jobs", "remote work roles", "work remote jobs", "Remote work jobs"])("D-830: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-830: leaves remote work role queries unchanged", async () => {
+    expect((await findLocationSuggestions("remote work engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("remote work data analyst", index)).suggestions).toEqual([]);
+  });
   it.each([
     ["part time", null],
     ["full time", null],
@@ -225,5 +232,86 @@ describe("worldwide location lookup", () => {
     ["engineer in czech", null],
   ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["new grad", null],
+    ["software engineer grad", null],
+    ["engineer mid", null],
+    ["mid grad", null],
+    ["new grad in india", { query: "new grad", location: "india" }],
+    ["new grad remote", { query: "new grad", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-810: never splits a career-stage word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["social media", null],
+    ["data center", null],
+    ["dev ops", null],
+    ["fine art", null],
+    ["paid media", null],
+    ["digital media", null],
+    ["contact center", null],
+    ["ml ops", null],
+    ["people ops", null],
+    ["revenue ops", null],
+    ["marketing ops", null],
+    ["business ops", null],
+    ["it ops", null],
+    ["corporate law", null],
+    ["react mobile", null],
+    ["apple ios", null],
+    ["call center", null],
+    ["call centre", null],
+    ["graphic art", null],
+    ["creative art", null],
+    ["sec ops", null],
+    ["data ops", null],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["data center remote", { query: "data center", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-829: never splits a common job-search word that is a place alias, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
+describe("SEARCH-leading-place-query (D-815): a leading place plus role words splits into the Location filter", () => {
+  it.each([
+    ["london engineer", { query: "engineer", location: "london" }],
+    ["Bengaluru software engineer", { query: "software engineer", location: "bengaluru" }],
+    ["new york engineer", { query: "engineer", location: "new york" }],
+    ["india designer", { query: "designer", location: "india" }],
+    ["san francisco engineer", { query: "engineer", location: "san francisco" }],
+    ["london engineer jobs", { query: "engineer jobs", location: "london" }],
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["united states of america engineer", { query: "engineer", location: "united states of america" }],
+  ] as const)("splits the leading place in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    "engineer in london",
+    "engineer london",
+    "remote engineer",
+    "remote in india",
+    "London Stock Exchange",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+    "part time",
+    "hybrid engineer",
+    "onsite engineer",
+    "in london engineer",
+    "engineer",
+    "london",
+  ])("keeps %j unchanged", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
   });
 });
