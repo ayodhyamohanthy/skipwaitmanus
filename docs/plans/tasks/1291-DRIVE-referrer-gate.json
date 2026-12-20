@@ -1,0 +1,22 @@
+{
+  "id": "DRIVE-referrer-gate",
+  "title": "The referral-drive pages have no referrer access gate, /drives/new shows raw error codes, and the co-host CTA never enrolls a colleague: gate both pages on useReferrerAccess, map the drive error codes to plain copy, and wire the co-host button to POST /api/drives/co-host (D-177, D-476, D-057, D-245)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DRIVE-referrer-gate.md",
+  "tier": 2,
+  "lane": "drive-referrer-gate",
+  "branch": "agent/queue/drive-referrer-gate",
+  "status": "todo",
+  "syncedTo": "D-936",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+    "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+    "client/src/pages/goal/drives/referralDrives.test.tsx",
+    "docs/plans/DRIVE-referrer-gate.md",
+    "docs/plans/tasks/1291-DRIVE-referrer-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-936 CEO review (referrer journey focus; D-177, D-476, D-568, D-057, D-245, D-494, D-408, D-919, D-935, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 79e7e98f6): REFERRAL_DRIVES_ENABLED = true (shared/referralDrives.ts:7). client/src/pages/goal/drives/GoalCreateDrive.tsx:57 reads only useAuth and :159-176 gates only on !isLoaded and !isSignedIn, so every signed-in account sees the composer; on publish (:116-135) an unverified account gets 403 { error: verify_work_email } (server/referralDrivesRoutes.ts:155) and serverError (:46-50) returns body.error verbatim, so :129 renders the raw machine code verify_work_email in the alert (:240); a code_required session gets 403 workEmailCodeRequiredBody() (server/referralDrivesRoutes.ts:172; shared/referrerStepUp.ts:25-26) whose sentence is shown in the alert with no code field; rate_limited, invalid_input and operation_conflict are raw codes too (server/referralDrivesRoutes.ts:29-36). client/src/pages/goal/drives/GoalReferralDrive.tsx:219-221 renders the co-host CTA as referrerSignInHref(/drive/:slug) for every visitor: a signed-out colleague signs in and returns to the same link, a signed-in verified referrer is sent to /sign-in, a signed-in unverified account goes to the standalone work-email sign-in instead of /verify (D-919 class), a code_required session goes to sign-in instead of the step-up, and nothing in client/src calls POST /api/drives/co-host (server/referralDrivesRoutes.ts:266-287; server/referralDrivesStore.ts:326-361), so co-host enrollment has no UI path. referralDrives.test.tsx:103-104 pins the co-host link to referrerSignInHref and :208-212 mocks the publish refusal with a plain sentence, so neither gap is covered. Fix per packet docs/plans/DRIVE-referrer-gate.md: gate GoalCreateDrive on useReferrerAccess (checking skeleton, error retry, code_required GoalWorkEmailStepUp, unverified Verify your work email -> /verify, verified composer) and map the drive error codes to plain copy; gate GoalReferralDrive's co-host section on useReferrerAccess (signed-out referrerSignInHref, checking status, error retry, code_required GoalWorkEmailStepUp, unverified /verify link, verified Co-host this drive button that POSTs { slug } to /api/drives/co-host and shows the success line or plain errors); red-first tests in client/src/pages/goal/drives/referralDrives.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DRIVE-referrer-gate.md."
+}
