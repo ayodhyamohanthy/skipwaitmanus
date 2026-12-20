@@ -26,3 +26,7 @@ Issue #2850 ("One Tap fails silently after picking an account") required showing
 - Red-first tests pass: the background ceremony network failure produces no toast; a picked-account verify network failure and the existing server reasons still notify; passkey and referrer paths are unchanged.
 - Focused `deviceAutoPrompt`, auth and sign-in rule suites and `pnpm check` pass; required CI green on the pull request head merged with the latest main.
 - Live check after the release: a signed-out public page under a throttled slow-4G connection with the ceremony request aborted shows no error toast on arrival; a real Google-pick verify failure still shows its message. The next signed-in live QA network run's public 390 captures show no "We couldn't reach SkipWait to finish Google sign-in" toast.
+
+## Status
+
+- AUTH-one-tap-auto-silent: in progress — new-provider-19/deepseekv4.1-flash-1214 · 387c — 2026-12-21 — branch agent/queue/auth-one-tap-auto-silent.
