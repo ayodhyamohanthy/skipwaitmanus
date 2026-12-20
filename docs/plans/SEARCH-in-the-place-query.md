@@ -4,7 +4,7 @@
 |---|---|
 | Task / tier | `SEARCH-in-the-place-query` / Tier 2 |
 | Lane / branch | `search-in-the-place-query` / `agent/queue/search-in-the-place-query` |
-| Depends on | none (shares `server/locationSearch.ts` with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
+| Depends on | none (shares `server/locationSearch.ts` and `shared/jobsResults.ts` with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-804, D-793, D-770, D-759) |
 | Checked | main `4fba2b0e4` (live API read 2026-12-20), D-837 |
 
@@ -32,10 +32,19 @@ the place but leaves "in the" in the title query — and for a two-letter place 
 | `GET https://skipwait.me/api/search?q=engineer%20in%20the%20united%20states` | `kind: "job-title"`, 1 job, no `locationResult` |
 | `GET https://skipwait.me/jobs?q=engineer%20in%20the%20uk` | `1 job matches this search.` |
 | `GET https://skipwait.me/jobs?q=engineer%20in%20the%20united%20states` | `47 jobs match this search.` |
+| `GET https://skipwait.me/api/jobs/results?q=remote%20in%20the%20uk` | `total` 39, `splitQuery: "in the uk"`, `splitWorkMode: "remote"` |
+| `GET https://skipwait.me/api/jobs/results?q=remote%20in%20uk` | `total` 178, `splitLocation: "uk"`, `splitWorkMode: "remote"` |
+| `GET https://skipwait.me/api/jobs/results?q=remote%20in%20the%20united%20states` | `total` 248, `splitQuery: "in the united states"`, `splitWorkMode: "remote"` |
+| `GET https://skipwait.me/api/jobs/results?q=remote%20in%20united%20states` | `total` 2204, `splitLocation: "united states"`, `splitWorkMode: "remote"` |
+| `GET https://skipwait.me/api/jobs/results?q=remote%20jobs%20in%20the%20uk` | `total` 39, `splitQuery: "in the uk"`, `splitWorkMode: "remote"` |
+| `GET https://skipwait.me/api/jobs/results?q=remote%20jobs%20in%20the%20united%20states` | `total` 248, `splitQuery: "in the united states"`, `splitWorkMode: "remote"` |
+| `GET https://skipwait.me/api/jobs/results?workMode=remote&location=uk` | `total` 178 |
+| `GET https://skipwait.me/api/jobs/results?workMode=remote&location=united%20states` | `total` 2204 |
 
 Source on main `4fba2b0e4`:
 
 - `server/locationSearch.ts:216-243` — `splitTrailingLocation` sets `afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in"` (line 229) and strips only that one token (`if (afterIn) rest = rest.slice(0, -1)`). For "engineer in the united states" the token before the tail is "the", so `afterIn` is false: the tail "united states" splits with `rest = "engineer in the"` (the "in the" stays in the title query), and for "engineer in the uk" the two-letter tail "uk" is skipped by `(location.length <= 2 && !afterIn) continue` (line 232) so nothing splits.
+- `shared/jobsResults.ts:414-419` — `leadingRemotePlace` takes everything after "in" as the place (`"in the uk"` → `"the uk"`), so `splitLeadingRemoteQuery` returns `splitLocation: "the uk"`; the store's confirmation (`server/jobExplorerStore.ts:696-708`) compares it with `splitTrailingLocation(parsed.q)`, which finds `"uk"` (not `"the uk"`), so the remote-in-place split is rejected and falls back to `splitQuery: "in the uk"` with the Remote work mode.
 - `server/jobExplorerStore.ts` and `server/search.ts` call `splitTrailingLocation` for the `/jobs` search and the one search box, so both surfaces inherit the gap.
 
 Fixture run on main `4fba2b0e4` (`splitTrailingLocation`, temporary vitest, then deleted):
@@ -67,12 +76,21 @@ No open row or pull request covers it: `SEARCH-common-word-place-split` (D-829),
   split unchanged: "engineer in united states", "engineer in uk", "Engineer in Bengaluru", "engineer Raleigh",
   "social media in india", "remote in india", "Remote roles", "part time", "new grad" and the
   D-756/D-762/D-778/D-793/D-804/D-816 suggestions.
+- **`shared/jobsResults.ts`**: `leadingRemotePlace` strips a leading "the" from the place after "in" ("in the uk" →
+  `"uk"`, "in the united states" → `"united states"`), so `splitLeadingRemoteQuery` returns the same place the
+  trailing splitter confirms and "remote in the uk", "remote jobs in the uk", "remote in the united states" and
+  "remote jobs in the united states" answer the Remote work mode in that place (178 and 2,204 jobs) instead of a
+  title search for "in the …". Keep "remote in uk", "remote in united states", "remote in india", "remote in sales"
+  and every other remote phrase unchanged.
 - **Tests (red first):** `server/locationSearch.test.ts` ("engineer in the united states", "engineer in the uk",
   "engineer in the united kingdom", "engineer in the philippines", "engineer in the czech republic",
   "engineer in the usa" split with the query without "in the"; the controls above unchanged),
-  `server/jobExplorerStore.test.ts` and `server/jobExplorerRoutes.test.ts` (`q=engineer in the united states`
-  answers the same catalog jobs as `q=engineer&location=united states` with `splitQuery: "engineer"`,
-  `splitLocation: "united states"`; `q=engineer in the uk` likewise), `server/search.test.ts`
+  `shared/jobsResults.test.ts` ("remote in the uk" and "remote jobs in the united states" return `splitLocation`
+  "uk" and "united states" with `splitWorkMode: "remote"` and no `splitQuery`; "remote in uk" and "remote in sales"
+  unchanged), `server/jobExplorerStore.test.ts` and `server/jobExplorerRoutes.test.ts` (`q=engineer in the united
+  states` answers the same catalog jobs as `q=engineer&location=united states` with `splitQuery: "engineer"`,
+  `splitLocation: "united states"`; `q=engineer in the uk` likewise; `q=remote in the uk` answers the same jobs as
+  `q=remote in uk` with `splitLocation: "uk"` and `splitWorkMode: "remote"`), `server/search.test.ts`
   (`q=engineer in the uk` has `locationResult: {"location":"uk","state":"matched"}` and the same jobs as
   `q=engineer&loc=uk`). Keep every existing fixture unchanged.
 - **This packet**: Status line and evidence.
@@ -119,10 +137,16 @@ ranking-order change.
   `?q=engineer%20in%20the%20usa` (47), `?q=engineer&location=usa` (5523);
   `GET https://skipwait.me/api/search?q=engineer%20in%20the%20uk` (0 jobs, no locationResult),
   `?q=engineer%20in%20the%20united%20states` (1 job); `GET https://skipwait.me/jobs?q=engineer%20in%20the%20uk`
-  (`1 job matches this search.`), `?q=engineer%20in%20the%20united%20states` (`47 jobs match this search.`).
+  (`1 job matches this search.`), `?q=engineer%20in%20the%20united%20states` (`47 jobs match this search.`);
+  `GET https://skipwait.me/api/jobs/results?q=remote%20in%20the%20uk` (39, splitQuery "in the uk", splitWorkMode
+  "remote"), `?q=remote%20in%20uk` (178, splitLocation "uk"), `?q=remote%20in%20the%20united%20states` (248,
+  splitQuery "in the united states"), `?q=remote%20in%20united%20states` (2204, splitLocation "united states"),
+  `?q=remote%20jobs%20in%20the%20uk` (39), `?q=remote%20jobs%20in%20the%20united%20states` (248),
+  `?workMode=remote&location=uk` (178), `?workMode=remote&location=united%20states` (2204).
 - Fixture run 20 Dec 2026 on main `4fba2b0e4` (temporary vitest, then deleted): `splitTrailingLocation` output
   above.
-- `server/locationSearch.ts:216-243`; `server/jobExplorerStore.ts`; `server/search.ts`.
+- `server/locationSearch.ts:216-243`; `shared/jobsResults.ts:414-419`; `server/jobExplorerStore.ts:696-708`;
+  `server/search.ts`.
 - D-503, D-804, D-793, D-770, D-759, D-829, D-789, D-810, D-815, D-813, D-833, D-795, D-796, D-153, D-437, D-434,
   D-200, D-085.
 
