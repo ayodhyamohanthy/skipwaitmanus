@@ -13,7 +13,7 @@
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { isDemandEligibleSeeker } from "../shared/companyDemand";
-import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isReferrerReverifyCurrent } from "../shared/reverify";
@@ -73,6 +73,11 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (transition.action === "progress" && transition.resultingStatus === "closed") hiredClosedIds.add(transition.requestId);
   }
   const companyByDomain = new Map(domainRows.map(row => [row.domain.trim().toLowerCase(), row.companyId]));
+  // D-828: a listed company's exact registered domains count as one company keyed by its
+  // primary domain (the resolveListedCompanyDomainFamily rule, D-363); unlisted or hidden
+  // domains are absent from the map and stay their own exact key.
+  const domainFamily = companyDomainFamily(domainRows);
+  const companyKey = (domain: string) => domainFamily.get(domain) ?? domain;
 
   // D-494 freshness (REVERIFY_ENFORCE on: verified in 30 days and not bounced): one predicate per
   // referrer profile, shared by the coverage table and active external supply so the panel cannot
@@ -87,11 +92,12 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   for (const referrer of verified) {
     const domain = (referrer.workEmailDomain ?? "").trim().toLowerCase();
     if (!domain) continue;
-    const entry = coverageByDomain.get(domain) ?? { verified: 0, available: 0, pausedOrFull: 0 };
+    const company = companyKey(domain);
+    const entry = coverageByDomain.get(company) ?? { verified: 0, available: 0, pausedOrFull: 0 };
     entry.verified += 1;
     if (isOpenReferrer(referrer, domain, slots.get(referrer.userId) ?? 0, nowMs)) entry.available += 1;
     else entry.pausedOrFull += 1;
-    coverageByDomain.set(domain, entry);
+    coverageByDomain.set(company, entry);
   }
 
   // Waiting demand and weekly outcomes come from the request rows themselves.
@@ -99,19 +105,20 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
-  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && isDemandEligibleSeeker(request);
+  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);
   const createdById = new Map<number, number>();
   for (const request of requests) {
     const domain = request.companyDomain.trim().toLowerCase();
+    const company = companyKey(domain);
     // Waiting demand is current state, not a weekly outcome: a pending unassigned
     // request counts regardless of the week it was created (D-174/D-624), except
     // operator domains, which are not external market demand (D-704), and an admin
     // or suspended seeker, which is never live demand (D-086/D-710).
-    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && isDemandEligibleSeeker(request)) {
-      const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && !operatorSet.has(company) && isDemandEligibleSeeker(request)) {
+      const demand = waitingByDomain.get(company) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
-      waitingByDomain.set(domain, demand);
+      waitingByDomain.set(company, demand);
     }
     if (!isRealAsk(request, domain)) continue;
     createdById.set(request.id, toMs(request.createdAt));
@@ -120,7 +127,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     bucket.asks += 1;
     const outcome = outcomeOf(request, passed.has(request.id), hiredClosedIds.has(request.id));
     bucket[outcome] += 1;
-    if ((coverageByDomain.get(domain)?.verified ?? 0) === 0) bucket.uncovered += 1;
+    if ((coverageByDomain.get(company)?.verified ?? 0) === 0) bucket.uncovered += 1;
   }
 
   // Expiries are the sweep's own events: when the ask actually lapsed, not when it was written.
