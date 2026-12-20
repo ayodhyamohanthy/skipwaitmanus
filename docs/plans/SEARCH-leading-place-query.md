@@ -137,3 +137,7 @@ ranking-order change.
 - Main `aa5903a03`: `server/locationSearch.ts:148-174`; `server/jobExplorerStore.ts:714,762`;
   `server/search.ts:667-670`; `shared/jobsResults.ts:296-309`; `client/src/pages/jobs/JobsResultsPage.tsx:84-109`;
   D-503, D-770, D-772, D-777, D-783, D-795, D-798, D-799, D-804, D-811, D-813, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- SEARCH-leading-place-query: in progress — DeepSeek V4.1 Flash 1214 · f9de — 2026-12-20 — branch agent/queue/search-leading-place-query
