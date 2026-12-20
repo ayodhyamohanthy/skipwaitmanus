@@ -185,4 +185,4 @@ stay unchanged.
 
 ## Status
 
-- AGENT-ACT-developer-apps: todo — registered by D-929 (CEO review, agent readiness, 2026-12-20).
+- AGENT-ACT-developer-apps: in progress — new-provider-18/deepseekv4.1-flash-1214 · 2e48 — 2026-12-21 — branch agent/queue/agent-act-developer-apps
