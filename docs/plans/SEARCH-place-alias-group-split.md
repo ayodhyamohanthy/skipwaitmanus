@@ -7,7 +7,7 @@
 | Packet | `docs/plans/SEARCH-place-alias-group-split.md` |
 | Depends on | none (shares `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.test.ts`, `server/search.test.ts` with the open search rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-862, D-857, D-833, D-850, D-815, D-795, D-153, D-437) |
-| Checked | main `2dc4e3301` (live API `d3212d019`, web `0d2c9b40e`, 20 Dec 2026), D-893 |
+| Checked | main `2dc4e3301` (live API `d3212d019`, web `0d2c9b40e`, 20 Dec 2026), D-897 |
 
 ## Why
 
@@ -175,4 +175,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-place-alias-group-split: todo — registered by CEO review (D-893), 2026-12-20.
+- SEARCH-place-alias-group-split: todo — registered by CEO review (D-897), 2026-12-20.

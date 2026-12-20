@@ -268,6 +268,14 @@ describe("Goal /referrer-home", () => {
     expect(screen.queryByTestId("goal-referrer-sample-rows")).toBeNull();
   });
 
+  it("offers Verified work history and Share a referral drive to a verified referrer", async () => {
+    stubHome({ fresh: [] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Verified work history" }).getAttribute("href")).toBe("/verified-history");
+    expect(screen.getByRole("link", { name: "Share a referral drive" }).getAttribute("href")).toBe("/drives/new");
+  });
+
   it("shows the Become a referrer link only before verification", async () => {
     stubHome({ verified: false });
     const { unmount } = renderWithQuery(<ReferrerHome />);
