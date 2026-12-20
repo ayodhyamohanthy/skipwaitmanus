@@ -4,7 +4,8 @@
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import type { PublicCompany } from "../shared/companies";
 import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoResult, type CompanyTypoSuggestion } from "../shared/companyTypos";
-import { JOB_TITLE_VOCABULARY, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { JOB_TITLE_VOCABULARY, queryHasJobTitleWords, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { foldLocation } from "../shared/jobLocation";
 import { captureServerError } from "./sentry";
 
 /** The directory fields a name match or a typo correction reads (D-773/D-835). */
@@ -88,6 +89,52 @@ export function stripCompanySearchWord(query: string): { query: string; words: r
   if (words.length === 0 || kept.length === 0) return null;
   if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in" || token.toLowerCase() === "for")) return null;
   return { query: kept.join(" "), words };
+}
+
+/**
+ * D-896: a trailing "in <listed company>" is a company lookup, not a place, when its head is a
+ * company-search phrase ("jobs in stripe") or a role phrase ("engineer in stripe"). The head must carry
+ * that kind of word, and the tail must be a listed company exactly (callers must not pass prefix or
+ * contains matching). A company-search head ("jobs") may only rewrite when the tail is not a real place,
+ * or is only a place alias ("jobs in sofi"); a role-only head ("engineer") may only rewrite when the tail
+ * is absent from the gazetteer at all, so "engineer in phoenix" stays the city (D-868). A tail that
+ * carries a company-search word ("engineer in india jobs") is a job-search phrase, not a company name,
+ * and stays with the D-845/D-783 word readers. `isPlaceAliasOnly` receives the folded tail, matching the
+ * gazetteer helper's contract. Returns the rewritten query for the existing "at" readers, or null to
+ * leave the query unchanged.
+ */
+export async function inCompanyAtQuery(
+  query: string,
+  checks: {
+    isListedCompany: (tail: string) => boolean | Promise<boolean>;
+    isKnownPlace: (tail: string) => boolean | Promise<boolean>;
+    isPlaceAliasOnly: (foldedTail: string) => boolean | Promise<boolean>;
+  },
+): Promise<string | null> {
+  const trimmed = query.trim();
+  const lower = trimmed.toLowerCase();
+  let marker = -1;
+  for (let at = lower.indexOf("in"); at !== -1; at = lower.indexOf("in", at + 1)) {
+    const before = at > 0 && /\s/.test(trimmed[at - 1]!);
+    const after = at + 2 < trimmed.length && /\s/.test(trimmed[at + 2]!);
+    if (before && after) marker = at;
+  }
+  if (marker === -1) return null;
+  const head = trimmed.slice(0, marker).trim();
+  const tail = trimmed.slice(marker + 2).trim();
+  if (!head || !tail || head.endsWith(" at")) return null;
+  if (tail.split(/\s+/).some(word => COMPANY_SEARCH_WORDS.has(word.toLowerCase()))) return null;
+  const companyWord = head.split(/\s+/).some(word => COMPANY_SEARCH_WORDS.has(word.toLowerCase()));
+  const roleWord = queryHasJobTitleWords(head);
+  if (!companyWord && !roleWord) return null;
+  const knownPlace = await checks.isKnownPlace(tail);
+  if (roleWord && !companyWord) {
+    if (knownPlace) return null;
+  } else if (knownPlace && !(await checks.isPlaceAliasOnly(foldLocation(tail)))) {
+    return null;
+  }
+  if (!(await checks.isListedCompany(tail))) return null;
+  return `${head} at ${tail}`;
 }
 
 /** SEARCH-company-typos (D-498): a search answer that may carry a correction or "Did you mean" names. */

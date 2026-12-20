@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -30,7 +30,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { correctedMixedCompanyQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -849,6 +849,18 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       .filter((company): company is AdminCompany => company !== undefined)
       .slice(0, SEARCH_COMPANY_LIMIT);
   };
+  // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company, not
+  // a place, when the head is a company-search or role phrase and the tail is not a real place (or is
+  // only a place alias). The existing "at" readers answer the rewritten form. exact=1 keeps the typed-words
+  // search, as it does for the D-843/D-870 readers.
+  if (!exact) {
+    const inCompany = await inCompanyAtQuery(query, {
+      isListedCompany: text => snapshot.companies.some(company => isExactCompanyName(text, company.name, COMPANY_NAME_ALIASES[company.slug])),
+      isKnownPlace: isKnownPlaceName,
+      isPlaceAliasOnly,
+    });
+    if (inCompany) query = inCompany;
+  }
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
   // location box already says where. A place the seeker chose still wins; the connection's country default
   // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).
@@ -922,20 +934,36 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   if (whole.length === 0 && (!location || locationDefault) && !exact) {
     let place: string | undefined;
     let words = "";
+    const knownPlace = async (candidatePlace: string): Promise<boolean> => {
+      try { return await isKnownPlaceName(candidatePlace); } catch { return false; }
+    };
     if (split) {
       const remotePlace = remoteInPlaceQuery(split.query);
       if (remotePlace) {
         place = typedPlace(query, split.location);
         words = remotePlace.query;
+      } else if (split.location === "remote") {
+        // D-915: "jobs in india remote", "engineer in india remote" — the trailing remote was read as
+        // the location; an "in <place>" phrase before it is the place and the trailing remote the work mode.
+        const inPlace = inPlaceRemoteQuery(query);
+        if (inPlace && await knownPlace(inPlace.place)) {
+          place = inPlace.place;
+          words = inPlace.query;
+        }
       }
     } else {
       const candidate = placeFirstRemoteQuery(query);
       if (candidate) {
-        let known = false;
-        try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
-        if (known) {
+        if (await knownPlace(candidate.place)) {
           place = candidate.place;
           words = candidate.query;
+        }
+      } else {
+        // D-915: "jobs in india remote jobs" — no trailing-place split, so read the in-place remote phrase.
+        const inPlace = inPlaceRemoteQuery(query);
+        if (inPlace && await knownPlace(inPlace.place)) {
+          place = inPlace.place;
+          words = inPlace.query;
         }
       }
     }

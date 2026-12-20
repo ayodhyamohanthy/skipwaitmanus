@@ -425,6 +425,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never a job title, dates or current employment");
   });
 
+  it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and sending that person's own direct messages through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/dms/threads/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/dms/threads`");
+    expect(line).toContain("`/dms/threads/<id>`");
+    expect(line).toContain("`GET /api/agent/v1/dms/threads` returns the grant owner's own threads (any live grant)");
+    expect(line).toContain("`GET /api/agent/v1/dms/threads/<id>` returns one thread with the money-request flag and any send block (any live grant)");
+    expect(line).toContain("`POST /api/agent/v1/dms/threads/<id>` needs the `send` scope");
+    expect(line).toContain("an `Idempotency-Key` header (16-64 printable characters)");
+    expect(line).toContain("a 1-3,000-character body");
+    expect(line).toContain("same referrer gate, mutual-follow gate, hourly refusal limit, 30-per-hour sender limit and idempotent replay as the person's own `/messages`");
+  });
+
   it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -540,5 +556,20 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same strict policy-versioned body with the `settings` source only (`after_request` is refused)");
     expect(line).toContain("grants or revokes at once, replays an exact `idempotencyKey` without a second row and answers the same state");
     expect(line).toContain("the audit log records only the consent boolean and company and role counts, never a company name, role title, job function, level band, country, preference or idempotency key");
+  });
+
+  it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own referral balance, plan usage and credit history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/credits/ledger"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/credits`");
+    expect(line).toContain("`/credits/ledger`");
+    expect(line).toContain("`GET /api/agent/v1/credits` returns the grant owner's own job-seeker summary");
+    expect(line).toContain("`GET /api/agent/v1/credits/ledger` returns the grant owner's own job-seeker credit history");
+    expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
+    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout, refund or plan change stay person-only");
   });
 });
