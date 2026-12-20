@@ -179,6 +179,9 @@ MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
 MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
 MOVED_SURFACES.add("components/continuity/ReferrerContinuityPanel.tsx");
 MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
+// REFER-conversation-stepup (D-923): the route entry renders GoalWorkEmailStepUp inside GoalAppShell
+// when the conversation read is refused with work_email_code_required.
+MOVED_SURFACES.add("pages/ReferralConversation.tsx");
 // D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
 // (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
 // switch REFERRER_CONTINUITY_ENABLED off.
