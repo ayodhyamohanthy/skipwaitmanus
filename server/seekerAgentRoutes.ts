@@ -84,6 +84,16 @@ import {
   agentVerifiedEmployerVerifyResponseSchema,
   agentVerifiedEmployerRemoveResponseSchema,
   type AgentVerifiedEmployer,
+  agentDmThreadSummarySchema,
+  agentDmThreadsResponseSchema,
+  agentDmThreadMessageSchema,
+  agentDmThreadResponseSchema,
+  agentDmSendResponseSchema,
+  type AgentDmThreadSummary,
+  type AgentDmThreadsResponse,
+  type AgentDmThreadMessage,
+  type AgentDmThreadResponse,
+  type AgentDmSendResponse,
   agentCompanySuggestionSchema,
   agentCompanySuggestionsResponseSchema,
   agentCompanySuggestionCreateResponseSchema,
@@ -94,6 +104,8 @@ import {
   type AgentCreditsSummary,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
+import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
 import {
   landedJourneyRequestSchema,
   landedJourneyStateSchema,
@@ -150,8 +162,9 @@ import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendA
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
-import { setRetryAfter } from "./retryAfter";
-import { AskReconfirmError, getDb, ReferralConversationConflictError } from "./db";
+import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
+import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, type DmThreadMessage, type DmThreadSummary } from "./db";
+import { DirectMessageReferrerGateError } from "./dmReferrerGate";
 import { askReconfirmResponseSchema, type AskReconfirmResponse } from "../shared/askReconfirm";
 import {
   PRE_ACCEPT_QUESTION_ENABLED, PRE_ACCEPT_QUESTION_ERRORS, preAcceptQuestionErrorSchema,
@@ -503,6 +516,23 @@ export type SeekerAgentRouteDeps = {
     createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
     verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
     remove: (userId: number, employerId: number) => Promise<void>;
+  };
+  /**
+   * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
+   * gates (`server/dmRoutes.ts` / `server/db.ts`), always on the grant owner's
+   * user id; the referrer gate, mutual-follow gate, refusal limit, 30-per-hour
+   * sender limit, idempotent replay and money-request flag stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  dms?: {
+    listThreads: (userId: number) => Promise<DmThreadSummary[]>;
+    thread: (userId: number, counterpartUserId: number) => Promise<{ counterpartUserId: number; counterpartLabel: string; messages: DmThreadMessage[] } | undefined>;
+    send: (userId: number, counterpartUserId: number, body: string, idempotencyKey: string) => Promise<{ id: number; replayed: boolean }>;
+    threadExists: (userId: number, counterpartUserId: number) => Promise<boolean>;
+    recipientExists: (userId: number) => Promise<boolean>;
+    mutualFollow: (userA: number, userB: number) => Promise<boolean>;
+    referrerGate: (senderUserId: number, recipientUserId: number) => Promise<ReferrerDmGate>;
+    recentRefusals: (senderUserId: number) => Promise<number>;
   };
   /**
    * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
@@ -3232,6 +3262,190 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : `employer ${employerId}` });
       return vouchError(res, error, "We could not remove that verified employer right now. Try again.");
+    }
+  });
+
+  // ---- AGENT-ACT-dms (D-443 (2), D-867): the grant owner's own direct messages ----
+  // Same DM store and gates as the person's own /api/dms routes: the referrer gate, the
+  // mutual-follow gate, the hourly refusal limit, the 30-per-hour sender limit, the
+  // Idempotency-Key replay and the money-request flag stay single-sourced. Any live grant
+  // may list the grant owner's threads and read one thread; sending needs the `send` scope.
+  const dmsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const dmUserIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const dmThreadSummaryView = (row: DmThreadSummary): AgentDmThreadSummary => agentDmThreadSummarySchema.parse({
+    counterpartUserId: row.counterpartUserId,
+    counterpartLabel: row.counterpartLabel,
+    lastMessageBody: row.lastMessageBody,
+    lastMessageIsMine: row.lastMessageIsMine,
+    lastMessageAt: isoOf(row.lastMessageAt) ?? "",
+    unreadCount: row.unreadCount,
+  });
+  const dmThreadMessageView = (message: DmThreadMessage & { moneyRequest?: true }): AgentDmThreadMessage => agentDmThreadMessageSchema.parse({
+    id: message.id,
+    body: message.body,
+    createdAt: isoOf(message.createdAt) ?? "",
+    isMine: message.isMine,
+    ...(message.moneyRequest === true ? { moneyRequest: true as const } : {}),
+  });
+
+  app.get("/api/agent/v1/dms/threads", dmsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.dms_threads");
+    if (!grant) return;
+    if (!deps.dms) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dms_threads", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+    }
+    try {
+      const rows = await deps.dms.listThreads(grant.userId);
+      const view: AgentDmThreadsResponse = agentDmThreadsResponseSchema.parse({ threads: rows.map(dmThreadSummaryView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dms_threads", outcome: "success", detail: `threads ${view.threads.length}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dms_threads", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/dms/threads/:userId", dmsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.dm_thread");
+    if (!grant) return;
+    const counterpartUserId = dmUserIdOf(req.params.userId);
+    if (counterpartUserId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "denied", detail: "invalid member" });
+      return noStore(res).status(400).json({ error: "Invalid member" });
+    }
+    if (counterpartUserId === grant.userId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "denied", detail: "self" });
+      return noStore(res).status(400).json({ error: "You cannot message yourself" });
+    }
+    if (!deps.dms) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "failure", detail: `member ${counterpartUserId}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+    }
+    try {
+      const thread = await deps.dms.thread(grant.userId, counterpartUserId);
+      if (!thread) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "denied", detail: `member ${counterpartUserId}` });
+        return noStore(res).status(404).json({ error: "No direct messages with this member yet" });
+      }
+      const gate = await deps.dms.referrerGate(grant.userId, counterpartUserId);
+      const view: AgentDmThreadResponse = agentDmThreadResponseSchema.parse({
+        thread: {
+          counterpartUserId: thread.counterpartUserId,
+          counterpartLabel: thread.counterpartLabel,
+          messages: flagMoneyRequestMessages(thread.messages).map(dmThreadMessageView),
+        },
+        sendBlock: dmSendBlockFor(gate),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "success", detail: `member ${counterpartUserId}, messages ${view.thread.messages.length}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "failure", detail: `member ${counterpartUserId}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/dms/threads/:userId", dmsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.dm_send");
+    if (!grant) return;
+    const counterpartUserId = dmUserIdOf(req.params.userId);
+    if (counterpartUserId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "invalid member" });
+      return noStore(res).status(400).json({ error: "Invalid member" });
+    }
+    if (counterpartUserId === grant.userId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "self" });
+      return noStore(res).status(400).json({ error: "You cannot message yourself" });
+    }
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: AGENT_ERROR.dmsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.dmsScope });
+    }
+    const idempotencyKey = typeof req.get("Idempotency-Key") === "string" ? req.get("Idempotency-Key")!.trim() : "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "invalid idempotency key" });
+      return noStore(res).status(428).json({ error: AGENT_ERROR.dmsKey });
+    }
+    const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+    if (!body) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "empty message" });
+      return noStore(res).status(400).json({ error: "Write a message before sending" });
+    }
+    if (body.length > 3000) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "message too long" });
+      return noStore(res).status(400).json({ error: "Messages can be up to 3,000 characters" });
+    }
+    const detail = (replayed: boolean) => `member ${counterpartUserId}, bodyLength ${body.length}, replayed ${replayed}`;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "failure", detail: detail(false) });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+    };
+    const dms = deps.dms;
+    if (!dms) return unavailable();
+    try {
+      if (!(await dms.recipientExists(counterpartUserId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `member ${counterpartUserId}` });
+        return noStore(res).status(404).json({ error: "This member is not available" });
+      }
+      const refuse = async (refusal: DmSendBlock | DmFollowRequired) => {
+        if (isDmRefusalLimited(await dms.recentRefusals(grant.userId))) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `${detail(false)}, ${DM_REFUSAL_LIMITED_REASON}` });
+          const retryAt = new Date(nowMs() + DM_REFUSAL_WINDOW_MS);
+          setRetryAfter(res, retryAfterSecondsUntil(retryAt.getTime(), nowMs()));
+          return noStore(res).status(429).json({ error: DM_REFUSAL_LIMIT_ERROR, retryAt });
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `${detail(false)}, ${refusal.reason}` });
+        return noStore(res).status(403).json(refusal);
+      };
+      const gate = await dms.referrerGate(grant.userId, counterpartUserId);
+      const block = dmSendBlockFor(gate);
+      if (block) return await refuse(block);
+      const existing = await dms.threadExists(grant.userId, counterpartUserId);
+      if (gate.kind === "not_referrer_pair" && !existing && !(await dms.mutualFollow(grant.userId, counterpartUserId))) return await refuse(DM_FOLLOW_REQUIRED);
+      if (deps.countRecentMessagesBySender) {
+        const recentCount = await deps.countRecentMessagesBySender(grant.userId, new Date(nowMs() - 60 * 60 * 1000));
+        if (recentCount >= 30) {
+          setRetryAfter(res, 60);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: detail(false) });
+          return noStore(res).status(429).json({ error: "You're sending messages too quickly. Try again in a few minutes." });
+        }
+      }
+      const message = await dms.send(grant.userId, counterpartUserId, body, idempotencyKey);
+      const replayed = message.replayed === true;
+      const view: AgentDmSendResponse = agentDmSendResponseSchema.parse({ message: { id: message.id, replayed } });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "success", detail: detail(replayed) });
+      if (!replayed && isGuardedMoneyRequest(body)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "chat.money_request_detected", outcome: "success", detail: `bodyLength ${body.length}` });
+      }
+      return noStore(res).status(replayed ? 200 : 201).json(view);
+    } catch (error) {
+      if (error instanceof DirectMessageReferrerGateError || error instanceof DirectMessageFollowRequiredError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `${detail(false)}, ${error.block.reason}` });
+        return noStore(res).status(403).json(error.block);
+      }
+      if (error instanceof DirectMessageConflictError || (error instanceof Error && error.name === "DirectMessageConflictError")) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: detail(false) });
+        return noStore(res).status(409).json({ error: "This message key was already used for different content" });
+      }
+      if (error instanceof DirectMessageRateLimitError || (error instanceof Error && error.name === "DirectMessageRateLimitError")) {
+        const retryAt = error instanceof DirectMessageRateLimitError ? error.retryAt : undefined;
+        if (retryAt instanceof Date) setRetryAfter(res, retryAfterSecondsUntil(retryAt.getTime(), nowMs()));
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: detail(false) });
+        return noStore(res).status(429).json({ error: error instanceof Error ? error.message : "You're sending messages too quickly. Try again later.", ...(retryAt ? { retryAt } : {}) });
+      }
+      const message = error instanceof Error ? error.message : "";
+      if (/not available/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `member ${counterpartUserId}` });
+        return noStore(res).status(404).json({ error: "This member is not available" });
+      }
+      return unavailable();
     }
   });
 

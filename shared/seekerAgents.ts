@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
+import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
@@ -207,6 +208,47 @@ export const agentConversationSendResultSchema = z.strictObject({
   replayed: z.boolean(),
 });
 export type AgentConversationSendResultView = z.infer<typeof agentConversationSendResultSchema>;
+
+/**
+ * D-443 (2), D-867 (AGENT-ACT-dms): the agent's view of the grant owner's own
+ * direct-message threads — the same fields the person's own /api/dms routes
+ * return, never another account's threads.
+ */
+export const agentDmThreadSummarySchema = z.strictObject({
+  counterpartUserId: z.number().int().positive().max(2_147_483_647),
+  counterpartLabel: z.string().max(120),
+  lastMessageBody: z.string().max(3000),
+  lastMessageIsMine: z.boolean(),
+  lastMessageAt: z.iso.datetime(),
+  unreadCount: z.number().int().nonnegative(),
+});
+export type AgentDmThreadSummary = z.infer<typeof agentDmThreadSummarySchema>;
+export const agentDmThreadsResponseSchema = z.strictObject({ threads: z.array(agentDmThreadSummarySchema) });
+export type AgentDmThreadsResponse = z.infer<typeof agentDmThreadsResponseSchema>;
+export const agentDmThreadMessageSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  body: z.string().max(3000),
+  createdAt: z.iso.datetime(),
+  isMine: z.boolean(),
+  moneyRequest: z.literal(true).optional(),
+});
+export type AgentDmThreadMessage = z.infer<typeof agentDmThreadMessageSchema>;
+export const agentDmThreadResponseSchema = z.strictObject({
+  thread: z.strictObject({
+    counterpartUserId: z.number().int().positive().max(2_147_483_647),
+    counterpartLabel: z.string().max(120),
+    messages: z.array(agentDmThreadMessageSchema),
+  }),
+  sendBlock: dmSendBlockSchema.nullable(),
+});
+export type AgentDmThreadResponse = z.infer<typeof agentDmThreadResponseSchema>;
+export const agentDmSendResponseSchema = z.strictObject({
+  message: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    replayed: z.boolean(),
+  }),
+});
+export type AgentDmSendResponse = z.infer<typeof agentDmSendResponseSchema>;
 
 /**
  * D-443 (2), D-629: the agent interest routes speak the person's own strict
@@ -594,6 +636,12 @@ export const AGENT_ERROR = {
   atsConsentScope: "This agent cannot change ATS sharing",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
+  /** D-443 (2), D-867 (AGENT-ACT-dms): sending a direct message needs the `send` scope. */
+  dmsScope: "This agent cannot send direct messages",
+  /** D-443 (2), D-867 (AGENT-ACT-dms): a direct-message send needs the person's Idempotency-Key rule. */
+  dmsKey: "A valid Idempotency-Key header is required",
+  /** D-443 (2), D-867 (AGENT-ACT-dms): the direct-message store is unavailable right now. */
+  dmsUnavailable: "Direct messages are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
