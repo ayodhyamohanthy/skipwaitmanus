@@ -114,7 +114,8 @@ describe("EmailReviewAction with a code_required session (D-057)", () => {
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept & connect" })).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 
   it("keeps the unavailable-link error unchanged", async () => {
