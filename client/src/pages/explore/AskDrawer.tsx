@@ -23,6 +23,7 @@ import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
+import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
@@ -265,7 +266,7 @@ export function AskDrawer(props: AskDrawerProps) {
               <div className="rounded-g-control border border-g-hairline bg-g-surface-sunken p-3">
                 <h3 className="break-words text-g-label text-g-ink">{props.jobSelection.title}</h3>
                 <p className="mt-1 break-words text-g-meta text-g-ink-3">
-                  {props.jobSelection.locations.join(" · ") || props.jobSelection.rawLocation || "Location not stated"}
+                  {props.jobSelection.locations.join(" · ") || (isPlaceholderLocation(props.jobSelection.rawLocation ?? "") ? "" : props.jobSelection.rawLocation) || "Location not stated"}
                 </p>
                 <p className="mt-0.5 break-words text-g-meta text-g-ink-3">{jobLevelLabel(props.jobSelection.level) ?? "Level not stated"}</p>
               </div>
