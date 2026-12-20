@@ -31436,6 +31436,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-882 CEO review (D-515 stand-in, referrer journey focus; D-057, D-245, D-494, D-721, D-853, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web cb156940c) signed-out /referrer/impact at 390 shows Sign in with work email -> /sign-in?intent=referrer&returnTo=%2Freferrer%2Fimpact plus Use a passkey (correct, unchanged); live assets/index-Dqhz9G6U.js -> assets/ReferrerImpact-Dbbkr3jc.js -> assets/GoalReferrerImpact-DEDbW06-.js renders the signed-in unverified branch Verify your work email. / Confirm a company email with a one-time code to unlock your private referral impact. with Add work email linking to H(/referrer/impact) where H is referrerSignInHref (function ph(e=/referrer-setup){return /sign-in?+new URLSearchParams({intent:referrer,returnTo:Kue(e)})}); live assets/MyCompanyInbox-DVoui0dz.js carries Add work email and Verify your work email. and the queue unverified state uses go(/verify) on main (MyCompanyInbox.tsx:317); live /sign-in?intent=referrer at 390 shows the standalone work-email code form. Code on main d6cb39af9: GoalReferrerImpact.tsx:95,106-115; GoalReferrer.tsx:87,446-447; MyCompanyInbox.tsx:317; GoalReferrerHome.tsx:256-257; GoalReferrerSetup.tsx:220; AccountSection.tsx:43; verifyApi.ts; server/_core/otpLogin.ts:124-190 (/api/auth/otp/verify resolves the work email to its canonical account and mints a session for that account, not an in-portal add); GoalWorkEmailStepUp.tsx:1-5 (standalone code sign-in would make another account); referrerImpact.test.tsx:37,43-50 (test named routes signed-in members without a verified work email to the work-email setup but asserts the sign-in href); referrerImpactContinuity.test.tsx:76. Fix: in GoalReferrerImpact.tsx change the signed-in unverified Add work email link from referrerSignInHref(/referrer/impact) to /verify; keep the signed-out gate on referrerSignInHref(/referrer/impact), the passkey link, copy and one primary action unchanged; red-first tests in referrerImpact.test.tsx (signed-in unverified href /verify, no /sign-in link; signed-out gate still referrerSignInHref(/referrer/impact); verified and code_required unchanged) and referrerImpactContinuity.test.tsx (gap-state href /verify); affected referrer impact, continuity, queue, home, setup, verify and settings suites stay green. Related surface not covered by this row: GoalPostOpportunity.tsx:96-106 merges signed-out and unverified and uses referrerSignInHref(/post-opportunity) for both (employer/opportunity posting surface, noted for a future row). No server, schema, migration, API shape, route, switch, env key, dependency, provider, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "REFER-conversation-rules",
+      "title": "A rules request opened from the inbox or a review link shows no rules or answers on the conversation page and offers no rule-named decline: carry the rules and answers on ThreadRequest and render PostRulesReview and PostRulesDeclineChoices on the conversation page (D-517)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-conversation-rules.md",
+      "tier": 2,
+      "lane": "refer-conversation-rules",
+      "branch": "agent/queue/refer-conversation-rules",
+      "status": "todo",
+      "syncedTo": "D-886",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/lib/threadApi.ts",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/ReferralConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "docs/plans/REFER-conversation-rules.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-886 CEO review (D-515 stand-in, referrer journey focus; D-517, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 1d6299e32): D-517 (4) says decline may name the rule not followed and the seeker sees it; the queue detail pane shows the poster rules beside the seeker answers and offers the rule-named decline choices (client/src/pages/MyCompanyInbox.tsx:572,611 PostRulesReview + PostRulesDeclineChoices), but the inbox Review the request next step links to /conversation/<id>?from=inbox (client/src/pages/goal/inbox/GoalInbox.tsx:62, client/src/components/inbox/inboxThreads.ts:140), where client/src/pages/conversation/ReferrerConversation.tsx:239-246 renders Accept & connect / Pass privately and PreAcceptQuestionPanel with no PostRulesReview, and its phone GoalSheet and desktop GoalPassReasons pass flows (:305-350) list only PASS_REASON_OPTIONS with no PostRulesDeclineChoices and no declineRuleIndex on onPass (:115); client/src/pages/ReferralConversation.tsx:162 calls decideReview(request.id, declined, reason, fetchToken, passReason) with no declineRuleIndex; client/src/lib/threadApi.ts:54-66 previewSchema has no rules, ruleAnswers or rulesStillMatch and ThreadRequest (:97-136) has no such fields, so the server preview fields are stripped, and decideReview (:226-235) sends no declineRuleIndex; server/db.ts:3697-3701 getUnclaimedCompanyReferralPreview already returns rules, ruleAnswers, rulesVersion, rulesStillMatch for the poster rules request and server/db.ts:3438-3440,5416 / server/privateReferralRoutes.ts:1810 already accept declineRuleIndex and write the rule-named decline line. Fix: parse rules, ruleAnswers and rulesStillMatch on previewSchema and carry them on ThreadRequest; extend decideReview with an optional declineRuleIndex; render PostRulesReview when deciding and PostRulesDeclineChoices in both pass flows; wire onDeclineRule in ReferralConversation; red-first conversation tests. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
