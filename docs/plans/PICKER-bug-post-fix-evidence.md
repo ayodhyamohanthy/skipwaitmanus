@@ -6,7 +6,7 @@
 | Lane / branch | `picker-bug-post-fix-evidence` / `agent/queue/picker-bug-post-fix-evidence` |
 | Depends on | none |
 | Tracked issues | #2665, #3632, #3633 (all open, `bug`, `automated`) |
-| Checked | main `eac9ceaab`, D-923 |
+| Checked | main `eac9ceaab`, D-925 |
 
 ## Why
 
@@ -100,7 +100,7 @@ created for any of the three.
     newest comments keep today's state; a closed issue is never dispatched;
   - keep every existing test in both files unchanged and green.
 - **This packet**: Status line and evidence.
-- **`docs/plans/tasks/1289-PICKER-bug-post-fix-evidence.json`** and **`docs/plans/assignments.json`**:
+- **`docs/plans/tasks/1290-PICKER-bug-post-fix-evidence.json`** and **`docs/plans/assignments.json`**:
   the row (`node scripts/taskRows.mjs --write` canonical form).
 
 Shares `scripts/next-task.mjs` with the open `PICKER-concurrent-work` PR (head `agent/queue/picker-concurrent-work`,
@@ -158,4 +158,4 @@ second merges current main and keeps both changes.
 
 ## Status
 
-- PICKER-bug-post-fix-evidence: todo — registered by CEO review (D-923), 2026-12-20.
+- PICKER-bug-post-fix-evidence: todo — registered by CEO review (D-925), 2026-12-20.
