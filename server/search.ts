@@ -30,7 +30,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { correctedMixedCompanyQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -849,6 +849,18 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       .filter((company): company is AdminCompany => company !== undefined)
       .slice(0, SEARCH_COMPANY_LIMIT);
   };
+  // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company, not
+  // a place, when the head is a company-search or role phrase and the tail is not a real place (or is
+  // only a place alias). The existing "at" readers answer the rewritten form. exact=1 keeps the typed-words
+  // search, as it does for the D-843/D-870 readers.
+  if (!exact) {
+    const inCompany = await inCompanyAtQuery(query, {
+      isListedCompany: text => snapshot.companies.some(company => isExactCompanyName(text, company.name, COMPANY_NAME_ALIASES[company.slug])),
+      isKnownPlace: isKnownPlaceName,
+      isPlaceAliasOnly,
+    });
+    if (inCompany) query = inCompany;
+  }
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
   // location box already says where. A place the seeker chose still wins; the connection's country default
   // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).

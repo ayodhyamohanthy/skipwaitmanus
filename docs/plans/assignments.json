@@ -31814,7 +31814,7 @@
       "tier": 2,
       "lane": "search-in-company-query",
       "branch": "agent/queue/search-in-company-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-896",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31874,6 +31874,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-909 CEO review (D-515 stand-in, referrer supply focus; D-030, D-064, D-153, D-508, D-511, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web 194643ed1, API ef668b890): GET https://skipwait.me/refer, GET https://skipwait.me/for-employees and GET https://skipwait.me/how-employees-refer-candidates each serve the prerendered header <nav aria-label=\"Site\"> with <a href=\"/sign-in\" ...>Sign in</a>; /sign-in with no intent query defaults to the seeker side (Find a referral, personal email or Google) at client/src/pages/goal/sign-in/GoalSignInPage.tsx:86-91, while D-030 says referrer-facing surfaces use referrerSignInHref() and never offer personal email or social login. Code read 20 Dec 2026 (main 25ea719e0): client/src/components/goal/GoalStaticFrame.tsx:50-51 hardcodes <a href=\"/sign-in\">Sign in</a>; client/src/pages/ReferDoor.tsx:36 renders <GoalStaticFrame> with no sign-in option; client/src/pages/goal/policy/GoalGuidePage.tsx:62 renders <GoalStaticFrame chromeLang=...> and the two employee guides carry callout (client/src/content/guides.ts:235,239 and :412,416) pointing at /refer, and client/src/components/refer/PolicyCheck.tsx:73 already uses referrerSignInHref() for the door's single commit. Fix per packet docs/plans/REFER-employee-header-signin.md: add optional signInHref?: string (default /sign-in) to GoalStaticFrame and use it for the header Sign in link; pass signInHref={referrerSignInHref()} from client/src/pages/ReferDoor.tsx and from client/src/pages/goal/policy/GoalGuidePage.tsx when guide.callout is set, keeping other guides and static pages on /sign-in; red-first tests in client/src/components/goal/goalStaticFrame.test.tsx (default keeps /sign-in; signInHref renders the referrer href), client/src/pages/referDoor.test.tsx (header Sign in is referrerSignInHref()) and a guide test (employee guides use referrerSignInHref(), a seeker guide keeps /sign-in). Keep the door's policy question, commit href, callout, next step and the /sign-in page unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-employee-header-signin.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-off-directory-scope.md",
+      "syncedTo": "D-910",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-off-directory-scope",
+      "title": "D-018 baseline Company domains not in the directory row counts every request ever, including admin, suspended and out-of-window asks: scope it to the windowed real-ask cohort",
+      "lane": "admin-baseline-off-directory-scope",
+      "branch": "agent/queue/admin-baseline-off-directory-scope",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-off-directory-scope.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-910 CEO review (money and funnel numbers; D-018, D-086, D-393 (a), D-593, D-704, D-710, D-727, D-800, D-153, D-437, D-434, D-200, D-085): main 25ea719e0. server/flowBaseline.ts:241 builds unmappedCompanies from requests (every non-sandbox request row; server/flowBaselineSource.ts:35-40 loadRequests has no time bound) with no isRealAsk filter and no window check, while the weekly table, waiting demand and every other windowed figure apply isRealAsk (!operatorSet.has(domain) && isDemandEligibleSeeker(request), server/flowBaseline.ts:110, shared/companyDemand.ts:83-87, D-704/D-710/D-800) and GoalFlowBaselinePanel.tsx:37,107-109 says The last 28 days by UTC week and Every data-quality check passed in this window. D-727 made the sibling asks_without_transition row windowed and sandbox-excluded so the row means asks in this window rather than every request row ever written. Fixture on main 25ea719e0 (clock 2026-12-20 12:00 UTC, operatorDomains [skipwait.me], listed acme.com, five asks: real listed, real unlisted, admin unlisted, suspended unlisted and a 200-day-old unlisted ask) reports companies_off_directory count 4 while the latest week counts 2 real asks and the windowed real-ask answer is 1. No open row or PR covers this row: ADMIN-flow-no-transition-window (D-727) fixed only asks_without_transition; ADMIN-baseline-weekly-scope (D-800) scoped the weekly table, latency and north-star share; ADMIN-baseline-expiries-scope (D-907) scopes the Expiries card; ADMIN-baseline-hired-outcome (D-736) is the weekly outcome classification. Fix: in server/flowBaseline.ts compute unmappedCompanies over the real-ask cohort inside the window (isRealAsk(request, domain) and weekKeyFor(toMs(request.createdAt), weeks) !== null, :110,125-128), keeping the row id, label, hint and the other two data-quality rows unchanged. Red-first server/flowBaseline.test.ts: the fixture above gives companies_off_directory count 1; admin, suspended-user, suspended-person and out-of-window asks at unlisted domains add nothing; a real in-window ask at an unlisted domain still counts; existing fixtures unchanged. Shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-hired-outcome, ADMIN-baseline-weekly-scope and ADMIN-baseline-expiries-scope rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "AGENT-ACT-open-referrals",
@@ -31997,6 +32017,56 @@
       "note": "D-917 CEO review (D-481 focus: the final-version data export; D-481, D-153, D-437, D-019, D-434, D-085): code read 20 Dec 2026 (main 3678e94d7, live API d3212d019): server/db.ts:1600-1626 exportUserData(userId) returns only account, profile, referralRequests (only jobSeekerId = userId, :1605), uploadedDocuments, acceptedConversations, publishedOpportunities, creditWallets, creditTransactions, privacyRequests and pushDevices (consent/device state only), while client/src/pages/TrustPrivacy.tsx:76 promises \"When signed in, Settings gives you a copy of the personal data held for your account\" (:20 \"Export or delete your data anytime from Settings.\") and the ZIP README server/dataExport.ts:32 says \"Each file is one section of the data we keep for you, as JSON:\". Omitted person-owned records: seekerJobAlerts (:929), seekerAlerts (:905), savedRoles (:1296), accountPreferences (:443), notifications (:1957), alertChannelDestinations status/hint (:978), userBlocks (:1929), safetyReports filed (:405), companySuggestions (:460), userFeedback (:3276), seekerVerifiedEmployers (:3902), verifiedLoginAliases (:323), openReferralConsents (:2870), referrerSearchConsents (:3619), referrerSearchExclusions (:3638), talentDiscoveryConsents (:1196), seekerTalentHides (:1268), referralOutcomeReports (:1422), referralCircleMembers (:1666), referralDrives (:1574), referralDriveRoles (:1600), referralRequestSaves (:1747), referralRequestPasses (:1754), askDrafts (:1023), seekerAgentGrants metadata (:2596) and referrer-side referralRequests (:1605 filters only jobSeekerId). Fix: extend exportUserData with own-rows-only, explicit-allow-list sections for these groups (never another person's private text, tokens, hashes, ciphertext or screenshot bytes); keep existing keys and format skipwait.me-personal-data-export-v1; update scripts/liveQaPrivacy.mjs EXPORT_SECTIONS, ownership and allow-lists plus its test; red-first server/privacyExportCompleteness.test.ts, server/dataExport.test.ts and scripts/liveQaPrivacy.test.ts; keep the 10 MB cap and 7-day expiry; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy-text, legal-text or erase-workflow change. Packet docs/plans/PRIVACY-export-completeness.md."
     },
     {
+      "id": "REFER-verify-link-remaining",
+      "title": "The remaining signed-in unverified referrer surfaces (/referrer/wall-link and /post-opportunity) send Verify your work email to the standalone sign-in instead of the in-portal /verify enrollment (D-882, D-057)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-link-remaining.md",
+      "tier": 2,
+      "lane": "refer-verify-link-remaining",
+      "branch": "agent/queue/refer-verify-link-remaining",
+      "status": "todo",
+      "syncedTo": "D-919",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "docs/plans/REFER-verify-link-remaining.md",
+        "docs/plans/tasks/1288-REFER-verify-link-remaining.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-919 CEO review (D-515 stand-in, referrer journey sign-in; D-882, D-057, D-245, D-030, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 305270667): D-882 fixed /referrer/impact; client/src/pages/goal/wall-link/GoalWallLink.tsx:82-85 keeps the signed-out branch on referrerSignInHref(/referrer/wall-link) but the !verified branch (signed-in account without a verified work email) renders Verify your work email with the same referrerSignInHref(/referrer/wall-link) href; client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:96-106 merges signed-out || unverified into one branch and renders Verify work email with referrerSignInHref(/post-opportunity) for both (line 105). The standalone sign-in resolves the work email to its canonical account and mints a session for that account (server/_core/otpLogin.ts), not the account already signed in; /verify adds the work email to the current account. D-882 packet already named /post-opportunity as a related surface for a future row. Fix per packet docs/plans/REFER-verify-link-remaining.md: in GoalWallLink.tsx:84-85 change the !verified Verify your work email link to /verify and keep the signed-out branch on referrerSignInHref(/referrer/wall-link); in GoalPostOpportunity.tsx:96-106 split the merged signed-out || unverified gate so signed-out keeps referrerSignInHref(/post-opportunity) and signed-in unverified links to /verify; red-first tests in a new client/src/pages/goal/wall-link/GoalWallLink.test.tsx and client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx (signed-in unverified sees /verify and no /sign-in; signed-out keeps the sign-in href; verified and code_required unchanged). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-link-remaining.md."
+    },
+    {
+      "id": "SEARCH-in-place-remote-query",
+      "title": "\"jobs in india remote\" and \"engineer in india remote\" read the trailing \"remote\" as the Location and leave \"in india\" in the title query: read an \"in <place> remote\" phrase as the Remote work mode in that place on /jobs and the one search box",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-in-place-remote-query.md",
+      "tier": 2,
+      "lane": "search-in-place-remote-query",
+      "branch": "agent/queue/search-in-place-remote-query",
+      "status": "todo",
+      "syncedTo": "D-915",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-in-place-remote-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-915 CEO review (seeker journey, search; D-503, D-813, D-833, D-857, D-871, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main deb9565f9, API 0b1be7b9c, web 0b1be7b9c): GET /api/jobs/results?q=jobs%20in%20india%20remote answers total 30 with splitQuery in india and splitLocation remote while location=india&workMode=remote answers 205; q=engineer%20in%20india%20remote 1 vs q=engineer&location=india&workMode=remote 23; q=engineer%20in%20london%20remote 1 vs 17; q=engineer%20in%20usa%20remote 0 vs 721; q=jobs%20in%20bengaluru%20remote 0 vs location=bengaluru&workMode=remote 11; q=engineer%20in%20bengaluru%20remote 0 vs 3; q=engineer%20in%20india%20remote%20jobs 1 vs 23; controls q=bengaluru%20remote%20jobs 11 (splitLocation bengaluru, splitWorkMode remote), q=remote%20jobs%20in%20bengaluru 11, q=remote%20engineer%20in%20india 23, q=remote%20jobs%20in%20india 205; /api/search?q=jobs%20in%20india%20remote&locationDetails=1 answers total 1 with locationResult location remote, state none, query in india and q=engineer%20in%20india%20remote total 1 with query engineer in india. Cause on main deb9565f9: server/locationSearch.ts:331-378 splitTrailingLocation reads the final remote as location remote (:364) and leaves in <place> in the query; shared/jobsResults.ts:313-326 placeFirstRemoteQuery rejects place words containing in (:318); server/jobExplorerStore.ts:753-830 and server/search.ts:585-601,863-945 never read an in <place> remote phrase. Fix per packet docs/plans/SEARCH-in-place-remote-query.md: add inPlaceRemoteQuery(query) in shared/jobsResults.ts (trailing remote phrase after in <place> or in the <place> -> { place, query }), apply it in server/jobExplorerStore.ts and server/search.ts with the gazetteer check and splitWorkMode remote, splitLocation place, splitQuery only when role words remain; red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-in-place-remote-query.md."
+    },
+    {
       "id": "SEARCH-company-place-jobs-query",
       "title": "\"london stripe jobs\" and \"stripe london jobs\" answer 0 while \"stripe london\" answers 43: read a company name beside a place with a job-search word as the company's jobs in that place",
       "row": "ROADMAP",
@@ -32005,7 +32075,7 @@
       "lane": "search-company-place-jobs-query",
       "branch": "agent/queue/search-company-place-jobs-query",
       "status": "todo",
-      "syncedTo": "D-922",
+      "syncedTo": "D-924",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -32019,7 +32089,7 @@
         "docs/plans/SEARCH-company-place-jobs-query.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-922 CEO review (seeker journey, search; D-503, D-783, D-795, D-815, D-862, D-870, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5af6d55a5, API 0b1be7b9c, web 0b1be7b9c): GET /api/jobs/results?q=stripe%20london%20jobs answers total 0 with splitQuery stripe london while ?q=stripe%20london answers 43 and ?q=stripe%20jobs%20london 43; ?q=stripe%20london%20careers and ?q=stripe%20london%20roles 0; ?q=london%20stripe%20jobs 0 (london stripe) and ?q=london%20stripe 0 while ?q=stripe%20london 43; ?q=openai%20london%20jobs 0 and ?q=london%20openai%20jobs 0 while ?q=openai%20london 46; ?q=london%20google%20jobs 0 with splitQuery london, splitLocation google and ?q=london%20meta%20jobs 0 with splitLocation meta while ?q=meta%20london 1; ?q=london%20amazon%20jobs 0 while ?q=amazon%20london 1; /api/search?q=london%20stripe&offset=0&locationDetails=1 answers total 0, ?q=london%20stripe%20jobs 0 with splitQuery london stripe, ?q=london%20google%20jobs 1587 with splitQuery london, locationResult google/london, ?q=london%20meta%20jobs 1587 with locationResult meta/london, ?q=london%20openai%20jobs 10 with splitQuery london openai, ?q=london%20amazon%20jobs 0, while ?q=stripe%20london%20jobs answers company-name 725, locationTotal 43, locationResult london/stripe. Code on main 5af6d55a5: server/jobExplorerStore.ts:918-965 D-783 strip block computes keptPlace = splitTrailingLocation(stripe london) -> { query: stripe, location: london } but the condition at :958 keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query) is false when the kept query names a listed company (namesListedCompany, :470-483), so the split is skipped and query.q becomes stripe london; server/locationSearch.ts:380-401 splitLeadingLocation requires queryHasJobTitleWords(query) after the place (:396), so london stripe jobs and london stripe never split, and splitTrailingLocation (:331-374) rejects a tail with a job-search word and finds no place in london stripe; for london google jobs/london meta jobs splitTrailingLocation(london google) finds google/meta as a gazetteer alias and splits the company as the location; server/search.ts:1104-1140 has the same D-783 strip path (keptSplit = splitTrailingLocation(keptQuery), :1131). Fix per packet docs/plans/SEARCH-company-place-jobs-query.md: in server/jobExplorerStore.ts allow the trailing-place split when keptPlace.query names a listed company exactly and try splitLeadingLocation(kept) when no trailing place is found, accepting it when the rest names a listed company exactly; do the same in server/search.ts; red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing split and fixture unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.ts and server/search.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/SEARCH-company-place-jobs-query.md."
+      "note": "D-924 CEO review (seeker journey, search; D-503, D-783, D-795, D-815, D-862, D-870, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5af6d55a5, API 0b1be7b9c, web 0b1be7b9c): GET /api/jobs/results?q=stripe%20london%20jobs answers total 0 with splitQuery stripe london while ?q=stripe%20london answers 43 and ?q=stripe%20jobs%20london 43; ?q=stripe%20london%20careers and ?q=stripe%20london%20roles 0; ?q=london%20stripe%20jobs 0 (london stripe) and ?q=london%20stripe 0 while ?q=stripe%20london 43; ?q=openai%20london%20jobs 0 and ?q=london%20openai%20jobs 0 while ?q=openai%20london 46; ?q=london%20google%20jobs 0 with splitQuery london, splitLocation google and ?q=london%20meta%20jobs 0 with splitLocation meta while ?q=meta%20london 1; ?q=london%20amazon%20jobs 0 while ?q=amazon%20london 1; /api/search?q=london%20stripe&offset=0&locationDetails=1 answers total 0, ?q=london%20stripe%20jobs 0 with splitQuery london stripe, ?q=london%20google%20jobs 1587 with splitQuery london, locationResult google/london, ?q=london%20meta%20jobs 1587 with locationResult meta/london, ?q=london%20openai%20jobs 10 with splitQuery london openai, ?q=london%20amazon%20jobs 0, while ?q=stripe%20london%20jobs answers company-name 725, locationTotal 43, locationResult london/stripe. Code on main 5af6d55a5: server/jobExplorerStore.ts:918-965 D-783 strip block computes keptPlace = splitTrailingLocation(stripe london) -> { query: stripe, location: london } but the condition at :958 keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query) is false when the kept query names a listed company (namesListedCompany, :470-483), so the split is skipped and query.q becomes stripe london; server/locationSearch.ts:380-401 splitLeadingLocation requires queryHasJobTitleWords(query) after the place (:396), so london stripe jobs and london stripe never split, and splitTrailingLocation (:331-374) rejects a tail with a job-search word and finds no place in london stripe; for london google jobs/london meta jobs splitTrailingLocation(london google) finds google/meta as a gazetteer alias and splits the company as the location; server/search.ts:1104-1140 has the same D-783 strip path (keptSplit = splitTrailingLocation(keptQuery), :1131). Fix per packet docs/plans/SEARCH-company-place-jobs-query.md: in server/jobExplorerStore.ts allow the trailing-place split when keptPlace.query names a listed company exactly and try splitLeadingLocation(kept) when no trailing place is found, accepting it when the rest names a listed company exactly; do the same in server/search.ts; red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing split and fixture unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.ts and server/search.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/SEARCH-company-place-jobs-query.md."
     }
   ]
 }

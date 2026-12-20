@@ -1104,6 +1104,79 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
   });
 });
 
+describe("SEARCH-in-company-query (D-896): 'jobs/engineer in <listed company>' reaches the company reader", () => {
+  const stripeRow = {
+    id: 94, companyId: 43, companySlug: "stripe", companyName: "Stripe", title: "Payments Engineer", locations: '["India"]',
+    workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://stripe.example/careers/payments-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function inCompanyStore(total: number, options: { engineer?: boolean } = {}) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = options.engineer
+      ? [
+        [[{ name: "Stripe" }], []],
+        [[summary], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[stripeRow], []],
+      ]
+      : [
+        [[{ name: "Stripe" }], []],
+        [[{ slug: "stripe", name: "Stripe" }], []],
+        [[], []],
+        [[{ name: "Stripe" }], []],
+        [[summary], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[], []],
+        [[stripeRow], []],
+      ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return { app, execute };
+  }
+
+  it("q=jobs in stripe answers 725 Stripe jobs with no place split", async () => {
+    const { app } = inCompanyStore(725);
+    const response = await request(app).get("/api/jobs/results").query({ q: "jobs in stripe" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(725);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([94]);
+    expect(response.body).not.toHaveProperty("splitLocation");
+    expect(response.body).not.toHaveProperty("splitQuery");
+  });
+
+  it("q=engineer in stripe searches engineer at stripe", async () => {
+    const { app, execute } = inCompanyStore(157, { engineer: true });
+    const response = await request(app).get("/api/jobs/results").query({ q: "engineer in stripe" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(157);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([94]);
+    expect(response.body).not.toHaveProperty("splitLocation");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    const summary = new MySqlDialect().sqlToQuery(execute.mock.calls[1]![0] as SQL);
+    expect(summary.params).toContain("%engineer at stripe%");
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase() === "%engineer in stripe%")).toBe(false);
+  });
+});
+
 describe("SEARCH-career-stage-level-query (D-892): splitLevel reaches the strict response", () => {
   it.each([
     ["fresher engineer", { splitQuery: "engineer", splitLevel: 2, total: 4973 }],
