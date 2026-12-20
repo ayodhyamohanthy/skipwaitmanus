@@ -6,7 +6,7 @@
 | Lane / branch | `qa-alerts-channels-welcome-target` / `agent/queue/qa-alerts-channels-welcome-target` |
 | Depends on | none (shares `e2e/alert-channels-release.e2e.ts` with the done `ALERTS-channels-release` row) |
 | Tracked issue | none (measured on 20 Dec 2026; D-212, D-437) |
-| Checked | main `5cbe16f7a` (PR #3947 head `15b6111bb`, CI run `50602411160`, 20 Dec 2026), D-873 |
+| Checked | main `5cbe16f7a` (PR #3947 head `15b6111bb`, CI run `50602411160`, 20 Dec 2026), D-880 |
 
 ## Why
 
@@ -85,4 +85,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- QA-alerts-channels-welcome-target: todo — registered by CEO review (D-873), 2026-12-20.
+- QA-alerts-channels-welcome-target: todo — registered by CEO review (D-880), 2026-12-20.

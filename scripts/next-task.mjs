@@ -34,9 +34,9 @@ import {
   BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
-import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
+import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
+import { boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand, supersededByOf, supersededText } from "./autoLand.mjs";
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
@@ -603,6 +603,7 @@ export function avoidSetOf(values) {
 }
 
 export function argsOf(argv) {
+  warnIfUnauthenticated();
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -653,6 +654,19 @@ function ghToken() {
 }
 
 const githubTokenOf = () => process.env.GH_TOKEN || process.env.GITHUB_TOKEN || tryGit("config", "--get", "github.token") || ghToken();
+
+/**
+ * Say it before it costs anyone an hour.
+ *
+ * A run with no token makes unauthenticated requests: 60 per hour per IP instead of the account's 5,000, and
+ * a 304 on an unauthenticated request still counts, so the read cache cannot help either. On 20 Dec 2026 a
+ * session sat out an hour waiting for a "shared allowance" it was not touching. The picker now names the
+ * missing token on the way in, once per run, and keeps going.
+ */
+function warnIfUnauthenticated() {
+  if (githubTokenOf()) return;
+  console.error("next-task: no GitHub token (GH_TOKEN, GITHUB_TOKEN, git config github.token, or the gh CLI): this run is unauthenticated, so GitHub allows 60 requests per hour per IP instead of the account's 5,000, and cache 304s still count. Set GH_TOKEN and rerun.");
+}
 
 /**
  * PICKER-network-retry (D-324, D-321 (11)): one dropped connection must not stop every session.
@@ -707,6 +721,13 @@ export function githubReadStatsSnapshot() {
 
 function defaultGithubCacheDir() {
   if (resolvedCacheDir !== undefined) return resolvedCacheDir;
+  // Shared by every clone on the machine: a fresh clone used to start cold and pay full price for reads
+  // that a warm cache answers with a 304 that does not count against the allowance (D-470 (3)(d)).
+  const shared = sharedGithubCacheDir();
+  if (shared) {
+    resolvedCacheDir = shared;
+    return resolvedCacheDir;
+  }
   const dir = tryGit("rev-parse", "--git-common-dir");
   if (!dir) {
     resolvedCacheDir = null;
@@ -812,7 +833,7 @@ export async function github(repo, reqPath, {
             attempt -= 1;
             continue;
           }
-          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow), rl);
+          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow, { authenticated: Boolean(resolvedToken) }), rl);
         }
         const error = Object.assign(new Error(`GitHub ${reqPath} answered ${res.status}`), { status: res.status });
         if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await sleepAsync(RETRY_DELAY_MS * attempt); continue; }
@@ -1360,7 +1381,13 @@ function reportParentFor(task) {
 function pushMarker(branch, parent, subject, body, scope = null) {
   const sha = git("commit-tree", `${parent}^{tree}`, "-p", parent, "-m", subject, ...(body ? ["-m", body] : []));
   requireCurrentRefs(scope);
-  const res = spawnSync("git", ["push", "-q", "origin", `${sha}:refs/heads/${branch}`], { encoding: "utf8", env: GIT_ENV });
+  const pushTimeoutMs = gitTimeoutMs(GIT_ENV);
+  const res = spawnSync("git", ["push", "-q", "origin", `${sha}:refs/heads/${branch}`], { encoding: "utf8", env: GIT_ENV, timeout: pushTimeoutMs, killSignal: "SIGKILL" });
+  // A push that never returns used to hold the run lock until the 15-minute takeover (owner report, 20 Dec 2026).
+  // Failing at the bound is cheaper for everyone: nothing was claimed, and the picker retries on its own.
+  if (res.error?.code === "ETIMEDOUT" || res.signal === "SIGKILL") {
+    fail(`STOP: git push to ${branch} did not finish in ${Math.round(pushTimeoutMs / 1000)}s and was stopped; nothing was claimed. Rerun the picker and it will retry; no person is needed.`, 2);
+  }
   if (res.status === 0) {
     if (tryGit("update-ref", originRef(branch), sha) === null) fail(`STOP: pushed ${branch}, but its tracking ref could not be refreshed; fetch origin before running again`, 2);
     if (decisionRefs.includes(branch)) decisionRefs.refs.set(branch, sha);
