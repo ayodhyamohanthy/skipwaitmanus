@@ -159,6 +159,10 @@ const AUDITED: AuditEntry[] = [
   { file: "components/wall-front/wallFront.ts", kind: "behavior-only", reason: "WALL-front (D-568) public wall contracts, filters, JSON-LD and read helpers, no JSX or className" },
   { file: "components/wall-front/WallFilterBar.tsx", kind: "goal-styled", reason: "WALL-front (D-568) company, role and location filters; GoalField, GoalTextInput and GoalButton with goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
   { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
+  // PERF-phone-budget-2500 (issue 2239): deferred mount and the install switch, reached through the
+  // audited auth provider and install prompt; no presentation of their own.
+  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500 deferred mount wrapper (renders children after load+idle), no className or style; reached through _core/auth.tsx" },
+  { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
 ];
 
 type Read = (file: string) => string | null;
