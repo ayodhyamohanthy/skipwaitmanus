@@ -132,42 +132,27 @@ describe("Referrer work-email OTP verification", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("opens the work-email OTP login first for signed-out visitors, with the overview behind it", async () => {
+  it("opens no sign-in dialog for signed-out visitors and sends the next step to the door (D-973)", async () => {
     authState.isSignedIn = false;
+    window.history.pushState({}, "", "/referrer");
     renderWithQuery(<Referrer />);
-    // /referrer is the employee login door: the OTP step greets visitors
-    // directly instead of waiting behind the workspace overview.
-    expect(await screen.findByRole("dialog", { name: "Sign in with your work email." })).toBeTruthy();
-    expect(screen.getByLabelText("Work email")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Send my code" })).toHaveLength(1);
-    expect(document.querySelector("[data-skipwait-logo-mark='true']")).toBeNull();
-    expect(screen.queryByText("skipwait.me")).toBeNull();
-    expect(screen.queryByText(/no password, social sign-in, or personal email access/i)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    // Dismissed stays dismissed: the overview remains reachable.
-    expect(screen.getByRole("button", { name: /Set up as a referrer/ })).toBeTruthy();
-  });
-
-  it("opens the work-email step directly for ?setup=work-email links", async () => {
-    authState.isSignedIn = false;
-    window.history.pushState({}, "", "/referrer?setup=work-email");
-    renderWithQuery(<Referrer />);
-    expect(await screen.findByRole("dialog", { name: "Sign in with your work email." })).toBeTruthy();
-    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer");
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer");
     window.history.pushState({}, "", "/");
   });
 
-  it("rejects a personal email before initiating private Referrer authentication", async () => {
+  it("keeps ?setup=work-email on the door return target for signed-out visitors (D-973)", async () => {
     authState.isSignedIn = false;
+    window.history.pushState({}, "", "/referrer?setup=work-email");
     renderWithQuery(<Referrer />);
-    await screen.findByRole("dialog", { name: "Sign in with your work email." });
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: "Personal email providers cannot access private referral requests. Use your company address." }) })));
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "person@gmail.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
-    await screen.findByRole("alert");
-    expect(screen.getByText(/personal email providers cannot access private referral requests/i)).toBeTruthy();
-    vi.unstubAllGlobals();
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href"))
+      .toBe(`/refer?returnTo=${encodeURIComponent("/referrer?setup=work-email")}`);
+    window.history.pushState({}, "", "/");
   });
 
   it("enrolls the legacy company-email sign-in, then lands in the inbox without an example request on the overview", async () => {
@@ -259,23 +244,18 @@ describe("Referrer work-email OTP verification", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("explains a company-coverage invitation to the signed-out recipient before sign-in", async () => {
+  it("sends a signed-out company-coverage invitation through the door with its deep link kept (D-973)", async () => {
     resetReferrerState();
     stubReferrerFetch();
     authState.isSignedIn = false;
     window.history.pushState({}, "", "/referrer?company=acme.com&source=coverage&invite=abc123");
     renderWithQuery(<Referrer />);
-    const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
-    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
-    expect(banner.textContent).not.toMatch(/has a waiting private referral request/i);
-    expect(banner.textContent).not.toMatch(/A private referral request is waiting/i);
-    expect(banner.textContent).toMatch(/verify your work email and choose whether to help/i);
-    const emailShare = screen.getByRole("link", { name: "Share by email" });
-    expect(emailShare.getAttribute("href")).toContain(encodeURIComponent("/referrer?company=acme.com"));
-    expect(emailShare.getAttribute("href")).toContain(encodeURIComponent("invite=abc123"));
-    const emailBody = decodeURIComponent(emailShare.getAttribute("href") ?? "");
-    expect(emailBody).toContain("If you work at acme.com, verify a work email and choose whether to help:");
-    expect(emailBody).not.toMatch(/waiting/i);
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeNull();
+    const expected = `/refer?returnTo=${encodeURIComponent("/referrer?company=acme.com&source=coverage&invite=abc123")}`;
+    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe(expected);
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe(expected);
     window.history.pushState({}, "", "/");
   });
 
