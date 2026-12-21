@@ -1041,6 +1041,29 @@ describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on 
     expect(screen.getByRole("link", { name: "See all jobs for “bengaluru remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=bengaluru");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
+
+  it("D-957: maps a role-before-remote answer to splitWorkMode, splitLocation and splitQuery", async () => {
+    stub(200, answer({
+      query: "engineer remote jobs in india", splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer",
+      jobs: [job({ id: 31, title: "Backend Engineer", locationMatch: true })], locationResult: { location: "india", state: "matched", query: "engineer" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("engineer remote jobs in india", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("india");
+    expect(result.current.splitQuery).toBe("engineer");
+    expect(result.current.rankedLocation).toBe("india");
+    expect(result.current.rankedQuery).toBe("engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([31]);
+  });
+
+  it("D-957: a role-before-remote answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>&q=<role>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "engineer remote jobs in india", splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer", rankedLocation: "india", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in india" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “engineer remote jobs in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&q=engineer&location=india");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
 });
 
 describe("SEARCH-career-stage-level-query (D-892): career-stage phrases on /explore", () => {

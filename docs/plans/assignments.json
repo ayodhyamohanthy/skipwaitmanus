@@ -623,12 +623,10 @@
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
-      "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
+      "branch": "agent/queue/p0-email-code-production-sample",
       "status": "todo",
-      "syncedTo": "D-525",
-      "dependsOn": [
-        "QA-test-inbox-signin"
-      ],
+      "syncedTo": "D-980",
+      "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
         "server/_core/otpLogin.ts",
@@ -644,7 +642,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Back to todo by D-525, Dec 16 2026: Testmail inbox proof passed (Live QA inbox-signin run 49722682450, 8/8) and the owner authorized one sanitized production otp_send read through the PR #2634 reader with existing deployment credentials; if the token lacks Workers Observability Read, name that one owner click and report blocked. Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
+      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
@@ -28713,6 +28711,32 @@
       "note": "D-748 CEO review (D-612, D-639, D-394, D-434, D-200, D-085): live GET https://skipwait.me/api/search?q=engineer (main ad87dff45, API 2026-12-19) answers 200, kind job-title, 20 jobs and only the keys catalogState, companies, discovered, jobLink, jobs, kind, query — no total, no nextOffset; ?q=engineer&offset=20 and &page=2 answer 400 Invalid search because searchQuerySchema is z.strictObject at shared/search.ts:25 with no offset; searchResponseSchema caps jobs at SEARCH_JOB_LIMIT = 20 (shared/search.ts:20,94); rankedSearchJobs reads SEARCH_JOB_LIMIT * 5 candidates and slices 20 (server/search.ts:127-143) with candidateLimit bounded to 200 (server/search.ts:635). GET /api/jobs/results?q=engineer&offset=0 answers total 11707, 50 jobs, nextOffset 50; offset=50 answers nextOffset 100 (shared/jobsResults.ts:11-13,206-210). Public MCP search_referrals query engineer answers 10 jobs, no total; offset 50 is refused (isError) because searchArgs is strict (server/publicMcp.ts:28,47-50,125); the filtered path returns total but slices jobs to 10 with no nextOffset (server/publicMcp.ts:170-171). llms.txt documents paging only for /api/jobs/results (line 55), offers /api/search?q= with no paging (line 52) and says the MCP gives the same public answers (line 66). Issue #3396 (open) reports the 20-job cap; D-612/D-639 paged /jobs and /explore through /api/jobs/results while the search box keeps the first 20 (UniversalSearchResults.tsx:86-92). No open row or PR covers paging on /api/search. Add opt-in offset (0..1,000,000, integer or numeric string, jobsResults bounds) to strict searchQuerySchema and total/nextOffset to searchResponseSchema only when offset is sent (nextOffset = offset + jobs returned when more match, else null), so plain GET /api/search?q= keeps exactly today's 7 keys and 20 jobs (client parses strictly at client/src/pages/explore/universalSearch.ts:35); answer the 20 jobs at offset in the same ranked order with total the full eligible match count and bounded candidate reads; pass offset as a trailing optional argument through server/searchRoutes.ts; accept optional offset (no default) in strict MCP searchArgs and its input schema, pass it on both paths and return total and nextOffset (10-job steps, no skipped job) only when offset is sent, keeping the plain answer's total undefined (server/publicMcp.test.ts:99-105); document paging in client/public/llms.txt; red-first tests in server/search.test.ts and server/publicMcp.test.ts; keep every existing fixture unchanged. Shares shared/search.ts and server/searchRoutes.ts with SEARCH-universal, server/search.ts and server/search.test.ts with SEARCH-universal, P0-title-search, JOBS-url-any, LOC-typeahead and SEARCH-description-words, and client/public/llms.txt with LOC-typeahead, AUDIT-status-page, OPS-seo-summary, COMPANY-reply-signal-sandbox-exclusion and AGENT-ACT-job-alerts; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order or /explore or /jobs change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-bare-jobs-query.md",
+      "syncedTo": "D-955",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-bare-jobs-query",
+      "title": "A bare \"jobs\" or \"vacancies\" query answers 0 jobs while the catalog has 38,443: answer a query made only of job-search words as the unfiltered jobs list on /api/jobs/results, /api/search, /jobs and /explore",
+      "lane": "search-bare-jobs-query",
+      "branch": "agent/queue/search-bare-jobs-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/SEARCH-bare-jobs-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-955 CEO review (D-503, D-783, D-795, D-772, D-777, D-796, D-811, D-812, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 5535f48ba, main a063d1696) GET /api/jobs/results?q=jobs answers total 0 and ?q=vacancies 0, while ?offset=0 answers 38,443, ?location=India 2,984 and ?workMode=remote 4,706; ?q=openings 8 (title matches), ?q=positions 1, ?q=roles 4, ?q=hiring 12; GET /api/search?q=jobs answers kind job-title, total 0 and ?q=vacancies 0; /jobs?q=jobs and /jobs?q=vacancies render No jobs match this search. Code: shared/jobsResults.ts:300-303 (JOB_SEARCH_QUERY_WORDS), :332-346 (stripJobSearchWord returns null when tokens.length < 2 or kept.length === 0, D-783); server/jobExplorerStore.ts:822,838,853; server/search.ts:979; client/src/pages/jobs/JobsResultsPage.tsx:84-109. Fix: add a pure isBareJobSearchQuery(query) in shared/jobsResults.ts recognising a query made only of job-search words (one word or a short phrase such as jobs, job openings, open positions, job vacancies) and returning the typed words; keep stripJobSearchWord unchanged for role queries; in server/jobExplorerStore.ts answer a bare job-search phrase (when no company of that name exists) as the unfiltered jobs list, keeping the chosen location, workMode, employmentType, level, function, posted, postedSalary, referrer, industry, company and sort filters and no splitLocation; use the same helper in server/search.ts so the one search box answers the jobs list (kind job-title, the jobs, total, nextOffset when offset is sent) keeping loc and locationDetails; apply it on /jobs (JobsResultsPage.tsx) so the page shows the list without a dead end. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and client/src/pages/jobs/JobsResultsPage.tsx with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-bare-jobs-query.md."
+    },
+    {
       "id": "JOBS-india-readable-boards",
       "title": "Add Indian readable boards first and keep the recorded lane running after a ladder-host throttle",
       "row": "ROADMAP",
@@ -29113,6 +29137,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-759 CEO review (D-514, D-441, D-728, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed out at 390 /explore?q=Engineer%20in%20Bengaluru shows Alert me to new matching jobs / Sign in to save “Engineer in Bengaluru” in India, 1 in Bengaluru · 1 across all locations, Matching jobs in Bengaluru / Application Engineer, Bengaluru, and See all jobs for “Engineer in Bengaluru” linking to /jobs?q=Engineer+in+Bengaluru&location=India (1 job matches this search). GET /api/search?q=Engineer+in+Bengaluru&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: Bengaluru, state: matched} and 20 jobs; GET /api/jobs/results?q=Engineer%20in%20Bengaluru&loc=Bengaluru answers total 1; GET /api/jobs/results?q=Engineer&loc=Bengaluru answers total 11706, locationTotal 334. searchLocationResultSchema (shared/search.ts:93-96) carries only location and state; SearchJobsPaged is given query={state.query.trim()} and location={rankedLocation} (UniversalSearchResults.tsx:109), seeAll uses q: state.query.trim() and the explicit location (:89-91), and the alert uses filters={{ query: state.query, location: location || null }} (:84). Fix: add an optional query to locationResult (the words the server actually searched when it split an inline place; absent when no split), expose it in universalSearch.ts, and use the split words and place for SearchJobsPaged, the See all jobs link and the alert offer, so Engineer in Bengaluru shows the 334 Engineer jobs in Bengaluru and the link opens /jobs?q=Engineer&location=Bengaluru; no split leaves every value as today. Red-first tests in server/search.test.ts, universalSearch.test.tsx, SearchJobsPaged.test.tsx and UniversalSearchResults tests; 1280/390 captures in design/goal-ui/captures/search-split-query-handoff/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-state-code-place-query",
+      "title": "Bare USPS state codes in the location typeahead and the inline search splitter resolve to foreign cities/countries or nothing: \"tx\" suggests Chengdu, \"ca\" Canada, \"ga\" Gabon, \"wa\" Wa Ghana, \"ma\" Morocco, \"il\" Israel, \"pa\" Panama, \"nc\" New Caledonia; \"engineer in tx\" answers 0 jobs on /explore and 9 text matches on /jobs while Texas has 834, \"fl\" 0/156 vs 4, \"nj\" 0/5 vs 14, \"oh\" 0/1 vs 6, \"mi\" 0/308 vs 49 — read a bare two-letter USPS state code as its US region in the typeahead and the inline splitter",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-state-code-place-query.md",
+      "tier": 2,
+      "syncedTo": "D-963",
+      "lane": "search-state-code-place-query",
+      "branch": "agent/queue/search-state-code-place-query",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-state-code-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-963 CEO review (seeker journey, search and location typeahead; D-628, D-850, D-856, D-862, D-816, D-793, D-804, D-837, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5deb95e5b, API 47fb0d200, web cb156940c): GET /api/locations?q=tx answers Chengdu, Chelyabinsk, Cheboksary; fl Philadelphia, Vladivostok, Florianopolis; nj New York City, N Djamena, Neijiang; oh Oslo, Kohat, Sohar; mi Istanbul, Cairo, Fuzhou; ca Canada; ga Gabon; wa Wa, Upper West, Ghana; ma Morocco; il Israel; pa Chongqing, Panama; nc New Caledonia; GET /api/search?q=engineer%20in%20tx&locationDetails=1 answers kind job-title, jobs [], no locationResult (same fl, nj, oh, mi); GET /api/jobs/results?q=engineer%20in%20tx answers total 9 with no splitQuery/splitLocation (first Staff Field Solutions Engineer (SD/TX) [Dallas, TX, US], Staff Software Engineer, Customer Care Platforms [Menlo Park, CA]) while q=engineer&location=texas answers 834; fl 156 (first Flight Test Engineering Intern, Fluid System Engineer) vs florida 4; nj 5 vs new jersey 14; oh 1 vs ohio 6; mi 308 (first FedRamp Migration Factory, Mid Level Data Engineer) vs michigan 49; vt/wv/wy 0 with no split; the codes that do split (ca 1554, ga 43, wa 879, ma 72, il 99, pa 37, nc 23, tn 75, az 143) split only because the code collides with a gazetteer place (Canada, Gabon, Wa Ghana, Morocco, Israel, Panama, New Caledonia) and the matcher matches the raw state code text. Cause: server/locationSearch.ts:226-251 splitTrailingLocation accepts a tail only as an exact gazetteer place or country alias (:245-247); server/locationSearch.ts:63-69 withCountryQualifiers and :96-111 withRegionQualifiers (D-793, D-816) rewrite a comma qualifier only, so findLocationSuggestions handles Austin, TX and tx alone suggests foreign places; server/jobPlaces.ts:81-101 already holds the US/CA/AU postal codes. Fix: in server/locationSearch.ts, read a bare two-letter USPS state code (50 states + DC, from the same regionPostalCode/regionNamesByCode table D-816 uses) as that US region: findLocationSuggestions suggests the state first (Texas, United States for tx; Florida, United States for fl; New Jersey, United States for nj; Ohio, United States for oh; Michigan, United States for mi; California, United States for ca; Georgia, United States for ga; Washington, United States for wa; Massachusetts, United States for ma; Illinois, United States for il; Pennsylvania, United States for pa; North Carolina, United States for nc; Vermont, United States for vt; West Virginia, United States for wv; Wyoming, United States for wy), keeping the existing country/city suggestions after it; splitTrailingLocation splits a bare state-code tail as the location (engineer in tx -> engineer + tx) and resolves it to the US region so the matcher returns the state jobs (Texas 834, Florida 4, New Jersey 14, Ohio 6, Michigan 49, California 1525, Georgia 5, Washington 227, Massachusetts 72, Illinois 99, Pennsylvania 36, North Carolina 23); keep the comma-qualified (D-850), space-qualified (D-856), short country names (D-854), bare multi-word places (D-862), the D-793/D-804/D-816/D-837/D-829/D-789 rules and every existing fixture unchanged; a code that is not a US state code stays as today; a qualifier word that is a job-title, employment-type, career-stage or common-word place alias is never read as a state code; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/jobExplorerRoutes.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-state-code-place-query.md."
     },
     {
       "id": "P0-jobs-results-remote-503",
@@ -29722,7 +29770,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-role-remote-place-query.md",
       "syncedTo": "D-957",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
