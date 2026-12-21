@@ -747,6 +747,82 @@ describe("job explorer store", () => {
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
+  function storeWithReplies(replies: object[]) {
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver }), execute };
+  }
+
+  it.each([
+    ["sofware engineer", "software engineer", 3638],
+    ["software enginer", "software engineer", 3638],
+    ["enginer", "engineer", 11874],
+    ["product manger", "product manager", 1279],
+    ["develper", "developer", 11874],
+    ["recruter", "recruiter", 271],
+  ])("SEARCH-role-typos: %j answers %j jobs with correctedQuery", async (typed, corrected, total) => {
+    const softwareRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Software Engineer" };
+    // "product manger" is split as place "manger" before the literal read: the listed-company and
+    // whole-company probes answer empty, then the location vocabulary read, the literal read, the
+    // listed names and the corrected read.
+    const preSplit = typed === "product manger" ? [[[], []], [[], []], [[], []]] : [];
+    const replies = [
+      ...preSplit,
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(total), [[softwareRow], []],
+    ];
+    const { store, execute } = storeWithReplies(replies);
+    const result = await store.results(query({ q: typed }));
+    expect(result.correctedQuery).toBe(corrected);
+    expect(result.total).toBe(total);
+    expect(result.jobs[0]?.title).toBe("Software Engineer");
+    expect(execute).toHaveBeenCalledTimes(13 + preSplit.length);
+    const correctedParams = render(execute.mock.calls[7 + preSplit.length]![0] as SQL).params.join(" ").toLowerCase();
+    for (const word of corrected.split(" ")) expect(correctedParams).toContain(word);
+  });
+
+  it("SEARCH-role-typos: stirpe enginer corrects both the company and the role word", async () => {
+    const stripeRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Software Engineer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(157), [[stripeRow], []],
+    ];
+    const { store, execute } = storeWithReplies(replies);
+    const result = await store.results(query({ q: "stirpe enginer" }));
+    expect(result.correctedQuery).toBe("Stripe engineer");
+    expect(result.total).toBe(157);
+    expect(execute).toHaveBeenCalledTimes(13);
+    const correctedParams = render(execute.mock.calls[7]![0] as SQL).params.join(" ").toLowerCase();
+    expect(correctedParams).toContain("stripe");
+    expect(correctedParams).toContain("engineer");
+  });
+
+  it("SEARCH-role-typos: exact=1 returns the literal empty result and a non-typo query stays unchanged", async () => {
+    const exact = storeWithReplies([...aggregateReplies(0), [[], []]]);
+    const literal = await exact.store.results(query({ q: "sofware engineer", exact: "1" }));
+    expect(literal.total).toBe(0);
+    expect(literal.correctedQuery).toBeUndefined();
+    expect(exact.execute).toHaveBeenCalledTimes(6);
+    const plain = storeWithReplies([...aggregateReplies(0), [[], []]]);
+    const unchanged = await plain.store.results(query({ q: "engineer" }));
+    expect(unchanged.total).toBe(0);
+    expect(unchanged.correctedQuery).toBeUndefined();
+    expect(plain.execute).toHaveBeenCalledTimes(6);
+  });
+
   it("D-773: a listed company with no jobs and a far-off typo stay unchanged", async () => {
     const replies = [...aggregateReplies(0), [[], []], [[{ slug: "acme", name: "Acme" }], []]];
     let next = 0;

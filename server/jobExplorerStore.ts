@@ -9,12 +9,12 @@ import {
   jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, correctedRoleTypoQuery, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, correctedRoleQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { discoverCompanies } from "./companyDiscovery";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
@@ -530,8 +530,7 @@ function jobWordInListedCompanyName(companies: readonly { slug: string; name: st
  * D-773: the listed company a misspelled query clearly meant, using the same D-498 typo index as
  * /api/search; null when the query already names a company or no single company is clearly meant.
  */
-async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
-  const companies = await listedCompanyNames(snapshot);
+function correctedCompanyNameFrom(companies: readonly { slug: string; name: string }[], q: string): string | null {
   if (companies.length === 0) return null;
   const normalized = normalizeCompanyName(q);
   if (!normalized) return null;
@@ -547,15 +546,36 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
 }
 
 /**
- * D-835: the words to search instead when a mixed company-and-role query's company words clearly misspell a
- * listed company ("stirpe software engineer" -> "Stripe software engineer"); null when the query has no company
- * words of its own, already names a listed company, or no one company is clearly meant.
+ * D-773/D-835/SEARCH-role-typos: the words to search instead when the literal query finds no jobs.
+ * A bare company-name typo ("stirpe" -> "Stripe"), a mixed company-and-role typo ("stirpe software
+ * engineer" -> "Stripe software engineer") and a clearly misspelled role word ("sofware engineer"
+ * -> "software engineer", "enginer" -> "engineer") are forgiven in that order; a role-corrected
+ * query may still carry a company typo ("stirpe enginer" -> "Stripe engineer"). Null when nothing
+ * is clearly meant or the query already names a listed company.
  */
-async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
-  if (mixedQueryWords(q) === null) return null;
-  const companies = await listedCompanyNames(snapshot);
-  if (companies.length === 0) return null;
-  return correctedMixedCompanyQuery(companies, q)?.correctedQuery ?? null;
+async function correctedTypoQuery(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
+  let companies: { slug: string; name: string }[] | null = null;
+  const listed = async () => companies ??= await listedCompanyNames(snapshot);
+  if (queryHasJobTitleWords(q)) {
+    // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
+    if (mixedQueryWords(q) !== null) {
+      const mixed = correctedMixedCompanyQuery(await listed(), q)?.correctedQuery ?? null;
+      if (mixed) return mixed;
+    }
+  } else {
+    const company = correctedCompanyNameFrom(await listed(), q);
+    if (company) return company;
+  }
+  // SEARCH-role-typos: a clearly misspelled role word ("sofware engineer" -> "software engineer").
+  if (correctedRoleTypoQuery(q) === null) return null;
+  const roleCorrected = correctedRoleQuery(await listed(), q);
+  if (!roleCorrected) return null;
+  // The role-corrected words may still carry a company typo ("stirpe enginer" -> "stirpe engineer").
+  if (queryHasJobTitleWords(roleCorrected)) {
+    const mixed = correctedMixedCompanyQuery(await listed(), roleCorrected)?.correctedQuery ?? null;
+    if (mixed) return mixed;
+  }
+  return roleCorrected;
 }
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
@@ -1189,11 +1209,22 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         // D-773: only a query that names no company, finds no jobs and did not ask for the typed words
         // exactly is a typo candidate; a clear correction re-runs the search as that company.
         // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
+        // SEARCH-role-typos: a clearly misspelled role word is forgiven the same way.
         if (response.total > 0 || query.exact === "1" || !query.q.trim()) return response;
-        const corrected = queryHasJobTitleWords(query.q)
-          ? await correctedMixedCompanyName(snapshot, query.q)
-          : await correctedCompanyName(snapshot, query.q);
-        if (!corrected) return response;
+        const corrected = await correctedTypoQuery(snapshot, query.q);
+        if (!corrected) {
+          // SEARCH-role-typos: a role-word typo the place splitter read as a place ("product manger" ->
+          // splitQuery "product", splitLocation "manger") is corrected on the typed words, dropping that split.
+          if (query.q !== parsed.q) {
+            const roleCorrected = await correctedTypoQuery(snapshot, parsed.q);
+            if (roleCorrected) {
+              const correctedQuery = jobsResultsQuerySchema.parse({ ...parsed, q: roleCorrected, exact: undefined });
+              const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
+              return jobsResultsResponseSchema.parse({ ...correctedResponse, correctedQuery: roleCorrected });
+            }
+          }
+          return response;
+        }
         const correctedQuery = jobsResultsQuerySchema.parse({ ...query, q: corrected, exact: undefined });
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
         return jobsResultsResponseSchema.parse({

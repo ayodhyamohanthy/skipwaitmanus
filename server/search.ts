@@ -30,7 +30,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { correctedMixedCompanyQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, correctedRoleQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -1368,6 +1368,19 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           typo = { correctedQuery: forgiven.correctedQuery };
         } else if (forgiven.suggestions) {
           typo = { suggestions: forgiven.suggestions };
+        }
+      }
+      // SEARCH-role-typos: when the company path corrected nothing (or the mixed correction still
+      // leaves 0 jobs, e.g. "stirpe enginer"), forgive a clearly misspelled role word and re-run.
+      if (!typo.correctedQuery && !typo.suggestions) {
+        const roleCorrected = correctedRoleQuery(snapshot.companies, searchText);
+        if (roleCorrected) {
+          // The role-corrected words may still carry a company typo ("stirpe enginer" -> "stirpe engineer").
+          const mixedAfterRole = queryHasJobTitleWords(roleCorrected) ? correctedMixedCompanyQuery(snapshot.companies, roleCorrected) : null;
+          const corrected = mixedAfterRole?.correctedQuery ?? roleCorrected;
+          searchText = corrected;
+          uncorrectedJobs = undefined;
+          typo = { correctedQuery: corrected };
         }
       }
     } else if (offsetRequested) {

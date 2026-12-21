@@ -3213,6 +3213,63 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
   });
 });
 
+describe("role-word typos in the universal search (SEARCH-role-typos)", () => {
+  const softwareJob = job({ id: 61, title: "Software Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+
+  it("answers a clear role-word typo as the corrected words and returns correctedQuery", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "software engineer" ? [softwareJob] : []);
+    const result = await runUniversalSearch("sofware engineer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("software engineer");
+    expect(result.query).toBe("sofware engineer");
+    expect(result.kind).toBe("job-title");
+    expect(result.jobs.map(hit => hit.id)).toEqual([61]);
+    expect(searchJobs.mock.calls.at(-1)?.[0]).toBe("software engineer");
+  });
+
+  it("corrects a bare role-word typo and keeps exact=1 literal", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "engineer" ? [softwareJob] : []);
+    const result = await runUniversalSearch("enginer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("engineer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([61]);
+    const exact = await runUniversalSearch("enginer", deps({ searchJobs }), undefined, undefined, false, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(exact.jobs).toEqual([]);
+  });
+
+  it("corrects a role typo beside a company typo and keeps the existing company correction", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "Stripe engineer" ? [softwareJob] : []);
+    const result = await runUniversalSearch("stirpe enginer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe engineer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([61]);
+    expect(searchJobs.mock.calls.at(-1)?.[0]).toBe("Stripe engineer");
+    const existing = await runUniversalSearch("stirpe engineer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(existing.correctedQuery).toBe("Stripe engineer");
+  });
+
+  it("leaves a non-typo query, a company name and a query that finds jobs unchanged", async () => {
+    const plain = await runUniversalSearch("software engineer", deps({ searchJobs: async () => [softwareJob] }), undefined, undefined, false, true);
+    expect(plain.correctedQuery).toBeUndefined();
+    const named = await runUniversalSearch("stripe", deps(), undefined, undefined, false, true);
+    expect(named.correctedQuery).toBeUndefined();
+    const noJobs = await runUniversalSearch("sofware engineer", deps({ searchJobs: async () => [] }), undefined, undefined, false, true);
+    expect(noJobs.correctedQuery).toBe("software engineer");
+    expect(noJobs.suggestions).toBeUndefined();
+  });
+
+  it("is asked for with typos=1 and switched off again with exact=1 on GET /api/search", async () => {
+    const app = express();
+    const search = vi.fn(async (q: string, key?: string, location?: string, details?: boolean, typos?: boolean) => runUniversalSearch(q, deps({ searchJobs: async (text: string) => text === "software engineer" ? [softwareJob] : [] }), key, location, details, typos));
+    registerSearchRoutes(app, { search });
+    const corrected = await request(app).get("/api/search").query({ q: "sofware engineer", typos: "1" });
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.correctedQuery).toBe("software engineer");
+    expect(corrected.body.jobs).toHaveLength(1);
+    const exact = await request(app).get("/api/search").query({ q: "sofware engineer", typos: "1", exact: "1" });
+    expect(exact.body.correctedQuery).toBeUndefined();
+    expect(exact.body.jobs).toEqual([]);
+  });
+});
+
 describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
   const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
   const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";

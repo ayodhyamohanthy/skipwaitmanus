@@ -365,6 +365,20 @@ describe("GET /api/jobs/results", () => {
     expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
   });
 
+  it("SEARCH-role-typos: passes the typed role words to the store and returns the correctedQuery through the strict response", async () => {
+    const corrected: JobsResultsResponse = { ...resultsBody, correctedQuery: "software engineer" };
+    const results = vi.fn(async () => corrected);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results?q=sofware%20engineer");
+    expect(response.status).toBe(200);
+    expect(response.body.correctedQuery).toBe("software engineer");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "sofware engineer", offset: 0 });
+    const exact = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, correctedQuery: undefined }) }) });
+    const literal = await request(exact.app).get("/api/jobs/results?q=sofware%20engineer&exact=1");
+    expect(literal.status).toBe(200);
+    expect(literal.body.correctedQuery).toBeUndefined();
+  });
+
   it("rejects a locationTotal larger than total as an invalid response (D-441, D-728)", async () => {
     const bad = { ...resultsBody, locationTotal: 2 };
     const test = resultsApp({ store: fullStore({ results: async () => bad }) });
