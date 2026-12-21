@@ -22,10 +22,12 @@ import {
   expectedWebSha,
   formatLine,
   incidentShaFor,
+  liveReleaseSettled,
   parseJsonBody,
   planVerification,
   releaseIncidentBody,
   releaseIncidentTitle,
+  smokeVerdict,
   summarize,
   supersededBy,
 } from "./releaseSmokeCore.mjs";
@@ -388,6 +390,51 @@ describe("planVerification", () => {
   });
 });
 
+describe("D-951: verification on a settled live release while a deploy is queued or running", () => {
+  const tag = `${API}\trefs/tags/api-runtime\n`;
+  const webTrigger = run({ id: 10, head_sha: WEB, run_started_at: "2026-10-30T06:00:00Z" });
+  const activeWeb = run({ id: 70, name: DEPLOY_WEB_WORKFLOW, head_sha: OLD, status: "in_progress", conclusion: null, run_started_at: "2026-10-30T06:05:00Z" });
+  const activeApi = run({ id: 71, name: DEPLOY_API_WORKFLOW, head_sha: OLD, status: "queued", conclusion: null, run_started_at: "2026-10-30T06:05:00Z" });
+
+  it("allows a dispatched verification when the live web and API equal the expected heads", () => {
+    const plan = planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, activeWeb], apiTagOutput: tag, liveWebSha: WEB, liveApiSha: API });
+    expect(plan).toMatchObject({ action: "verify", statusSha: OLD, webSha: WEB, apiSha: API });
+    expect(planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, activeApi], apiTagOutput: tag, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ action: "verify", statusSha: OLD });
+  });
+
+  it("allows a deploy-completion verification when a newer deploy is active and the live release is settled", () => {
+    const plan = planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger, activeWeb], apiTagOutput: tag, liveWebSha: WEB, liveApiSha: API });
+    expect(plan).toMatchObject({ action: "verify", statusSha: WEB, webSha: WEB, apiSha: API });
+  });
+
+  it("keeps the existing wait/supersede semantics when the live SHAs are ahead of or behind the expected heads", () => {
+    for (const live of [{ liveWebSha: OLD, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: OLD }, { liveWebSha: null, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: null }]) {
+      const dispatch = planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, activeWeb], apiTagOutput: tag, ...live });
+      expect(dispatch).toMatchObject({ action: "superseded" });
+      expect(dispatch).not.toHaveProperty("statusSha");
+      expect(incidentShaFor(dispatch)).toBeNull();
+      const completion = planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger, activeWeb], apiTagOutput: tag, ...live });
+      expect(completion).toMatchObject({ action: "superseded" });
+    }
+  });
+
+  it("liveReleaseSettled is true only when both live SHAs are valid and equal to the expected heads", () => {
+    expect(liveReleaseSettled({ liveWebSha: WEB, liveApiSha: API, webSha: WEB, apiSha: API })).toBe(true);
+    expect(liveReleaseSettled({ liveWebSha: OLD, liveApiSha: API, webSha: WEB, apiSha: API })).toBe(false);
+    expect(liveReleaseSettled({ liveWebSha: WEB, liveApiSha: OLD, webSha: WEB, apiSha: API })).toBe(false);
+    expect(liveReleaseSettled({ liveWebSha: null, liveApiSha: API, webSha: WEB, apiSha: API })).toBe(false);
+    expect(liveReleaseSettled({ liveWebSha: WEB, liveApiSha: API, webSha: null, apiSha: API })).toBe(false);
+  });
+
+  it("smokeVerdict turns a mid-run SHA switch into inconclusive and keeps a real failure with unchanged SHAs", () => {
+    expect(smokeVerdict({ ok: true, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: WEB, liveApiSha: API })).toBe("verified");
+    expect(smokeVerdict({ ok: false, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: WEB, liveApiSha: API })).toBe("failed");
+    expect(smokeVerdict({ ok: true, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: OLD, liveApiSha: API })).toBe("inconclusive");
+    expect(smokeVerdict({ ok: false, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: WEB, liveApiSha: OLD })).toBe("inconclusive");
+    expect(smokeVerdict({ ok: true, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: null, liveApiSha: API })).toBe("inconclusive");
+  });
+});
+
 describe("activeDeployRun", () => {
   it("finds any queued, waiting, pending, requested or running deploy run on main", () => {
     for (const status of ["queued", "waiting", "pending", "requested", "in_progress"]) {
@@ -499,6 +546,17 @@ describe("release-verify.yml", () => {
 
   it("never derives a SHA from path filters", () => {
     expect(wf).not.toMatch(/git log[^\n]*--\s/);
+  });
+
+  it("D-951: an inconclusive smoke sets no status and calls no failure step", () => {
+    const smoke = wf.slice(wf.indexOf("- name: Smoke the live release"), wf.indexOf("- name:", wf.indexOf("- name: Smoke the live release") + 1));
+    expect(smoke).toMatch(/code=\$\?/);
+    expect(smoke).toMatch(/\[ "\$code" = 3 \][^\n]*inconclusive=true/);
+    const failure = wf.slice(wf.indexOf("- name: Release not verified"), wf.indexOf("- name:", wf.indexOf("- name: Release not verified") + 1));
+    expect(failure).toMatch(/if: always\(\) && \(steps\.plan\.outputs\.action == 'fail' \|\| \(steps\.plan\.outputs\.action == 'verify' && steps\.smoke\.outputs\.verified != 'true' && steps\.smoke\.outputs\.inconclusive != 'true'\)\)/);
+    const superseded = wf.slice(wf.indexOf("- name: Release verify superseded"), wf.indexOf("- name:", wf.indexOf("- name: Release verify superseded") + 1));
+    expect(superseded).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.smoke\.outputs\.inconclusive == 'true'/);
+    expect(superseded).not.toMatch(/gh api|gh issue|statuses\//);
   });
 });
 
