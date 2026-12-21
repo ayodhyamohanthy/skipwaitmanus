@@ -7,6 +7,7 @@ import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
+import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
@@ -676,6 +677,15 @@ export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
 export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
+/**
+ * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary as the agent
+ * route returns it — the same strict `supplyRewardSummarySchema` the person's `/api/supply-rewards/me`
+ * route returns, wrapped like credits. Aggregate counts only; never an invitation, employee or
+ * per-grant field.
+ */
+export const agentSupplyRewardsResponseSchema = z.strictObject({ summary: supplyRewardSummarySchema });
+export type AgentSupplyRewardsResponse = z.infer<typeof agentSupplyRewardsResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -780,4 +790,6 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-supply-rewards: the referral-reward summary store is unavailable right now. */
+  supplyRewardsUnavailable: "We could not load your referral rewards right now. Try again in a moment.",
 } as const;
