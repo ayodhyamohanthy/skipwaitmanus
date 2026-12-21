@@ -65,12 +65,17 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   const attachments = request.attachments;
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handedOff, setHandedOff] = useState(false);
-  useEffect(() => { setHandoffOpen(false); setHandedOff(false); }, [request.id]);
+  // D-970 (D-480, D-511): accepting shares names both ways and the resume; it needs the same
+  // official-process tick as the queue, conversation and email review. A new request or a failed
+  // decision starts it unticked again.
+  const [ethicsConfirmed, setEthicsConfirmed] = useState(false);
+  useEffect(() => { setHandoffOpen(false); setHandedOff(false); setEthicsConfirmed(false); }, [request.id]);
+  useEffect(() => { if (error) setEthicsConfirmed(false); }, [error]);
   const approveBlocked = handedOff
     ? "This request was handed to a colleague."
     : !attachments.length
       ? "A document is needed before approving this request."
-      : !vouch ? VOUCH_CHOICE_REQUIRED : undefined;
+      : !vouch ? VOUCH_CHOICE_REQUIRED : !ethicsConfirmed ? "Confirm the official process first" : undefined;
   return (
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
       {error ? <p role="alert" className="mt-6 max-w-[680px] rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink">{error}</p> : null}
@@ -85,7 +90,11 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
               <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
               <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
-              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => onDecide(true)}>
+              <label className="mt-4 flex min-h-11 items-start gap-3 py-2 text-g-meta text-g-ink">
+                <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink" />
+                {`I’ll refer only through ${request.companyDomain}’s official process and won’t accept anything in return.`}
+              </label>
+              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => { if (vouch && ethicsConfirmed) onDecide(true); }}>
                 Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
               </GoalButton>
               <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>

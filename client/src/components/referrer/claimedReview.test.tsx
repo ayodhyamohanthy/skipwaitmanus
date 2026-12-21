@@ -20,17 +20,17 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ userId: "fixture-referrer", g
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Review({ request, onDecide, handoffEnabled }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void; handoffEnabled?: boolean }) {
+function Review({ request, onDecide, handoffEnabled, error = "" }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void; handoffEnabled?: boolean; error?: string }) {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
-  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" vouch={vouch} setVouch={setVouch} onDecide={onDecide} handoffEnabled={handoffEnabled} />;
+  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error={error} vouch={vouch} setVouch={setVouch} onDecide={onDecide} handoffEnabled={handoffEnabled} />;
 }
 
-function renderReview(request: ClaimedCompanyRequest, options: { handoffEnabled?: boolean } = {}) {
+function renderReview(request: ClaimedCompanyRequest, options: { handoffEnabled?: boolean; error?: string } = {}) {
   const onDecide = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = (value: ClaimedCompanyRequest) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} handoffEnabled={options.handoffEnabled} /></QueryClientProvider>;
+  const view = (value: ClaimedCompanyRequest, error = options.error) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} handoffEnabled={options.handoffEnabled} error={error} /></QueryClientProvider>;
   const mounted = render(view(request));
-  return { onDecide, changeRequest: (value: ClaimedCompanyRequest) => mounted.rerender(view(value)) };
+  return { onDecide, changeRequest: (value: ClaimedCompanyRequest) => mounted.rerender(view(value)), changeError: (error: string) => mounted.rerender(view(request, error)) };
 }
 
 const base = { id: 901, targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: null };
@@ -58,6 +58,9 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).toHaveBeenCalledWith(true);
   });
@@ -166,6 +169,8 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect((approve as HTMLButtonElement).disabled).toBe(false);
     expect(approve.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBeNull();
   });
 
@@ -277,7 +282,53 @@ describe("goal next step for the claimed decision", () => {
     fireEvent.click(approve);
     expect(onDecide).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).toHaveBeenCalledWith(true);
+  });
+});
+
+// D-970 (D-480, D-511, D-019(e)): the claimed review accepts only after the same official-process confirmation
+// every other accept path asks for; approving waits for both the vouch answer and the tick, and the tick never
+// carries over to another request or a failed decision. Declining stays one step and needs no tick.
+describe("official process confirmation on the claimed review", () => {
+  const copy = /I’ll refer only through acme\.com’s official process and won’t accept anything in return\./;
+
+  it("requires the tick as well as the vouch choice, and starts unchecked", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const tick = screen.getByRole("checkbox", { name: copy }) as HTMLInputElement;
+    expect(tick.checked).toBe(false);
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(tick);
+    expect(tick.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).toHaveBeenCalledWith(true);
+  });
+
+  it("resets the tick when the request changes", () => {
+    const { onDecide, changeRequest } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const tick = () => screen.getByRole("checkbox", { name: copy }) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(tick());
+    expect(tick().checked).toBe(true);
+    changeRequest({ ...base, id: 902, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    expect(tick().checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  it("resets the tick when the decision fails", () => {
+    const { changeError } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const tick = () => screen.getByRole("checkbox", { name: copy }) as HTMLInputElement;
+    fireEvent.click(tick());
+    expect(tick().checked).toBe(true);
+    changeError("We could not record this referral decision");
+    expect(tick().checked).toBe(false);
   });
 });

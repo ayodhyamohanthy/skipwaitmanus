@@ -396,7 +396,7 @@ export default function GoalReferrer() {
     if (!claimedRequest || deciding || (approved && !vouch)) return;
     setDeciding(true); setInboxError("");
     try {
-      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
+      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", ...(approved ? { ethicsConfirmed: true } : {}), message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
       if (approved) {
         const confirmed = readConfirmedAcceptance(result);
         if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
