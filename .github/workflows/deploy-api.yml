@@ -455,11 +455,20 @@ jobs:
         # is also true when it built the release production was already serving. This asserts that the run shipped
         # something and that what it shipped is what production answers with, so a no-op fails instead of reporting
         # success, and the summary says which clause stopped it in words a person reads.
+        #
+        # The script is read from the workflow's own commit, not from the target: the job checks out the resolved
+        # target, which can predate this step (run 50858719220 failed on "Cannot find module ...assertDeployShipped.mjs"
+        # because it built c2f662f68 while the workflow file came from main). A second checkout of github.sha keeps one
+        # implementation, tested once, instead of inlining a copy that can drift.
         if: steps.changes.outputs.classification == 'runtime'
         env:
           EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
           LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}
-        run: node scripts/assertDeployShipped.mjs
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git worktree add --detach .deploy-assertion "$GITHUB_SHA"
+          node .deploy-assertion/scripts/assertDeployShipped.mjs
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts

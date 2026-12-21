@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertDeployShipped, servedCommitOf } from "./assertDeployShipped.mjs";
+import { assertDeployShipped, awaitShipped, servedCommitOf } from "./assertDeployShipped.mjs";
 import { deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 const TARGET = "a1f42bbb1c290ab13f80d62c5605ad8ff26d2e81";
@@ -57,5 +57,31 @@ describe("a dispatch that would ship nothing does not start", () => {
   it("dispatches rather than guessing when either commit is unreadable", () => {
     expect(deployWouldShipNothing({ live: null, target: TARGET }).dispatch).toBe(true);
     expect(deployWouldShipNothing({ live: LIVE, target: null }).dispatch).toBe(true);
+  });
+});
+
+// The container swap is not instant: the release can be active while the edge still answers the previous commit for
+// a few seconds. A deploy that shipped must not fail on that, and one that never lands must still fail.
+describe("a deploy is given a moment to appear at the edge, not forever", () => {
+  const noSleep = async () => {};
+
+  it("passes once production answers the deployed commit", async () => {
+    const answers = [LIVE, LIVE, TARGET];
+    const verdict = await awaitShipped({ expected: TARGET, liveBefore: LIVE, read: async () => answers.shift() ?? TARGET, sleep: noSleep });
+    expect(verdict.ok).toBe(true);
+  });
+
+  it("still fails when production never answers it", async () => {
+    const verdict = await awaitShipped({ expected: TARGET, liveBefore: LIVE, read: async () => LIVE, sleep: noSleep, attempts: 3 });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.clause).toBe("did-not-land");
+    expect(verdict.message).toContain(LIVE);
+  });
+
+  it("does not retry a run that owed nothing", async () => {
+    let reads = 0;
+    const verdict = await awaitShipped({ expected: LIVE, liveBefore: LIVE, read: async () => { reads += 1; return LIVE; }, sleep: noSleep });
+    expect(verdict.clause).toBe("nothing-owed");
+    expect(reads).toBe(1);
   });
 });
