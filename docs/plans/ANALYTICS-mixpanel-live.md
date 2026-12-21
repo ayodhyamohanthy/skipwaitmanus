@@ -45,6 +45,19 @@ build after the variable was added: Deploy Web is held by open incident #4166 (`
 (Cloudflare Pages)`, light 7 red, D-212). Once a Pages deploy runs on a head after `2026-12-20T23:14:18Z`, the
 bundle should carry the token and the live proof below can run.
 
+**Defect found and fixed, 21 Dec 2026 (local proof, test token):** the sink loaded
+`https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js` directly and called `window.mixpanel.init(...)` on load, but
+Mixpanel's library expects the snippet's global stub: `window.mixpanel` as an **array** carrying `__SV` (1.1 or later)
+and `_i` with the queued `[token, options, name]` init call. Without it the library logs `"mixpanel" object not
+initialized` and never creates the instance, so no event was ever sent even with a token configured. Fixed in
+`client/src/lib/mixpanel.ts` (`initMixpanel()` sets the stub before appending the script) with a red-first test in
+`client/src/lib/mixpanel.test.ts` (`sets up the snippet stub the Mixpanel library expects before loading it`; 1 failed
+/ 12 passed without the fix, 13/13 with it). Local proof at 1280 and 390 with the real library and
+`api-js.mixpanel.com` intercepted: before consent 0 scripts and 0 events; Accept all loads the script (200) and sends
+`signup_start` with `source`/`device`/`experiment`/`channel`; a returning visitor with stored consent sends
+`landing_view` with the URL's `experiment`/`channel`; Essential only and withdrawal send nothing. Full evidence:
+`docs/qa/mixpanel-live.md`. The live proof still waits on a Pages deploy after the variable (incident #4166).
+
 ## What to do (`owns`)
 
 1. **Owner step (D-434 (3)) — done 2026-12-20:** the owner added the public project token as the GitHub repository
@@ -117,3 +130,10 @@ redeploy; the sink never loads. No data is stored on our side and there is no se
   agent/queue/analytics-mixpanel-live. The owner added the repository variable `VITE_MIXPANEL_TOKEN` (`gh variable list`
   updated 2026-12-20T23:14:18Z); live web `1bec87b3a` still serves a bundle with an empty token because Deploy Web is
   held by open incident #4166 (D-212). Live proof waits on a Pages deploy after the variable.
+- ANALYTICS-mixpanel-live: fix + local proof — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — branch
+  agent/queue/analytics-mixpanel-live. Fixed the Mixpanel initialisation (`client/src/lib/mixpanel.ts` sets the
+  snippet's array stub `__SV`/`_i` before loading the library; without it the library logged `"mixpanel" object not
+  initialized` and sent nothing) with a red-first test in `client/src/lib/mixpanel.test.ts`; local proof at 1280/390
+  with the real library and `api-js.mixpanel.com` intercepted in `docs/qa/mixpanel-live.md` (consent gate,
+  `signup_start`, `landing_view` with labels, Essential only and withdrawal silent). Live proof still waits on a Pages
+  deploy after the variable (incident #4166).
