@@ -79,6 +79,20 @@ afterEach(() => {
 });
 
 describe("MOBILE_INSTALL_BAR", () => {
+  it("reserves its own height in the page while it shows, so it never covers content, and gives it back on close", async () => {
+    // SCORECARD-install-bar-space: a fixed bar over the page hid whatever sat under it, including the page's own
+    // bottom bar on /jobs. The page now carries the space, and the space goes away with the bar.
+    const before = document.body.style.paddingBottom;
+    beginSecondVisit();
+    installEvent();
+    await flushPaint();
+    expect(bar()).not.toBeNull();
+    expect(document.body.style.paddingBottom).toContain("2.75rem");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(bar()).toBeNull());
+    expect(document.body.style.paddingBottom).toBe(before);
+  });
+
   it("ships on in its PR, and false is the rollback that leaves the after-success sheet alone", () => {
     expect(MOBILE_INSTALL_BAR).toBe(true);
     function MenuProbe() {

@@ -99,3 +99,27 @@ describe("planHashOf", () => {
     expect(planHashOf([row()])).not.toBe(planHashOf([row({ sourceUrl: "https://www.swiggy.com/careers" })]));
   });
 });
+
+describe("COMPANY-import-chunked", () => {
+  const rows = [1, 2, 3, 4, 5].map(n => ({ name: `Company ${n}`, primaryDomain: `company${n}.example`, sourceUrl: `https://company${n}.example/careers` }));
+  const deps = () => ({
+    domainOwner: async () => undefined,
+    slugOwner: async () => undefined,
+    resolves: async () => true,
+    create: async () => ({ id: Math.random() }),
+  });
+
+  it("writes a bounded slice per request and says where to continue", async () => {
+    const d = deps();
+    const plan = await buildCompanyImportPlan(rows, d);
+    const first = await applyCompanyImportPlan(plan, rows, d, { limit: 2 });
+    expect(first.created).toHaveLength(2);
+    expect(first.done).toBe(false);
+    expect(first.nextOffset).toBe(2);
+    const second = await applyCompanyImportPlan(plan, rows, d, { offset: first.nextOffset, limit: 2 });
+    expect(second.created).toHaveLength(2);
+    const last = await applyCompanyImportPlan(plan, rows, d, { offset: second.nextOffset, limit: 2 });
+    expect(last.created).toHaveLength(1);
+    expect(last.done).toBe(true);
+  });
+});

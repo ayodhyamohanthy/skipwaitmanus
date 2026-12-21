@@ -150,7 +150,23 @@ describe("actual --claim --task with local Git origins", () => {
     expect(f.refs()).not.toContain("refs/heads/agent/queue/a");
   }));
 
-  it("D-399: an owner row with a packet is claimed to build ahead, on its own branch, never landed", () => withFixture(f => {
+  it("refuses a named lower-level row while a higher row is claimable, and names the row to take instead (D-509)", () => withFixture(f => {
+    // PICKER-priority-strict: asking for B no longer jumps the queue. The answer says which level B is, which row
+    // comes first and why, and the exact command that claims it, so the session does not have to ask again.
+    const before = f.refs(), result = f.run("B");
+    expect(result.status, result.stdout + result.stderr).toBe(6);
+    expect(result.stdout).toContain("NEXT: NOT ELIGIBLE — B");
+    expect(result.stdout).toContain("B is P3 work, and A is P2 work that is claimable now");
+    expect(result.stdout).toContain("Take A instead: it is P2 work and claimable now");
+    expect(result.stdout).toContain("--task A");
+    expect(f.refs()).toBe(before);
+  }, { status: "owner" }));
+
+  it("D-399: an owner row with a packet is claimed to build ahead once nothing higher is claimable, on its own branch, never landed", () => withFixture(f => {
+    // The build-ahead contract still holds; what changed is that it waits until the higher row is no longer claimable.
+    const first = f.run("A");
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    expect(first.stdout).toContain("NEXT: BUILD A");
     const result = f.run("B");
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stdout).toContain("NEXT: BUILD B");
@@ -160,7 +176,9 @@ describe("actual --claim --task with local Git origins", () => {
   }, { status: "owner" }));
 
   it.each([
-    { extra: { status: "owner", packet: null }, id: "B", args: [], reason: "waits for the owner" },
+    // PICKER-priority-strict: the priority refusal answers first while a higher row is claimable, so this case now
+    // names the row to take instead of reporting that the owner row is waiting.
+    { extra: { status: "owner", packet: null }, id: "B", args: [], reason: "Take A instead" },
     { extra: { status: "done" }, id: "B", args: [], reason: "done" },
     { extra: {}, id: "MISSING", args: [], reason: "no task MISSING" },
     { extra: {}, id: "B", args: ["--avoid", "B"], reason: "you asked to avoid it" },
@@ -178,15 +196,18 @@ describe("actual --claim --task with local Git origins", () => {
     expect(f.refs()).toBe(before);
   }, {}, true));
 
-  it("rechecks B after losing its claim race and never claims A", () => withFixture(f => {
+  it("drops the named row after losing its claim race and takes the next eligible one", () => withFixture(f => {
+    // PICKER-no-clone-lock: the named row is a preference, not a promise. A session that lost the race for B has work
+    // available in A, so it is handed A rather than sent back to ask again with NOT ELIGIBLE (exit 6).
     const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const rivalSha = f.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "Claim B: Codex · rival");
     const markerPath = path.join(f.dir, "raced");
     const result = f.run("B", [], false, { realGit, rivalSha, markerPath });
-    expect(result.status, result.stdout + result.stderr).toBe(6);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stderr).toContain("another agent pushed first");
-    expect(result.stdout).toContain("in progress by Codex · rival");
-    expect(f.refs()).not.toContain("refs/heads/agent/queue/a");
+    expect(result.stderr).toContain("dropping --task B and taking the next eligible row");
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(f.refs()).toContain("refs/heads/agent/queue/a");
     expect(f.git("log", "-1", "--format=%s", "origin/agent/queue/b")).toBe("Claim B: Codex · rival");
   }), 30_000);
 });

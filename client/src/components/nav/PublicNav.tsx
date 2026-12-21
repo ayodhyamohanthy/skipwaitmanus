@@ -108,9 +108,21 @@ export function PublicHeader({
           <PublicNavLinks current={current} links={links} />
           {/* A phone keeps Pricing and Plans in the row and the rest one tap away, so the header stays one
               row at 320px instead of wrapping to two (SCORECARD-nav-shell, 21 Dec 2026). */}
-          <details className="relative sm:hidden">
+          <details className="group relative sm:hidden">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-g-meta text-g-ink-2">Menu</summary>
-            <div className="absolute right-0 z-30 mt-1 min-w-44 rounded-g-control border border-g-hairline bg-g-surface p-1 shadow-g-popover">
+            {/* SCORECARD-phone-menu (owner, 21 Dec 2026): the disclosure used to float over the page with nothing
+                behind it, so the page's own text showed between the items and the list had no edge. It now has a
+                scrim over the page that closes it on a tap, and the panel has its own width, background and a
+                bounded height that scrolls instead of running off the fold. */}
+            <div
+              aria-hidden="true"
+              onClick={event => { const details = event.currentTarget.closest("details"); if (details) details.open = false; }}
+              className="fixed inset-0 z-20 hidden bg-g-scrim group-open:block"
+            />
+            {/* SCORECARD-phone-menu-360 (owner, 21 Dec 2026): anchored to the trigger it hung off the left edge on a
+                narrow phone, so the panel's own rows were cut ("...nies"). It is now anchored to the viewport with a
+                real inset on both sides, which holds at any width including 320. */}
+            <div className="fixed inset-x-4 top-14 z-30 mt-1 max-h-[70vh] overflow-y-auto overscroll-contain rounded-g-control border border-g-hairline bg-g-surface p-1 shadow-g-popover">
               {navLinks.filter(item => !item.phoneRow).map(item => (
                 <a key={item.href} href={item.href} aria-current={item.href === current ? "page" : undefined} className="flex min-h-11 items-center rounded-g-control px-3 text-g-small text-g-ink hover:bg-g-surface-hover">
                   {item.label}
