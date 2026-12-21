@@ -44,8 +44,17 @@ describe("the owed-deploy decision", () => {
   ])("skips a CI run that is not a green push to main (%o)", (patch, reason) => {
     expect(decideCatchUp({ ...base, ...patch })).toMatchObject({ deploy: false, reason: expect.stringMatching(reason) });
   });
-  it("skips when main has moved past the CI head, so the newer commit's own CI decides", () => {
-    expect(decideCatchUp({ ...base, mainTip: "c".repeat(40) })).toMatchObject({ deploy: false, reason: expect.stringMatching(/moved on/) });
+  it("deploys the newest green commit even when main has moved past the CI head (21 Dec 2026)", () => {
+    // The tip requirement was removed: under continuous merging it deployed nothing at all, and the live web sat
+    // on one commit for seven hours while the API advanced. The target is the newest commit whose own CI is
+    // green, resolved exactly as the API resolves its target, so both surfaces converge on the same commit.
+    const decision = decideCatchUp({ ...base, mainTip: "c".repeat(40), target: base.ciHead });
+    expect(decision.deploy).toBe(true);
+  });
+  it("refuses a target that is not ahead of the live web, so this can never become a rollback path", () => {
+    const decision = decideCatchUp({ ...base, liveIsAncestor: false });
+    expect(decision).toMatchObject({ deploy: false });
+    expect(decision.reason).toMatch(/not an ancestor/);
   });
   it("skips when a Deploy Web run for this commit is already queued or running", () => {
     expect(decideCatchUp({ ...base, activeDeployForHead: true })).toMatchObject({ deploy: false, reason: expect.stringMatching(/already queued or running/) });
