@@ -938,6 +938,8 @@ export function parseDecisionRegister(markdown) {
     // D-024 is a real row that lost its trailing pipe and some cells; read what is there.
     if (cells.at(-1) === "") cells.pop();
     const id = cells[0] ?? "";
+    // PROCESS-id-assign (owner, 22 Dec 2026): an unassigned row is not a decision yet; the id is given at merge.
+    if (id === "D-PENDING") return;
     if (!/^D-\d{3,}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn or D-nnnn`);
     if (seen.has(id)) throw new Error(`DECISIONS.md:${line}: duplicate ${id}`);
     const date = cells[1] ?? "";
