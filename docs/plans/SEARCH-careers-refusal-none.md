@@ -121,4 +121,5 @@ Source on main `73a547c5d`:
 
 ## Status
 
-- SEARCH-careers-refusal-none: in progress — DeepSeek V4.1 Flash · a9d5 — 2026-12-21 — branch agent/queue/search-careers-refusal-none
+- SEARCH-careers-refusal-none: done — 2290fe0ff — DeepSeek V4.1 Flash · a9d5 — 2026-12-21 — branch agent/queue/search-careers-refusal-none. Built: `server/careersSite.ts` `transientRead` drops the HTTP 403 clause (keeps `network_error`, `over_cap`, status undefined, >= 500 and 429 transient); `backoffIo`'s one-hour host backoff is unchanged and no blocked host is retried around.
+- Evidence: red-first tests in `server/careersSite.test.ts` (robots.txt-listed sitemap 403 settles `none` and `lookupDiscoveredCompanyJobs` answers `none`; careers-link 403 settles `none`; 500/429/network_error still `degraded`; 2 failed before the change and 3 controls passed), and the superseded D-834 403 expectation in `server/careersSite.release.test.ts` updated to D-991 (403 `none` and remembered; 429 still `degraded`, uncached through the one-hour host backoff). Related suites (`careersSite*`, `discoveredCompanyJobs*`, `companySeoSources`, `companySeoService`, `companySeoRoutes`) 11 files / 275 tests pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with main `6d2f2a349`. Live readback unverified until the deploy completes.
