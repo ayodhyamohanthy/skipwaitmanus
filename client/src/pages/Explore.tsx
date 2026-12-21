@@ -47,7 +47,7 @@ import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { AliasCaption, UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
@@ -623,28 +623,31 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       {/* SEARCH-dual-bar-chips (D-477): the bar stays one row, so the suggestions and the confirm card drop
           below it as a panel (like the place field's own listbox), never growing the pill. */}
       {open ? (
-        <ul id={listId} role="listbox" aria-label="Company suggestions" className="absolute inset-x-0 top-full z-30 mt-1 grid rounded-g-control border border-g-control-edge bg-g-surface py-1 shadow-g-popover">
-          {options.map((option, index) => (
-            <li
-              key={option.kind === "directory" ? option.item.slug : option.item.domain}
-              id={optionId(index)}
-              role="option"
-              aria-selected={index === active}
-              onMouseDown={event => { event.preventDefault(); choose(option); }}
-              className={`cursor-pointer px-3 py-2.5 text-g-body text-g-ink max-gdesk:py-3 ${index === active ? "bg-g-surface-hover" : "hover:bg-g-surface-hover"}`}
-            >
-              {option.kind === "directory" ? (
-                option.item.name
-              ) : (
-                <span className="flex items-center gap-2" data-testid="company-discovery-option">
-                  <DiscoveredLogo name={option.item.name} logoUrl={option.item.logoUrl} />
-                  <span>{option.item.name}</span>
-                  <span className="text-g-meta text-g-ink-3">{option.item.domain}</span>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="absolute inset-x-0 top-full z-30 mt-1 rounded-g-control border border-g-control-edge bg-g-surface shadow-g-popover">
+          <AliasCaption aliasFor={search.aliasFor} className="px-3 pt-2 pb-1" />
+          <ul id={listId} role="listbox" aria-label="Company suggestions" className="grid py-1">
+            {options.map((option, index) => (
+              <li
+                key={option.kind === "directory" ? option.item.slug : option.item.domain}
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === active}
+                onMouseDown={event => { event.preventDefault(); choose(option); }}
+                className={`cursor-pointer px-3 py-2.5 text-g-body text-g-ink max-gdesk:py-3 ${index === active ? "bg-g-surface-hover" : "hover:bg-g-surface-hover"}`}
+              >
+                {option.kind === "directory" ? (
+                  option.item.name
+                ) : (
+                  <span className="flex items-center gap-2" data-testid="company-discovery-option">
+                    <DiscoveredLogo name={option.item.name} logoUrl={option.item.logoUrl} />
+                    <span>{option.item.name}</span>
+                    <span className="text-g-meta text-g-ink-3">{option.item.domain}</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {confirm ? (
         <div data-testid="company-discovery-confirm" className="absolute inset-x-0 top-full z-30 mt-1 grid gap-1 rounded-g-control border border-g-control-edge bg-g-surface p-3 shadow-g-popover">

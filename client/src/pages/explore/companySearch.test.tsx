@@ -399,7 +399,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.change(box, { target: { value: "tata" } });
     const option = await screen.findByRole("option", { name: "TCS" });
     expect(option).toBeTruthy();
-    const caption = screen.getByTestId("alias-caption");
+    const caption = within(screen.getByTestId("goal-search-input")).getByTestId("alias-caption");
     expect(caption.textContent).toBe("Showing TCS for tata.");
     expect(caption.querySelector("button, a")).toBeNull();
     const listbox = screen.getByRole("listbox", { name: "Company suggestions" });
