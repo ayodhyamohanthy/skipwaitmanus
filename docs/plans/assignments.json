@@ -35131,6 +35131,28 @@
       "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 2b5aa0659): on /queue the Pass privately button (client/src/pages/MyCompanyInbox.tsx:540) opens the pass sheet GoalSheet dialog (:637) but carries no aria-haspopup=\"dialog\" and no aria-expanded={passOpen}; the same button on the conversation page (client/src/pages/conversation/ReferrerConversation.tsx:252) has aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}, and the queue's own Accept & connect button (MyCompanyInbox.tsx:552-553) has aria-expanded={acceptOpen} and aria-controls. A screen-reader user on /queue (desktop or phone) hears Pass privately, button with no indication it opens a dialog or whether it is expanded. Fix per packet docs/plans/REFER-queue-pass-button-dialog-state.md: add aria-haspopup=\"dialog\" and aria-expanded={passOpen} to the Pass privately button, keep the label, keys, aria-keyshortcuts, disabledReason, one-tap pass sheet, accept step and every other behaviour unchanged; red-first test in client/src/pages/myCompanyInbox.pendingStates.test.tsx (open the pass sheet and assert aria-haspopup=\"dialog\" and aria-expanded true while open, false after Cancel); no server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-queue-pass-button-dialog-state.md."
     },
     {
+      "id": "REFER-signin-dialog-close-label",
+      "title": "The /referrer sign-in dialog's close button is labelled \"Close setup\": label it \"Close sign in\" and keep the setup dialog's \"Close setup\" (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-signin-dialog-close-label.md",
+      "tier": 2,
+      "lane": "refer-signin-dialog-close-label",
+      "branch": "agent/queue/refer-signin-dialog-close-label",
+      "status": "todo",
+      "syncedTo": "D-1039",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "docs/plans/REFER-signin-dialog-close-label.md",
+        "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 935c38b34): client/src/pages/goal/referrer/GoalReferrer.tsx:131 renders the sign-in dialog's close button with aria-label=\"Close setup\" while the dialog's own title (:136) is \"Sign in with your work email.\" (the setup dialog at :188 correctly uses \"Close setup\"); a screen-reader user on /referrer (desktop or phone) hears \"Close setup\" for the sign-in dialog, which names a different action (D-153: names state the actual action); tests click it by that wrong name (client/src/pages/referrer.otp.test.tsx:146, client/src/pages/referrerGoal.test.tsx:83). Fix per packet docs/plans/REFER-signin-dialog-close-label.md: in client/src/pages/goal/referrer/GoalReferrer.tsx change the sign-in dialog's close button aria-label (:131) from \"Close setup\" to \"Close sign in\" (or \"Close sign-in\"); keep the setup dialog's \"Close setup\" (:188) unchanged; update client/src/pages/referrer.otp.test.tsx:146 and client/src/pages/referrerGoal.test.tsx:83 to click the new name; red-first test asserting the sign-in dialog's close button is not named \"Close setup\" and the setup dialog's stays \"Close setup\". No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-signin-dialog-close-label.md."
+    },
+    {
       "id": "BILLING-banded-plan-label",
       "title": "A seeker on an active banded paid plan is shown \"Free plan\" on /billing, told \"Your plan is Free\", and given no Cancel renewal control while /plans shows the same plan as \"Your plan\": recognise banded plan ids as paid on Billing (D-968, D-219)",
       "row": "ROADMAP",
@@ -35196,26 +35218,25 @@
       "note": "D-1042 CEO review (D-515 stand-in, board's re-sync rows focus; D-942, D-972, D-986, D-202, D-200, D-085): the D-942/D-972 landed-report guard (scripts/nextTaskCore.mjs:1313-1318,1481) treats the newest report with status landed as the row's landing, and a CEO review session reports its docs-only registration PR as landed on the new row (report 404f12627: PR #4369 merged as f53f70e31 registered D-1021 and Tier 2 row REFER-pass-reason-stale-pick, docs-only), so the picker hands a landedResync that sets the row done while the fix is not on main. Four rows are falsely done on main fcaa46f28: REFER-pass-reason-stale-pick (RESYNC PR #4420 f46e60cc8 after registration PR #4369; GoalPassReasons.tsx:27 still holds picked with no reset when open changes), REFER-queue-pass-sheet-radiogroup (RESYNC PR #4422 94e438a6d after registration PR #4373; MyCompanyInbox.tsx:640 still renders role=radiogroup over plain buttons; open PR #4450 reopens it), REFER-verify-429-wait-copy (reconciliation PR #4364 3bb51e243 after registration PR #4344; GoalVerify.tsx:34,253 still hardcodes the 15-minute LOCKED_MESSAGE on a 429), and AGENT-ACT-ats-proof (reconciliation PR #4364 after registration PR #4294; server/seekerAgentRoutes.ts has the D-863 ATS consent routes at :3590 and no /api/agent/v1/requests/:requestId/ats-proof route); REFER-queue-phone-decision is still todo with the same registration landed report (013f84efc, PR #4389) and will be falsely resynced next. Fix per packet docs/plans/PICKER-landed-registration-resync.md: in scripts/nextTaskCore.mjs add a pure isRegistrationLanding(report) helper (status landed and note matching /\\bregistered D-\\d+\\b/i) and exclude it from reportedLanded so a registration landing leaves the row a normal open build (no landed-report-not-done gap, no landedResync) and a done row with only a registration landing shows done-row-without-landed-report; keep every build landing and the five D-942 cases unchanged; red-first scripts/nextTask.test.ts cases. The three falsely closed rows are reopened to todo in the CEO review PR that registers this row; REFER-queue-pass-sheet-radiogroup is reopened by PR #4450. No product, copy, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-registration-resync.md."
     },
     {
-      "id": "REFER-signin-dialog-close-label",
-      "title": "The /referrer sign-in dialog's close button is labelled \"Close setup\": label it \"Close sign in\" and keep the setup dialog's \"Close setup\" (D-153)",
+      "id": "ASK-drawer-waiting-heading",
+      "title": "The company-page ask drawer says a waiting request was \"sent to\" the company while no employee can see it yet: use the saved wording when waitingForCoverage is true (D-439, D-153)",
       "row": "ROADMAP",
-      "packet": "docs/plans/REFER-signin-dialog-close-label.md",
+      "packet": "docs/plans/ASK-drawer-waiting-heading.md",
       "tier": 2,
-      "lane": "refer-signin-dialog-close-label",
-      "branch": "agent/queue/refer-signin-dialog-close-label",
+      "lane": "ask-drawer-waiting-heading",
+      "branch": "agent/queue/ask-drawer-waiting-heading",
       "status": "todo",
-      "syncedTo": "D-1039",
+      "syncedTo": "D-1040",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
-        "client/src/pages/goal/referrer/GoalReferrer.tsx",
-        "client/src/pages/referrer.otp.test.tsx",
-        "client/src/pages/referrerGoal.test.tsx",
-        "docs/plans/REFER-signin-dialog-close-label.md",
-        "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/askDrawer.invite.test.tsx",
+        "docs/plans/ASK-drawer-waiting-heading.md",
+        "docs/plans/tasks/1359-ASK-drawer-waiting-heading.json",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 935c38b34): client/src/pages/goal/referrer/GoalReferrer.tsx:131 renders the sign-in dialog's close button with aria-label=\"Close setup\" while the dialog's own title (:136) is \"Sign in with your work email.\" (the setup dialog at :188 correctly uses \"Close setup\"); a screen-reader user on /referrer (desktop or phone) hears \"Close setup\" for the sign-in dialog, which names a different action (D-153: names state the actual action); tests click it by that wrong name (client/src/pages/referrer.otp.test.tsx:146, client/src/pages/referrerGoal.test.tsx:83). Fix per packet docs/plans/REFER-signin-dialog-close-label.md: in client/src/pages/goal/referrer/GoalReferrer.tsx change the sign-in dialog's close button aria-label (:131) from \"Close setup\" to \"Close sign in\" (or \"Close sign-in\"); keep the setup dialog's \"Close setup\" (:188) unchanged; update client/src/pages/referrer.otp.test.tsx:146 and client/src/pages/referrerGoal.test.tsx:83 to click the new name; red-first test asserting the sign-in dialog's close button is not named \"Close setup\" and the setup dialog's stays \"Close setup\". No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-signin-dialog-close-label.md."
+      "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-439, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web 5851a8095, API 709cceb70): GET https://skipwait.me/api/search?q=wipro answers referrerPresence \"none\"; GET https://skipwait.me/explore/wipro 200 has data-company-seo-primary href=\"/explore/wipro?open=1\" (shared/companySeoHtml.ts:126 companySeoRedirectPath(identity, { open: \"1\" })); ExploreCompany.tsx:124 reads params.has(\"open\") and :193 mounts CompanyAskDrawer, which renders AskDrawer; AskDrawer.tsx:226 sets title \"Referral request sent\" and :229 renders \"Referral request sent to {sent.company}.\" unconditionally while the detail line says \"It's waiting in {company}'s pool for verified employees who join, so nothing was spent.\" (useAskComposer.tsx:217-220); the /ask page for the same waiting state says \"Referral request saved for {company}.\" (Ask.tsx:132); live chunk assets/useAskComposer-B37e3WlA.js carries the unconditional \"Referral request sent to \" string; askDrawer.invite.test.tsx:76 pins the wrong copy for waitingForCoverage: true. Fix per packet docs/plans/ASK-drawer-waiting-heading.md: in client/src/pages/explore/AskDrawer.tsx use the waiting wording (title \"Referral request saved\", heading \"Referral request saved for {sent.company}.\") when sent.waitingForCoverage is true and keep the sent wording for a delivered request; red-first client/src/pages/explore/askDrawer.invite.test.tsx; keep SentInviteOffer, RequestShareSheet, Track this request and every other state unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-drawer-waiting-heading.md."
     }
   ]
 }
