@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { bugsFromSummary } from "./qa-file-bugs.mjs";
+import { bugsFromSummary, planIssueActions } from "./qa-file-bugs.mjs";
 import {
   ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, SIGNED_IN_RELEASE_ATTEMPTS, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, releaseStable, runLiveQa, shouldRetrySignedIn, signInMessage,
 } from "./live-qa-signed-in.mjs";
@@ -23,14 +23,16 @@ type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabl
 type ReadResponse = { status: () => number; ok: () => boolean; url: () => string; request: () => { method: () => string } };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
-function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
+function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false, signInError = {} as Record<string, string>, launchError = "", newPageError = {} as Record<string, string> } = {}) {
   const calls: string[] = [];
   const files = new Map<string, string>();
   const lines: string[] = [];
   const summaries: string[] = [];
   const outputs: string[] = [];
   const screenshots: ScreenshotOptions[] = [];
-  const launch = async () => ({
+  const launch = async () => {
+    if (launchError) throw new Error(launchError);
+    return {
     newContext: async () => {
       let role = "";
       return {
@@ -38,10 +40,12 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
           post: async (url: string, opts: { data: { email: string; password: string } }) => {
             role = opts.data.email.split("@")[0];
             calls.push(`POST ${url} ${opts.data.email}`);
+            if (signInError[role]) throw new Error(signInError[role]);
             return { status: () => signIn[role] };
           },
         },
         newPage: async () => {
+          if (newPageError[role]) throw new Error(newPageError[role]);
           const handlers: Record<string, (arg: unknown) => void> = {};
           let width = 0, current = "", menuOpen = false, savedOpen = false, savedSettled = false;
           let savedResponse: (() => void) | undefined;
@@ -143,7 +147,8 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
       };
     },
     close: async () => {},
-  });
+  };
+  };
   const io = {
     launch,
     fetchText: async (url: string) => {
@@ -569,6 +574,43 @@ describe("runLiveQa", () => {
     expect(summary.roles[0].signIn).toMatchObject({ ok: false, status: 401 });
     expect(h.lines.join("\n")).toMatch(/seeker: sign-in failed \(401\).*reset/);
     expect(summary.roles[1].routes).toHaveLength(ROUTES.referrer.length * 2);
+  });
+
+  it("BUG-4438: writes a summary with the role's sign-in failure when the sign-in request times out", async () => {
+    const h = harness({ signInError: { referrer: "apiRequestContext.post: Timeout 30000ms exceeded." } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
+    expect(saved).toEqual(summary);
+    expect(saved.roles[0].signIn).toMatchObject({ ok: true, status: 200 });
+    expect(saved.roles[1].signIn).toMatchObject({ ok: false, status: null });
+    expect(saved.roles[1].signIn.message).toContain("Timeout 30000ms exceeded");
+    expect(h.summaries.join("")).toContain("| referrer | sign-in | |  | | FAILED: apiRequestContext.post: Timeout 30000ms exceeded. |");
+    expect(bugsFromSummary(saved).map(bug => bug.key)).toEqual(["referrer:sign-in"]);
+  });
+
+  it("BUG-4438: writes a summary with a /run failure when the browser cannot launch", async () => {
+    const h = harness({ launchError: "browser launch failed" });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
+    expect(saved).toEqual(summary);
+    expect(saved.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/run", fails: [expect.stringContaining("could not complete")] }));
+    expect(bugsFromSummary(saved).map(bug => bug.key)).toEqual(["run:/run"]);
+    expect(h.summaries.join("")).toContain("/run");
+  });
+
+  it("BUG-4438: writes a summary and marks the role incomplete when a page crashes mid-run", async () => {
+    const h = harness({ newPageError: { referrer: "page crashed" } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
+    expect(saved).toEqual(summary);
+    expect(saved.roles[1].complete).toBe(false);
+    expect(saved.roles[1].routes).toContainEqual(expect.objectContaining({ route: "/run", fails: [expect.stringContaining("could not complete")] }));
+    expect(bugsFromSummary(saved).map(bug => bug.key)).toEqual(["referrer:/run"]);
+    const actions = planIssueActions({ summary: saved, openIssues: [{ number: 1, body: "<!-- live-qa-key: referrer:/queue -->" }], runUrl: "https://run" });
+    expect(actions.some(action => action.kind === "close")).toBe(false);
   });
 
   it("never prints, writes or summarises a password, even when an error message echoes one", async () => {
