@@ -1236,11 +1236,13 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // D-942: the report stream is evidence as well as the pull request. The newest report decides the row's
     // landing state for hand-off, and a row whose report and status disagree keeps that disagreement visible
     // instead of being silently counted open or done. Missing reports are not mismatches (most older done rows
-    // predate the log); only an actual latest report counts.
+    // predate the log); only an actual latest report counts. A bug-issue task has no assignment row to mark
+    // done (its status is always "todo"), so a landed bug issue is done through its report and merged fix
+    // and never carries the landed-report-not-done gap (D-972).
     const newestReport = (byTask.get(id) ?? [])[0] ?? null;
     const reportedLanded = newestReport?.status === "landed";
     const reportGap = reportedLanded && task.status !== "done"
-      ? "landed-report-not-done"
+      ? isBugIssueTask(task) ? null : "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded
       ? "done-row-without-landed-report"
       : null;
