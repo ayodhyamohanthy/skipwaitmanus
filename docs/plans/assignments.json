@@ -35131,6 +35131,28 @@
       "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 2b5aa0659): on /queue the Pass privately button (client/src/pages/MyCompanyInbox.tsx:540) opens the pass sheet GoalSheet dialog (:637) but carries no aria-haspopup=\"dialog\" and no aria-expanded={passOpen}; the same button on the conversation page (client/src/pages/conversation/ReferrerConversation.tsx:252) has aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}, and the queue's own Accept & connect button (MyCompanyInbox.tsx:552-553) has aria-expanded={acceptOpen} and aria-controls. A screen-reader user on /queue (desktop or phone) hears Pass privately, button with no indication it opens a dialog or whether it is expanded. Fix per packet docs/plans/REFER-queue-pass-button-dialog-state.md: add aria-haspopup=\"dialog\" and aria-expanded={passOpen} to the Pass privately button, keep the label, keys, aria-keyshortcuts, disabledReason, one-tap pass sheet, accept step and every other behaviour unchanged; red-first test in client/src/pages/myCompanyInbox.pendingStates.test.tsx (open the pass sheet and assert aria-haspopup=\"dialog\" and aria-expanded true while open, false after Cancel); no server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-queue-pass-button-dialog-state.md."
     },
     {
+      "id": "REFER-signin-dialog-close-label",
+      "title": "The /referrer sign-in dialog's close button is labelled \"Close setup\": label it \"Close sign in\" and keep the setup dialog's \"Close setup\" (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-signin-dialog-close-label.md",
+      "tier": 2,
+      "lane": "refer-signin-dialog-close-label",
+      "branch": "agent/queue/refer-signin-dialog-close-label",
+      "status": "todo",
+      "syncedTo": "D-1039",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "docs/plans/REFER-signin-dialog-close-label.md",
+        "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 935c38b34): client/src/pages/goal/referrer/GoalReferrer.tsx:131 renders the sign-in dialog's close button with aria-label=\"Close setup\" while the dialog's own title (:136) is \"Sign in with your work email.\" (the setup dialog at :188 correctly uses \"Close setup\"); a screen-reader user on /referrer (desktop or phone) hears \"Close setup\" for the sign-in dialog, which names a different action (D-153: names state the actual action); tests click it by that wrong name (client/src/pages/referrer.otp.test.tsx:146, client/src/pages/referrerGoal.test.tsx:83). Fix per packet docs/plans/REFER-signin-dialog-close-label.md: in client/src/pages/goal/referrer/GoalReferrer.tsx change the sign-in dialog's close button aria-label (:131) from \"Close setup\" to \"Close sign in\" (or \"Close sign-in\"); keep the setup dialog's \"Close setup\" (:188) unchanged; update client/src/pages/referrer.otp.test.tsx:146 and client/src/pages/referrerGoal.test.tsx:83 to click the new name; red-first test asserting the sign-in dialog's close button is not named \"Close setup\" and the setup dialog's stays \"Close setup\". No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-signin-dialog-close-label.md."
+    },
+    {
       "id": "BILLING-banded-plan-label",
       "title": "A seeker on an active banded paid plan is shown \"Free plan\" on /billing, told \"Your plan is Free\", and given no Cancel renewal control while /plans shows the same plan as \"Your plan\": recognise banded plan ids as paid on Billing (D-968, D-219)",
       "row": "ROADMAP",
