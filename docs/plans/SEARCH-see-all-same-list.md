@@ -373,6 +373,25 @@ Code read (main `a1f42bbb1`):
   `universalSearch.ts`), `EXPLORE-paged-location-copy` (PR #3619 merged; owns `SearchJobList.tsx`
   copy), `EXPLORE-pager-url`, `SEARCH-api-paging`, `SEARCH-location-total`.
 
+## Evidence (22 Dec 2026, branch merged with `origin/main` `81abfa01a`)
+
+- Red first: `shared/jobsResults.test.ts` failed 4 tests on `loc` read/emit and the missing copy
+  helper; `/jobs` tests failed 6 (ranked line, split headings, no-match sentence, Location filter
+  dropping `loc`, default location, paged links); SSR tests failed 4; the box link tests failed on
+  the old `location=` hrefs and filtered-count labels before the fix.
+- Focused after the fix with `origin/main` merged: 11 files, 888 tests passed (`shared/jobsResults`,
+  `shared/jobsListPageHtml`, `scripts/jobsListPageFunction`, `scripts/llmsTxt`, `universalSearch`,
+  `SearchJobsPaged`, `JobsResultsPage`, `JobsResultsFilters`, `useJobsResultsNavigation`,
+  `jobsLocationDefault`, `jobsResultsClient`).
+- Full gate on the branch merged with `origin/main`: `pnpm check` clean;
+  `node scripts/design-token-audit.mjs` OK; `bash scripts/lint-deploy-migrations.sh` exit 0;
+  `node scripts/check-deploy-triggers.mjs` exit 0; `pnpm build` exit 0;
+  `LANG=en_US.UTF-8 pnpm vitest run` 29,458 passed / 12 failed, every failure outside this change:
+  the 3 known macOS script tests (`branchHygiene`, `syncClone`, `syncTidy`), 2 pre-existing failures
+  reproduced on pristine `origin/main` (`postOpportunity`, `jobAsk`), and 7 load flakes that pass
+  when re-run alone.
+- Live readback after deploy: recorded in the landing report (D-520 (4)).
+
 ## Status
 
-- SEARCH-see-all-same-list: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2807 — 2026-12-22 — branch agent/queue/search-see-all-same-list.
+- SEARCH-see-all-same-list: done — 0960ed127 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2807 — 2026-12-22 — branch agent/queue/search-see-all-same-list. `shared/jobsResults.ts` reads and emits `loc` on `/jobs` links (strict `location` wins when both arrive) and shares `locatedJobsNoMatchSentence`; `/jobs` renders `loc` as a ranked place (paged count line, split headings, no-match sentence, "Showing jobs in <place> first." with "Show jobs everywhere", empty strict Location filter, page links keeping `loc`, Location filter dropping it); the SSR `/jobs` renders the same ranked markup with JSON-LD `numberOfItems` = total; the box's "See all jobs" link uses `loc=<place>` for ranked-place branches and names the ranked `total` ("See all 11,800 jobs for “dev”") while strict place-only and work-mode branches keep `location=` and their labels; `SearchJobsPaged` pager filters carry `loc`; `llms.txt` documents the `/jobs` `loc` read. No schema, migration, route, API shape, filter, ranking-order, switch, key, dependency, price, money, login, identity, privacy or legal change.
