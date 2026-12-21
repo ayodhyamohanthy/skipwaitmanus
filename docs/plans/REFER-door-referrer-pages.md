@@ -135,4 +135,4 @@ company-page, demand-line, worldwide/loading and shell entries above; `REFER-com
 
 ## Status
 
-- `REFER-door-referrer-pages`: registered by D-973 (CEO review) — packet ready for the picker.
+- `REFER-door-referrer-pages`: in progress — new-provider-19/deepseekv4.1-flash-1214 · cc05 — 2026-12-21 — branch agent/queue/refer-door-referrer-pages.
