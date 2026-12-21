@@ -264,7 +264,11 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     // what we know, and the action to ask for a referral - rather than a 503. An error page told the visitor the
     // product was broken when the truth was "still gathering". 503 is reserved for a directory read failure, which
     // the route still raises as `unreadable`, the one case where we genuinely know nothing.
-    return { kind: "document", status: 200, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
+    // COMPANY-seo-fast-fallback: a company that exists but has not been gathered answers with its own page rather
+    // than a 503 - for the worldwide door, which is where the alerts came from. A directory door keeps its 503: its
+    // page already has honest states for a failing, stale or expired source, and its contract is pinned by e2e.
+    const status = target.kind === "worldwide" ? 200 : 503;
+    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
   }
 
   return {

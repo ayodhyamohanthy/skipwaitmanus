@@ -148,11 +148,11 @@ describe("directory company documents", () => {
     expect(documentOf(await unverified.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "empty", sources: [] });
   });
 
-  it("a failing or stale catalogue source is an unavailable page (200), never a healthy empty list", async () => {
+  it("a failing or stale catalogue source is unavailable (503), never a healthy empty list", async () => {
     for (const source of [greenhouseSource({ status: "failing" }), greenhouseSource({ lastFetchedAt: new Date(T0 - 6 * HOUR + 4 * MIN) }), greenhouseSource({ lastFetchedAt: null }), greenhouseSource({ provider: "workday" })]) {
       const h = harness({ source });
       const answer = await h.service.lookup(dir("cedar-labs"));
-      expect(answer).toMatchObject({ kind: "document", status: 200 });
+      expect(answer).toMatchObject({ kind: "document", status: 503 });
       expect(documentOf(answer)).toMatchObject({ state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false, name: "Cedar Labs" });
     }
   });
@@ -166,7 +166,7 @@ describe("directory company documents", () => {
     expect(JSON.stringify(doc)).not.toContain(CANARY);
     expect(ok.catalog.listJobs).not.toHaveBeenCalled();
     const failed = harness({ source: greenhouseSource({ provider: "ashby" }), jobs: stored, fresh: () => null });
-    expect(await failed.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200 });
+    expect(await failed.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 503 });
   });
 
   it("a failed refresh keeps the earlier successful evidence while it is still valid", async () => {
@@ -242,12 +242,12 @@ describe("directory company documents", () => {
     expect((await hidden.service.publications(null)).publications).toHaveLength(0);
   });
 
-  it("storage unavailable is an identified unavailable page (200) with the sanitized document, never a crash or an empty list", async () => {
+  it("storage unavailable is an identified 503 with the sanitized document, never a crash or an empty list", async () => {
     const memory = memoryStore();
     memory.down(true);
     const h = harness({ memory });
     const answer = await h.service.lookup(dir("cedar-labs"));
-    expect(answer).toMatchObject({ status: 200, document: { state: "unavailable", name: "Cedar Labs" } });
+    expect(answer).toMatchObject({ status: 503, document: { state: "unavailable", name: "Cedar Labs" } });
     expect(JSON.stringify(answer)).not.toContain("ECONNREFUSED");
   });
 
@@ -266,7 +266,7 @@ describe("directory company documents", () => {
     expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200 });
     await settle();
     failing.setClock(T0 + 6 * HOUR);
-    expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200, document: { state: "unavailable", jobs: [] } });
+    expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 503, document: { state: "unavailable", jobs: [] } });
     expect((await failing.service.publications(null)).publications).toHaveLength(0);
   });
 
@@ -470,7 +470,7 @@ describe("page open", () => {
     const h = harness({ answerWaitMs: 40 });
     vi.mocked(h.catalog.getSource).mockImplementation(() => new Promise(() => {}));
     const answer = await h.service.lookup(dir("cedar-labs"));
-    expect(answer).toMatchObject({ kind: "document", status: 200 });
+    expect(answer).toMatchObject({ kind: "document", status: 503 });
     expect(documentOf(answer)).toMatchObject({ state: "unavailable", name: "Cedar Labs", indexable: false });
     expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
   });
