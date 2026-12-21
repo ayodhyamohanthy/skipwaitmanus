@@ -154,13 +154,15 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await commit.click();
     await expect(page).toHaveURL(`${ORIGIN}/sign-in?intent=referrer&returnTo=%2Freferrer`);
     // D-030/D-494: the work-email account only — code first, password fallback, never social.
-    await expect(page.getByLabel("Work email", { exact: true })).toHaveAttribute("type", "email");
+    // Phone uses the compact form ("Work email"); desktop uses the full form ("Company email").
+    const emailField = page.getByLabel(/^(Work email|Company email)$/);
+    await expect(emailField).toHaveAttribute("type", "email");
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Google|Microsoft|GitHub|LinkedIn|Slack/i })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Google|Microsoft|GitHub|LinkedIn|Slack/i })).toHaveCount(0);
     await page.getByRole("button", { name: "Sign in with password instead" }).click();
     await expect(page.getByLabel("Password")).toBeVisible();
-    await expect(page.getByLabel("Work email")).toBeVisible();
+    await expect(page.getByLabel(/^(Work email|Company email)$/)).toBeVisible();
     await page.goto(`${ORIGIN}/referrer`);
     await page.reload();
     await expect(page.getByRole("dialog")).toHaveCount(0);
