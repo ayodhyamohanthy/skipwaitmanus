@@ -10,6 +10,27 @@ import { isSourceAdmitted } from "./sourceAdmission";
 import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
 
+/**
+ * Some employers publish Greenhouse jobs with their own career-site URL template, and the payload's
+ * `absolute_url` then carries the literal placeholder segment `:title` (measured 21 Dec 2026 on Wiz:
+ * https://www.wiz.io/careers/job/4737076006/:title?gh_jid=4737076006). Wiz's router tolerates it today; the
+ * next employer's will not, and a literal placeholder is never a link we should hand a seeker. Substitute a
+ * slug of the posting's own title, and drop the segment when there is no title to build one from.
+ */
+export function normalizeApplyUrl(url: string, title: string): string {
+  if (!url.includes(":title")) return url;
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return url; }
+  const segments = parsed.pathname.split("/");
+  const index = segments.findIndex(segment => segment === ":title");
+  if (index === -1) return url;
+  const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  if (slug) segments[index] = slug;
+  else segments.splice(index, 1);
+  parsed.pathname = segments.join("/").replace(/\/{2,}/g, "/");
+  return parsed.toString();
+}
+
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
 
 const greenhouseBoardResponseSchema = z.object({
@@ -849,7 +870,7 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: job.departments?.[0]?.name ?? null,
-      applyUrl: job.absolute_url,
+      applyUrl: normalizeApplyUrl(job.absolute_url, job.title),
       snippet: plainTextSnippet(job.content),
       publishedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toISOString() : null,
       ...(employmentType ? { employmentType } : {}),

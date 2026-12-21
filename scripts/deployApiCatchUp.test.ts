@@ -28,6 +28,20 @@ const base = {
 };
 
 describe("the owed-deploy decision", () => {
+  it("does not dispatch when production already serves the commit a dispatched run would build", () => {
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves the newest green main commit itself,
+    // so that is the commit to compare production with. Equal shas mean the run would rebuild the live commit,
+    // verify it and report a success nobody can act on - five of those ran on 21 Dec 2026.
+    const decision = decideApiCatchUp({ ...base, newestGreen: LIVE });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toContain("nothing to deploy");
+  });
+
+  it("still dispatches when production is behind the newest green main commit", () => {
+    const decision = decideApiCatchUp({ ...base, newestGreen: HEAD });
+    expect(decision.deploy).toBe(true);
+  });
+
   it("deploys when the live API is behind, an API path changed and the last run was refused", () => {
     expect(decideApiCatchUp(base)).toMatchObject({ deploy: true, notice: false, reason: expect.stringMatching(/server\/db\.ts/) });
   });

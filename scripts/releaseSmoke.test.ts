@@ -435,6 +435,9 @@ function notifyScript(file: string, status: string, workflow: string, sha: strin
   return body.join("\n")
     .replace(/\$\{\{\s*job\.status\s*\}\}/g, status)
     .replace(/\$\{\{\s*github\.workflow\s*\}\}/g, workflow)
+    // REL-web-follows-api: the incident names the commit the run actually deployed, which is the resolved target,
+    // not the run head. The helper substitutes both so a workflow may use either.
+    .replace(/\$\{\{\s*steps\.target\.outputs\.sha\s*\}\}/g, sha)
     .replace(/\$\{\{\s*github\.sha\s*\}\}/g, sha);
 }
 

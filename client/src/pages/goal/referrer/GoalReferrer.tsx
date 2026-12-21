@@ -83,7 +83,7 @@ function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
 function GoalVerifyGate() {
   return (
     <section className="mt-6 max-w-[640px]">
-      <GoalNextStep reason="Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.">
+      <GoalNextStep reason="Confirm a company email with a one-time code to review the role and note before you choose. Your name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.">
         <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
       </GoalNextStep>
     </section>

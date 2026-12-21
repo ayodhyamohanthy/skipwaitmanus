@@ -11,9 +11,9 @@ export const CLI = fileURLToPath(new URL("./next-task.mjs", import.meta.url));
 const dirs: string[] = [];
 export const cleanupFixtures = () => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true }));
 
-export interface FixtureOptions { delayMs?: number; throwOnCi?: boolean }
+export interface FixtureOptions { delayMs?: number; throwOnCi?: boolean; tasks?: number }
 
-export function fixture({ delayMs = 0, throwOnCi = false }: FixtureOptions = {}) {
+export function fixture({ delayMs = 0, throwOnCi = false, tasks = 1 }: FixtureOptions = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "single-flight-"));
   dirs.push(dir);
   const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
@@ -27,10 +27,13 @@ export function fixture({ delayMs = 0, throwOnCi = false }: FixtureOptions = {})
   git("config", "user.email", "fixture@example.test");
   git("remote", "add", "origin", remote);
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
+  // `tasks` lets a test start several sessions at once: each row gets its own lane and branch, so a session that
+  // loses the claim race for one row has another eligible row to take.
+  const ids = Array.from({ length: Math.max(1, tasks) }, (_, i) => String.fromCharCode(65 + i));
   writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
     version: 1, repo: "o/r",
-    tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "a",
-      branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
+    tasks: ids.map(id => ({ id, title: `Fixture task ${id}`, row: id, packet: "docs/plans/test.md", tier: 2, lane: id.toLowerCase(),
+      branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [], syncedTo: "D-001" })),
   }));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));

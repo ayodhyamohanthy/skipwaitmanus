@@ -2337,10 +2337,31 @@ describe("D-942: the latest report and the assignment row agree", () => {
   const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
     statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
 
-  it("withholds a latest-landed row still marked todo from open-build hand-off and shows it stale", () => {
-    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
+  it("withholds a latest-landed row still marked todo from build, hands its landed-report re-sync and shows it stale", () => {
+    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(pick([row("A")], { reports: [report("A", "landed")] }).kind).not.toBe("build");
+    // Once the row is marked done, the row is withheld from build and the next build (B) is handed.
+    expect(pick([row("A", { status: "done" }), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
     const rows = board([row("A")], [report("A", "landed")]);
     expect(rows[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("tells the landed-report re-sync to set the row done, keep its fields and report landed", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed")] });
+    const text = renderPick(picked as never, { who: "Kimi · r1", date: "2026-10-20", claimed: true, register: registerOf([]) });
+    expect(text).toContain('set A\'s "status" to "done"');
+    expect(text).toContain('preserving its "syncedTo", "owns", "note"');
+    expect(text).toContain("--report landed --task A");
+  });
+
+  it("shows a landed bug-issue task done with no report gap and keeps it out of the latest-landed mismatch list", () => {
+    const bug = row("BUG-3632", { row: "PICKER-bug-issues", bugIssue: true, issueNumber: 3632 });
+    const rows = board([bug], [report("BUG-3632", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "BUG-3632", state: "done", reportGap: null });
+    expect(rows.filter(r => r.reportGap)).toEqual([]);
+    expect(pick([bug], { reports: [report("BUG-3632", "landed")] })).toMatchObject({ kind: "none" });
+    // The audit flag for an assignment row stays: a done row whose latest report is not landed is still flagged.
+    expect(board([row("A", { status: "done" })], [report("A", "review")])[0]).toMatchObject({ state: "done", reportGap: "done-row-without-landed-report" });
   });
 
   it("keeps a latest-landed row whose assignment row is done clean", () => {

@@ -4,6 +4,7 @@ import { createPool } from "mysql2/promise";
 import { sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { jobFunctionSchema } from "../shared/jobFunctions";
+import { jobTitleTermPattern } from "../shared/jobTitleTerms";
 import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema, jobsResultsResponseSchema } from "../shared/jobsResults";
 import { createGazetteer, gazetteerSchema } from "./gazetteer";
 import { createJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
@@ -259,12 +260,16 @@ describe("job explorer SQL plan", () => {
     }
   });
 
-  it("parameterizes and escapes q across title, stored snippet, company and existing location search", () => {
+  it("parameterizes q as bounded whole-word title terms instead of raw substring LIKE", () => {
     const q = "50%_\\' OR 1=1 --";
     const statement = render(buildJobExplorerQueries(query({ q }), now).summary);
     expect(statement.sql).not.toContain(q);
-    for (const column of ["j.title", "j.snippet", "c.name", "j.locations"]) expect(statement.sql).toContain(`${column} LIKE ?`);
-    expect(statement.params).toEqual(expect.arrayContaining(Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%")));
+    expect(statement.sql).toContain("REGEXP_LIKE");
+    expect(statement.sql).not.toContain("j.snippet LIKE ?");
+    expect(statement.sql).not.toContain("c.name LIKE ?");
+    expect(statement.sql).not.toContain("j.locations LIKE ?");
+    expect(statement.params).toContain(jobTitleTermPattern("50", "[:alnum:]"));
+    expect(statement.params.some(param => typeof param === "string" && param.includes("OR 1=1"))).toBe(false);
   });
 
   it("filters employment type, posted salary, the presence verdict and directory industry (JOBS-filters-more)", () => {
@@ -352,28 +357,42 @@ describe("job explorer SQL plan", () => {
     expect(relevant.params).toContain('"frontend developer"');
   });
 
-  it("P0-title-search (D-500): short-word and stopword queries keep the bounded AND-of-OR title LIKE reading as the fallback", () => {
+  it("JOBS-short-role-word-substring (D-961): short-word and stopword queries read whole-word title terms with reviewed synonyms", () => {
     const shortWord = render(buildJobExplorerQueries(query({ q: "sr frontend developer" }), now).summary);
     expect(shortWord.sql).not.toContain("MATCH(j.title)");
-    expect(shortWord.sql).toContain("AND");
-    expect(shortWord.params).toContain("%frontend%");
-    expect(shortWord.params).toContain("%front-end%");
-    expect(shortWord.params).toContain("%engineer%");
-    expect(shortWord.params).toContain("%developer%");
+    expect(shortWord.sql).not.toContain("j.snippet LIKE ?");
+    expect(shortWord.sql).toContain("REGEXP_LIKE");
+    expect(shortWord.params).toEqual(expect.arrayContaining([
+      jobTitleTermPattern("sr", "[:alnum:]"),
+      jobTitleTermPattern("senior", "[:alnum:]"),
+      jobTitleTermPattern("frontend", "[:alnum:]"),
+      jobTitleTermPattern("engineer", "[:alnum:]"),
+      jobTitleTermPattern("developer", "[:alnum:]"),
+    ]));
 
     const sde = render(buildJobExplorerQueries(query({ q: "sde 2" }), now).summary);
-    expect(sde.params).toContain("%software engineer%");
-    expect(sde.params).toContain("%software development engineer%");
-    expect(sde.params).toContain("%ii%");
+    expect(sde.sql).not.toContain("MATCH(j.title)");
+    expect(sde.params).toEqual(expect.arrayContaining([
+      jobTitleTermPattern("software engineer", "[:alnum:]"),
+      jobTitleTermPattern("software development engineer", "[:alnum:]"),
+      jobTitleTermPattern("ii", "[:alnum:]"),
+    ]));
 
     const srPm = render(buildJobExplorerQueries(query({ q: "sr product manager" }), now).summary);
-    expect(srPm.params).toContain("%senior%");
-    expect(srPm.params).toContain("%pm%");
+    expect(srPm.sql).not.toContain("MATCH(j.title)");
+    expect(srPm.params).toEqual(expect.arrayContaining([
+      jobTitleTermPattern("senior", "[:alnum:]"),
+      jobTitleTermPattern("pm", "[:alnum:]"),
+      jobTitleTermPattern("product manager", "[:alnum:]"),
+    ]));
 
     const stopword = render(buildJobExplorerQueries(query({ q: "manager with people" }), now).summary);
     expect(stopword.sql).not.toContain("MATCH(j.title)");
-    expect(stopword.params).toContain("%manager%");
-    expect(stopword.params).toContain("%people%");
+    expect(stopword.sql).not.toContain("j.snippet LIKE ?");
+    expect(stopword.params).toEqual(expect.arrayContaining([
+      jobTitleTermPattern("manager", "[:alnum:]"),
+      jobTitleTermPattern("people", "[:alnum:]"),
+    ]));
   });
 
   it.each([["day", "2026-12-01"], ["week", "2026-11-25"], ["month", "2026-11-02"]])("uses app-clock rolling %s dates, excluding null and future dates", (posted, day) => {
@@ -1218,8 +1237,10 @@ describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer +
     await test.store.results(query({ q: typed }));
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
     const summary = statements[0]!;
-    expect(summary.params).toContain(companyPattern);
-    expect(summary.params).toContain(titlePattern);
+    const company = companyPattern.slice(1, -1);
+    const titleTerm = titlePattern.slice(1, -1);
+    expect(summary.params).toContain(jobTitleTermPattern(company, "[:alnum:]", true));
+    expect(summary.params).toContain(jobTitleTermPattern(titleTerm, "[:alnum:]"));
     expect(summary.params.some(param => typeof param === "string" && param.toLowerCase() === "%at%")).toBe(false);
     const page = statements[statements.length - 1]!;
     expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC");
@@ -1233,10 +1254,11 @@ describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer +
     await plain.store.results(query({ q: "engineer stripe" }));
     const withAtSummary = render(withAt.execute.mock.calls[0]![0] as SQL);
     const plainSummary = render(plain.execute.mock.calls[0]![0] as SQL);
-    // The raw phrase still appears in the LIKE fallback, and the stripped terms match the same rows.
+    // D-961: the short "at" query reads the same whole-word terms as the plain query (engineer + stripe).
+    expect(withAtSummary.sql).not.toContain("MATCH(j.title)");
+    expect(withAtSummary.params).toContain(jobTitleTermPattern("engineer", "[:alnum:]"));
+    expect(withAtSummary.params).toContain(jobTitleTermPattern("stripe", "[:alnum:]", true));
     const mentionsStripe = (params: readonly unknown[]) => params.some(param => typeof param === "string" && param.toLowerCase().includes("stripe"));
-    expect(withAtSummary.params).toContain("%engineer at stripe%");
-    expect(mentionsStripe(withAtSummary.params)).toBe(true);
     expect(mentionsStripe(plainSummary.params)).toBe(true);
     expect(withAtSummary.params.some(param => typeof param === "string" && param.toLowerCase() === "%at%")).toBe(false);
   });
@@ -1245,8 +1267,8 @@ describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer +
     const atAndT = companySearchFixture();
     await atAndT.store.results(query({ q: "engineer at AT&T" }));
     const atAndTSummary = render(atAndT.execute.mock.calls[0]![0] as SQL);
-    expect(atAndTSummary.params).toContain("%at%");
-    expect(atAndTSummary.params).toContain("%t%");
+    expect(atAndTSummary.params).toContain(jobTitleTermPattern("at", "[:alnum:]", true));
+    expect(atAndTSummary.params).toContain(jobTitleTermPattern("t", "[:alnum:]"));
     // "jobs at stripe" keeps D-765's company-search-word path (no job-title word, so it resolves the company):
     // D-783's job-word stripper reads the listed companies, sees Stripe in the kept words, and leaves the
     // query to the company-search-word path.
@@ -1420,7 +1442,7 @@ describe("SEARCH-role-company-place-alias (D-868): role + company when the name 
     expect(result.splitLocation).toBeUndefined();
     expect(result.splitQuery).toBeUndefined();
     const summary = render(test.execute.mock.calls[1]![0] as SQL);
-    expect(summary.params.some(value => typeof value === "string" && value.includes(company))).toBe(true);
+    expect(summary.params).toContain(jobTitleTermPattern(company, "[:alnum:]", true));
     const page = render(test.execute.mock.calls[6]![0] as SQL);
     expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
     expect(page.params).toContain(`%${company}%`);
@@ -1487,7 +1509,8 @@ describe("SEARCH-in-company-query (D-896): 'jobs/engineer in <listed company>' r
     expect(test.execute).toHaveBeenCalledTimes(7);
     expect(render(test.execute.mock.calls[0]![0] as SQL).params).toContain("stripe%");
     const summary = render(test.execute.mock.calls[1]![0] as SQL);
-    expect(summary.params).toContain("%engineer at stripe%");
+    expect(summary.params).toContain(jobTitleTermPattern("engineer", "[:alnum:]"));
+    expect(summary.params).toContain(jobTitleTermPattern("stripe", "[:alnum:]", true));
     expect(summary.params.some(value => typeof value === "string" && value.toLowerCase() === "%engineer in stripe%")).toBe(false);
   });
 
@@ -1937,17 +1960,94 @@ describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay whole to
     }
   });
 
-  it("leaves a plain one-letter query and existing short-term queries unchanged", () => {
+  it("JOBS-short-role-word-substring (D-961): reads a plain one-letter query and existing short-term queries as whole-word title terms", () => {
     const single = summaryFor("c");
-    expect(single.sql).toContain("j.title LIKE ?");
-    expect(single.sql).toContain("j.snippet LIKE ?");
-    expect(single.sql).toContain("c.name LIKE ?");
-    expect(single.sql).toContain("j.locations LIKE ?");
-    expect(single.params).toContain("%c%");
+    expect(single.sql).not.toContain("MATCH(j.title)");
+    expect(single.sql).toContain("REGEXP_LIKE");
+    expect(single.sql).not.toContain("j.snippet LIKE ?");
+    expect(single.sql).not.toContain("c.name LIKE ?");
+    expect(single.sql).not.toContain("j.locations LIKE ?");
+    expect(single.params).toContain(jobTitleTermPattern("c", "[:alnum:]"));
+    expect(single.params).not.toContain("%c%");
 
     const short = summaryFor("sr frontend developer");
     expect(short.sql).not.toContain("MATCH(j.title)");
-    expect(short.params).toEqual(expect.arrayContaining(["%frontend%", "%front-end%", "%engineer%", "%developer%"]));
+    expect(short.sql).not.toContain("j.snippet LIKE ?");
+    expect(short.params).toEqual(expect.arrayContaining([
+      jobTitleTermPattern("sr", "[:alnum:]"),
+      jobTitleTermPattern("frontend", "[:alnum:]"),
+      jobTitleTermPattern("engineer", "[:alnum:]"),
+      jobTitleTermPattern("developer", "[:alnum:]"),
+    ]));
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role words match whole words, not snippet substrings", () => {
+  const patternOf = (text: string, whole = false) => jobTitleTermPattern(text, "[:alnum:]", whole) ?? "";
+  const summaryFor = (q: string) => render(buildJobExplorerQueries(query({ q }), now).summary);
+  const titlePatterns = (q: string) => summaryFor(q).params
+    .filter((param): param is string => typeof param === "string" && param.startsWith("(?<![[:alnum:]])"))
+    .map(param => new RegExp(param.replaceAll("[:alnum:]", "a-zA-Z0-9"), "i"));
+  const matchesAny = (patterns: readonly RegExp[], value: string) => patterns.some(pattern => pattern.test(value));
+
+  it.each([
+    ["hr", ["Senior HR Business Partner", "People Operations Partner"], ["Threat Investigator Team Lead", "Three Sixty Lead", "Part Advisor"]],
+    ["it", ["IT Helpdesk Specialist II", "Information Technology Specialist"], ["Digital Marketing Manager", "Part Advisor"]],
+    ["ai", ["AI Support Engineer, Ads", "Artificial Intelligence Researcher"], ["Maintenance Technician", "Part Advisor"]],
+    ["ui", ["UI/UX Designer | Banking", "Product Designer"], ["Building Maintenance Engineer", "Part Advisor"]],
+    ["ux", ["UX Design Intern", "Product Designer"], ["Luxury Sales Associate", "Founding Talent Recruiter"]],
+    ["qa", ["QA Automation Engineer, Oracle ERP", "Test Engineer"], ["Qatar Airways Analyst", "Part Advisor"]],
+    ["ml", ["ML Engineer", "Machine Learning Engineer, Growth"], ["HTML Email Developer", "Part Advisor"]],
+    ["pm", ["PM- Channels", "Product Manager"], ["Expansion & Market Development Manager", "Part Advisor"]],
+    ["bi", ["BI Analyst"], ["Ability Support Coordinator", "Part Advisor"]],
+    ["pr", ["PR Lead, EMEA"], ["Program Manager", "Part Advisor"]],
+  ] as const)("q=%j matches the role titles %j as whole words and never %j", (q, roles, others) => {
+    const summary = summaryFor(q);
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.sql).not.toContain("j.snippet LIKE ?");
+    expect(summary.sql).not.toContain("j.locations LIKE ?");
+    expect(summary.sql).toContain("REGEXP_LIKE");
+    expect(summary.params).toContain(patternOf(q));
+    const patterns = titlePatterns(q);
+    for (const title of roles) expect(matchesAny(patterns, title), title).toBe(true);
+    for (const title of others) expect(matchesAny(patterns, title), title).toBe(false);
+  });
+
+  it.each([
+    ["hr jobs", "hr", ["hr", "people"]],
+    ["it jobs", "it", ["it", "information technology"]],
+    ["ai jobs", "ai", ["ai", "artificial intelligence"]],
+    ["ui jobs", "ui", ["ui", "ux", "product designer"]],
+    ["ux jobs", "ux", ["ux", "ui", "product designer"]],
+    ["qa jobs", "qa", ["qa", "quality assurance", "test"]],
+    ["ml jobs", "ml", ["ml", "machine learning"]],
+    ["pm jobs", "pm", ["pm", "product manager"]],
+    ["bi jobs", "bi", ["bi"]],
+    ["pr jobs", "pr", ["pr"]],
+  ] as const)("%j strips the job word to %j and searches the reviewed whole-word alternatives", async (typed, kept, alternatives) => {
+    const test = fixture({ total: 10 });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.splitQuery).toBe(kept);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const expected = render(buildJobExplorerQueries(query({ q: kept }), now).summary);
+    const summary = statements.find(statement => statement.sql === expected.sql);
+    expect(summary, typed).toBeDefined();
+    expect(summary!.params).toEqual(expected.params);
+    expect(summary!.sql).not.toContain("j.snippet LIKE ?");
+    expect(summary!.sql).not.toContain("j.locations LIKE ?");
+    for (const alternative of alternatives) expect(summary!.params, `${typed} ${alternative}`).toContain(patternOf(alternative));
+  });
+
+  it("keeps the full-text and short-word controls unchanged", () => {
+    for (const q of ["quality assurance engineer", "human resources", "information technology", "product manager", "machine learning engineer"]) {
+      expect(summaryFor(q).sql, q).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
+    }
+    for (const [q, term] of [["ux designer", "ux"], ["qa engineer remote", "qa"], ["hr manager remote", "hr"]] as const) {
+      const summary = summaryFor(q);
+      expect(summary.sql, q).not.toContain("j.snippet LIKE ?");
+      expect(summary.params, q).toContain(patternOf(term));
+    }
   });
 });
 
@@ -3911,6 +4011,20 @@ describe("SEARCH-for-connector-query (D-964): for is a connector, not the Fortal
     return { store, execute };
   }
 
+  /**
+   * The title predicate's whole-word term pattern as the database reads it, for a match test in JS:
+   * D-961 makes a LIKE-fallback query carry `jobTitleTermPattern` regexes instead of `%word%` substrings.
+   */
+  const titleTermMatches = (params: unknown[], text: string) =>
+    params.some(param => typeof param === "string" && param.includes("(?<!")
+      && new RegExp(param.replaceAll("[:alnum:]", "a-zA-Z0-9"), "i").test(text));
+
+  /** Whether a predicate param searches for `text`, whether it carries a whole-word regex or a `%word%` LIKE. */
+  const searchesFor = (params: unknown[], text: string) =>
+    params.some(param => typeof param === "string" && (param.includes("(?<!")
+      ? new RegExp(param.replaceAll("[:alnum:]", "a-zA-Z0-9"), "i").test(text)
+      : param.toLowerCase().includes(text.toLowerCase())));
+
   it.each(["for software engineer", "for engineer"] as const)("%j does not turn for into the place Fortaleza", async typed => {
     const test = connectorFixture();
     const result = await test.store.results(query({ q: typed }));
@@ -3918,8 +4032,8 @@ describe("SEARCH-for-connector-query (D-964): for is a connector, not the Fortal
     expect(result.splitQuery).toBeUndefined();
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
     const summary = statements.find(statement => statement.sql.includes("COUNT(*) AS total"))!;
-    expect(summary.params.some(param => typeof param === "string" && param.toLowerCase().includes("engineer"))).toBe(true);
-    if (typed.includes("software")) expect(summary.params.some(param => typeof param === "string" && param.toLowerCase().includes("software"))).toBe(true);
+    expect(titleTermMatches(summary.params, "Software Engineer")).toBe(true);
+    if (typed.includes("software")) expect(titleTermMatches(summary.params, "Software")).toBe(true);
     expect(summary.params.some(param => typeof param === "string" && param.toLowerCase() === "%for%")).toBe(false);
     expect(jobsResultsResponseSchema.parse(result)).toEqual(result);
   });
@@ -3960,16 +4074,16 @@ describe("SEARCH-for-connector-query (D-964): for is a connector, not the Fortal
   });
 
   it.each([
-    ["engineer for stripe", ["%engineer%"]],
-    ["designer for stripe", ["%designer%"]],
-    ["software engineer for stripe", ["%software%", "%engineer%"]],
-  ] as const)("%j drops for and still searches the role and the company", async (typed, titlePatterns) => {
+    ["engineer for stripe", ["engineer"]],
+    ["designer for stripe", ["designer"]],
+    ["software engineer for stripe", ["software", "engineer"]],
+  ] as const)("%j drops for and still searches the role and the company", async (typed, titleWords) => {
     const test = connectorFixture();
     const result = await test.store.results(query({ q: typed }));
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
     const summary = statements.find(statement => statement.sql.includes("COUNT(*) AS total"))!;
-    expect(summary.params.some(param => typeof param === "string" && param.toLowerCase().includes("stripe"))).toBe(true);
-    for (const pattern of titlePatterns) expect(summary.params.some(param => typeof param === "string" && param.toLowerCase().includes(pattern.toLowerCase()))).toBe(true);
+    expect(searchesFor(summary.params, "stripe")).toBe(true);
+    for (const word of titleWords) expect(titleTermMatches(summary.params, word)).toBe(true);
     expect(summary.params.some(param => typeof param === "string" && param.toLowerCase() === "%for%")).toBe(false);
     const page = statements.find(statement => statement.sql.includes("LIMIT ? OFFSET ?"))!;
     expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC");
@@ -3981,8 +4095,8 @@ describe("SEARCH-for-connector-query (D-964): for is a connector, not the Fortal
     await test.store.results(query({ q: "engineer for Forbes" }));
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
     const summary = statements.find(statement => statement.sql.includes("COUNT(*) AS total"))!;
-    expect(summary.params.some(param => typeof param === "string" && param.toLowerCase().includes("engineer"))).toBe(true);
-    expect(summary.params.some(param => typeof param === "string" && param.toLowerCase().includes("forbes"))).toBe(true);
+    expect(titleTermMatches(summary.params, "Engineer")).toBe(true);
+    expect(searchesFor(summary.params, "Forbes")).toBe(true);
     expect(summary.params.some(param => typeof param === "string" && param.toLowerCase() === "%for%")).toBe(false);
   });
 
@@ -4250,5 +4364,80 @@ describe("SEARCH-region-phrase-query (D-958): a trailing region phrase answers t
     const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
     expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
     expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+});
+
+describe("SEARCH-company-remote-role-query (D-971): a listed company before remote reads the Remote work mode with the role", () => {
+  const listed = [
+    { slug: "stripe", name: "Stripe" }, { slug: "google", name: "Google" }, { slug: "meta", name: "Meta" },
+    { slug: "openai", name: "OpenAI" }, { slug: "amazon", name: "Amazon" },
+  ];
+  const remoteFacets = () => {
+    const facets = DEFAULT_FACETS();
+    facets[2] = [{ value: "remote", count: 10 }];
+    return facets;
+  };
+  const remoteStripeRow = { ...row(91), companyId: 43, companySlug: "stripe", companyName: "Stripe", title: "Software Engineer", workMode: "remote" };
+
+  it.each([
+    ["stripe remote software engineer", "stripe software engineer", 3],
+    ["stripe remote engineer", "stripe engineer", 14],
+    ["stripe remote product manager", "stripe product manager", 21],
+  ] as const)("q=%j searches %j in the Remote work mode (%i)", async (q, words, total) => {
+    const test = fixture({ total, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitQuery).toBe(words);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.jobs.map(job => job.id)).toEqual([91]);
+    expect(test.execute).toHaveBeenCalledTimes(7);
+  });
+
+  it("q=stripe remote software engineer matches q=stripe software engineer&workMode=remote", async () => {
+    const inline = fixture({ total: 3, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    inline.execute.mockResolvedValueOnce([listed, []]);
+    const explicit = fixture({ total: 3, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    const inlineResult = await inline.store.results(query({ q: "stripe remote software engineer" }));
+    const explicitResult = await explicit.store.results(query({ q: "stripe software engineer", workMode: "remote" }));
+    expect(inlineResult.splitWorkMode).toBe("remote");
+    expect(inlineResult.splitQuery).toBe("stripe software engineer");
+    expect(inlineResult.splitLocation).toBeUndefined();
+    expect(inlineResult.total).toBe(explicitResult.total);
+    expect(inlineResult.jobs.map(job => job.id)).toEqual(explicitResult.jobs.map(job => job.id));
+  });
+
+  it("keeps a non-listed first word unchanged and does not split it as a company", async () => {
+    const test = fixture({ total: 2, rows: [remoteStripeRow] });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q: "software remote engineer" }));
+    expect(result.splitWorkMode).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+
+  it("keeps an explicit work mode as typed", async () => {
+    const hybrid = fixture({ total: 10, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    const kept = await hybrid.store.results(query({ q: "stripe remote software engineer", workMode: "hybrid" }));
+    expect(kept.splitWorkMode).toBeUndefined();
+    expect(kept.splitQuery).toBeUndefined();
+  });
+
+  it("keeps an explicit location as typed", async () => {
+    const placed = fixture({ total: 10, rows: [remoteStripeRow], vocabulary: [{ locations: '["India"]', workMode: "remote" }] });
+    const located = await placed.store.results(query({ q: "stripe remote software engineer", location: "India" }));
+    expect(located.splitWorkMode).toBeUndefined();
+    expect(located.splitQuery).toBeUndefined();
+  });
+
+  it("keeps stripe remote jobs on the D-966 company-in-place split with no Remote work mode", async () => {
+    const test = fixture({ total: 110, rows: [remoteStripeRow], vocabulary: [{ locations: '["Remote"]', workMode: "remote" }] });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q: "stripe remote jobs" }));
+    expect(result.splitQuery).toBe("stripe");
+    expect(result.splitLocation).toBe("remote");
+    expect(result.splitWorkMode).toBeUndefined();
+    expect(result.total).toBe(110);
   });
 });

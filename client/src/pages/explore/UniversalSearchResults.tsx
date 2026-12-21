@@ -7,6 +7,8 @@
 // An empty job list while no source is live says so instead of claiming no
 // such job (D-175).
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { JobsResultsResponse } from "@shared/jobsResults";
 import { SEARCH_JOB_LIMIT, type SearchJobLink } from "@shared/search";
 import { GoalButton, GoalJobTitleLink } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
@@ -15,7 +17,7 @@ import { SaveSearchAlertButton } from "./SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { WALL_JOB_MARKER_TEXT, wallJobAskHref } from "@shared/wallJobMarker";
 import { JobList, ListUpdatedLine, LocatedJobs } from "./SearchJobList";
-import { SearchJobsPaged } from "./SearchJobsPaged";
+import { SearchJobsPaged, readExplorePage } from "./SearchJobsPaged";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
@@ -61,12 +63,38 @@ function JobLinkCard({ link, onOpen, marked }: { link: SearchJobLink; onOpen(slu
   );
 }
 
+/**
+ * D-1020: the query key SearchJobsPaged uses for the same answer (its own request is not duplicated). The
+ * "See all jobs" link reads total/locationTotal from that cached answer so its label names the set it opens.
+ */
+function pagedCountsKey(state: UniversalSearchState) {
+  const location = state.location ?? "";
+  const rankedLocation = state.rankedLocation ?? location;
+  const named = namedCompany(state);
+  const remoteJobs = state.remoteJobs === true;
+  const splitWorkMode = state.splitWorkMode;
+  const remoteInPlace = splitWorkMode === "remote" && Boolean(state.splitLocation);
+  const splitEmploymentType = state.splitEmploymentType;
+  const splitLevel = state.splitLevel;
+  const rankedQuery = state.rankedQuery ?? (remoteInPlace ? "" : named && state.kind === "company-website" ? named.name : state.query.trim());
+  const pagedQuery = splitEmploymentType || splitWorkMode || splitLevel !== undefined ? (state.splitQuery ?? "") : rankedQuery;
+  const page = readExplorePage(typeof window !== "undefined" ? window.location.search : "");
+  return ["explore-jobs-results", pagedQuery, rankedLocation, splitWorkMode ?? "", splitEmploymentType ?? "", splitLevel ?? "", page] as const;
+}
+
 export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearchResultsProps) {
   const [, navigate] = useLocation();
   const listedJobs = state.status === "ready" ? state.jobs : [];
   const listedLink = state.status === "ready" && state.jobLink ? state.jobLink.url : "";
   // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
   const markers = useWallJobMarkers([...listedJobs.map(job => job.applyUrl), ...(listedLink ? [listedLink] : [])]);
+  // D-1020: read the paged list's own answer from the cache (enabled: false never fetches); no count until it is there.
+  const pagedCounts = useQuery<JobsResultsResponse | undefined>({
+    queryKey: pagedCountsKey(state),
+    queryFn: () => undefined,
+    enabled: false,
+    staleTime: 60_000,
+  });
   if (state.status !== "ready") return null;
   const { jobLink, jobs } = state;
   // A marked job's ask opens that post's own link (/ask?post=<id>&job=<link>), so the request carries the
@@ -145,6 +173,12 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.
   const namedLabel = state.kind === "company-website" && named ? named.name : state.query.trim();
+  // D-1020: the link names the set it opens — the place-filtered count and place when the paged answer has
+  // locationTotal, the worldwide total when there is no place, and the numberless label when neither is known.
+  const seeAllCount = paged ? (rankedLocation ? pagedCounts.data?.locationTotal : pagedCounts.data?.total) : undefined;
+  const seeAllLabel = seeAllCount !== undefined
+    ? `See all ${seeAllCount.toLocaleString()} ${seeAllCount === 1 ? "job" : "jobs"} for “${namedLabel}”${rankedLocation ? ` in ${rankedLocation}` : ""}`
+    : `See all jobs for “${namedLabel}”`;
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
@@ -159,7 +193,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
       ) : paged ? (
         <SearchJobsPaged key={`${pagedQuery}|${rankedLocation}|${splitWorkMode ?? ""}|${splitEmploymentType ?? ""}|${splitLevel ?? ""}`} query={pagedQuery} location={rankedLocation} workMode={splitWorkMode} employmentType={splitEmploymentType} level={splitLevel} onOpenJobLink={onOpenJobLink} fallback={plainList} />
       ) : plainList}
-      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{namedLabel}”</Link></p> : null}
+      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>{seeAllLabel}</Link></p> : null}
     </section>
   );
 }

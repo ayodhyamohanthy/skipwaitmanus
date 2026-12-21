@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { companyFirstRemoteQuery, isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -30,7 +30,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { correctedMixedCompanyQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord, aliasResolution } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -183,6 +183,31 @@ export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJo
     validator.assertAvailable();
     return remoteRows.slice(0, SEARCH_JOB_LIMIT).map(row => ({ ...row, locationMatch: true }));
   }
+  // SEARCH-bare-career-stage-query (D-1018): a bare career-stage phrase has no title predicate; the SQL
+  // read is newest first with the level filter, and jobs in `location` come first when a place was given.
+  if (level !== undefined && !query.trim()) {
+    const read = async (place?: string) => validator.validate(await readCatalogWithRetry(() =>
+      place === undefined
+        ? deps.searchJobs("", SEARCH_JOB_LIMIT * 5, undefined, ownCompanyIds, undefined, undefined, level)
+        : deps.searchJobs("", SEARCH_JOB_LIMIT * 5, place, ownCompanyIds, undefined, undefined, level)));
+    if (!location) {
+      const rows = await read();
+      validator.assertAvailable();
+      return rows.slice(0, SEARCH_JOB_LIMIT);
+    }
+    let matches: ReturnType<Awaited<ReturnType<typeof loadJobPlaceResolver>>["matcher"]>;
+    try {
+      matches = (await loadJobPlaceResolver()).matcher(location);
+    } catch {
+      throw new SearchRecoveryError("location_resolver");
+    }
+    const local = await read(location);
+    const all = await read();
+    validator.assertAvailable();
+    const localIds = new Set(local.map(row => row.id));
+    const elsewhere = all.filter(row => !localIds.has(row.id));
+    return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))].slice(0, SEARCH_JOB_LIMIT);
+  }
   // The extra arguments travel only when the search names a company or filters a level, so every other read is exactly as before.
   const own = ownCompanyIds.length > 0 ? new Set(ownCompanyIds) : undefined;
   const read = async (place?: string) => validator.validate(await readCatalogWithRetry(() => {
@@ -281,6 +306,36 @@ export async function rankedSearchPage(
     return {
       jobs: rows.map(row => ({ ...row, locationMatch: true })),
       total: page.total,
+      ...(updatedAt ? { updatedAt } : {}),
+    };
+  }
+  // SEARCH-bare-career-stage-query (D-1018): a bare career-stage phrase pages the level filter with no
+  // title predicate; the SQL read ranks jobs in `location` first when a place was given.
+  if (level !== undefined && !query.trim()) {
+    const readPage = deps.searchJobsPage;
+    const page: { jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string } = readPage
+      ? await readCatalogWithRetry(() => readPage("", SEARCH_JOB_LIMIT, offset, location, ownCompanyIds, undefined, undefined, level))
+      : await (async () => {
+        const rows = await readCatalogWithRetry(() => deps.searchJobs("", offset + SEARCH_JOB_LIMIT, location, ownCompanyIds, undefined, undefined, level));
+        const slice = rows.slice(offset, offset + SEARCH_JOB_LIMIT);
+        return { jobs: slice, total: Math.max(rows.length, offset + slice.length) };
+      })();
+    const rows = validator.validate(page.jobs);
+    validator.assertAvailable();
+    const updatedAt = page.updatedAt ?? latestUpdatedAt(rows);
+    if (!location) return { jobs: rows, total: page.total, ...(updatedAt ? { updatedAt } : {}) };
+    let matches: ReturnType<Awaited<ReturnType<typeof loadJobPlaceResolver>>["matcher"]>;
+    try {
+      matches = (await loadJobPlaceResolver()).matcher(location);
+    } catch {
+      throw new SearchRecoveryError("location_resolver");
+    }
+    const local = rows.filter(row => matches(row.locations, row.workMode));
+    const elsewhere = rows.filter(row => !matches(row.locations, row.workMode));
+    return {
+      jobs: [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))],
+      total: page.total,
+      ...(page.localTotal !== undefined ? { localTotal: page.localTotal } : {}),
       ...(updatedAt ? { updatedAt } : {}),
     };
   }
@@ -1001,6 +1056,15 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         if (await knownPlace(candidate.place)) {
           place = candidate.place;
           words = candidate.query;
+        } else {
+          // D-971 (SEARCH-company-remote-role-query): "stripe remote software engineer" — the words
+          // before "remote" name a listed company, not a place; keep the company and the role as the
+          // search text ("stripe software engineer"), the same search as the company-and-role control.
+          const companyFirst = companyFirstRemoteQuery(query);
+          const companyMatches = companyFirst ? matchedFor(companyFirst.company) : [];
+          if (companyFirst && companyMatches.some(company => isExactCompanyName(companyFirst.company, company.name, COMPANY_NAME_ALIASES[company.slug]))) {
+            searchText = companyFirst.query;
+          }
         }
       } else {
         // D-915: "jobs in india remote jobs" — no trailing-place split, so read the in-place remote phrase.
@@ -1428,6 +1492,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     ...(splitLevel ? { splitLevel } : {}),
     ...(splitPlaceOnly ? { splitPlaceOnly: true as const } : {}),
     ...typo,
+    // SEARCH-company-alias-abbreviations: a shorthand ("JPMC") resolved to a company says which one, so the page
+    // can show "Showing JPMorgan Chase for JPMC." instead of presenting a company the person did not type.
+    ...(typo.correctedQuery ? {} : (() => { const alias = aliasResolution(matched, searchText); return alias ? { aliasFor: alias } : {}; })()),
     ...(offsetRequested ? { total: pageTotal, nextOffset: searchNextOffset(pageOffset, rankedJobs.length, pageTotal) } : {}),
     ...(offsetRequested && effectiveLocation && pageLocalTotal !== undefined ? { locationTotal: pageLocalTotal } : {}),
   });
@@ -1907,6 +1974,13 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
     const queryMatch: SQL = sql`1 = 1`;
     const placeFilter = await placeFilterFor(queryMatch);
     return { eligibilityBase, queryMatch, placeFilter, order: newestFirst, rowsFrom, remote: true };
+  }
+  // SEARCH-bare-career-stage-query (D-1018): a bare career-stage phrase has no title predicate; the level
+  // filter is in eligibilityBase, the list is newest first, and the place filter ranks/counts when a place is given.
+  if (level !== undefined && !query.trim()) {
+    const queryMatch: SQL = sql`1 = 1`;
+    const placeFilter = await placeFilterFor(queryMatch);
+    return { eligibilityBase, queryMatch, placeFilter, order: newestFirst, rowsFrom, remote: false, employment: true };
   }
   const { queryMatch, titleOrder } = await buildTitleQueryMatch(db, query, own, withPatterns);
   const placeFilter = await placeFilterFor(queryMatch);
