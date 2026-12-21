@@ -635,3 +635,36 @@ describe("a verified source that has written no rows is not complete (owner, 21 
     expect(rowsRes.body.jobs.length).toBeGreaterThan(0);
   });
 });
+
+describe("a create writes the source's rows before it answers (owner, 21 Dec 2026)", () => {
+  const body = { companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" };
+
+  it("syncs the new source and says it wrote the rows", async () => {
+    const syncSource = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app } = appWith({ syncSource, readBoard: async () => ({ ok: true, jobs: 24 }) });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(201);
+    expect(res.body.synced).toBe(true);
+    expect(res.body.source.jobs).toBe(24);
+    expect(syncSource).toHaveBeenCalledWith(expect.objectContaining({ id: 9, companyId: 10, provider: "greenhouse", boardToken: "acme", status: "verified" }));
+  });
+
+  it("still answers 201 when the write does not finish, and says the rows are not there yet", async () => {
+    const syncSource = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ syncSource, syncTimeoutMs: 20 });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(201);
+    expect(res.body.synced).toBe(false);
+    expect(res.body.syncReason).toContain("did not finish within");
+    expect(store.createJobSource).toHaveBeenCalled();
+  });
+
+  it("syncs a source it re-verifies as well", async () => {
+    const syncSource = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app } = appWith({ syncSource });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(200);
+    expect(res.body.synced).toBe(true);
+    expect(syncSource).toHaveBeenCalledWith(expect.objectContaining({ id: 5, status: "verified" }));
+  });
+});

@@ -76,6 +76,10 @@ export type JobCatalogRouteDeps = {
   boardReadTimeoutMs?: number;
   /** How long the whole create may take before it answers with the step it reached. Defaults to CREATE_DEADLINE_MS. */
   createDeadlineMs?: number;
+  /** Writes a verified source's rows straight away, so a source seconds old is not empty until the next sweep. */
+  syncSource?: (source: CatalogSourceRow) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
+  /** How long that write may take before the create answers without it. Defaults to SYNC_ON_CREATE_TIMEOUT_MS. */
+  syncTimeoutMs?: number;
 };
 
 /**
@@ -85,6 +89,16 @@ export type JobCatalogRouteDeps = {
  * and says which step it had reached, which is the only thing that makes the next attempt diagnosable.
  */
 export const CREATE_DEADLINE_MS = 25_000;
+
+/**
+ * JOBS-source-sync-on-create (owner, 21 Dec 2026): sources 732, 733 and 734 were created and verified with 83, 44
+ * and 24 roles on the create response and every read afterwards answered zero jobs, because the create records the
+ * count but writes no rows and the page read only refreshes a source older than an hour. The create now pushes the
+ * source through the same sync the hourly sweep uses, so the page fills at once. It is bounded separately and is
+ * never fatal: a source that was created and verified stays created and verified if the write is slow, and the
+ * answer says so with synced: false.
+ */
+export const SYNC_ON_CREATE_TIMEOUT_MS = 15_000;
 type CreateStep = "company lookup" | "board read" | "insert";
 
 /**
@@ -108,6 +122,34 @@ export class JobSourceAlreadyRegisteredError extends Error {
  * only "verified" and "failing", and no route could verify one, so an attached board was never fetched. Reading
  * the board here keeps the evidence requirement instead of trusting the admin: a wrong token fails at the door.
  */
+async function syncSourceOnce(source: CatalogSourceRow): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+  try {
+    const store = await createDrizzleCatalogSyncStore();
+    const outcome = await syncOneSource(source, store, new Date());
+    return { ok: outcome.ok, jobs: outcome.count, reason: outcome.ok ? undefined : "the sync did not write the board's rows" };
+  } catch (error) {
+    // Never fatal: the source was created and verified, and the page fills at the next sweep.
+    captureServerError(error, { lane: "job-catalog-sync-on-create", sourceId: source.id });
+    return { ok: false, jobs: 0, reason: "the sync could not run" };
+  }
+}
+
+/** Runs the write and never lets it outlive the create's own answer. */
+async function syncWithin(
+  sync: Promise<{ ok: boolean; jobs: number; reason?: string }>,
+  timeoutMs: number,
+): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<{ ok: false; jobs: 0; reason: string }>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, jobs: 0, reason: `the sync did not finish within ${Math.round(timeoutMs / 1000)} seconds` }), timeoutMs);
+  });
+  try {
+    return await Promise.race([sync, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string }> {
   const read = await readOneSource({
     id: 0, companyId: 0, provider: input.provider, boardToken: input.boardToken, evidenceUrl: input.evidenceUrl,
@@ -384,8 +426,15 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     progress.step = "insert";
     const updated = await deps.store.markSourceVerified(id, { lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))() });
     if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    const synced = await syncWithin(
+      (deps.syncSource ?? syncSourceOnce)({
+        id: updated.id, companyId: updated.companyId, provider: updated.provider, boardToken: updated.boardToken, evidenceUrl: updated.evidenceUrl,
+        status: "verified", lastFetchedAt: (deps.now ?? (() => new Date()))(), etag: null, lastCount: read.jobs,
+      } as CatalogSourceRow),
+      deps.syncTimeoutMs ?? SYNC_ON_CREATE_TIMEOUT_MS,
+    );
     void deps.recordActivity?.({ actorUserId, action: "job_source.verified", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
-    return res.json({ source: { ...updated, jobs: read.jobs } });
+    return res.json({ source: { ...updated, jobs: read.jobs }, synced: synced.ok, ...(synced.ok ? {} : { syncReason: synced.reason }) });
   }
 
   /**
@@ -442,8 +491,15 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       companyId: company.id, provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl,
       status: "verified", lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))(),
     });
+    const synced = await syncWithin(
+      (deps.syncSource ?? syncSourceOnce)({
+        id: source.id, companyId: company.id, provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl,
+        status: "verified", lastFetchedAt: (deps.now ?? (() => new Date()))(), etag: null, lastCount: read.jobs,
+      } as CatalogSourceRow),
+      deps.syncTimeoutMs ?? SYNC_ON_CREATE_TIMEOUT_MS,
+    );
     void deps.recordActivity?.({ actorUserId, action: "job_source.created", outcome: "success", resourceType: "company_job_source", resourceId: source.id }).catch(() => undefined);
-    return res.status(201).json({ source: { ...source, jobs: read.jobs } });
+    return res.status(201).json({ source: { ...source, jobs: read.jobs }, synced: synced.ok, ...(synced.ok ? {} : { syncReason: synced.reason }) });
   }
 }
 
