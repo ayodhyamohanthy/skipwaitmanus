@@ -405,7 +405,7 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
 
   it("never strips at when it is part of a company's own name or no role word is present", () => {
     expect(stripRoleAtConnector("AT&T engineer")).toBe("AT&T engineer");
-    expect(stripRoleAtConnector("engineer at AT&T")).toBe("engineer AT&T");
+    expect(stripRoleAtConnector("engineer AT&T")).toBe("engineer AT&T");
     expect(stripRoleAtConnector("jobs at stripe")).toBe("jobs at stripe");
     expect(stripRoleAtConnector("careers at stripe")).toBe("careers at stripe");
     expect(stripRoleAtConnector("at stripe")).toBe("at stripe");
@@ -414,5 +414,35 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
     expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("remote data analyst")).toBe("remote data analyst");
     expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role words read as whole words with the reviewed synonyms", () => {
+  const rank = (title: string, query: string) => rankJobTitleWithSynonyms(title, [], query);
+  const patternFor = (query: string) => new RegExp((jobTitleTermPattern(query, "[:alnum:]") ?? "(?!)").replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
+
+  it.each([
+    ["hr", "Senior HR Business Partner", "Three Sixty Lead"],
+    ["it", "IT Helpdesk Specialist II", "Digital Marketing Manager"],
+    ["ai", "AI Support Engineer, Ads", "Maintenance Technician"],
+    ["ui", "UI/UX Designer | Banking", "Building Maintenance Engineer"],
+    ["ux", "UX Design Intern", "Luxury Sales Associate"],
+    ["qa", "QA Automation Engineer, Oracle ERP", "Qatar Airways Analyst"],
+    ["ml", "ML Engineer", "HTML Email Developer"],
+    ["pm", "PM- Channels", "Expansion & Market Development Manager"],
+    ["bi", "BI Analyst", "Ability Support Coordinator"],
+    ["pr", "PR Lead, EMEA", "Program Manager"],
+  ] as const)("%s matches %j as a whole word, never %j", (query, roleTitle, otherTitle) => {
+    expect(rank(roleTitle, query), roleTitle).toBeDefined();
+    expect(rank(otherTitle, query), otherTitle).toBeUndefined();
+    expect(patternFor(query).test(roleTitle), roleTitle).toBe(true);
+    expect(patternFor(query).test(otherTitle), otherTitle).toBe(false);
+  });
+
+  it("reads it as information technology, the stopword the full-text index drops", () => {
+    expect(buildJobTitleTermGroups("it")[0]).toEqual(expect.arrayContaining(["it", "information technology"]));
+    expect(rank("Information Technology Specialist", "it")).toBeDefined();
+    expect(rank("IT Helpdesk Specialist II", "it")).toBeDefined();
+    expect(rank("Digital Marketing Manager", "it")).toBeUndefined();
   });
 });

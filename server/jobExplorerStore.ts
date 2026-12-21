@@ -9,11 +9,11 @@ import {
   jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
-import { buildTitleFulltext } from "./jobTitleFulltext";
+import { buildTitleFallbackTerms, buildTitleFulltext } from "./jobTitleFulltext";
 import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { discoverCompanies } from "./companyDiscovery";
 import { computePresentCompanyIds } from "./companyDirectory";
@@ -133,17 +133,22 @@ function companyNameSearchSql(rawQuery: string): SQL | undefined {
   return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
 }
 
-/** The shared D-500 term reading as SQL for a mixed company+title query; every term is in the title or company name. */
-function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL | undefined {
+/** One term plan reading as SQL: every group is in the title (reviewed synonym patterns, word boundaries) or the company name (whole words). */
+function titleTermPlansSql(plans: readonly (readonly JobTitleTermGroup[])[], title: SQL, companyName: SQL): SQL | undefined {
   const sqlAlnum = "[:alnum:]";
   const patternsOf = (texts: readonly string[], whole: boolean) =>
     Array.from(new Set(texts.map(text => jobTitleTermPattern(text, sqlAlnum, whole)).filter((pattern): pattern is string => pattern !== null)));
-  const plans = buildJobTitleTermPlans(rawQuery).map(plan => sql`(${sql.join(plan.map(group => {
+  const rendered = plans.map(plan => sql`(${sql.join(plan.map(group => {
     const inTitle = patternsOf(group.alternatives, false).map(pattern => sql`REGEXP_LIKE(${title}, ${pattern}, 'i')`);
     const inCompany = patternsOf(group.typed, true).map(pattern => sql`REGEXP_LIKE(${companyName}, ${pattern}, 'i')`);
     return sql`(${sql.join([...inTitle, ...(inCompany.length > 0 ? [sql`(${sql.join(inCompany, sql` AND `)})`] : [])], sql` OR `)})`;
   }), sql` AND `)})`);
-  return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
+  return rendered.length > 0 ? sql`(${sql.join(rendered, sql` OR `)})` : undefined;
+}
+
+/** The shared D-500 term reading as SQL for a mixed company+title query; every term is in the title or company name. */
+function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL | undefined {
+  return titleTermPlansSql(buildJobTitleTermPlans(rawQuery), title, companyName);
 }
 
 function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
@@ -176,12 +181,13 @@ function titleSearchPredicate(rawQuery: string): SQL {
   if (fulltext.mode === "fulltext") {
     return sql`MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
   }
+  // JOBS-short-role-word-substring (D-961): a short or stopword query reads the reviewed terms as whole
+  // words with their synonyms (the one search box's titleTermsSql reading), never as the raw substring LIKE
+  // over title, snippet, company and locations that matched "hr" inside "through" and "it" inside "with".
+  const terms = titleTermPlansSql(buildTitleFallbackTerms(rawQuery), sql`j.title`, sql`c.name`);
+  if (terms) return terms;
   const pattern = likeSearchPattern(rawQuery);
-  const expanded = titleExpandedGroupsSql(rawQuery);
-  if (!expanded) {
-    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
-  }
-  return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern} OR ${expanded})`;
+  return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
 }
 
 function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
