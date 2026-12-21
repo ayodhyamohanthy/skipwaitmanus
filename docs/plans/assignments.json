@@ -34864,6 +34864,42 @@
       ],
       "note": "Measured 21 Dec 2026: the web serves the commit the live API served when its Pages run started (REL-web-follows-api, owner 21 Dec), so a web behind main is design, not drift - and a Pages run that says success is truthful about the target it deployed. The defect is that the catch-up raises itself only on a CI completion on main, so when it skips with 'main moved on to <tip>; that commit's own CI decides' after that tip's CI has already completed, nothing raises it again: catch-up 50815635702 skipped at 13:53 for 169cbe2dc, no Pages run has been dispatched since 50810817545 at 13:26, and at 19:26 the API served 663880d9e while the web served 433200ca9. Close when a skipped catch-up re-arms itself (a scheduled re-check, or a dispatch from the same run once main is still and the live web still differs) and it is proven by the pair converging with no push: the run id, the two shas and the time between them. The skip path must re-arm on its own timer as well as on a CI completion, because the next occurrence may have no merge available to break the deadlock: a system that can only be unstuck by a human pushing is the thing this row exists to remove. Root cause read from the run, 21 Dec 2026: the first step, \"Decide this head once\" (scripts/catchUpOncePerHead.mjs, D-865), skips when ANY earlier run exists for the event head_sha, and it cannot tell a decision that acted from one that skipped - so the 13:53 skip spent head 169cbe2dc and run 50816707942 skipped before \"Decide whether the live web is owed a deploy\" ever ran (steps: Decide this head once success; the next three skipped). Close when a run that skipped does not consume the head, or the skip re-arms on a timer, proven by the pair converging with no push.",
       "syncedTo": "D-1020"
+    },
+    {
+      "id": "ASK-usable-while-signin",
+      "title": "Ask: the form is usable while sign-in resolves and only the commit waits, because a cold container start held the screen for up to nine seconds",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-usable-while-signin.md",
+      "tier": 2,
+      "lane": "ask-usable-while-signin",
+      "branch": "agent/bug/ask-usable-while-signin-resolves",
+      "status": "in-review",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/ASK-usable-while-signin.md",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-1024",
+      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns."
+    },
+    {
+      "id": "PERF-first-api-cold-start",
+      "title": "The first /api request after a quiet spell pays a Cloudflare Container start of up to nine seconds, and every page whose first useful data comes from the API pays it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-first-api-cold-start.md",
+      "tier": 2,
+      "lane": "perf-first-api-cold-start",
+      "branch": "agent/perf/first-api-cold-start",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/PERF-first-api-cold-start.md",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-1024",
+      "note": "Measured 21 Dec 2026, live web 433200ca9 / API f53f70e31, cold /ask at 360 with an iPhone Safari UA, three runs: navigation to data-skipwait-screen=\"ask\" 9176 / 3728 / 2710 ms, and the single /api/trpc/auth.me request 8672 / 3002 / 1948 ms of each. Warm, the same call is 947-1035 ms from inside the page and 120-213 ms from outside the browser over six curl runs, so the cold path costs seconds and the warm path does not. Cause read from the code: every /api request goes to one Cloudflare Container (src/worker.ts:129, getContainer(env.SkipwaitApi, ...), fetchContainerWithStoppedRecovery); containers stop when idle and wrangler.jsonc sets no sleepAfter, so the first request after a quiet spell pays the start. Every page whose first useful data comes from the API pays it, not only /ask. The owner chose two and three together on 21 Dec 2026, both free, sequenced three first (it survives a warm ping that is missed or blocked) then two on top, measuring the same three cold runs at 360 after each. The order was chosen for that reason and not for convenience: three is already done on /ask (ASK-usable-while-signin stops the first paint waiting), two is one change in the shell that helps every surface at once (PR #4379), and three is where it removes a wait rather than confirms one only on /explore and /jobs. When measuring /ask cold after the ask change lands, the bundle time is reported separately from the container time, because a wait that is now the bundle is a different problem with different fixes. On /explore the bar is not that the page paints without the API but that it paints something true without it: a skeleton that says nothing is the same wait with better manners. Neither makes a cold start free: they make it not the first thing a person waits on. If the container sleeps too aggressively for a site with this traffic, that is a paid conversation and the owner's. On /ask, three is what ASK-usable-while-signin already does; the surfaces where three still has work are /explore and /jobs, whose first result is the API answer. Keeping a container warm is paid container hours and is not a proposal. Close when a cold first /api request after an idle period answers inside the warm band, proven by the same three-run measurement at 360."
     }
   ]
 }
