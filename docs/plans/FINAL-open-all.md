@@ -266,7 +266,10 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
 - Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
   `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
   D-641).
-- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823).
+- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823), whose wiring landed and whose row is
+  done while the sink stays dark without the repository variable; the remaining live arrival proof is row
+  `ANALYTICS-mixpanel-live` at `todo` (D-962): the owner added the repository variable `VITE_MIXPANEL_TOKEN` on
+  2026-12-20 and the live proof waits on a Pages deploy (incident #4166).
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
 
