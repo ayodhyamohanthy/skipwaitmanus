@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { barePlaceQuery, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -820,5 +820,33 @@ describe("SEARCH-state-code-place-query (D-963): a bare USPS state code is its U
     expect(await splitTrailingLocation("engineer in uk", index)).toEqual({ query: "engineer", location: "uk" });
     expect((await findLocationSuggestions("austin tx", index)).suggestions[0]).toEqual({ id: "city:4671654", kind: "city", label: "Austin, Texas, United States" });
     expect((await findLocationSuggestions("uk", index)).suggestions[0]).toEqual({ id: "country:2635167", kind: "country", label: "United Kingdom" });
+  });
+});
+
+describe("SEARCH-company-name-place-split (D-979): a whole company name ending in a place alias is a company-name candidate", () => {
+  it.each([
+    ["goldman sachs", { query: "goldman", location: "sachs" }],
+    ["morgan stanley", { query: "morgan", location: "stanley" }],
+    ["wells fargo", { query: "wells", location: "fargo" }],
+    ["capital one", { query: "capital", location: "one" }],
+    ["bank of america", { query: "bank of", location: "america" }],
+  ] as const)("keeps %j as a company-name candidate before the split %j", async (phrase, split) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(split);
+    expect(await companyNameSplitCandidate(phrase, split, index)).toBe(true);
+  });
+
+  it.each([
+    ["london uk", { query: "london", location: "uk" }],
+    ["new york ny", { query: "new york", location: "ny" }],
+    ["london engineer", { query: "engineer", location: "london" }],
+    ["engineer in bengaluru", { query: "engineer", location: "bengaluru" }],
+    ["remote in india", { query: "remote", location: "india" }],
+    ["new grad in india", { query: "new grad", location: "india" }],
+    ["part time in india", { query: "part time", location: "india" }],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["work at sofi", { query: "work at", location: "sofi" }],
+    ["engineer jobs in london", { query: "engineer jobs", location: "london" }],
+  ] as const)("keeps %j out of the company-name guard", async (phrase, split) => {
+    expect(await companyNameSplitCandidate(phrase, split, index)).toBe(false);
   });
 });
