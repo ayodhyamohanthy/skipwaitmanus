@@ -129,6 +129,15 @@ const fail = (message, code = 1) => {
 export const RUN_LOCK_TAKEOVER_MS = 30 * 60 * 1000;
 export const RUN_LOCK_HUNG_MS = 15 * 60 * 1000;
 export const RUN_QUEUE_MAX_MS = 30 * 60 * 1000;
+/**
+ * PICKER-no-wait (owner, 21 Dec 2026: "no holds, no waits, a blocked task never makes unrelated tasks wait").
+ * A second picker run on one clone used to queue inside the command for up to 30 minutes, so a session that
+ * ran the picker sat idle behind another session's pick - "waiting for my turn to get the assignment". It now
+ * waits only long enough for an ordinary pick to finish and then answers NEXT: WAIT with exit 4, so the session
+ * does other work and runs the picker again. RUN_QUEUE_MAX_MS stays exported for callers that opt into the old
+ * bound explicitly; the command no longer does.
+ */
+export const RUN_QUEUE_WAIT_MS = 5_000;
 const RUN_QUEUE_POLL_MS = 200;
 
 const RUN_LOCK_NAME = "next-task-run.lock";
@@ -291,7 +300,7 @@ export function waitForRunTurn(commonDir, {
   now = () => Date.now(),
   sleep = sleepSync,
   log = console.log,
-  maxWaitMs = RUN_QUEUE_MAX_MS,
+  maxWaitMs = RUN_QUEUE_WAIT_MS,
   pollMs = RUN_QUEUE_POLL_MS,
   ownerPid = process.pid,
 } = {}) {
@@ -359,7 +368,7 @@ export function waitForRunTurn(commonDir, {
         const pidPart = holder?.pid ? `pid ${holder.pid}` : "starting";
         const sincePart = holder?.startedAt ? `, since ${holder.startedAt}` : "";
         const filePart = holder?.file ? `, ${holder.file}` : "";
-        log(`another picker run is in progress on this clone (${pidPart}${sincePart}${filePart}); waiting for my turn`);
+        log(`another picker run is in progress on this clone (${pidPart}${sincePart}${filePart}); waiting at most ${Math.round(maxWaitMs / 1000)}s for my turn, then answering`);
       }
 
       if (currentNow - enteredAt >= maxWaitMs) {
@@ -372,7 +381,7 @@ export function waitForRunTurn(commonDir, {
         return {
           acquired: false,
           timedOut: true,
-          message: `NEXT: WAIT\nwaited ${Math.round(maxWaitMs / 60_000)} minutes for picker lock (${pidLabel}, age ${ageSec}, queue length ${qlen}); rerun when the clone frees. Nothing was picked.\n`,
+          message: `NEXT: WAIT\nanother picker run is in progress on this clone (${pidLabel}, age ${ageSec}, queue length ${qlen}); this run answered at once instead of queueing behind it. Do other work and run the picker again. Nothing was picked.\n`,
         };
       }
 
@@ -639,10 +648,14 @@ export function argsOf(argv) {
  */
 export function renderIneligible(pick, who) {
   const id = pick.task?.id ?? pick.id ?? "that task";
+  const level = pick.priority?.level ? ` (${pick.priority.level})` : "";
+  const take = pick.takeInstead
+    ? `Take ${pick.takeInstead.id} instead: it is ${pick.takeInstead.level} work and claimable now. Run \`node scripts/next-task.mjs --claim "${who}" --task ${pick.takeInstead.id}\`, or drop --task to be handed it.`
+    : `Nothing was claimed. Run \`node scripts/next-task.mjs --claim "${who}"\` without --task to be handed the next eligible task, or ask again with --task once this changes.`;
   return [
-    `NEXT: NOT ELIGIBLE — ${id}${pick.task?.title ? ` — ${pick.task.title}` : ""}`,
+    `NEXT: NOT ELIGIBLE — ${id}${level}${pick.task?.title ? ` — ${pick.task.title}` : ""}`,
     `${pick.reason}.`,
-    `Nothing was claimed. Run \`node scripts/next-task.mjs --claim "${who}"\` without --task to be handed the next eligible task, or ask again with --task once this changes.`,
+    take,
     "",
   ].join("\n");
 }
@@ -1703,23 +1716,13 @@ async function main() {
   // every exit path below, so a second run waits instead of starving the first (D-324). The two
   // short marker writes are exempt: blocking a --heartbeat behind a long scan would let the very
   // claim it protects decay (D-085), and neither one does the expensive reads.
-  const lightMarker = Boolean(args.report || args.heartbeat);
-  if (!lightMarker) {
-    // PICKER-common-dir-lock + PICKER-run-queue (D-470 (3)(b)): one lock per Git common directory;
-    // a second run waits its turn inside the command with zero Git/GitHub reads instead of exiting 4.
-    const commonDir = commonDirOf();
-    const turn = waitForRunTurn(commonDir);
-    if (!turn.acquired) {
-      if (turn.unreadableLegacy) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or remove that file and rerun. Nothing was picked.\n`);
-      } else {
-        console.log(turn.message);
-      }
-      process.exitCode = EXIT.wait;
-      return;
-    }
-    heldRunLock = turn.lockFile;
-  }
+  // PICKER-no-clone-lock (owner, 21 Dec 2026: "Like agents get work immediately"). The pick takes no clone-wide
+  // lock. It used to take `next-task-run.lock` and queue behind whoever held it, which left a session idle behind
+  // another session's pick. Nothing in the command needs that lock: the only shared local write is the session
+  // record, and saveSession already writes it through a temp file and a rename, so a concurrent writer cannot tear
+  // it; and duplicate claims were never prevented by the lock, they are prevented by the claim itself, a marker
+  // commit pushed fast-forward to refs/heads/agent/*, which exactly one session can win. A session that loses that
+  // race re-reads and picks the next eligible row inside runCommand's bounded retry loop.
   if (args.claim) {
     autoSyncSetup();
     // PICKER-short-session (D-401): the name is chosen once the claim state is loaded (runCommand), because a bare
@@ -1987,6 +1990,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   }).finally(() => {
     // PICKER-single-flight: released on every exit path, so a crash cannot block the clone.
-    if (heldRunLock) releaseRunLock(heldRunLock);
+    // No clone lock is taken by the pick any more, so there is nothing to release here.
   });
 }
