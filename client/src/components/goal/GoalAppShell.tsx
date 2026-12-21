@@ -67,6 +67,13 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       showAlerts={isLoaded && Boolean(isSignedIn)}
+      // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
+      // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it,
+      // and an opened request inside a GoalAppShell page kept the bottom bar AppShell hides. Both wrappers
+      // now pass the same slots; which item a person sees stays a role or permission decision inside the
+      // shell, never a consequence of which wrapper the page happens to use.
+      radarHref={isLoaded && isSignedIn ? "/radar" : null}
+      hideBottomBar={/^\/(conversation|messages|thread)\b/.test(path)}
       drawer={drawer}
     >
       <GoalLanguageConsent />
