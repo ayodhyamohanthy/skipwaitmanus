@@ -886,6 +886,27 @@ describe("SEARCH-role-remote-place-query (D-957): a role-before-remote answer ap
   });
 });
 
+describe("SEARCH-state-code-place-query (D-963): a bare USPS state code split applies Location and the role words", () => {
+  it("applies splitLocation and splitQuery to the Location box, query box and URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer+in+tx");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "engineer in tx"
+        ? resultPage({ splitQuery: "engineer", splitLocation: "tx", total: 834 })
+        : resultPage({ total: 834 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("location")).toBe("tx");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("tx");
+  });
+});
+
 describe("SEARCH-career-stage-level-query (D-892): career-stage phrases apply the Level filter", () => {
   it("applies splitLevel and splitQuery to the filter, the query box and the URL", async () => {
     window.history.replaceState(null, "", "/jobs?q=fresher+engineer");
