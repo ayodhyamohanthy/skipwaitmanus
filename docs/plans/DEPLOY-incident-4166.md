@@ -141,4 +141,4 @@ merged.
 
 ## Status
 
-Registered by CEO review (D-977, 21 Dec 2026) on main `7d776ed02`; status `todo`, not built.
+- DEPLOY-incident-4166: in progress — DeepSeek V4.1 Flash · 031b — 2026-12-21 — branch agent/queue/deploy-incident-4166
