@@ -17,7 +17,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { matchesAnyPath } from "./deployWebCatchUp.mjs";
-import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
+import { deployQueueBlocked, deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 /**
  * The API paths whose change means the live API is owed a deploy.
@@ -96,6 +96,13 @@ export function decideApiCatchUp(c) {
   if (c.ciHead !== c.mainTip) return skip(`main moved on to ${c.mainTip}; that commit's own CI decides`);
   if (!c.liveSha) return skip(`could not read the live API commit from ${HEALTH}; dispatch Deploy API on main by hand if it is behind`, true);
   if (c.liveSha === c.ciHead) return skip(`${c.ciHead} is already live`);
+  // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves its own target - the newest green main
+  // commit - so that, not this CI head, is what a dispatch would build. When production already serves it, the
+  // dispatch starts a run that rebuilds the live commit, verifies it and reports a success nobody can act on.
+  if (c.newestGreen) {
+    const question = deployWouldShipNothing({ live: c.liveSha, target: c.newestGreen });
+    if (!question.dispatch) return skip(question.reason);
+  }
   if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${c.ciHead} (a divergence); not overriding it`, true);
   const api = c.changedFiles.filter(f => matchesAnyPath(f, c.paths));
   if (!api.length) return skip(`no API-path change between live ${c.liveSha} and ${c.ciHead}`);
@@ -147,6 +154,13 @@ async function readRunState(get, liveSha) {
   return { activeDeploy, activeDeployReason: queue.reason, newestFinished, lastDeployCompletedAt, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
 }
 
+/** The commit resolve-target in deploy-api.yml will pick: the newest main commit whose own CI concluded success. */
+async function readNewestGreen(get) {
+  const runs = (await get(`/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`)).workflow_runs ?? [];
+  const sha = runs[0]?.head_sha;
+  return typeof sha === "string" && FULL_SHA.test(sha) ? sha : null;
+}
+
 async function readLiveSha() {
   try {
     const res = await fetch(HEALTH, { headers: { "cache-control": "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
@@ -166,9 +180,12 @@ async function main(env = process.env) {
   const reachable = sha => { try { git("cat-file", "-e", `${sha}^{commit}`); return true; } catch { return false; } };
   const liveIsAncestor = Boolean(liveSha && reachable(liveSha) && (() => { try { git("merge-base", "--is-ancestor", liveSha, ciHead); return true; } catch { return false; } })());
   const changedFiles = liveSha && liveIsAncestor && liveSha !== ciHead ? git("diff", "--name-only", liveSha, ciHead).split("\n").filter(Boolean) : [];
+  // The dispatch question needs the commit a dispatched run would build, so it is read only once a deploy is
+  // otherwise owed and the live commit is known.
+  const newestGreen = liveSha && ciOk ? await readNewestGreen(github(env)) : null;
   const facts = {
     ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip,
-    liveSha, liveIsAncestor, changedFiles, paths, rollback: "none", activeDeploy: false, newestFinished: "none",
+    liveSha, liveIsAncestor, changedFiles, paths, rollback: "none", activeDeploy: false, newestFinished: "none", newestGreen,
     lastDeployCompletedAt: null, now: Date.now(),
   };
   // Steps 1-7 need no GitHub read; only a deploy they owe pays for steps 8-10. A read error throws (red run, no dispatch).
