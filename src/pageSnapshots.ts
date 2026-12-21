@@ -16,6 +16,24 @@ import {
   snapshotUsable,
 } from "../shared/pageSnapshots";
 import { CACHE_HEADER, cacheableJobsLocation, edgeCacheKey, isPersonalisedRequest } from "../shared/edgeJobsCache";
+import { jobsResultsResponseSchema } from "../shared/jobsResults";
+
+/**
+ * Why stored bytes cannot be kept or served, or null when they are a real jobs results page.
+ * The hourly warm used to keep any 200, so on 20 Dec 2026 a 0-byte container answer was stored
+ * for every country and served as the default first page. Parsing the body against the jobs
+ * results contract keeps an empty, truncated or error body out of the store and off a visitor's screen.
+ */
+function snapshotBodyProblem(body: ArrayBuffer): string | null {
+  if (body.byteLength === 0) return "empty body";
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return "invalid body";
+  }
+  return jobsResultsResponseSchema.safeParse(value).success ? null : "invalid body";
+}
 
 /** The D1 row for one country's copy. `body` is the page's bytes exactly as the container returned them. */
 export type SnapshotRow = { body: ArrayBuffer; storedAt: number; contentType: string | null };
@@ -79,14 +97,17 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
     if (hit) {
       const storedAt = Number(hit.headers.get(SNAPSHOT_STORED_AT_HEADER) || 0);
       if (Number.isFinite(storedAt) && storedAt > 0 && snapshotUsable(storedAt, now)) {
-        const served = new Response(hit.body, { status: 200, headers: snapshotHeaders(storedAt, now, hit.headers.get("content-type")) });
-        served.headers.set(CACHE_HEADER, "snapshot-edge");
-        return served;
+        const body = await hit.clone().arrayBuffer().catch(() => null);
+        if (body && snapshotBodyProblem(body) === null) {
+          const served = new Response(body, { status: 200, headers: snapshotHeaders(storedAt, now, hit.headers.get("content-type")) });
+          served.headers.set(CACHE_HEADER, "snapshot-edge");
+          return served;
+        }
       }
     }
   }
   const row = await context.store.read(snapshotKey(context.buildId, view.location));
-  if (!row || !snapshotUsable(row.storedAt, now)) return null;
+  if (!row || !snapshotUsable(row.storedAt, now) || snapshotBodyProblem(row.body) !== null) return null;
   const response = new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
   if (cache && context.waitUntil) {
     const stored = new Headers(response.headers);
@@ -115,6 +136,7 @@ export async function storePageSnapshot(request: Request, response: Response, co
     if (!view.cacheable) return false;
     if (response.status !== 200 || response.headers.has("set-cookie")) return false;
     const body = await response.clone().arrayBuffer();
+    if (snapshotBodyProblem(body) !== null) return false;
     await context.store.write(snapshotKey(context.buildId, view.location), body, response.headers.get("content-type"), context.now());
     return true;
   } catch {
@@ -147,6 +169,11 @@ export async function warmPageSnapshots(options: {
         continue;
       }
       const body = await response.arrayBuffer();
+      const problem = snapshotBodyProblem(body);
+      if (problem !== null) {
+        results.push({ country, stored: false, status: response.status, reason: problem });
+        continue;
+      }
       await options.store.write(snapshotKey(options.buildId, country), body, response.headers.get("content-type"), options.now());
       results.push({ country, stored: true, status: response.status });
     } catch (error) {

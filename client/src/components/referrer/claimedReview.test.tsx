@@ -173,7 +173,17 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     render(<ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox"><p>Body</p></ReviewFrame>);
     expect(screen.getByRole("link", { name: /Back/ }).getAttribute("href")).toBe("/inbox");
     expect(screen.getAllByRole("heading", { level: 1 }).map(node => node.textContent)).toEqual(["Private request"]);
-    expect(document.querySelector("main.g-scope")).toBeTruthy();
+    // SCORECARD-nav-shell (owner, 21 Dec 2026, UX verdict 2): the frame no longer draws its own <main>.
+    // /referrer is wrapped in the app shell, which already renders <main id="main-content">, and the frame's
+    // own main gave the page two landmarks. Rendered bare, the frame contributes none.
+    expect(document.querySelectorAll("main")).toHaveLength(0);
+  });
+
+  it("adds no second main when it renders inside the app shell", () => {
+    render(<main id="main-content"><ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox"><p>Body</p></ReviewFrame></main>);
+    const mains = document.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0].id).toBe("main-content");
   });
 
   it("records the approval on goal controls with one primary handoff", () => {

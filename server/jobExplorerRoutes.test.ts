@@ -312,6 +312,17 @@ describe("GET /api/jobs/results", () => {
     expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "bengaluru remote jobs", offset: 0 });
   });
 
+  it("D-963: passes a bare USPS state code split through the strict response with splitQuery and splitLocation", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitQuery: "engineer", splitLocation: "tx" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer in tx" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitLocation).toBe("tx");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer in tx", offset: 0 });
+  });
+
   it("D-915: passes an in-place remote split through the strict response with splitWorkMode, splitLocation and splitQuery", async () => {
     const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer" };
     const results = vi.fn(async () => split);
@@ -1097,6 +1108,10 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
     ["hr manager", 58],
     ["bi analyst", 2],
     ["pr manager", 7],
+    ["sr software engineer", 261],
+    ["sr engineer", 1172],
+    ["ba analyst", 2],
+    ["ba manager", 7],
   ] as const)("q=%j answers total %i with no splitQuery or splitLocation", async (q, total) => {
     const response = await request(abbreviationStore(total)).get("/api/jobs/results").query({ q });
     expect(response.status).toBe(200);
@@ -1120,6 +1135,25 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
     const response = await request(abbreviationStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "qa engineer in london" });
     expect(response.status).toBe(200);
     expect(response.body.splitQuery).toBe("qa engineer");
+    expect(response.body.splitLocation).toBe("london");
+  });
+
+  it("q=sr software engineer and q=ba analyst answer the same jobs as senior software engineer and business analyst", async () => {
+    for (const [short, long] of [["sr software engineer", "senior software engineer"], ["ba analyst", "business analyst"]] as const) {
+      const abbreviated = await request(abbreviationStore(261)).get("/api/jobs/results").query({ q: short });
+      const spelled = await request(abbreviationStore(261)).get("/api/jobs/results").query({ q: long });
+      expect(abbreviated.status, short).toBe(200);
+      expect(spelled.status, long).toBe(200);
+      expect(abbreviated.body.jobs.map((job: { id: number }) => job.id), short).toEqual(spelled.body.jobs.map((job: { id: number }) => job.id));
+      expect(abbreviated.body, short).not.toHaveProperty("splitQuery");
+      expect(abbreviated.body, short).not.toHaveProperty("splitLocation");
+    }
+  });
+
+  it("q=sr engineer in london still splits the place London", async () => {
+    const response = await request(abbreviationStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "sr engineer in london" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("sr engineer");
     expect(response.body.splitLocation).toBe("london");
   });
 });

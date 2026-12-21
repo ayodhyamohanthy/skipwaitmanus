@@ -69,3 +69,31 @@ LCP; it does not model live database or provider variance, and the landing arm's
 Live acceptance is a signed-in Live QA `network-seeker` run at 390 on a web release that contains
 this change and shows `/requests` LCP at or below 4000 ms and the primary action usable at or below
 5000 ms. The QA filer then closes #2665 (D-409). Until then the live improvement is unverified.
+
+## PERF-requests-usable-live (21 Dec 2026)
+
+The follow-up row measured the current production build with the same harness
+(`design/goal-ui/captures/perf-requests-usable/capture.mjs`, 390×844, slow 4G, Brotli-5,
+synthetic signed-in seeker, 200 ms API delay). The `/requests` shell already existed; its
+transitive preload graph had grown to **58 modulepreloads / 135,274 bytes Brotli** and the
+shell arm was borderline (mean LCP 4,008 ms, 3/4 green; one sample 4,124 ms).
+
+`ROUTE_SHELL_SKIP_SHARED_CHUNKS` in `scripts/routePreload.ts` now leaves seven measured shared
+chunks out of the `/requests` shell preloads (`_seo-`, `_schemas-`, `_useCreditBalance-`,
+`_index-`, `_feedback-`, `_InstallPrompt-`, `_referrerData-`). The page still imports them; they
+load after the entry instead of competing with it. The shell graph is **50 modulepreloads /
+56,201 bytes Brotli**; every other route graph is unchanged.
+
+| Measure (390, four pairs) | landing | shell | Change |
+| --- | --- | --- | --- |
+| LCP (ms) | 4800, 4800, 4780, 4816 (mean 4799) | 3896, 3852, 3904, 3856 (mean 3877) | −922 ms (−19%) |
+| Commit usable (ms) | 4792, 4791, 4769, 4804 (mean 4789) | 3880, 3846, 3892, 3845 (mean 3866) | −923 ms (−19%) |
+| Green samples | 0/4 | 4/4 | — |
+
+- 1280 shell: LCP 3,300 ms, primary 3,891 ms (landing 4,184 / 4,752 ms).
+- Content parity: 390 true, 1280 true; no page errors; no write requests.
+- Raw results and captures: `design/goal-ui/captures/perf-requests-usable/live-20261221/`.
+- Tests: `scripts/routePreload.test.ts` (51), `scripts/prerenderOutput.test.ts` (48).
+- This is still a local synthetic measurement. Live acceptance remains a signed-in Live QA
+  `network-seeker` run at 390 on a release containing this change; the QA filer closes #2665
+  only on that pass (D-409).
