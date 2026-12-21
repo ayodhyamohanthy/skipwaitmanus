@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { CircleSlash } from "lucide-react";
+import { PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
 
@@ -27,7 +28,7 @@ export default function CancellationPolicy() {
     </PolicySection>
 
     <PolicySection number="02" title="Cancelling a paid plan">
-      <p>New paid plans are not on sale right now. These cancellation rights continue to apply to existing renewing plans.</p>
+      <p>{PLANS_ON_SALE_LINE} These cancellation rights apply to every plan, including an existing renewing one.</p>
       <ul>
         <li>Cancel renewal <strong>at any time</strong> from <Link href="/plans" className="font-semibold text-black">Plans</Link>, or email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-black">{SUPPORT_EMAIL}</a> from your account email.</li>
         <li>The cancellation takes effect at the <strong>end of the current billing cycle</strong>. Your plan and its allowance stay active until then and <strong>no further charges are made</strong>.</li>
