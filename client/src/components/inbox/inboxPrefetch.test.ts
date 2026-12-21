@@ -15,6 +15,15 @@ const INBOX_BUNDLE = "/api/referrer/home-bundle?parts=inbox";
 
 type Answer = { status: number; body?: unknown } | "network-error";
 type Started = { at: number; response: Promise<{ status: number } | null> };
+const WARM = "/api/health";
+/**
+ * PERF-first-api-cold-start (D-1024): a route with no prefetch of its own starts the API container with one session-free
+ * read. The guard these cases protect is about what a page may send, not how many requests it makes: an idle or
+ * signed-out page may not send a request that carries the session, and may not start the gated bundle. It is a filter
+ * over the calls rather than an exact array, so a new session-free warm read cannot fail a unit shard while a
+ * session-bearing one still does.
+ */
+const sessionBearing = (calls: Array<{ url: string; credentials: unknown }>) => calls.filter(call => call.credentials !== "omit");
 const opened: JSDOM[] = [];
 afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
 
@@ -55,11 +64,8 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
   });
 
   it("starts nothing session-bearing on /inbox on a device where nobody signed in", () => {
-    // PERF-first-api-cold-start (D-1024): a route with no prefetch of its own now starts the API container with one
-    // session-free read, so "nothing" became "nothing but the warm ping". The invariant this test protects is that a
-    // signed-out visitor sends no session-bearing request: no cookie, no bundle holder.
     const { calls, started } = boot("https://skipwait.me/inbox");
-    expect(calls).toEqual([{ url: "/api/health", credentials: "omit" }]);
+    expect(sessionBearing(calls)).toEqual([]);
     expect(started.__swInboxBundle).toBeUndefined();
   });
 
@@ -92,12 +98,20 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
   it("starts nothing session-bearing on any other page", () => {
     // /requests starts its own three reads (PERF-requests-usable, Refs #2665); /explore starts its own
     // directory and default-location reads (PERF-phone-budget-2500, issue 2239); /referrer-home stays idle.
-    // PERF-first-api-cold-start (D-1024): a page with no prefetch of its own starts the API container with one
-    // session-free read, which is why the idle cases below expect the ping and nothing else.
     const explore = boot("https://skipwait.me/explore", { hint: true, signedIn: true });
     expect(explore.calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
     expect(explore.started.__swInboxBundle).toBeUndefined();
-    expect(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls).toEqual([{ url: "/api/health", credentials: "omit" }]);
+    expect(sessionBearing(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls)).toEqual([]);
+  });
+
+  it("keeps the warm ping itself session-free, and the guard still sees a session-bearing read", () => {
+    // The ping exists to start the container, not to ask anything on the visitor's behalf, so it must never carry the
+    // cookie. And the filter the two cases above rest on must still catch a read that does, or they would pass on nothing.
+    const ping = boot("https://skipwait.me/inbox").calls.filter(call => call.url === WARM);
+    expect(ping.length).toBeGreaterThan(0);
+    expect(ping.every(call => call.credentials === "omit")).toBe(true);
+    expect(sessionBearing([{ url: WARM, credentials: "include" }])).toHaveLength(1);
+    expect(sessionBearing([{ url: INBOX_BUNDLE, credentials: "include" }])).toHaveLength(1);
   });
 });
 
