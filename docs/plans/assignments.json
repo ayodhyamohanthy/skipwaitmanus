@@ -28178,7 +28178,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ANALYTICS-mixpanel-live.md",
       "syncedTo": "D-962",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

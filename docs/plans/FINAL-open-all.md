@@ -245,11 +245,13 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
   State 21 Dec 2026: the Pages build env line and the config-contract pin are on main (PR #3905, D-823; proof in
   `docs/qa/mixpanel-release.md`); the owner added the public project token as the repository variable
-  `VITE_MIXPANEL_TOKEN` on 2026-12-20 (`gh variable list` updated 2026-12-20T23:14:18Z), so the remaining live
-  arrival proof is row `ANALYTICS-mixpanel-live` (D-962): live web `1bec87b3a` still serves a bundle with an empty
-  token because no Pages deploy has shipped since (incident #4166), and the Mixpanel snippet-stub defect found on the
-  local proof is fixed in PR #4226 (`docs/qa/mixpanel-live.md`); the live proof waits on a Pages deploy after the
-  variable.
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20 (`gh variable list` updated 2026-12-20T23:14:18Z), and the Mixpanel
+  snippet-stub defect found on the local proof is fixed in PR #4226 (`docs/qa/mixpanel-live.md`). Deploy Web shipped
+  `528555206` (bundle `assets/index-CI-dO5aH.js`) and incident #4166 closed; the live proof at 1280 and 390 shows the
+  bundle carries the token, the consent gate keeps the SDK silent before "Accept all", after "Essential only" and
+  after withdrawal, and `landing_view` and `signup_start` are sent with their labels after "Accept all";
+  `signup_complete` and `first_qualified_action` remain unverified live (signed-in journey needs the demo seeker
+  password from repository secrets). Proof: `docs/qa/mixpanel-live.md`.
 
 
 ### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
@@ -272,9 +274,10 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
   `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
   D-641).
 - Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823), whose wiring landed and whose row is
-  done while the sink stays dark without the repository variable; the remaining live arrival proof is row
-  `ANALYTICS-mixpanel-live` at `todo` (D-962): the owner added the repository variable `VITE_MIXPANEL_TOKEN` on
-  2026-12-20 and the live proof waits on a Pages deploy (incident #4166).
+  done; the live arrival proof row `ANALYTICS-mixpanel-live` (D-962) is done: the owner added the repository variable
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20, Deploy Web shipped `528555206`, and the live proof at 1280 and 390 shows the
+  bundle token, the consent gate and `landing_view`/`signup_start` with their labels (`signup_complete` and
+  `first_qualified_action` unverified live; `docs/qa/mixpanel-live.md`).
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
 
