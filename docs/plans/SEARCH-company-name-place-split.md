@@ -7,7 +7,7 @@
 | Packet | `docs/plans/SEARCH-company-name-place-split.md` |
 | Depends on | none (shares `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/search.ts`, `server/search.test.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts` with the open search rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 21 Dec 2026; D-503, D-783, D-795, D-815, D-862, D-870, D-966, D-153, D-437) |
-| Checked | main `47ef8d2ae` (live API `0b9d70002`, web `baea85aeb`, 21 Dec 2026), D-968 |
+| Checked | main `47ef8d2ae` (live API `0b9d70002`, web `baea85aeb`, 21 Dec 2026), D-979 |
 
 ## Why
 
@@ -155,4 +155,4 @@ Owns: `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/searc
 ## Status
 
 - SEARCH-company-name-place-split: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — row
-  registered by D-968 (CEO review); live evidence above; build pending.
+  registered by D-979 (CEO review); live evidence above; build pending.
