@@ -211,7 +211,7 @@
       "tier": 2,
       "lane": "search-for-connector-query",
       "branch": "agent/queue/search-for-connector-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-964",
       "dependsOn": [],
       "epic": "ROADMAP",

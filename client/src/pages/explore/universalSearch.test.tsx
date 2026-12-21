@@ -7,7 +7,8 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchJobHit, SearchResponse } from "@shared/search";
+import { SEARCH_JOB_LIMIT, type SearchJobHit, type SearchResponse } from "@shared/search";
+import { splitLeadingRemote } from "@shared/jobsResults";
 import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, searchNoMatchLine, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
@@ -330,6 +331,25 @@ describe("useUniversalSearch", () => {
     expect(result.current.splitWorkMode).toBe("hybrid");
     expect(result.current.splitQuery).toBe("engineer");
     expect(result.current.rankedQuery).toBe("engineer");
+  });
+});
+
+describe("SEARCH-for-connector-query (D-964): the remote answer keeps the role without the connector for", () => {
+  it.each([
+    ["remote jobs for software engineer", "software engineer"],
+    ["remote work for data analyst", "data analyst"],
+  ] as const)("%j exposes %j as rankedQuery in Remote", async (query, words) => {
+    stub(200, answer({
+      query,
+      jobs: [job({ id: 41, title: "Software Engineer", locationMatch: true })],
+      locationResult: { location: "remote", state: "matched", query: splitLeadingRemote(query)?.query },
+    }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBe(words);
+    expect(result.current.remoteJobs).toBe(false);
+    expect(result.current.splitWorkMode).toBeUndefined();
   });
 });
 
@@ -696,6 +716,15 @@ describe("UniversalSearchResults", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "remote engineer in india", splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer", rankedLocation: "india", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByRole("link", { name: "See all jobs for “remote engineer in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&q=engineer&location=india");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it.each([
+    ["remote jobs for software engineer", "software engineer"],
+    ["remote work for data analyst", "data analyst"],
+  ] as const)("SEARCH-for-connector-query (D-964): %j links See all jobs to the role without the connector for", (query, words) => {
+    const many = Array.from({ length: SEARCH_JOB_LIMIT }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query, rankedLocation: "remote", rankedQuery: splitLeadingRemote(query)?.query, jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: `See all jobs for “${query}”` }).getAttribute("href")).toBe(`/jobs?${new URLSearchParams({ q: words, location: "remote" }).toString()}`);
   });
 
   it("D-811: a hybrid-jobs answer hides the alert and links See all jobs to /jobs?workMode=hybrid", () => {
