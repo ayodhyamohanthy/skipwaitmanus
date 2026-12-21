@@ -1,0 +1,21 @@
+{
+  "id": "ASK-drawer-waiting-heading",
+  "title": "The company-page ask drawer says a waiting request was \"sent to\" the company while no employee can see it yet: use the saved wording when waitingForCoverage is true (D-439, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-drawer-waiting-heading.md",
+  "tier": 2,
+  "lane": "ask-drawer-waiting-heading",
+  "branch": "agent/queue/ask-drawer-waiting-heading",
+  "status": "todo",
+  "syncedTo": "D-1052",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/askDrawer.invite.test.tsx",
+    "docs/plans/ASK-drawer-waiting-heading.md",
+    "docs/plans/tasks/1359-ASK-drawer-waiting-heading.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-439, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web 5851a8095, API 709cceb70): GET https://skipwait.me/api/search?q=wipro answers referrerPresence \"none\"; GET https://skipwait.me/explore/wipro 200 has data-company-seo-primary href=\"/explore/wipro?open=1\" (shared/companySeoHtml.ts:126 companySeoRedirectPath(identity, { open: \"1\" })); ExploreCompany.tsx:124 reads params.has(\"open\") and :193 mounts CompanyAskDrawer, which renders AskDrawer; AskDrawer.tsx:226 sets title \"Referral request sent\" and :229 renders \"Referral request sent to {sent.company}.\" unconditionally while the detail line says \"It's waiting in {company}'s pool for verified employees who join, so nothing was spent.\" (useAskComposer.tsx:217-220); the /ask page for the same waiting state says \"Referral request saved for {company}.\" (Ask.tsx:132); live chunk assets/useAskComposer-B37e3WlA.js carries the unconditional \"Referral request sent to \" string; askDrawer.invite.test.tsx:76 pins the wrong copy for waitingForCoverage: true. Fix per packet docs/plans/ASK-drawer-waiting-heading.md: in client/src/pages/explore/AskDrawer.tsx use the waiting wording (title \"Referral request saved\", heading \"Referral request saved for {sent.company}.\") when sent.waitingForCoverage is true and keep the sent wording for a delivered request; red-first client/src/pages/explore/askDrawer.invite.test.tsx; keep SentInviteOffer, RequestShareSheet, Track this request and every other state unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-drawer-waiting-heading.md."
+}
