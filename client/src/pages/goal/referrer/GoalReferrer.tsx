@@ -23,7 +23,7 @@ import { ClaimedReview, DecisionRecorded, ReviewFrame, type ClaimedCompanyReques
 import { CAPACITY_MAX, CAPACITY_MIN, WORK_FUNCTIONS, capacitySettingsKey, fetchCapacitySettings, orderAreas, saveCapacitySettings, type CapacitySettings, type TokenSource } from "@/components/referrer/capacitySettingsData";
 import { saveReferrerPreferences } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
@@ -138,11 +138,16 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
 }
 
 const SETUP_LAST_STEP = 2;
-function GoalSetupDialog({ initialStep = 0, onClose }: { initialStep?: number; onClose: () => void }) {
+function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: number; access: ReferrerAccessState; onClose: () => void }) {
   const { getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
-  const settings = useQuery({ queryKey: capacitySettingsKey, queryFn: () => fetchCapacitySettings(fetchToken), retry: false });
+  // D-969: the dialog is a referrer surface too. It gates on the page's useReferrerAccess
+  // verdict (same query, no extra request): a code_required session confirms its work email
+  // in place, and a refused or unknown session never fetches settings or reaches a Finish
+  // that can only fail.
+  const stepsOpen = access.status === "unverified" || access.status === "verified";
+  const settings = useQuery({ queryKey: capacitySettingsKey, queryFn: () => fetchCapacitySettings(fetchToken), retry: false, enabled: stepsOpen });
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 0), SETUP_LAST_STEP));
   const [picked, setPicked] = useState("");
   const [capacity, setCapacity] = useState<number | null>(null);
@@ -175,55 +180,72 @@ function GoalSetupDialog({ initialStep = 0, onClose }: { initialStep?: number; o
   };
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={onClose}>
-      <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby="goal-setup-title" onClick={event => event.stopPropagation()}>
+      <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby={stepsOpen ? "goal-setup-title" : undefined} aria-label={stepsOpen ? undefined : "Referrer setup"} onClick={event => event.stopPropagation()}>
         <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
-        <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>
-        <div className="mt-3 flex gap-1.5" aria-hidden="true">{[0, 1, 2].map(index => <span key={index} className={`h-0.5 flex-1 rounded-full ${index <= step ? "bg-g-ink" : "bg-g-hairline"}`} />)}</div>
-        {step === 0 ? (
-          <div className="mt-5">
-            <UserRound className="h-5 w-5 text-g-ink" aria-hidden="true" />
-            <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Your private profile.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see the company, not who refers.</p>
-            <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-g-hairline font-g-mono text-[13px]">?</span><span><strong className="block text-g-label">Verified person inside</strong><span className="block text-g-meta text-g-ink-3">Identity shown after acceptance</span></span></div>
-          </div>
-        ) : null}
-        {step === 1 ? (
-          <div className="mt-5">
-            <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
-            <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify work email.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
-            {settings.isPending ? (
-              <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
-            ) : domain ? (
-              <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
-            ) : (
-              <div className="mt-4"><GoalButton variant="outline" asChild><Link href="/verify">Verify with a one-time code<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
-            )}
-          </div>
-        ) : null}
-        {step === 2 ? (
-          <div className="mt-5">
-            <BriefcaseBusiness className="h-5 w-5 text-g-ink" aria-hidden="true" />
-            <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Choose your lane.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the main kind of role you can assess and how many referral requests you want to receive.</p>
-            <label className="mt-4 block text-g-label text-g-ink">Function
-              <span className="relative mt-2 block"><select className="h-(--g-control-h) w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
-            </label>
-            <label className="mt-4 grid gap-2 text-g-label text-g-ink">
-              <span>Monthly referral capacity <strong>{capacityValue}</strong></span>
-              <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacityValue} aria-label="Monthly referral capacity" onChange={event => { setCapacity(Number(event.target.value)); if (save.isError) save.reset(); }} className="accent-g-ink" />
-            </label>
-            <p className="mt-1 text-g-meta text-g-ink-2">{capacityValue} referral requests each month</p>
-            {settings.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{settings.error.message || "We could not load your referrer settings."} Finish tries again.</p> : null}
-            {save.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{save.error.message || "We could not save your referrer settings."}</p> : null}
-          </div>
-        ) : null}
-        <footer className="mt-6 flex justify-between gap-3">
-          {step > 0 ? <GoalButton variant="ghost" onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Back</GoalButton> : <span />}
-          {step < SETUP_LAST_STEP
-            ? <GoalButton variant="primary" onClick={() => setStep(step + 1)}>Continue<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
-            : <GoalButton variant="primary" busy={save.isPending || settings.isFetching} busyLabel="Saving…" onClick={finish}>Finish<Check className="h-4 w-4" aria-hidden="true" /></GoalButton>}
-        </footer>
+        {stepsOpen ? (
+          <>
+            <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>
+            <div className="mt-3 flex gap-1.5" aria-hidden="true">{[0, 1, 2].map(index => <span key={index} className={`h-0.5 flex-1 rounded-full ${index <= step ? "bg-g-ink" : "bg-g-hairline"}`} />)}</div>
+            {step === 0 ? (
+              <div className="mt-5">
+                <UserRound className="h-5 w-5 text-g-ink" aria-hidden="true" />
+                <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Your private profile.</h2>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see the company, not who refers.</p>
+                <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-g-hairline font-g-mono text-[13px]">?</span><span><strong className="block text-g-label">Verified person inside</strong><span className="block text-g-meta text-g-ink-3">Identity shown after acceptance</span></span></div>
+              </div>
+            ) : null}
+            {step === 1 ? (
+              <div className="mt-5">
+                <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
+                <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify work email.</h2>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
+                {settings.isPending ? (
+                  <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
+                ) : domain ? (
+                  <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
+                ) : (
+                  <div className="mt-4"><GoalButton variant="outline" asChild><Link href="/verify">Verify with a one-time code<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+                )}
+              </div>
+            ) : null}
+            {step === 2 ? (
+              <div className="mt-5">
+                <BriefcaseBusiness className="h-5 w-5 text-g-ink" aria-hidden="true" />
+                <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Choose your lane.</h2>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the main kind of role you can assess and how many referral requests you want to receive.</p>
+                <label className="mt-4 block text-g-label text-g-ink">Function
+                  <span className="relative mt-2 block"><select className="h-(--g-control-h) w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
+                </label>
+                <label className="mt-4 grid gap-2 text-g-label text-g-ink">
+                  <span>Monthly referral capacity <strong>{capacityValue}</strong></span>
+                  <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacityValue} aria-label="Monthly referral capacity" onChange={event => { setCapacity(Number(event.target.value)); if (save.isError) save.reset(); }} className="accent-g-ink" />
+                </label>
+                <p className="mt-1 text-g-meta text-g-ink-2">{capacityValue} referral requests each month</p>
+                {settings.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{settings.error.message || "We could not load your referrer settings."} Finish tries again.</p> : null}
+                {save.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{save.error.message || "We could not save your referrer settings."}</p> : null}
+              </div>
+            ) : null}
+            <footer className="mt-6 flex justify-between gap-3">
+              {step > 0 ? <GoalButton variant="ghost" onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Back</GoalButton> : <span />}
+              {step < SETUP_LAST_STEP
+                ? <GoalButton variant="primary" onClick={() => setStep(step + 1)}>Continue<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+                : <GoalButton variant="primary" busy={save.isPending || settings.isFetching} busyLabel="Saving…" onClick={finish}>Finish<Check className="h-4 w-4" aria-hidden="true" /></GoalButton>}
+            </footer>
+          </>
+        ) : (
+          <>
+            <Kicker>REFERRER SETUP</Kicker>
+            <div className="mt-5">
+              {access.status === "error" ? (
+                <GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
+              ) : access.status === "code_required" ? (
+                <GoalWorkEmailStepUp access={access.access} />
+              ) : (
+                <GoalSkeletonRows density="company" count={3} />
+              )}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
@@ -457,7 +479,7 @@ export default function GoalReferrer() {
       {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
       {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
       {signInOpen && !isSignedIn && isLoaded !== false ? <GoalSignInDialog inviteCompany={inviteCompany || undefined} inviteCode={inviteCode || undefined} onClose={() => { setSignInOpen(false); setSignInDismissed(true); }} /> : null}
-      {setupStep !== null && isSignedIn ? <GoalSetupDialog initialStep={setupStep} onClose={() => setSetupStep(null)} /> : null}
+      {setupStep !== null && isSignedIn ? <GoalSetupDialog initialStep={setupStep} access={access} onClose={() => setSetupStep(null)} /> : null}
     </main>
   );
 }
