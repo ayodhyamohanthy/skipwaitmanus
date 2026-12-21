@@ -386,11 +386,13 @@ describe("permanent phone menu item", () => {
 });
 
 describe("install bar over the phone bottom navigation (owner, 21 Dec 2026)", () => {
-  it("lifts itself above the bottom bar by the bar's measured height, not by a :has() rule", async () => {
+  it.each([320, 360, 390])("lifts itself to the bottom bar's top edge at %ipx, not by the bar's height", async (width) => {
+    // 320 was the uncovered width (owner, 21 Dec 2026): the bar's bottom sat at the viewport bottom and covered
+    // the tab bar while 360 and 390 happened to agree. The offset is now measured from the navigation's top.
     const nav = document.createElement("nav");
     nav.setAttribute("data-goal-bottom-bar", "");
     Object.defineProperty(nav, "getBoundingClientRect", {
-      value: () => ({ top: window.innerHeight - 56, bottom: window.innerHeight, height: 56, width: 390, left: 0, right: 390, x: 0, y: window.innerHeight - 56, toJSON: () => ({}) }),
+      value: () => ({ top: window.innerHeight - 56, bottom: window.innerHeight, height: 56, width, left: 0, right: width, x: 0, y: window.innerHeight - 56, toJSON: () => ({}) }),
     });
     document.body.appendChild(nav);
     try {
