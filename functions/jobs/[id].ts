@@ -3,6 +3,7 @@
 // The app still mounts over it for people. Every failure falls back to today's response; nothing here
 // can break the page.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
+import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
 import { z } from "zod";
@@ -55,6 +56,21 @@ export function jobPageDescription(job: JobsResultsJob): string {
   return `${job.title} at ${job.companyName}${where}${facts ? ` (${facts})` : ""}. Read the role and request a private referral from verified ${job.companyName} employees on skipwait.me.`.slice(0, 300);
 }
 
+const SNIPPET_MAX = 400;
+
+/** D-871: the one description string the page and the JobPosting markup share. The stored snippet is cut
+ * on a word boundary (≤ 400 characters) and ends with the careers-site sentence, so it never stops mid-word. */
+export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyName">): string {
+  const tail = ` Read the full description on ${job.companyName}’s careers site.`;
+  const raw = job.snippet.trim();
+  if (!raw) return tail.trimStart();
+  if (raw.length < SNIPPET_MAX) return `${raw}${tail}`;
+  const head = raw.slice(0, SNIPPET_MAX);
+  if (/[.!?]["')\]]?$/.test(head)) return `${head}${tail}`;
+  const boundary = head.lastIndexOf(" ");
+  return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
+}
+
 /** Visible role facts only; every field comes from the employer's stored posting, never invented. */
 export function jobPageMarkup(job: JobsResultsJob): string {
   const title = escapeHtml(job.title);
@@ -62,7 +78,7 @@ export function jobPageMarkup(job: JobsResultsJob): string {
   const companyHref = `/explore/${encodeURIComponent(job.companySlug)}`;
   const locations = job.locations.filter(Boolean).map(escapeHtml).join(" · ");
   const posted = dayOf(job.publishedAt);
-  const summary = job.snippet ? escapeHtml(job.snippet) : "The careers site has the full job description.";
+  const summary = escapeHtml(jobPageSnippet(job));
   const requestHref = `/ask?jobUrl=${encodeURIComponent(job.applyUrl)}`;
   const employment = job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null;
   return `<main data-skipwait-snapshot="job">`
@@ -83,10 +99,26 @@ export function jobPageMarkup(job: JobsResultsJob): string {
     + `</main>`;
 }
 
-export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> {
+/** One Country entry per distinct resolved country, for a remote posting's applicantLocationRequirements. */
+function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<string, string>> {
+  const seen = new Set<string>();
+  const countries: Array<Record<string, string>> = [];
+  for (const address of addresses) {
+    if (seen.has(address.addressCountry)) continue;
+    seen.add(address.addressCountry);
+    const name = countryName(address.addressCountry);
+    if (name) countries.push({ "@type": "Country", name });
+  }
+  return countries;
+}
+
+/** D-871: a JobPosting block only when at least one location resolves to a country; every jobLocation
+ * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
+export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
+  const addresses = postalAddresses(job.locations);
+  if (addresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
-  const locations = job.locations.filter(Boolean);
   const salary = job.postedSalary;
   const posting: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -95,16 +127,15 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> {
     url: canonical,
     identifier: { "@type": "PropertyValue", name: "skipwait.me", value: String(job.id) },
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
+    description: jobPageSnippet(job),
+    directApply: false,
+    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
-  if (job.snippet) posting.description = job.snippet;
   if (posted) posting.datePosted = posted;
-  if (locations.length) {
-    posting.jobLocation = locations.map(place => ({
-      "@type": "Place",
-      address: { "@type": "PostalAddress", addressLocality: place },
-    }));
+  if (job.workMode === "remote") {
+    posting.jobLocationType = "TELECOMMUTE";
+    posting.applicantLocationRequirements = applicantCountries(addresses);
   }
-  if (job.workMode === "remote") posting.jobLocationType = "TELECOMMUTE";
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {
     posting.baseSalary = {
@@ -127,7 +158,8 @@ export function renderJobPage(shell: string, job: JobsResultsJob): string | null
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
   const description = escapeHtml(jobPageDescription(job));
-  return shell
+  const jsonLd = jobPageJsonLd(job);
+  const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => `<link rel="canonical" href="${escapeHtml(canonical)}" />`)
@@ -136,8 +168,10 @@ export function renderJobPage(shell: string, job: JobsResultsJob): string | null
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job)}</div>`)
-    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jobPageJsonLd(job))}</script></head>`);
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job)}</div>`);
+  return jsonLd === null
+    ? html
+    : html.replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script></head>`);
 }
 
 function notFoundDocument(shell: string | null): string {

@@ -2,7 +2,7 @@
 // wiring that records one authoritative arrival at each invitation-completion event.
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { companyCoverageInvitations, personalReferralInvites, users, workEmailOtpReceipts } from "../drizzle/schema";
+import { companies, companyCoverageInvitations, companyDomains, personalReferralInvites, users, workEmailOtpReceipts } from "../drizzle/schema";
 import { buildReachInviteWeeklyReport, reachInviteArrivalEventFor } from "./reachInvites";
 import { reachInviteWeeklyReportSchema } from "../shared/reachInvites";
 
@@ -289,6 +289,71 @@ describe("invitation completion records one authoritative arrival", () => {
     expect(await claimPersonalReferralInvite(JOINER, { inviteCode: "inv-1", verifiedEmail: "other@example.com" })).toEqual({ rewarded: false, reason: "ineligible" });
     expect(await claimPersonalReferralInvite(JOINER, { inviteCode: "inv-self", verifiedEmail: "friend@example.com" })).toEqual({ rewarded: false, reason: "self_invite" });
     expect(await claimPersonalReferralInvite(JOINER, { inviteCode: "missing", verifiedEmail: "friend@example.com" })).toEqual({ rewarded: false, reason: "unavailable" });
+    expect(recorder.calls).toEqual([]);
+  });
+});
+
+describe("coverage invitation matches a listed company's domain family (D-956)", () => {
+  const listedAcme = () => store.reset([
+    [users, [
+      person(INVITER, "seeker@example.com", "2026-11-01T00:00:00.000Z", 51),
+      person(JOINER, "friend@example.com", "2026-12-02T00:00:00.000Z", 52),
+    ]],
+    [companies, [{ id: 1, slug: "acme", name: "Acme", initials: "AC", industry: "Software", location: "Remote", functions: "[]", blurb: "Acme", status: "listed", sortOrder: 0 }]],
+    [companyDomains, [
+      { id: 1, companyId: 1, domain: "acme.com", isPrimary: true },
+      { id: 2, companyId: 1, domain: "acme.io", isPrimary: false },
+    ]],
+  ]);
+
+  it("completes an active acme.com invitation for a colleague verifying the listed sibling acme.io through the legacy already-verified path", async () => {
+    listedAcme();
+    await activeCoverageInvite();
+    const result = await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "acme.io" });
+    expect(result).toEqual({ rewarded: true, tokenCount: 1 });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("completed");
+    expect(recorder.calls).toEqual([{ joinerUserId: JOINER, channel: "company_coverage_invite", now: expect.any(Date) }]);
+  });
+
+  it("completes an active acme.com invitation for a colleague verifying the listed sibling acme.io through work-email code enrollment", async () => {
+    listedAcme();
+    await activeCoverageInvite();
+    await store.db.insert(workEmailOtpReceipts).values({
+      id: 3, receiptHash: createHash("sha256").update("receipt-sibling").digest("hex"), email: "joiner@acme.io",
+      userId: JOINER, purpose: "work_email_enrollment", expiresAt: new Date(Date.now() + 10 * 60_000), usedAt: null,
+    });
+    const result = await completeWorkEmailOtpEnrollment({ receipt: "receipt-sibling", email: "joiner@acme.io", userId: JOINER, inviteCode: "cov-acme-1" });
+    expect(result).toEqual({ workEmailDomain: "acme.io", reward: { rewarded: true, tokenCount: 1 }, replayed: false });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("completed");
+    expect(recorder.calls).toEqual([{ joinerUserId: JOINER, channel: "company_coverage_invite", now: expect.any(Date) }]);
+  });
+
+  it("records the v2 pending outcome and arrival for the listed sibling domain through work-email code enrollment", async () => {
+    switches.supplyRewardV2 = true;
+    listedAcme();
+    await activeCoverageInvite();
+    await store.db.insert(workEmailOtpReceipts).values({
+      id: 4, receiptHash: createHash("sha256").update("receipt-sibling-v2").digest("hex"), email: "joiner@acme.io",
+      userId: JOINER, purpose: "work_email_enrollment", expiresAt: new Date(Date.now() + 10 * 60_000), usedAt: null,
+    });
+    const result = await completeWorkEmailOtpEnrollment({ receipt: "receipt-sibling-v2", email: "joiner@acme.io", userId: JOINER, inviteCode: "cov-acme-1" });
+    expect(result).toEqual({ workEmailDomain: "acme.io", reward: { rewarded: false, reason: "pending_first_decision" }, replayed: false });
+    expect(recorder.calls).toEqual([{ joinerUserId: JOINER, channel: "company_coverage_invite", now: expect.any(Date) }]);
+  });
+
+  it("still refuses another company's domain and records no arrival", async () => {
+    listedAcme();
+    await activeCoverageInvite();
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "other.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+    expect(recorder.calls).toEqual([]);
+  });
+
+  it("still refuses an unlisted subdomain of the invited company and records no arrival", async () => {
+    listedAcme();
+    await activeCoverageInvite();
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "sub.acme.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
     expect(recorder.calls).toEqual([]);
   });
 });
