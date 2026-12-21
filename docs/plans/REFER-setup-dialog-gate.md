@@ -111,4 +111,4 @@ login, identity, privacy, legal-text or ranking-order change. The server session
 
 ## Status
 
-- REFER-setup-dialog-gate: registered — CEO review D-969 — 2026-12-21 — branch agent/queue/refer-setup-dialog-gate.
+- REFER-setup-dialog-gate: in progress — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — branch agent/queue/refer-setup-dialog-gate.
