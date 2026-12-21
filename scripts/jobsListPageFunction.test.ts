@@ -1,7 +1,7 @@
 // JOBS-numbered-pages (D-612, D-443): the /jobs Pages Function serves the same 50-role page, total and numbered
 // page links as the app to plain fetches, clamps a page past the end to the last page, and falls back on failure.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { onRequest } from "../functions/jobs/index";
+import { onRequest, STREAMED_LIST_WAIT_MS } from "../functions/jobs/index";
 import { EMPTY_JOBS_RESULTS_FACETS, type JobsResultsResponse } from "../shared/jobsResults";
 import { jobPath } from "../shared/jobPath";
 
@@ -214,6 +214,56 @@ describe("functions/jobs (numbered pages)", () => {
     expect(html).toContain("</div>");
     expect(html).toContain("</body></html>");
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it("D-925: starts the app entry in the streamed first chunk while the API is still pending", async () => {
+    const MODULE_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
+    let resolveApi!: (value: Response) => void;
+    const apiPromise = new Promise<Response>(resolve => { resolveApi = resolve; });
+    const { ctx } = context("", { shell: new Response(MODULE_SHELL, { status: 200 }), api: () => apiPromise });
+    const response = await run(ctx);
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    const firstText = decoder.decode(first.value, { stream: true });
+    const start = '<script>import("/assets/index-AbC123.js");</script>';
+    expect(firstText).toContain(start);
+    expect(firstText.indexOf(start)).toBeLessThan(firstText.indexOf('<div id="root">'));
+    expect(firstText.endsWith('<div id="root">')).toBe(true);
+    expect(firstText).not.toContain("Platform Engineer 1");
+    resolveApi(new Response(JSON.stringify(results({ jobs: [job(1)], total: 5000 })), { status: 200 }));
+    let rest = "";
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      rest += decoder.decode(chunk.value, { stream: true });
+    }
+    rest += decoder.decode();
+    expect(`${firstText}${rest}`).toContain(`<a href="${jobPath(job(1))}">Platform Engineer 1</a>`);
+  });
+
+  it("D-925: closes the streamed shell after the bounded list wait when the API is still pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx, next } = context("", { shell: new Response(SHELL, { status: 200 }), api: () => new Promise<Response>(() => {}) });
+      const pending = run(ctx);
+      await vi.advanceTimersByTimeAsync(0);
+      const response = await pending;
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      const first = await reader.read();
+      expect(decoder.decode(first.value, { stream: true })).toContain('<div id="root">');
+      let second: ReadableStreamReadResult<Uint8Array> | null = null;
+      void reader.read().then(chunk => { second = chunk; });
+      await vi.advanceTimersByTimeAsync(STREAMED_LIST_WAIT_MS - 1);
+      expect(second).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(second).not.toBeNull();
+      const rest = decoder.decode(second!.value, { stream: true }) + decoder.decode();
+      expect(rest).toBe("</div></body></html>");
+      expect(next).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 
   it("closes the streamed shell without a list when the API fails after the shell is sent", async () => {
