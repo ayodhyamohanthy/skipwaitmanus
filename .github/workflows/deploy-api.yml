@@ -164,6 +164,10 @@ jobs:
           echo "decision: is_tip=$is_tip ($why)"
           if [ "$is_tip" != "true" ]; then
             echo "::notice::Skipping this run: $why."
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              printf '### Deploy API (Cloudflare Containers)\n- result: **nothing deployed** - %s\n- production: `%s`\n- resolved target: `%s`\n' \
+                "$why" "$live" "$target" >> "$GITHUB_STEP_SUMMARY"
+            fi
           elif [ "$tip" != "$HEAD_SHA" ]; then
             echo "::notice::Main has moved on to $tip, but production $live does not carry $target yet, so this run deploys it."
           fi
@@ -176,7 +180,11 @@ jobs:
   # main's CI is green (dispatch CI on main first if the tip skipped CI).
   release-gate:
     needs: resolve-target
-    if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept `github.event_name == 'workflow_dispatch'`
+    # as well, and every automatic deploy came from a dispatch, so the resolve-target decision was always
+    # discarded and a run that owed nothing deployed the commit production already served. A dispatched run asks
+    # the same question as any other and obeys the same answer.
+    if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -295,6 +303,9 @@ jobs:
 
   deploy:
     needs: [migrate-db, resolve-target]
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this job carried no condition, so it deployed whenever its needs
+    # completed - including on a dispatched run whose resolve-target had already decided production was current.
+    if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -439,6 +450,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/verify-cloudflare-container-release.sh
+      - name: Assert production serves the commit this run deployed
+        # DEPLOY-green-means-live (21 Dec 2026): the release gate above proves the release it built is active, which
+        # is also true when it built the release production was already serving. This asserts that the run shipped
+        # something and that what it shipped is what production answers with, so a no-op fails instead of reporting
+        # success, and the summary says which clause stopped it in words a person reads.
+        if: steps.changes.outputs.classification == 'runtime'
+        env:
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}
+        run: node scripts/assertDeployShipped.mjs
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts
