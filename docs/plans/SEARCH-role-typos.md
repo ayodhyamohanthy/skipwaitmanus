@@ -6,7 +6,7 @@
 | Lane / branch | `search-role-typos` / `agent/queue/search-role-typos` |
 | Depends on | none (shares `server/search.ts`, `server/jobExplorerStore.ts`, `server/companySearch.ts`, `shared/jobTitleTerms.ts` and the `/jobs`/`/explore` pages with the open `SEARCH-*` and `JOBS-*` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 21 Dec 2026; D-498, D-503, D-773, D-835) |
-| Checked | main `5f3bf8142`, live API `8cfb2c47f`, web `1bec87b3a`, 21 Dec 2026, D-998 |
+| Checked | main `5f3bf8142`, live API `8cfb2c47f`, web `1bec87b3a`, 21 Dec 2026, D-999 |
 
 ## Why
 
@@ -152,4 +152,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-typos: todo — registered by CEO review (D-998), 2026-12-21.
+- SEARCH-role-typos: todo — registered by CEO review (D-999), 2026-12-21.
