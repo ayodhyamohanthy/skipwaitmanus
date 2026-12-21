@@ -94,6 +94,8 @@ jobs:
           VITE_WORKOS_ENABLED: "true"
           VITE_GIT_COMMIT_SHA: ${{ github.sha }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          # ANALYTICS-clarity-release (D-490 A5/D-481/D-881); the public Clarity project id comes from the owner's
+          # repository secret; an unset secret expands empty and Clarity never loads. Rollback: remove the secret or the line.
           VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}
           # D-394 (owner, Nov 24): company search-as-you-type with worldwide discovery is live.
           # Rollback: set "false" (or remove the line) and redeploy (client/src/pages/explore/useCompanySearch.ts).
