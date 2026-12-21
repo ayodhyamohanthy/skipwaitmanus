@@ -138,4 +138,4 @@ spelled place forms.
 
 ## Status
 
-- SEARCH-place-typo-query: todo — registered by CEO review (D-960), 2026-12-20.
+- SEARCH-place-typo-query: in progress — new-provider-19/deepseekv4.1-flash-1214 · 494e — 2026-12-21 — branch agent/queue/search-place-typo-query
