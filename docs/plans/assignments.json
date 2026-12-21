@@ -35013,6 +35013,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1030 CEO review (D-515 stand-in, red live release lane; D-212, D-520 (5), D-082, D-370, D-200, D-085): Deploy API run 50858719220 (head 5258c6acd, 21 Dec 2026 17:31Z) resolved target c2f662f68 (the newest green main commit; 5258c6acd's CI had not completed), deployed and verified the container, then failed the last step `node scripts/assertDeployShipped.mjs` with `Error: Cannot find module .../scripts/assertDeployShipped.mjs` (MODULE_NOT_FOUND) at 17:47:15Z, opening incident #4407 and turning the live release red on lights 5 and 7. Cause: the workflow file comes from the triggering commit 5258c6acd (which includes the step added by 7c49a142a), while the deploy job checks out the resolved target (`ref: ${{ needs.resolve-target.outputs.target }}`, fetch-depth: 0), and c2f662f68 predates 7c49a142a and has no scripts/assertDeployShipped.mjs. Fix per packet docs/plans/DEPLOY-assert-target-script.md: in .github/workflows/deploy-api.yml run the assert script from the triggering commit (`git show \"${{ github.sha }}:scripts/assertDeployShipped.mjs\" > \"$RUNNER_TEMP/assertDeployShipped.mjs\"` then `node \"$RUNNER_TEMP/assertDeployShipped.mjs\"`), keeping EXPECTED_SHA, LIVE_BEFORE and the runtime classification condition unchanged; add a red-first test in scripts/assertDeployShipped.test.ts that reads the workflow and asserts the assert step runs the script from github.sha (fails on current main, passes after). No application runtime, schema, migration, route, API shape, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/DEPLOY-assert-target-script.md."
+    },
+    {
+      "id": "AGENT-ACT-company-claim",
+      "title": "An agent acting for a signed-in person cannot claim their company or read the claimed company dashboard: the company-claim routes are session-only and the agent API has no company-claim route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-company-claim.md",
+      "tier": 2,
+      "lane": "agent-act-company-claim",
+      "branch": "agent/queue/agent-act-company-claim",
+      "status": "todo",
+      "syncedTo": "D-1032",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCompanyClaim.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-company-claim.md",
+        "docs/plans/tasks/1357-AGENT-ACT-company-claim.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1032 CEO review (agent readiness, D-443; D-107, D-481, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 399e4c62b): Claim your company is released (COMPANY_CLAIM_ENABLED=true wrangler.jsonc:104, VITE_COMPANY_CLAIM=true .github/workflows/deploy-pages.yml:122) and carries three signed-in actions on /company/claim and /company/dashboard/:slug (client/src/pages/CompanyClaim.tsx:24,52,70-74): send { email } to POST /api/company-claim/send, confirm { token } (64 hex from the email link) to POST /api/company-claim/confirm, and read GET /api/company-claim/dashboard/:slug. server/companyClaimRoutes.ts:15-37 gates on COMPANY_CLAIM_ENABLED (404 before auth) and checks the session identity only (401 Sign in to verify your company); server/_core/index.ts:461 wires the single-sourced store server/companyClaim.ts: sendCompanyClaimLink :17-45 (work-email shape, deliverable domain, listed company, 1/10min per user, 8/10min per domain, 100/h global, 10-minute resend gap, random 32-byte token, email says expires in 10 minutes, works once, same signed-in account, grants no employee management or company ownership rights), confirmCompanyClaim :47-59 (consume token, listed company, upsert owner companyAggregateAccess, answer { slug }), loadCompanyClaimDashboard :62-73 (aggregate-only company and signal view for verified accounts, 403 unverified, 404 unknown). Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: POST /api/company-claim/send 401 Sign in to verify your company; GET /api/company-claim/dashboard/google 401 Sign in to verify your company; POST /api/agent/v1/company-claim/send 404 Not found; GET /api/agent/v1/company-claim/dashboard/google 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 101 /api/agent/v1/* routes) has no company-claim route; shared/seekerAgents.ts has no company-claim schema or AGENT_ERROR entry; client/public/llms.txt:51,66 do not mention company-claim; no open row or PR covers it and no decision keeps company claims person-only. Fix per packet docs/plans/AGENT-ACT-company-claim.md: add POST /api/agent/v1/company-claim/send and POST /api/agent/v1/company-claim/confirm (send scope, 403 AGENT_ERROR.companyClaimScope without it) and GET /api/agent/v1/company-claim/dashboard/:slug (any live grant), all behind deps.enabled() and the company-claim flag (404 when off) with a route-level 30/min limiter, calling the same sendCompanyClaimLink/confirmCompanyClaim/loadCompanyClaimDashboard for grant.userId, strict response schemas and store CompanyClaimError passthrough, 503 AGENT_ERROR.companyClaimUnavailable on missing dep; audit events without email, token, domain or slug; wire companyClaim in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentCompanyClaim.test.ts; document the three routes in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and the aggregate projection unchanged. Packet docs/plans/AGENT-ACT-company-claim.md."
     }
   ]
 }
