@@ -105,4 +105,4 @@ cleanup.
 
 ## Status
 
-- REFER-verify-gate-copy: todo — registered by CEO review (D-1022), 2026-12-21.
+- REFER-verify-gate-copy: in progress — Kimi k3.1 pro · 8972 — 2026-12-21 — branch agent/queue/refer-verify-gate-copy — GoalVerifyGate now says "review the role and note before you choose. Your name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active." with a red-first sibling test `client/src/pages/goal/referrer/goalReferrer.verifyGate.test.tsx`; unverified: post-deploy `/referrer` read.
