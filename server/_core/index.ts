@@ -143,6 +143,7 @@ import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
 import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
+import { pendingHostedPageIdsForPayment } from "../chargebeePendingHostedPages";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
 import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
 import { httpErrorCaptureMiddleware, markErrorReported, isClientTrpcCode } from "../httpErrorCapture";
@@ -653,8 +654,13 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     createCardValidationPage: createCardValidationPageForUser,
     alertCardValidationPageError: async () => createCardValidationAlerter()({ reason: "hosted_page_creation_failed" }),
     resolveHostedPage: async input => {
-      const pending = await db.listPendingChargebeePaymentIntents();
-      return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds: pending.flatMap(row => row.hostedPageId ? [row.hostedPageId] : []) });
+      // A plan checkout and a credit-pack checkout live in different intent tables. Search both,
+      // or a paid plan invoice can never find the hosted page that started it.
+      const pendingHostedPageIds = await pendingHostedPageIdsForPayment({
+        paymentIntents: () => db.listPendingChargebeePaymentIntents(),
+        subscriptionIntents: () => db.listPendingChargebeeSubscriptionIntents(),
+      });
+      return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds });
     },
     // GROUP-payments (D-413, §6.5): a durably bound group event is owned here and never falls
     // through to legacy buyer crediting; unbound events keep the existing consumer obligations.

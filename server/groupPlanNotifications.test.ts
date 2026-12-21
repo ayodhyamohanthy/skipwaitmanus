@@ -72,6 +72,13 @@ function createMemoryStore(initial: { allocations?: GroupActivationAllocationFac
         && row.attempts < GROUP_ACTIVATION_MAX_ATTEMPTS && Date.parse(row.nextAttemptAt) <= at
         && (row.leaseUntil === null || Date.parse(row.leaseUntil) <= at)).slice(0, limit);
     },
+    async listPaidWithoutActivation({ limit }) {
+      return [...allocations.values()]
+        .filter(item => ["paid", "claimed", "activating", "active"].includes(item.state)
+          && item.paidAt !== null && item.paymentComponentId !== null
+          && !rows.some(row => row.allocationId === item.id))
+        .slice(0, limit).map(item => item.id);
+    },
     async sweepExhausted({ now }) {
       let swept = 0;
       for (const row of rows) {
@@ -184,6 +191,21 @@ describe("paid-only activation obligation", () => {
   it.each(["paid", "claimed", "activating", "active"] as const)("enqueues a paid allocation in state %s", async state => {
     const { notifier } = setup({ allocations: [allocation({ state })] });
     expect(await notifier.enqueuePaidActivation(ID)).toEqual({ status: "enqueued", allocationId: ID });
+  });
+
+  it("enqueues every paid allocation that has no activation obligation yet (GROUP-qa gap 4)", async () => {
+    const second = "22222222-2222-4222-8222-222222222222";
+    const unpaid = "33333333-3333-4333-8333-333333333333";
+    const { notifier, memory } = setup({
+      allocations: [
+        allocation(),
+        allocation({ id: second, normalizedEmail: "second@example.test" }),
+        allocation({ id: unpaid, state: "awaiting_payment", paidAt: null, paymentComponentId: null }),
+      ],
+    });
+    expect(await notifier.enqueueMissingPaid()).toBe(2);
+    expect(memory.rows.map(row => row.allocationId).sort()).toEqual([ID, second].sort());
+    expect(await notifier.enqueueMissingPaid()).toBe(0);
   });
 });
 
