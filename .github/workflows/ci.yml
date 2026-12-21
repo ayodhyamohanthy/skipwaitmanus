@@ -13,14 +13,17 @@ on:
 # main gives main because `head_ref` is empty there. `github.ref_name` alone is `<pr>/merge` on a pull request and
 # `github.ref` is refs/pull/7/merge against refs/heads/my-branch, so either one alone still tests a commit twice.
 #
-# CI-queue-concurrency (21 Dec 2026): main gave every commit its own group, so a busy main queued one full run per merge
-# - 95 waiting with seven in progress at 05:00 - and every deploy was starved of a runner. main now shares one group with
-# cancel-in-progress FALSE: GitHub keeps one run in flight and one pending, a newer pending run replaces the older pending
-# one, and a run that starts is never cancelled, so green commits keep appearing for scripts/require-green-release.mjs and
-# resolve-target to deploy. Cancelling a running main CI would mean that on a main merging faster than CI finishes no
-# commit ever completes its checks, and the deploy would have nothing to ship.
+# CI-queue-concurrency-reverted (21 Dec 2026): main shares one group per commit again. For a few hours main shared a
+# single `ci-main` group with cancel-in-progress false, to stop a busy main queueing one full run per merge (95 waiting
+# at 05:00). GitHub keeps one run in flight and one pending per group, and a newer pending run REPLACES the older pending
+# one, which GitHub records as `cancelled` - the same conclusion a deliberate cancel produces, with no way to tell them
+# apart. scripts/require-green-release.mjs refuses a commit whose every CI run was cancelled, so serialising main did not
+# just delay commits, it made them permanently undeployable: 6387222b9, 2ebb076f2 and 2282c1196 were each refused on both
+# surfaces that way. A per-commit group lets every merge keep its own run, so a commit that loses the runner race is
+# waiting rather than finished. The queue pressure that motivated the shared group is real, and it is fixed at its source
+# instead: fewer runs per push (the fan-out), not fewer commits per run.
 concurrency:
-  group: ci-${{ github.head_ref || github.ref_name }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
