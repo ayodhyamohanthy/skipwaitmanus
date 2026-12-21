@@ -35083,6 +35083,26 @@
       ],
       "syncedTo": "D-1027",
       "note": "Owner (01:48, 22 Dec 2026, relayed by Main): do not build a separate browser client for HCLTech, Wipro and SAP; fold all three into careers_page and record the reason on each. Measured 22 Dec 2026 with our bot user agent: careers.hcltech.com/jobs.rss answers 200 with 136,934 bytes of HTML whose 19 item blocks are marketing banners and zero postings, and /search/?q=&startrow=0 is titled HCLTech Jobs with 0 data-row, 0 jobTitle-link, 0 /job/ links and no Results label, so it is client-rendered; robots allows /search/ and /job/ and it is a SuccessFactors tenant on hcm55.sapsf.eu, so the provider and the reader are right and the page is the obstacle. careers.wipro.com/search/ returns the shell with no job links and jobs.rss returns HTML. SAP answers 403 to a plain fetch, so its total is not readable at all. Acceptance, explicit because the row carries more than one employer: a host is covered when its listing renders and the catalog serves its roles with a count compared against the portal's own total. The reader is reusable and must not be rewritten per host: parseSuccessFactorsJobs, the pagination, the total, the host-keyed admission (D-1033), the identity clamp and the publication path are shared, and what varies per host is only how the listing is obtained."
+    },
+    {
+      "id": "PICKER-affects-trailer-plural",
+      "title": "A singular `Affects task:` trailer in the decision register parses as affects null, so the picker misses the row for P1 priority, re-sync and block evidence: pin the plural trailer in registerShape.test.ts (D-202, D-949)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-affects-trailer-plural.md",
+      "tier": 2,
+      "lane": "picker-affects-trailer-plural",
+      "branch": "agent/queue/picker-affects-trailer-plural",
+      "status": "todo",
+      "syncedTo": "D-1040",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/registerShape.test.ts",
+        "docs/plans/PICKER-affects-trailer-plural.md",
+        "docs/plans/tasks/1361-PICKER-affects-trailer-plural.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-515 stand-in, board's red, blocked and re-sync rows focus; D-202, D-949, D-509, D-942, D-200, D-085): code read 22 Dec 2026 (main 2fc7beec7): parseDecisionRegister (scripts/nextTaskCore.mjs:883,908) reads only the plural `Affects tasks:` trailer; a row whose Supersedes · affects cell says `Affects task:` (singular) parses with affects null, so recentlyNamed (scripts/nextTaskPriority.mjs:93) does not give the row P1 priority, outOfSyncOf (scripts/nextTaskCore.mjs:1393) does not flag it for a re-sync, and blockEvidenceFor (scripts/nextTaskCore.mjs:1226) does not count the decision as new evidence to clear a standing block. Nineteen rows on main 2fc7beec7 carried the singular trailer (D-942, D-950, D-970, D-982, D-1008, D-1016, D-1021, D-1023, D-1027, D-1030, D-1031, D-1033, D-1034, D-1035, D-1036, D-1037, D-1038, D-1039, D-1040); D-949 fixed ten earlier rows for the same reason and the drift recurred; REFER-queue-phone-decision (named by D-1027) and DEPLOY-assert-target-script (named by D-1030) showed P2 instead of P1, and the reopened REFER-queue-pass-sheet-radiogroup's standing blocked report afe94fa50 was not cleared by D-1023's evidence. Fix per packet docs/plans/PICKER-affects-trailer-plural.md: add a red-first test in scripts/registerShape.test.ts that every decision row's last `Affects task:`/`Affects tasks:` occurrence is the plural `Affects tasks:` (fails on the pre-normalization register, passes on the normalized one); keep every existing test. No runtime, API, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-affects-trailer-plural.md."
     }
   ]
 }
