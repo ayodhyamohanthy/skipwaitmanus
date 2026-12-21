@@ -5,7 +5,7 @@
 | Task / tier | `AGENT-ACT-ats-proof` / Tier 2 |
 | Lane / branch | `agent-act-ats-proof` / `agent/queue/agent-act-ats-proof` |
 | Packet | `docs/plans/AGENT-ACT-ats-proof.md` |
-| Checked | main `a18e50931`, D-1000 |
+| Checked | main `a18e50931`, D-1008 |
 | Depends on | none |
 
 ## Why
@@ -109,7 +109,7 @@ checked 21 Dec 2026.
   a 503 with the person's plain messages; each outcome records its audit event with no raw email
   content.
 - **This packet**: Status line and evidence.
-- **`docs/plans/assignments.json`** and **`docs/plans/tasks/1340-AGENT-ACT-ats-proof.json`**: row
+- **`docs/plans/assignments.json`** and **`docs/plans/tasks/1343-AGENT-ACT-ats-proof.json`**: row
   state only.
 
 No other files are in this row. No new scope, switch, environment key, MCP tool, schema,
@@ -163,4 +163,4 @@ person's own ATS receipt routes, verifier, digest uniqueness, record and badge s
 
 ## Status
 
-- AGENT-ACT-ats-proof: todo — registered by the D-1000 CEO review (docs only); no build yet.
+- AGENT-ACT-ats-proof: todo — registered by the D-1008 CEO review (docs only); no build yet.
