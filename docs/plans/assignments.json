@@ -5206,7 +5206,7 @@
       "tier": 2,
       "lane": "analytics-clarity-release",
       "branch": "agent/queue/analytics-clarity-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-881",
       "dependsOn": [],
       "owns": [
@@ -28225,7 +28225,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ANALYTICS-mixpanel-live.md",
       "syncedTo": "D-962",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31350,6 +31350,34 @@
       "note": "D-835 CEO review (D-498, D-503, D-773, D-786, D-790, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/jobs/results?q=stirpe%20engineer&offset=0 answers total 0 with no correctedQuery, ?q=stripe%20engineer&offset=0 157 (first Staff Software Engineer, Transactional Databases), ?q=stirpe%20software%20engineer 0 vs ?q=stripe%20software%20engineer 50, ?q=googel%20engineer 0 vs ?q=google%20engineer 1, ?q=googel%20manager 0 vs ?q=google%20manager 1, ?q=amazn%20manager 0 vs ?q=amazon%20manager 4, ?q=microsft%20manager 0 vs ?q=microsoft%20manager 2; GET /api/search?q=stirpe%20engineer&offset=0&typos=1 answers kind job-title, total 0, didYouMean [] while ?q=stripe%20engineer&offset=0&typos=1 answers 157; /jobs?q=stirpe%20engineer renders 0 jobs match this search. and No jobs match this search.; /explore?q=stirpe%20engineer renders No matching companies yet. Code: server/jobExplorerStore.ts:477-500 correctedCompanyName is called only when queryHasJobTitleWords(query.q) is false (:799-800); server/search.ts:1014-1017 searchCompaniesForgiving runs only when !queryHasJobTitleWords(searchText); server/companySearch.ts:103-140 searchCompaniesForgiving matches the whole query, not the company words of a mixed query; server/jobExplorerStore.ts:116-141 companyNameSearchSql and mixedTitleTermsSql already read a mixed query's company words; shared/jobTitleTerms.ts:558-561 queryHasJobTitleWords. Fix: in server/companySearch.ts add a helper that reads a mixed query's company words (the non-title words, with the D-790 connector at stripped) and, when the literal search finds no jobs and the query names no listed company, tries searchCompaniesForgiving on the company words; when it returns a clear correctedQuery naming a listed company, search the corrected company name plus the role words (stirpe engineer -> Stripe engineer -> 157; stirpe software engineer -> 50; googel engineer -> 1; amazn manager -> 4; microsft manager -> 2) and return the additive correctedQuery on /api/jobs/results and /api/search; /jobs and /explore show the existing Showing results for <corrected>. Search instead for <typed> line and the Search instead link re-asks with exact=1; a query that already matches jobs or names a listed company, a query with no clear correction, a query with no role words (the D-773/D-498 bare-company path stays), and every existing fixture stay unchanged. Red-first tests in shared/jobsResults.test.ts, server/companySearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares server/companySearch.ts, server/jobExplorerStore.ts, server/search.ts, shared/jobsResults.ts and the /jobs//explore pages with the open JOBS-company-typo-query, SEARCH-* and COPY-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-company-role-typos.md."
     },
     {
+      "id": "SEARCH-role-typos",
+      "title": "Misspelled role words (\"sofware engineer\", \"software enginer\", \"enginer\", \"product manger\", \"develper\", \"recruter\") answer 0 jobs on /jobs and the one search box: forgive a clear role-word typo on the existing D-498 edit budget, return correctedQuery and keep exact=1 literal",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-role-typos.md",
+      "tier": 2,
+      "lane": "search-role-typos",
+      "branch": "agent/queue/search-role-typos",
+      "status": "todo",
+      "syncedTo": "D-999",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-role-typos.md",
+        "docs/plans/tasks/1332-SEARCH-role-typos.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey, search; D-498, D-503, D-773, D-835, D-775, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 5f3bf8142, live API 8cfb2c47f, web 1bec87b3a): GET /api/jobs/results?q=sofware%20engineer&offset=0 total 0 with no correctedQuery (software engineer 3,638); ?q=software%20enginer 0 (software engineer 3,638); ?q=enginer 0 (engineer 11,874); ?q=product%20manger 0 (product manager 1,279); ?q=develper 0 (developer 11,874); ?q=recruter 0 (recruiter 271); ?q=stirpe%20engineer 157 correctedQuery \"Stripe engineer\"; ?q=stirpe%20enginer 0 with no correctedQuery; /api/search?q=sofware%20engineer&typos=1&locationDetails=1 jobs [] companies [] no correctedQuery or suggestions (software engineer 20 jobs; stirpe engineer 20 jobs correctedQuery \"Stripe engineer\"); /jobs?q=sofware%20engineer renders \"0 jobs match this search. No jobs match this search.\" Code on main 5f3bf8142: server/jobExplorerStore.ts:1157-1170 corrects only a company or mixed company+role query (correctedCompanyName :533, correctedMixedCompanyName :554), server/search.ts:1329-1361 runs company corrections only when !titleWords or mixed (:1332-1343; :1338 only correctedMixedCompanyQuery), server/companySearch.ts:177,215,242 matches companies and counts only exact JOB_TITLE_VOCABULARY words as role words, shared/jobTitleTerms.ts:186 holds the role vocabulary and shared/companyTypos.ts:98 is a generic edit-distance typo index; the existing correctedQuery line renders on /jobs (client/src/pages/jobs/JobsResultsPage.tsx:218-221) and /explore (Explore.tsx:687, SearchCorrection.tsx). Fix per packet docs/plans/SEARCH-role-typos.md: add one clear role-word typo helper over JOB_TITLE_VOCABULARY on the D-498 budget (never invent a role, never change an exact word/company/unclear typo), wire it into server/jobExplorerStore.ts and server/search.ts only when the literal read found 0 jobs and exact is off (including after a mixed company correction still finds 0: stirpe enginer -> Stripe engineer), return the existing additive correctedQuery, keep exact=1 literal; red-first tests in shared/jobTitleTerms.test.ts, server/companySearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-role-typos.md. Registered without a decision row: D-999 on main is the P0-email-code unblock ruling and the 3-digit register is full until PROCESS-decision-id-4digit lands."
+    },
+    {
       "id": "REFER-worldwide-verify-return",
       "title": "The worldwide company page and the route-code loading fallback still return a newly verified referrer to the public company page: send both employee links to referrer setup",
       "row": "ROADMAP",
@@ -34304,6 +34332,34 @@
       "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-registries-wire.md",
+      "syncedTo": "D-999",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-company-registries-wire",
+      "title": "The built company-registry lookup never runs: wire GLEIF, SEC EDGAR and Companies House into the directory/discovery caller and declare and forward COMPANIES_HOUSE_API_KEY (D-609)",
+      "lane": "jobs-company-registries-wire",
+      "branch": "agent/queue/jobs-company-registries-wire",
+      "owns": [
+        "server/companyRegistries.ts",
+        "server/companyRegistries.test.ts",
+        "server/companyDirectoryImport.ts",
+        "server/companyDirectoryImport.test.ts",
+        "server/companyDiscovery.ts",
+        "server/companyDiscovery.test.ts",
+        ".env.example",
+        "src/worker.ts",
+        "server/configContract.test.ts",
+        "docs/plans/JOBS-company-registries-wire.md",
+        "docs/plans/JOBS-engine.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md."
+    },
+    {
       "id": "AGENT-ACT-ats-proof",
       "title": "The seeker's ATS receipt upload has no agent path: add GET and POST /api/agent/v1/requests/:requestId/ats-proof on the existing grant surface, reusing the person's verifier, owner scope, accepted-request rule, block check, digest uniqueness and four-field record (D-443, D-179, D-475)",
       "row": "ROADMAP",
@@ -34324,7 +34380,7 @@
         "client/public/llms.txt",
         "scripts/llmsTxt.test.ts",
         "docs/plans/AGENT-ACT-ats-proof.md",
-        "docs/plans/tasks/1339-AGENT-ACT-ats-proof.json",
+        "docs/plans/tasks/1340-AGENT-ACT-ats-proof.json",
         "docs/plans/assignments.json"
       ],
       "note": "D-1000 CEO review (agent readiness, D-443; D-179, D-475, D-541, D-544, D-863, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c): GET https://skipwait.me/api/agent/v1/requests with a well-formed unknown swa_ key answers 401 This agent key is not valid (agent API live, key checked); GET/POST https://skipwait.me/api/agent/v1/requests/1/ats-proof answer 404 Not found (no agent route); GET https://skipwait.me/api/company-referrals/1/ats-proof with the same Bearer answers 401 Sign in to view this receipt status (session only). Code read 21 Dec 2026 (main a18e50931): shared/atsReferralProof.ts:7 ATS_RECEIPT_PROOF_ENABLED = true (released by ATS-CONFIRM-release, D-544), :97-103 atsReferralProofStatusSchema; server/atsReferralProof.ts:580-700 mounts GET/POST /api/company-referrals/:requestId/ats-proof with deps.resolveIdentity(req) (session only), the seeker-only accepted-request rule, block check, DKIM/DNS verification, four-field record and digest uniqueness; client/src/components/requests/AtsProofBadge.tsx:23,85,114 is the seeker's optional .eml upload (up to 1 MB) on the accepted conversation; the grant surface has the ATS consent routes (AGENT-ACT-ats-consent, D-863) but no receipt-proof route, client/public/llms.txt names no ATS receipt path, and no queue row or pull request covers it. Fix per packet docs/plans/AGENT-ACT-ats-proof.md: add GET /api/agent/v1/requests/:requestId/ats-proof (any live grant; same status view) and POST /api/agent/v1/requests/:requestId/ats-proof (needs the send scope; raw .eml up to 1 MB with Content-Type message/rfc822; same verifier, owner scope, accepted-request rule, block check, digest uniqueness and four-field record) behind the agent switch and ATS_RECEIPT_PROOF_ENABLED (404 before identity, parse or store work when off), with an explicit route-level limiter; map the person's refusals and errors with the same statuses and plain messages; audit detail names only the outcome/state, never raw email bytes, addresses, URLs, headers or signatures; update client/public/llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentAtsProof.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-ats-proof.md."

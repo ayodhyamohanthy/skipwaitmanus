@@ -109,7 +109,7 @@ checked 21 Dec 2026.
   a 503 with the person's plain messages; each outcome records its audit event with no raw email
   content.
 - **This packet**: Status line and evidence.
-- **`docs/plans/assignments.json`** and **`docs/plans/tasks/1339-AGENT-ACT-ats-proof.json`**: row
+- **`docs/plans/assignments.json`** and **`docs/plans/tasks/1340-AGENT-ACT-ats-proof.json`**: row
   state only.
 
 No other files are in this row. No new scope, switch, environment key, MCP tool, schema,
