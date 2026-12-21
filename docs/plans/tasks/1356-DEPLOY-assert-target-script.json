@@ -1,0 +1,21 @@
+{
+  "id": "DEPLOY-assert-target-script",
+  "title": "Deploy API's assert step runs scripts/assertDeployShipped.mjs from the resolved target checkout, which can predate the script: run it from the triggering commit so a catch-up deploy of an older green target does not fail with MODULE_NOT_FOUND and open an incident (D-1030, D-212)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-assert-target-script.md",
+  "tier": 2,
+  "lane": "deploy-assert-target-script",
+  "branch": "agent/queue/deploy-assert-target-script",
+  "status": "todo",
+  "syncedTo": "D-1030",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/deploy-api.yml",
+    "scripts/assertDeployShipped.test.ts",
+    "docs/plans/DEPLOY-assert-target-script.md",
+    "docs/plans/tasks/1356-DEPLOY-assert-target-script.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1030 CEO review (D-515 stand-in, red live release lane; D-212, D-520 (5), D-082, D-370, D-200, D-085): Deploy API run 50858719220 (head 5258c6acd, 21 Dec 2026 17:31Z) resolved target c2f662f68 (the newest green main commit; 5258c6acd's CI had not completed), deployed and verified the container, then failed the last step `node scripts/assertDeployShipped.mjs` with `Error: Cannot find module .../scripts/assertDeployShipped.mjs` (MODULE_NOT_FOUND) at 17:47:15Z, opening incident #4407 and turning the live release red on lights 5 and 7. Cause: the workflow file comes from the triggering commit 5258c6acd (which includes the step added by 7c49a142a), while the deploy job checks out the resolved target (`ref: ${{ needs.resolve-target.outputs.target }}`, fetch-depth: 0), and c2f662f68 predates 7c49a142a and has no scripts/assertDeployShipped.mjs. Fix per packet docs/plans/DEPLOY-assert-target-script.md: in .github/workflows/deploy-api.yml run the assert script from the triggering commit (`git show \"${{ github.sha }}:scripts/assertDeployShipped.mjs\" > \"$RUNNER_TEMP/assertDeployShipped.mjs\"` then `node \"$RUNNER_TEMP/assertDeployShipped.mjs\"`), keeping EXPECTED_SHA, LIVE_BEFORE and the runtime classification condition unchanged; add a red-first test in scripts/assertDeployShipped.test.ts that reads the workflow and asserts the assert step runs the script from github.sha (fails on current main, passes after). No application runtime, schema, migration, route, API shape, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/DEPLOY-assert-target-script.md."
+}

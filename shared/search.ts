@@ -124,6 +124,8 @@ export const searchResponseSchema = z
     splitWorkMode: z.enum(["remote", "hybrid", "onsite"]).optional(),
     /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */
     splitPlaceOnly: z.literal(true).optional(),
+    /** D-955: true when the query was a bare job-search phrase ("jobs", "vacancies", "open positions") and answered the unfiltered jobs list; absent when none. */
+    splitBareJobQuery: z.literal(true).optional(),
     /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
     splitLocation: z.string().trim().min(1).max(160).optional(),
     /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */

@@ -36,6 +36,21 @@ export function assertDeployShipped({ expected, liveBefore, served }) {
   return { ok: true, clause: "shipped", message: `deployed ${expected} and production serves it (it served ${liveBefore ?? "an unreadable commit"} before this run)` };
 }
 
+/**
+ * Waits for production to answer with the deployed commit, because a container swap is not instant: the release
+ * this step follows can be active while the edge still answers the previous version for a few seconds. Reads at
+ * most `attempts` times with `sleep` between them, and returns the last verdict - so a genuinely stuck deploy still
+ * fails, with the served commit in the message.
+ */
+export async function awaitShipped({ expected, liveBefore, read, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 10, delayMs = 6_000 }) {
+  let verdict = assertDeployShipped({ expected, liveBefore, served: await read() });
+  for (let attempt = 1; attempt < attempts && !verdict.ok && verdict.clause === "did-not-land"; attempt += 1) {
+    await sleep(delayMs);
+    verdict = assertDeployShipped({ expected, liveBefore, served: await read() });
+  }
+  return verdict;
+}
+
 /** The commit the live API serves, from /api/health's `commitSha`, or null. */
 export function servedCommitOf(text) {
   try {
@@ -62,7 +77,7 @@ async function main(env = process.env) {
   const expected = env.EXPECTED_SHA ?? "";
   if (!/^[0-9a-f]{40}$/.test(expected)) throw new Error(`EXPECTED_SHA is not a full commit sha: ${expected}`);
   const liveBefore = /^[0-9a-f]{40}$/.test(env.LIVE_BEFORE ?? "") ? env.LIVE_BEFORE : null;
-  const verdict = assertDeployShipped({ expected, liveBefore, served: await readServed() });
+  const verdict = await awaitShipped({ expected, liveBefore, read: readServed });
   if (env.GITHUB_STEP_SUMMARY) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, `### Deploy API (Cloudflare Containers)\n- result: **${verdict.message}**\n- resolved target: \`${expected}\`\n- production before this run: \`${liveBefore ?? "unreadable"}\`\n`);
   }

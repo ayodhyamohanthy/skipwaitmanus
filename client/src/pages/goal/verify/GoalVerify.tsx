@@ -31,7 +31,6 @@ const PERSONAL_DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"
 const MAX_ATTEMPTS = 5;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
-const DEFAULT_COMPANY = "wipro";
 
 type Step = "company" | "email" | "code" | "done";
 const STEP_ORDER: Step[] = ["company", "email", "code", "done"];
@@ -139,7 +138,7 @@ export default function GoalVerify() {
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const [step, setStep] = useState<Step>("company");
-  const [company, setCompany] = useState(DEFAULT_COMPANY);
+  const [company, setCompany] = useState("");
   const [companyQuery, setCompanyQuery] = useState("");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -160,7 +159,7 @@ export default function GoalVerify() {
   const visibleCompanies = companyFilter
     ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
     : companies;
-  const selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0];
+  const selected = companies.find(item => item.slug === company);
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
@@ -325,7 +324,7 @@ export default function GoalVerify() {
               {directory.isError ? (
                 <GoalButton variant="primary" touch="large" busy={directory.isFetching} busyLabel="Trying again…" onClick={() => { void directory.refetch(); }}>Try again</GoalButton>
               ) : (
-                <GoalButton variant="primary" touch="large" disabledReason={selected ? undefined : "No company is open for verification yet"} onClick={() => setStep("email")}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
+                <GoalButton variant="primary" touch="large" disabledReason={selected ? undefined : companies.length ? "Pick your company first" : "No company is open for verification yet"} onClick={() => setStep("email")}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
               )}
             </div>
           </Stage>

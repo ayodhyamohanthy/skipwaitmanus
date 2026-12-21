@@ -210,6 +210,8 @@ describe("D-510 device prompt orchestration", () => {
     for (const input of [
       { pathname: "/refer", search: "" },
       { pathname: "/referrer-home", search: "" },
+      { pathname: "/drives/new", search: "" },
+      { pathname: "/verified-history", search: "" },
       { pathname: "/sign-in", search: "?intent=referrer" },
       { pathname: "/sign-in", search: "", activeIntent: "referrer" as const },
     ]) {

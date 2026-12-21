@@ -643,7 +643,7 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-production-sample",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-999",
       "dependsOn": [],
       "owns": [
@@ -661,8 +661,13 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows.",
-      "epic": "P0-email-code"
+      "note": "Closed 21 Dec 2026 on a live read, not a merge: the write half (recordOtpSend) and the read half (GET /api/admin/otp-sends, #4384) were both live on c2f662f68 and the route answered 200 with the row the send had just written. It could not close earlier because the deploy path reported success while shipping nothing (#4395 fixed that).",
+      "epic": "P0-email-code",
+      "verification": {
+        "proof": "GET /api/admin/otp-sends answered 200 on build c2f662f68 with three rows; newest is id 3, event otp_send, plane r, latencyMs 467, outcome sent, createdAt 2026-12-21T17:57:19Z, from a real send on /sign-in?intent=referrer a second earlier, with the code step left unentered",
+        "kind": "live-read",
+        "at": "2026-12-21T17:57:19Z"
+      }
     },
     {
       "id": "P0-referrer-prefs-prompt",
@@ -27946,7 +27951,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-review-link-dead-end.md",
       "syncedTo": "D-952",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28872,7 +28877,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-bare-jobs-query.md",
       "syncedTo": "D-955",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -32136,7 +32141,7 @@
       "tier": 2,
       "lane": "refer-home-share-profile-link",
       "branch": "agent/queue/refer-home-share-profile-link",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-992",
       "dependsOn": [],
       "owns": [
@@ -32148,7 +32153,7 @@
         "docs/plans/REFER-home-share-profile-link.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-992 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-153, D-430, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 96c5f032c): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:87-92 renders GoalEmptyState title Your first referral request will appear here. body Referral requests for <Company> now reach you privately. Share your profile when you are ready. with no action or link; the only Share my profile link in the product is on the setup done step (GoalReferrerSetup.tsx:161: <Link href={profileHandle ? /p/<handle> : /profile?focus=handle}>Share my profile</Link>); client/src/components/referrer-home/referrerData.ts:295-298 fetchProfileHandle(getToken) already reads /api/profile/me for the handle; client/src/pages/referrerHomeGoal.test.tsx:306-307 pins the empty-state copy and referrerSetup.test.tsx:114,145 pins the setup link; /referrer-home signed out redirects to sign-in (title Get referred by a verified employee — skipwait.me), so the signed-in empty state is evidenced by the component tests. Fix: in client/src/pages/goal/referrer-home/GoalReferrerHome.tsx, add a Share my profile link beside the first-time empty-state body (same target as setup: /p/<handle> when the handle is known, else /profile?focus=handle), carrying profileHandle: string | null on ReferrerHomeData/ReferrerHomeView from the existing fetchProfileHandle read (fail-soft null, never blocking the empty state); keep the existing title, body copy and data-testid goal-empty-state contract; red-first tests in client/src/pages/referrerHomeGoal.test.tsx; 1280/390 captures in design/goal-ui/captures/refer-home-share-profile-link/. Shares client/src/pages/goal/referrer-home/GoalReferrerHome.tsx with the todo REFER-queue-email-promise row if still open; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+      "note": "D-992 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-153, D-430, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 96c5f032c): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:87-92 renders GoalEmptyState title Your first referral request will appear here. body Referral requests for <Company> now reach you privately. Share your profile when you are ready. with no action or link; the only Share my profile link in the product is on the setup done step (GoalReferrerSetup.tsx:161: <Link href={profileHandle ? /p/<handle> : /profile?focus=handle}>Share my profile</Link>); client/src/components/referrer-home/referrerData.ts:295-298 fetchProfileHandle(getToken) already reads /api/profile/me for the handle; client/src/pages/referrerHomeGoal.test.tsx:306-307 pins the empty-state copy and referrerSetup.test.tsx:114,145 pins the setup link; /referrer-home signed out redirects to sign-in (title Get referred by a verified employee — skipwait.me), so the signed-in empty state is evidenced by the component tests. Fix: in client/src/pages/goal/referrer-home/GoalReferrerHome.tsx, add a Share my profile link beside the first-time empty-state body (same target as setup: /p/<handle> when the handle is known, else /profile?focus=handle), carrying profileHandle: string | null on ReferrerHomeData/ReferrerHomeView from the existing fetchProfileHandle read (fail-soft null, never blocking the empty state); keep the existing title, body copy and data-testid goal-empty-state contract; red-first tests in client/src/pages/referrerHomeGoal.test.tsx; 1280/390 captures in design/goal-ui/captures/refer-home-share-profile-link/. Shares client/src/pages/goal/referrer-home/GoalReferrerHome.tsx with the todo REFER-queue-email-promise row if still open; whoever lands second merges current main and keeps both changes. Done 2026-12-21 (DeepSeek V4.1 Flash · a41f): profileHandle now rides on the existing home-bundle profile read (fail-soft null; no extra /api/profile/me request) and GoalReferrerHome.tsx renders Share my profile only in the first-time empty state, linking /p/<handle> when known and /profile?focus=handle otherwise; red-first referrerHomeGoal.test.tsx added 3 link tests (3 failed | 48 passed before, 51/51 after), affected 11 files/172 tests pass; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; 4/4 captures at 1280/390 with profileMe:0 and no unmocked/console/page errors; required CI on the exact head is the landing gate. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "EXPLORE-company-jobs-more",
@@ -33637,7 +33642,7 @@
       "tier": 2,
       "lane": "refer-coverage-invite-goal-otp",
       "branch": "agent/queue/refer-coverage-invite-goal-otp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-990",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33729,7 +33734,7 @@
       "tier": 2,
       "lane": "refer-prompt-routes",
       "branch": "agent/queue/refer-prompt-routes",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-974",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34001,7 +34006,7 @@
       "tier": 2,
       "lane": "agent-act-personal-invite",
       "branch": "agent/queue/agent-act-personal-invite",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-983",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34177,13 +34182,15 @@
       "tier": 2,
       "lane": "refer-verify-company-default",
       "branch": "agent/queue/refer-verify-company-default",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-997",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/pages/verifyGoal.test.tsx",
+        "client/src/pages/verify.test.tsx",
+        "client/src/pages/goal/sign-in/referrerFears.test.tsx",
         "docs/plans/REFER-verify-company-default.md",
         "docs/plans/tasks/1334-REFER-verify-company-default.json",
         "docs/plans/assignments.json"
@@ -34198,7 +34205,7 @@
       "tier": 2,
       "lane": "jobs-page-referrer-invite",
       "branch": "agent/queue/jobs-page-referrer-invite",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-997",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34292,7 +34299,7 @@
       "tier": 2,
       "lane": "search-discovery-novalue-snak",
       "branch": "agent/queue/search-discovery-novalue-snak",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-999",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34987,6 +34994,52 @@
       ],
       "syncedTo": "D-1028",
       "note": "Owner (22:28, 21 Dec 2026): model it, do not remember it. A row whose closure needs an admin session or a credential no agent holds is handed out, worked, and found unclosable halfway. Two live examples: P0-email-code-server (code, migration and readback route all in place; closure needs one admin session to request a code and read the row back) and the reviewer password. Shape: a field on the task naming what is needed and who is expected to have it; the picker ranks the row as owner-held while the access does not exist and says why in its output; the row stays open and stays in the counts, because a blocker that hides work is worse than one that ranks it. Bar: a test that such a row is not handed out as ordinary work and that the pick names what it waits for, a test that it is handed out again once the field is cleared with no other change, and both examples carrying the field. Not this row: deciding who holds the access. Tomorrow item, behind careers_page (D-1027)."
+    },
+    {
+      "id": "DEPLOY-assert-target-script",
+      "title": "Deploy API's assert step runs scripts/assertDeployShipped.mjs from the resolved target checkout, which can predate the script: run it from the triggering commit so a catch-up deploy of an older green target does not fail with MODULE_NOT_FOUND and open an incident (D-1030, D-212)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-assert-target-script.md",
+      "tier": 2,
+      "lane": "deploy-assert-target-script",
+      "branch": "agent/queue/deploy-assert-target-script",
+      "status": "todo",
+      "syncedTo": "D-1030",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        ".github/workflows/deploy-api.yml",
+        "scripts/assertDeployShipped.test.ts",
+        "docs/plans/DEPLOY-assert-target-script.md",
+        "docs/plans/tasks/1356-DEPLOY-assert-target-script.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1030 CEO review (D-515 stand-in, red live release lane; D-212, D-520 (5), D-082, D-370, D-200, D-085): Deploy API run 50858719220 (head 5258c6acd, 21 Dec 2026 17:31Z) resolved target c2f662f68 (the newest green main commit; 5258c6acd's CI had not completed), deployed and verified the container, then failed the last step `node scripts/assertDeployShipped.mjs` with `Error: Cannot find module .../scripts/assertDeployShipped.mjs` (MODULE_NOT_FOUND) at 17:47:15Z, opening incident #4407 and turning the live release red on lights 5 and 7. Cause: the workflow file comes from the triggering commit 5258c6acd (which includes the step added by 7c49a142a), while the deploy job checks out the resolved target (`ref: ${{ needs.resolve-target.outputs.target }}`, fetch-depth: 0), and c2f662f68 predates 7c49a142a and has no scripts/assertDeployShipped.mjs. Fix per packet docs/plans/DEPLOY-assert-target-script.md: in .github/workflows/deploy-api.yml run the assert script from the triggering commit (`git show \"${{ github.sha }}:scripts/assertDeployShipped.mjs\" > \"$RUNNER_TEMP/assertDeployShipped.mjs\"` then `node \"$RUNNER_TEMP/assertDeployShipped.mjs\"`), keeping EXPECTED_SHA, LIVE_BEFORE and the runtime classification condition unchanged; add a red-first test in scripts/assertDeployShipped.test.ts that reads the workflow and asserts the assert step runs the script from github.sha (fails on current main, passes after). No application runtime, schema, migration, route, API shape, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/DEPLOY-assert-target-script.md."
+    },
+    {
+      "id": "AGENT-ACT-company-claim",
+      "title": "An agent acting for a signed-in person cannot claim their company or read the claimed company dashboard: the company-claim routes are session-only and the agent API has no company-claim route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-company-claim.md",
+      "tier": 2,
+      "lane": "agent-act-company-claim",
+      "branch": "agent/queue/agent-act-company-claim",
+      "status": "todo",
+      "syncedTo": "D-1032",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCompanyClaim.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-company-claim.md",
+        "docs/plans/tasks/1357-AGENT-ACT-company-claim.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1032 CEO review (agent readiness, D-443; D-107, D-481, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 399e4c62b): Claim your company is released (COMPANY_CLAIM_ENABLED=true wrangler.jsonc:104, VITE_COMPANY_CLAIM=true .github/workflows/deploy-pages.yml:122) and carries three signed-in actions on /company/claim and /company/dashboard/:slug (client/src/pages/CompanyClaim.tsx:24,52,70-74): send { email } to POST /api/company-claim/send, confirm { token } (64 hex from the email link) to POST /api/company-claim/confirm, and read GET /api/company-claim/dashboard/:slug. server/companyClaimRoutes.ts:15-37 gates on COMPANY_CLAIM_ENABLED (404 before auth) and checks the session identity only (401 Sign in to verify your company); server/_core/index.ts:461 wires the single-sourced store server/companyClaim.ts: sendCompanyClaimLink :17-45 (work-email shape, deliverable domain, listed company, 1/10min per user, 8/10min per domain, 100/h global, 10-minute resend gap, random 32-byte token, email says expires in 10 minutes, works once, same signed-in account, grants no employee management or company ownership rights), confirmCompanyClaim :47-59 (consume token, listed company, upsert owner companyAggregateAccess, answer { slug }), loadCompanyClaimDashboard :62-73 (aggregate-only company and signal view for verified accounts, 403 unverified, 404 unknown). Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: POST /api/company-claim/send 401 Sign in to verify your company; GET /api/company-claim/dashboard/google 401 Sign in to verify your company; POST /api/agent/v1/company-claim/send 404 Not found; GET /api/agent/v1/company-claim/dashboard/google 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 101 /api/agent/v1/* routes) has no company-claim route; shared/seekerAgents.ts has no company-claim schema or AGENT_ERROR entry; client/public/llms.txt:51,66 do not mention company-claim; no open row or PR covers it and no decision keeps company claims person-only. Fix per packet docs/plans/AGENT-ACT-company-claim.md: add POST /api/agent/v1/company-claim/send and POST /api/agent/v1/company-claim/confirm (send scope, 403 AGENT_ERROR.companyClaimScope without it) and GET /api/agent/v1/company-claim/dashboard/:slug (any live grant), all behind deps.enabled() and the company-claim flag (404 when off) with a route-level 30/min limiter, calling the same sendCompanyClaimLink/confirmCompanyClaim/loadCompanyClaimDashboard for grant.userId, strict response schemas and store CompanyClaimError passthrough, 503 AGENT_ERROR.companyClaimUnavailable on missing dep; audit events without email, token, domain or slug; wire companyClaim in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentCompanyClaim.test.ts; document the three routes in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and the aggregate projection unchanged. Packet docs/plans/AGENT-ACT-company-claim.md."
     }
   ]
 }

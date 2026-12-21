@@ -62,3 +62,7 @@ run when the live web and API already equal their expected deploy heads, and the
   mid-run switch leaves no status or incident.
 - No deploy-workflow behaviour, smoke check, timeout, secret, dependency, money, privacy, login or production write
   change.
+
+## Status
+
+- REL-verify-moving-main: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2d69 — 2026-12-21 — branch agent/queue/rel-verify-moving-main

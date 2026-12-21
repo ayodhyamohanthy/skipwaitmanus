@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import JobsResultsPage from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", vi.fn()] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", vi.fn()],
+}));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;

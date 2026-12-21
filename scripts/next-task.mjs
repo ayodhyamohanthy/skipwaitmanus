@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -1129,18 +1129,17 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
     const ownFix = own.pull ? mergedPullOf(own.pull) : null;
     const fixPulls = ownFix && !mergedPulls.some(p => p.number === ownFix.number) ? [ownFix, ...mergedPulls] : mergedPulls;
     let fix = bugIssueFixEvidence({ issueNumber: task.issueNumber, branch, mergedPulls: fixPulls, supersededBy: state.supersededBy });
+    let fromSuperseded = false;
     if (!fix && Number.isSafeInteger(state.supersededBy)) {
       let extra = extraMerged.get(state.supersededBy);
       if (extra === undefined) {
         try { extra = mergedPullOf(await github(repo, `/pulls/${state.supersededBy}`)); } catch { extra = null; }
         extraMerged.set(state.supersededBy, extra);
       }
-      if (extra) fix = { state: "merged", number: extra.number, mergeSha: extra.mergeSha };
+      if (extra) { fix = { state: "merged", number: extra.number, mergeSha: extra.mergeSha }; fromSuperseded = true; }
     }
     const prState = openPull ? (state.reopened ? "closed/reopened" : "open") : closedPull ? "closed" : null;
-    if (prState || state.superseded || fix) {
-      prFacts.set(branch, { ...(prFacts.get(branch) ?? {}), ...(prState ? { prState } : {}), superseded: state.superseded, reopened: state.reopened, ...(fix ? { fix } : {}) });
-    }
+    let acceptedFix = fix;
     let round = null;
     if (fix?.state === "merged") {
       const comments = await readComments(task.issueNumber);
@@ -1151,14 +1150,39 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
         const full = tryGit("rev-parse", "--verify", "-q", `${releaseSha}^{commit}`);
         return Boolean(full) && tryGit("merge-base", "--is-ancestor", fix.mergeSha, full.trim()) !== null;
       };
-      if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) {
+      const roundOf = async () => {
         let pageRounds = 0;
         for (const pull of mergedPulls) {
           const match = new RegExp(`^agent/bug/${task.issueNumber}-r([1-9][0-9]*)`).exec(pull.headRef ?? "");
           if (match) pageRounds = Math.max(pageRounds, Number(match[1]));
         }
-        round = 1 + await landedRounds(task, pageRounds);
+        return 1 + await landedRounds(task, pageRounds);
+      };
+      if (own.unreadable) {
+        // An unreadable own-branch lookup keeps today's state: the loaded-page evidence stands and only a proven
+        // deployed failure re-offers a round; nothing is guessed from the unreadable answer.
+        if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) round = await roundOf();
+      } else if (changedPaths === null) {
+        // Path facts unknown (the merge is not in the local clone): fail closed, keep today's state, never open a round.
+        acceptedFix = fix;
+      } else if (hasDeployedPath(changedPaths)) {
+        acceptedFix = fix;
+        if (Array.isArray(comments) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) round = await roundOf();
+      } else {
+        // D-993: a merged PR that changed no deployed path is not a fix. Its own-branch PR or a Superseded note's PR
+        // re-offers the fresh round branch when the newest QA comment proves a post-fix failure; without that proof
+        // the own-branch done state stays (D-512), and a mentioning PR never counts as fix evidence.
+        const ownBranchFix = ownFix !== null && fix.number === ownFix.number;
+        if (Array.isArray(comments) && (ownBranchFix || fromSuperseded) && postFixFailureOnRelease({ comments, mergeSha: fix.mergeSha, descends })) {
+          round = await roundOf();
+          acceptedFix = null;
+        } else {
+          acceptedFix = ownBranchFix ? fix : null;
+        }
       }
+    }
+    if (prState || state.superseded || acceptedFix) {
+      prFacts.set(branch, { ...(prFacts.get(branch) ?? {}), ...(prState ? { prState } : {}), superseded: state.superseded, reopened: state.reopened, ...(acceptedFix ? { fix: acceptedFix } : {}) });
     }
     if (round !== null) {
       out.push({ ...task, branch: bugIssueBranch({ number: task.issueNumber, title: task.title }, { round }), round });

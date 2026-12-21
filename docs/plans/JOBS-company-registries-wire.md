@@ -72,6 +72,4 @@ and keeps both changes.
 
 ## Status
 
-- `JOBS-company-registries-wire`: registered by CEO review on 21 Dec 2026 (main `8cbd28744`),
-  without a new decision row because the register is at D-999 and the picker parser rejects D-1000
-  until `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`. Build not started.
+- `JOBS-company-registries-wire`: in progress — new-provider-19/deepseekv4.1-flash-1214 · d964 — 2026-12-21 — branch agent/queue/jobs-company-registries-wire — [PR #4324](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4324) open at `eba26d29f` (merged origin/main): `server/companyDirectoryImport.ts` asks `lookupCompanyRegistries` for each row the plan would add and carries `registryMatches` (ranked legal name, country, official domain, status, record URL), `registryDegraded` and `registrySources` beside the typed name and domain; a failed source or a missing key degrades honestly, a lookup that throws never changes the decision, and a registry answer never creates a company. `COMPANIES_HOUSE_API_KEY` is declared blank in `.env.example`, forwarded in `src/worker.ts` and pinned in `server/configContract.test.ts`. Focused tests 81/81 (9 red first), `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` clean; PR required CI green. Landing is held by the red live release (D-212/D-520 (5), incident #4262); deploy and live readback pending release.
