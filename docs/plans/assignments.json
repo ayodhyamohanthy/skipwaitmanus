@@ -667,7 +667,9 @@
         "proof": "GET /api/admin/otp-sends answered 200 on build c2f662f68 with three rows; newest is id 3, event otp_send, plane r, latencyMs 467, outcome sent, createdAt 2026-12-21T17:57:19Z, from a real send on /sign-in?intent=referrer a second earlier, with the code step left unentered",
         "kind": "live-read",
         "at": "2026-12-21T17:57:19Z"
-      }
+      },
+      "needsAccess": "admin-session",
+      "needsAccessReason": "one admin session must request a sign-in code and read the otp_send row back; the owner holds the admin session"
     },
     {
       "id": "P0-referrer-prefs-prompt",
@@ -34992,7 +34994,7 @@
         "scripts/nextTaskPriority.mjs",
         "docs/plans/assignments.json"
       ],
-      "syncedTo": "D-1028",
+      "syncedTo": "D-1056",
       "note": "Owner (22:28, 21 Dec 2026): model it, do not remember it. A row whose closure needs an admin session or a credential no agent holds is handed out, worked, and found unclosable halfway. Two live examples: P0-email-code-server (code, migration and readback route all in place; closure needs one admin session to request a code and read the row back) and the reviewer password. Shape: a field on the task naming what is needed and who is expected to have it; the picker ranks the row as owner-held while the access does not exist and says why in its output; the row stays open and stays in the counts, because a blocker that hides work is worse than one that ranks it. Bar: a test that such a row is not handed out as ordinary work and that the pick names what it waits for, a test that it is handed out again once the field is cleared with no other change, and both examples carrying the field. Not this row: deciding who holds the access. Tomorrow item, behind careers_page (D-1027)."
     },
     {

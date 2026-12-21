@@ -1718,7 +1718,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // a branch somebody is pushing to, or one with a pull request already, is theirs and is passed over.
   const aheadPick = () => {
     const parkedDep = v => unmetOf(v).some(d => byId.get(d)?.task.status === "owner");
-    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || landedReportStale(v)) && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
+    // D-1028: a row whose closure needs access no agent holds is owner-held, never built ahead either.
+    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || landedReportStale(v)) && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
     for (const v of [...held.filter(v => !parkedDep(v)), ...held.filter(parkedDep)]) {
       const ahead = unmetOf(v);
       const writer = v.arch ? holderOf(v.arch, v.task.id) : null;
@@ -1736,7 +1737,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // review, fix or landing until it returns to `todo`, and a block stands until it is cleared. A row with a pull
     // request is already built and is passed over; a live branch is its holder's, who resumes it here.
     const parkedOf = v => (v.task.status === "owner" ? "owner" : v.blockWaitingForEvidence ? "blocked" : null);
-    const parked = view.filter(v => (!only || v.task.id === only) && !v.done && !avoid.has(v.task.id) && typeof v.task.packet === "string" && parkedOf(v));
+    const parked = view.filter(v => (!only || v.task.id === only) && !v.done && !v.task.needsAccess && !avoid.has(v.task.id) && typeof v.task.packet === "string" && parkedOf(v));
     for (const v of [...parked.filter(v => parkedOf(v) === "owner"), ...parked.filter(v => parkedOf(v) === "blocked")]) {
       const why = parkedOf(v) === "owner" ? "it waits for the owner" : `it is blocked (${reportWhy(v.said)})`;
       // D-202: an out-of-sync row is never built, and a stale owner row stays with the owner (not even a re-sync).
@@ -1763,9 +1764,9 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
       const dep = byId.get(d);
       // PICKER-empty-landing (issue #3164): a pull request that changes no file has nothing about to land.
       if (!dep?.pr || dep.ci !== "green" || dep.statusOnly || dep.emptyPull) return false;
-      return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && unmetOf(dep).length === 0;
+      return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && !dep.task.needsAccess && unmetOf(dep).length === 0;
     };
-    const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
+    const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
     for (const v of view) {
       if ((only && v.task.id !== only) || v.done || !v.pr || !v.info || !withheld(v) || avoid.has(v.task.id) || staleOf(v) || !quiet(workAt(v))) continue;
       const behind = behindOf(v);
