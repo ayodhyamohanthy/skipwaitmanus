@@ -154,5 +154,6 @@ Owns: `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/searc
 
 ## Status
 
-- SEARCH-company-name-place-split: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — row
-  registered by D-979 (CEO review); live evidence above; build pending.
+- SEARCH-company-name-place-split: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — branch
+  agent/queue/search-company-name-place-split; row registered by D-979 (CEO review); live evidence
+  above; build in progress.
