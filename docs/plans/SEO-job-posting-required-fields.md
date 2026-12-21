@@ -104,4 +104,4 @@ change; no job title, location label or apply URL is rewritten — only the stru
 
 - **Registered** — D-871, `todo`, no claim. Packet written by `Claude Sonnet 4.5 · b607`, 20 Dec 2026; evidence is the
   live reads in §1.
-- **Not built.** Acceptance is §2.4.
+- **In progress** — `new-provider-19/deepseekv4.1-flash-1214 · cc05`, 2026-12-21 — branch `agent/queue/seo-job-posting-required-fields`; building `shared/jobPostingPlace.ts` and the `functions/jobs/[id].ts` JobPosting fields; live readback (§2.4) unverified until deploy.

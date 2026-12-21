@@ -678,6 +678,24 @@ export type SeekerAgentRouteDeps = {
     updateWebhook: typeof updateDeveloperAppWebhook;
     submit: typeof submitDeveloperAppForReview;
   };
+  /**
+   * D-443 (2), D-878 (AGENT-ACT-notifications): the person's own private updates
+   * (`listNotifications`, `markNotificationRead` in server/db.ts), always on the
+   * grant owner's user id; the same whitelist, own-only rows and idempotent read
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  listNotifications?: (userId: number) => Promise<Array<{
+    id: number;
+    category: "referral" | "message" | "status" | "system";
+    title: string;
+    body: string;
+    readAt: Date | null;
+    createdAt: Date;
+    kind?: string | null;
+    refId?: number | null;
+    requestWithdrawn?: boolean;
+  }>>;
+  markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
   now?: () => number;
 };
 
@@ -4420,6 +4438,72 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.submit);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
       return noStore(res).status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // ---- AGENT-ACT-notifications (D-443 (2), D-878): the person's own private updates ----
+  // Same list and own-only mark-read the person's /api/notifications routes call. Any live grant
+  // lists the grant owner's own updates with the person's whitelist; marking one read needs the
+  // `draft` scope. The audit never carries a notification title or body.
+  const notificationsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const NOTIFICATION_MESSAGES = {
+    list: "We could not load your private updates. Try again in a moment.",
+    read: "We could not update that notification. Try again in a moment.",
+  };
+  const notificationIdOf = (req: Request): number | undefined => {
+    const raw = req.params.notificationId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+
+  app.get("/api/agent/v1/notifications", notificationsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.notifications_list");
+    if (!grant) return;
+    if (!deps.listNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.list });
+    }
+    try {
+      const notifications = await deps.listNotifications(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "success" });
+      return noStore(res).json({
+        notifications: notifications.map(({ id, category, title, body, readAt, createdAt, kind, refId, requestWithdrawn }) => ({
+          id, category, title, body, readAt, createdAt, kind: kind ?? null, refId: refId ?? null,
+          ...(requestWithdrawn ? { requestWithdrawn: true } : {}),
+        })),
+      });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.list });
+    }
+  });
+
+  app.post("/api/agent/v1/notifications/:notificationId/read", notificationsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.notification_read");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "denied", detail: AGENT_ERROR.notificationsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.notificationsScope });
+    }
+    const notificationId = notificationIdOf(req);
+    if (notificationId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "denied", detail: "invalid notification id" });
+      return noStore(res).status(400).json({ error: "Invalid notification reference" });
+    }
+    if (!deps.markNotificationRead) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "failure", detail: `notification ${notificationId}` });
+      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.read });
+    }
+    try {
+      await deps.markNotificationRead(grant.userId, notificationId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "success", detail: `notification ${notificationId}` });
+      return noStore(res).json({ success: true });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "failure", detail: `notification ${notificationId}` });
+      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.read });
     }
   });
 
