@@ -131,4 +131,4 @@ privacy or ranking-order change. No change to the Chargebee cancel call or Charg
 
 ## Status
 
-- BILLING-banded-plan-label: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- BILLING-banded-plan-label: todo — registered by CEO review (D-1049), 2026-12-22.
