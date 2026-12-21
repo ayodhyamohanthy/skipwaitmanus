@@ -863,6 +863,29 @@ describe("SEARCH-remote-place-order (D-833): a place-first remote answer applies
   });
 });
 
+describe("SEARCH-role-remote-place-query (D-957): a role-before-remote answer applies Location, Remote and the role words together", () => {
+  it("applies splitWorkMode, splitLocation and splitQuery to the filters, query box and URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer+remote+jobs+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "engineer remote jobs in india"
+        ? resultPage({ splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer", total: 23 })
+        : resultPage({ total: 23 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("location")).toBe("india");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("india");
+  });
+});
+
 describe("SEARCH-career-stage-level-query (D-892): career-stage phrases apply the Level filter", () => {
   it("applies splitLevel and splitQuery to the filter, the query box and the URL", async () => {
     window.history.replaceState(null, "", "/jobs?q=fresher+engineer");
