@@ -3,7 +3,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import BestBets from "./BestBets";
+import BestBets, { BEST_BETS_TIMEOUT_MS } from "./BestBets";
 
 const { auth, flag } = vi.hoisted(() => ({ auth: { isSignedIn: true }, flag: { on: true } }));
 vi.mock("@shared/bestBets", async importOriginal => ({
@@ -36,6 +36,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("BestBets component (D-456, D-475)", () => {
+  it("bounds a slow request and says so with Try again, instead of a skeleton that outlives the page", async () => {
+    // SCORECARD-best-bets-bound: the section used to show its skeleton for as long as the request took.
+    const hanging = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    }));
+    vi.stubGlobal("fetch", hanging);
+    mount();
+    expect(await screen.findByLabelText("Loading your best bets")).toBeTruthy();
+    expect(await screen.findByRole("alert", {}, { timeout: BEST_BETS_TIMEOUT_MS + 2_000 })).toBeTruthy();
+    expect(screen.getByText("Try again")).toBeTruthy();
+    expect(screen.queryByLabelText("Loading your best bets")).toBeNull();
+  }, BEST_BETS_TIMEOUT_MS + 5_000);
+
   it("renders nothing and fetches nothing while the switch is off", () => {
     flag.on = false;
     const fetchMock = respond({ profilePrompt: false, bets: [] });

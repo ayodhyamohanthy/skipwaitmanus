@@ -43,6 +43,31 @@ describe("the one public header", () => {
   });
 });
 
+describe("the phone Menu disclosure", () => {
+  it("has a scrim over the page and a bounded panel, so it reads as a menu instead of text floating on the page", () => {
+    // SCORECARD-phone-menu: the panel used to sit over the page with nothing behind it and no height bound.
+    const { container } = render(<PublicHeader />);
+    const scrim = container.querySelector("details .bg-g-scrim");
+    expect(scrim, "the menu has a scrim").not.toBeNull();
+    expect(scrim?.className).toContain("fixed");
+    expect(scrim?.className).toContain("inset-0");
+    const panel = container.querySelector("details .shadow-g-popover");
+    expect(panel, "the menu has its own panel").not.toBeNull();
+    expect(panel?.className).toContain("max-h-[70vh]");
+    expect(panel?.className).toContain("overflow-y-auto");
+    expect(panel?.className).toContain("bg-g-surface");
+  });
+
+  it("closes when the scrim is tapped", () => {
+    const { container } = render(<PublicHeader />);
+    const details = container.querySelector("details");
+    if (!details) throw new Error("no menu disclosure");
+    details.open = true;
+    fireEvent.click(container.querySelector("details .bg-g-scrim") as Element);
+    expect(details.open).toBe(false);
+  });
+});
+
 describe("every public frame renders it", () => {
   it("the reading frame (policies, guides, /refer, /pricing) has Pricing and Plans", () => {
     const html = renderToStaticMarkup(<GoalStaticFrame status="Free to read"><p>body</p></GoalStaticFrame>);

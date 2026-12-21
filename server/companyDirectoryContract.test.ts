@@ -17,6 +17,7 @@ import {
   type PublicCompany,
 } from "../shared/companies";
 import { LAUNCH_COMPANY_SEED, type CompanySeed } from "../shared/companyDirectorySeed";
+import { isCorporateEmailDomain } from "../shared/const";
 
 const migration = readFileSync(join(__dirname, "..", "drizzle", "deploy", "0076_company_directory.sql"), "utf8");
 const renameMigration = readFileSync(join(__dirname, "..", "drizzle", "deploy", "0097_brand_rename_skipwait_me.sql"), "utf8");
@@ -129,9 +130,14 @@ describe("company directory contract", () => {
   });
 
   it("reads an official dual-use company domain without authorizing that host for work-email verification", () => {
+    // Owner, 21 Dec 2026: the company question and the work-email question are separate lists. zoho.com is a
+    // company's own site and a mailbox provider at the same time, so the company schemas accept it while the
+    // work-email rule still refuses it. The old assertions here pinned zoho.com as unusable for a company, which
+    // was the per-company exception the owner removed.
     expect(publicCompanySchema.parse({ ...entry, domains: ["zoho.com"] }).domains).toEqual(["zoho.com"]);
-    expect(companyDomainSchema.safeParse("zoho.com").success).toBe(false);
-    expect(adminCompanyCreateSchema.safeParse({ name: "Zoho", industry: "Software", location: "Global", functions: ["Engineering"], blurb: "Software company", primaryDomain: "zoho.com" }).success).toBe(false);
+    expect(companyDomainSchema.safeParse("zoho.com").success).toBe(true);
+    expect(adminCompanyCreateSchema.safeParse({ name: "Zoho", industry: "Software", location: "Global", functions: ["Engineering"], blurb: "Software company", primaryDomain: "zoho.com" }).success).toBe(true);
+    expect(isCorporateEmailDomain("zoho.com")).toBe(false);
   });
 
   it("normalizes domains to lowercase and validates slugs", () => {
