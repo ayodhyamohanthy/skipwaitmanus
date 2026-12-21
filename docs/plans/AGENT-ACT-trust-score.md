@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-trust-score.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `042b51fc6`, D-994 |
+| Checked | main `042b51fc6`, D-998 |
 
 ## Why
 
@@ -167,4 +167,4 @@ environment key, and any change to the person UI, the scoring formula or the per
 
 ## Status
 
-- Registered by D-994 (CEO review, 21 Dec 2026, main `042b51fc6`); build pending.
+- Registered by D-998 (CEO review, 21 Dec 2026, main `042b51fc6`); build pending.
