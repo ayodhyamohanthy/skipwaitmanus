@@ -35093,7 +35093,7 @@
       "lane": "agent-act-supply-rewards",
       "branch": "agent/queue/agent-act-supply-rewards",
       "status": "todo",
-      "syncedTo": "D-1039",
+      "syncedTo": "D-1044",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35118,7 +35118,7 @@
       "lane": "refer-queue-pass-button-dialog-state",
       "branch": "agent/queue/refer-queue-pass-button-dialog-state",
       "status": "todo",
-      "syncedTo": "D-1041",
+      "syncedTo": "D-1046",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35139,7 +35139,7 @@
       "lane": "billing-banded-plan-label",
       "branch": "agent/queue/billing-banded-plan-label",
       "status": "todo",
-      "syncedTo": "D-1041",
+      "syncedTo": "D-1049",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35204,7 +35204,7 @@
       "lane": "ask-drawer-waiting-heading",
       "branch": "agent/queue/ask-drawer-waiting-heading",
       "status": "todo",
-      "syncedTo": "D-1040",
+      "syncedTo": "D-1050",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
