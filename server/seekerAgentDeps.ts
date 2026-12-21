@@ -5,6 +5,7 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
+import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
@@ -249,7 +250,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "companyClaim"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -628,6 +629,19 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
      */
     personalInvite: {
       getOrCreate: (userId: number) => getOrCreatePersonalReferralInvite(userId),
+    },
+    /**
+     * D-443 (2), D-1032 (AGENT-ACT-company-claim): the person's own company-claim store and feature
+     * gate (`companyClaimEnabled`, `sendCompanyClaimLink`, `confirmCompanyClaim`,
+     * `loadCompanyClaimDashboard`), always on the grant owner's user id; the work-email,
+     * deliverable-domain, directory, caps, 10-minute single-use token and aggregate-only
+     * projection stay single-sourced with the person's own /api/company-claim routes.
+     */
+    companyClaim: {
+      enabled: companyClaimEnabled,
+      send: sendCompanyClaimLink,
+      confirm: confirmCompanyClaim,
+      dashboard: loadCompanyClaimDashboard,
     },
     /**
      * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus

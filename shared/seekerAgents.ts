@@ -641,6 +641,39 @@ export const agentPersonalInviteResponseSchema = z.strictObject({
 export type AgentPersonalInviteResponse = z.infer<typeof agentPersonalInviteResponseSchema>;
 
 /**
+ * D-443 (2), D-1032 (AGENT-ACT-company-claim): an agent acting for a signed-in person sends the
+ * company-claim verification email, confirms its one-time token and reads the claimed
+ * aggregate-only company dashboard through the same store the person's /company/claim routes use.
+ * The email and one-time token are never logged; the dashboard carries only the same aggregate
+ * `{ company, signal }` projection (no user ids, emails, asks or conversations) and the claim
+ * grants no employee management or company ownership rights.
+ */
+export const agentCompanyClaimSendResponseSchema = z.strictObject({ sent: z.literal(true) });
+export type AgentCompanyClaimSendResponse = z.infer<typeof agentCompanyClaimSendResponseSchema>;
+export const agentCompanyClaimConfirmResponseSchema = z.strictObject({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+});
+export type AgentCompanyClaimConfirmResponse = z.infer<typeof agentCompanyClaimConfirmResponseSchema>;
+export const agentCompanyClaimDashboardSchema = z.strictObject({
+  company: z.strictObject({
+    name: z.string().min(1).max(255),
+    slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+    domain: z.string().min(1).max(255),
+    openToReferrals: z.boolean(),
+  }),
+  signal: z.discriminatedUnion("state", [
+    z.strictObject({ state: z.literal("insufficient") }),
+    z.strictObject({
+      state: z.literal("shown"),
+      answeredThisMonth: z.number().int().min(0),
+      usualFirstReplyDays: z.number().int().min(0),
+      referrersInside: z.number().int().min(0),
+    }),
+  ]),
+});
+export type AgentCompanyClaimDashboard = z.infer<typeof agentCompanyClaimDashboardSchema>;
+
+/**
  * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
  * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
  * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
@@ -762,6 +795,10 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-1032 (AGENT-ACT-company-claim): sending or confirming a company claim needs the `send` scope. */
+  companyClaimScope: "This agent cannot manage a company claim",
+  /** D-443 (2), D-1032 (AGENT-ACT-company-claim): the company-claim store is unavailable right now. */
+  companyClaimUnavailable: "Company verification is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-978 (AGENT-ACT-company-bonus-report): reporting a wrong company referral-bonus figure needs the `send` scope. */
   companyBonusReportScope: "This agent cannot report company bonus figures",
   /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
