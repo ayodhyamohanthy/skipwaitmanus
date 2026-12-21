@@ -1,6 +1,6 @@
 {
   "kind": "synthetic-jobs-page-referrer-invite-fixture",
-  "generatedAt": "2026-12-21T07:36:40.768Z",
+  "generatedAt": "2026-12-21T07:49:18.843Z",
   "source": "dist/public production build with synthetic API fixtures; no sign-in, request send, payment or real account",
   "fixture": {
     "company": "Northstar Labs",
@@ -18,7 +18,7 @@
       "level": 5,
       "applyUrl": "https://careers.northstarlabs.example/jobs/9001",
       "snippet": "Shape the tools teams use every day, with a small product group and a direct line to customers.",
-      "publishedAt": "2026-12-19T07:36:36.284Z",
+      "publishedAt": "2026-12-19T07:49:13.743Z",
       "referrerPresence": "none",
       "employmentType": "full_time",
       "postedSalary": null
@@ -37,7 +37,7 @@
       "level": 5,
       "applyUrl": "https://careers.northstarlabs.example/jobs/9002",
       "snippet": "Lead product design across two teams, with a clear path from discovery to shipped work.",
-      "publishedAt": "2026-12-16T07:36:36.284Z",
+      "publishedAt": "2026-12-16T07:49:13.743Z",
       "referrerPresence": "present",
       "employmentType": "full_time",
       "postedSalary": null
@@ -58,7 +58,7 @@
           "level": 5,
           "applyUrl": "https://careers.northstarlabs.example/jobs/9001",
           "snippet": "Shape the tools teams use every day, with a small product group and a direct line to customers.",
-          "publishedAt": "2026-12-19T07:36:36.284Z",
+          "publishedAt": "2026-12-19T07:49:13.743Z",
           "referrerPresence": "none",
           "employmentType": "full_time",
           "postedSalary": null
@@ -77,7 +77,7 @@
           "level": 5,
           "applyUrl": "https://careers.northstarlabs.example/jobs/9002",
           "snippet": "Lead product design across two teams, with a clear path from discovery to shipped work.",
-          "publishedAt": "2026-12-16T07:36:36.284Z",
+          "publishedAt": "2026-12-16T07:49:13.743Z",
           "referrerPresence": "present",
           "employmentType": "full_time",
           "postedSalary": null
