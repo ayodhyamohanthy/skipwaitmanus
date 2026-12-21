@@ -55,7 +55,7 @@ export type JobCatalogStore = {
   findCompanyBySlug(slug: string): Promise<{ id: number; slug: string } | null>;
   getSourceForCompany(companyId: number): Promise<StoredJobSource | null>;
   listCatalogJobs(companyId: number): Promise<StoredCatalogJob[]>;
-  createJobSource(input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified"; lastCount?: number; lastFetchedAt?: Date }): Promise<{ id: number; status: "verified" | "unverified" }>;
+  createJobSource(input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified"; lastCount?: number; lastFetchedAt?: Date | null }): Promise<{ id: number; status: "verified" | "unverified" }>;
   /** Removes a source and the catalog rows it wrote, so a wrong board can be replaced instead of kept forever. */
   deleteJobSource(id: number): Promise<{ deleted: boolean; jobs: number }>;
   /** Re-verifies a source that already exists: the board answered, so the row stops being unverified in place. */
@@ -436,11 +436,15 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       });
     }
     // The count the read just produced is recorded with the source, so a board that answered once and never again
-    // can be told apart from one that is genuinely empty: lastCount says what it held, lastFetchedAt says when.
+    // can be told apart from one that is genuinely empty: lastCount says what it held. lastFetchedAt is NOT set
+    // here (PERF-source-never-synced, owner 21 Dec 2026): this read proved the board, it did not publish its jobs,
+    // and stamping it made the source look read-and-quiet - `isQuietCatalogSource` waits three hours after a read
+    // that returned nothing, and `dueBusyFirst` sorts a fetched row behind every never-fetched and busy one. A
+    // source created that way could read verified, hold 29 roles on its board, and stay empty on the site.
     progress.step = "insert";
     const source = await deps.store.createJobSource({
       companyId: company.id, provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl,
-      status: "verified", lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))(),
+      status: "verified", lastCount: read.jobs, lastFetchedAt: null,
     });
     void deps.recordActivity?.({ actorUserId, action: "job_source.created", outcome: "success", resourceType: "company_job_source", resourceId: source.id }).catch(() => undefined);
     return res.status(201).json({ source: { ...source, jobs: read.jobs } });
@@ -505,7 +509,9 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
     },
     async markSourceVerified(id, proof) {
-      await db.update(companyJobSources).set({ status: "verified", lastCount: proof.lastCount, lastFetchedAt: proof.lastFetchedAt, verifiedAt: proof.lastFetchedAt }).where(eq(companyJobSources.id, id));
+      // lastFetchedAt is the catalog's last successful sync and only the sync writes it; the proof's time is the
+      // verification time. Writing it here made a never-synced source look fetched (PERF-source-never-synced).
+      await db.update(companyJobSources).set({ status: "verified", lastCount: proof.lastCount, verifiedAt: proof.lastFetchedAt }).where(eq(companyJobSources.id, id));
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
