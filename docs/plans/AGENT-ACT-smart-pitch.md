@@ -39,7 +39,7 @@ Code facts on `07cb3256c`:
   Number(attachmentId))`; `:1474` `requestedCompany` from the optional `companyDomain` or the URL
   hostname; `:1476` `storageGetSignedUrl(attachment.fileKey)` for a PDF; `:1477`
   `draftSmartReferralPitch({ canonicalPersonId, companyDomain, targetRoleUrl, resumeUrl,
-  resumeMimeType })`; `:1479` `{ draft }` no-store; `:1480` error mapping
+  resumeMimeType })`; `:1479-1480` `{ draft }` no-store; `:1481` error mapping
   (`/private resume is unavailable/i` → 403, else 500 with the safe message).
 - `server/ai.ts:19-20` `smartPitchFallback` and `draftSmartReferralPitch`: deterministic fallback
   when there is no PDF or no Forge configuration; `admitAiProviderAttempt(canonicalPersonId)`
