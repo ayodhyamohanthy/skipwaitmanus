@@ -45,36 +45,41 @@ dependency, environment key, service, price, schema or switch; `COMPANY_SEO_ENAB
 
 ## Local slow-4G A/B (production build)
 
-- **Build:** `pnpm build` on the branch with the Pages build's public env (`VITE_WORKOS_ENABLED`,
-  `VITE_COMPANY_TYPEAHEAD`, `VITE_BYOR_LINK`, `VITE_SHARE_IMPACT_CARD`, `VITE_COMPANY_CLAIM`,
-  `VITE_BONUS_PAGES`, `VITE_ONE_TAP_PAY_SIGNIN`, `VITE_SHARE_WIN_CARD`, `VITE_COMPANY_RESPONSE_SIGNAL`,
-  `VITE_GROUP_PLAN=false`). This main includes `PERF-phone-budget-2500`'s entry split (entry
-  `index-Dcs4uLdK.js` 159,942 B Brotli-5), so `/app-shell` carries 74 modulepreload links.
+- **Build:** `pnpm build` on branch `agent/queue/perf-explore-company-lcp` merged with main `9110c138a`, using
+  the Pages build's public env (`VITE_WORKOS_ENABLED`, `VITE_COMPANY_TYPEAHEAD`, `VITE_BYOR_LINK`,
+  `VITE_SHARE_IMPACT_CARD`, `VITE_COMPANY_CLAIM`, `VITE_BONUS_PAGES`, `VITE_ONE_TAP_PAY_SIGNIN`,
+  `VITE_SHARE_WIN_CARD`, `VITE_COMPANY_RESPONSE_SIGNAL`, `VITE_GROUP_PLAN=false`). This main includes
+  `PERF-phone-budget-2500`'s entry split (entry `index-CeXdoHuc.js` 159,988 B Brotli-5), so `/app-shell`
+  carries 74 modulepreload links.
 - **Harness:** [`design/goal-ui/captures/perf-explore-company-lcp/capture.mjs`](../../design/goal-ui/captures/perf-explore-company-lcp/capture.mjs)
   serves `dist/public` with Brotli-5 assets, runs the real `handleCompanySeoEdge` against the live public
   company-seo document, and answers the edge's Pages origin request with the real
   `functions/explore/[slug].ts` (its API binding proxied to the live public API, as the Pages binding is).
-  Same throttle as live QA: 390 × 844 (and 1280 × 900), 150 ms latency, 200,000 B/s down, 93,750 B/s up, 4×
-  CPU, cache off, service workers blocked, fresh context per sample; LCP via `PerformanceObserver`; commit
-  usable via `[data-g-primary="true"]`; 4 s settle. Raw numbers:
-  `results-before.json`, `results-after.json`, `results-after-cold.json` in the capture directory.
+  The before variant strips `x-skipwait-company-shell` from that origin request (`PERF_LEGACY_TEMPLATE=1`) so
+  both arms run the same build and the same edge/function code; only the template read differs. Same throttle
+  as live QA: 390 × 844 (and 1280 × 900), 150 ms latency, 200,000 B/s down, 93,750 B/s up, 4× CPU, cache off,
+  service workers blocked, fresh context per sample; LCP via `PerformanceObserver`; commit usable via
+  `[data-g-primary="true"]`; 4 s settle. Raw numbers: `results-before.json` and `results-after.json` in the
+  capture directory.
 
 | Width | Sample | TTFB before → after (ms) | LCP before → after (ms) | Commit usable before → after (ms) |
 |---|---|---:|---:|---:|
-| 390 × 844 | 1 | 1,539 → 840 | 2,596 → 2,556 | 5,241 → 4,438 |
-| 390 × 844 | 2 | 581 → 161 | 2,292 → 1,868 | 4,277 → 3,738 |
-| 390 × 844 | 3 | 557 → 162 | 2,276 → 1,860 | 4,232 → 3,721 |
-| 1280 × 900 | 1 | 572 → 161 | 2,284 → 1,876 | 4,272 → 3,727 |
-| 1280 × 900 | 2 | 549 → 161 | 2,260 → 1,868 | 4,235 → 3,721 |
-| 1280 × 900 | 3 | 543 → 160 | 2,308 → 1,860 | 4,261 → 3,787 |
+| 390 × 844 | 1 | 1,464 → 909 | 3,168 → 2,624 | 5,077 → 4,475 |
+| 390 × 844 | 2 | 521 → 162 | 2,228 → 1,868 | 4,081 → 3,742 |
+| 390 × 844 | 3 | 566 → 162 | 2,272 → 1,860 | 4,135 → 3,746 |
+| 1280 × 900 | 1 | 573 → 161 | 2,276 → 1,876 | 4,161 → 3,772 |
+| 1280 × 900 | 2 | 544 → 160 | 2,244 → 1,860 | 4,105 → 3,751 |
+| 1280 × 900 | 3 | 549 → 160 | 2,264 → 1,860 | 4,142 → 3,755 |
 
-The before first sample was over the 5,000 ms commit budget (5,241 ms); all after samples are inside both
-budgets at 390 and 1280. One cold after sample with the container document fetched live inside the request
-(no local cache; TTFB 1,072 ms) measured LCP 2,884 ms and commit 4,845 ms (`results-after-cold.json`).
+Sample 1 is the cold document read (the harness fetches the live company-seo document inside that request);
+samples 2–3 read the cached document. The before first sample was over the 5,000 ms commit budget (5,077 ms);
+all after samples are inside both budgets at 390 and 1280.
 
-Waterfall (390, before): HTML 8–1,684 ms; entry and 74 modulepreloads start at 1,612 ms; entry
-`index-Dcs4uLdK.js` 159,942 B ends 3,877 ms; commit 5,241 ms. After the change the HTML answers in 161 ms
-(warm document) or 840–1,072 ms (live document read), and the same assets/CPU work yields commit 3,721–4,438 ms.
+Waterfall (390, sample 1, before): HTML 2–1,605 ms (TTFB 1,464 ms); entry `index-CeXdoHuc.js` 159,988 B
+starts 1,522 ms and ends 3,796 ms; 84 pre-commit requests, 460,521 B; commit 5,077 ms. After the change the
+HTML answers in 1,041 ms on that cold document read (TTFB 909 ms) and 161 ms on the warm reads; the entry
+starts 966 ms and ends 3,240 ms; same 84 requests and 460 KB; commit 4,475 ms (3,742–3,755 ms warm). The
+html body size before/after on the cold sample: 27,030 B → 26,673 B.
 
 ## Unchanged facts, layout and behavior
 

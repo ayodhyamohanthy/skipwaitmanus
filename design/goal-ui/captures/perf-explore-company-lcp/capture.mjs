@@ -119,8 +119,14 @@ const server = createServer(async (req, res) => {
         },
         // Production's origin is Pages: /explore/<slug> runs functions/explore/[slug].ts, whose API reads
         // go through the Pages service binding to the API Worker. Reproduce that path locally.
+        // PERF_LEGACY_TEMPLATE=1 strips the shell-only marker to measure the before path on the same build.
         originFetch: async input => {
-          const request = input instanceof Request ? input : new Request(String(input));
+          let request = input instanceof Request ? input : new Request(String(input));
+          if (process.env.PERF_LEGACY_TEMPLATE === "1") {
+            const headers = new Headers(request.headers);
+            headers.delete("x-skipwait-company-shell");
+            request = new Request(request, { headers });
+          }
           return companyPageOnRequest({
             request,
             params: { slug },
