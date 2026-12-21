@@ -4329,9 +4329,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
       return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
     }
-    const singleHeader = (value: string | string[] | undefined): string => (typeof value === "string" ? value : "");
-    const requestId = feedbackScreenshotUploadRequestSchema.shape.clientRequestId.safeParse(singleHeader(req.headers["x-feedback-request-id"]));
-    const sendAsUser = singleHeader(req.headers["x-feedback-send-as-user"]) === "true";
+    const rawRequestId = req.headers["x-feedback-request-id"];
+    const rawSendAsUser = req.headers["x-feedback-send-as-user"];
+    const requestId = feedbackScreenshotUploadRequestSchema.shape.clientRequestId.safeParse(typeof rawRequestId === "string" ? rawRequestId : "");
+    const sendAsUser = (typeof rawSendAsUser === "string" ? rawSendAsUser : "") === "true";
     if (!requestId.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
       return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_NO_REQUEST });
@@ -4341,7 +4342,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
       return noStore(res).status(400).json({ error: "Check the screenshot upload details and try again." });
     }
-    const contentType = singleHeader(req.headers["content-type"]).split(";")[0]?.trim().toLowerCase() ?? "";
+    const rawContentType = req.headers["content-type"];
+    const contentType = (typeof rawContentType === "string" ? rawContentType : "").split(";")[0]?.trim().toLowerCase() ?? "";
     if (!FEEDBACK_SCREENSHOT_TYPES.has(contentType) || !Buffer.isBuffer(req.body) || req.body.length === 0 || req.body.length > FEEDBACK_SCREENSHOT_MAX_BYTES) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
       return noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE });
