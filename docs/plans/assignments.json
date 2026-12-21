@@ -34028,13 +34028,15 @@
       "tier": 2,
       "lane": "refer-verify-company-default",
       "branch": "agent/queue/refer-verify-company-default",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-997",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/pages/verifyGoal.test.tsx",
+        "client/src/pages/verify.test.tsx",
+        "client/src/pages/goal/sign-in/referrerFears.test.tsx",
         "docs/plans/REFER-verify-company-default.md",
         "docs/plans/tasks/1334-REFER-verify-company-default.json",
         "docs/plans/assignments.json"
