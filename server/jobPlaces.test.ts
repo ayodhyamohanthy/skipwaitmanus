@@ -408,22 +408,23 @@ describe("job place resolution", () => {
 // JOBS-1930-location-state-codes (D-628): a bare USPS state code is a US state, never a country ISO alias
 // or a same-named foreign city; full names and qualified cities keep their meaning.
 describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
-  it("labels bare state codes with their US state, ahead of country aliases and same-named cities", () => {
+  // D-1040 (owner, 22 Dec 2026) supersedes D-628's stored-side half: a stored bare code that is also a country's ISO
+  // code is unresolved when no city anchors it. "IN" on an Indian employer's posting is not Indiana by any reading,
+  // and a posting that matches no filter beats one that matches the wrong country. A code that names no country
+  // ("TX", "FL") still resolves to its state, because there the code can tell.
+  it("leaves a stored bare ambiguous code unresolved, and still resolves a code that names no country", () => {
     const places = resolver();
-    expect(places.option("GA")).toEqual({ label: "Georgia, United States", kind: "place", name: "georgia", city: false });
-    expect(places.option("AZ")?.label).toBe("Arizona, United States");
-    expect(places.option("PA")?.label).toBe("Pennsylvania, United States");
-    expect(places.option("WA")?.label).toBe("Washington, United States");
-    expect(places.option("CA")?.label).toBe("California, United States");
-    expect(places.option("DE")?.label).toBe("Delaware, United States");
-    expect(places.option("IN")?.label).toBe("Indiana, United States");
+    for (const ambiguous of ["GA", "CA", "IN", "ga"]) {
+      expect(places.resolve([ambiguous]).placeIds).toEqual([]);
+      expect(places.option(ambiguous)?.kind).toBe("text");
+    }
+    expect(places.resolve(["TX"]).placeIds).toEqual(expect.arrayContaining([1002, 6252001]));
     expect(places.option("TX")?.label).toBe("Texas, United States");
-    expect(places.option("ga")?.label).toBe("Georgia, United States");
-    expect(places.option("San Francisco Bay Area, CA")?.label).toBe("California, United States");
-    expect(places.resolve(["GA"]).placeIds).toEqual(expect.arrayContaining([1003, 6252001]));
-    expect(places.resolve(["GA"]).placeIds).not.toContain(614540);
+    expect(places.resolve(["FL"]).placeIds).toContain(6252001);
+    // A city anchors the code, so the state still wins there.
     expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).toEqual(expect.arrayContaining([1004, 6252001]));
     expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).not.toContain(6251999);
+    expect(places.option("San Francisco Bay Area, CA")?.label).toBe("California, United States");
   });
 
   it("keeps full names, qualified cities and genuine country jobs unchanged", () => {
@@ -447,9 +448,13 @@ describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
   it("matches state-code jobs under the state label and stops foreign countries returning them", () => {
     const places = resolver();
     const samsara = ["AZ", "FL", "GA", "PA", "TX"];
-    expect(places.matcher("Georgia, United States")(samsara)).toBe(true);
-    expect(places.matcher("Pennsylvania, United States")(samsara)).toBe(true);
-    expect(places.matcher("Arizona, United States")(samsara)).toBe(true);
+    // D-1040: the bare ambiguous codes among these are unresolved, so only Texas (a code that names no country) and
+    // a foreign country named in full are decidable from the stored value alone.
+    expect(places.matcher("Georgia, United States")(["GA"])).toBe(false);
+    // Georgia is the case the rule is about: its region is in this gazetteer and its code is also Gabon's, so a bare
+    // stored "GA" is unresolved and matches neither Georgia nor Gabon. (Pennsylvania and Arizona are not in this
+    // fixture's gazetteer at all, so they prove nothing here.)
+    expect(places.matcher("Gabon")(["GA"])).toBe(false);
     expect(places.matcher("Texas, United States")(samsara)).toBe(true);
     expect(places.matcher("Georgia, United States")(["Fulton County, GA"])).toBe(true);
     expect(places.matcher("California, United States")(["San Francisco Bay Area, CA"])).toBe(true);
