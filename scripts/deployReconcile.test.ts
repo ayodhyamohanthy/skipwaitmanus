@@ -226,7 +226,7 @@ describe("reconcile the live web with main (D-982)", () => {
     const result = webRun(server.url);
     const dispatched = await server.dispatched();
     await server.close();
-    expect(result.stderr).toMatch(/already (queued|pending|in_progress|waiting)/);
+    expect(result.stderr).toMatch(/is (queued|pending|in_progress|waiting) since/);
     expect(dispatched).toHaveLength(0);
   });
 
@@ -263,7 +263,7 @@ describe("reconcile the live web with main (D-982)", () => {
     expect(dispatched).toHaveLength(0);
   });
 
-  it("dispatches when a Deploy Web run for another commit is pending, so the clock breaks the push-trigger livelock", async () => {
+  it("does nothing when a Deploy Web run for another commit is pending, so the clock does not replace it", async () => {
     const OTHER = "5".repeat(40);
     const server = await serve({
       webHtml: webHtml(OLD),
@@ -275,7 +275,7 @@ describe("reconcile the live web with main (D-982)", () => {
     const result = webRun(server.url);
     const dispatched = await server.dispatched();
     await server.close();
-    expect(result.stderr).toContain("dispatching deploy-pages.yml");
-    expect(dispatched).toHaveLength(1);
+    expect(result.stderr).toMatch(/is queued since/);
+    expect(dispatched).toHaveLength(0);
   });
 });

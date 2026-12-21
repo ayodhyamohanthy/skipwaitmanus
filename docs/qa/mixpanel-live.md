@@ -45,25 +45,42 @@ Focused tests: `client/src/lib/mixpanel.test.ts` 13/13, `shared/journeyDimension
 `client/src/components/CookieConsent.test.tsx` + `CookieConsent.placement.test.tsx` 34/34,
 `server/configContract.test.ts -t mixpanel` 3/3; `pnpm check` clean.
 
-## Live state (21 Dec 2026)
+## Live proof (21 Dec 2026, live web `528555206`)
 
 - The owner added the repository variable `VITE_MIXPANEL_TOKEN` (`gh variable list` updated
   `2026-12-20T23:14:18Z`).
-- Live web `1bec87b3a` still serves `assets/index-C5wxhIhz.js` whose Mixpanel token reader inlines
-  `""` (`function p2(){const n="".trim();return n.length>0?n:null}`), because no Pages deploy has
-  shipped a build after the variable was added: Deploy Web is held by open incident #4166
-  (`Deploy failed: Deploy Web (Cloudflare Pages)`, light 7 red, D-212).
-- Live proof still to run on the first Pages deploy after the variable: the deployed bundle carries
-  the token; before "Accept all", after "Essential only" and after withdrawal no script loads and
-  no event is sent; after "Accept all" the SDK loads and `landing_view`, `signup_start`,
-  `signup_complete` and `first_qualified_action` are sent with their labels at 1280 and 390; no
-  email, token, free text or person id appears in any event.
+- Live web `5285552060e207075ce07a63e2f0c5f803b18018` (live API the same SHA) serves
+  `assets/index-CI-dO5aH.js`, whose Mixpanel token reader inlines the owner's public project token
+  (`function Uw(){const a="3982532103638a9f2a1af7e810c77279".trim();return a.length>0?a:null}`) and
+  the snippet stub (`__SV=1.2`, `_i=[[token, options, "mixpanel"]]`).
+- Playwright (Chromium; desktop Chrome UA at 1280×900 and iPhone Safari UA at 390×844) against
+  `https://skipwait.me`, observing requests to `cdn.mxpnl.com` and `api-js.mixpanel.com` with no
+  interception (the events went to the owner's Mixpanel project):
+
+| Case | 1280 | 390 |
+|---|---|---|
+| Before consent | 0 `cdn.mxpnl.com` scripts, 0 events | 0 scripts, 0 events |
+| Essential only | 0 scripts, 0 events | 0 scripts, 0 events |
+| Accept all, then open the seeker sign-up screen (`/sign-in` → "I want a referral") | 1 script (200); `signup_start` sent with `source: direct`, `device: desktop`, `experiment: none`, `channel: none` | 1 script (200); `signup_start` sent with `source: direct`, `device: mobile`, `experiment: none`, `channel: none` |
+| Returning visitor with stored consent (`/?utm_campaign=referral-guide&utm_source=organic`) | `landing_view` sent with `source: direct`, `device: desktop`, `experiment: referral-guide`, `channel: organic` | `landing_view` sent with `source: direct`, `device: mobile`, `experiment: referral-guide`, `channel: organic` |
+| Withdrawal after Accept all (stored choice set to `essential`, reload) | 0 new scripts, 0 new events | 0 new scripts, 0 new events |
+
+- Payload check: the `landing_view` event carried only Mixpanel's own properties (`$os`, `$browser`,
+  `$current_url`, `$browser_version`, `$screen_height`, `$screen_width`, `mp_lib`, `$lib_version`,
+  `$insert_id`, `time`, `utm_source`, `utm_campaign`, `distinct_id` = Mixpanel's own `$device:` id,
+  `$device_id`, `$initial_referrer`, `$initial_referring_domain`, `token` = the public project
+  token) and the closed labels `source`, `device`, `experiment`, `channel`. No email, auth token,
+  free text or person id.
+- `signup_complete` and `first_qualified_action` were not exercised live: they need a completed
+  seeker sign-in and a sent request, and this session has no live test-account credentials (the
+  demo passwords live only in repository secrets, D-373 (3)). They are wired and unit-tested; live
+  arrival for those two events is unverified.
 
 ## Honest limits
 
-- The local proof used a test token and intercepted `api-js.mixpanel.com`; it proves the consent
-  gate, the SDK initialisation and the event payloads, not arrival in the owner's Mixpanel project.
-- `signup_complete` and `first_qualified_action` were not exercised in the local browser run (they
-  are wired and unit-tested); the live proof covers all four events.
+- The local proof used a test token and intercepted `api-js.mixpanel.com`; the live proof above
+  used the deployed site and the owner's public project token with no interception.
+- `signup_complete` and `first_qualified_action` were not exercised in either browser run (they are
+  wired and unit-tested); live arrival for those two events is unverified.
 - Arrival counts in the Mixpanel dashboard need the owner's login; the agent's proof is the
   deployed bundle and the browser's network requests.
