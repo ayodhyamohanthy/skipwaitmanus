@@ -36,7 +36,10 @@ export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900
 /** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
 export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
 
-const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
+// D-1024 measured a cold /api/trpc/auth.me at up to 8.7 s (the container sleeps after 10 min idle), and the signed-in
+// header renders the Account menu only after auth.me resolves. A 5 s wait filed false "Account menu is not visible"
+// bugs on /plans, /billing and /suggest-company (issues #4402-#4404) whenever the API was cold or rolling out.
+const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 15_000, MAX_LINE = 300;
 
 /** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
@@ -76,7 +79,7 @@ export async function checkAccountMenu(page, captureMenu) {
   try {
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
-    failure = "Sign out menu item did not become visible within 5000 ms";
+    failure = `Sign out menu item did not become visible within ${ACCOUNT_MENU_TIMEOUT_MS} ms`;
   }
   try {
     await captureMenu();
@@ -226,20 +229,42 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
     say(`::error::${missing.join(" and ")} not set: the owner adds them on Settings > Secrets and variables > Actions (OPS-live-qa-runner section 4); this run (${trigger || "manual"}) checked nothing`);
     return { code: 1, summary: null };
   }
+  // BUG-4438: a crash or timeout mid-run must still write live-qa/summary.json. A role that already signed in
+  // records one /run failure and is marked incomplete so open route issues are never closed as passed.
+  const runFailure = (roleResult, error) => {
+    const message = redact(messageOf(error));
+    roleResult.complete = false;
+    roleResult.routes.push({
+      route: "/run", width: 0, status: null, title: null, finalPath: null, sideways: false, capture: null,
+      navigationError: null, pageErrors: [], consoleErrors: [], failedRequests: [], clientErrors: [],
+      fails: [`Live QA could not complete: ${message}`], findings: [],
+    });
+    say(`${roleResult.role}: run could not complete: ${message}`);
+  };
   let summary = null;
   let stable = false;
   for (let attempt = 1; attempt <= SIGNED_IN_RELEASE_ATTEMPTS; attempt += 1) {
   const start = await releaseOf(fetchText);
   summary = { origin: ORIGIN, release: start, roles: [] };
   say(`release: API ${short(start.api)}, web ${short(start.web)}${attempt > 1 ? ` (attempt ${attempt})` : ""}`);
-  const browser = await launch();
+  let browser;
   try {
+    browser = await launch();
     for (const role of roles) {
       const result = { role, signIn: null, routes: [] };
       summary.roles.push(result);
-      const context = await browser.newContext();
+      let context;
       try {
-        const response = await context.request.post(`${ORIGIN}/api/auth/reviewer/sign-in`, { data: { email: ACCOUNTS[role].email, password: passwords[role] }, failOnStatusCode: false, maxRedirects: 0 });
+        context = await browser.newContext();
+        let response;
+        try {
+          response = await context.request.post(`${ORIGIN}/api/auth/reviewer/sign-in`, { data: { email: ACCOUNTS[role].email, password: passwords[role] }, failOnStatusCode: false, maxRedirects: 0 });
+        } catch (error) {
+          // BUG-4438: a sign-in timeout or network error is a failed sign-in for this role, not a crash with no summary.
+          result.signIn = { ok: false, status: null, message: redact(messageOf(error)) };
+          say(`${role}: sign-in failed (no answer): ${result.signIn.message}`);
+          continue;
+        }
         const status = response.status();
         if (status !== 200) {
           result.signIn = { ok: false, status, message: signInMessage(status) };
@@ -290,12 +315,24 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
           }
           await page.close();
         }
+      } catch (error) {
+        if (!result.signIn) {
+          result.signIn = { ok: false, status: null, message: redact(messageOf(error)) };
+          say(`${role}: sign-in failed (no answer): ${result.signIn.message}`);
+        } else {
+          runFailure(result, error);
+        }
       } finally {
-        await context.close();
+        if (context) await context.close().catch(() => {});
       }
     }
+  } catch (error) {
+    // BUG-4438: a browser launch or run-level failure still writes a summary with one /run failure.
+    const roleResult = summary.roles[0] ?? { role: "run", signIn: { ok: true }, routes: [] };
+    if (!summary.roles.length) summary.roles.push(roleResult);
+    runFailure(roleResult, error);
   } finally {
-    await browser.close();
+    if (browser) await browser.close().catch(() => {});
   }
   const after = await releaseOf(fetchText);
   if (releaseStable(start, after)) { stable = true; break; }

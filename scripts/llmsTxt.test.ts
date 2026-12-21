@@ -740,4 +740,11 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("answers `201 { uploadId }`");
     expect(line).toContain("the audit log records only the public reference, never the description, steps, diagnostics, contact email or screenshot");
   });
+
+  it("documents that /jobs reads loc=<place> from a link as a ranked place while its Location filter stays strict (D-1029)", () => {
+    const line = text.split("\n").find(entry => entry.includes("Location filters:"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/jobs` also reads `loc=<place>` from a link as a ranked place while its own Location filter stays strict");
+    expect(line).toContain("`/api/jobs/results` accepts `location=<place>` to filter and `loc=<place>` to rank jobs there first without filtering the rest out");
+  });
 });

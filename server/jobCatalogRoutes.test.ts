@@ -473,34 +473,105 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
   });
 });
 
+// JOBS-seed-publishes (owner, 22 Dec 2026): a seeded employer is published in the read that admits it, so it is never
+// visible and empty until the hourly sweep. Measured on the live site at 01:13: /api/companies/deloitte/jobs answered
+// 200 with the source present and verified and zero jobs.
+describe("a seeded source publishes in the same read (JOBS-seed-publishes, 22 Dec 2026)", () => {
+  type Row = { id: number; companyId: number; provider: string; boardToken: string; evidenceUrl: string; status: "verified" | "unverified" | "failing"; lastFetchedAt: Date | null };
+
+  function seeded(publishFails = false, publishThrows = false) {
+    const rows = new Map<number, Row>();
+    const jobs: StoredCatalogJob[] = [];
+    const seed = vi.fn(async () => {
+      rows.set(10, { id: 9, companyId: 10, provider: "successfactors", boardToken: "southasiacareers.deloitte.com", evidenceUrl: "https://southasiacareers.deloitte.com/search/?q=&startrow=0", status: "verified" as const, lastFetchedAt: null });
+    });
+    const publish = vi.fn(async (source: Row) => {
+      if (publishThrows) throw new Error("board unreachable");
+      if (source.lastFetchedAt || publishFails) return false;
+      rows.set(10, { ...source, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+      jobs.push(jobRow({ id: 21, externalId: "D-1", title: "Analyst, Deloitte India", applyUrl: "https://southasiacareers.deloitte.com/job/analyst/1/" }));
+      return true;
+    });
+    const store = {
+      findCompanyBySlug: vi.fn(async (slug: string) => (slug === "acme" ? { id: 10, slug: "acme" } : null)),
+      getSourceForCompany: sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, seed, publish),
+      listCatalogJobs: vi.fn(async (companyId: number) => jobs.filter(job => job.companyId === companyId)),
+    };
+    return { store, seed, publish, rows };
+  }
+
+  it("serves the seeded employer's rows on the first read, without waiting for a sweep", async () => {
+    const { store, seed, publish } = seeded();
+    const { app } = appWith({ store: store as never });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.jobs.map((job: { id: number }) => job.id)).toEqual([21]);
+    expect(res.body.source).toMatchObject({ provider: "successfactors", status: "verified" });
+    expect(seed).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("a seeded source that cannot publish answers unavailable rather than verified and empty", async () => {
+    const { store } = seeded(true);
+    const { app } = appWith({ store: store as never });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(res.body.source).toBeNull();
+  });
+
+  it("a publish that throws is reported and the read still answers unavailable, never a crash", async () => {
+    const { store } = seeded(false, true);
+    const { app } = appWith({ store: store as never });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(captureServerError).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ lane: "job-catalog-seed-publish" }));
+  });
+});
+
 // D-394 release: on the day the switch goes on, a company read seeds the reviewed boards once instead of waiting a day.
 describe("sourceLookupWithSeed", () => {
   it("returns a found source without seeding", async () => {
     const seed = vi.fn(async () => undefined);
-    const lookup = sourceLookupWithSeed(async () => ({ id: 1 }), seed);
-    expect(await lookup(10)).toEqual({ id: 1 });
+    const lookup = sourceLookupWithSeed(async () => ({ id: 1, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }), seed);
+    expect(await lookup(10)).toEqual({ id: 1, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
     expect(seed).not.toHaveBeenCalled();
   });
 
   it("seeds once on a miss, looks again, and never seeds twice in the same process", async () => {
-    const rows = new Map<number, { id: number }>();
-    const seed = vi.fn(async () => { rows.set(10, { id: 7 }); });
+    const rows = new Map<number, { id: number; lastFetchedAt: Date | null }>();
+    const seed = vi.fn(async () => { rows.set(10, { id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }); });
     const lookup = sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, seed);
     const [first, second] = await Promise.all([lookup(10), lookup(10)]);
-    expect(first).toEqual({ id: 7 });
-    expect(second).toEqual({ id: 7 });
+    expect(first).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
+    expect(second).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
     expect(await lookup(99)).toBeNull(); // a company with no reviewed board stays unavailable
     expect(seed).toHaveBeenCalledTimes(1);
   });
 
   it("a failed seed answers no source and lets a later read try again", async () => {
     let attempts = 0;
-    const rows = new Map<number, { id: number }>();
-    const seed = vi.fn(async () => { attempts += 1; if (attempts === 1) throw new Error("db down"); rows.set(10, { id: 7 }); });
+    const rows = new Map<number, { id: number; lastFetchedAt: Date | null }>();
+    const seed = vi.fn(async () => { attempts += 1; if (attempts === 1) throw new Error("db down"); rows.set(10, { id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }); });
     const lookup = sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, seed);
     expect(await lookup(10)).toBeNull();
-    expect(await lookup(10)).toEqual({ id: 7 });
+    expect(await lookup(10)).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
     expect(seed).toHaveBeenCalledTimes(2);
+  });
+
+  it("publishes a seeded source once, then costs nothing on the next read", async () => {
+    const rows = new Map<number, { id: number; lastFetchedAt: Date | null }>([[10, { id: 7, lastFetchedAt: null }]]);
+    const publish = vi.fn(async (source: { id: number; lastFetchedAt: Date | null }) => {
+      if (source.lastFetchedAt) return false;
+      rows.set(10, { ...source, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+      return true;
+    });
+    const lookup = sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, async () => undefined, publish);
+    expect(await lookup(10)).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+    expect(await lookup(10)).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(rows.get(10)?.lastFetchedAt).not.toBeNull();
   });
 });
 

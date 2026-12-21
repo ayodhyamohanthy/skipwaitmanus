@@ -120,3 +120,4 @@ touch `MyCompanyInbox.tsx`; whoever lands second merges main and keeps both chan
 ## Status
 
 - REFER-queue-phone-decision: todo — registered by CEO review (D-1027), 2026-12-21.
+- Unblocked 22 Dec 2026: the latest `landed` report `013f84efc` names the docs-only registration PR #4389 (merge `8aa1664f0`), not a build; the fix is not on main (`GoalDetailPane.tsx:44-45` still renders children then dock; `MyCompanyInbox.tsx:501-556` passes the decision block as dock after the evidence). The row stays `todo` for the build; the unblocker's `review` report supersedes the mislabeled landed report. See the D-200 unblock ruling in `docs/DECISIONS.md`.

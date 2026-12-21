@@ -7264,30 +7264,53 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       return { status: "ignored" as const, reason: PLAN_RETIRED_CODE };
     }
 
+    // PAY-webhook-never-silent (owner, 22 Dec 2026): every early return below either applies the event or parks it in
+    // the billing review queue with the provider, the event type, the subscription id and which check refused it. A
+    // provider event we cannot apply is never recorded-and-forgotten: the owner's bar is that payments never break
+    // silently, and a 401 or a dropped cancellation is the loudest version of it.
+    const park = async (reason: "unknown_subscription" | "unapplied_event", detail?: string) => {
+      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason, ...(detail ? { detail } : {}) });
+    };
     const intent = input.hostedPageId && input.passThruContent
       ? (await tx.select().from(subscriptionCheckoutIntents).where(and(eq(subscriptionCheckoutIntents.hostedPageId, input.hostedPageId), eq(subscriptionCheckoutIntents.checkoutIntentId, input.passThruContent))).limit(1).for("update"))[0]
       : undefined;
     const walletBySubscription = await tx.select().from(tokenBalances).where(eq(tokenBalances.subscriptionId, input.subscriptionId)).limit(1).for("update");
-    if ((input.hostedPageId || input.passThruContent) && !intent) return { status: "ignored" as const, reason: "checkout_intent_mismatch" };
-    if (intent && walletBySubscription[0] && (walletBySubscription[0].userId !== intent.userId || walletBySubscription[0].role !== intent.role)) return { status: "ignored" as const, reason: "subscription_owner_mismatch" };
-    const wallet = walletBySubscription[0] ?? (intent
+    if ((input.hostedPageId || input.passThruContent) && !intent) { await park("unapplied_event", "checkout_intent_mismatch"); return { status: "ignored" as const, reason: "checkout_intent_mismatch" }; }
+    if (intent && walletBySubscription[0] && (walletBySubscription[0].userId !== intent.userId || walletBySubscription[0].role !== intent.role)) { await park("unapplied_event", "subscription_owner_mismatch"); return { status: "ignored" as const, reason: "subscription_owner_mismatch" }; }
+    let wallet = walletBySubscription[0] ?? (intent
       ? (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, intent.userId), eq(tokenBalances.role, intent.role))).limit(1).for("update"))[0]
       : undefined);
-    const sameSubscription = wallet?.subscriptionId === input.subscriptionId;
-    if (!sameSubscription && intent && intent.status !== "pending") return { status: "ignored" as const, reason: "checkout_already_reconciled" };
-    if (wallet && !sameSubscription && (wallet.plan !== "free" || wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing")) return { status: "ignored" as const, reason: "subscription_conflict" };
-    if (intent && input.currency && input.currency !== intent.currency) return { status: "ignored" as const, reason: "currency_mismatch" };
+    // PAY-cancel-matches-term (owner, 22 Dec 2026): a cancellation names no checkout intent, so the only lookup used
+    // to be tokenBalances.subscriptionId - and a wallet whose id had drifted from the subscription we granted sent a
+    // real cancellation to unknown_subscription, leaving the app reporting a dead subscription as active. Match the
+    // term we actually granted: the banded membership records the subscription id independently of the wallet.
+    let matchedByMembership = false;
+    if (!wallet && !intent) {
+      const membershipSite = input.site ?? resolveBillingEnvironment();
+      const membership = await bandedGrantDbForSite(tx, membershipSite)
+        .getMembership({ site: membershipSite, subscriptionId: input.subscriptionId })
+        .catch(() => null);
+      if (membership?.userId) {
+        const byMembership = (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, membership.userId), eq(tokenBalances.role, "job_seeker"))).limit(1).for("update"))[0];
+        if (byMembership) { wallet = byMembership; matchedByMembership = true; }
+      }
+    }
+    const sameSubscription = wallet?.subscriptionId === input.subscriptionId || matchedByMembership;
+    if (!sameSubscription && intent && intent.status !== "pending") { await park("unapplied_event", "checkout_already_reconciled"); return { status: "ignored" as const, reason: "checkout_already_reconciled" }; }
+    if (wallet && !sameSubscription && (wallet.plan !== "free" || wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing")) { await park("unapplied_event", "subscription_conflict"); return { status: "ignored" as const, reason: "subscription_conflict" }; }
+    if (intent && input.currency && input.currency !== intent.currency) { await park("unapplied_event", "currency_mismatch"); return { status: "ignored" as const, reason: "currency_mismatch" }; }
     // A pass's term is part of what was bought: a 90-day delivery must never
     // activate the 30-day intent that started it (each term has its own item price).
-    if (intent && input.itemPriceId && input.itemPriceId !== intent.itemPriceId) return { status: "ignored" as const, reason: "item_price_mismatch" };
-    if (intent && input.interval && input.interval !== intent.billingPeriod) return { status: "ignored" as const, reason: "billing_period_mismatch" };
+    if (intent && input.itemPriceId && input.itemPriceId !== intent.itemPriceId) { await park("unapplied_event", "item_price_mismatch"); return { status: "ignored" as const, reason: "item_price_mismatch" }; }
+    if (intent && input.interval && input.interval !== intent.billingPeriod) { await park("unapplied_event", "billing_period_mismatch"); return { status: "ignored" as const, reason: "billing_period_mismatch" }; }
     const expectedPlan = intent?.plan ?? input.plan ?? (wallet?.plan !== "free" ? wallet?.plan : undefined);
     if (!wallet && !intent) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await park("unknown_subscription", "no wallet or checkout intent names this subscription");
       return { status: "ignored" as const, reason: "unknown_subscription" };
     }
     if (intent && input.plan && input.plan !== intent.plan) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await park("unapplied_event", "plan_mismatch");
       return { status: "ignored" as const, reason: "plan_mismatch" };
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {

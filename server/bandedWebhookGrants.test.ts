@@ -268,6 +268,49 @@ describe("banded webhook fulfillment", () => {
     expect(tables.tokenBalances[0].plan).toBe("free");
   });
 
+  // PAY-cancel-matches-term (owner, 22 Dec 2026): Chargebee delivered a real cancellation (ev_16CYkqVeOCgPKBMoy,
+  // 21 Dec 05:14:31, SUCCEEDED at :38) and the app kept reporting the plan active. A cancellation names no checkout
+  // intent, so the lookup has to reach the term we granted, not only the wallet's own subscription id.
+  it("applies a cancellation when the wallet's subscription id has drifted, by matching the term we granted", async () => {
+    const userId = 77;
+    const subscriptionId = "AzqPtjVeO6DFEBGsi";
+    await applyChargebeeSubscriptionEvent({
+      eventId: "ev_sub_created_drift", eventType: "subscription_created",
+      hostedPageId: "hp_plan_001", passThruContent: "bp_intent_001",
+      subscriptionId, plan: "early_to_mid", status: "active", currency: "INR",
+      currentTermStart: TERM_START, currentTermEnd: TERM_END, resourceVersion: 1,
+    });
+    expect(tables.tokenBalances[0].plan).toBe("early_to_mid");
+    const termEndBefore = tables.tokenBalances[0].subscriptionCurrentTermEnd;
+    const creditsBefore = tables.tokenBalances[0].monthlyCreditsRemaining;
+    // The drift that produced the incident: the wallet no longer names the subscription Chargebee knows.
+    tables.tokenBalances[0].subscriptionId = null;
+
+    const cancelled = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_16CYkqVeOCgPKBMoy", eventType: "subscription_cancelled",
+      subscriptionId, status: "cancelled", resourceVersion: 2,
+    });
+    expect(cancelled).toMatchObject({ status: "applied" });
+    expect(tables.tokenBalances[0].subscriptionStatus).toBe("cancelled");
+    expect(tables.tokenBalances[0].plan).toBe("free");
+    // Dates and credits stay as they were: a cancellation stops the renewal, it does not claw back the term.
+    expect(termEndBefore).toBeInstanceOf(Date);
+    expect(tables.tokenBalances[0].monthlyCreditsRemaining).toBe(creditsBefore);
+    expect(tables.billingReviewOutbox).toHaveLength(0);
+  });
+
+  it("parks a cancellation for a subscription we never granted instead of dropping it", async () => {
+    const cancelled = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_cancel_unknown", eventType: "subscription_cancelled",
+      subscriptionId: "sub_never_seen", status: "cancelled", resourceVersion: 1,
+    });
+    expect(cancelled).toMatchObject({ status: "ignored", reason: "unknown_subscription" });
+    expect(tables.billingReviewOutbox).toHaveLength(1);
+    const payload = JSON.parse(String(tables.billingReviewOutbox[0].payload));
+    expect(payload.classification).toBe("unapplied");
+    expect(payload.evidence).toMatchObject({ reason: "unknown_subscription", subscriptionId: "sub_never_seen" });
+  });
+
   it("fulfills extra referrals checkout through fulfillChargebeePayment and refunds unspent", async () => {
     const userId = 88;
     const checkoutIntentId = "br_intent_001";

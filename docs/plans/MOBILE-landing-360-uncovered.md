@@ -39,3 +39,7 @@ on the current build; the fix is whatever makes them pass at 360 without moving 
 
 No change to what the journeys assert at 390 or 320, and no weakening of a strict layout check to
 make 360 pass.
+
+## Status
+
+- MOBILE-landing-360-uncovered: in progress — Claude Code · d76a — 2026-12-22 — branch agent/queue/mobile-landing-360-uncovered — 360x780 joins the phone viewport loops so the landing search, the menu panel and the install bar run at 360 beside 390 and 320.
