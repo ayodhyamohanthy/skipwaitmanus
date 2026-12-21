@@ -157,4 +157,4 @@ legal-text or ranking-order change.
 
 ## Status
 
-- SEARCH-saved-location-phrases: todo — registered by CEO review (D-1057), 2026-12-22.
+- SEARCH-saved-location-phrases: in progress — DeepSeek V4.1 Flash · b94b — 2026-12-22 — branch agent/queue/search-saved-location-phrases — claimed from the picker; red-first tests next.
