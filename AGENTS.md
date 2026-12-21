@@ -7,7 +7,6 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
-
 > **Already have a subscription, a credit or a credential?** Read [`docs/subscriptions.md`](./docs/subscriptions.md) before proposing a paid plan or saying something is not available, and [`docs/credentials-map.md`](./docs/credentials-map.md) before guessing a credential name or an environment variable. Both list names and locations only, never a value.
 
 ## Goal UI & Vibecode UX alignment (D-477)
