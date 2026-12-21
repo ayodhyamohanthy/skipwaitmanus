@@ -5154,6 +5154,27 @@
       "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1, owner-gated spend (D-031, D-428, D-434): owner gets the exact paid item (Meta WhatsApp Business Cloud API phone/credentials, approved message template, provider spending limit and WHATSAPP_MONTHLY_MESSAGE_CAP hard stop, current public price with source/date and any required Privacy processor wording) and does the one provisioning/payment action; no session spends, creates the account or edits legal text. After owner approval, set the provider secrets, verify fake-transport composed proof (cap 0/at-cap refusal, one message per person per UTC day, STOP signed webhook, code expiry/attempts, erasure, no raw phone/code in logs/API), 1280/390 captures and exact-head CI, then flip WHATSAPP_ALERTS_ENABLED = true; false is the rollback; no live WhatsApp message is sent by a session (D-547)."
     },
     {
+      "id": "ANALYTICS-clarity-release",
+      "title": "Release the consent-gated Microsoft Clarity session replay: the Pages build env reads VITE_CLARITY_PROJECT_ID from a repository secret that was never added, so the banner shows the essential-only notice and Clarity never loads — add the config pin, the QA record and the owner step that adds the secret and proves the consent-gated replay loads (D-490 A5, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-clarity-release.md",
+      "tier": 2,
+      "lane": "analytics-clarity-release",
+      "branch": "agent/queue/analytics-clarity-release",
+      "status": "todo",
+      "syncedTo": "D-881",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "server/configContract.test.ts",
+        "docs/qa/clarity-release.md",
+        "docs/plans/ANALYTICS-clarity-release.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-881 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-490, D-481, D-715, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1dd6811f5): GET https://skipwait.me/ serves bundle assets/index-EscqVnfy.js carrying the Clarity SDK loader (clarity.ms/tag/) but no project id; the cookie notice is the essential-only line \"Essential cookies only: they keep you signed in and the site working.\" with no \"Accept all\"; gh secret list has no VITE_CLARITY_PROJECT_ID. AUDIT-analytics-consent (D-490 A5, done, PR #2632, d1342e53e) wired the CSP hosts (functions/_middleware.ts:209,226-227), the consent-gated Clarity.consentV2 path (CookieConsent.tsx:50-61) and the Pages build env line VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }} (deploy-pages.yml:93), but clarityProjectId() (client/src/lib/clarityConfig.ts:10-21) returns null without the id, initClarity() (client/src/lib/clarity.ts:73-88) returns false before Clarity.init, and CookieConsent.tsx:186 renders the essential-only notice. No row or PR covers it. Fix: keep the Pages env line with a comment naming D-490 A5/D-481/D-881 and the rollback; add a focused server/configContract.test.ts pin (.env.example blank, Pages env carries the secret reference, wrangler.jsonc/wrangler.toml and workerPassthroughKeys() never carry it); record the release evidence in docs/qa/clarity-release.md (agent-verifiable empty-variable build and local test-id build; owner step D-434 (3) to add the repository secret VITE_CLARITY_PROJECT_ID from clarity.microsoft.com -> Settings -> Overview; live proof after the secret: the banner returns to the two-choice form, \"Accept all\" loads Clarity with 2xx and no CSP report, \"Essential only\" denies analytics storage, sensitive paths excluded); add section 5.6 to docs/plans/FINAL-open-all.md. No project-id literal, secret value, Worker/container pass-through, schema, migration, switch constant, API, dependency, price, money-rule, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-clarity-release.md."
+    },
+    {
       "id": "D-048-K-kit-company-claim-signin",
       "title": "Move the flag-off company-claim page's kit seeker sign-in (SeekerSignIn, PasswordForm, CheckEmailStep) to goal primitives (D-332, D-048-K-kit follow-up)",
       "row": "D-048",
