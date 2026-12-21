@@ -869,13 +869,37 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
     for (const baseIsDefaultBranch of [false, "false", undefined, null, 1, "TRUE"]) {
       expect(pr(read(["docs/a.md"]), { baseIsDefaultBranch }).docsOnly, String(baseIsDefaultBranch)).toBe(false);
     }
-    // Every push, dispatch, merge group or unknown event runs the full suite.
-    for (const eventName of ["push", "workflow_dispatch", "merge_group", "schedule", "", undefined]) {
+    // CI-docs-light-on-main: a push to the default branch goes light on the same allow-list, from a
+    // merge-base read only, and never takes the empty marker path.
+    const push = (diff: unknown, extra: Record<string, unknown> = {}) =>
+      decide({ eventName: "push", base: SHA_A, head: SHA_B, diff: diff as never, baseIsDefaultBranch: true, ...extra });
+    expect(push(read(["docs/a.md"])).docsOnly).toBe(true);
+    expect(push(read(["docs/a.md", "server/db.ts"])).docsOnly).toBe(false);
+    expect(push(pinnedPair(["docs/a.md"])).docsOnly).toBe(false);
+    expect(push(read(["docs/a.md"]), { baseIsDefaultBranch: false }).docsOnly).toBe(false);
+    expect(push(read(["docs/a.md"]), { baseIsDefaultBranch: "TRUE" }).docsOnly).toBe(false);
+    expect(push(read(["docs/a.md"]), { base: "0".repeat(40) }).docsOnly).toBe(false);
+    const emptyPush = push(read([]));
+    expect(emptyPush.markerOnly).toBe(false);
+    expect(emptyPush.docsOnly).toBe(false);
+    // Every other event still runs the full suite.
+    for (const eventName of ["workflow_dispatch", "merge_group", "schedule", "", undefined]) {
       expect(pr(read(["docs/a.md"]), { eventName }).docsOnly, String(eventName)).toBe(false);
     }
     for (const [base, head] of [["main", SHA_B], [SHA_A, SHA_A], [SHA_A, ""]] as Array<[unknown, unknown]>) {
       expect(pr(read(["docs/a.md"]), { base, head }).docsOnly).toBe(false);
     }
+  });
+
+  it("DL7: classify() reads a push to the default branch and refuses every other push", () => {
+    const read = () => ({ ok: true, files: ["docs/a.md"], identical: false, mode: "merge-base" });
+    const env = (extra: Record<string, unknown> = {}) => ({ GITHUB_EVENT_NAME: "push", BASE_SHA: SHA_A, HEAD_SHA: SHA_B, BASE_IS_DEFAULT_BRANCH: "true", ...extra });
+    expect(classify(env(), read).docsOnly).toBe(true);
+    expect(classify(env({ BASE_IS_DEFAULT_BRANCH: "false" }), read).docsOnly).toBe(false);
+    expect(classify(env({ GITHUB_EVENT_NAME: "workflow_dispatch" }), read).docsOnly).toBe(false);
+    expect(classify(env({ BASE_SHA: "0".repeat(40) }), read).docsOnly).toBe(false);
+    // An empty push is not a marker, whatever the read says.
+    expect(classify(env(), () => ({ ok: true, files: [], identical: true, mode: "merge-base" })).markerOnly).toBe(false);
   });
 
   it("DL6: an empty diff keeps the marker fast path exactly, and is never docs-light", () => {
@@ -906,7 +930,11 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
     expect(outputOf(["docs/DECISIONS.md", "server/db.ts"]).out).toContain("docs_only=false");
     expect(outputOf(["docs/DECISIONS.md"], { BASE_IS_DEFAULT_BRANCH: "false" }).out).toContain("docs_only=false");
     expect(outputOf([], { EVENT_CLAIMED_EMPTY: "true" }).out).toContain("docs_only=false");
-    expect(outputOf(["docs/DECISIONS.md"], { GITHUB_EVENT_NAME: "push" }).out).toContain("docs_only=false");
+    // CI-docs-light-on-main: a push to the default branch goes light; a push anywhere else, or one
+    // that changes code, does not.
+    expect(outputOf(["docs/DECISIONS.md"], { GITHUB_EVENT_NAME: "push" }).out).toContain("docs_only=true");
+    expect(outputOf(["docs/DECISIONS.md"], { GITHUB_EVENT_NAME: "push", BASE_IS_DEFAULT_BRANCH: "false" }).out).toContain("docs_only=false");
+    expect(outputOf(["docs/DECISIONS.md", "server/db.ts"], { GITHUB_EVENT_NAME: "push" }).out).toContain("docs_only=false");
     let unreadableOut = "";
     runCli([], env, () => unreadable("no merge base"), (chunk: string) => { unreadableOut += chunk; });
     expect(unreadableOut).toContain("docs_only=false");
