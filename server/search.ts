@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -596,6 +596,9 @@ function companyPlaceQuery(query: string, split: { query: string; location: stri
  * same leading remote phrase. D-861: a D-796 remote-work phrase ("work from home", "wfh", "work from
  * anywhere", with optional job-search words or a "remote" word) before the place is the same Remote work
  * mode in that place; its remaining role words ("work from home engineer in india") stay the title search.
+ * D-957: a role before a trailing "remote [job-search word]" ("engineer remote jobs in india", "software
+ * engineer remote jobs in usa") is the same Remote work mode in that place, with the role words as the
+ * title search.
  * Null when the words before the place are not a remote phrase.
  */
 function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
@@ -607,7 +610,9 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
   if (!leadingRemote) {
     if (isRemoteJobsQuery(splitQuery)) return { query: "" };
     const phrase = splitLeadingRemote(splitQuery);
-    return phrase ? { query: phrase.query } : null;
+    if (phrase) return { query: phrase.query };
+    const roleRemote = roleRemotePlaceQuery(splitQuery);
+    return roleRemote ? { query: roleRemote.query } : null;
   }
   if (isBareRemotePhrase(splitQuery) || isRemoteJobsQuery(splitQuery)) return { query: "" };
   const leading = splitLeadingRemote(splitQuery);
@@ -965,6 +970,15 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         if (inPlace && await knownPlace(inPlace.place)) {
           place = inPlace.place;
           words = inPlace.query;
+        }
+      } else {
+        // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the place;
+        // when the words before "remote" are role words, that tail is the Remote work mode in <place>.
+        const inRemote = /^remote\s+in\s+(.+)$/i.exec(split.location);
+        const role = inRemote ? roleRemotePlaceQuery(`${split.query} remote`) : null;
+        if (inRemote && role && await knownPlace(inRemote[1]!)) {
+          place = typedPlace(query, foldLocation(inRemote[1]!));
+          words = role.query;
         }
       }
     } else {
