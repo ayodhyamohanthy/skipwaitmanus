@@ -164,7 +164,12 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     description: "Re-checks parked billing rows and resolves only those whose reason is gone, recording the evidence that closed each one",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
-    run: () => reconcileParkedInvoices(createDrizzleReconcileStore()),
+    run: async () => {
+      const outcome = await reconcileParkedInvoices(createDrizzleReconcileStore());
+      // processed counts rows this sweep closed; the rows it left parked are items still waiting on a human or a provider
+      // read, not failures of the sweep, so they are reported as itemFailures without failing the run.
+      return { processed: outcome.resolved, failed: 0, itemFailures: outcome.stayed };
+    },
   },
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
