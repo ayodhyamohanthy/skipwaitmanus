@@ -1,9 +1,10 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation, locationTerms } from "../shared/jobLocation";
 import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
-import { isBareWorkModePhrase, isRemoteJobsQuery, JOB_SEARCH_QUERY_WORDS } from "../shared/jobsResults";
+import { isBareWorkModePhrase, isRemoteJobsQuery, JOB_SEARCH_QUERY_WORDS, splitCareerStageQuery, splitEmploymentTypeQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames, regionPostalCode } from "./jobPlaces";
+import { hasLeadingCompanySearchPhrase } from "./companySearch";
 
 const remote: LocationSuggestion = { id: "remote", kind: "remote", label: "Remote" };
 const suggestion = ({ place, label }: GazetteerMatch): LocationSuggestion => ({ id: `${place.kind}:${place.id}`, kind: place.kind, label });
@@ -419,4 +420,30 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     if (found) return { query, location };
   }
   return null;
+}
+
+// SEARCH-company-name-place-split (D-979): a whole query that names a known company ("goldman sachs",
+// "morgan stanley", "wells fargo", "capital one", "bank of america") is never split into a place. The
+// caller supplies the company-name check (listed directory, discovered or catalog company); this helper
+// says whether the split candidate is a company-name candidate at all: the whole query has no job-title
+// word, no job-search word and no leading company-search phrase, and the split head is not itself a
+// known place, a bare work-mode phrase, an employment-type or career-stage phrase, or a guarded word.
+export async function companyNameSplitCandidate(query: string, split: { query: string; location: string }, index?: GazetteerIndex): Promise<boolean> {
+  const trimmed = query.trim();
+  if (!trimmed || queryHasJobTitleWords(trimmed)) return false;
+  const words = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.some(word => JOB_SEARCH_QUERY_WORDS.has(word))) return false;
+  if (hasLeadingCompanySearchPhrase(trimmed)) return false;
+  const head = split.query.trim();
+  if (!head) return false;
+  if (isBareWorkModePhrase(head) !== null) return false;
+  if (splitEmploymentTypeQuery(head) !== null || splitCareerStageQuery(head) !== null) return false;
+  const headWords = head.toLowerCase().split(/\s+/).filter(Boolean);
+  if (headWords.some(word => EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word)
+    || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word)
+    || TECH_WORD_PLACE_ALIASES.has(word))) return false;
+  try {
+    if (await isKnownPlaceName(head, index)) return false;
+  } catch { return false; }
+  return true;
 }
