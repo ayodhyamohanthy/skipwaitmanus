@@ -5,7 +5,7 @@
 | Task / tier | `QUALITY-newer-routes-identity` / Tier 2 |
 | Lane / branch | `quality-newer-routes-identity` / `agent/queue/quality-newer-routes-identity` |
 | Packet | `docs/plans/QUALITY-newer-routes-identity.md` |
-| Checked | main `cb809797e` (live `2b5aa0659`), D-1051 |
+| Checked | main `cb809797e` (live `2b5aa0659`), D-1056 (see Re-sync) |
 | Depends on | none |
 
 ## Why
@@ -122,6 +122,9 @@ this packet and the code paths it names:
   receipts and subscription cancellation (`server/db.ts`, `drizzle/deploy/`, `server/bandedWebhookGrants*`,
   no task registered). None changes a rule, file, test or acceptance of this packet; they are
   unaffected.
+
+`syncedTo` is D-1056 in `docs/plans/assignments.json` and
+`docs/plans/tasks/1363-QUALITY-newer-routes-identity.json`; the Checked row above carries D-1056 as well.
 
 No code, behaviour, owns, price, money, login, identity, privacy or legal-text change in this
 re-sync; it is a docs-only packet and stamp update.
