@@ -63,6 +63,20 @@ describe("company SEO source evidence", () => {
     expect(boardUrlsFor("recruitee", "Acme")).toEqual(["https://acme.recruitee.com"]);
   });
 
+  it("links a JobTech source to the public Platsbanken annonser board, not the API", () => {
+    expect(boardUrlsFor("jobtech", "Arbetsförmedlingen")).toEqual(["https://arbetsformedlingen.se/platsbanken/annonser"]);
+    expect(boardUrlsFor("jobtech", "Region Stockholm")).toEqual(["https://arbetsformedlingen.se/platsbanken/annonser"]);
+  });
+
+  it("keeps JobTech jobs whose apply link is on the public Platsbanken board path", () => {
+    const evidence = evidenceFromBoard({
+      domain: "arbetsformedlingen.se", name: "Arbetsförmedlingen", provider: "jobtech",
+      boardUrls: boardUrlsFor("jobtech", "Arbetsförmedlingen"), checkedAtMs: T0,
+      jobs: [raw(1, { applyUrl: "https://arbetsformedlingen.se/platsbanken/annonser/1" })],
+    });
+    expect(evidence?.jobs.map(job => job.applyUrl)).toEqual(["https://arbetsformedlingen.se/platsbanken/annonser/1"]);
+  });
+
   it("asks discovery the registrable domain's first label", () => {
     expect(discoveryQueryOf("northwind.com")).toBe("northwind");
     expect(discoveryQueryOf("acme-widgets.co.uk")).toBe("acme widgets");

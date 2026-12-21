@@ -49,7 +49,15 @@ export const REFRESH_BEHIND = 20;
 export const RECLAIM_MS = 90 * 60 * 1000;
 export const STATUSES = ["todo", "in-review", "done", "architect", "owner"];
 // D-509 (3): `priority` (P0 to P3) is an override and needs `priorityBy`, the decision that set it.
-const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy"];
+const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy", "verification"];
+/**
+ * D-1031 (owner, 21 Dec 2026): a row records what proves it, of what kind, and when, so "is it done" stops being an
+ * argument. `kind` is the sort of evidence a person can go and check: a live read of the running product, a named
+ * test, a measured number, or a screenshot. An absent field means **unknown**, never "unverified by inference" and
+ * never backfilled: rows that closed before this field existed stay unknown on purpose.
+ */
+export const VERIFICATION_KINDS = ["live-read", "test", "measurement", "screenshot"];
+export const VERIFICATION_MAX_PROOF = 500;
 
 /** D-134 / PICKER-owns-scope: a task may declare the files it will touch, so two lanes cannot edit the same file unseen. */
 const SWITCH_ONLY_SUFFIX = " (switch only)";
@@ -360,6 +368,30 @@ export function postFixFailureProven({ comments = [], changedPaths = [], mergeSh
   if (!web && !api) return false;
   const side = sha => typeof sha === "string" && /^[0-9a-f]{7,40}$/.test(sha) && descends(sha) === true;
   return (!web || side(release.web)) && (!api || side(release.api));
+}
+
+/** D-993: a path whose merge changes shipped web or API behaviour (client/, shared/, server/, functions/). */
+export function isDeployedPath(path) {
+  return typeof path === "string"
+    && (path.startsWith("client/") || path.startsWith("shared/") || path.startsWith("server/") || path.startsWith("functions/"));
+}
+
+/** D-993: true when any changed path is deployed; a docs, scripts or workflow-only PR proves no fix. */
+export function hasDeployedPath(paths) {
+  return Array.isArray(paths) && paths.some(isDeployedPath);
+}
+
+/**
+ * D-993: true only when the newest QA comment proves a Still failing run on a release that descends from the merge,
+ * when the merge changed no deployed path (so postFixFailureProven's changed-path sides cannot apply). Both release
+ * SHAs must descend; pre-fix, pending, unreadable or ambiguous comments are false and keep today's state.
+ */
+export function postFixFailureOnRelease({ comments = [], mergeSha, descends }) {
+  if (!/^[0-9a-f]{40}$/.test(String(mergeSha ?? "")) || typeof descends !== "function") return false;
+  const release = qaStillFailingRelease(comments);
+  if (!release) return false;
+  const side = sha => typeof sha === "string" && /^[0-9a-f]{7,40}$/.test(sha) && descends(sha) === true;
+  return side(release.web) && side(release.api);
 }
 
 export const ISSUE_COMMENT_PAGE_SIZE = 100;
@@ -906,6 +938,8 @@ export function parseDecisionRegister(markdown) {
     // D-024 is a real row that lost its trailing pipe and some cells; read what is there.
     if (cells.at(-1) === "") cells.pop();
     const id = cells[0] ?? "";
+    // PROCESS-id-assign (owner, 22 Dec 2026): an unassigned row is not a decision yet; the id is given at merge.
+    if (id === "D-PENDING") return;
     if (!/^D-\d{3,}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn or D-nnnn`);
     if (seen.has(id)) throw new Error(`DECISIONS.md:${line}: duplicate ${id}`);
     const date = cells[1] ?? "";
@@ -963,6 +997,16 @@ export function validateAssignments(doc, packetExists, register = null) {
       errors.push(`${at}: packet ${t.packet} does not exist under docs/plans/`);
     }
     if (!Array.isArray(t.dependsOn)) errors.push(`${at}: dependsOn must be an array`);
+    if (t.verification !== undefined && t.verification !== null) {
+      const v = t.verification;
+      if (typeof v !== "object" || Array.isArray(v)) errors.push(`${at}: verification must be an object`);
+      else {
+        if (typeof v.proof !== "string" || !v.proof.trim()) errors.push(`${at}: verification.proof must be text`);
+        else if (v.proof.length > VERIFICATION_MAX_PROOF) errors.push(`${at}: verification.proof must be at most ${VERIFICATION_MAX_PROOF} characters`);
+        if (!VERIFICATION_KINDS.includes(v.kind)) errors.push(`${at}: verification.kind must be one of ${VERIFICATION_KINDS.join(", ")}`);
+        if (typeof v.at !== "string" || !/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(v.at)) errors.push(`${at}: verification.at must be an ISO date`);
+      }
+    }
     if (t.note !== undefined && typeof t.note !== "string") errors.push(`${at}: note must be text`);
     if (t.epic !== undefined && (typeof t.epic !== "string" || !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(t.epic))) errors.push(`${at}: epic must be a non-empty identifier (letters, digits, dots or dashes)`);
     if (t.owns !== undefined) {
@@ -1265,7 +1309,10 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // done (its status is always "todo"), so a landed bug issue is done through its report and merged fix
     // and never carries the landed-report-not-done gap (D-972).
     const newestReport = (byTask.get(id) ?? [])[0] ?? null;
-    const reportedLanded = newestReport?.status === "landed";
+    // D-993: a fresh post-fix round (agent/bug/<n>-r<k>-<slug>, k > 0) is new work; the earlier fix's landed report on
+    // the same issue id must not mark it done (D-942), or the issue stays stale and is never handed out again.
+    const freshBugRound = isBugIssueTask(task) && Number(task.round ?? task.bugRound ?? 0) > 0;
+    const reportedLanded = !freshBugRound && newestReport?.status === "landed";
     const reportGap = reportedLanded && task.status !== "done"
       ? isBugIssueTask(task) ? null : "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded
@@ -2365,4 +2412,25 @@ export function pickNextTask(input) {
   }
   // Nothing to hand out: the honest answer over the whole queue (a wait, a stop, the CEO review or nothing to pick).
   return withPriority(pickWithin(ordered), levels);
+}
+
+/**
+ * D-1031: what proves a row, or `unknown` when the row predates the field. Nothing here infers a proof from a status,
+ * a merge or a note - a row without the field is unknown until someone records what they ran.
+ */
+export function verificationOf(task) {
+  const v = task?.verification;
+  if (!v || typeof v !== "object" || typeof v.proof !== "string" || !v.proof.trim()) return { status: "unknown" };
+  return { status: "verified", proof: v.proof, kind: v.kind, at: v.at };
+}
+
+/** How many rows are verified, and how many are unknown, split by kind for the verified ones. */
+export function verificationCounts(tasks) {
+  const counts = { verified: 0, unknown: 0, kinds: Object.fromEntries(VERIFICATION_KINDS.map(k => [k, 0])) };
+  for (const task of tasks ?? []) {
+    const v = verificationOf(task);
+    if (v.status === "verified") { counts.verified += 1; counts.kinds[v.kind] = (counts.kinds[v.kind] ?? 0) + 1; }
+    else counts.unknown += 1;
+  }
+  return counts;
 }

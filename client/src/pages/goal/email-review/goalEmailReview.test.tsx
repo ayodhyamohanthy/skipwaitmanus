@@ -246,4 +246,27 @@ describe("Goal /email-review states", () => {
     expect(await screen.findByText("This review was already decided")).toBeTruthy();
     expect(screen.getByText("Review link unavailable")).toBeTruthy();
   });
+
+  it.each([
+    [400, "This private review link is invalid"],
+    [409, "This private review link is unavailable"],
+    [410, "This review was already decided"],
+  ] as const)("an invalid or unavailable review link (%i) shows the server reason and a working link to My Company Inbox", async (status, reason) => {
+    vi.stubGlobal("fetch", vi.fn(async () => fail(status, { error: reason })));
+    render(<EmailReviewAction />);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.getByText("Review link unavailable")).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("a missing review token offers a plain next step to My Company Inbox", async () => {
+    routeToken.value = "";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true } })));
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("Review link unavailable")).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
+  });
 });

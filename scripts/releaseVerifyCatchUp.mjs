@@ -12,7 +12,7 @@
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { boundedGitReader } from "./provenanceGitOutput.mjs";
-import { STATUS_CONTEXT, activeDeployRun, expectedApiSha, expectedWebSha } from "./releaseSmokeCore.mjs";
+import { STATUS_CONTEXT, activeDeployRun, expectedApiSha, expectedWebSha, liveReleaseSettled, parseJsonBody, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 
 export const RELEASE_VERIFY_WORKFLOW = "Release verify";
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -55,7 +55,11 @@ export function activeVerifyRun(runs) {
  */
 export function decideVerifyCatchUp(c) {
   const skip = (reason, notice = false) => ({ verify: false, notice, reason, sha: null });
-  if (c.activeDeploy) return skip(`${c.activeDeploy.name} run ${c.activeDeploy.id} is ${c.activeDeploy.status}; waiting for deploys to settle`);
+  // D-951: a queued or running deploy has not moved the live release when the live web
+  // and API already equal the expected heads, so a verification may run; otherwise keep
+  // waiting for deploys to settle (D-240/D-551).
+  const settled = liveReleaseSettled({ liveWebSha: c.liveWebSha, liveApiSha: c.liveApiSha, webSha: c.expectedWebSha, apiSha: c.expectedApiSha });
+  if (c.activeDeploy && !settled) return skip(`${c.activeDeploy.name} run ${c.activeDeploy.id} is ${c.activeDeploy.status}; waiting for deploys to settle`);
   if (c.activeVerify) return skip(`Release verify run ${c.activeVerify.id} is ${c.activeVerify.status}; one verification at a time`);
   if (!c.expectedWebSha) return skip("no successful Deploy Web run on main to verify", true);
   if (!c.expectedApiSha) return skip("refs/tags/api-runtime not found", true);
@@ -81,12 +85,30 @@ function github(env) {
   };
 }
 
+async function readLiveRelease(base) {
+  const read = async url => {
+    try {
+      const res = await fetch(url, { headers: { "user-agent": "skipwait-release-verify" }, signal: AbortSignal.timeout(30_000) });
+      return { status: res.status, body: await res.text().catch(() => "") };
+    } catch {
+      return { status: 0, body: "" };
+    }
+  };
+  const [home, health] = await Promise.all([read(`${base}/`), read(`${base}/api/health`)]);
+  return {
+    webSha: home.status === 200 ? readGitCommitMeta(home.body) : null,
+    apiSha: health.status === 200 ? parseJsonBody(health.body)?.commitSha ?? null : null,
+  };
+}
+
 async function main(env = process.env) {
   const get = github(env);
-  const [webRuns, apiRuns, verifyRuns] = await Promise.all([
+  const base = (env.RELEASE_BASE_URL || "https://skipwait.me").replace(/\/+$/, "");
+  const [webRuns, apiRuns, verifyRuns, live] = await Promise.all([
     get("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=50"),
     get("/actions/workflows/deploy-api.yml/runs?branch=main&per_page=50"),
     get("/actions/workflows/release-verify.yml/runs?per_page=50"),
+    readLiveRelease(base),
   ]);
   const runs = [...(webRuns.workflow_runs ?? []), ...(apiRuns.workflow_runs ?? [])];
   const webSha = expectedWebSha(webRuns.workflow_runs ?? []);
@@ -99,7 +121,7 @@ async function main(env = process.env) {
   };
   const webVerified = await verifiedOn(webSha);
   const apiVerified = apiSha && apiSha !== webSha ? await verifiedOn(apiSha) : webVerified;
-  const decision = decideVerifyCatchUp({ activeDeploy, activeVerify, expectedWebSha: webSha, expectedApiSha: apiSha, webVerified, apiVerified });
+  const decision = decideVerifyCatchUp({ activeDeploy, activeVerify, expectedWebSha: webSha, expectedApiSha: apiSha, webVerified, apiVerified, liveWebSha: live.webSha, liveApiSha: live.apiSha });
   const reason = decision.reason.replace(/[\r\n]+/g, " ");
   const line = `Release verify catch-up: ${decision.verify ? "dispatching" : "skipped"}: ${reason}`;
   // stdout is $GITHUB_OUTPUT, so the workflow's next step prints the annotation from `reason` and `notice`.

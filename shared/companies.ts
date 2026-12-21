@@ -267,4 +267,6 @@ export const companySearchResponseSchema = z.object({
   discoveryDegradedReason: z.enum(["rate_limited", "busy", "unavailable"]).optional(),
   /** SEARCH-company-typos (D-498): only when no company matched; older readers strip these unknown keys. */
   ...companyTypoFields,
+  /** SEARCH-company-alias-abbreviations: present when the answer came from an alias, so the page can say so. */
+  aliasFor: z.object({ query: z.string().max(80), slug: z.string(), name: z.string() }).optional(),
 });

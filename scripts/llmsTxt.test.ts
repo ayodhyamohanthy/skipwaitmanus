@@ -584,6 +584,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
 
+  it("documents the agent personal-invite route and the truthful acting sentence (D-443, D-983)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("getting that person's own personal invite link through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/personal-invite"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/personal-invite`");
+    expect(line).toContain("`GET /api/agent/v1/personal-invite` returns the grant owner's own `{ invite: { inviteCode } }`");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("the same code the person's `/share` page uses");
+    expect(line).toContain("https://skipwait.me/start?invite=<inviteCode>");
+    expect(line).toContain("is idempotent and never sends or spends");
+    expect(line).toContain("the joiner's claim (`POST /api/personal-invites/claim`) stays with the existing verified-email signup path");
+  });
+
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

@@ -93,4 +93,5 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-verify-company-default: todo — registered by CEO review (D-997) — 2026-12-21.
+- REFER-verify-company-default: new-provider-18/deepseekv4.1-flash-1214 · 601e — 2026-12-21 — takeover; `GoalVerify.tsx` starts with no company selected (removed `DEFAULT_COMPANY` and the Wipro/first-company fallback), Continue disabled with "Pick your company first" until one is picked; `verifyGoal.test.tsx` adds no-selection and TCS tests, `verify.test.tsx` and `referrerFears.test.tsx` updated for the explicit pick; focused 7 files/120 tests, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; PR pending; live readback after deploy pending.
+- Registered by CEO review (D-997) — 2026-12-21.

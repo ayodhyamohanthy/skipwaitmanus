@@ -140,6 +140,7 @@ import { registerAdminBillingCatalogRoutes } from "../adminBillingCatalog";
 import { registerAdminCatalogSyncRoutes } from "../adminCatalogSyncRoutes";
 import { registerPlansCatalogRoutes } from "../plansCatalogRoutes";
 import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
+import { registerAdminOtpSendRoutes } from "../adminOtpSends";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
 import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
@@ -618,6 +619,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   registerPlansCatalogRoutes(app);
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
+  // P0-email-code-server: the sign-in send record is written to a table, so it needs a surface a report can read
+  // it back from. Admin-gated, read-only, no address or code in the row itself.
+  registerAdminOtpSendRoutes(app, { resolveIdentity });
   // D-093.metrics: admin-only language funnel (aggregate only; 404 while capture is off).
   registerLanguageFunnelRoutes(app, { resolveIdentity });
   // OPEN-metrics (D-425, D-531): admin-only pilot metrics; 404 while OPEN_TO_REFERRALS_ENABLED is false.

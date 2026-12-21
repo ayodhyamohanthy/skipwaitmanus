@@ -16,8 +16,14 @@ describe("DEPLOY-tip-only", () => {
     expect(workflow).toContain("https://skipwait.me/api/health");
   });
 
-  it("stops a stale run at the release gate and never skips a manual dispatch", () => {
-    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n {4}if: github\.event_name == 'workflow_dispatch' \|\| needs\.resolve-target\.outputs\.is_tip == 'true'/);
+  it("stops a stale run at the release gate, and a dispatched run obeys the same decision", () => {
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept a dispatch as an alternative to the
+    // resolve-target decision. Every automatic deploy is a dispatch, so that exemption discarded the decision and
+    // five runs rebuilt the commit production already served while reporting success. A dispatch now obeys it too.
+    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
+    // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
+    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
   });
 
   it("records the commit it deployed rather than assuming it got the tip", () => {
