@@ -1,0 +1,22 @@
+{
+  "id": "ANALYTICS-clarity-live",
+  "title": "The Clarity replay is still dark live after ANALYTICS-clarity-release was counted done: the owner adds the public project id as the repository secret VITE_CLARITY_PROJECT_ID, then prove the consent-gated replay loads only after \"Accept all\" at 1280/390 (D-1033)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-clarity-live.md",
+  "tier": 2,
+  "lane": "analytics-clarity-live",
+  "branch": "agent/queue/analytics-clarity-live",
+  "status": "owner",
+  "syncedTo": "D-1033",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/ANALYTICS-clarity-live.md",
+    "docs/qa/clarity-live.md",
+    "docs/qa/clarity-release.md",
+    "docs/plans/FINAL-open-all.md",
+    "docs/plans/tasks/1358-ANALYTICS-clarity-live.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1033 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-490 A5, D-481, D-865, D-881, D-434 (3), D-373 (6), D-153, D-437, D-085): ANALYTICS-clarity-release is done (PR #4215 merged 2cd97c00c, 21 Dec 2026 08:39:53Z, head 1fef71c37; row syncedTo D-881) and its packet Status (docs/plans/ANALYTICS-clarity-release.md:131-133) plus docs/qa/clarity-release.md:44-56 say the owner step and the post-secret live banner/Clarity-request proof remain unverified. gh secret list on 21 Dec 2026 lists 19 secrets and none is VITE_CLARITY_PROJECT_ID (no Clarity secret exists); gh variable list has no Clarity project id. .github/workflows/deploy-pages.yml:113 builds VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }} and an unset secret expands empty. Live 21 Dec 2026 18:29Z: GET https://skipwait.me/ 200 with <meta name=\"git-commit\" content=\"7c7a3e437355a9a755287325771621f66fa39770\"> serves assets/index-CVQ45jxe.js (665,069 bytes), which carries the Clarity loader https://www.clarity.ms/tag/ and the project-id reader inlines \"\" (function AS(){const a=\"\".trim();return a.length>0?a:null}function k4(){return AS()!==null}) while the Mixpanel reader inlines \"3982532103638a9f2a1af7e810c77279\"; live web 7c7a3e437 is newer than the release merge 2cd97c00c (git merge-base --is-ancestor true), so the release line ran in that build and expanded empty; clarityProjectId() returns null (client/src/lib/clarityConfig.ts:10-21) and initClarity() returns false before Clarity.init (client/src/lib/clarity.ts:73-76), so Clarity never loads. The live \"Accept all\" banner comes from the configured Mixpanel token (client/src/components/CookieConsent.tsx:142), not Clarity, so the QA doc line \"banner stays essential-only\" is stale. FINAL-open-all.md §5.10 (D-881) names ANALYTICS-clarity-release as the finishing row and §5.11 (D-481, D-865, main a8ea85b03) lists it among the finishing rows still open (todo, PR #4215); after the merge the row is done and no open row or pull request carries the owner secret or the live proof (D-373 (6)). Register Tier 2 row ANALYTICS-clarity-live at owner: release condition the owner adds the public project id as the repository secret VITE_CLARITY_PROJECT_ID (clarity.microsoft.com → Settings → Overview; never in the repo, .env.example, a workflow or the Worker), then the row returns to todo for the live 1280/390 proof (bundle embeds the id; no clarity.ms script or request before any choice or after Essential only; Clarity requests answer 2xx with no CSP report after Accept all; sensitive paths excluded; proof in docs/qa/clarity-live.md; dashboard arrival owner-confirmed or unverified). Rollback: remove the secret or the workflow line and redeploy. No schema, migration, code switch, API, dependency, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-clarity-live.md."
+}
