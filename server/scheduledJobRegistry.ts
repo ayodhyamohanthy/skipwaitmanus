@@ -5,6 +5,7 @@ import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
@@ -337,6 +338,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createOpenReferralsSweep(),
+  },
+  {
+    // OUTCOME-capture-wire (D-558, D-985): the timed 14/30/60-day one-tap "any news?" prompt after Referred.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "outcome-capture-sweep",
+    description: "Sends the timed 14/30/60-day one-tap outcome prompt after Referred, at most one per person per UTC day and stopping at the first reported outcome",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createOutcomeCaptureSweep(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
