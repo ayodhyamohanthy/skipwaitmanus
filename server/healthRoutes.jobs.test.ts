@@ -77,7 +77,7 @@ describe("public scheduled-job health", () => {
     const app = appWith({ latest: vi.fn(async () => { throw new Error("mysql://private-token@private-db"); }) }, { capture });
     const response = await request(app).get("/api/health/jobs");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ok: false, jobs: definitions.map(job => ({ name: job.name, overdue: true })) });
+    expect(response.body).toEqual({ ok: false, jobs: [] }); // BACKEND-1S: a failed read is unknown, never every job overdue
     expect(capture).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(response.body)).not.toMatch(/mysql|private|token|error/);
   });
@@ -122,7 +122,7 @@ describe("public scheduled-job health", () => {
     const app = appWith({ latest: read }, { now: () => clock, capture });
     const response = await request(app).get("/api/health/jobs");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ok: false, jobs: definitions.map(job => ({ name: job.name, overdue: true })) });
+    expect(response.body).toEqual({ ok: false, jobs: [] }); // BACKEND-1S: a failed read is unknown, never every job overdue
     expect(capture).toHaveBeenCalledTimes(1);
     for (const resolve of pending) resolve();
     expect((await request(app).get("/api/health/jobs")).body).toEqual(response.body);
@@ -151,7 +151,7 @@ describe("public scheduled-job health", () => {
   it("answers ok false without diagnostics when the one-call read fails", async () => {
     const capture = vi.fn();
     const response = await request(appWith({ latest: vi.fn(), latestSucceededByName: vi.fn(async () => { throw new Error("mysql://private-token@private-db"); }) }, { capture })).get("/api/health/jobs");
-    expect(response.body).toEqual({ ok: false, jobs: definitions.map(job => ({ name: job.name, overdue: true })) });
+    expect(response.body).toEqual({ ok: false, jobs: [] }); // BACKEND-1S: a failed read is unknown, never every job overdue
     expect(capture).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(response.body)).not.toMatch(/mysql|private|token/);
   });
