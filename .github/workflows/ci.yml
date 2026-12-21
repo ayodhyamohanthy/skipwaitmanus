@@ -8,10 +8,19 @@ on:
   merge_group:
     types: [checks_requested]
 
-# Issue #2804: on a pull-request ref a newer push cancels the older run. On main every commit keeps its own group and
-# runs to the end, so a busy main still produces a green commit for scripts/require-green-release.mjs to deploy.
+# Issue #2804: on a pull-request ref a newer push cancels the older run. The group is keyed on `github.head_ref ||
+# github.ref_name`: a pull request gives the branch name, a push to that branch gives the same branch name, and a push to
+# main gives main because `head_ref` is empty there. `github.ref_name` alone is `<pr>/merge` on a pull request and
+# `github.ref` is refs/pull/7/merge against refs/heads/my-branch, so either one alone still tests a commit twice.
+#
+# CI-queue-concurrency (21 Dec 2026): main gave every commit its own group, so a busy main queued one full run per merge
+# - 95 waiting with seven in progress at 05:00 - and every deploy was starved of a runner. main now shares one group with
+# cancel-in-progress FALSE: GitHub keeps one run in flight and one pending, a newer pending run replaces the older pending
+# one, and a run that starts is never cancelled, so green commits keep appearing for scripts/require-green-release.mjs and
+# resolve-target to deploy. Cancelling a running main CI would mean that on a main merging faster than CI finishes no
+# commit ever completes its checks, and the deploy would have nothing to ship.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks

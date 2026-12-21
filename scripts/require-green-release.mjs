@@ -89,15 +89,29 @@ export function releaseRuns(sha, runs) {
 
 const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
 
+// A cancelled or skipped run reached no verdict about the commit. On main, cancel-in-progress supersedes CI
+// runs constantly (commit 2880bd2c's only CI run was cancelled by the next push at 23:47 on 20 Dec 2026),
+// and treating that as red refused a deploy for a reason that had nothing to do with the commit's code.
+// A run that reached a real conclusion still decides, and the newest real conclusion still wins: an older
+// green never hides a newer red.
+const NO_VERDICT = new Set(["cancelled", "skipped"]);
+
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
 export function ciVerdict({ sha, runs, jobsByRun }) {
   const own = releaseRuns(sha, runs);
   if (!own.length) return { state: "missing", reason: `no CI run of ${sha} on ${RELEASE_BRANCH} yet` };
   const running = own.find(r => r.status !== "completed");
   if (running) return { state: "pending", reason: `${runName(running)} is ${running.status}` };
-  const failed = own.find(r => r.conclusion !== "success");
-  if (failed) return { state: "red", reason: `${runName(failed)} concluded ${failed.conclusion ?? "without a result"}; re-run that run until it passes` };
-  for (const r of own) {
+  const decided = own.filter(r => !NO_VERDICT.has(r.conclusion ?? ""));
+  if (!decided.length) {
+    return { state: "red", reason: `every CI run of ${sha} was cancelled or skipped (${own.map(runName).join(", ")}), so nothing ever tested this commit; dispatch the CI workflow on ${RELEASE_BRANCH} for ${sha}, then re-run this workflow` };
+  }
+  // Newest by run id, never by array order: GitHub returns runs newest first, but the gate must not depend
+  // on that ordering to keep "an older green never hides a newer red" true.
+  const latest = decided.reduce((newest, r) => (r.id > newest.id ? r : newest));
+  if (latest.conclusion !== "success") return { state: "red", reason: `${runName(latest)} concluded ${latest.conclusion ?? "without a result"}; re-run that run until it passes` };
+  {
+    const r = latest;
     const jobs = jobsByRun.get(r.id);
     if (!jobs) return { state: "pending", reason: `the jobs of ${runName(r)} are not read yet` };
     for (const name of REQUIRED_JOBS) {
@@ -116,7 +130,8 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
       if (bad) return { state: "red", reason: `"${name}" in ${runName(r)} ${bad.head_sha !== sha ? `ran on ${bad.head_sha}` : `concluded ${bad.conclusion ?? "without a result"}`}` };
     }
   }
-  return { state: "green", reason: `${own.map(runName).join(", ")}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}` };
+  const skippedRuns = own.length - decided.length;
+  return { state: "green", reason: `${runName(latest)}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}${skippedRuns ? ` (${skippedRuns} cancelled or skipped CI run${skippedRuns === 1 ? "" : "s"} of this commit reached no verdict and did not count)` : ""}` };
 }
 
 // GitHub's compare base...head, exactly as GitHub reports it: a known status and whole, non-negative

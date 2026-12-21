@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -1044,6 +1044,18 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
     ? { number: pull.number, headRef: pull.head.ref, mergeSha: pull.merge_commit_sha, body: typeof pull.body === "string" ? pull.body : "" }
     : null;
   const mergedPulls = (Array.isArray(closedFirst) ? closedFirst : []).map(mergedPullOf).filter(Boolean);
+  // D-548 (PICKER-bug-fix-lookup): the one closed-PR page only carries recently updated pull requests, so the
+  // issue's own branch pull request is looked up directly by head (cached) before a body-mention PR can be its fix.
+  const ownLookups = new Map();
+  const ownBranchPull = async branch => {
+    if (!ownLookups.has(branch)) {
+      const query = bugIssueBranchHeadQuery({ repo, branch });
+      let lookup;
+      if (query) { try { lookup = await github(repo, query); } catch { lookup = null; } }
+      ownLookups.set(branch, bugIssueOwnBranchPull({ branch, loaded: closedFirst, lookup }));
+    }
+    return ownLookups.get(branch);
+  };
   const commentsByNumber = new Map();
   const extraMerged = new Map();
   const readComments = async number => {
@@ -1075,11 +1087,16 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
     }
     return { superseded, supersededBy, reopened };
   };
-  const landedRounds = issueNumber => {
-    let max = 0;
-    for (const pull of mergedPulls) {
-      const match = new RegExp(`^agent/bug/${issueNumber}-r([1-9][0-9]*)-`).exec(pull.headRef ?? "");
-      if (match) max = Math.max(max, Number(match[1]));
+  const landedRounds = async (task, fromPage) => {
+    let max = fromPage;
+    const parsed = parseBugIssueBranch(task.branch);
+    if (!parsed) return max;
+    // D-548: a round branch merged outside the loaded page is still landed; probe up from the known max, and
+    // an unreadable lookup ends the probe (a later round is never invented on unreadable evidence).
+    for (let round = max + 1; round <= max + 20; round += 1) {
+      const look = await ownBranchPull(`agent/bug/${parsed.number}-r${round}-${parsed.slug}`);
+      if (!look.pull || !mergedPullOf(look.pull)) break;
+      max = round;
     }
     return max;
   };
@@ -1088,9 +1105,17 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
     if (task?.bugIssue !== true) { out.push(task); continue; }
     const branch = task.branch;
     const openPull = openPullList.find(pull => pull?.head?.ref === branch && pull?.state === "open") ?? null;
-    const closedPull = closedFirst.find(pull => pull?.head?.ref === branch && pull?.state === "closed") ?? null;
+    const pagePull = closedFirst.find(pull => pull?.head?.ref === branch && pull?.state === "closed") ?? null;
+    // D-548: when the loaded page misses the issue's own branch, the by-head lookup stands in for both fix
+    // evidence and the closed/reopened/superseded pull state, ahead of any body-mention fallback.
+    const own = pagePull ? { pull: null, unreadable: false } : await ownBranchPull(branch);
+    const closedPull = pagePull ?? (own.pull?.state === "closed" ? own.pull : null);
     const state = await pullState(openPull ?? closedPull);
-    let fix = bugIssueFixEvidence({ issueNumber: task.issueNumber, branch, mergedPulls, supersededBy: state.supersededBy });
+    // An unreadable lookup adds nothing: today's loaded-page evidence (mention fallback included) stands, so no
+    // round is invented and the issue keeps today's done state.
+    const ownFix = own.pull ? mergedPullOf(own.pull) : null;
+    const fixPulls = ownFix && !mergedPulls.some(p => p.number === ownFix.number) ? [ownFix, ...mergedPulls] : mergedPulls;
+    let fix = bugIssueFixEvidence({ issueNumber: task.issueNumber, branch, mergedPulls: fixPulls, supersededBy: state.supersededBy });
     if (!fix && Number.isSafeInteger(state.supersededBy)) {
       let extra = extraMerged.get(state.supersededBy);
       if (extra === undefined) {
@@ -1114,7 +1139,12 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
         return Boolean(full) && tryGit("merge-base", "--is-ancestor", fix.mergeSha, full.trim()) !== null;
       };
       if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) {
-        round = 1 + landedRounds(task.issueNumber);
+        let pageRounds = 0;
+        for (const pull of mergedPulls) {
+          const match = new RegExp(`^agent/bug/${task.issueNumber}-r([1-9][0-9]*)`).exec(pull.headRef ?? "");
+          if (match) pageRounds = Math.max(pageRounds, Number(match[1]));
+        }
+        round = 1 + await landedRounds(task, pageRounds);
       }
     }
     if (round !== null) {

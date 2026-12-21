@@ -100,6 +100,66 @@ describe("Chargebee webhook route", () => {
     expect(resolveHostedPage).not.toHaveBeenCalled();
     expect(fulfillPayment).not.toHaveBeenCalled();
   });
+  it("credits a paid PLAN invoice that carries no hosted page and no pass-through, by resolving its intent", async () => {
+    // The real founder purchase, ev_16Bl2NVeO6l702cEJ: Chargebee v2 sends the invoice and the transaction,
+    // never content.hosted_page and never pass_thru_content. Rs 229 is not a pack multiple, so before this
+    // the payment arm never even asked the resolver, and the plan stayed free while the money was taken.
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    const app = express(); app.use(express.json());
+    const resolveHostedPage = vi.fn(async () => ({ hostedPageId: "hp_plan_paid", passThruContent: "bp_plan_paid", pageState: "succeeded", paid: true }));
+    const applySubscriptionEvent = vi.fn(async () => ({ status: "applied", plan: "early_to_mid" }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const recordActivity = vi.fn(async () => undefined);
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), resolveHostedPage, fulfillPayment, applySubscriptionEvent, recordActivity });
+    const payload = { id: "ev_plan_paid", event_type: "payment_succeeded", content: { transaction: { amount: 22900, currency_code: "INR" }, invoice: { id: "inv_plan_paid", subscription_id: "AzqPtjVeO6DFEBGsi" } } };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    expect(applySubscriptionEvent).toHaveBeenCalledWith(expect.objectContaining({
+      hostedPageId: "hp_plan_paid",
+      passThruContent: "bp_plan_paid",
+      subscriptionId: "AzqPtjVeO6DFEBGsi",
+      eventType: "payment_succeeded",
+      status: "active",
+      currency: "INR",
+      site: "test",
+    }));
+    expect(fulfillPayment).not.toHaveBeenCalled();
+    expect(recordActivity).not.toHaveBeenCalledWith(expect.objectContaining({ action: "billing.payment_unmatched" }));
+  });
+
+  it("still reports a paid plan invoice as unmatched when its intent cannot be resolved", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = express(); app.use(express.json());
+    const resolveHostedPage = vi.fn(async () => undefined);
+    const applySubscriptionEvent = vi.fn(async () => ({ status: "applied" }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const recordActivity = vi.fn(async () => undefined);
+    const alertUnmatchedPayment = vi.fn(async () => undefined);
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), resolveHostedPage, fulfillPayment, applySubscriptionEvent, recordActivity, alertUnmatchedPayment });
+    const payload = { id: "ev_plan_lost", event_type: "payment_succeeded", content: { transaction: { amount: 22900, currency_code: "INR" }, invoice: { id: "inv_plan_lost", subscription_id: "AzqPtjVeO6DFEBGsi" } } };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    expect(applySubscriptionEvent).not.toHaveBeenCalled();
+    expect(fulfillPayment).not.toHaveBeenCalled();
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.payment_unmatched", outcome: "failure" }));
+    expect(alertUnmatchedPayment).toHaveBeenCalledWith(expect.objectContaining({ reason: "unpriced_amount" }));
+  });
+
+  it("keeps a credit-pack payment on the pack path and never on the plan arm", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    const app = express(); app.use(express.json());
+    const resolveHostedPage = vi.fn(async () => ({ hostedPageId: "hp_pack", passThruContent: "intent_pack", pageState: "succeeded", paid: true }));
+    const applySubscriptionEvent = vi.fn(async () => ({ status: "applied" }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited", tokenCount: 1 }));
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), resolveHostedPage, fulfillPayment, applySubscriptionEvent, recordActivity: vi.fn(async () => undefined) });
+    const payload = { id: "ev_pack", event_type: "payment_succeeded", content: { transaction: { amount: 9900, currency_code: "INR" }, invoice: { id: "inv_pack" } } };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    expect(applySubscriptionEvent).not.toHaveBeenCalled();
+    expect(fulfillPayment).toHaveBeenCalledWith(expect.objectContaining({ hostedPageId: "hp_pack", passThruContent: "intent_pack", amount: 9900, currency: "INR" }));
+  });
+
   it("accepts a valid payment and keeps duplicate delivery idempotent", async () => {
     const app = express();
     app.use(express.json());

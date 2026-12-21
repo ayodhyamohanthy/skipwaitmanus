@@ -25,6 +25,8 @@ export type GroupAllocationStatus = "pending_payment" | "paid" | "claimed" | "re
 /** The allocation facts the claim needs. GROUP-payments stores these; no address is ever logged. */
 export type GroupAllocationFacts = {
   id: number;
+  /** The public allocation UUID (groupPlanAllocations.id); the numeric id is only the internal surrogate. */
+  allocationUuid?: string;
   groupPurchaseId: number;
   buyerUserId: number;
   recipientEmail: string;
@@ -48,7 +50,7 @@ export type GroupClaimStore = {
   /** One conditional update: false when another binder won or the row is not claimable. */
   bindClaim: (input: { allocationId: number; canonicalPersonId: number; userId: number; now: Date }) => Promise<boolean>;
   accountState: (canonicalPersonId: number, userId: number) => Promise<{ suspended: boolean; deleted: boolean }>;
-  readToken?: (tokenHash: string) => Promise<{ allocationId: number; expiresAt: Date; consumedAt: Date | null } | undefined>;
+  readToken?: (tokenHash: string) => Promise<{ allocationId: number; allocationUuid?: string; expiresAt: Date; consumedAt: Date | null } | undefined>;
   consumeToken?: (tokenHash: string, now: Date) => Promise<boolean>;
   recordEvent: (input: { action: string; outcome: "success" | "denied" | "failure"; allocationId?: number; canonicalPersonId?: number; detail?: string }) => Promise<void>;
 };
@@ -65,7 +67,7 @@ export type ClaimRefusal =
   | "token_unknown";
 
 export type ClaimResult =
-  | { ok: true; allocationId: number; canonicalPersonId: number; alreadyClaimed: boolean }
+  | { ok: true; allocationId: number; allocationUuid?: string; canonicalPersonId: number; alreadyClaimed: boolean }
   | { ok: false; code: ClaimRefusal };
 
 const deny = (code: ClaimRefusal): ClaimResult => ({ ok: false, code });
@@ -85,11 +87,11 @@ const lookupToken = async (token: string, store: GroupClaimStore, now: Date) => 
   if (!row) return deny("token_unknown");
   if (row.consumedAt) return deny("token_used");
   if (row.expiresAt.getTime() <= now.getTime()) return deny("token_expired");
-  return { ok: true as const, allocationId: row.allocationId };
+  return { ok: true as const, allocationId: row.allocationId, ...(row.allocationUuid ? { allocationUuid: row.allocationUuid } : {}) };
 };
 
 /** GET / the deep link: resolve the allocation for display. Nothing is consumed or bound. */
-export async function readAllocationForToken(token: string, deps: { store: GroupClaimStore; now: Date }): Promise<{ ok: true; allocationId: number } | { ok: false; code: ClaimRefusal }> {
+export async function readAllocationForToken(token: string, deps: { store: GroupClaimStore; now: Date }): Promise<{ ok: true; allocationId: number; allocationUuid?: string } | { ok: false; code: ClaimRefusal }> {
   return lookupToken(token, deps.store, deps.now);
 }
 
@@ -143,7 +145,7 @@ export async function claimAllocation(input: {
 
   if (allocation.canonicalPersonId != null) {
     // The same person may re-open their own claim; anybody else is refused.
-    if (allocation.canonicalPersonId === caller.canonicalPersonId) return { ok: true, allocationId, canonicalPersonId: caller.canonicalPersonId, alreadyClaimed: true };
+    if (allocation.canonicalPersonId === caller.canonicalPersonId) return { ok: true, allocationId, ...(allocation.allocationUuid ? { allocationUuid: allocation.allocationUuid } : {}), canonicalPersonId: caller.canonicalPersonId, alreadyClaimed: true };
     await store.recordEvent({ action: "group.claim.denied", outcome: "denied", allocationId, canonicalPersonId: caller.canonicalPersonId, detail: "already_claimed" });
     return deny("already_claimed");
   }
@@ -152,7 +154,7 @@ export async function claimAllocation(input: {
   if (!bound) {
     // Lost the race, or the row changed under us. Re-read: the winner may be this same person.
     const current = await store.getById(allocationId);
-    if (current?.canonicalPersonId === caller.canonicalPersonId) return { ok: true, allocationId, canonicalPersonId: caller.canonicalPersonId, alreadyClaimed: true };
+    if (current?.canonicalPersonId === caller.canonicalPersonId) return { ok: true, allocationId, ...(allocation.allocationUuid ? { allocationUuid: allocation.allocationUuid } : {}), canonicalPersonId: caller.canonicalPersonId, alreadyClaimed: true };
     await store.recordEvent({ action: "group.claim.denied", outcome: "denied", allocationId, canonicalPersonId: caller.canonicalPersonId, detail: "already_claimed" });
     return deny("already_claimed");
   }
@@ -160,5 +162,5 @@ export async function claimAllocation(input: {
   // The confirmed claim consumes the token in the same step that binds; a replay finds it gone.
   if (token && store.consumeToken) await store.consumeToken(hashedClaimToken(token), now);
   await store.recordEvent({ action: "group.claim.bound", outcome: "success", allocationId, canonicalPersonId: caller.canonicalPersonId });
-  return { ok: true, allocationId, canonicalPersonId: caller.canonicalPersonId, alreadyClaimed: false };
+  return { ok: true, allocationId, ...(allocation.allocationUuid ? { allocationUuid: allocation.allocationUuid } : {}), canonicalPersonId: caller.canonicalPersonId, alreadyClaimed: false };
 }

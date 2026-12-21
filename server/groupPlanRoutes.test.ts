@@ -286,6 +286,22 @@ describe("Group Plan API composition", () => {
     });
   });
 
+  it("applies the institution-only 10% only when the admin institution-approval store says approved (GROUP-qa gap 3)", async () => {
+    const { app } = world({ quoteWitness: undefined, institutionApproved: async () => true }, { identity: buyerIdentity });
+    const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
+    const order = created.body.order;
+    const quoted = await request(app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: quoteRequest });
+    expect(quoted.status, JSON.stringify(quoted.body)).toBe(200);
+    expect(quoted.body.quote.fingerprintInput).toMatchObject({ subtotal: 22900, discount: 2290, total: 20610 });
+    // The same order without an approval gets no institution discount.
+    const unapproved = world({ quoteWitness: undefined, institutionApproved: async () => false }, { identity: buyerIdentity });
+    const createdPlain = await request(unapproved.app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
+    const quotedPlain = await request(unapproved.app).post(`/api/group-plans/orders/${createdPlain.body.order.id}/quote`).set(SAME_ORIGIN)
+      .send({ groupId: createdPlain.body.order.groupId, request: quoteRequest });
+    expect(quotedPlain.status).toBe(200);
+    expect(quotedPlain.body.quote.fingerprintInput).toMatchObject({ subtotal: 22900, discount: 0, total: 22900 });
+  });
+
   it("refuses a quote while the production witness's two open readings charge different money", async () => {
     const splitRequest = {
       ...quoteRequest,
@@ -404,6 +420,52 @@ describe("Group Plan API composition", () => {
     const owned = await ownedSettler({ site: SITE.site, environment: SITE.environment, payment: { eventId: "evt_2", eventType: "payment_succeeded", invoiceId: "inv_1" } });
     expect(owned.owned).toBe(true);
     expect(owned.result?.status).toBe("requires_review");
+  });
+
+  it("enqueues the activation email automatically after a settled payment (GROUP-qa gap 4)", async () => {
+    const enqueued: string[] = [];
+    let dueLimit = 0;
+    const settledStore: GroupPlanPaymentStore = {
+      hasBoundPayment: async () => true,
+      withBoundPayment: async () => ({
+        matched: true,
+        value: {
+          status: "settled", orderId: "order_1", componentIds: ["comp_1"],
+          settledAllocationIds: ["alloc_1", "alloc_2"], orderState: "paid", eventRecorded: true,
+        },
+      }),
+    };
+    const settler = createGroupPlanWebhookSettler({
+      stores: {
+        payment: settledStore,
+        notifications: {
+          enqueuePaidActivation: async (allocationId: string) => { enqueued.push(allocationId); return { status: "enqueued", allocationId }; },
+          runDue: async (input?: { limit?: number }) => {
+            dueLimit = input?.limit ?? 0;
+            return { claimed: 2, sent: 2, failed: 0, unknown: 0, review: 0, deferred: 0, skipped: 0, stale: 0 };
+          },
+        } as unknown as GroupActivationNotifier,
+      },
+      site: () => SITE, now: () => NOW,
+      providerReads: {
+        readCreditNote: async () => { throw new Error("unused"); },
+        readSubscription: async () => null,
+        readInvoice: async () => ({
+          invoiceId: "inv_1", customerId: "cus_1", subscriptionId: null, status: "paid", currency: "INR",
+          total: 22900, amountPaid: 22900, amountDue: 0, paidAt: new Date(NOW), resourceVersion: 1, paid: true,
+          lineItemsNextOffset: null,
+          lineItems: [{
+            lineItemId: "li_1", entityId: "item_1", entityType: "plan_item_price", quantity: 1, amount: 22900,
+            unitAmount: 22900, discountAmount: 0, taxAmount: 0, pricingModel: "flat_fee", dateFrom: null, dateTo: null, subscriptionId: null,
+          }],
+        }),
+      },
+    });
+    const outcome = await settler({ site: SITE.site, environment: SITE.environment, payment: { eventId: "evt_3", eventType: "payment_succeeded", invoiceId: "inv_1" } });
+    expect(outcome.owned).toBe(true);
+    expect(outcome.result?.status).toBe("settled");
+    expect(enqueued).toEqual(["alloc_1", "alloc_2"]);
+    expect(dueLimit).toBe(2);
   });
 
   it("runs the bounded reconcile, activation and email jobs and reports their counts", async () => {
