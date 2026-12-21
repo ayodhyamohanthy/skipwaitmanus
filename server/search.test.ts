@@ -1690,6 +1690,33 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
       expect(explicitReads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
     });  });
 
+  describe("SEARCH-region-phrase-query (D-958): a trailing region phrase is the inline place", () => {
+    const northAmericaJob = job({ id: 831, title: "Backend Engineer", locations: ["North America"], workMode: "remote", locationMatch: true });
+    const middleEastJob = job({ id: 832, title: "Backend Engineer", locations: ["Middle East"], workMode: "onsite", locationMatch: true });
+    const byPlace: Record<string, typeof northAmericaJob> = { "north america": northAmericaJob, "middle east": middleEastJob };
+    const readsFor = () => vi.fn(async (q: string, _limit: number, place?: string) =>
+      q === "engineer" && place && byPlace[place] ? [byPlace[place]] : []);
+
+    it.each([
+      ["engineer in north america", "north america", 831],
+      ["engineer in middle east", "middle east", 832],
+    ] as const)("%j has the explicit %j location and the same jobs", async (query, place, id) => {
+      const reads = readsFor();
+      const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      const explicitReads = readsFor();
+      const explicit = await runUniversalSearch("engineer", searchDeps({ searchJobs: explicitReads }), undefined, place, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.splitQuery).toBeUndefined();
+      expect(result.locationResult).toEqual({ location: place, state: "matched", query: "engineer" });
+      expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+      expect(result.jobs.map(hit => hit.id)).toEqual([id]);
+      expect(result.jobs).toEqual(explicit.jobs);
+      expect(result.total).toBe(explicit.total);
+      expect(explicit.locationResult).toMatchObject({ location: place, state: "matched" });
+      expect(explicitReads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    });
+  });
+
   describe("SEARCH-common-word-place-split (D-829): common job-search words are never a trailing place", () => {
     const socialJob = job({ id: 701, title: "Social Media Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
     const dataJob = job({ id: 702, title: "Data Center Technician", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
@@ -4383,6 +4410,59 @@ describe("SEARCH-leading-place-space-qualifier (D-967): a place-first query with
     const trailing = await runUniversalSearch("engineer in austin tx", searchDeps({ searchJobs: reads }), undefined, undefined, true);
     expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "austin tx");
     expect(trailing.locationResult).toMatchObject({ location: "austin tx", query: "engineer" });
+  });
+});
+
+describe("SEARCH-state-code-place-query (D-963): a bare USPS state code in the one search box", () => {
+  const stateJobs = [
+    job({ id: 961, title: "Backend Engineer", locations: ["Dallas, TX, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 962, title: "Backend Engineer", locations: ["Miami, FL, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 963, title: "Backend Engineer", locations: ["Newark, NJ, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 964, title: "Backend Engineer", locations: ["Columbus, OH, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 965, title: "Backend Engineer", locations: ["Detroit, MI, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 966, title: "Backend Engineer", locations: ["San Francisco, CA, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 967, title: "Backend Engineer", locations: ["Atlanta, GA, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 968, title: "Backend Engineer", locations: ["Seattle, WA, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 969, title: "Backend Engineer", locations: ["Boston, MA, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 970, title: "Backend Engineer", locations: ["Chicago, IL, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 971, title: "Backend Engineer", locations: ["Philadelphia, PA, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+    job({ id: 972, title: "Backend Engineer", locations: ["Charlotte, NC, US"], workMode: "hybrid", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+  ];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ loadDirectory: async () => snapshot([]), ...over });
+
+  it.each([
+    ["engineer in tx", "tx", 961],
+    ["engineer in fl", "fl", 962],
+    ["engineer in nj", "nj", 963],
+    ["engineer in oh", "oh", 964],
+    ["engineer in mi", "mi", 965],
+    ["engineer in ca", "ca", 966],
+    ["engineer in ga", "ga", 967],
+    ["engineer in wa", "wa", 968],
+    ["engineer in ma", "ma", 969],
+    ["engineer in il", "il", 970],
+    ["engineer in pa", "pa", 971],
+    ["engineer in nc", "nc", 972],
+  ] as const)("%j splits query engineer with the typed location %j and answers that state's jobs", async (queryText, place, jobId) => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => {
+      if (!location) return stateJobs;
+      const match = stateJobs.find(row => row.id === jobId);
+      return match && location === place ? [match] : [];
+    });
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    expect(result.jobs[0]?.id).toBe(jobId);
+    expect(result.locationResult).toMatchObject({ location: place, state: "matched", query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps a connector and a non-state code as they were", async () => {
+    const reads = vi.fn(async () => stateJobs);
+    const connector = await runUniversalSearch("engineer in", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(connector).not.toHaveProperty("locationResult");
+    const unknown = await runUniversalSearch("engineer in zz", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(unknown).not.toHaveProperty("locationResult");
   });
 });
 

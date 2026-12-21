@@ -312,6 +312,17 @@ describe("GET /api/jobs/results", () => {
     expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "bengaluru remote jobs", offset: 0 });
   });
 
+  it("D-963: passes a bare USPS state code split through the strict response with splitQuery and splitLocation", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitQuery: "engineer", splitLocation: "tx" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer in tx" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitLocation).toBe("tx");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer in tx", offset: 0 });
+  });
+
   it("D-915: passes an in-place remote split through the strict response with splitWorkMode, splitLocation and splitQuery", async () => {
     const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer" };
     const results = vi.fn(async () => split);
@@ -631,6 +642,37 @@ describe("SEARCH-in-the-place-query (D-837): the route returns the same jobs for
     expect(inline.body.splitPlaceOnly).toBe(true);
     expect(inline.body.splitLocation).toBe(place);
     expect(inline.body).not.toHaveProperty("splitQuery");
+    expect(inline.body.jobs).toEqual(explicit.body.jobs);
+    expect(inline.body.total).toBe(explicit.body.total);
+  });
+});
+
+describe("SEARCH-region-phrase-query (D-958): the route returns the same jobs for a region phrase and an explicit location", () => {
+  it.each([
+    ["engineer in north america", "engineer", "north america"],
+    ["software engineer in north america", "software engineer", "north america"],
+    ["engineer in south america", "engineer", "south america"],
+    ["engineer in middle east", "engineer", "middle east"],
+  ] as const)("q=%j matches q=%j&location=%j with splitQuery %j", async (q, role, place) => {
+    const results = vi.fn(async (input: Parameters<storeModule.JobExplorerStore["results"]>[0]): Promise<JobsResultsResponse> => {
+      const split = input.location ? null : await splitTrailingLocation(input.q ?? "");
+      const effectiveQuery = split ? split.query : (input.q ?? "");
+      const effectiveLocation = input.location ?? split?.location;
+      const matches = effectiveQuery === role && effectiveLocation === place;
+      return {
+        ...resultsBody,
+        jobs: matches ? resultsBody.jobs : [],
+        total: matches ? 1 : 0,
+        ...(split ? { splitQuery: split.query, splitLocation: split.location } : {}),
+      };
+    });
+    const test = resultsApp({ store: fullStore({ results }) });
+    const inline = await request(test.app).get("/api/jobs/results").query({ q });
+    const explicit = await request(test.app).get("/api/jobs/results").query({ q: role, location: place });
+    expect(inline.status).toBe(200);
+    expect(explicit.status).toBe(200);
+    expect(inline.body.splitQuery).toBe(role);
+    expect(inline.body.splitLocation).toBe(place);
     expect(inline.body.jobs).toEqual(explicit.body.jobs);
     expect(inline.body.total).toBe(explicit.body.total);
   });

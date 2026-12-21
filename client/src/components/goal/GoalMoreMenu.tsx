@@ -13,6 +13,10 @@ import { InstallSheet } from "@/components/install/InstallPrompt";
 import { useInstallMenuItem } from "@/components/install/InstallMenuOffer";
 
 const MORE_LINKS = [
+  // SCORECARD-nav-shell (21 Dec 2026): Pricing and Plans were footer-only, so the app shell on a
+  // phone (Find, My referrals, Inbox, More) had no route to either. They lead the menu.
+  { label: "Pricing", href: "/pricing" },
+  { label: "Plans", href: "/plans" },
   { label: "Help & safety", href: "/help" },
   { label: "Terms", href: "/terms" },
   { label: "Privacy", href: "/privacy" },

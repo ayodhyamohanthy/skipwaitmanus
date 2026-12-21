@@ -5,6 +5,7 @@
 import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, companyPageOpeningsSchema, renderCompanyPage, type CompanyPageJob, type CompanyPageOpening } from "../../shared/companyPageHtml";
 import { companyDetailResponseSchema } from "../../shared/companies";
 import { readPublicPageJson, type PublicPageRead, type PublicPageReadSchema } from "../../shared/publicPageRead";
+import { bonusDetailResponseSchema, isFresh, sourceHostAllowed, type PublicBonus } from "../../shared/referralBonus";
 import { z } from "zod";
 
 /**
@@ -36,11 +37,12 @@ export const onRequest: PagesFunction<Env> = async context => {
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const base = `${apiOrigin}/api/companies/${encodeURIComponent(slug)}`;
 
-  const [shellResponse, companyRead, jobsRead, openingsRead] = await Promise.all([
+  const [shellResponse, companyRead, jobsRead, openingsRead, bonusRead] = await Promise.all([
     context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null),
     readJson(context.env.API, base, COMPANY_READ_SCHEMA),
     readJson(context.env.API, `${base}/jobs`, companyPageJobsSchema),
     readJson(context.env.API, `${base}/opportunities`, companyPageOpeningsSchema),
+    readJson(context.env.API, `${apiOrigin}/api/company-bonuses/${encodeURIComponent(slug)}`, bonusDetailResponseSchema),
   ]);
 
   // Never trust a non-success answer enough to change the page's status: on Dec 2 an unreachable API answered 404
@@ -63,12 +65,17 @@ export const onRequest: PagesFunction<Env> = async context => {
   const jobs: CompanyPageJob[] | null = jobsRead.ok ? jobsRead.data : null;
   // RULES-ask (D-517): employee-posted roles and their rules, readable without JavaScript.
   const openings: CompanyPageOpening[] | null = openingsRead.ok ? openingsRead.data : null;
+  // AGENT-READ-company-bonus (D-443, D-374): the published, fresh, same-domain bonus fact, else nothing.
+  const bonus: PublicBonus | null = bonusRead.ok && bonusRead.data.state === "published"
+    && isFresh(bonusRead.data.bonus.checkedAt, new Date())
+    && sourceHostAllowed(bonusRead.data.bonus.sourceUrl, company.data.company.domains)
+    ? bonusRead.data.bonus : null;
 
   // Reuse only the existing public response, never request cookies or personalized data. Incomplete
   // details still produce the established readable HTML, but cannot become a client placeholder.
   const detail = companyDetailResponseSchema.safeParse(body);
   const snapshot = detail.success && detail.data.company.slug === slug ? detail.data : undefined;
-  const html = renderCompanyPage(await shellResponse.text(), company.data.company, jobs, snapshot, openings);
+  const html = renderCompanyPage(await shellResponse.text(), company.data.company, jobs, snapshot, openings, bonus);
   if (!html) {
     console.error(`[company-page] fell back for ${slug}: app shell is not the expected template`);
     return context.next();
