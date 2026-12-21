@@ -39,6 +39,11 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   return page.data;
 }
 
+/** /jobs → /ask: the selected role opens the ask composer directly with its link carried, never the /jobs query. */
+export function jobsResultsAskHref(roleUrl: string): string {
+  return `/ask?${new URLSearchParams({ jobUrl: normalizeTargetRoleUrl(roleUrl) }).toString()}`;
+}
+
 /** Same existing composer handoff as GoalJobs; catalog IDs never reach savedRoles. */
 export function prepareJobsResultsReferral(roleUrl: string): void {
   if (!isValidTargetRoleUrl(roleUrl) || !jobsResultsJobSchema.shape.applyUrl.safeParse(roleUrl).success) {

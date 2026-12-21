@@ -9,7 +9,7 @@ import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { askRedirectTarget } from "./lib/fastTrackHandoff";
+import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
@@ -193,9 +193,7 @@ function Router() {
           <Route path="/request-share/:token" component={RequestShare} />
           <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
-          <Route path="/request">
-            <Redirect to={askRedirectTarget(typeof window === "undefined" ? "" : window.location.search)} />
-          </Route>
+          <Route path="/request" component={RequestRedirect} />
           <Route path="/requests" component={MyRequests} />
           <Route path="/verify">
             <AppShell><Verify /></AppShell>

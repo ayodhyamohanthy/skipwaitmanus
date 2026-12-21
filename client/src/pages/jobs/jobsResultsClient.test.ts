@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
-import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
+import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, jobsResultsAskHref, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
 import { jsonResponse, resultPage } from "./jobsResults.fixtures";
 
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -71,6 +71,10 @@ describe("jobs-results client boundary", () => {
     expect(localStorage.getItem("bridge-target-compensation")).toBeNull();
     expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
     expect(localStorage.getItem("skipwait-job-source")).toBeNull();
+  });
+
+  it("builds the direct ask composer target for the selected job with no /jobs query", () => {
+    expect(jobsResultsAskHref("https://careers.synthetic.example/jobs/2")).toBe(`/ask?jobUrl=${encodeURIComponent("https://careers.synthetic.example/jobs/2")}`);
   });
 
   it("preserves same-target compensation and confirmation", () => {

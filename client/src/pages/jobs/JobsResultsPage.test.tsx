@@ -141,12 +141,28 @@ describe("catalog jobs goal page", () => {
     expect(noDateRow?.querySelector("time")).toBeNull();
   });
 
-  it("hands the selected URL/name to the existing composer without saving a catalog id", async () => {
+  it("opens the ask composer directly for the selected job, without /start or the /jobs search query", async () => {
     saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://old.example/job" });
+    window.history.replaceState(null, "", "/jobs?q=engineer&location=India&job=1");
     respond(); mount();
     fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
     expect(readReferralDraft()).toMatchObject({ name: "Fixture seeker", targetUrl: resultJob().applyUrl });
+    expect(go).toHaveBeenCalledTimes(1);
+    const target = String(go.mock.calls[0]?.[0]);
+    const url = new URL(target, "https://skipwait.me");
+    expect(url.pathname).toBe("/ask");
+    expect(url.searchParams.get("jobUrl")).toBe(resultJob().applyUrl);
+    expect(url.searchParams.toString()).toBe(`jobUrl=${encodeURIComponent(resultJob().applyUrl)}`);
+    expect(go).not.toHaveBeenCalledWith("/start");
+  });
+
+  it("keeps the Paste a job link entry on /start", async () => {
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const paste = screen.getAllByRole("button", { name: "Paste a job link" })[0];
+    fireEvent.click(paste);
     expect(go).toHaveBeenCalledWith("/start");
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
   it("WALL-job-marker (D-568): a job with a live post shows the sentence and its request opens the post link", async () => {

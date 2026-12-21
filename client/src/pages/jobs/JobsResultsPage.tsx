@@ -10,7 +10,7 @@ import { JobsResultsFilters } from "./JobsResultsFilters";
 import { JobsResultsDetail } from "./JobsResultsDetail";
 import { JobsResultsList } from "./JobsResultsList";
 import { JobsResultsPagination } from "./JobsResultsPagination";
-import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
+import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, jobsResultsAskHref, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
@@ -189,7 +189,7 @@ export default function JobsResultsPage() {
     // A job with a live post asks through that post (its first look, or the poster alone with rules).
     const opportunityId = jobMarkers.get(job.applyUrl);
     if (opportunityId !== undefined) { go(wallJobAskHref(opportunityId, job.applyUrl)); return; }
-    try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
+    try { prepareJobsResultsReferral(job.applyUrl); go(jobsResultsAskHref(job.applyUrl)); }
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
   };
   const retry = () => { if (online) void results.refetch(); };
