@@ -167,6 +167,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/users` | `pages/AdminUsers` | `D-048-p3-admin-people` | D-048-p3-admin-people: to be added by its lane packet |
 | `/admin/users/:id/support` | `pages/goal/admin/GoalAdminSupport` | `ADMIN-support-view` | ADMIN-support-view: goal page built (D-393); captures and exact-SHA acceptance owed |
 | `/admin/schema` | `pages/AdminSchema` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/companies-import` | `pages/AdminCompanyImport` | `D-048-p3-admin` | Admin company import (JOBS-index-seed-boards): pastes a planned row list, previews the plan and writes the rows it marks add; `D-048-p3-admin` owns the frame, captures and exact-SHA acceptance owed |
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
 | `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | ADMIN-skippie-goal: goal page built (D-528); captures and exact-SHA acceptance owed |
@@ -180,6 +181,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | Component | Used by | Owner row | Rule |
 |---|---|---|---|
 | `kit/button.tsx`, `kit/preview-kit.tsx`, `kit/status-pill.tsx` | 39, 19 and 2 pages | none: each page row replaces its own use with `GoalButton`, goal states and `GoalStatus` | Deleted by `D-048-K-kit` once its last importer moves; `D-048-F-coverage` prints how many importers remain |
+| `nav/PublicNav.tsx` | every public page's frame: `/`, `/jobs`, `/explore`, `/explore/:slug`, `/pricing`, `/how-it-works`, `/status`, `/company/claim` and the reading pages through `GoalStaticFrame` | `SCORECARD-nav-shell` (new, §6.7) | One navigation for every public page, built once and mounted by `GoalStaticFrame` and the pages that frame it; fetch-free by construction (plain anchors, no `useAuth`, no `useQuery`, no router state), goal tokens only, no kit or ui imports |
 | `AccountMenu.tsx`, `NotificationBell.tsx`, `BetaNotice.tsx`, `CookieConsent.tsx` | every signed-in page; the landing and `/settings` | `D-048-F-shell-parts` (new, §6.2) | Shell-wide, so they move before the surfaces that show them |
 | `AppToaster.tsx`, `install/InstalledAppBadge.tsx` | app-wide (`App.tsx`, `main.tsx`) | `PERF-phone-budget-2500` (issue 2239) | Split out of `PwaStatus.tsx` and `main.tsx` to keep the entry bundle small; goal tokens only, no kit/ui imports |
 | `AdminNav.tsx`, `Brand.tsx` (in admin), `admin/AdminSignInCta.tsx`, `StatusBadge.tsx` | 13, 20, 6 and 4 admin pages | `D-048-p3-admin` (the admin goal frame) | The other admin rows depend on it |
@@ -355,6 +357,13 @@ The split's row text now names them, so their lane packet writer adds them:
 - `/reviewer-sign-in` goes to `D-048-p3-signin`. It stays behind `REVIEWER_LOGIN_ENABLED`, for the fixed demo accounts only.
 - `/company/claim` and `/company/dashboard/:slug` go to `D-048-p3-for-companies`, already Tier 1. They stay aggregate-only and behind `COMPANY_CLAIM_ENABLED`, with the same-account single-use email link (D-107).
 - The three guide pages already belonged to `D-048-p3-policy`: its row covers them through `GuidePage.tsx`.
+
+### 6.7 `SCORECARD-nav-shell` (owner, 21 Dec 2026: "Fix everything until everything is 10/10")
+- **New** `client/src/components/nav/PublicNav.tsx`: one public header for every public page. Before it the site carried three shells (the app shell, a marketing header, and a logo-plus-Sign-in header on `/how-it-works`), and Pricing and Plans were reachable only from the footer. It exports `PUBLIC_NAV_LINKS`, `PublicNavLinks` (the link row) and `PublicHeader` (brand, links, one Sign in, and a phone `Menu` disclosure), and its `links` prop is optional: omitted, the header renders `PUBLIC_NAV_LINKS`.
+- Pricing and Plans carry `phoneRow: true`, so a phone shows the price without opening the menu; at 320px four labels wrapped the header onto a second row, two fit.
+- Fetch-free by construction: plain anchors, no `useAuth`, no `useQuery`, no router state, so a prerendered reading page can never start a session or an API call from its chrome. Goal tokens only, no kit or ui imports, which is why §3 lists it as shared and `goalPagesBoundary.test.ts` audits it as `goal-styled`.
+- Mounted by `components/goal/GoalStaticFrame.tsx` and the pages that frame themselves: `pages/CompanyClaim.tsx`, `pages/Status.tsx`, `pages/goal/how-it-works/GoalHowItWorks.tsx`, `pages/goal/discovery/DiscoveryFrame.tsx`.
+- **Owns:** `client/src/components/nav/PublicNav.tsx`, `client/src/components/nav/publicNav.test.tsx`, and the one-line audit entry in `client/src/test/goalPagesBoundary.test.ts`.
 
 ## 7. How agents work on this together
 - **One row, one surface (or a named group), one PR.** Inside a row, one component per commit, so a reviewer can follow it and a takeover can resume it.

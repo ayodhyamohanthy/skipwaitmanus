@@ -45,7 +45,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
 // every address in an HTML response into __cf_email__ markup unless it sits between these
@@ -238,7 +238,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="landing-top">${hero}${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
+  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="main-content" tabindex="-1"><span id="landing-top"></span>${hero}${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
   if (!mobileLandingEnabled) return `${desktop}${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once; only the desktop headline stays an h1, so the page has one.
   // The phone half drops its copy of the wordmark symbol defs: the desktop half's identical sprite is first in the
@@ -482,7 +482,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
-    const html = manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, templateAssets)) : template;
+    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
+    const html = files ? withPagePreloads(template, files) : template;
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });

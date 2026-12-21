@@ -359,6 +359,27 @@ export function inPlaceRemoteQuery(query: string): { place: string; query: strin
 }
 
 /**
+ * D-957 (SEARCH-role-remote-place-query): the words before a trailing place in the role-before-remote order
+ * ("engineer remote", "engineer remote jobs", "software engineer remote jobs", "data analyst remote") — the
+ * role words, with "remote" as the Remote work mode and any job-search words dropped. Null for a leading
+ * remote phrase ("remote engineer", "remote jobs"), a remote-work phrase, a missing role or a role that
+ * holds "remote" or "in". The caller confirms the place with the gazetteer.
+ */
+export function roleRemotePlaceQuery(query: string): { query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  let end = tokens.length;
+  while (end > 0 && JOB_SEARCH_QUERY_WORDS.has(tokens[end - 1]!.toLowerCase())) end -= 1;
+  if (end < 2 || tokens[end - 1]!.toLowerCase() !== "remote") return null;
+  const role = tokens.slice(0, end - 1).filter(token => !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+  if (role.length === 0) return null;
+  if (role.some(token => {
+    const lower = token.toLowerCase();
+    return lower === "remote" || lower === "in";
+  })) return null;
+  return { query: role.join(" ") };
+}
+
+/**
  * D-857: a place-first hybrid or onsite phrase — the place words before the phrase, when the phrase
  * leaves no role words ("bengaluru hybrid jobs", "new york onsite roles", "bengaluru hybrid openings",
  * "bengaluru in office jobs"). Null when the phrase carries role words ("bengaluru hybrid engineer",

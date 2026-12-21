@@ -182,7 +182,7 @@ A recount on main `5c3641178` found four built features whose switch is off with
 - `UNMATCHED_DOMAINS_ENABLED` → `ADMIN-unmatched-domains-release` (D-101 admin report, attach once, 401/403/404) — released: `UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars, rollback false or removed; proof `docs/qa/unmatched-domains.md`
 - `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof) — released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars; proof in [docs/qa/admin-skippy.md](../qa/admin-skippy.md); rollback false or removed; `SKIPPIE_PURCHASE_ENABLED` stays off
 
-`COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is not given a release row: D-176 and D-193 (5)-(6) superseded its "verified referrers inside" figure. `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.
+`COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is on: `COMPANY-response-release` (PR #3753, `2534c4856`) set `"COMPANY_RESPONSE_SIGNAL_ENABLED": "true"` in `wrangler.jsonc` vars and `VITE_COMPANY_RESPONSE_SIGNAL: "true"` in `.github/workflows/deploy-pages.yml`; D-176 and D-193 (5)-(6) had superseded its "verified referrers inside" figure, and the released signal is the reply-time band (D-556). `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.
 
 
 ### 5.3 December 19 recount: an env switch with no release row (D-724)
@@ -222,10 +222,11 @@ only in the Pages build env were missed — the same blind spot D-724 found for 
   `design/goal-ui/captures/one-tap-pay-signin-release/` (1280/390, code and Google, recovery states, other returns
   unchanged, off-mode fallback); packet `docs/plans/FINAL-dark-releases-client.md` §2.
 
-Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` deliberately not
-registered (D-619), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED`
-off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` → `GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild
-(D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and `REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.
+Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` is `"true"` in
+`.github/workflows/deploy-pages.yml` (`COMPANY-response-release`, PR #3753), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay
+off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED` off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` →
+`GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild (D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and
+`REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.
 
 ### 5.5 December 20 recount: a built Mixpanel sink switched off with no finishing row (D-823)
 
@@ -243,8 +244,12 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
   State 21 Dec 2026: the Pages build env line and the config-contract pin are on main (PR #3905, D-823; proof in
-  `docs/qa/mixpanel-release.md`), and the sink stays dark until the owner adds the public project token as the
-  repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
+  `docs/qa/mixpanel-release.md`); the owner added the public project token as the repository variable
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20 (`gh variable list` updated 2026-12-20T23:14:18Z), so the remaining live
+  arrival proof is row `ANALYTICS-mixpanel-live` (D-962): live web `1bec87b3a` still serves a bundle with an empty
+  token because no Pages deploy has shipped since (incident #4166), and the Mixpanel snippet-stub defect found on the
+  local proof is fixed in PR #4226 (`docs/qa/mixpanel-live.md`); the live proof waits on a Pages deploy after the
+  variable.
 
 
 ### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
@@ -266,7 +271,10 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
 - Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
   `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
   D-641).
-- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823).
+- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823), whose wiring landed and whose row is
+  done while the sink stays dark without the repository variable; the remaining live arrival proof is row
+  `ANALYTICS-mixpanel-live` at `todo` (D-962): the owner added the repository variable `VITE_MIXPANEL_TOKEN` on
+  2026-12-20 and the live proof waits on a Pages deploy (incident #4166).
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
 
@@ -315,3 +323,27 @@ flags; this switch is `FREE_CREDITS_REQUIRE_CARD_VALIDATION` (an env string in `
   `client/src/pages/PlansV2.tsx:62`) and the pins (`shared/planFamily.test.ts:163-171`,
   `server/configContract.test.ts`), verify live. Rollback: env false + constant false. Corrects D-865: the other recount listed `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` as deliberate-off by D-079; D-079 says production enablement only on the owner's yes after QA on the Chargebee test site and D-219 (3) freezes the verified card for the free allowance, so it is a built feature awaiting the owner's yes with no finishing row. Packet:
   `docs/plans/FREE-credits-card-release.md`.
+
+### 5.10 December 20 recount: a built Clarity replay switched off with no finishing row (D-881)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against the repository secrets it reads found
+the consent-gated Microsoft Clarity session replay built and CSP-wired (`AUDIT-analytics-consent` done, D-490 A5,
+PR #2632, `d1342e53e`) but never loaded, with no row that turns it on. The D-619, D-724, D-766 and D-823 recounts
+scanned `*_ENABLED = false` constants, Worker/`.env.example` string switches, `"true"` `VITE_*` flags and the Mixpanel
+token; this switch is a `VITE_*` value read from a repository secret that was never added:
+
+- `VITE_CLARITY_PROJECT_ID` → `ANALYTICS-clarity-release` (D-881, Tier 2) — `clarityConfig.ts:10-21` returns null when
+  the build carries no project id, `clarity.ts:73-88` then returns false before `Clarity.init`, and
+  `CookieConsent.tsx:186` renders the essential-only notice ("Essential cookies only: they keep you signed in and the
+  site working.") with no "Accept all" choice. `.github/workflows/deploy-pages.yml:93` reads
+  `VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}` (`.env.example:274` keeps it blank), the CSP
+  already allows `https://*.clarity.ms` and `https://c.bing.com` (`functions/_middleware.ts:209,226-227`), and the
+  Privacy Policy already describes Clarity (`TrustPrivacy.tsx:58,68`); `gh secret list` has no
+  `VITE_CLARITY_PROJECT_ID`, and live `https://skipwait.me/` bundle `assets/index-EscqVnfy.js` carries the Clarity SDK
+  loader (`clarity.ms/tag/`) with no project id. The row keeps the Pages env line with a comment and rollback, adds a
+  config-contract pin, records the QA evidence, asks the owner (D-434 (3)) for the public project id as the repository
+  secret `VITE_CLARITY_PROJECT_ID` (clarity.microsoft.com → Settings → Overview), and proves the consent-gated replay
+  loads only after "Accept all"; rollback removes the secret or the line. Packet:
+  `docs/plans/ANALYTICS-clarity-release.md`.
+  State 21 Dec 2026: the row `ANALYTICS-clarity-release` is open with PR #4215 green (waiting to land once the live
+  release recovers); `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`, so the owner step remains.

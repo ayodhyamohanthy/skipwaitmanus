@@ -17,8 +17,8 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
-import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
@@ -551,11 +551,11 @@ function typedPlace(query: string, folded: string): string {
  * location "london"). Reuses splitLeadingLocation with a title word appended so the same gazetteer
  * guards decide what is a place; the caller confirms the rest names a listed company exactly.
  */
-async function splitLeadingPlaceCompany(phrase: string): Promise<{ query: string; location: string } | null> {
+async function splitLeadingPlaceCompany(phrase: string, isCompanyName?: (word: string) => boolean): Promise<{ query: string; location: string } | null> {
   const tokens = phrase.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return null;
   let split: { query: string; location: string } | null = null;
-  try { split = await splitLeadingLocation(`${phrase} engineer`); } catch { return null; }
+  try { split = await splitLeadingLocation(`${phrase} engineer`, undefined, isCompanyName ? { isCompanyName } : undefined); } catch { return null; }
   if (!split || !split.query.toLowerCase().endsWith(" engineer")) return null;
   const query = split.query.slice(0, -" engineer".length).trim();
   if (!query) return null;
@@ -596,6 +596,9 @@ function companyPlaceQuery(query: string, split: { query: string; location: stri
  * same leading remote phrase. D-861: a D-796 remote-work phrase ("work from home", "wfh", "work from
  * anywhere", with optional job-search words or a "remote" word) before the place is the same Remote work
  * mode in that place; its remaining role words ("work from home engineer in india") stay the title search.
+ * D-957: a role before a trailing "remote [job-search word]" ("engineer remote jobs in india", "software
+ * engineer remote jobs in usa") is the same Remote work mode in that place, with the role words as the
+ * title search.
  * Null when the words before the place are not a remote phrase.
  */
 function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
@@ -607,7 +610,9 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
   if (!leadingRemote) {
     if (isRemoteJobsQuery(splitQuery)) return { query: "" };
     const phrase = splitLeadingRemote(splitQuery);
-    return phrase ? { query: phrase.query } : null;
+    if (phrase) return { query: phrase.query };
+    const roleRemote = roleRemotePlaceQuery(splitQuery);
+    return roleRemote ? { query: roleRemote.query } : null;
   }
   if (isBareRemotePhrase(splitQuery) || isRemoteJobsQuery(splitQuery)) return { query: "" };
   const leading = splitLeadingRemote(splitQuery);
@@ -865,6 +870,10 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       .filter((company): company is AdminCompany => company !== undefined)
       .slice(0, SEARCH_COMPANY_LIMIT);
   };
+  // SEARCH-place-typo-query (D-960): a listed company name is never corrected into a place
+  // ("engineer at google", "google engineer", "jobs at google").
+  const isListedCompanyWord = (word: string): boolean =>
+    snapshot.companies.some(company => isExactCompanyName(word, company.name, COMPANY_NAME_ALIASES[company.slug]));
   // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company, not
   // a place, when the head is a company-search or role phrase and the tail is not a real place (or is
   // only a place alias). The existing "at" readers answer the rewritten form. exact=1 keeps the typed-words
@@ -892,7 +901,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   if ((!location || locationDefault) && whole.length === 0 && !barePlace) {
     let splitFailed = false;
     try {
-      split = await splitTrailingLocation(query);
+      split = await splitTrailingLocation(query, undefined, { isCompanyName: isListedCompanyWord });
     } catch {
       splitFailed = true;
       catalogState = "unavailable";
@@ -901,7 +910,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     // D-815: "london engineer", "bengaluru software engineer" — no trailing place, so try a leading one.
     if (!split && !splitFailed) {
       try {
-        split = await splitLeadingLocation(query);
+        split = await splitLeadingLocation(query, undefined, { isCompanyName: isListedCompanyWord });
       } catch {
         catalogState = "unavailable";
         reportSearchFailure("location_split");
@@ -913,6 +922,16 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   if (split && await companyPlaceAliasWins(query, split, snapshot.companies)) {
     query = companyPlaceQuery(query, split);
     split = null;
+  }
+  // D-979: a whole query that names a discovered company ("goldman sachs", "morgan stanley",
+  // "wells fargo", "capital one", "bank of america") stays whole, never split into a place.
+  let keptWholeDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
+  if (split && !exact && await companyNameSplitCandidate(query, split)) {
+    const outcome = await discoverSafely(deps, query, clientKey);
+    if (namesDiscoveredCompany(query, outcome.discovered)) {
+      split = null;
+      keptWholeDiscovery = outcome;
+    }
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
   let inline = whole.length === 0 && split ? split : null;
@@ -965,6 +984,15 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         if (inPlace && await knownPlace(inPlace.place)) {
           place = inPlace.place;
           words = inPlace.query;
+        }
+      } else {
+        // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the place;
+        // when the words before "remote" are role words, that tail is the Remote work mode in <place>.
+        const inRemote = /^remote\s+in\s+(.+)$/i.exec(split.location);
+        const role = inRemote ? roleRemotePlaceQuery(`${split.query} remote`) : null;
+        if (inRemote && role && await knownPlace(inRemote[1]!)) {
+          place = typedPlace(query, foldLocation(inRemote[1]!));
+          words = role.query;
         }
       }
     } else {
@@ -1038,7 +1066,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         const inPlace = /^in\s+(.+)$/i.exec(phrase.query);
         let place: string | undefined;
         try {
-          const candidate = await splitTrailingLocation(query);
+          const candidate = await splitTrailingLocation(query, undefined, { isCompanyName: isListedCompanyWord });
           if (candidate && isBareWorkModePhrase(candidate.query) === phrase.mode) {
             if (!inPlace || foldLocation(candidate.location) === foldLocation(inPlace[1]!)) place = inPlace ? inPlace[1]! : candidate.location;
           }
@@ -1061,7 +1089,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         } else {
           // D-857: a place trailing the phrase's role words ("hybrid engineer in bengaluru").
           let kept: { query: string; location: string } | null = null;
-          try { kept = await splitTrailingLocation(phrase.query); } catch { kept = null; }
+          try { kept = await splitTrailingLocation(phrase.query, undefined, { isCompanyName: isListedCompanyWord }); } catch { kept = null; }
           const role = kept?.query.trim() ?? "";
           let known = false;
           if (kept) {
@@ -1096,7 +1124,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       const candidate = leadingPlaceCandidate(query);
       if (candidate && matchedFor(candidate).length === 0) {
         try {
-          const probe = await splitTrailingLocation(`jobs ${candidate}`);
+          const probe = await splitTrailingLocation(`jobs ${candidate}`, undefined, { isCompanyName: isListedCompanyWord });
           if (probe && foldLocation(probe.location) === foldLocation(candidate) && foldLocation(probe.query) === "jobs") {
             only = placeOnlyJobQuery(query, candidate);
           }
@@ -1131,7 +1159,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       if (strippedMatched.length === 0 && (!location || locationDefault)) {
         let strippedSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
         try {
-          strippedSplit = await splitTrailingLocation(strippedQuery);
+          strippedSplit = await splitTrailingLocation(strippedQuery, undefined, { isCompanyName: isListedCompanyWord });
         } catch {
           catalogState = "unavailable";
           reportSearchFailure("location_split");
@@ -1189,7 +1217,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         } else {
           // D-966: "<place> <company>" ("london stripe jobs", "london google jobs") is the company's
           // jobs in that place; the company wins over a trailing-place split that reads it as the place.
-          const leadingCompany = await splitLeadingPlaceCompany(keptQuery);
+          const leadingCompany = await splitLeadingPlaceCompany(keptQuery, isListedCompanyWord);
           const leadingMatches = leadingCompany
             ? matchedFor(leadingCompany.query).filter(company => isExactCompanyName(leadingCompany.query, company.name, COMPANY_NAME_ALIASES[company.slug]))
             : [];
@@ -1201,7 +1229,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           } else {
             let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
             try {
-              keptSplit = await splitTrailingLocation(keptQuery);
+              keptSplit = await splitTrailingLocation(keptQuery, undefined, { isCompanyName: isListedCompanyWord });
             } catch {
               catalogState = "unavailable";
               reportSearchFailure("location_split");
@@ -1226,7 +1254,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // word; the company's jobs in that place, as the Company and Location filters would answer.
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && matched.length === 0 && !exact
     && inline === null && (!location || locationDefault) && searchText === query) {
-    const leading = await splitLeadingPlaceCompany(searchText);
+    const leading = await splitLeadingPlaceCompany(searchText, isListedCompanyWord);
     const leadingMatches = leading
       ? matchedFor(leading.query).filter(company => isExactCompanyName(leading.query, company.name, COMPANY_NAME_ALIASES[company.slug]))
       : [];
@@ -1304,7 +1332,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // words and keeps the role words; a bare name keeps D-498's whole-query correction.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
-  let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
+  let typedDiscovery = keptWholeDiscovery;
   const titleWords = queryHasJobTitleWords(searchText);
   const mixedWords = titleWords ? mixedQueryWords(searchText) : null;
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && splitLevel === undefined && correctTypos && !exact && matched.length === 0 && (!titleWords || mixedWords !== null)) {
@@ -1320,7 +1348,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
         // #3328: a real company of exactly the typed name is never corrected into a different listed one.
         if (forgiven.correctedQuery) {
-          typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+          typedDiscovery = typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
           if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
           else typedDiscovery = undefined;
         }

@@ -92,8 +92,10 @@ import {
   agentResumeSchema,
   agentResumesResponseSchema,
   agentResumeUploadResponseSchema,
+  agentResumeClearResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  type AgentResumeClearResponse,
   agentAtsConsentViewSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
@@ -116,9 +118,18 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentCompanyBonusReportResponseSchema,
+  type AgentCompanyBonusReportResponse,
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentCompanyAlertSchema,
+  agentCompanyAlertListResponseSchema,
+  agentCompanyAlertResponseSchema,
+  agentCompanyAlertInputSchema,
+  agentCompanyAlertPauseInputSchema,
+  agentCompanyAlertDeleteResponseSchema,
+  type AgentCompanyAlertView,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
@@ -175,6 +186,9 @@ import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
+import { COMPANY_SLUG_PATTERN } from "../shared/companies";
+import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
+import { bonusPagesEnabled } from "./referralBonusRoutes";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
@@ -371,6 +385,19 @@ export type SeekerAgentRouteDeps = {
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
   };
   /**
+   * D-443 (2), D-734 (AGENT-ACT-company-alerts): the person's own watched-company
+   * alert store (`listSeekerAlerts`, `createSeekerAlert`, `setSeekerAlertPaused`,
+   * `deleteSeekerAlert`), scoped by the grant owner's user id. Domain validation,
+   * the plan cap, the unique (user, domain) watch and ownership stay in that store.
+   * Optional so an older caller answers 503 until wired.
+   */
+  companyAlerts?: {
+    list: (userId: number) => Promise<unknown[]>;
+    create: (userId: number, input: { companyDomain?: unknown }) => Promise<unknown>;
+    setPaused: (userId: number, alertId: number, paused: boolean) => Promise<unknown>;
+    remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
    * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
    * (`listSavedRoles`, `setSavedRole`), always on the grant owner's user id.
    * Optional so an older caller answers 503 until wired.
@@ -502,6 +529,13 @@ export type SeekerAgentRouteDeps = {
    */
   uploadResume?: (userId: number, input: { fileName: string; mimeType: string; buffer: Buffer }) => Promise<{ id: number; fileName: string; mimeType: string; fileSize: number }>;
   /**
+   * D-443 (2), D-995 (AGENT-ACT-resume-clear): the person's own draft-resume cleanup
+   * (`clearUnattachedResumeUploads`), always on the grant owner's user id; the same
+   * unattached-only delete, saved-profile-resume exclusion and idempotent 0 on replay
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  clearResumes?: (userId: number) => Promise<{ cleared: number }>;
+  /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
    * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
@@ -610,6 +644,16 @@ export type SeekerAgentRouteDeps = {
       jobFunction: string | null;
       alreadyRecorded: boolean;
     }>;
+  };
+  /**
+   * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
+   * report store (`defaultReferralBonusStore`), always on the grant owner's user id; the
+   * `bonusReportInputSchema`, company-slug rule, unknown/hidden-company 404 and five-a-day cap
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  companyBonusReports?: {
+    enabled?: () => boolean;
+    report: (userId: number, slug: string, input: BonusReportInput) => Promise<"created" | "limited" | "not_found">;
   };
   /**
    * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker referral balance and
@@ -1974,6 +2018,142 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-company-alerts (D-443 (2), D-734): the person's own watched-company alerts ----
+  // Same store the person's /api/seeker-alerts routes call: domain validation, the plan's alert cap,
+  // the unique (person, domain) watch, ownership and the notify-once sweep stay single-sourced. Any
+  // live grant reads; adding, pausing/resuming and removing need the existing `draft` scope.
+  const companyAlertsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const companyAlertView = (row: unknown): AgentCompanyAlertView => {
+    const record = (row ?? {}) as { id?: unknown; companyDomain?: unknown; paused?: unknown; notifiedAt?: unknown; createdAt?: unknown };
+    return agentCompanyAlertSchema.parse({
+      id: record.id,
+      companyDomain: record.companyDomain,
+      paused: record.paused,
+      notifiedAt: isoOf(record.notifiedAt),
+      createdAt: isoOf(record.createdAt),
+    });
+  };
+  const companyAlertDenied = (message: string): boolean => /valid company domain|alerts|already watch/i.test(message);
+  const companyAlertsError = (res: Response, error: unknown, fallback: string): Response => {
+    const message = error instanceof Error ? error.message : "";
+    if (/not in your account/i.test(message)) return noStore(res).status(404).json({ error: message });
+    if (companyAlertDenied(message)) return noStore(res).status(400).json({ error: message });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/company-alerts", companyAlertsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.company_alert_list");
+    if (!grant) return;
+    if (!deps.companyAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your company alerts." });
+    }
+    try {
+      const alerts = (await deps.companyAlerts.list(grant.userId)).map(companyAlertView);
+      const view = agentCompanyAlertListResponseSchema.parse({ alerts });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_list", outcome: "failure" });
+      return companyAlertsError(res, error, "We could not load your company alerts.");
+    }
+  });
+
+  app.post("/api/agent/v1/company-alerts", companyAlertsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.company_alert_create");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyAlertsScope });
+    }
+    const parsed = agentCompanyAlertInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the company domain and try again." });
+    }
+    if (!deps.companyAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save this company alert." });
+    }
+    try {
+      const alert = companyAlertView(await deps.companyAlerts.create(grant.userId, parsed.data));
+      const view = agentCompanyAlertResponseSchema.parse({ alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "success", detail: `alert ${alert.id}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: companyAlertDenied(message) ? "denied" : "failure" });
+      return companyAlertsError(res, error, "We could not save this company alert.");
+    }
+  });
+
+  app.patch("/api/agent/v1/company-alerts/:alertId", companyAlertsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.company_alert_update");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyAlertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "denied", detail: "invalid alert id" });
+      return noStore(res).status(400).json({ error: "Invalid alert" });
+    }
+    const body = agentCompanyAlertPauseInputSchema.safeParse(req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "denied", detail: `alert ${alertId} invalid pause` });
+      return noStore(res).status(400).json({ error: "Choose pause or resume for this alert." });
+    }
+    if (!deps.companyAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not update this company alert." });
+    }
+    try {
+      const alert = companyAlertView(await deps.companyAlerts.setPaused(grant.userId, alertId, body.data.paused));
+      const view = agentCompanyAlertResponseSchema.parse({ alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "success", detail: `alert ${alertId} paused ${alert.paused}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const denied = /not in your account/i.test(message) || companyAlertDenied(message);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return companyAlertsError(res, error, "We could not update this company alert.");
+    }
+  });
+
+  app.delete("/api/agent/v1/company-alerts/:alertId", companyAlertsLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.company_alert_delete");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyAlertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "denied", detail: "invalid alert id" });
+      return noStore(res).status(400).json({ error: "Invalid alert" });
+    }
+    if (!deps.companyAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not remove this company alert." });
+    }
+    try {
+      const result = await deps.companyAlerts.remove(grant.userId, alertId);
+      const view = agentCompanyAlertDeleteResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "success", detail: `alert ${alertId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const denied = /not in your account/i.test(message) || companyAlertDenied(message);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return companyAlertsError(res, error, "We could not remove this company alert.");
+    }
+  });
+
   // ---- AGENT-ACT-saved-roles (D-443 (2), D-836): the person's own saved roles ----
   // Same store the person's /api/saved-roles routes call: canonical-person scope, job availability,
   // private-referral exclusion and unique-row idempotency stay single-sourced. Any live grant reads;
@@ -3143,6 +3323,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-resume-clear (D-443 (2), D-995): the grant owner's own saved draft resumes ----
+  // Same clearUnattachedResumeUploads call the person's DELETE /api/documents/draft route uses:
+  // only the grant owner's unattached uploads and upload sessions, never the saved profile resume
+  // or a request-attached resume, and a replay clears 0. Needs the `send` scope; the audit detail
+  // carries only the outcome and the cleared count, never a file name, file key or storage path.
+  app.delete("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.resumes_clear");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "denied", detail: AGENT_ERROR.resumeClearScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeClearScope });
+    }
+    if (!deps.clearResumes) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+    }
+    try {
+      const result = await deps.clearResumes(grant.userId);
+      const view: AgentResumeClearResponse = agentResumeClearResponseSchema.parse({ cleared: result.cleared });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "success", detail: `cleared ${view.cleared}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear failed" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-circles (D-443 (2), D-847): the grant owner's own Trusted Referral Circles ----
   // Same store the person's /api/circles routes call: ownership, the 500-member cap, idempotent
   // replay, invite rotation and the k=3 aggregate exclusion stay single-sourced. Invite links are
@@ -3988,6 +4196,57 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+  });
+
+  // ---- AGENT-ACT-company-bonus-report (D-443 (2), D-978): the grant owner's own bonus-figure reports ----
+  // Same referral-bonus report store, `bonusReportInputSchema`, company-slug rule, unknown/hidden
+  // 404 and five-a-day cap as the person's own POST /api/company-bonuses/:slug/reports. Reporting
+  // needs the existing `send` scope. The audit detail names only the outcome — never the note, the
+  // suggested source link or the company name.
+  const companyBonusReportLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const companyBonusReportsOn = () => (deps.companyBonusReports?.enabled ? deps.companyBonusReports.enabled() : bonusPagesEnabled());
+  const COMPANY_BONUS_REPORT_UNAVAILABLE = "We could not record the report";
+
+  app.post("/api/agent/v1/company-bonuses/:slug/reports", companyBonusReportLimit, async (req, res) => {
+    const action = "agent.company_bonus_report_create";
+    if (!deps.enabled() || !companyBonusReportsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyBonusReportScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyBonusReportScope });
+    }
+    const parsed = bonusReportInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the report and try again" });
+    }
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid slug" });
+      return noStore(res).status(400).json({ error: "Invalid company link" });
+    }
+    if (!deps.companyBonusReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
+    }
+    try {
+      const outcome = await deps.companyBonusReports.report(grant.userId, slug, parsed.data);
+      if (outcome === "not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not_found" });
+        return noStore(res).status(404).json({ error: "This door doesn't lead anywhere" });
+      }
+      if (outcome === "limited") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "limited" });
+        return noStore(res).status(429).json({ error: BONUS_REPORT_LIMIT_MESSAGE });
+      }
+      const view: AgentCompanyBonusReportResponse = agentCompanyBonusReportResponseSchema.parse({ ok: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: "created" });
+      return noStore(res).status(201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
     }
   });
 

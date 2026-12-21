@@ -80,10 +80,13 @@ const ROUTE_SHELL_MANIFEST = {
   "_signin-data.js": { file: "assets/signin-data-123.js" },
   "src/pages/MyRequests.tsx": {
     file: "assets/MyRequests-123.js", src: "src/pages/MyRequests.tsx", isDynamicEntry: true,
-    imports: ["index.html", "_requests-data.js"], css: ["assets/requests-123.css"],
+    imports: ["index.html", "_requests-data.js", "_seo-123.js", "_schemas-123.js"], css: ["assets/requests-123.css"],
     dynamicImports: ["src/pages/Conversation.tsx"],
   },
   "_requests-data.js": { file: "assets/requests-data-123.js" },
+  // PERF-requests-usable-live: these two shared chunks are left out of the /requests shell preloads.
+  "_seo-123.js": { file: "assets/seo-123.js" },
+  "_schemas-123.js": { file: "assets/schemas-123.js" },
   "src/pages/ReferrerImpact.tsx": {
     file: "assets/ReferrerImpact-123.js", src: "src/pages/ReferrerImpact.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/referrer/GoalReferrerImpact.tsx"],

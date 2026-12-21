@@ -51,3 +51,11 @@ jobs:
           SKIPWAIT_HEALTH_URL: https://skipwait.me/api/health
           DEPLOY_WORKFLOW: deploy-api.yml
         run: node scripts/deployReconcile.mjs
+      - name: Reconcile production web with main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEPLOY_TARGET: web
+          SKIPWAIT_WEB_URL: https://skipwait.me/
+          DEPLOY_WORKFLOW: deploy-pages.yml
+        run: node scripts/deployReconcile.mjs

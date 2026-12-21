@@ -65,15 +65,35 @@ export function newCheckoutKey(): string {
 export class BandedOfferError extends Error {}
 export const BANDED_OFFER_ERROR = "Nothing is charged. Try again in a moment.";
 export const BANDED_OFFER_NETWORK = "We couldn’t reach skipwait.me. Check your connection and try again.";
+/**
+ * SCORECARD-plans-check (owner, 21 Dec 2026): a check that never answers used to leave every card saying
+ * "Checking whether this plan is on sale…" for ever, with no action and no way forward. The read is now
+ * abandoned after this long and answered as something a person can act on, so "Checking" is a moment and
+ * never a resting state.
+ *
+ * The deadline is deliberately generous: this is one small JSON read, and a slow-but-working answer on a
+ * poor connection must not be turned into an error. Twenty seconds is far beyond a healthy answer and far
+ * short of "for ever", and the sentence it produces says the check did not answer in time - never that the
+ * plan is not on sale, which we do not know.
+ */
+export const BANDED_OFFER_TIMEOUT_MS = 20_000;
+export const BANDED_OFFER_TIMEOUT = "The plan check didn’t answer in time. Try again.";
 
 const authHeaders = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
 export async function fetchBandedOffer(getToken: () => Promise<string | null>): Promise<BandedOfferResponse> {
   let response: Response;
+  // The timer is ours rather than AbortSignal.timeout so the abandonment also works where that helper is
+  // missing; either way the card stops saying "Checking" and says what happened.
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), BANDED_OFFER_TIMEOUT_MS) : null;
   try {
-    response = await fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()) });
-  } catch {
-    throw new BandedOfferError(BANDED_OFFER_NETWORK);
+    response = await fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()), ...(controller ? { signal: controller.signal } : {}) });
+  } catch (error) {
+    const timedOut = controller !== null && controller.signal.aborted;
+    throw new BandedOfferError(timedOut ? BANDED_OFFER_TIMEOUT : BANDED_OFFER_NETWORK);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
   const payload: unknown = await response.json().catch(() => null);
   // The route answers 200 {onSale:false} while sales are off; a 409 not_on_sale means the same.
