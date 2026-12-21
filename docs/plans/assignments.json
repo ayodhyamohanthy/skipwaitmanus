@@ -34571,6 +34571,19 @@
       "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
     },
     {
+      "id": "P1-phone-menu-panel-viewport",
+      "title": "P1: the public Menu panel is anchored to the viewport so it cannot hang off a 360 or 320 screen",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/assignments.json",
+      "tier": 1,
+      "lane": "phone",
+      "branch": "agent/bug/phone-menu-panel-viewport",
+      "status": "in-review",
+      "dependsOn": [],
+      "syncedTo": "D-264",
+      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390."
+    },
+    {
       "id": "P1-ask-link-reachability-line",
       "title": "P1: an employer careers link that already matches its company stops claiming we could not reach it",
       "row": "LIVE-OCT22",
