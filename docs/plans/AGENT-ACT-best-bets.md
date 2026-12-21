@@ -186,4 +186,4 @@ unchanged.
 
 ## Status
 
-- AGENT-ACT-best-bets: todo — registered by the D-1007 CEO review (docs only); no build yet.
+- AGENT-ACT-best-bets: in progress — new-provider-19/deepseekv4.1-flash-1214 · d0d1 — 2026-12-21 — branch agent/queue/agent-act-best-bets.
