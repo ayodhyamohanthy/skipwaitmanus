@@ -4344,11 +4344,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     const rawContentType = req.headers["content-type"];
     const contentType = (typeof rawContentType === "string" ? rawContentType : "").split(";")[0]?.trim().toLowerCase() ?? "";
-    if (!FEEDBACK_SCREENSHOT_TYPES.has(contentType) || !Buffer.isBuffer(req.body) || req.body.length === 0 || req.body.length > FEEDBACK_SCREENSHOT_MAX_BYTES) {
+    const rawBody = req.body;
+    if (!FEEDBACK_SCREENSHOT_TYPES.has(contentType) || Array.isArray(rawBody) || typeof rawBody === "string" || !Buffer.isBuffer(rawBody) || rawBody.length === 0 || rawBody.length > FEEDBACK_SCREENSHOT_MAX_BYTES) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
       return noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE });
     }
-    const bytes = new Uint8Array(req.body);
+    const bytes = new Uint8Array(rawBody);
     const validation = validateFeedbackScreenshot(bytes, contentType);
     if (!validation.ok) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
