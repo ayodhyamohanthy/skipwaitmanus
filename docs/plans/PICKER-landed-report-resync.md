@@ -133,3 +133,4 @@ picker and registry truth.
 ## Status
 
 Registered by CEO review (D-972, 21 Dec 2026) on main `d9d5eb90d`; status `todo`, not built.
+- PICKER-landed-report-resync: in progress — Kimi k3.1 pro · 4000 — 2026-12-21 — branch agent/queue/picker-landed-report-resync — takeover: bug-issue exemption, landed-report re-sync pick, reconcile the three rows, red-first tests.
