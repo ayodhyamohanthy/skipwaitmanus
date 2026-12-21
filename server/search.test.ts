@@ -1786,6 +1786,61 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     });
   });
 
+  describe("SEARCH-abbreviation-place-alias-more (D-906): sr and ba job-title abbreviations are never a leading or trailing place", () => {
+    const srJob = job({ id: 731, title: "Senior Software Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const srEngineerJob = job({ id: 732, title: "Senior Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const baAnalystJob = job({ id: 733, title: "Business Analyst", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const baManagerJob = job({ id: 734, title: "Business Analyst Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const byQuery: Record<string, (typeof srJob)[]> = {
+      "sr software engineer": [srJob],
+      "sr engineer": [srEngineerJob],
+      "ba analyst": [baAnalystJob],
+      "ba manager": [baManagerJob],
+      "business analyst": [baAnalystJob],
+      "business manager": [baManagerJob],
+      "software engineer": [srJob],
+      "engineer": [srEngineerJob],
+      "analyst": [baAnalystJob],
+      "manager": [baManagerJob],
+    };
+    const matchingJobs = (query: string) => byQuery[query.toLowerCase()] ?? [];
+    const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+      searchJobs: async (query: string) => matchingJobs(query),
+      ...over,
+    });
+
+    it.each([
+      ["sr software engineer", 731],
+      ["sr engineer", 732],
+      ["ba analyst", 733],
+      ["ba manager", 734],
+    ] as const)("%j answers kind job-title with the catalog's job and no place split", async (query, id) => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.jobs.map(hit => hit.id)).toEqual([id]);
+      expect(result).not.toHaveProperty("locationResult");
+      expect(result.splitQuery).toBeUndefined();
+      expect(reads).toHaveBeenCalledWith(query, SEARCH_JOB_LIMIT * 5);
+    });
+
+    it("q=sr software engineer&loc=India keeps the explicit location", async () => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch("sr software engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
+      expect(reads).toHaveBeenCalledWith("sr software engineer", SEARCH_JOB_LIMIT * 5, "India");
+      expect(result.locationResult).toMatchObject({ location: "India" });
+      expect(result.splitQuery).toBeUndefined();
+    });
+
+    it("q=sr engineer in london still splits London", async () => {
+      const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+      const result = await runUniversalSearch("sr engineer in london", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.locationResult).toMatchObject({ location: "london", query: "sr engineer" });
+      expect(reads).toHaveBeenCalledWith("sr engineer", SEARCH_JOB_LIMIT * 5, "london");
+    });
+  });
+
   describe("SEARCH-tech-word-place-alias (D-931): tech-skill and role words are never a leading or trailing place", () => {
     const rustJob = job({ id: 721, title: "Rust Developer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
     const springJob = job({ id: 722, title: "Spring Boot Developer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
