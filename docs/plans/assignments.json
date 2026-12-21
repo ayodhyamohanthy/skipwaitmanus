@@ -33768,7 +33768,7 @@
       "tier": 2,
       "lane": "agent-read-company-bonus",
       "branch": "agent/queue/agent-read-company-bonus",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-978",
       "dependsOn": [],
       "epic": "ROADMAP",
