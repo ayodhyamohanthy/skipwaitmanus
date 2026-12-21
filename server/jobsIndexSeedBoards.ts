@@ -26,6 +26,7 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA: readonly JobsIndexSeedBoardEntry[] = 
   { name: "Fam", domain: "famapp.in", country: "IN", board: { provider: "lever", token: "fampay" } },
   { name: "Athena Education", domain: "athenaeducation.co.in", country: "IN", board: { provider: "lever", token: "athena-education" } },
   { name: "Playpower Labs", domain: "playpowerlabs.com", country: "IN", board: { provider: "ashby", token: "playpowerlabs" } },
+  { name: "Razorpay", domain: "razorpay.com", country: "IN", board: { provider: "greenhouse", token: "razorpaysoftwareprivatelimited" } },
 ];
 
 const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [

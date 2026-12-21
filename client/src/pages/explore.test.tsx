@@ -1200,3 +1200,58 @@ describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
     expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
   });
 });
+
+// SEARCH-job-title-word-company (D-802): a job-title word ("sales") with a directory suggestion that
+// merely starts with it ("Salesloft") is still a job-title answer, so Enter and Find take the first job's
+// company and link instead of opening the prefix suggestion; an exact company answer still opens it.
+describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () => {
+  const salesloft = {
+    slug: "salesloft", name: "Salesloft", initials: "SL", industry: "Software", location: "Remote",
+    functions: ["Sales"], blurb: "A company.", domains: ["salesloft.com"], referrerPresence: "none" as const,
+  };
+  const salesJob = {
+    id: 701, companySlug: "tcs", companyName: "TCS", title: "Account Executive, Sales", locations: ["Bengaluru"],
+    applyUrl: "https://careers.tcs.com/jobs/sales-701", publishedAt: null, level: 5, referrerPresence: "none" as const,
+  };
+  const salesAnswer = { kind: "job-title", query: "sales", companies: [salesloft], discovered: [], jobLink: null, jobs: [salesJob], catalogState: "ok" };
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => {
+    flags.typeahead = false;
+    searchState.value = "";
+    window.history.replaceState(null, "", "/");
+  });
+  const typeSales = async () => {
+    stubDirectory(ALL_OPEN, [], { search: salesAnswer });
+    renderWithQuery(<Explore />);
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "sales" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    return box;
+  };
+
+  it("Enter opens the first job's company with its link, not /explore/salesloft", async () => {
+    const box = await typeSales();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
+    const drawer = await screen.findByTestId("goal-drawer");
+    expect((within(drawer).getByLabelText(/Job link/) as HTMLInputElement).value).toBe(salesJob.applyUrl);
+  });
+
+  it("Find opens the first job's company with its link, not /explore/salesloft", async () => {
+    await typeSales();
+    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
+  });
+
+  it("an exact Salesloft company answer still opens /explore/salesloft on Enter", async () => {
+    stubDirectory(ALL_OPEN, [], { search: { ...salesAnswer, kind: "company-name", query: "Salesloft", jobs: [] } });
+    renderWithQuery(<Explore />);
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "Salesloft" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/salesloft");
+  });
+});
