@@ -33,8 +33,10 @@ export function jobPlaceFacets(entries: readonly JobPlaceFacetEntry[], resolver:
     for (const id of resolved.placeIds) push(byPlace, id, at);
     for (const word of Array.from(new Set(haystacks.flatMap(haystack => haystack.split(" ")).filter(Boolean)))) push(byWord, word, at);
     for (const location of entry.locations) {
-      const option = resolver.option(location);
-      if (option && option.label.length <= JOB_PLACE_FACET_LABEL_MAX && !options.has(option.label)) options.set(option.label, option);
+      // D-1036: a bare code with two meanings is offered as both labelled places, never as one unlabelled option.
+      for (const option of resolver.options?.(location) ?? [resolver.option(location)]) {
+        if (option && option.label.length <= JOB_PLACE_FACET_LABEL_MAX && !options.has(option.label)) options.set(option.label, option);
+      }
     }
   }
   // A shared name ("Dublin") already finds every city of that name, so those cities are not offered again.
