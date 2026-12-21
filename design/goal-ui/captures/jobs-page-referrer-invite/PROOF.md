@@ -15,6 +15,9 @@ panel for a role at a company with referrers (id 9002) carries the invitation an
   the in-portal work-email step (`href="/verify"`), the same note and the same share prompt. The
   files are byte-identical to the signed-out pair because the public job page shows no other
   signed-in chrome; the signed-in fixture and measured `/verify` target are in the manifest.
+- Share control: the job page passes job labels to the shared `CompanyPresence`
+  (`Copy job link`, `Share job page`, `Job link copied.`); company pages keep their existing
+  company labels.
 - URL: both widths stay at the canonical `/jobs/9001-senior-product-designer` (and the probe at
   `/jobs/9002-staff-product-designer`); no redirect to the listing.
 - Measured: the invitation and share prompt are inside the viewport at both widths in both auth

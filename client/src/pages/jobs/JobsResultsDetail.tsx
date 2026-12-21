@@ -44,7 +44,7 @@ function Detail({ job }: Pick<Props, "job">) {
         <p className="mt-1 text-g-meta text-g-ink-3">{EMPLOYEE_INVITATION_NOTE}</p>
       </aside>
       {job.referrerPresence === "none" ? (
-        <CompanyPresence part="share" presence={job.referrerPresence} name={job.companyName} path={jobPath(job)} />
+        <CompanyPresence part="share" presence={job.referrerPresence} name={job.companyName} path={jobPath(job)} copyLabel="Copy job link" shareLabel="Share job page" copiedText="Job link copied." />
       ) : null}
     </GoalDetailPane>
   );

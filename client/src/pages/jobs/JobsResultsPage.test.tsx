@@ -98,6 +98,8 @@ describe("catalog jobs goal page", () => {
     expect(invitation.getAttribute("href")).toBe("/refer");
     expect(screen.getByText("Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.")).toBeTruthy();
     expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy job link" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
   });
 
   it("keeps the employee invitation but drops the share prompt when the company has referrers", async () => {
@@ -106,6 +108,7 @@ describe("catalog jobs goal page", () => {
     await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
     expect(screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
     expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy job link" })).toBeNull();
   });
 
   it("shows server disjunctive counts and preserves a selected zero-count location without inventing a suggestion count", async () => {
