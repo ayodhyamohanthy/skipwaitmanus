@@ -93,3 +93,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 ## Status
 
 - REFER-queue-pass-sheet-radiogroup: todo — registered by CEO review (D-1023) — 2026-12-21.
+- Reopened to `todo` 22 Dec 2026 by the D-200 unblock ruling: resync PR #4422 marked the row done after the docs-only registration PR #4373, but `client/src/pages/MyCompanyInbox.tsx:639` still renders `<ul role="radiogroup" aria-label="Pass reason">` over plain buttons with no `role="radio"`/`aria-checked`; the fix is not on main and the build is pending.
