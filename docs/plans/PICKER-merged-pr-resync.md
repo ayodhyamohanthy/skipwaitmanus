@@ -1,6 +1,6 @@
 # PICKER-merged-pr-resync
 
-**Task:** PICKER-merged-pr-resync (Tier 2, P1; D-983)
+**Task:** PICKER-merged-pr-resync (Tier 2, P1; D-986)
 **Lane / branch:** picker-merged-pr-resync / agent/queue/picker-merged-pr-resync
 **Packet:** docs/plans/PICKER-merged-pr-resync.md
 **Checked:** 2026-12-21 (main `9bf2822d1`)
@@ -21,7 +21,7 @@ The two nearby repairs do not cover this case:
 - D-972 (`PICKER-landed-report-resync`, PR #4202 open) adds a re-sync pick for a
   latest-landed/todo row. It only sees a landed report; `SEARCH-api-paging` has none.
 
-The D-983 bug/incident audit found every current open bug and incident covered, including
+The D-986 bug/incident audit found every current open bug and incident covered, including
 #3396, whose original "no way to see the rest" is fixed by merged #3398, #3469 and #3638.
 The remaining dispatch defect is that the row's own merged branch PR is not consulted,
 so a session can be handed already-merged work. This is a task-row extension of D-972,
@@ -29,7 +29,7 @@ using D-926's exact-branch lookup, not a duplicate of either.
 
 ## Ruling and what to build
 
-Register Tier 2 row `PICKER-merged-pr-resync` (D-983) after both dependencies land.
+Register Tier 2 row `PICKER-merged-pr-resync` (D-986) after both dependencies land.
 Use D-926's exact-branch PR lookup for an open task row's `branch`, and D-972's
 re-sync carrier for the pick.
 
@@ -65,4 +65,4 @@ remaining acceptance (MCP `search_referrals` offset/total/nextOffset and the
 
 ## Status
 
-- PICKER-merged-pr-resync: todo — registered by CEO review (D-983), 2026-12-21.
+- PICKER-merged-pr-resync: todo — registered by CEO review (D-986), 2026-12-21.
