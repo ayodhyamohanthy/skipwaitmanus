@@ -28989,7 +28989,7 @@
       "syncedTo": "D-759",
       "lane": "deploy-tip-only",
       "branch": "agent/queue/deploy-tip-only",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/deploy-api.yml",
@@ -28998,7 +28998,7 @@
         "scripts/requireGreenRelease.test.ts",
         "docs/plans/assignments.json"
       ],
-      "note": "Measured 19 Dec 2026: main received merges every few minutes from several lanes while .github/workflows/deploy-api.yml runs with `concurrency: group: deploy-api, cancel-in-progress: false` (lines 33-35), so every push queued its own serial run, each doing typecheck, build, two-phase Cloudflare deploy and release verification of its own commit; /api/health stayed on 9f66257c0 while main was b4454422, and the catch-up runs report success while skipping ('main moved on to ...; that commit's own CI decides'). Fix: a resolve-target job that reads the tip of origin/main and the deployed commit from https://skipwait.me/api/health and stops a run whose commit is no longer the tip before it does any work; the run for the current tip deploys exactly its own verified commit. cancel-in-progress stays false: migrate-db and source-retirement must never be cancelled mid-flight. Manual dispatch bypasses the skip. No change to what is deployed, verified, tagged or migrated."
+      "note": "Measured 19 Dec 2026: main received merges every few minutes from several lanes while .github/workflows/deploy-api.yml runs with `concurrency: group: deploy-api, cancel-in-progress: false` (lines 33-35), so every push queued its own serial run, each doing typecheck, build, two-phase Cloudflare deploy and release verification of its own commit; /api/health stayed on 9f66257c0 while main was b4454422, and the catch-up runs report success while skipping ('main moved on to ...; that commit's own CI decides'). Fix: a resolve-target job that reads the tip of origin/main and the deployed commit from https://skipwait.me/api/health and stops a run whose commit is no longer the tip before it does any work; the run for the current tip deploys exactly its own verified commit. cancel-in-progress stays false: migrate-db and source-retirement must never be cancelled mid-flight. Manual dispatch bypasses the skip. No change to what is deployed, verified, tagged or migrated. DONE 2026-12-21 on ordering proof: .github/workflows/deploy-api.yml:64 adds the resolve-target job, and in Deploy API run 50809504831 its resolve-target completed success before release-gate, reviewer-reset-preflight, source-retirement, migrate-db and deploy, so a run is gated on its target before it does any work. The non-tip skip path is unproven: no run has yet exited at resolve-target as non-tip, so done here does not mean proven-skip, and a non-tip run appearing naturally closes that note."
     },
     {
       "id": "PROCESS-nextTask-failopen",
@@ -29045,7 +29045,7 @@
       "syncedTo": "D-759",
       "lane": "deploy-restart-503",
       "branch": "agent/queue/deploy-restart-503",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "src/containerRecovery.ts",
@@ -29053,7 +29053,7 @@
         "docs/plans/DEPLOY-restart-503.md",
         "docs/plans/assignments.json"
       ],
-      "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. DONE 2026-12-21 on a live readback: built as 10a782421 (19 Dec, 23:01) - src/containerRecovery.ts:40-66 retryOnceWhenStarting sends one safe request once more after 400 ms and logs '[container] 503 answered while the container was starting; retried once' with the path and retry status; the packet's three cases are tests at server/cloudflareStoppedContainerRecovery.test.ts:39 (503 then 200 returns the 200 and logs once), :57 (503 twice returns the 503) and :71 (POST/PATCH/PUT/DELETE never retried), with the counter tests at 181-196. Live proof: GET https://skipwait.me/api/health serves containerStartingRetries: 0, the counter this retry increments. A retry firing in the wild is still unobserved: that is a fact about traffic, not a gap in the fix, and the next person should know which of the two it is."
     },
     {
       "id": "DEPLOY-throttle",
@@ -29064,7 +29064,7 @@
       "syncedTo": "D-759",
       "lane": "deploy-throttle",
       "branch": "agent/queue/deploy-throttle",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/deployApiCatchUp.mjs",
@@ -29072,7 +29072,7 @@
         "docs/plans/DEPLOY-throttle.md",
         "docs/plans/assignments.json"
       ],
-      "note": "19 Dec 2026: five 503s on two routes (GET /api/jobs/results four times, GET /api/jobs/:id once), each inside or within minutes of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and main took merges every few minutes so a dispatch followed nearly every green CI completion. Fix: the decision also reads when the newest finished Deploy API run whose release-gate job succeeded finished, and skips inside ten minutes with a reason naming the window; a run that only skipped at the tip gate does not start the window because it never replaced the container. Nothing is dropped, because the next green main CI re-evaluates. Existing checks untouched. Tests: three minutes after a shipped deploy is a skip naming the window; eleven minutes after it deploys again. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "19 Dec 2026: five 503s on two routes (GET /api/jobs/results four times, GET /api/jobs/:id once), each inside or within minutes of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and main took merges every few minutes so a dispatch followed nearly every green CI completion. Fix: the decision also reads when the newest finished Deploy API run whose release-gate job succeeded finished, and skips inside ten minutes with a reason naming the window; a run that only skipped at the tip gate does not start the window because it never replaced the container. Nothing is dropped, because the next green main CI re-evaluates. Existing checks untouched. Tests: three minutes after a shipped deploy is a skip naming the window; eleven minutes after it deploys again. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. SUPERSEDED 2026-12-21, closed and not built: scripts/deployApiCatchUp.mjs:106 records 'DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no longer waits between deploys.' Restoring a ten-minute wait between deploys would reverse that call, so this row is closed rather than implemented. If the deploy path ever gets a throttle back it is a new decision with the founder's name on it, not this row."
     },
     {
       "id": "P0-jobs-sweeps-overdue",
