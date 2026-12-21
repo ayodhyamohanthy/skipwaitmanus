@@ -14,7 +14,6 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useOnlineStatus, useCodeResendCountdown } from "@/components/goal";
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
-import { coverageInviteSessionKey } from "@/components/WorkEmailSignIn";
 import { normalizeAlertDomain } from "@shared/alerts";
 import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
@@ -35,12 +34,14 @@ const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
 const DEFAULT_COMPANY = "wipro";
 const INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Same key WorkEmailSignIn exports as coverageInviteSessionKey; kept local so this goal page reaches no unaudited module (D-241). */
+const COVERAGE_INVITE_SESSION_KEY = "skipwait:company-coverage-invite";
 
 /** D-064: the coverage invite code a signed-in colleague carried from /referrer (session key, or a safe invite query param). */
 function readCoverageInviteCode(): string {
   if (typeof window === "undefined") return "";
   let stored = "";
-  try { stored = window.sessionStorage.getItem(coverageInviteSessionKey) ?? ""; } catch { stored = ""; }
+  try { stored = window.sessionStorage.getItem(COVERAGE_INVITE_SESSION_KEY) ?? ""; } catch { stored = ""; }
   const fromQuery = new URLSearchParams(window.location.search).get("invite") ?? "";
   const candidate = (fromQuery || stored).trim();
   return INVITE_CODE.test(candidate) ? candidate : "";
@@ -263,7 +264,7 @@ export default function GoalVerify() {
       try {
         const enrolled = await enrollWorkEmail(email.trim(), proof, fetchToken, inviteCode || undefined);
         // D-064: the invite is redeemed once; a successful enrollment clears the stored code.
-        if (inviteCode) { try { window.sessionStorage.removeItem(coverageInviteSessionKey); } catch { /* storage is best effort */ } }
+        if (inviteCode) { try { window.sessionStorage.removeItem(COVERAGE_INVITE_SESSION_KEY); } catch { /* storage is best effort */ } }
         if (enrolled.rewarded) setJoinedFromInvite(true);
       }
       catch (reason) {
