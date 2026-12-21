@@ -742,6 +742,87 @@ describe("SEARCH-career-stage-level-query (D-892): a career-stage word is never 
   });
 });
 
+describe("SEARCH-state-code-place-query (D-963): a bare USPS state code is its US region", () => {
+  it.each([
+    ["tx", "region:4736286", "Texas, United States"],
+    ["fl", "region:4155751", "Florida, United States"],
+    ["nj", "region:5101760", "New Jersey, United States"],
+    ["oh", "region:5165418", "Ohio, United States"],
+    ["mi", "region:5001836", "Michigan, United States"],
+    ["ca", "region:5332921", "California, United States"],
+    ["ga", "region:4197000", "Georgia, United States"],
+    ["wa", "region:5815135", "Washington, United States"],
+    ["ma", "region:6254926", "Massachusetts, United States"],
+    ["il", "region:4896861", "Illinois, United States"],
+    ["pa", "region:6254927", "Pennsylvania, United States"],
+    ["nc", "region:4482348", "North Carolina, United States"],
+    ["vt", "region:5242283", "Vermont, United States"],
+    ["wv", "region:4826850", "West Virginia, United States"],
+    ["wy", "region:5843591", "Wyoming, United States"],
+    ["dc", "region:4138106", "District of Columbia, United States"],
+  ] as const)("typeahead suggests %j's state region first", async (query, id, label) => {
+    const found = await findLocationSuggestions(query, index);
+    expect(found.suggestions[0]).toEqual({ id, kind: "region", label });
+  });
+
+  it("keeps the existing country and city suggestions after the state region", async () => {
+    const ca = await findLocationSuggestions("ca", index);
+    expect(ca.suggestions[0]?.id).toBe("region:5332921");
+    expect(ca.suggestions.some(place => place.id === "country:6251999")).toBe(true);
+    const tx = await findLocationSuggestions("tx", index);
+    expect(tx.suggestions[0]?.id).toBe("region:4736286");
+    expect(tx.suggestions.length).toBeGreaterThan(1);
+    const ga = await findLocationSuggestions("ga", index);
+    expect(ga.suggestions[0]?.id).toBe("region:4197000");
+    expect(ga.suggestions.some(place => place.id === "country:2400553")).toBe(true);
+  });
+
+  it("reads an uppercase or padded bare state code the same way", async () => {
+    expect((await findLocationSuggestions("TX", index)).suggestions[0]).toEqual({ id: "region:4736286", kind: "region", label: "Texas, United States" });
+    expect((await findLocationSuggestions("  fl  ", index)).suggestions[0]).toEqual({ id: "region:4155751", kind: "region", label: "Florida, United States" });
+  });
+
+  it.each([
+    ["engineer in tx", "engineer", "tx"],
+    ["engineer in fl", "engineer", "fl"],
+    ["engineer in nj", "engineer", "nj"],
+    ["engineer in oh", "engineer", "oh"],
+    ["engineer in mi", "engineer", "mi"],
+    ["engineer in vt", "engineer", "vt"],
+    ["engineer in wv", "engineer", "wv"],
+    ["engineer in wy", "engineer", "wy"],
+    ["engineer in ca", "engineer", "ca"],
+    ["engineer in ga", "engineer", "ga"],
+    ["engineer in wa", "engineer", "wa"],
+    ["engineer in ma", "engineer", "ma"],
+    ["engineer in il", "engineer", "il"],
+    ["engineer in pa", "engineer", "pa"],
+    ["engineer in nc", "engineer", "nc"],
+    ["software engineer in TX", "software engineer", "tx"],
+  ] as const)("splits %j into query %j and the typed location %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it.each([
+    "engineer in",
+    "engineer or",
+    "engineer in zz",
+    "engineer in part time",
+    "engineer in social media",
+    "engineer in new grad",
+  ])("keeps %j unchanged", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it("keeps the comma-qualified, space-qualified and short-country fixtures unchanged", async () => {
+    expect(await splitTrailingLocation("engineer in austin tx", index)).toEqual({ query: "engineer", location: "austin tx" });
+    expect(await splitTrailingLocation("engineer in austin, tx", index)).toEqual({ query: "engineer", location: "austin tx" });
+    expect(await splitTrailingLocation("engineer in uk", index)).toEqual({ query: "engineer", location: "uk" });
+    expect((await findLocationSuggestions("austin tx", index)).suggestions[0]).toEqual({ id: "city:4671654", kind: "city", label: "Austin, Texas, United States" });
+    expect((await findLocationSuggestions("uk", index)).suggestions[0]).toEqual({ id: "country:2635167", kind: "country", label: "United Kingdom" });
+  });
+});
+
 describe("SEARCH-company-name-place-split (D-979): a whole company name ending in a place alias is a company-name candidate", () => {
   it.each([
     ["goldman sachs", { query: "goldman", location: "sachs" }],
