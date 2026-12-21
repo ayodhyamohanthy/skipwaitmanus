@@ -34724,6 +34724,42 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1019 CEO review (D-515 stand-in, referrer journey review/accept; D-055, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main b69ed26f7): on the referrer's deciding conversation page desktop renders GoalPassReasons whenever deciding && !phone (ReferrerConversation.tsx:347-363) with open={confirm === \"pass\"}, and GoalPassReasons.tsx:29-38 adds a window keydown listener with no open check, no event-target check and no modifier check: any digit 1-7 calls event.preventDefault() and setPicked(option.code); the same page renders PreAcceptQuestionPanel when deciding (ReferrerConversation.tsx:255) and PRE_ACCEPT_QUESTION_ENABLED = true (shared/preAcceptQuestion.ts:7), a claiming referrer gets state can_ask (server/preAcceptQuestionStore.ts:270-279) and the question composer has a textarea (PreAcceptQuestionPanel.tsx:305), so a referrer on desktop who opens Ask one anonymous question and types a digit 1-7 loses the digit from the textarea and silently preselects the matching pass reason in the closed popover; opening Pass privately later shows that reason already checked (aria-checked=true), against shared/passReasons.ts:2 (no surface preselects one); Cmd/Ctrl+1-7 are intercepted too; phone uses GoalSheet (ReferrerConversation.tsx:313-346) and is unaffected; goalComposites.test.tsx:282-288 only fires key 3 on window with open: true and ReferrerConversation.rules.test.tsx stubs the pre-accept read as unavailable. Local reproduction (throwaway vitest test, not committed): a bubbling cancelable keydown 3 on a textarea beside a closed GoalPassReasons gave defaultPrevented === true and radios[2] aria-checked true after opening. Fix per packet docs/plans/REFER-pass-reason-digit-shortcut.md: in GoalPassReasons.tsx handle the digit shortcut only while open is true and the event target is not an INPUT, TEXTAREA, SELECT or contentEditable element, and ignore metaKey/ctrlKey/altKey; keep the open-popover 1-7 shortcut and every other behavior unchanged; red-first tests in goalComposites.test.tsx (closed popover ignores a digit typed in a textarea and does not preventDefault; open popover still checks the third reason on key 3; open popover ignores a digit typed in an input) and ReferrerConversation.rules.test.tsx (with the pre-accept question composer open, a digit keydown on the textarea is not prevented and the pass popover opens with no reason checked). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-pass-reason-digit-shortcut.md."
+    },
+    {
+      "id": "SEARCH-see-all-count",
+      "title": "The search box's \"See all jobs\" link promises all of them and opens the place-filtered seventh: name the count and the place it opens (D-1020, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-see-all-count.md",
+      "tier": 2,
+      "lane": "search-see-all-count",
+      "branch": "agent/queue/search-see-all-count",
+      "status": "todo",
+      "syncedTo": "D-1020",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-see-all-count.md",
+        "docs/plans/tasks/1350-SEARCH-see-all-count.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1020 CEO review (D-515 stand-in, seeker search moment; D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 signed out at 1280, /explore?q=dev with the place Bengaluru prints the count line '324 in Bengaluru · 11,800 across all locations', the list heading 'Matching jobs in Bengaluru', the pager '1 2 3 … 236 Next', and then the link 'See all jobs for “dev”' which opens /jobs?q=dev&location=Bengaluru, whose own page says '324 jobs match this search' with pages 1-7 and the Location filter Bengaluru (work-mode facets On-site 275, Hybrid 47, Remote 2 sum to 324). GET /api/jobs/results?q=dev&loc=Bengaluru&offset=0 answers total 11800, locationTotal 324 (the rank-only read the box's pager uses, SearchJobsPaged.tsx:63-70,116,125); GET /api/jobs/results?q=dev&location=Bengaluru&offset=0 answers total 324 (the strict filter read the link's destination uses); GET /api/search?q=dev answers 20 jobs and no total, and ?q=dev&loc=Bengaluru&locationDetails=1&locDefault=1&offset=0 answers total 11800 and locationTotal 324. UniversalSearchResults.tsx:116-158 builds seeAll as /jobs?q=<rankedQuery>&location=<alertLocation> (a place filter) and :162 renders the label 'See all jobs for “<namedLabel>”' with no place and no count, so the link says 'all' over a seventh of the list and the count above it. Fix per packet docs/plans/SEARCH-see-all-count.md: the label names the set it opens — with a ranked place 'See all 324 jobs for “dev” in Bengaluru' (locationTotal from the same answer as the count line), with no place 'See all 11,800 jobs for “dev”' (total), and the numberless 'See all jobs for “dev”' when the answer carries neither; singular '1 job'; every number from a real answer, never estimated (D-086/D-087); the href, the place filter, the counts, the pager and the paged list's own request stay unchanged. Get the count by sending offset=0 with the box's first page (the route already answers total, locationTotal and nextOffset opt-in, shared/search.ts:25-33,136-137) or by reading the answer SearchJobsPaged already loaded; never claim a count the box does not hold. Red-first tests in client/src/pages/explore/universalSearch.test.tsx or wherever seeAll is pinned; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; live check that /explore?q=dev prints 'See all 324 jobs for “dev” in Bengaluru'. Shares client/src/pages/explore/UniversalSearchResults.tsx and universalSearch.ts with the open SEARCH-* and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, route, filter, ranking-order, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/SEARCH-see-all-count.md."
+    },
+    {
+      "id": "SEARCH-see-all-same-list",
+      "title": "The search box's pager pages 11,800 jobs while its \"See all jobs\" link opens 324: make both open the one ranked list once D-441's place-is-a-preference rule is settled",
+      "row": "ROADMAP",
+      "packet": null,
+      "tier": 3,
+      "lane": "search-see-all-same-list",
+      "branch": "agent/queue/search-see-all-same-list",
+      "status": "architect",
+      "syncedTo": "D-1020",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "note": "D-1020 CEO review (D-441, D-503, D-153, D-437, D-434, D-200, D-085): the same live read that registered SEARCH-see-all-count shows the front door carrying two lists. /explore?q=dev (place Bengaluru) pages 11,800 jobs (pager '1 2 3 … 236 Next') because SearchJobsPaged reads /api/jobs/results with loc only — a rank, no filter (SearchJobsPaged.tsx:63-70,116,125) — while the link below it opens /jobs?q=dev&location=Bengaluru, which the /jobs route reads as a strict filter (324 jobs, pages 1-7). Neither list is wrong; the seeker sees one search answer two numbers. SEARCH-see-all-count fixes the label now (it names the count and place it opens). This row is the deeper unification and needs its packet and a ruling first, so it is registered `architect` (D-109: an agent writes the packet first) and stays P3 until the packet exists: should a place typed or chosen in the search box be a preference (jobs there listed first, D-441's words) or a filter (the /jobs Location box's meaning), and if a preference, does /jobs read loc=<place> from a link while its own Location filter stays strict? When the packet is written it must cover: the box's link, /jobs reading loc additively without changing any existing /jobs link (D-153 zero dead links), the paged list's own heading and count, and EXPLORE-paged-location-copy's no-match sentence (the open row that owns the paged list's copy). No schema, migration, route, filter or ranking-order change until the packet is written and a decision rules the question."
     }
   ]
 }
