@@ -20,7 +20,10 @@ import type { CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import { companySeoPublicationFromSnapshot } from "./sitemapRoutes";
 
 /** How long a page open waits for a missing snapshot before answering "unavailable" (the edge gives up at 8 s). */
-export const COMPANY_SEO_ANSWER_WAIT_MS = 6_000;
+// COMPANY-seo-fast-fallback (owner, 21 Dec 2026): the first visitor to a company page nobody had looked at used
+// to block for six seconds on a cold refresh and then get a 503. The wait is now short, and a cold miss answers with
+// a real page instead of an error, so the refresh continues in the background and the next request picks it up.
+export const COMPANY_SEO_ANSWER_WAIT_MS = 1_500;
 /** Lifetime of a not-found or unavailable answer: short, never indexable, never a cached success. */
 export const COMPANY_SEO_FAILURE_TTL_MS = 60_000;
 /**
@@ -29,6 +32,9 @@ export const COMPANY_SEO_FAILURE_TTL_MS = 60_000;
  * Past it the answer is a plain "unavailable" with no source read, and the visitor's retry finds a later minute.
  */
 export const COMPANY_SEO_COLD_WORLDWIDE_PER_MINUTE = 30;
+// A build that never converges must alert rather than sit behind a page that says "gathering" forever, so a domain
+// that fails this many refreshes in a row reports itself to the error tracker, then again on every further multiple.
+export const COMPANY_SEO_STUCK_AFTER = 3;
 
 export type CompanySeoTarget =
   | { kind: "directory"; identity: Extract<CompanySeoIdentity, { kind: "directory" }>; company: CompanySeoDirectoryCompany }
@@ -115,6 +121,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const now = deps.now ?? (() => Date.now());
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
   const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
+  const refreshFailures = new Map<string, number>();
   // Names discovery proved for a domain, so a failed board read still says whose page it is (bounded, oldest out).
   const provenNames = new Map<string, string>();
   const rememberName = (domain: string, name: string) => {
@@ -177,7 +184,21 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     if (pending) return pending;
     const run = refreshOnce(target, options).finally(() => inflight.delete(key));
     inflight.set(key, run);
-    void run.then(result => record({ event: "refresh", outcome: result, kind: target.kind }), () => record({ event: "refresh", outcome: "error", kind: target.kind }));
+    const failed = (outcome: string) => {
+      const streak = (refreshFailures.get(key) ?? 0) + 1;
+      refreshFailures.set(key, streak);
+      // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
+      const reportable = streak % COMPANY_SEO_STUCK_AFTER === 0;
+      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind });
+    };
+    void run.then(
+      result => {
+        if (typeof result === "string" && result.startsWith("unavailable")) { failed(result); return; }
+        refreshFailures.delete(key);
+        record({ event: "refresh", outcome: result, kind: target.kind });
+      },
+      () => failed("error"),
+    );
     return run;
   }
 
@@ -239,7 +260,11 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     record({ event: "lookup", outcome: "unavailable", kind: target.kind });
     const name = target.kind === "directory" ? target.company.name
       : snapshot?.payload.name ?? provenNames.get(target.identity.domain)?.trim().slice(0, 160) ?? target.identity.domain.slice(0, 160);
-    return { kind: "document", status: 503, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
+    // COMPANY-seo-fast-fallback: a company we know exists but have not gathered yet answers with its own page - name,
+    // what we know, and the action to ask for a referral - rather than a 503. An error page told the visitor the
+    // product was broken when the truth was "still gathering". 503 is reserved for a directory read failure, which
+    // the route still raises as `unreadable`, the one case where we genuinely know nothing.
+    return { kind: "document", status: 200, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
   }
 
   return {
