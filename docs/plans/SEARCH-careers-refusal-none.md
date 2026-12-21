@@ -121,5 +121,5 @@ Source on main `73a547c5d`:
 
 ## Status
 
-- SEARCH-careers-refusal-none: todo — row registered by the D-975 CEO review; build, red-first
+- SEARCH-careers-refusal-none: todo — row registered by the D-981 CEO review; build, red-first
   tests, live readback and evidence to be recorded here.
