@@ -1,0 +1,21 @@
+{
+  "id": "REFER-queue-pass-sheet-radiogroup",
+  "title": "The /queue pass sheet declares role=\"radiogroup\" over plain buttons with no radio role or checked state: use a valid labelled group/list role so the one-tap buttons are announced as buttons (D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-queue-pass-sheet-radiogroup.md",
+  "tier": 2,
+  "lane": "refer-queue-pass-sheet-radiogroup",
+  "branch": "agent/queue/refer-queue-pass-sheet-radiogroup",
+  "status": "todo",
+  "syncedTo": "D-1023",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+    "docs/plans/REFER-queue-pass-sheet-radiogroup.md",
+    "docs/plans/tasks/1354-REFER-queue-pass-sheet-radiogroup.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1023 CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): live 21 Dec 2026 (web 3c6e67f4b): GET https://skipwait.me/queue answers 200; code read 21 Dec 2026 (main 3c6e67f4b): client/src/pages/MyCompanyInbox.tsx:617 renders <ul role=\"radiogroup\" aria-label=\"Pass reason\"> whose children (:618-626) are plain <button type=\"button\"> elements with no role=\"radio\" and no aria-checked, so the list is announced as a radio group with no radios (WAI-ARIA 1.2 requires a radiogroup to own elements with role=\"radio\"; axe aria-required-children), while the conversation phone sheet on the same pass flow uses proper role=\"radio\" + aria-checked (ReferrerConversation.tsx:316-330); the queue sheet is one-tap (each button calls onPass(option.code) immediately, :620), so the honest fix is a plain list/group of buttons with an accessible label. Fix per packet docs/plans/REFER-queue-pass-sheet-radiogroup.md: in client/src/pages/MyCompanyInbox.tsx replace the invalid role=\"radiogroup\" on the pass-reason list (:617) with a valid group/list role (for example role=\"group\" with aria-label=\"Pass reason\", or a plain <ul> with the label) so the one-tap buttons are announced as buttons, not as radios with no checked state; keep the one-tap pass behaviour, the numbers, the rule-named decline choices and every other behaviour unchanged; red-first client/src/pages/myCompanyInbox.pendingStates.test.tsx (open the pass sheet and assert it exposes a labelled group/list of buttons and no radiogroup) and keep the existing pass tests green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-pass-sheet-radiogroup.md."
+}
