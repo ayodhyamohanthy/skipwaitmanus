@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { barePlaceQuery, companyNameSplitCandidate, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, correctPlaceName, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -848,6 +848,73 @@ describe("SEARCH-company-name-place-split (D-979): a whole company name ending i
     ["engineer jobs in london", { query: "engineer jobs", location: "london" }],
   ] as const)("keeps %j out of the company-name guard", async (phrase, split) => {
     expect(await companyNameSplitCandidate(phrase, split, index)).toBe(false);
+  });
+});
+
+describe("SEARCH-place-typo-query (D-960): a misspelled place in the query is corrected", () => {
+  it.each([
+    ["engineer in banglore", "engineer", "bengaluru"],
+    ["engineer in hyderbad", "engineer", "hyderabad"],
+    ["engineer in mumbia", "engineer", "mumbai"],
+    ["engineer in delhy", "engineer", "delhi"],
+    ["engineer in berln", "engineer", "berlin"],
+    ["engineer in singapre", "engineer", "singapore"],
+    ["engineer in tornto", "engineer", "toronto"],
+    ["engineer in chicaog", "engineer", "chicago"],
+  ] as const)("splitTrailingLocation(%j) reads %j in %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it("splitLeadingLocation reads a misspelled leading place before a role word", async () => {
+    expect(await splitLeadingLocation("banglore engineer", index)).toEqual({ query: "engineer", location: "bengaluru" });
+    expect(await splitLeadingLocation("banglore software engineer", index)).toEqual({ query: "software engineer", location: "bengaluru" });
+  });
+
+  it("findLocationSuggestions offers the corrected place first", async () => {
+    expect((await findLocationSuggestions("banglore", index)).suggestions[0]).toEqual({ id: "city:1277333", kind: "city", label: "Bengaluru, Karnataka, India" });
+    const tornto = await findLocationSuggestions("tornto", index);
+    expect(tornto.suggestions[0]).toEqual({ id: "city:6167865", kind: "city", label: "Toronto, Ontario, Canada" });
+    expect(tornto.suggestions.some(place => place.label.startsWith("Thornton"))).toBe(true);
+    expect((await findLocationSuggestions("hyderbad", index)).suggestions[0]).toEqual({ id: "city:1269843", kind: "city", label: "Hyderabad, Telangana, India" });
+    const singapre = await findLocationSuggestions("singapre", index);
+    expect(singapre.suggestions[0]).toEqual({ id: "country:1880251", kind: "country", label: "Singapore" });
+    expect(singapre.suggestions).toContainEqual({ id: "remote:SG", kind: "remote", label: "Remote in Singapore" });
+  });
+
+  it("keeps exact places, countries, common words and short or unknown words unchanged", async () => {
+    expect(await splitTrailingLocation("engineer in bengaluru", index)).toEqual({ query: "engineer", location: "bengaluru" });
+    expect(await splitTrailingLocation("engineer in bangalore", index)).toEqual({ query: "engineer", location: "bangalore" });
+    expect(await splitTrailingLocation("engineer in san francisco", index)).toEqual({ query: "engineer", location: "san francisco" });
+    expect(await splitTrailingLocation("remote in india", index)).toEqual({ query: "remote", location: "india" });
+    expect(await splitTrailingLocation("new grad", index)).toBeNull();
+    expect(await splitTrailingLocation("social media", index)).toBeNull();
+    expect(await splitTrailingLocation("data center", index)).toBeNull();
+    expect(await splitTrailingLocation("part time", index)).toBeNull();
+    expect(await splitTrailingLocation("full time", index)).toBeNull();
+    expect(await splitTrailingLocation("engineer in jobs", index)).toBeNull();
+    expect(await splitTrailingLocation("remote roles", index)).toBeNull();
+    expect(await splitTrailingLocation("work from home", index)).toBeNull();
+    expect(await splitTrailingLocation("entry level", index)).toBeNull();
+    expect(await splitTrailingLocation("engineer in zzzzzz", index)).toBeNull();
+    expect(await splitTrailingLocation("engineer in qqq", index)).toBeNull();
+    expect(await splitTrailingLocation("engineer in zz", index)).toBeNull();
+    expect(await splitTrailingLocation("toronto", index)).toBeNull();
+    expect(await splitLeadingLocation("london engineer", index)).toEqual({ query: "engineer", location: "london" });
+    expect(await splitLeadingLocation("work at stripe", index)).toBeNull();
+    expect(await splitLeadingLocation("apple ios", index)).toBeNull();
+    expect((await findLocationSuggestions("toronto", index)).suggestions).toEqual([{ id: "city:6167865", kind: "city", label: "Toronto, Ontario, Canada" }]);
+    expect((await findLocationSuggestions("zzzzzz", index)).suggestions).toEqual([]);
+  });
+
+  it("correctPlaceName returns the folded canonical name and never changes an exact place or a short word", async () => {
+    expect(await correctPlaceName("banglore", index)).toBe("bengaluru");
+    expect(await correctPlaceName("hyderbad", index)).toBe("hyderabad");
+    expect(await correctPlaceName("berln", index)).toBe("berlin");
+    expect(await correctPlaceName("tornto", index)).toBe("toronto");
+    expect(await correctPlaceName("bengaluru", index)).toBeNull();
+    expect(await correctPlaceName("bangalore", index)).toBeNull();
+    expect(await correctPlaceName("ber", index)).toBeNull();
+    expect(await correctPlaceName("zzzzzz", index)).toBeNull();
   });
 });
 
