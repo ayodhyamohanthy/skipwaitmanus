@@ -141,4 +141,4 @@ merged.
 
 ## Status
 
-Registered by CEO review (D-977, 21 Dec 2026) on main `7d776ed02`; status `todo`, not built.
+- DEPLOY-incident-4166: done — DeepSeek V4.1 Flash · 031b — 2026-12-21 — branch agent/queue/deploy-incident-4166 — verified the three incident fixes on main: 45c9c31d3 (Deploy Web API wait 45 to 12 minutes, deploy-pages.yml:137), 9110c138a (cancelled/skipped CI runs are no verdict, require-green-release.mjs:97-107) and 1109d451a (one main CI concurrency group, ci.yml:23, ciMarkerSkip.test.ts pin); 8 focused test files / 339 tests pass including server/deployTipOnly.test.ts; pnpm check, design-token audit, deploy-trigger check, migration lint and pnpm build pass; Deploy Web run 50733550461 succeeded (release-gate and deploy) and served web 528555206, incident #4166 closed 2026-12-21T05:19:24Z with 0 open incidents, live API 2f9c8e223.
