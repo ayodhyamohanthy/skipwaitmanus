@@ -58,18 +58,13 @@ async function liveWebSha() {
   return liveShaOf(await res.text());
 }
 
-/** D-982: the compare status and changed files between two commits, paginated. */
+/**
+ * D-982: the compare status and changed files between two commits. GitHub returns up to 300 changed
+ * files on the first page of a comparison; a full list means the diff may be truncated.
+ */
 async function compareCommits(base, head) {
-  const files = [];
-  let status = "unknown";
-  for (let page = 1; page <= 5; page++) {
-    const compare = await gh(`/repos/${repo}/compare/${base}...${head}?per_page=100&page=${page}`);
-    if (page === 1) status = compare.status ?? "unknown";
-    const batch = (compare.files ?? []).map(file => file.filename).filter(Boolean);
-    files.push(...batch);
-    if (batch.length < 100) break;
-  }
-  return { status, files };
+  const compare = await gh(`/repos/${repo}/compare/${base}...${head}?per_page=100`);
+  return { status: compare.status ?? "unknown", files: (compare.files ?? []).map(file => file.filename).filter(Boolean) };
 }
 
 /** The newest commit on the branch whose own CI run completed successfully. */
@@ -163,7 +158,9 @@ async function reconcileWeb() {
   }
   const paths = webPathsOf(readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8"));
   const web = comparison.files.filter(file => matchesAnyPath(file, paths));
-  if (!web.length) {
+  // GitHub caps a comparison's file list at 300; a full list may hide a web-path file, so treat it as owed.
+  const truncated = comparison.files.length >= 300;
+  if (!web.length && !truncated) {
     say(`no web-path change between live ${live.slice(0, 9)} and ${green.slice(0, 9)}; nothing owed`);
     return;
   }
@@ -172,7 +169,8 @@ async function reconcileWeb() {
     say(handled);
     return;
   }
-  say(`live web is ${live.slice(0, 9)} but ${green.slice(0, 9)} is green on main with ${web.length} web-path file(s) changed, e.g. ${web[0]}; ${dryRun ? "would dispatch" : "dispatching"} ${workflow}`);
+  const changed = web.length ? `${web.length} web-path file(s) changed, e.g. ${web[0]}` : "a comparison too large to list every file";
+  say(`live web is ${live.slice(0, 9)} but ${green.slice(0, 9)} is green on main with ${changed}; ${dryRun ? "would dispatch" : "dispatching"} ${workflow}`);
   if (dryRun) return;
   await gh(`/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
     method: "POST",
