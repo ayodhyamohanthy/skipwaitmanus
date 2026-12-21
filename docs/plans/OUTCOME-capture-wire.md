@@ -63,6 +63,11 @@ report itself, and open PRs checked 21 Dec 2026 have no outcome-capture wiring.
   conversation showing the prompt, and a live readback after deploy (`GET /api/health` plus the
   admin jobs status naming `outcome-capture-sweep`).
 
+Shares `server/scheduledJobRegistry.ts` and `shared/scheduledJobs.ts` with the open `PUSH-backend`
+row, and `client/src/pages/conversation/ReferrerConversation.tsx` with the open `REFER-packet` and
+`REFER-report-block-entry` rows (and `client/src/pages/conversation/` with `AUDIT-chat-money-guard`);
+whoever lands second merges current main and keeps both changes.
+
 ## Never
 
 - Change the 14/30/60-day schedule, the D-060 daily cap, the stop-at-first-outcome rule, the
