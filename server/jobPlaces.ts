@@ -135,6 +135,16 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     const term = fold(part);
     return term.length === 2 ? usStateByCode.get(term) : undefined;
   };
+  /** D-1036: the country a bare two-letter code names when that code is also a USPS state code (IN India and
+   *  Indiana, GA Gabon and Georgia, CA Canada and California). A code with two meanings is never defaulted to the
+   *  state: on the live API a Deloitte posting at "Delhi CEC, IN" resolved to Indiana, so ?location=Indiana and
+   *  ?location=United States each answered 35 Indian jobs. */
+  const countryForBareCode = (part: string): Place | undefined => {
+    const term = fold(part);
+    if (term.length !== 2) return undefined;
+    const country = byCountry.get(term.toUpperCase());
+    return country && country.countryCode !== "US" ? country : undefined;
+  };
 
   const context = (place: Place): PlaceContext => {
     const ancestors: Place[] = [];
@@ -261,6 +271,15 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     const candidates = candidatesFor(parts[0] ?? "");
     return candidates.filter(candidate => parts.slice(1).every(part => matchesQualifier(candidate, part)));
   };
+  /** The place an unknown venue name starts with, when it lies in this country ("Delhi CEC" in India). */
+  const leadingPlaceIn = (venue: string, country: Place): Place | undefined => {
+    const words = venue.split(/\s+/).filter(Boolean);
+    for (let size = Math.min(2, words.length); size >= 1; size -= 1) {
+      const match = candidatesFor(words.slice(0, size).join(" ")).find(place => place.countryCode === country.countryCode);
+      if (match) return match;
+    }
+    return undefined;
+  };
   /** Most specific part first ("Bengaluru, India"), else broadest first ("India - Bengaluru"); never a mix. */
   const narrowed = (parts: readonly string[]): Place[] => {
     const forward = narrowedOnce(parts);
@@ -283,7 +302,14 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     // A trailing USPS state code ("San Francisco Bay Area, CA") is the state, not a country alias.
     return parts.slice(1).flatMap(part => {
       const state = stateRegionFor(part);
-      if (state) return idsOf(state);
+      if (state) {
+        // D-1036: a code that is also a country's ISO code is that country when the venue's own leading word is a
+        // place in it - "Delhi CEC, IN" and "Bengaluru Eco space, IN" are India, not Indiana - and stays the US
+        // state otherwise ("San Francisco Bay Area, CA" is California, "Fulton County, GA" is Georgia).
+        const country = countryForBareCode(part);
+        const venue = country ? leadingPlaceIn(parts[0] ?? "", country) : undefined;
+        return idsOf(venue ?? state);
+      }
       const candidates = candidatesFor(part);
       const place = candidates.length === 1 ? candidates.at(0) : undefined;
       return place ? idsOf(place) : [];
@@ -323,7 +349,12 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     const outer = outermost(matches);
     // A qualified state name ("Washington, United States") also names US cities; keep its region so
     // state-code jobs match, while an unqualified shared name ("Georgia") stays ambiguous.
-    const placeIds = outer ? [outer.id]
+    // D-1036: a bare code that also names a country ("IN", "GA", "CA") matches both in a filter, so filtering a
+    // country code is never silently the US state that shares its letters. Labels stay the state (option()).
+    const bareState = parts.length === 1 ? stateRegionFor(parts[0] ?? "") : undefined;
+    const bareCountry = bareState ? countryForBareCode(parts[0] ?? "") : undefined;
+    const placeIds = bareState && bareCountry ? [bareState.id, bareCountry.id]
+      : outer ? [outer.id]
       : matches.every(place => place.kind === "city") ? matches.map(place => place.id)
       : parts.length > 1 ? matches.filter(place => place.kind === "region").map(place => place.id)
       : [];
