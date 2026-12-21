@@ -104,7 +104,7 @@ describe("ReferralConversation thread", () => {
       expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
       const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
-      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601");
       expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
       // D-838: the only signed-out request is the public referrer passkey availability probe.
       expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
@@ -125,7 +125,7 @@ describe("ReferralConversation thread", () => {
       expect(within(gate).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
       expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
       const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
-      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
       // D-838: the only signed-out request is the public referrer passkey availability probe.
       expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
     } finally {

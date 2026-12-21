@@ -266,7 +266,8 @@ describe("D-406 seeker email sign-in", () => {
     render(<GoalSignInPage emailLinkEnabled />);
     fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: "ref@acme.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
-    expect(await screen.findByRole("link", { name: "Sign in with your work-email code" })).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "Sign in with your work-email code" });
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
   });
 
   it("referrer side keeps the work-email code only: no personal email, password, social or passkey control", () => {
