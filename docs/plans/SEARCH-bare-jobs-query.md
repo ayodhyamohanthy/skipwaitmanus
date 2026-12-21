@@ -117,3 +117,7 @@ ranking-order change.
 - Main `a063d1696`: `shared/jobsResults.ts:300-303,332-346`; `server/jobExplorerStore.ts:822,838,853`;
   `server/search.ts:979`; `client/src/pages/jobs/JobsResultsPage.tsx:84-109`; D-503, D-783, D-795, D-772, D-777,
   D-796, D-811, D-812, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- SEARCH-bare-jobs-query: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/search-bare-jobs-query.
