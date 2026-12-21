@@ -172,6 +172,12 @@ run the server-rendered list ("2,985 jobs match this search") is in the injected
 complete. Screenshots: `jobs-390-cold5000-sample1.png`, `jobs-1280-cold5000-sample1.png`,
 `jobs-390-sample1.png`, `jobs-1280-sample1.png` (and the before pair).
 
+Post-merge spot check on the merged head build (`PERF_LABEL=merged`, one sample each): warm 390 LCP
+3,356 / commit 3,360 ms, 1280 LCP 3,328 / commit 3,350 ms; cold 5000 ms 390 LCP 3,332 / commit 3,348 ms,
+1280 LCP 3,336 / commit 3,349 ms (`results-merged.json`, `results-cold5000-merged.json`). The warm 390
+sample this time hit a >2 s `/api/jobs/results` answer, so it exercised the bounded-wait path too and
+still met both budgets.
+
 ### Tests
 
 - `shared/jobsListPageHtml.test.ts`: red first — streamed head starts the single same-origin entry module
