@@ -617,6 +617,25 @@
       "epic": "P0-email-code"
     },
     {
+      "id": "QA-verify-fixed-ai-tester-bugs",
+      "title": "Verify and close the open bug/ai-tester issues already fixed in code on current main and live: #3148, #3150, #3152, #3164 (reopen a fix row for any that still reproduces)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-fixed-ai-tester-bugs.md",
+      "tier": 2,
+      "lane": "qa-verify-fixed-ai-tester-bugs",
+      "branch": "agent/queue/qa-verify-fixed-ai-tester-bugs",
+      "status": "todo",
+      "syncedTo": "D-953",
+      "dependsOn": [],
+      "owns": [
+        "docs/qa/fixed-ai-tester-bugs-verification.md",
+        "docs/plans/QA-verify-fixed-ai-tester-bugs.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-953 CEO review (open bug list, D-409/D-591/D-633): four open bug/ai-tester issues are already fixed in code and tests with no comments, PR or queue row, and outside D-633 QA-verify-fixed-bug-issues. #3148 fixed in client/src/components/auth/DeviceAutoPrompt.tsx with deviceAutoPrompt.test.tsx:196,210; #3150 fixed in scripts/autoLand.mjs:173 (BUG-3150 mergeability re-read) with autoLand.test.ts:182-184; #3152 fixed in client/src/components/push/WebPushControls.tsx:108-119 (same-render quiet fields) with webPushControls.test.tsx:202; #3164 fixed in scripts/nextTaskCore.mjs PICKER-empty-landing with nextTaskEmptyPull.test.ts:49. Verify each on current main and live with exact command/URL, response or measurement, release SHA and date in docs/qa/fixed-ai-tester-bugs-verification.md; close verified-fixed issues with an evidence comment; leave any still reproducing open and report blocked so a fix row can be registered. Docs-only; no code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-email-code-server",
       "title": "P0: finish actual inbox and production send proof for the merged sign-in-code repair",
       "row": "ROADMAP",
@@ -33723,7 +33742,7 @@
       "tier": 2,
       "lane": "agent-read-company-bonus",
       "branch": "agent/queue/agent-read-company-bonus",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-978",
       "dependsOn": [],
       "epic": "ROADMAP",
