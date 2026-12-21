@@ -148,6 +148,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/approvals",
   "/admin/approvals/:kind/:id",
   "/admin/catalog-sync",
+  "/admin/companies-import",
   "/admin/flow-health",
   "/admin/partners",
   "/admin/bonuses",
