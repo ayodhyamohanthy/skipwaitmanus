@@ -630,6 +630,42 @@ describe("runUniversalSearch", () => {
     expect(stripeRes.kind).toBe("company-name");
     expect(stripeRes.companies.map(c => c.slug)).toEqual(["stripe"]);
   });
+
+  it("SEARCH-job-title-word-company (D-802): keeps 'sales', 'data' and 'intern' as job-title when a directory suggestion only starts with or contains the word, while exact Stripe and Salesloft stay company-name", async () => {
+    const salesloft = company({ id: 31, slug: "salesloft", name: "Salesloft", domains: ["salesloft.com"] });
+    const databricks = company({ id: 32, slug: "databricks", name: "Databricks", domains: ["databricks.com"] });
+    const ibm = company({ id: 33, slug: "ibm", name: "IBM", domains: ["ibm.com"] });
+    const catalog = [
+      job({ id: 901, title: "Account Executive, Sales", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+      job({ id: 902, title: "Data Analyst", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+      job({ id: 903, title: "Software Engineering Intern", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+    ];
+    const withDirectory = (companies: AdminCompany[]) => deps({
+      loadDirectory: async () => ({ companies, presentIds: new Set() }),
+      searchJobs: async () => catalog,
+    });
+
+    const sales = await runUniversalSearch("sales", withDirectory([salesloft]));
+    expect(sales.kind).toBe("job-title");
+    expect(sales.companies.map(c => c.slug)).toEqual(["salesloft"]);
+    expect(sales.jobs.map(hit => hit.id)).toEqual([901]);
+
+    const data = await runUniversalSearch("data", withDirectory([databricks]));
+    expect(data.kind).toBe("job-title");
+    expect(data.companies.map(c => c.slug)).toEqual(["databricks"]);
+    expect(data.jobs.map(hit => hit.id)).toEqual([902]);
+
+    const intern = await runUniversalSearch("intern", withDirectory([ibm]));
+    expect(intern.kind).toBe("job-title");
+    expect(intern.companies.map(c => c.slug)).toEqual(["ibm"]);
+    expect(intern.jobs.map(hit => hit.id)).toEqual([903]);
+
+    const exactSalesloft = await runUniversalSearch("Salesloft", withDirectory([salesloft]));
+    expect(exactSalesloft.kind).toBe("company-name");
+    expect(exactSalesloft.companies.map(c => c.slug)).toEqual(["salesloft"]);
+    const exactStripe = await runUniversalSearch("Stripe", withDirectory([stripe]));
+    expect(exactStripe.kind).toBe("company-name");
+  });
 });
 
 describe("SEARCH-company-careers-query (D-765): a company name plus careers or jobs", () => {
