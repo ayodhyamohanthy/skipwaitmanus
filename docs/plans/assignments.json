@@ -33384,7 +33384,7 @@
       "lane": "ux-persona-geography-fixes",
       "branch": "agent/queue/ux-persona-geography-fixes",
       "status": "done",
-      "syncedTo": "D-973",
+      "syncedTo": "D-975",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -33424,7 +33424,7 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md"
       ],
-      "note": "D-973 CEO review (owner instruction \"push to repo whatever makes entire platform 10/10\", persona/geography UX audit; D-153, D-437, D-434, D-200, D-085): the 19 Dec 2026 live persona audit found navigation shells changing between pages, Pricing/Plans missing from the mobile app-shell More menu, localized /es and /pt-br landings losing lang after hydration with no visible language switch, skip-link targets missing on landing and sign-in, duplicate <main> landmarks on referrer surfaces, and the /referrer sign-in dialog CTA clipped at 390x844. Fix in the owned client files: add Pricing and Plans to GoalMoreMenu; add Explore/Jobs/Pricing/Plans navigation to /how-it-works; set the landing document language from the path and add a visible English/Espanol/Portugues language switch in the footer; give landing, mobile landing, sign-in and auth-frame mains the main-content skip target; change the referrer surfaces' root <main> to <div> because AppShell owns the single main; tighten the /referrer sign-in dialog padding so the primary CTA fits at 390px. Red-first tests in the owned client suites; no server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+      "note": "D-975 CEO review (owner instruction \"push to repo whatever makes entire platform 10/10\", persona/geography UX audit; D-153, D-437, D-434, D-200, D-085): the 19 Dec 2026 live persona audit found navigation shells changing between pages, Pricing/Plans missing from the mobile app-shell More menu, localized /es and /pt-br landings losing lang after hydration with no visible language switch, skip-link targets missing on landing and sign-in, duplicate <main> landmarks on referrer surfaces, and the /referrer sign-in dialog CTA clipped at 390x844. Fix in the owned client files: add Pricing and Plans to GoalMoreMenu; add Explore/Jobs/Pricing/Plans navigation to /how-it-works; set the landing document language from the path and add a visible English/Espanol/Portugues language switch in the footer; give landing, mobile landing, sign-in and auth-frame mains the main-content skip target; change the referrer surfaces' root <main> to <div> because AppShell owns the single main; tighten the /referrer sign-in dialog padding so the primary CTA fits at 390px. Red-first tests in the owned client suites; no server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
