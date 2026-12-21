@@ -13,8 +13,10 @@ import {
   snapshotUsable,
 } from "./pageSnapshots";
 import { servePageSnapshot, storePageSnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
+import { EMPTY_JOBS_RESULTS_FACETS } from "./jobsResults";
 
 const NOW = Date.parse("2026-12-20T06:00:00.000Z");
+const goodJson = () => JSON.stringify({ jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null });
 const store = (rows: Record<string, { body: ArrayBuffer; storedAt: number; contentType: string | null }>) => {
   const writes: { key: string; storedAt: number }[] = [];
   const value: SnapshotStore & { writes: typeof writes } = {
@@ -24,7 +26,7 @@ const store = (rows: Record<string, { body: ArrayBuffer; storedAt: number; conte
   };
   return value;
 };
-const page = () => new TextEncoder().encode('{"jobs":[]}').buffer;
+const page = () => new TextEncoder().encode(goodJson()).buffer;
 
 describe("the snapshot key", () => {
   it("separates builds and countries, and names the no-location page", () => {
@@ -75,7 +77,7 @@ describe("answering from a stored copy", () => {
     const response = await servePageSnapshot(new Request(url), context(store(rows)));
     expect(response?.status).toBe(200);
     expect(response?.headers.get(SNAPSHOT_AGE_HEADER)).toBe("60");
-    expect(await response?.text()).toBe('{"jobs":[]}');
+    expect(await response?.text()).toBe(goodJson());
   });
 
   it("refuses an old copy rather than serving it as live", async () => {
@@ -102,7 +104,7 @@ describe("warming the copies", () => {
       fetchPage: async url => {
         seen.push(url);
         if (url.includes("Germany")) return new Response("no", { status: 500 });
-        return new Response('{"jobs":[]}', { status: 200, headers: { "content-type": "application/json" } });
+        return new Response(goodJson(), { status: 200, headers: { "content-type": "application/json" } });
       },
     });
     expect(seen[0]).toBe("https://skipwait.me/api/jobs/results?offset=0");
@@ -118,7 +120,7 @@ describe("warming the copies", () => {
 });
 
 describe("storing the page the first visitor just received", () => {
-  const page = () => new Response(JSON.stringify({ jobs: [1, 2] }), { status: 200, headers: { "content-type": "application/json" } });
+  const page = () => new Response(goodJson(), { status: 200, headers: { "content-type": "application/json" } });
   const context = (s: SnapshotStore) => ({ store: s, buildId: "build-1", now: () => NOW });
 
   it("stores a 200 for the default page under this build and country, so the second visitor reads bytes", async () => {
@@ -144,5 +146,54 @@ describe("storing the page the first visitor just received", () => {
     await expect(storePageSnapshot(request, page(), { store: null, buildId: "b", now: () => NOW })).resolves.toBe(false);
     const broken = { read: async () => null, write: async () => { throw new Error("D1 down"); } } as SnapshotStore;
     await expect(storePageSnapshot(request, page(), context(broken))).resolves.toBe(false);
+  });
+});
+
+describe("rejecting an empty or invalid body (P0-jobs-snapshot-empty-body)", () => {
+  const warming = (s: SnapshotStore, fetchPage: (url: string) => Promise<Response>) => warmPageSnapshots({
+    store: s, countries: ["India"], buildId: "b1", origin: "https://skipwait.me", now: () => NOW, fetchPage,
+  });
+
+  it("does not store a 0-byte or invalid warm answer and says why", async () => {
+    for (const [body, reason] of [
+      [new Uint8Array(), "empty body"],
+      ["not json", "invalid body"],
+      [JSON.stringify({ jobs: [] }), "invalid body"],
+    ] as const) {
+      const s = store({});
+      const results = await warming(s, async () => new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+      expect(results.map(r => [r.country, r.stored, r.status, r.reason]))
+        .toEqual([[null, false, 200, reason], ["India", false, 200, reason]]);
+      expect(s.writes).toEqual([]);
+    }
+  });
+
+  it("never overwrites a good stored copy with a bad warm body", async () => {
+    const key = snapshotKey("b1", null);
+    const good = page();
+    const s = store({ [key]: { body: good, storedAt: NOW - 30_000, contentType: "application/json" } });
+    const results = await warming(s, async () => new Response("<html>oops</html>", { status: 200 }));
+    expect(results.every(r => !r.stored && r.reason === "invalid body")).toBe(true);
+    expect(s.writes).toEqual([]);
+    const kept = await s.read(key);
+    expect(kept?.storedAt).toBe(NOW - 30_000);
+    expect(await new Response(kept?.body).text()).toBe(goodJson());
+  });
+
+  it("does not serve an empty or invalid stored body", async () => {
+    const url = "https://skipwait.me/api/jobs/results?offset=0&location=India";
+    for (const body of [new ArrayBuffer(0), new TextEncoder().encode("not json").buffer, new TextEncoder().encode(JSON.stringify({ jobs: [] })).buffer]) {
+      const rows = { [snapshotKey("b1", "India")]: { body, storedAt: NOW, contentType: "application/json" } };
+      expect(await servePageSnapshot(new Request(url), { store: store(rows), buildId: "b1", now: () => NOW })).toBeNull();
+    }
+  });
+
+  it("does not store an empty or invalid body from the first visitor", async () => {
+    const s = store({});
+    const request = new Request("https://skipwait.me/api/jobs/results?offset=0&location=India");
+    for (const body of [new Uint8Array(), "not json", JSON.stringify({ jobs: [] })]) {
+      await expect(storePageSnapshot(request, new Response(body, { status: 200 }), { store: s, buildId: "b1", now: () => NOW })).resolves.toBe(false);
+    }
+    expect(s.writes).toEqual([]);
   });
 });

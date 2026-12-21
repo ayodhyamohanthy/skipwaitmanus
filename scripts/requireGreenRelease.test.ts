@@ -66,8 +66,26 @@ describe("CI verdict for the exact commit", () => {
     for (const status of ["queued", "in_progress", "waiting", "requested", "pending"]) expect(verdict([run({ status, conclusion: null })]).state).toBe("pending");
   });
 
-  it.each(["failure", "cancelled", "timed_out", "action_required", "neutral", "skipped", "stale", "startup_failure", null])("refuses a run that concluded %s", conclusion => {
+  it.each(["failure", "timed_out", "action_required", "neutral", "stale", "startup_failure", null])("refuses a run that concluded %s", conclusion => {
     expect(verdict([run({ conclusion })]).state).toBe("red");
+  });
+
+  it.each(["cancelled", "skipped"])("refuses a commit whose only CI run concluded %s, and says how to get a verdict", conclusion => {
+    const v = verdict([run({ conclusion })]);
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("dispatch the CI workflow");
+  });
+
+  it("does not let a cancelled or superseded run block a commit that a green run already covers", () => {
+    // The 20 Dec 2026 waste: commit 2880bd2c's CI run was cancelled by the next push, and Deploy Web 1463
+    // refused at "Require green CI on this exact commit" although cancel-in-progress says nothing about the code.
+    const pass = run({ id: 1 });
+    for (const conclusion of ["cancelled", "skipped"]) {
+      expect(verdict([pass, run({ id: 2, conclusion })], { 1: jobs() }).state).toBe("green");
+      expect(verdict([run({ id: 2, conclusion }), pass], { 1: jobs() }).state).toBe("green");
+    }
+    // A real failure still decides, cancelled or not.
+    expect(verdict([pass, run({ id: 2, conclusion: "failure" }), run({ id: 3, conclusion: "cancelled" })], { 1: jobs(), 2: jobs() }).state).toBe("red");
   });
 
   it("refuses a run whose required job was skipped, failed, missing or ran on another commit", () => {
@@ -546,7 +564,9 @@ describe.each([
 
   it("keeps manual recovery and lets the gate read Actions", () => {
     expect(wf.text).toMatch(/^ {2}workflow_dispatch:/m);
-    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: read$/m);
+    // The gate must be able to read this commit's CI runs. DEPLOY-supersede-queued needs actions: write
+    // on deploy-api.yml, which includes the read; every other workflow keeps actions: read.
+    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: (?:read|write)$/m);
   });
 });
 
@@ -589,7 +609,9 @@ describe("rollback.yml: deliberate API recovery", () => {
 
   it("waits in the API deploy queue and lets the gate read Actions", () => {
     expect(wf.text).toMatch(/^concurrency:\n {2}group: deploy-api\n {2}cancel-in-progress: false$/m);
-    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: read$/m);
+    // The gate must be able to read this commit's CI runs. DEPLOY-supersede-queued needs actions: write
+    // on deploy-api.yml, which includes the read; every other workflow keeps actions: read.
+    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: (?:read|write)$/m);
   });
 
   // Finding on #876 (D-248 mapping): each leg enters its own gate as its own system. The API
