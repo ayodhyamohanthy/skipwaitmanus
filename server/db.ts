@@ -150,7 +150,7 @@ import { recordReachInviteArrivalSafely } from "./reachInviteStore";
 import { bandedSalesEnabled } from "./billingSettings";
 import { readBandedAllocationTx, readBandedChargeTx, refundBandedDebitTx, spendBandedReferralTx } from "./bandedSpend";
 import { authorizeDeferredAgentPaidSpendTx, completeDeferredAgentPaidSpendTx } from "./agentPaymentGrants";
-import { cancelBandedSubscriptionTx, fulfillBandedExtraReferralsTx, fulfillBandedPlanSubscriptionTx, refundBandedPurchaseTx } from "./bandedGrants";
+import { fulfillBandedExtraReferralsTx, fulfillBandedPlanSubscriptionTx, refundBandedPurchaseTx } from "./bandedGrants";
 import { drizzleBandedGrantDb } from "./bandedGrantStore";
 import { resolveBillingEnvironment } from "./chargebeeEnvironment";
 import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER, demoTestReference, isDemoTestReference } from "./demoTestBilling";
@@ -7239,27 +7239,75 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
+    // PAY-receipt-outcome (owner, 22 Dec 2026): a receipt proves we received an event, not that we applied it, so it
+    // cannot be the thing that decides a redelivery is redundant. The 21 Dec cancellation was recorded and dropped at
+    // 05:14; the 03:06 redelivery found that receipt, returned "duplicate" before any of the park returns below it, and
+    // the app kept reporting a dead subscription as active. Every receipt now records what happened to the event
+    // (applied, parked or dropped), and a redelivery is only redundant when the effect is visible in the account.
     const duplicate = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    const recordReceipt = async (outcome: "applied" | "parked" | "dropped") => {
+      if (duplicate[0]) {
+        await tx.update(subscriptionEvents).set({ outcome }).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId)));
+        return;
+      }
+      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
+    };
+    const isCancellationEvent = input.status === "cancelled" || input.eventType === "subscription_cancelled";
+    // Is this event's effect already true in the account? A cancellation is visible once nothing live still names the
+    // subscription; a grant or extension is visible only when the wallet carries this subscription in this status.
+    const effectVisible = async (): Promise<boolean> => {
+      const namedWallet = (await tx.select().from(tokenBalances).where(eq(tokenBalances.subscriptionId, input.subscriptionId)).limit(1).for("update"))[0];
+      if (isCancellationEvent) {
+        // The wallet is the entitlement clock (bandedSpend grants while a term end is in the future, and a cancellation
+        // clears it). When the wallet's own subscription id has drifted, the founding membership still names the
+        // subscription and the account it was granted to - the same link the apply path uses.
+        const wallet = namedWallet ?? await (async () => {
+          const site = input.site ?? resolveBillingEnvironment();
+          const membership = await bandedGrantDbForSite(tx, site).getMembership({ site, subscriptionId: input.subscriptionId }).catch(() => null);
+          if (!membership?.userId) return undefined;
+          return (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, membership.userId), eq(tokenBalances.role, "job_seeker"))).limit(1).for("update"))[0];
+        })();
+        // No account we can see: the cancellation has not been applied to anything, so a redelivery re-enters (and
+        // parks for review if it still matches nothing).
+        if (!wallet) return false;
+        return wallet.subscriptionStatus === "cancelled";
+      }
+      return Boolean(namedWallet && namedWallet.subscriptionStatus === input.status);
+    };
     if (duplicate[0]) {
       if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
-      if (isRetiredPlanItemPrice(input.itemPriceId)) await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
-      if (isRetiredPlanItemPrice(input.itemPriceId)) return { status: "duplicate" as const };
+      if (isRetiredPlanItemPrice(input.itemPriceId)) {
+        await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
+        return { status: "duplicate" as const };
+      }
       // Reconstruct from the original authoritative wallet/checkout identity before acknowledging.
       const receiptIntent = input.hostedPageId && input.passThruContent
         ? (await tx.select().from(subscriptionCheckoutIntents).where(and(eq(subscriptionCheckoutIntents.hostedPageId, input.hostedPageId), eq(subscriptionCheckoutIntents.checkoutIntentId, input.passThruContent))).limit(1).for("update"))[0] : undefined;
       const receiptWallet = (await tx.select().from(tokenBalances).where(eq(tokenBalances.subscriptionId, input.subscriptionId)).limit(1).for("update"))[0];
-      if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
       const receiptPlan = receiptIntent?.plan ?? input.plan ?? (receiptWallet?.plan !== "free" ? receiptWallet?.plan : undefined);
       if ((receiptWallet || receiptIntent) && (!receiptPlan || (!isBillablePlanId(receiptPlan) && !isBandedPlan(receiptPlan)))) {
         await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: isRetiredPlanId(receiptPlan) ? "plan_retired" : "unsupported_plan" });
       }
-      return { status: "duplicate" as const };
+      if (await effectVisible()) {
+        // The work is done. A redelivery leaves a trace only when the original receipt says we dropped it, so an event
+        // we once discarded silently is never invisible a second time even if the effect is now true for another reason.
+        if (duplicate[0].outcome === "dropped") {
+          await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "unapplied_event", detail: "redelivery_of_dropped_event" });
+        }
+        return { status: "duplicate" as const };
+      }
+      // The effect is not visible, so the original delivery did not apply. Re-applying a cancellation is idempotent
+      // (it only sets cancelled state and stops the renewal); re-applying a grant or extension is not, so that parks.
+      if (!isCancellationEvent) {
+        await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "unapplied_event", detail: "redelivery_of_unapplied_event" });
+        return { status: "ignored" as const, reason: "redelivery_of_unapplied_event" };
+      }
     }
     // D-067: an event naming a retired Pro/Max item price grants nothing, whatever wallet or intent it
     // names (even a kit wallet whose subscription was moved to one). Recorded once so a redelivery is a
     // duplicate; the webhook alerts it (plan_retired) so a human cancels and refunds it in Chargebee.
     if (isRetiredPlanItemPrice(input.itemPriceId)) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await recordReceipt("parked");
       await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
       return { status: "ignored" as const, reason: PLAN_RETIRED_CODE };
     }
@@ -7269,7 +7317,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     // provider event we cannot apply is never recorded-and-forgotten: the owner's bar is that payments never break
     // silently, and a 401 or a dropped cancellation is the loudest version of it.
     const park = async (reason: "unknown_subscription" | "unapplied_event", detail?: string) => {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await recordReceipt("parked");
       await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason, ...(detail ? { detail } : {}) });
     };
     const intent = input.hostedPageId && input.passThruContent
@@ -7324,15 +7372,19 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
           eq(bandedCheckoutIntents.subscriptionId, input.subscriptionId),
         ];
         const [testIntent] = await tx.select({ id: bandedCheckoutIntents.id }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.site, "test"), or(...identities))).limit(1);
+        // D-393: a TEST-site event posted to the live route records nothing here - not even a receipt - so a foreign
+        // test subscription never leaves a trace in the live store.
         if (testIntent) return { status: "ignored" as const, reason: "demo_test_event_on_live_site" };
       }
       // QA-demo-test-billing-parts (D-393): in a live process a TEST-site plan event only ever reaches
       // the fixed demo seeker; another account's TEST event records nothing and grants nothing.
       const bandedUserId = wallet?.userId ?? intent!.userId;
-      if (site === "test" && resolveBillingEnvironment() === "live" && !(await isDemoSeekerUserIdTx(tx, bandedUserId))) return { status: "ignored" as const, reason: "demo_test_non_demo_account" };
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      if (site === "test" && resolveBillingEnvironment() === "live" && !(await isDemoSeekerUserIdTx(tx, bandedUserId))) {
+        return { status: "ignored" as const, reason: "demo_test_non_demo_account" };
+      }
       const currentSubscription = sameSubscription ? wallet : undefined;
       if (currentSubscription?.subscriptionResourceVersion && input.resourceVersion && input.resourceVersion <= currentSubscription.subscriptionResourceVersion) {
+        await recordReceipt("dropped");
         return { status: "stale" as const };
       }
       const userId = wallet?.userId ?? intent!.userId;
@@ -7340,14 +7392,19 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       const now = new Date();
 
       if (input.status === "cancelled" || input.eventType === "subscription_cancelled") {
-        await cancelBandedSubscriptionTx(bandedGrantDbForSite(tx, site), { site, subscriptionId: input.subscriptionId, userId, planId: expectedPlan, now });
+        await recordReceipt("applied");
+        // PAY-cancel-keeps-term (owner, 22 Dec 2026): a cancellation stops the renewal, not the access. He paid for a
+        // month and cancelled minutes later; charging for the month and withdrawing it the same day is worse than
+        // either refunding him or letting the month run. The wallet keeps its plan, its paid-through dates, its credits
+        // and its included referrals, and loses only the subscription id that would have renewed it. Nothing is clawed
+        // back here: what he paid for runs out with the term, and activeBand stops the spend at the term end.
         if (wallet) {
           await tx.update(tokenBalances).set({
-            plan: "free",
+            plan: expectedPlan,
             subscriptionId: null,
             subscriptionStatus: "cancelled",
-            subscriptionCurrentTermStart: null,
-            subscriptionCurrentTermEnd: null,
+            subscriptionCurrentTermStart: wallet.subscriptionCurrentTermStart ?? input.currentTermStart ?? null,
+            subscriptionCurrentTermEnd: wallet.subscriptionCurrentTermEnd ?? input.currentTermEnd ?? null,
             subscriptionResourceVersion: input.resourceVersion ?? null,
           }).where(eq(tokenBalances.id, wallet.id));
         }
@@ -7372,6 +7429,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       });
 
       if (fulfillResult.status === "requires_review") {
+        await recordReceipt("parked");
         return { status: "ignored" as const, reason: fulfillResult.reason ?? "founding_cap_exceeded" };
       }
 
@@ -7400,6 +7458,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
         await tx.update(subscriptionCheckoutIntents).set({ status: "activated" }).where(eq(subscriptionCheckoutIntents.id, intent.id));
       }
 
+      await recordReceipt("applied");
       return {
         status: fulfillResult.status === "applied" ? ("applied" as const) : ("duplicate" as const),
         userId,
@@ -7408,7 +7467,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       };
     }
     if (!expectedPlan || !isBillablePlanId(expectedPlan)) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await recordReceipt("parked");
       // A wallet or intent still stored as Pro/Max is a retired plan (cancel and refund); anything
       // else is a price skipwait.me cannot place, reviewed without a Pro/Max label.
       await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: isRetiredPlanId(expectedPlan) ? "plan_retired" : "unsupported_plan" });
@@ -7416,7 +7475,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     }
     const currentSubscription = sameSubscription ? wallet : undefined;
     if (currentSubscription?.subscriptionResourceVersion && input.resourceVersion && input.resourceVersion <= currentSubscription.subscriptionResourceVersion) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await recordReceipt("dropped");
       return { status: "stale" as const };
     }
 
@@ -7469,7 +7528,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     if (wallet) await tx.update(tokenBalances).set(patch).where(eq(tokenBalances.id, wallet.id));
     else await tx.insert(tokenBalances).values({ userId, role, balance: 0, ...patch });
     if (intent) await tx.update(subscriptionCheckoutIntents).set({ status: retainsAccess ? "activated" : "cancelled" }).where(and(eq(subscriptionCheckoutIntents.id, intent.id), eq(subscriptionCheckoutIntents.status, "pending")));
-    await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+    await recordReceipt("applied");
     // First bank-verified subscription earns the same promo grant as a pack
     // purchase. Idempotent: renewals hit the existing grant row and no-op.
     // A pending schema migration degrades loudly without blocking activation.

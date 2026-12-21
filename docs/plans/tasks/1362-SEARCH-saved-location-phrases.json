@@ -1,0 +1,21 @@
+{
+  "id": "SEARCH-saved-location-phrases",
+  "title": "A saved location switches off the one search box's phrase reading: with the seeker's saved place set, \"remote jobs\" answers 0 (4,855 at locDefault=1), \"engineer in bengaluru\" 2 (12,489) and \"work from home\" 1 (4,855) — read the work-mode phrase and the place typed in the words over a saved location (D-463, D-813, D-514, D-441, D-503, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-saved-location-phrases.md",
+  "tier": 2,
+  "lane": "search-saved-location-phrases",
+  "branch": "agent/queue/search-saved-location-phrases",
+  "status": "todo",
+  "syncedTo": "D-1053",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/search.ts",
+    "server/search.test.ts",
+    "docs/plans/SEARCH-saved-location-phrases.md",
+    "docs/plans/tasks/1362-SEARCH-saved-location-phrases.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey search; D-463, D-813, D-514, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (API 1f5b29b9c, web 2b5aa0659) with the seeker's saved place Gajuwaka, Andhra Pradesh, India (the browser's device saved place): GET https://skipwait.me/api/search?q=remote%20jobs&loc=Gajuwaka%2C%20Andhra%20Pradesh%2C%20India&locationDetails=1&typos=1&offset=0 answers total 0 and locationResult {location Gajuwaka, state none}, while the same query with no loc or locDefault=1 answers 4,855 in the Remote work mode; remote roles 0 vs 4,855, work from home 1 vs 4,855, hybrid jobs 162 vs 3,536, onsite jobs 16 vs 30,330, engineer in bengaluru 2 vs 12,489 (602 in Bengaluru), jobs in bengaluru 2 vs 1,858, software engineer remote 11 vs 3,656; live /explore?q=remote jobs at 1280 with that saved place prints No matching companies yet with no Search results section while the Try chip Remote roles opens /jobs?workMode=remote. Code read (main aa2490204): server/search.ts:1024,1093,1105,1121,1183,1223,1283,1330 each gate the inline-place/work-mode phrase readers behind (!location || locationDefault); Explore.tsx:170 passes locationSource === \"network\" as locationDefault; universalSearch.ts:35-41 sends loc with locDefault=1 only when that is true; server/searchRoutes.ts:55; server/search.test.ts:1202,1259,1314,1384,2388,2536,2669,3977,4128,4232,4323,5153 pin the literal suppression. Fix per packet docs/plans/SEARCH-saved-location-phrases.md: in server/search.ts read the existing work-mode phrases and the place typed in the words even when a saved location is set (the same answers as locDefault=1), a phrase's own place keeps its existing reader, a plain title query keeps the saved location first as today, company names ending in a place, remote alone as the company Remote and exact=1 stay unchanged; update the pinned explicit-location tests to the locDefault=1 answers and add red-first tests; amends the explicit-location-wins clause of D-463/D-813 for word-named places and work-mode phrases. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. /jobs keeps the open rows JOBS-inline-place-query, SEARCH-leading-place-query, SEARCH-remote-place-order, SEARCH-work-mode-place-query and SEARCH-in-place-remote-query. Packet docs/plans/SEARCH-saved-location-phrases.md."
+}
