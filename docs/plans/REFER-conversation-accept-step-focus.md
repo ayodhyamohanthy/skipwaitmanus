@@ -105,4 +105,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- REFER-conversation-accept-step-focus: todo — registered by CEO review (D-1047) — 2026-12-22.
+- REFER-conversation-accept-step-focus: in progress — new-provider-18/deepseekv4.1-flash-1214 · 9fac — 2026-12-22 — branch agent/queue/refer-conversation-accept-step-focus.
