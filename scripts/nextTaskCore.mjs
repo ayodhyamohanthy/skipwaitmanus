@@ -370,6 +370,30 @@ export function postFixFailureProven({ comments = [], changedPaths = [], mergeSh
   return (!web || side(release.web)) && (!api || side(release.api));
 }
 
+/** D-993: a path whose merge changes shipped web or API behaviour (client/, shared/, server/, functions/). */
+export function isDeployedPath(path) {
+  return typeof path === "string"
+    && (path.startsWith("client/") || path.startsWith("shared/") || path.startsWith("server/") || path.startsWith("functions/"));
+}
+
+/** D-993: true when any changed path is deployed; a docs, scripts or workflow-only PR proves no fix. */
+export function hasDeployedPath(paths) {
+  return Array.isArray(paths) && paths.some(isDeployedPath);
+}
+
+/**
+ * D-993: true only when the newest QA comment proves a Still failing run on a release that descends from the merge,
+ * when the merge changed no deployed path (so postFixFailureProven's changed-path sides cannot apply). Both release
+ * SHAs must descend; pre-fix, pending, unreadable or ambiguous comments are false and keep today's state.
+ */
+export function postFixFailureOnRelease({ comments = [], mergeSha, descends }) {
+  if (!/^[0-9a-f]{40}$/.test(String(mergeSha ?? "")) || typeof descends !== "function") return false;
+  const release = qaStillFailingRelease(comments);
+  if (!release) return false;
+  const side = sha => typeof sha === "string" && /^[0-9a-f]{7,40}$/.test(sha) && descends(sha) === true;
+  return side(release.web) && side(release.api);
+}
+
 export const ISSUE_COMMENT_PAGE_SIZE = 100;
 /**
  * PICKER-bug-post-fix-failure: complete pages of one issue's comments (oldest first, as GitHub returns them), with the
@@ -1283,7 +1307,10 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // done (its status is always "todo"), so a landed bug issue is done through its report and merged fix
     // and never carries the landed-report-not-done gap (D-972).
     const newestReport = (byTask.get(id) ?? [])[0] ?? null;
-    const reportedLanded = newestReport?.status === "landed";
+    // D-993: a fresh post-fix round (agent/bug/<n>-r<k>-<slug>, k > 0) is new work; the earlier fix's landed report on
+    // the same issue id must not mark it done (D-942), or the issue stays stale and is never handed out again.
+    const freshBugRound = isBugIssueTask(task) && Number(task.round ?? task.bugRound ?? 0) > 0;
+    const reportedLanded = !freshBugRound && newestReport?.status === "landed";
     const reportGap = reportedLanded && task.status !== "done"
       ? isBugIssueTask(task) ? null : "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded
