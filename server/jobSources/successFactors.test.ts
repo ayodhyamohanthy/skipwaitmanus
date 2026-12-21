@@ -87,9 +87,9 @@ describe("SuccessFactors career sites (issue #4408)", () => {
   });
 });
 
-// D-1030: the provider name carries no blanket permission. A tenant is admitted on its own evidence, and an
+// D-1032: the provider name carries no blanket permission. A tenant is admitted on its own evidence, and an
 // unadmitted tenant is refused before any request is made.
-describe("SuccessFactors admission is per tenant (D-1030)", () => {
+describe("SuccessFactors admission is per tenant (D-1032)", () => {
   const noFetch = () => { throw new Error("a request must not be made for an unadmitted tenant"); };
 
   it("refuses a tenant that is not on the admitted list, without making a request", async () => {

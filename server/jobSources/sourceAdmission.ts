@@ -56,7 +56,7 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
 ];
 
 /**
- * D-1030 (owner, 21 Dec 2026): SuccessFactors is admitted **per tenant**, not as a provider. D-524 keeps the
+ * D-1032 (owner, 21 Dec 2026): SuccessFactors is admitted **per tenant**, not as a provider. D-524 keeps the
  * provider `permanent_no` and says "other tenants NOT CLEARED", which asks for a per-tenant proof rather than a ban
  * on every tenant, so a host is admitted here on its own evidence and no tenant inherits another's clearance.
  *
@@ -91,7 +91,7 @@ export function dispositionOf(provider: string): SourceAdmission | undefined {
  */
 export function isSourceAdmitted(provider: string, host?: string): boolean {
   const key = keyOf(provider);
-  // D-1030: the provider name carries no blanket permission; only an admitted tenant does.
+  // D-1032: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);

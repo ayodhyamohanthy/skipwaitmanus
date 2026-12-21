@@ -32,7 +32,7 @@ export const jobCatalogProviderSchema = z.enum([
   "personio",
   "teamtailor",
   "recruitee",
-  // D-1030 (owner, 21 Dec 2026): admitted per tenant, never as a blanket provider - see sourceAdmission.
+  // D-1032 (owner, 21 Dec 2026): admitted per tenant, never as a blanket provider - see sourceAdmission.
   "successfactors",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
