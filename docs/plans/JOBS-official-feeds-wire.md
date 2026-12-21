@@ -94,7 +94,10 @@ main and keeps both changes.
   conflict:** no public-sector no-referral state was added; D-439, D-501 (1) and D-363 require the
   request door for every company with no verified employee, so the existing no-referrer waiting
   request and CTA remain and §3.17's "no referral request" line needs the owner's ruling. Proof:
-  focused Vitest 8 files / 245 tests (the employer filter was red first); `pnpm check`, design-token
-  audit, migration lint, deploy-trigger check and `pnpm build` pass. Live JobTech readback remains
-  unverified: no Swedish-agency company or `jobtech` source is seeded, so an operator must create
-  both after deploy; the company-page-with-no-request proof does not exist because of the conflict.
+  focused Vitest 8 files / 245 tests and `server/jobSources` + `shared` 172 files / 4,781 tests (the
+  employer filter was red first); `pnpm check`, design-token audit, migration lint, deploy-trigger
+  check and `pnpm build` pass. Live JobTech readback remains unverified: no Swedish-agency company
+  or `jobtech` source is seeded, the admin create route writes `unverified`, and `loadSources` reads
+  only `verified`/`failing`, so an operator must create a company and a verified source (or add a
+  seed row) after deploy; the company-page-with-no-request proof does not exist because of the
+  conflict.
