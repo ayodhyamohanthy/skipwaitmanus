@@ -48,9 +48,14 @@ export default function JobsResultsPage() {
   const desktop = useIsDesktop();
   const online = useOnlineStatus();
   const [notice, setNotice] = useState("");
+  // SEARCH-job-pages-pages (D-545): on /jobs/<id>-<slug> the worker has already written that role's
+  // title, canonical and JobPosting markup. Overwriting them with the listing's /jobs canonical made the
+  // role's own page a duplicate of the listing, so the client leaves the head alone on a job path.
+  const onJobPath = typeof window !== "undefined" && /^\/jobs\/[^/]+\/?$/.test(window.location.pathname);
   useEffect(() => {
+    if (onJobPath) return;
     applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
-  }, []);
+  }, [onJobPath]);
   // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
   // country when they never chose one; a link that names a location, or any filter change, wins.
   // Results wait for that answer (at most the lookup's timeout), so the first list is never worldwide.

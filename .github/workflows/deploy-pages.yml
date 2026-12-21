@@ -197,11 +197,30 @@ jobs:
             // REL-release-verify (D-212): one "Deploy failed: <workflow>" issue
             // labelled incident, opened or updated on failure and closed on the
             // next success, never a comment on whichever issue is newest.
+            // D-982: a superseded incident (the live web is healthy and carries a
+            // commit newer than the incident's commit) closes even when this run
+            // did not succeed, so a cancelled run cannot hold light 7 red after
+            // the web has moved on.
             // Notification must never fail the job: a missing permission only logs.
             const status = `${{ job.status }}`;
             const title = `Deploy failed: ${{ github.workflow }}`;
             const { owner, repo } = context.repo;
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const sha = `${{ github.sha }}`;
+            const liveCommitOf = async () => {
+              try {
+                const res = await fetch('https://skipwait.me/', { headers: { 'cache-control': 'no-cache' } });
+                if (!res.ok) return null;
+                const match = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+                return match ? match[1] : null;
+              } catch { return null; }
+            };
+            const isAhead = async (base, head) => {
+              try {
+                const compared = await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${base}...${head}` });
+                return compared.data.status === 'ahead';
+              } catch { return false; }
+            };
             try {
               const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'incident', per_page: 100 });
               // A person may retitle the incident to name the bug (#2509 was): it is still this workflow's
@@ -212,12 +231,29 @@ jobs:
               // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
               // open (#3846 and #3847); a success closes every one of them, not only the first.
               const matching = open.filter(ours);
-              if (status === 'success') {
+              let remaining = matching;
+              const liveCommit = await liveCommitOf();
+              if (liveCommit) {
+                const superseded = [];
                 for (const issue of matching) {
+                  const incidentCommit = /commit: ([0-9a-f]{40})/.exec(issue.body ?? '')?.[1] ?? null;
+                  if (!incidentCommit || incidentCommit === liveCommit) continue;
+                  if (!(await isAhead(incidentCommit, liveCommit))) continue;
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Superseded: live web carries ${liveCommit}, newer than ${incidentCommit}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed superseded #' + issue.number);
+                  superseded.push(issue.number);
+                }
+                remaining = matching.filter(issue => !superseded.includes(issue.number));
+              }
+              if (status === 'success') {
+                for (const issue of remaining) {
                   await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
                   await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
                   console.log('Closed #' + issue.number);
                 }
+              } else if (liveCommit && liveCommit !== sha && await isAhead(sha, liveCommit)) {
+                console.log('Run commit ' + sha + ' is superseded by live web ' + liveCommit + '; no incident opened');
               } else {
                 try {
                   await github.rest.issues.createLabel({ owner, repo, name: 'incident', color: 'B60205' });
@@ -225,9 +261,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (matching.length > 0) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
-                  console.log('Updated #' + matching[0].number);
+                if (remaining.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: remaining[0].number, body });
+                  console.log('Updated #' + remaining[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);
