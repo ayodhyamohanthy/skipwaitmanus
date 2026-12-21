@@ -181,8 +181,15 @@ export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
-  // D-524: an unadmitted provider is denied before any provider I/O.
-  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
+  // D-524: an unadmitted provider is denied before any provider I/O. D-1029: successfactors is admitted per tenant,
+  // so its token - the tenant host - is what the admission is asked about.
+  if (!isSourceAdmitted(source.provider, source.provider === "successfactors" ? source.boardToken : undefined)) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  if (source.provider === "successfactors") {
+    const { fetchSuccessFactorsJobBoard } = await import("./successFactors");
+    return fetchSuccessFactorsJobBoard(source, opts);
+  }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }

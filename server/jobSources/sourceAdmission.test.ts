@@ -91,3 +91,18 @@ describe("deny before any provider I/O (D-524 (3)/(4))", () => {
     expect(calls.some(url => url.includes("robots.txt"))).toBe(true);
   });
 });
+
+// D-1029 (owner, 21 Dec 2026): successfactors stays permanent_no as a provider, and a tenant is admitted on its own
+// evidence. No tenant inherits another's clearance.
+describe("successfactors is admitted per tenant, never as a provider", () => {
+  it("denies the provider without a tenant host", () => {
+    expect(isSourceAdmitted("successfactors")).toBe(false);
+    expect(sourceAdmission("successfactors").admitted).toBe(false);
+  });
+
+  it("admits only the tenant on the list", () => {
+    expect(isSourceAdmitted("successfactors", "southasiacareers.deloitte.com")).toBe(true);
+    expect(isSourceAdmitted("successfactors", "careers.example.com")).toBe(false);
+    expect(isSourceAdmitted("successfactors", "southasiacareers.deloitte.com.evil.test")).toBe(false);
+  });
+});

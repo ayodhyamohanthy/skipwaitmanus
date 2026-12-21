@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  SUCCESS_FACTORS_MAX_PAGES,
   SUCCESS_FACTORS_PAGE_SIZE,
+  fetchSuccessFactorsJobBoard,
+  successFactorsHostOf,
   decodeHtmlText,
   parseSuccessFactorsJobs,
   successFactorsDate,
@@ -81,5 +84,40 @@ describe("SuccessFactors career sites (issue #4408)", () => {
   it("decodes the entities a title carries and strips tags", () => {
     expect(decodeHtmlText("Manager &amp; Director &lt;SAP&gt;")).toBe("Manager & Director <SAP>");
     expect(decodeHtmlText("  spaced   out  ")).toBe("spaced out");
+  });
+});
+
+// D-1029: the provider name carries no blanket permission. A tenant is admitted on its own evidence, and an
+// unadmitted tenant is refused before any request is made.
+describe("SuccessFactors admission is per tenant (D-1029)", () => {
+  const noFetch = () => { throw new Error("a request must not be made for an unadmitted tenant"); };
+
+  it("refuses a tenant that is not on the admitted list, without making a request", async () => {
+    const result = await fetchSuccessFactorsJobBoard({ provider: "successfactors", boardToken: "careers.example.com" }, { fetchImpl: noFetch as never });
+    expect(result).toEqual({ ok: false, reason: "invalid_input" });
+  });
+
+  it("refuses a token that is not a host at all", async () => {
+    expect(successFactorsHostOf("Deloitte")).toBeNull();
+    expect(successFactorsHostOf("southasiacareers.deloitte.com")).toBe("southasiacareers.deloitte.com");
+    const result = await fetchSuccessFactorsJobBoard({ provider: "successfactors", boardToken: "Deloitte" }, { fetchImpl: noFetch as never });
+    expect(result).toEqual({ ok: false, reason: "invalid_input" });
+  });
+
+  it("walks pages by startrow until a page adds nothing new", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      seen.push(url);
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      const body = start === 0 ? PAGE : PAGE; // the same rows twice: the second page adds nothing
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const result = await fetchSuccessFactorsJobBoard({ provider: "successfactors", boardToken: "southasiacareers.deloitte.com" }, { fetchImpl });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.jobs).toHaveLength(2);
+    expect(seen[0]).toBe("https://southasiacareers.deloitte.com/search/?q=&startrow=0");
+    expect(seen).toHaveLength(2);
+    expect(SUCCESS_FACTORS_MAX_PAGES).toBeGreaterThan(1);
   });
 });

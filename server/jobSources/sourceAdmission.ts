@@ -55,6 +55,25 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
   { id: "common_crawl_jobposting", status: "permanent_no", decision: "D-524", reason: "archive-as-permission or WARC/content bypass; URL metadata can suggest candidates only; each new employer source NOT CLEARED" },
 ];
 
+/**
+ * D-1029 (owner, 21 Dec 2026): SuccessFactors is admitted **per tenant**, not as a provider. D-524 keeps the
+ * provider `permanent_no` and says "other tenants NOT CLEARED", which asks for a per-tenant proof rather than a ban
+ * on every tenant, so a host is admitted here on its own evidence and no tenant inherits another's clearance.
+ *
+ * southasiacareers.deloitte.com, measured 21 Dec 2026: robots.txt disallows /applybutton/, /talentcommunity/,
+ * /emailsubscribe/, /preapply/, /unsubscribe/, /reset/ and similar, and allows /search/ and /job/; the listing is
+ * public and unauthenticated. The read is limited to listing and posting pages - no apply, no talent community, no
+ * subscribe, nothing behind a login, no form submission. If a host's robots or terms change, its admission is
+ * withdrawn rather than grandfathered.
+ */
+export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] as const;
+export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)[number];
+
+/** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
+export function successFactorsHostAdmitted(host: string): boolean {
+  return (ADMITTED_SUCCESS_FACTORS_HOSTS as readonly string[]).includes(host);
+}
+
 const ADMITTED = new Set<string>(EXISTING_SUPPORTED_SOURCES);
 const DISPOSITION_BY_ID = new Map(D524_DISPOSITIONS.map(item => [item.id, item]));
 
@@ -70,8 +89,10 @@ export function dispositionOf(provider: string): SourceAdmission | undefined {
  * decision has added). Unknown keys and every NO disposition answer false, so
  * callers must deny before any provider I/O.
  */
-export function isSourceAdmitted(provider: string): boolean {
+export function isSourceAdmitted(provider: string, host?: string): boolean {
   const key = keyOf(provider);
+  // D-1029: the provider name carries no blanket permission; only an admitted tenant does.
+  if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";

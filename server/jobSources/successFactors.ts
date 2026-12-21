@@ -11,7 +11,9 @@
 //     <td class="colDate"> … <span class="jobDate">Dec 21, 2026</span> …
 // Every row carries the same title twice (a desktop `hidden-phone` copy and a mobile `visible-phone` copy), so
 // the reader takes the first of each field inside a row and never concatenates them.
-import type { NormalizedCatalogJob } from "./greenhouse";
+import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
+import { fetchGuardedText } from "./fetch";
+import { isSourceAdmitted, successFactorsHostAdmitted } from "./sourceAdmission";
 
 export const SUCCESS_FACTORS_PAGE_SIZE = 25;
 
@@ -129,4 +131,50 @@ export function parseSuccessFactorsJobs(html: string, origin: string): Normalize
     });
   }
   return jobs;
+}
+
+/** How many pages one read walks: 25 rows a page, so 60 pages is 1,500 postings, well past a sane board. */
+export const SUCCESS_FACTORS_MAX_PAGES = 60;
+
+/**
+ * The host a SuccessFactors source names. Its token is the tenant host itself, the same shape Teamtailor uses for a
+ * board on the employer's own domain (D-1025): there is no platform-wide identifier, and the tenant is the unit of
+ * admission (D-1029).
+ */
+export function successFactorsHostOf(token: string): string | null {
+  const host = (token ?? "").trim().toLowerCase();
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? host : null;
+}
+
+/**
+ * Reads a SuccessFactors career site: page after page by `startrow` until the portal's own total is reached, a page
+ * yields nothing new, or the page cap is hit. An unadmitted host is refused before any request, and only the admitted
+ * host can be requested at all.
+ */
+export async function fetchSuccessFactorsJobBoard(
+  source: { provider: string; boardToken: string; evidenceUrl?: string },
+  opts: { fetchImpl?: Parameters<typeof fetchGuardedText>[1]["fetchImpl"]; maxPages?: number } = {}
+): Promise<FetchJobBoardResult> {
+  const host = successFactorsHostOf(source.boardToken);
+  if (!host) return { ok: false, reason: "invalid_input" };
+  if (!successFactorsHostAdmitted(host) || !isSourceAdmitted("successfactors", host)) return { ok: false, reason: "invalid_input" };
+  const origin = `https://${host}`;
+  const pages = Math.max(1, Math.min(opts.maxPages ?? SUCCESS_FACTORS_MAX_PAGES, SUCCESS_FACTORS_MAX_PAGES));
+  const jobs: NormalizedCatalogJob[] = [];
+  const seen = new Set<string>();
+  let bytes = 0;
+  let total: number | null = null;
+  for (let page = 0; page < pages; page += 1) {
+    const read = await fetchGuardedText(successFactorsPageUrl(origin, page * SUCCESS_FACTORS_PAGE_SIZE), {
+      allowedHost: [host], maxBytes: 2 * 1024 * 1024, fetchImpl: opts.fetchImpl,
+    });
+    if (!read.ok) return page === 0 ? { ok: false, reason: read.reason } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    bytes += read.bytes;
+    if (total === null) total = successFactorsTotal(read.text);
+    const fresh = parseSuccessFactorsJobs(read.text, origin).filter(job => !seen.has(job.externalId));
+    for (const job of fresh) { seen.add(job.externalId); jobs.push(job); }
+    if (!fresh.length) break;
+    if (total !== null && jobs.length >= total) break;
+  }
+  return { ok: true, notModified: false, jobs, bytes, etag: null };
 }
