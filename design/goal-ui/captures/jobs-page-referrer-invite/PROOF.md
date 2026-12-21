@@ -22,7 +22,10 @@ panel for a role at a company with referrers (id 9002) carries the invitation an
   `/jobs/9002-staff-product-designer`); no redirect to the listing.
 - Measured: the invitation and share prompt are inside the viewport at both widths in both auth
   states, no horizontal overflow, no page errors, no unmocked API calls. The with-referrers probe
-  rendered the invitation with `sharePromptVisible: false` at both widths.
+  rendered the invitation with `sharePromptVisible: false` at both widths. Playwright finds the
+  invitation by its role and accessible name and the share control by its button role and name
+  (`Copy job link`). The signed-in run answers the existing `GET /api/company-referrals/access`
+  read; no endpoint was added.
 - Commands: `pnpm build`, then
   `node design/goal-ui/captures/jobs-page-referrer-invite/capture.mjs`.
 - Limit: these are local synthetic captures. The server-rendered `data-job-page-invitation` markup

@@ -121,6 +121,9 @@ async function captureNoReferrer(width, height) {
   await invitation.waitFor({ state: "visible", timeout: 30_000 });
   const share = page.getByText(shareText);
   await share.waitFor({ state: "visible", timeout: 30_000 });
+  const shareControl = page.getByRole("button", { name: /^(Copy job link|Share job page)$/ });
+  await shareControl.waitFor({ state: "visible", timeout: 10_000 });
+  const shareControlText = await shareControl.textContent();
   const noteLine = page.getByText(note);
   await noteLine.waitFor({ state: "visible", timeout: 10_000 });
   await share.scrollIntoViewIfNeeded();
@@ -139,8 +142,8 @@ async function captureNoReferrer(width, height) {
     sharePrompt: [...document.querySelectorAll("p")].find(node => node.textContent?.startsWith("Know someone at "))?.textContent ?? null,
   }));
   report.push({ scenario: "job detail: company with no referrer", width, height, path: noReferrerPath, finalPath, file,
-    invitationText, invitationHref: href, note, shareText, invitationBox, shareBox, evidence, unmocked, optionalNotFound, pageErrors });
-  console.log(`no-referrer @${width}: href=${href} invitation=${JSON.stringify(invitationBox)} share=${JSON.stringify(shareBox)} overflow=${evidence.overflowX}`);
+    invitationText, invitationHref: href, note, shareText, shareControlText, invitationBox, shareBox, evidence, unmocked, optionalNotFound, pageErrors });
+  console.log(`no-referrer @${width}: href=${href} control=${shareControlText} invitation=${JSON.stringify(invitationBox)} share=${JSON.stringify(shareBox)} overflow=${evidence.overflowX}`);
   await context.close();
 }
 
@@ -152,6 +155,9 @@ async function captureSignedIn(width, height) {
   await invitation.waitFor({ state: "visible", timeout: 30_000 });
   const share = page.getByText(shareText);
   await share.waitFor({ state: "visible", timeout: 30_000 });
+  const shareControl = page.getByRole("button", { name: /^(Copy job link|Share job page)$/ });
+  await shareControl.waitFor({ state: "visible", timeout: 10_000 });
+  const shareControlText = await shareControl.textContent();
   await aside.getByText(note).waitFor({ state: "visible", timeout: 10_000 });
   await share.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
@@ -170,8 +176,8 @@ async function captureSignedIn(width, height) {
     sharePrompt: [...document.querySelectorAll("p")].find(node => node.textContent?.startsWith("Know someone at "))?.textContent ?? null,
   }));
   report.push({ scenario: "job detail: signed-in account with work email unverified", width, height, path: noReferrerPath, finalPath, file,
-    signedIn: true, invitationText: label, invitationHref: href, note, shareText, invitationBox, shareBox, evidence, unmocked, optionalNotFound, pageErrors });
-  console.log(`signed-in @${width}: href=${href} invitation=${JSON.stringify(invitationBox)} share=${JSON.stringify(shareBox)} overflow=${evidence.overflowX}`);
+    signedIn: true, invitationText: label, invitationHref: href, note, shareText, shareControlText, invitationBox, shareBox, evidence, unmocked, optionalNotFound, pageErrors });
+  console.log(`signed-in @${width}: href=${href} control=${shareControlText} invitation=${JSON.stringify(invitationBox)} share=${JSON.stringify(shareBox)} overflow=${evidence.overflowX}`);
   await context.close();
 }
 
