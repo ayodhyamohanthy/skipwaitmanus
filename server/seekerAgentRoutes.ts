@@ -116,6 +116,7 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentPersonalInviteResponseSchema,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsSummarySchema,
@@ -635,6 +636,15 @@ export type SeekerAgentRouteDeps = {
       jobFunction: string | null;
       alreadyRecorded: boolean;
     }>;
+  };
+  /**
+   * D-443 (2), D-983 (AGENT-ACT-personal-invite): the person's own personal invite link store
+   * (`getOrCreatePersonalReferralInvite`), always on the grant owner's user id; the one-time code
+   * row, uniqueness and idempotent replay stay single-sourced with the person's own
+   * `/api/personal-invites/me` route. Optional so an older caller answers 503 until wired.
+   */
+  personalInvite?: {
+    getOrCreate: (userId: number) => Promise<{ inviteCode: string }>;
   };
   /**
    * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
@@ -4159,6 +4169,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+  });
+
+  // ---- AGENT-ACT-personal-invite (D-443 (2), D-983): the grant owner's own personal invite link ----
+  // Same idempotent get-or-create store the person's /api/personal-invites/me route uses: the code
+  // is the grant owner's own shareable link (`https://skipwait.me/start?invite=<inviteCode>`), any
+  // live grant may read it, and nothing is sent, spent or changed beyond the same one-time code row
+  // opening /share creates. The audit detail never records the invite code.
+  const personalInviteLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/personal-invite", personalInviteLimit, async (req, res) => {
+    const action = "agent.personal_invite_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.personalInvite) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+    try {
+      const invite = await deps.personalInvite.getOrCreate(grant.userId);
+      const view = agentPersonalInviteResponseSchema.parse({ invite: { inviteCode: invite.inviteCode } });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
     }
   });
 

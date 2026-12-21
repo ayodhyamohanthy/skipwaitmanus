@@ -622,6 +622,19 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
 /**
+ * D-443 (2), D-983 (AGENT-ACT-personal-invite): the grant owner's own personal invite link as the
+ * agent route answers it — the same `invite.inviteCode` field the person's `/api/personal-invites/me`
+ * route carries, without the legacy `locked` boolean. The code is the person's own shareable link
+ * (`https://skipwait.me/start?invite=<inviteCode>`); it never enters an error or audit detail.
+ */
+export const agentPersonalInviteResponseSchema = z.strictObject({
+  invite: z.strictObject({
+    inviteCode: z.string().trim().min(1).max(64),
+  }),
+});
+export type AgentPersonalInviteResponse = z.infer<typeof agentPersonalInviteResponseSchema>;
+
+/**
  * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
  * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
  * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
@@ -747,6 +760,8 @@ export const AGENT_ERROR = {
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-983 (AGENT-ACT-personal-invite): the personal invite store is unavailable right now. */
+  personalInviteUnavailable: "Personal invite links are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-911 (AGENT-ACT-account-preferences): changing the person's language, time zone or date format needs the `send` scope. */
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
