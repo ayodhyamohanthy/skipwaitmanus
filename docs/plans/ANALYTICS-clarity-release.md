@@ -130,4 +130,4 @@ privacy-text, legal-text or ranking-order change.
 
 ## Status
 
-- ANALYTICS-clarity-release: todo — registered by CEO review (D-881), 2026-12-20.
+- ANALYTICS-clarity-release: in progress — deepseek-v4.1-flash · 3eb4 — 2026-12-21 — branch agent/queue/analytics-clarity-release.
