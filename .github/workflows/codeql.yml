@@ -1,0 +1,60 @@
+# CODEQL-pr-only (21 Dec 2026): the same CodeQL scanning, moved from default setup to advanced setup so it
+# runs where a finding can still stop a merge and stops re-scanning commits it has already scanned.
+#
+# Why: default setup ran a full analysis on every push to main ("Push on main") as well as on every pull
+# request. The push analysis re-scans commits the pull-request analysis already covered, because a commit
+# only reaches main through a scanned PR. Measured on 21 Dec 2026 over the last 30 pushes to main: 30 such
+# runs, one per push, competing with CI and the deploy runs for the same runners. No gate reads them:
+# neither scripts/require-green-release.mjs (which reads ci.yml runs only) nor either main ruleset requires
+# CodeQL, so removing the push trigger takes away no evidence any gate consults.
+#
+# Coverage is deliberately unchanged:
+# - the same three languages default setup analysed (javascript-typescript, actions, python);
+# - the same default query suite, so the same rules and the same findings;
+# - a scheduled scan of main, daily instead of never, so a newly published query still reaches the code on
+#   main's own tree rather than only on the next pull request;
+# - the same permissions and the same "security-events: write" result upload.
+# The only difference is the trigger: pull requests and the daily schedule, not every push to main.
+#
+# THIS FILE CANNOT RUN WHILE DEFAULT SETUP IS ENABLED. GitHub refuses its results with "CodeQL analyses
+# from advanced configurations cannot be processed when the default setup is enabled" - that is what failed
+# PR #3860 on 20 Dec 2026. Landing it needs the repository's code scanning setting switched from default
+# setup to advanced setup in the same step; until then the workflow runs and its upload is rejected, which
+# costs runs and scans nothing new.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions, python]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
