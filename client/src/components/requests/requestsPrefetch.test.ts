@@ -9,18 +9,20 @@ import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchMyRequests, fetchOpenReferralInbox } from "./requestsApi";
 import { fetchSkippyAvailable } from "@/lib/skippyAccess";
-import { REQUESTS_PREFETCH_MAX_AGE_MS } from "@/lib/requestsPrefetch";
+import { AUTH_ME_PREFETCH_MAX_AGE_MS, REQUESTS_PREFETCH_MAX_AGE_MS, takePrefetchedAuthMe } from "@/lib/requestsPrefetch";
 
 const TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
 const SIGNED_IN = "sw-signed-in";
 const MINE = "/api/company-referrals/mine";
 const INTERESTS = "/api/open-referrals/seeker/interests";
 const SKIPPY = "/api/skippie/access";
+const AUTH_ME = `/api/trpc/auth.me?batch=1&input=${encodeURIComponent('{"0":{"json":null,"meta":{"values":["undefined"]}}}')}`;
 const HINT = "sw-home-prefetch-ok";
 const HOLDER = "__swRequests";
+const AUTH_HOLDER = "__swAuthMe";
 
 type Answer = { status: number; body?: unknown } | "network-error";
-type Started = { at: number; mine: Promise<{ status: number }>; interests: Promise<{ status: number }>; skippy: Promise<{ status: number }> };
+type Started = { at: number; mine?: Promise<{ status: number }>; interests?: Promise<{ status: number }>; skippy?: Promise<{ status: number }>; response?: Promise<{ status: number }> };
 const opened: JSDOM[] = [];
 afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
 
@@ -47,23 +49,32 @@ function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, a
 }
 
 describe("index.html starts the /requests reads early (PERF-requests-usable, Refs #2665)", () => {
-  it("starts the mine, open-referral and Skippy access reads with the session cookie on /requests when this browser signed someone in", () => {
+  it("starts the mine, open-referral, Skippy access and auth.me reads with the session cookie on /requests when this browser signed someone in", () => {
     const { calls, started } = boot("https://skipwait.me/requests", { signedIn: true });
     expect(calls).toEqual([
       { url: MINE, credentials: "include" },
       { url: INTERESTS, credentials: "include" },
       { url: SKIPPY, credentials: "include" },
+      { url: AUTH_ME, credentials: "include" },
     ]);
     expect(typeof started[HOLDER]?.at).toBe("number");
+    expect(typeof started[AUTH_HOLDER]?.at).toBe("number");
+    expect(started[AUTH_HOLDER]?.response).toBeDefined();
     expect(started.__swInboxBundle).toBeUndefined();
     expect(started.__swHomeBundle).toBeUndefined();
     expect(started.__swEmployerBilling).toBeUndefined();
   });
 
-  it("starts nothing on /requests on a device where nobody signed in, so signed-out visitors send no request", () => {
+  it("starts the reads and auth.me on /requests without the signed-in localStorage hint, as a cookie-only session (live QA) has", () => {
     const { calls, started } = boot("https://skipwait.me/requests");
-    expect(calls).toEqual([]);
-    expect(started[HOLDER]).toBeUndefined();
+    expect(calls).toEqual([
+      { url: MINE, credentials: "include" },
+      { url: INTERESTS, credentials: "include" },
+      { url: SKIPPY, credentials: "include" },
+      { url: AUTH_ME, credentials: "include" },
+    ]);
+    expect(typeof started[HOLDER]?.at).toBe("number");
+    expect(typeof started[AUTH_HOLDER]?.at).toBe("number");
   });
 
   it("starts nothing on other routes even when this browser signed someone in", () => {
@@ -71,6 +82,7 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
       const { calls, started } = boot(url, { signedIn: true });
       expect(calls, url).toEqual([]);
       expect(started[HOLDER], url).toBeUndefined();
+      expect(started[AUTH_HOLDER], url).toBeUndefined();
     }
     // /explore starts its own directory and default-location reads (PERF-phone-budget-2500, issue 2239).
     const explore = boot("https://skipwait.me/explore", { signedIn: true });
@@ -152,5 +164,38 @@ describe("the /requests fetchers take the early answers once", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("unexpected fetch"))));
     await expect(fetchMyRequests(getToken)).rejects.toThrow("Server is busy");
     await expect(fetchSkippyAvailable(getToken)).resolves.toBe(false);
+  });
+});
+
+describe("the /requests auth.me prefetch is taken once for the matching cookie batch (BUG-2665)", () => {
+  const authHolder = globalThis as unknown as { __swAuthMe?: { at: number; response?: Promise<Response> } };
+  beforeEach(() => { delete authHolder.__swAuthMe; });
+  afterEach(() => { delete authHolder.__swAuthMe; vi.unstubAllGlobals(); });
+
+  it("returns the early auth.me answer once for the exact cookie-authenticated batch", async () => {
+    const early = reply(200, { "0": { result: { data: { json: { id: 404 } } } } });
+    authHolder.__swAuthMe = { at: Date.now(), response: early };
+    await expect(takePrefetchedAuthMe(AUTH_ME)).resolves.toBe(await early);
+    expect(authHolder.__swAuthMe).toBeUndefined();
+    expect(takePrefetchedAuthMe(AUTH_ME)).toBeNull();
+  });
+
+  it("ignores a stale, absent or failed early answer so the app asks normally", async () => {
+    authHolder.__swAuthMe = { at: Date.now() - AUTH_ME_PREFETCH_MAX_AGE_MS - 1, response: reply(200, {}) };
+    expect(takePrefetchedAuthMe(AUTH_ME)).toBeNull();
+    expect(authHolder.__swAuthMe).toBeUndefined();
+    expect(takePrefetchedAuthMe(AUTH_ME)).toBeNull();
+    authHolder.__swAuthMe = { at: Date.now(), response: Promise.reject(new TypeError("Failed to fetch")) };
+    await expect(takePrefetchedAuthMe(AUTH_ME)).resolves.toBeNull();
+  });
+
+  it("does not take the early answer for another request or a bearer-token request", () => {
+    authHolder.__swAuthMe = { at: Date.now(), response: reply(200, {}) };
+    expect(takePrefetchedAuthMe("/api/trpc/auth.me?batch=1&input=%7B%7D")).toBeNull();
+    expect(takePrefetchedAuthMe("/api/trpc/auth.me?batch=1&input=other")).toBeNull();
+    expect(takePrefetchedAuthMe(AUTH_ME, { headers: { Authorization: "Bearer abc" } })).toBeNull();
+    expect(takePrefetchedAuthMe(AUTH_ME, { headers: new Headers({ authorization: "Bearer abc" }) })).toBeNull();
+    expect(authHolder.__swAuthMe).toBeDefined();
+    expect(takePrefetchedAuthMe(AUTH_ME)).not.toBeNull();
   });
 });
