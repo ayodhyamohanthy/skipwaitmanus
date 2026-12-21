@@ -152,4 +152,4 @@ are done; `TECH-one-tap-sign-in-fix` is done (board and open PRs checked 21 Dec 
 
 ## Status
 
-- REFER-prompt-routes: todo — registered by CEO review (D-974) — 2026-12-21.
+- REFER-prompt-routes: in progress — new-provider-19/deepseekv4.1-flash-1214 · 7f19 — 2026-12-21 — branch agent/queue/refer-prompt-routes.
