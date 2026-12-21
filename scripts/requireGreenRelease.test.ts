@@ -464,6 +464,43 @@ describe("require-green-release.mjs as a process", () => {
     } finally { s.close(); }
   });
 
+  it("judges RELEASE_TARGET_SHA when it is a full commit", async () => {
+    const s = await serve(api([run({ head_sha: NEWER })], jobs({}, NEWER)));
+    try {
+      const { code, out } = await cli(s.base, "api", { RELEASE_TARGET_SHA: NEWER });
+      expect(code).toBe(0);
+      expect(out).toContain(`RELEASE GATE PASS (api): ${NEWER}`);
+      expect(s.seen.some(r => r.url.includes(`head_sha=${NEWER}`))).toBe(true);
+    } finally { s.close(); }
+  });
+
+  it("falls back to GITHUB_SHA when RELEASE_TARGET_SHA is empty or not a full commit", async () => {
+    const s = await serve(api([run()], jobs()));
+    try {
+      for (const unresolved of ["", "not-a-commit", "e".repeat(39), "e".repeat(41)]) {
+        const { code, out } = await cli(s.base, "api", { RELEASE_TARGET_SHA: unresolved });
+        expect(code).toBe(0);
+        expect(out).toContain(`RELEASE GATE PASS (api): ${T}`);
+      }
+    } finally { s.close(); }
+  });
+
+  it("keeps a recovery on RECOVERY_COMMIT and its schema comparison on GITHUB_SHA when RELEASE_TARGET_SHA is set", async () => {
+    const base = api([run({ head_sha: OLDER, event: "push" })], jobs({}, OLDER));
+    // If the gate compared the schema against RELEASE_TARGET_SHA, this different contract would refuse it.
+    const s = await serve(url => (url.searchParams.get("ref") === NEWER ? { type: "file", sha: "different-schema" } : base(url)));
+    const summary = path.join(mkdtempSync(path.join(os.tmpdir(), "gate-")), "summary.md");
+    writeFileSync(summary, "");
+    const recovery = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_SHA: T, RELEASE_TARGET_SHA: NEWER, GITHUB_ACTOR: "owner-login", GITHUB_STEP_SUMMARY: summary, RECOVERY_SYSTEM: "api", RECOVERY_COMMIT: OLDER, RECOVERY_CONFIRM: OLDER, RECOVERY_REASON: "schema comparison" };
+    try {
+      const ok = await cli(s.base, "api", recovery, ["--recovery"]);
+      expect(ok.code).toBe(0);
+      expect(ok.out).toContain(`RELEASE GATE PASS (api recovery): ${OLDER}`);
+      expect(s.seen.some(r => r.url.includes("/contents/") && r.url.includes(`ref=${T}`))).toBe(true);
+      expect(s.seen.some(r => r.url.includes(`ref=${NEWER}`))).toBe(false);
+    } finally { s.close(); }
+  });
+
   it("exits 1 without a target or a commit", async () => {
     const s = await serve(api([run()], jobs()));
     try {
@@ -572,13 +609,38 @@ describe.each([
   });
 });
 
+describe("deploy-api.yml release target", () => {
+  const wf = workflow("deploy-api.yml");
+
+  it("passes the resolved target to all three gate invocations and leaves GITHUB_SHA to the workflow", () => {
+    const gates = [...wf.jobs.keys()].flatMap(job => wf.steps(job).filter(s => has(s, /require-green-release\.mjs --target api/)).map(s => ({ job, s })));
+    expect(gates.map(({ job, s }) => `${job}: ${s.name}`)).toEqual([
+      "release-gate: Require green CI on this exact commit",
+      "migrate-db: Re-check green CI before migrating",
+      "deploy: Re-check green CI before deploying",
+    ]);
+    for (const { job, s } of gates) {
+      const producer = job === "migrate-db" ? "source-retirement" : "resolve-target";
+      expect(has(s, new RegExp(`^ {10}RELEASE_TARGET_SHA: \\$\\{\\{ needs\\.${producer}\\.outputs\\.target \\}\\}$`))).toBe(true);
+      expect(has(s, /^\s+GITHUB_SHA:/)).toBe(false);
+    }
+    // GitHub Actions exposes outputs only through direct needs. migrate-db already needs source-retirement,
+    // which resolves the target, so that job publishes it without adding a dependency edge to migrate-db.
+    const sourceJob = (wf.jobs.get("source-retirement") ?? []).join("\n");
+    expect(sourceJob).toContain("      target: ${{ steps.before.outputs.target }}");
+    const before = wf.steps("source-retirement").find(s => s.name === "- id: before");
+    expect(before && has(before, /^ {10}HEAD_SHA: \$\{\{ needs\.resolve-target\.outputs\.target \}\}$/)).toBe(true);
+    expect(before && has(before, /echo "target=\$HEAD_SHA" >> "\$GITHUB_OUTPUT"/)).toBe(true);
+  });
+});
+
 describe("deploy-api.yml migrations", () => {
   it("apply only after the release gate passed, never merely before the deploy job", () => {
     const wf = workflow("deploy-api.yml");
+    // DEPLOY-newest-tested: every job that reads resolve-target's output must need it. migrate-db reads the
+    // same target through source-retirement, which it already needs.
     expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight"]);
     expect(wf.needs("reviewer-reset-preflight")).toEqual(["release-gate"]);
-    // DEPLOY-newest-tested: source-retirement and deploy read needs.resolve-target.outputs.target, and
-    // GitHub Actions exposes a job's outputs only to jobs that list it in needs.
     expect(wf.needs("source-retirement")).toEqual(["release-gate", "resolve-target"]);
     expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
   });
