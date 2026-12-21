@@ -337,3 +337,8 @@ token; this switch is a `VITE_*` value read from a repository secret that was ne
   secret `VITE_CLARITY_PROJECT_ID` (clarity.microsoft.com → Settings → Overview), and proves the consent-gated replay
   loads only after "Accept all"; rollback removes the secret or the line. Packet:
   `docs/plans/ANALYTICS-clarity-release.md`.
+- Built 2026-12-21 (`2ae9a90f0`): the Pages env line carries the D-490 A5/D-481/D-881 release/rollback
+  comment, `server/configContract.test.ts` pins the config contract, and `docs/qa/clarity-release.md`
+  records the empty-id and test-id builds plus the consent/sensitive-path suites. The owner step (add
+  the repository secret `VITE_CLARITY_PROJECT_ID`) and the post-secret live banner and Clarity-request
+  proof remain unverified.
