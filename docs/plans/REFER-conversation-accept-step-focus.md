@@ -105,4 +105,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- REFER-conversation-accept-step-focus: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- REFER-conversation-accept-step-focus: todo — registered by CEO review (D-1040) — 2026-12-22.
