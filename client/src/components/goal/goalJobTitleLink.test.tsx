@@ -21,6 +21,15 @@ describe("GoalJobTitleLink", () => {
     expect(screen.getByRole("heading", { name: "Platform Engineer" })).toBeTruthy();
   });
 
+  it("gives the title link a 44px phone touch target so axe target-size passes on /jobs (issue #4308)", () => {
+    render(<h3><GoalJobTitleLink title="Platform Engineer" companyName="Example Works" applyUrl="https://boards.greenhouse.io/example/jobs/1" /></h3>);
+    const link = screen.getByRole("link", { name: "Platform Engineer" });
+    // SCORECARD-a11y-tap: below 641px the title is a tap target, not an 18px inline line.
+    expect(link.className).toContain("max-gdesk:inline-flex");
+    expect(link.className).toContain("max-gdesk:min-h-11");
+    expect(link.className).toContain("max-gdesk:items-center");
+  });
+
   it("omits the company from the description when none is known", () => {
     render(<GoalJobTitleLink title="Engineer" applyUrl="https://jobs.example.org/1" />);
     expect(describedBy(screen.getByRole("link", { name: "Engineer" }))).toBe("Original posting, opens in a new tab");
