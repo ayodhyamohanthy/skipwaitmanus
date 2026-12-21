@@ -122,10 +122,10 @@ for (const viewport of WIDTHS) {
         await fx.update(users).set({ canonicalPersonId: created }).where(eq(users.id, seeker.id));
       }
       await page.goto("/settings?section=notifications");
-      expect(await page.getByRole("heading", { name: "Alerts beyond email" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Alerts beyond email" })).toBeVisible();
       const section = page.locator('[data-skipwait-screen="alert-channels"]');
-      expect(await section.getByText(/At most one channel message a day/i)).toBeVisible();
-      expect(await section.getByText(/Email stays on/i)).toBeVisible();
+      await expect(section.getByText(/At most one channel message a day/i)).toBeVisible();
+      await expect(section.getByText(/Email stays on/i)).toBeVisible();
       // WhatsApp stays hidden and its endpoints answer 404 while WHATSAPP_ALERTS_ENABLED is false.
       expect(await section.getByText("WhatsApp", { exact: true }).count()).toBe(0);
       expect((await apiInPage(page, "POST", `${ALERT_CHANNELS_PATH}/whatsapp/start`, { phone: "+14155550123" })).status).toBe(404);
@@ -141,8 +141,8 @@ for (const viewport of WIDTHS) {
       // Connect Slack through the real route; only the masked hint is shown.
       await slackInput.fill(SLACK_URL);
       await section.getByRole("button", { name: "Connect Slack for daily alerts" }).click();
-      expect(await section.getByText("Slack connected")).toBeVisible();
-      expect(await section.getByText("https://hooks.slack.com/…")).toBeVisible();
+      await expect(section.getByText("Slack connected")).toBeVisible();
+      await expect(section.getByText("https://hooks.slack.com/…")).toBeVisible();
       await expect(section.getByLabel("Slack webhook URL for daily alerts")).toHaveCount(0);
       const domAfterSlack = await page.evaluate(() => `${document.body.innerText}|${Array.from(document.querySelectorAll("input")).map(input => (input as HTMLInputElement).value).join("|")}`);
       expect(domAfterSlack).not.toContain(SLACK_URL);
@@ -155,8 +155,8 @@ for (const viewport of WIDTHS) {
       const teamsInput = section.getByLabel("Microsoft Teams webhook URL");
       await teamsInput.fill(TEAMS_URL);
       await section.getByRole("button", { name: "Connect Microsoft Teams" }).click();
-      expect(await section.getByText("Microsoft Teams connected")).toBeVisible();
-      expect(await section.getByText("https://contoso.webhook.office.com/…")).toBeVisible();
+      await expect(section.getByText("Microsoft Teams connected")).toBeVisible();
+      await expect(section.getByText("https://contoso.webhook.office.com/…")).toBeVisible();
       await expect(section.getByLabel("Microsoft Teams webhook URL")).toHaveCount(0);
       const domAfterTeams = await page.evaluate(() => `${document.body.innerText}|${Array.from(document.querySelectorAll("input")).map(input => (input as HTMLInputElement).value).join("|")}`);
       expect(domAfterTeams).not.toContain(TEAMS_URL);
@@ -164,7 +164,7 @@ for (const viewport of WIDTHS) {
 
       // Disconnect is one action and leaves no destination.
       await section.getByRole("button", { name: "Disconnect alert channel" }).click();
-      expect(await section.getByRole("group", { name: "Channel" })).toBeVisible();
+      await expect(section.getByRole("group", { name: "Channel" })).toBeVisible();
       await expect.poll(async () => (await apiInPage(page, "GET", ALERT_CHANNELS_PATH)).body, { timeout: 10_000 }).toEqual({ destination: null });
       info.annotations.push({ type: "ALERTS-channels-release proof", description: `Composed real-server/MySQL Slack and Teams connect, masked hints, validation error, disconnect and WhatsApp-off at ${viewport.width}: ${results.length} states with 0 overflow and 0 axe WCAG 2.2 AA findings.` });
     } finally {
