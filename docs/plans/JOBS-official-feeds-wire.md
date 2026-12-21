@@ -80,4 +80,6 @@ main and keeps both changes.
 
 - `JOBS-official-feeds-wire`: registered by CEO review on 21 Dec 2026 (main `fad652fec`), without a new
   decision row because the register is at D-999 and the picker parser rejects D-1000 until
-  `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`. Build not started.
+  `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`.
+- `JOBS-official-feeds-wire`: **in progress** by DeepSeek V4.1 Flash · a41f (claim `81c826198`,
+  21 Dec 2026; auto-land held because main CI was running and the live release was red). Build started.
