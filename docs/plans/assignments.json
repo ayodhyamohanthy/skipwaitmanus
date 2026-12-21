@@ -33145,8 +33145,8 @@
       "tier": 2,
       "lane": "group-qa-gaps",
       "branch": "agent/queue/group-qa-gaps",
-      "status": "todo",
-      "syncedTo": "D-949",
+      "status": "done",
+      "syncedTo": "D-968",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [

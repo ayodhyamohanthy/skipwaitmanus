@@ -67,3 +67,27 @@ real provider mapping land" and no lane is assigned those fixes.
   composed journey passes on the exact candidate SHA with the switches off; the QA acceptance doc
   lists no remaining blocking gap.
 - `GROUP-release` then has only the owner's wording question left.
+
+## Resolution (2026-12-21, new-provider-18/deepseekv4.1-flash-1214 · dc53)
+
+- Gap 1: a group seat binds its wallet by plan and term dates, never the shared provider
+  subscription id (`server/groupPlanGrants.ts`, `server/groupPlanGrantStore.ts`,
+  `server/bandedSpend.ts`); the journey grants both seats.
+- Gap 2: the real adapter opens one hosted page per component — `checkout_new_for_items` for a
+  recurring plan component (first-invoice-only discount) and `checkout_one_time_for_items` for a
+  one-time referrals component (`server/groupPlanProvider.ts`, `server/groupPlanCheckout.ts`).
+- Gap 3: production witness prices identically-priced orders under both open pooling readings and
+  resolves the institution 10% from the admin institution-approval store (migration 0177,
+  `server/groupPlanInstitutionApprovals.ts`, admin route `POST /api/admin/group-plans/institutions`).
+- Gap 4: a settled payment enqueues the activation email automatically; the reconcile batch
+  enqueues any paid allocation with no obligation (`enqueueMissingPaid`).
+- Gap 5: admin route `POST /api/admin/group-plans/refunds` calls `recoverRefund`; the journey uses it.
+- Gap 6: the candidate proposal view and list omit `buyerId` and `idempotencyKey`.
+- Gap 7: D-968 ruling — banded plan wallets resolve to their banded label and paid open-request
+  cap (8/15/30), catalog-only features at Free level.
+- Gap 8: the seat term starts at candidate claim and runs one full calendar month (D-413 (4)).
+- Gap 9: the claim route returns the allocation UUID, not the numeric activation-outbox id.
+
+## Status
+
+- `GROUP-qa-gaps`: done — PR #4134 — new-provider-18/deepseekv4.1-flash-1214 · dc53 — 2026-12-21 — branch agent/queue/group-qa-gaps
