@@ -72,14 +72,14 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable"; jobs?: unknown[]; updatedAt?: string };
+  const legacy = body as { kind?: "company-name" | "job-title"; companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable"; jobs?: unknown[]; updatedAt?: string };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
   });
   const discovered = legacy.discovered ?? [];
   return {
-    kind: companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title",
+    kind: legacy.kind ?? (companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title"),
     query: q,
     companies,
     discovered,
@@ -1141,5 +1141,50 @@ describe("Enter and Find take the top company suggestion (AUDIT-first-minute-pol
     expect(commit.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(commit);
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+  });
+});
+
+describe("SEARCH-job-title-word-company (D-802): a job-title answer commits to its first job, not a prefix company suggestion", () => {
+  const salesloft = { ...searchRow("wipro"), slug: "salesloft", name: "Salesloft", initials: "SL", domains: ["salesloft.com"] };
+  const jobHit = {
+    id: 701, companySlug: "tcs", companyName: "TCS", title: "Account Executive, Sales", locations: ["Bengaluru"],
+    applyUrl: "https://careers.tcs.com/jobs/sales-701", publishedAt: null, level: 5, referrerPresence: "none",
+  };
+  const salesAnswer = () => ({ status: 200, body: { kind: "job-title", companies: [salesloft], jobs: [jobHit] } });
+  const renderSales = async () => {
+    flag.on = true;
+    stub(q => (q === "sales" ? salesAnswer() : { status: 200, body: { companies: [] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "sales" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    return box;
+  };
+
+  it("Enter opens the first job's company with that job's link, never /explore/salesloft", async () => {
+    const box = await renderSales();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
+    const drawer = await screen.findByTestId("goal-drawer");
+    expect((within(drawer).getByLabelText(/Job link/) as HTMLInputElement).value).toBe(jobHit.applyUrl);
+  });
+
+  it("Find opens the first job's company with that job's link, never /explore/salesloft", async () => {
+    await renderSales();
+    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=tcs", { replace: true });
+    expect(go).not.toHaveBeenCalledWith("/explore/salesloft");
+  });
+
+  it("an exact Salesloft company answer still opens /explore/salesloft", async () => {
+    flag.on = true;
+    stub(() => ({ status: 200, body: { kind: "company-name", companies: [salesloft], jobs: [] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "Salesloft" } });
+    await screen.findByRole("option", { name: "Salesloft" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/salesloft");
   });
 });

@@ -12,3 +12,13 @@ export function referrerSignInHref(returnTo = "/referrer-setup"): string {
 export function safeReturnTo(value: string | null | undefined, fallback = "/referrer-setup"): string {
   return value && /^\/(?!\/)[^\s\\]*$/.test(value) ? value : fallback;
 }
+
+/**
+ * Paths that are referrer surfaces (D-030, D-055, D-222, D-467, D-947): the shell's signed-out
+ * Sign in opens the work-email sign-in, and the seeker allowance pill and early-bird claim offer
+ * stay hidden. `/drive/:slug` (a public drive page for seekers too) and `/invite` (a seeker
+ * request mode beside the referrer invite mode) stay shared surfaces.
+ */
+export function isReferrerSurfacePath(path: string): boolean {
+  return /^\/(?:queue|referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$)|drives\/new(?:\/|$)|verified-history(?:\/|$))/.test(path);
+}
