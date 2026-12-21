@@ -39,3 +39,7 @@ No server route, schema, migration, login rule, identity, privacy, legal text, p
 ## Acceptance and proof
 
 Red-first `goalEmailReview.test.tsx` fails before and passes after; affected email-review component suites stay green; `pnpm check` and `pnpm build`; snapshots/captures at 390 and 1280 of the error state with the next step (D-547); required CI green and normal protected landing.
+
+## Status
+
+- REFER-review-link-dead-end: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/refer-review-link-dead-end.
