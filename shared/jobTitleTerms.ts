@@ -570,22 +570,27 @@ export function queryHasJobTitleWords(rawQuery: string): boolean {
 
 /**
  * P0-title-search (D-500): decides whether text search is `"company-name"` or `"job-title"`.
- * - Directory company matches always count as `"company-name"`.
+ * - A directory company match counts as `"company-name"` only when the query has no job-title
+ *   words, or when the directory match is an exact name/alias match (D-802).
  * - A worldwide (discovered) name counts as `"company-name"` ONLY when its normalized name
  *   equals the query, OR starts with the query AND the query has no job-title words.
  *   So `"software engineer"` (Wikidata `"SOFEL"`) and `"sales"` (`"Salesforce"`) stay `"job-title"`,
  *   while `"Stripe"`, `"Razorpay"` or `"Zeta"` remain `"company-name"`.
+ * `exactDirectoryMatchesCount` is the number of directory matches whose name or alias equals the
+ * query. A prefix/contains directory suggestion ("Salesloft" for "sales") is not exact and leaves
+ * a job-title-word query as `"job-title"`.
  */
 export function classifyTextSearchKind(
   query: string,
   directoryMatchesCount: number,
   discovered: readonly Pick<DiscoveredCompany, "name">[],
+  exactDirectoryMatchesCount = 0,
 ): "company-name" | "job-title" {
-  if (directoryMatchesCount > 0) return "company-name";
+  const hasTitleWords = queryHasJobTitleWords(query);
+  if (directoryMatchesCount > 0 && (!hasTitleWords || exactDirectoryMatchesCount > 0)) return "company-name";
   const qNorm = normalizeComparableCompanyName(query);
   if (!qNorm) return "job-title";
 
-  const hasTitleWords = queryHasJobTitleWords(query);
   const countsAsCompany = discovered.some(candidate => {
     const cNorm = normalizeComparableCompanyName(candidate.name);
     if (!cNorm) return false;

@@ -67,6 +67,14 @@ describe("shared/jobTitleTerms (P0-title-search, D-500)", () => {
       classifyTextSearchKind("razorp", 0, [{ name: "Razorpay" }]),
     ).toBe("company-name");
   });
+  it("SEARCH-job-title-word-company (D-802): keeps a job-title word as job-title when directory matches are only prefix/contains, but company-name on an exact directory match", () => {
+    expect(classifyTextSearchKind("sales", 1, [], 0)).toBe("job-title");
+    expect(classifyTextSearchKind("data", 2, [], 0)).toBe("job-title");
+    expect(classifyTextSearchKind("intern", 1, [], 0)).toBe("job-title");
+    expect(classifyTextSearchKind("sales", 1, [], 1)).toBe("company-name");
+    expect(classifyTextSearchKind("Stripe", 1, [], 1)).toBe("company-name");
+    expect(classifyTextSearchKind("wip", 1, [], 0)).toBe("company-name");
+  });
 });
 
 describe("shared/jobTitleTerms: a term is a word, never letters inside another word (D-500 follow-up)", () => {

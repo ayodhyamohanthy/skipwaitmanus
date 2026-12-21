@@ -29720,6 +29720,32 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-role-remote-place-query.md",
+      "syncedTo": "D-957",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-role-remote-place-query",
+      "title": "\"engineer remote jobs in india\" and \"software engineer remote jobs in usa\" search \"engineer remote\" as title words instead of the Remote work mode with the role in that place: read <role words> remote [job-search word] plus \"in <place>\" or a trailing place as the Remote work mode with the role words in that place (D-957)",
+      "lane": "search-role-remote-place-query",
+      "branch": "agent/queue/search-role-remote-place-query",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/SEARCH-role-remote-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-957 CEO review (seeker journey, search; D-813, D-833, D-772, D-798, D-811, D-857, D-861, D-770, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API de39dc424, web aa70aba2) GET /api/search?q=engineer%20remote%20jobs%20in%20india&locationDetails=1&offset=0 answers kind job-title, total 81, locationResult {location india, state matched, query engineer remote}, splitQuery engineer remote; ?q=software%20engineer%20remote%20jobs%20in%20india 11; ?q=engineer%20remote%20jobs%20in%20bengaluru 81 (locationResult bengaluru none); ?q=software%20engineer%20remote%20jobs%20in%20usa 11; GET /api/jobs/results?q=engineer%20remote%20jobs%20in%20india&offset=0 answers total 11, splitLocation india, splitQuery engineer remote; ?q=software%20engineer%20remote%20jobs%20in%20india 1; ?q=engineer%20remote%20jobs%20in%20bengaluru 0; ?q=software%20engineer%20remote%20jobs%20in%20usa 4; while GET /api/jobs/results?q=engineer&workMode=remote&location=India&offset=0 answers 23, ?q=software%20engineer&workMode=remote&location=India 7, ?q=engineer&workMode=remote&location=Bengaluru 3, ?q=software%20engineer&workMode=remote&location=United%20States 241; leading-remote controls work: GET /api/search?q=remote%20engineer%20jobs%20in%20india 23 (splitWorkMode remote, splitLocation india, splitQuery engineer), ?q=remote%20software%20engineer%20jobs%20in%20india 7, ?q=bengaluru%20remote%20engineer%20jobs 3, ?q=engineer%20remote%20jobs 11878 (locationResult remote matched query engineer). Code: server/search.ts remoteInPlaceQuery only accepts words before the place that start with remote; splitLeadingRemote only reads a leading remote; stripJobSearchWord leaves engineer remote as title words; server/jobExplorerStore.ts D-798 trailing-place block only helps a bare remote phrase (isBareRemotePhrase(engineer remote) false); shared/jobsResults.ts splitLeadingRemote/isBareRemotePhrase/leadingRemotePlace. Fix: read <role words> remote [job-search word] plus in <place> or a trailing place as the Remote work mode with the role words in that place on both /api/search and /jobs (workMode remote + location filter), returning kind job-title, the place's remote jobs for the role, total = remote-in-place count for the role (India 23/7, Bengaluru 3, USA 241), locationResult {location <place>, state matched, query <role words>}, splitWorkMode remote, splitLocation <place>, splitQuery <role words>; explicit loc wins; remote engineer jobs in india (D-813), bengaluru remote engineer jobs (D-833), engineer remote jobs (D-772), remote engineer jobs, remote in india, work from home jobs in india (D-861), engineer in bengaluru (D-770), jobs in bengaluru (D-795) and every existing fixture unchanged. Red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/jobs/JobsResultsPage.test.tsx (and shared/jobsResults.test.ts if a helper is added); live readback after deploy. Shares server/search.ts, shared/jobsResults.ts and server/jobExplorerStore.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/JOBS-freshness-watchdog-condition.md",
       "syncedTo": "D-784",
       "status": "done",
@@ -33257,6 +33283,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-972 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-942, D-509, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): D-942 added reportGap in scripts/nextTaskCore.mjs:1240-1246 (reportedLanded && task.status !== \"done\" ? \"landed-report-not-done\") and statusBoard :2037-2038 maps it to state \"stale (landed report)\"; bug-issue tasks are synthesized by bugIssueTask/bugIssueTaskFromBranch with status \"todo\" hardcoded (:229,251) and have no assignments row, so a landed bug task can never be done — BUG-3632 (issue #3632 OPEN, labels bug/automated; fix PR #3643 merged c0ab02432 2026-12-19T16:33:54Z; latest report d2cb694e2 landed) prints 'in progress · stale (landed report)' in --status; reportedLanded also sets done (:1273) and open false (:1275), so a latest-landed/todo assignment row is skipped by every hand-off with no re-sync path — main d9d5eb90d --status prints 'Report/row mismatches: 4 latest-landed row(s) not done; 27 done row(s) whose latest report is not landed' with REFER-setup-gate (PR #4125 baea85aeb, report 4d3d24312, todo, syncedTo D-936), PERF-phone-budget-2500 (PR #4126 5e753cf7c, report 3d05b3d45, todo, syncedTo D-941) and REFER-door-entries (PR #4131 0e26cfb76, report ae9aba232, todo, syncedTo D-948), all merged ancestors of d9d5eb90d. Register Tier 2 row PICKER-landed-report-resync (packet docs/plans/PICKER-landed-report-resync.md): exempt isBugIssueTask from the landed-report-not-done gap so landed bug tasks show done; hand a non-bug latest-landed/todo row as a resync pick that sets its row status done (never as a build); reconcile the three rows to done; red-first scripts/nextTask.test.ts cases keeping the D-942 cases; validate queueJsonCanonical --check, taskRows --check, validateAssignments [] and the scripts/ suites; set this row done and emit --report landed in its landing PR. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-report-resync.md."
+    },
+    {
+      "id": "REFER-prompt-routes",
+      "title": "The device auto-prompt and the remaining referrer-route checks miss /drives/new and /verified-history: a signed-out visitor there can get Google One Tap or the seeker passkey prompt, a 401 opens the seeker sign-in and the two-role switch says Go to referring (D-030, D-510, D-408)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-prompt-routes.md",
+      "tier": 2,
+      "lane": "refer-prompt-routes",
+      "branch": "agent/queue/refer-prompt-routes",
+      "status": "todo",
+      "syncedTo": "D-974",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/deviceAutoPrompt.ts",
+        "shared/deviceAutoPrompt.test.ts",
+        "client/src/components/auth/DeviceAutoPrompt.test.tsx",
+        "client/src/lib/signInRedirect.ts",
+        "client/src/lib/signInRedirect.test.ts",
+        "client/src/components/goal/SignedInAs.tsx",
+        "client/src/components/goal/signedInAs.test.tsx",
+        "docs/plans/REFER-prompt-routes.md",
+        "docs/plans/tasks/1297-REFER-prompt-routes.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-974 CEO review (referrer journey sign-in; D-030, D-510, D-511, D-408, D-538, D-947, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): shared/deviceAutoPrompt.ts:30-33 REFERRER_ROOTS lists /refer, /referrer, /referrer-home, /referrer-setup, /verify, /queue, /post-opportunity and /email-review but not the live referrer routes /drives/new (client/src/App.tsx:311-313, GoalCreateDrive signed-out gate :218-224) or /verified-history (App.tsx:290-292, GoalVerifiedHistory signed-out gate :122-125), and classifyLocation (:54-70) classifies both as seeker; DeviceAutoPrompt is mounted app-wide (client/src/_core/auth.tsx:156) and maybeRunDeviceAutoPrompt (client/src/components/auth/DeviceAutoPrompt.tsx:361-399) then takes the seeker branch (:384-399) instead of the referrer work-email-passkey branch (:377-383): with a saved seeker passkey hint and an email field it calls the seeker passkey routes (attemptConditionalPasskey :199-206), otherwise after the 1.5 s wait it calls runGoogleOneTap (:395). Live 21 Dec 2026: GET https://skipwait.me/api/auth/device-auto-prompt/availability answers {\"enabled\":true,\"oneTap\":true} (server/_core/workosAuth.ts:589-592); /drives/new and /verified-history answer 200. Same two missing routes in client/src/lib/signInRedirect.ts:8 (REFERRER_SURFACES) so a 401 on those routes sends the person through startLogin (client/src/const.ts:7-12; client/src/main.tsx:97-100) to /sign-in instead of /sign-in?intent=referrer&returnTo=..., and in client/src/components/goal/SignedInAs.tsx:84-101 (REFERRER_SURFACE) so roleSwitchFor offers a two-role person Go to referring on a referring page (AccountMenu.tsx:56, SignedInWelcome.tsx:44). Fix per packet docs/plans/REFER-prompt-routes.md: add /drives/new and /verified-history to REFERRER_ROOTS in shared/deviceAutoPrompt.ts and to signInRedirect.ts and SignedInAs.tsx (or delegate to isReferrerSurfacePath from @/lib/referrerSignIn when D-947 has landed); red-first tests in shared/deviceAutoPrompt.test.ts (referrerPaths :10-14), client/src/components/auth/DeviceAutoPrompt.test.tsx (:209-223), client/src/lib/signInRedirect.test.ts (:13-23) and client/src/components/goal/signedInAs.test.tsx (:92-95); keep the work-email-only rule (D-030) and every seeker or shared route unchanged; do not touch D-947's owns beyond importing its helper if present. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-prompt-routes.md."
     }
   ]
 }
