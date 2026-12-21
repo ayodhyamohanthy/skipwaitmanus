@@ -2,7 +2,7 @@
 // 50-role page, total count and numbered page links the app shows, as real anchors a plain fetch can follow.
 import { jobPath } from "./jobPath";
 import {
-  jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE,
+  jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE, locatedJobsNoMatchSentence,
   type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
 } from "./jobsResults";
 import { searchListUpdatedLabel } from "./search";
@@ -72,19 +72,35 @@ function updatedMarkup(updatedAt: string | undefined, now: Date): string {
 
 export function jobsListMarkup(response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): string {
   const pagination = jobsResultsPagination(page, response.total);
-  const count = `<p role="status"><strong>${response.total.toLocaleString("en-US")}</strong> ${response.total === 1 ? "job matches" : "jobs match"} this search.${updatedMarkup(response.updatedAt, now)}</p>`;
-  const roles = response.jobs.map(job => {
+  // D-1029: a loc link is a ranked place; a strict location filter wins whenever both are present.
+  const rankedPlace = filters.location !== undefined ? undefined : filters.loc;
+  const rankedTotal = rankedPlace !== undefined ? response.locationTotal : undefined;
+  const count = rankedPlace !== undefined && rankedTotal !== undefined
+    ? `<p role="status"><strong>${rankedTotal.toLocaleString("en-US")}</strong> in ${escapeHtml(rankedPlace)} · <strong>${response.total.toLocaleString("en-US")}</strong> across all locations${updatedMarkup(response.updatedAt, now)}</p>`
+    : `<p role="status"><strong>${response.total.toLocaleString("en-US")}</strong> ${response.total === 1 ? "job matches" : "jobs match"} this search.${updatedMarkup(response.updatedAt, now)}</p>`;
+  const roleItem = (job: JobsResultsJob) => {
     const company = `<a href="/explore/${encodeURIComponent(job.companySlug)}">${escapeHtml(job.companyName)}</a>`;
     const where = job.locations.length ? job.locations.join(" · ") : "Location not specified";
     const facts = [where, job.workMode !== "unknown" ? WORK_MODE_LABELS[job.workMode] : null, job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null].filter(Boolean).join(" · ");
     const posted = dayOf(job.publishedAt);
     return `<li><a href="${escapeHtml(jobPath(job))}">${escapeHtml(job.title)}</a> — ${company} · ${escapeHtml(facts)}${posted ? ` · Posted <time datetime="${escapeHtml(posted)}">${escapeHtml(posted)}</time>` : ""}</li>`;
-  }).join("");
+  };
+  const list = (jobs: JobsResultsJob[]) => `<ul aria-label="Job results">${jobs.map(roleItem).join("")}</ul>`;
+  let body: string;
+  if (response.total === 0) body = `<p>No jobs match this search.</p>`;
+  else if (rankedPlace !== undefined && rankedTotal !== undefined) {
+    const here = response.jobs.filter(job => job.locationMatch === true);
+    const elsewhere = response.jobs.filter(job => !here.includes(job));
+    body = (here.length > 0
+      ? `<h2>Matching jobs in ${escapeHtml(rankedPlace)}</h2>${list(here)}`
+      : `<p>${escapeHtml(locatedJobsNoMatchSentence(rankedPlace, rankedTotal, elsewhere.length > 0))}</p>`)
+      + (elsewhere.length > 0 ? `<h2>Matching jobs in other locations</h2>${list(elsewhere)}` : "");
+  } else body = list(response.jobs);
   return `<main data-skipwait-snapshot="jobs">`
     + `<h1>Browse roles worth a referral.</h1>`
     + `<p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p>`
     + count
-    + (response.total === 0 ? `<p>No jobs match this search.</p>` : `<ul aria-label="Job results">${roles}</ul>`)
+    + body
     + jobsListPaginationMarkup(pagination, filters, selectedId)
     + `<p><a href="/start">Request a referral for a role link you already have</a> · <a href="/explore">Explore companies</a></p>`
     + `</main>`;

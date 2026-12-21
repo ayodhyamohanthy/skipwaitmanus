@@ -123,3 +123,55 @@ describe("streamed /jobs page (D-744)", () => {
     expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
   });
 });
+
+describe("D-1029: a ranked loc page", () => {
+  const inPlace = { ...job, id: 92, title: "Bengaluru Engineer", locations: ["Bengaluru"], locationMatch: true };
+  const elsewhere = { ...job, id: 93, title: "London Engineer", locations: ["London"], locationMatch: false };
+  const ranked = (changes: Partial<JobsResultsResponse> = {}) => page({ jobs: [inPlace, elsewhere], total: 11800, locationTotal: 324, ...changes });
+  const filters = { q: "dev", location: undefined, loc: "Bengaluru" };
+
+  it("renders the paged list's count line, split headings and page links carrying loc", () => {
+    const html = jobsListMarkup(ranked(), filters, null, 1);
+    expect(html).toContain('<p role="status"><strong>324</strong> in Bengaluru · <strong>11,800</strong> across all locations</p>');
+    expect(html).toContain("<h2>Matching jobs in Bengaluru</h2>");
+    expect(html).toContain("<h2>Matching jobs in other locations</h2>");
+    expect(html.indexOf("Matching jobs in Bengaluru")).toBeLessThan(html.indexOf("Bengaluru Engineer"));
+    expect(html.indexOf("Bengaluru Engineer")).toBeLessThan(html.indexOf("Matching jobs in other locations"));
+    expect(html.indexOf("Matching jobs in other locations")).toBeLessThan(html.indexOf("London Engineer"));
+    expect(html).toContain('href="/jobs?q=dev&amp;loc=Bengaluru&amp;page=2" rel="next" aria-label="Next page"');
+    expect(html).toContain('href="/jobs?q=dev&amp;loc=Bengaluru&amp;page=236" aria-label="Page 236"');
+  });
+
+  it("says truthfully when no in-place job is on this page", () => {
+    const noHere = jobsListMarkup(ranked({ jobs: [elsewhere] }), filters, null, 1);
+    expect(noHere).toContain("No more jobs in Bengaluru on this page. Here are jobs in other locations.");
+    expect(noHere).not.toContain("<h2>Matching jobs in Bengaluru</h2>");
+    expect(noHere).toContain("<h2>Matching jobs in other locations</h2>");
+    const emptyPlace = jobsListMarkup(ranked({ jobs: [elsewhere], locationTotal: 0 }), filters, null, 1);
+    expect(emptyPlace).toContain("No matching jobs in Bengaluru right now. Here are jobs in other locations.");
+  });
+
+  it("keeps the total line and flat list for an older API without locationTotal", () => {
+    const flat = jobsListMarkup(page({ jobs: [inPlace, elsewhere], total: 11800 }), filters, null, 1);
+    expect(flat).toContain("<strong>11,800</strong> jobs match this search.");
+    expect(flat).not.toContain("<h2>Matching jobs in ");
+    expect(flat).not.toContain("in Bengaluru ·");
+    expect(flat.match(/<ul aria-label="Job results">/g)?.length).toBe(1);
+  });
+
+  it("never ranks over a strict location filter and escapes the place text", () => {
+    const strict = jobsListMarkup(ranked(), { q: "dev", location: "Bengaluru" }, null, 1);
+    expect(strict).toContain("<strong>11,800</strong> jobs match this search.");
+    expect(strict).not.toContain("<h2>Matching jobs in ");
+    const escaped = jobsListMarkup(ranked(), { q: "dev", location: undefined, loc: "<Bengaluru>" }, null, 1);
+    expect(escaped).toContain("&lt;Bengaluru&gt;");
+    expect(escaped).not.toContain("<Bengaluru>");
+  });
+
+  it("keeps the ranked total in the ItemList JSON-LD", () => {
+    const html = renderJobsListPage(SHELL, ranked(), filters, null, 1);
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="jobs-list">(.*?)<\/script>/.exec(html ?? "");
+    const parsed = JSON.parse(ld?.[1] ?? "null") as { numberOfItems: number };
+    expect(parsed.numberOfItems).toBe(11800);
+  });
+});

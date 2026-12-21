@@ -216,6 +216,37 @@ describe("functions/jobs (numbered pages)", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it("D-1029: renders /jobs?q=dev&loc=Bengaluru as the ranked place page", async () => {
+    const inPlace = { ...job(1), locations: ["Bengaluru"], locationMatch: true };
+    const elsewhere = { ...job(2), locations: ["London"], locationMatch: false };
+    const { ctx, next, fetchMock } = context("?q=dev&loc=Bengaluru", {
+      api: () => new Response(JSON.stringify(results({ jobs: [inPlace, elsewhere], total: 11800, locationTotal: 324 })), { status: 200 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://skipwait.me/api/jobs/results?q=dev&loc=Bengaluru&offset=0"]);
+    expect(html).toContain("<strong>324</strong> in Bengaluru · <strong>11,800</strong> across all locations");
+    expect(html).toContain("<h2>Matching jobs in Bengaluru</h2>");
+    expect(html).toContain("<h2>Matching jobs in other locations</h2>");
+    expect(html).toContain('href="/jobs?q=dev&amp;loc=Bengaluru&amp;page=2"');
+    expect(html).toContain(`<a href="${jobPath(inPlace)}">Platform Engineer 1</a>`);
+  });
+
+  it("D-1029: keeps a strict location filter over loc on the server-rendered /jobs", async () => {
+    const { ctx, next, fetchMock } = context("?q=dev&location=Bengaluru&loc=India", {
+      api: () => new Response(JSON.stringify(results({ total: 324 })), { status: 200 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://skipwait.me/api/jobs/results?q=dev&location=Bengaluru&offset=0"]);
+    expect(html).toContain("<strong>324</strong> jobs match this search.");
+    expect(html).not.toContain("<h2>Matching jobs in ");
+  });
+
   it("closes the streamed shell without a list when the API fails after the shell is sent", async () => {
     let resolveApi!: (value: Response) => void;
     const apiPromise = new Promise<Response>(resolve => { resolveApi = resolve; });
