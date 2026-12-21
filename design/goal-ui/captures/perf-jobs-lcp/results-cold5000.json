@@ -1,0 +1,59 @@
+{
+  "origin": "http://127.0.0.1:4179",
+  "api": "https://skipwait.me",
+  "apiDelayMs": 5000,
+  "results": [
+    {
+      "width": 390,
+      "sample": 1,
+      "status": 200,
+      "ttfbMs": 160,
+      "responseEndMs": -1,
+      "lcpMs": 3332,
+      "lcpElement": "H1:Browse roles worth a referral.",
+      "commitMs": 3338,
+      "failed": [],
+      "elapsedMs": 7365,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | Loading | Find | Referrals offered | My referrals | Inbox | More"
+    },
+    {
+      "width": 390,
+      "sample": 2,
+      "status": 200,
+      "ttfbMs": 160,
+      "responseEndMs": -1,
+      "lcpMs": 3304,
+      "lcpElement": "H1:Browse roles worth a referral.",
+      "commitMs": 3318,
+      "failed": [],
+      "elapsedMs": 7340,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | Loading | Find | Referrals offered | My referrals | Inbox | More"
+    },
+    {
+      "width": 1280,
+      "sample": 1,
+      "status": 200,
+      "ttfbMs": 161,
+      "responseEndMs": -1,
+      "lcpMs": 3348,
+      "lcpElement": "P:Counts show matches with the other filters applied. Date win",
+      "commitMs": 3357,
+      "failed": [],
+      "elapsedMs": 7390,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day | Past 7 days | Past 30 days | Location | Clear | Company | Any company | ▾ | Work mode | Any work mode | On-site | Hybrid | Remote | Work mode not specified | Employment type | Any employment type | Full-time | Part-time | Contract | Temporary | Internship | Level | Any level | Intern / trainee | Entry /"
+    },
+    {
+      "width": 1280,
+      "sample": 2,
+      "status": 200,
+      "ttfbMs": 159,
+      "responseEndMs": -1,
+      "lcpMs": 3336,
+      "lcpElement": "P:Counts show matches with the other filters applied. Date win",
+      "commitMs": 3343,
+      "failed": [],
+      "elapsedMs": 7375,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day | Past 7 days | Past 30 days | Location | Clear | Company | Any company | ▾ | Work mode | Any work mode | On-site | Hybrid | Remote | Work mode not specified | Employment type | Any employment type | Full-time | Part-time | Contract | Temporary | Internship | Level | Any level | Intern / trainee | Entry /"
+    }
+  ]
+}

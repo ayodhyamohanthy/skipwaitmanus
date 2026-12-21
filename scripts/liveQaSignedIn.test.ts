@@ -46,7 +46,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
           let width = 0, current = "", menuOpen = false, savedOpen = false, savedSettled = false;
           let savedResponse: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
-          const menuChecks = new Map<string, number>(); // BUG-4404: a signed-out first render shows the button after a reload
+          const menuChecks = new Map<string, number>(); // BUG-4402/BUG-4404: a signed-out first render shows the button after a reload
           const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
           return {
             setViewportSize: async (v: { width: number }) => { width = v.width; },
@@ -530,6 +530,18 @@ describe("runLiveQa", () => {
     expect(route.accountMenuCapture).toBe("seeker/billing-390-account-menu.png");
     expect(h.calls.filter(c => c === `GOTO ${ORIGIN}/billing 390`)).toHaveLength(2);
     expect(h.calls.filter(c => c === "CLICK Account menu seeker/billing@390")).toHaveLength(1);
+  });
+
+  it("BUG-4402: reloads a route once when the account menu is not visible because the page rendered signed-out, then passes", async () => {
+    const h = harness({ pages: { "seeker/suggest-company@1280": { accountMenuButtonAfterRetry: true } } });
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(0);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/suggest-company" && r.width === 1280);
+    expect(route.fails).toEqual([]);
+    expect(route.accountMenuError).toBeUndefined();
+    expect(route.accountMenuCapture).toBe("seeker/suggest-company-1280-account-menu.png");
+    expect(h.calls.filter(c => c === `GOTO ${ORIGIN}/suggest-company 1280`)).toHaveLength(2);
+    expect(h.calls.filter(c => c === "CLICK Account menu seeker/suggest-company@1280")).toHaveLength(1);
   });
 
   it("records a missing Sign out item, closes the menu with Escape, and never selects it", async () => {

@@ -267,10 +267,20 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
               if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
               if (!(role === "seeker" && NO_ACCOUNT_MENU.includes(route))) {
                 const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
-                const menuError = await checkAccountMenu(page, async () => {
+                const captureMenu = async () => {
                   await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
                   current.accountMenuCapture = path.relative(io.outDir, menuFile);
-                });
+                };
+                let menuError = await checkAccountMenu(page, captureMenu);
+                // BUG-4402: a deploy can restart the API container while the run is in flight, so auth.me can hang and
+                // the page renders signed-out past the wait. Reload the route once and check again before failing it.
+                if (menuError === "button Account menu is not visible") {
+                  await visit(page, role, route, viewport, current, io, redact);
+                  if (!current.navigationError) {
+                    if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
+                    menuError = await checkAccountMenu(page, captureMenu);
+                  }
+                }
                 if (menuError) current.accountMenuError = menuError;
               }
             }
