@@ -5,7 +5,7 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -241,7 +241,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -373,6 +373,17 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       remove: async (userId: number, alertId: number) => (await getSeekerJobAlertsStore()).remove(userId, alertId),
     },
     /**
+     * D-443 (2), D-734 (AGENT-ACT-company-alerts): the person's own watched-company
+     * alert store (`listSeekerAlerts`, `createSeekerAlert`, `setSeekerAlertPaused`,
+     * `deleteSeekerAlert`), always on the grant owner's user id.
+     */
+    companyAlerts: {
+      list: (userId: number) => listSeekerAlerts(userId),
+      create: (userId: number, input: { companyDomain?: unknown }) => createSeekerAlert(userId, input),
+      setPaused: (userId: number, alertId: number, paused: boolean) => setSeekerAlertPaused(userId, alertId, paused),
+      remove: (userId: number, alertId: number) => deleteSeekerAlert(userId, alertId),
+    },
+    /**
      * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
      * (`listSavedRoles`, `setSavedRole`), always on the grant owner's user id.
      */
@@ -414,6 +425,22 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       unblock: (blockerUserId, blockId) => defaultUnblockUser(blockerUserId, blockId),
       findCounterpart: (userId, referralRequestId) => defaultFindCounterpart(userId, referralRequestId),
     },
+    /**
+     * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for employer
+     * talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
+     * `removeSeekerTalentHide`), always on the grant owner's user id.
+     */
+    talentHides: {
+      list: userId => listSeekerTalentHides(userId),
+      add: (userId, input) => addSeekerTalentHide(userId, input),
+      remove: (userId, hideId) => removeSeekerTalentHide(userId, hideId),
+    },
+    /**
+     * D-443 (2), D-878 (AGENT-ACT-notifications): the person's own private updates
+     * (`listNotifications`, `markNotificationRead`), always on the grant owner's user id.
+     */
+    listNotifications: (userId: number) => listNotifications(userId),
+    markNotificationRead: (userId: number, notificationId: number) => markNotificationRead(userId, notificationId),
     /**
      * D-443 (2), D-764 (AGENT-ACT-profile): the person's own profile, setup and
      * work-item functions, always on the grant owner's user id, so the same rows,

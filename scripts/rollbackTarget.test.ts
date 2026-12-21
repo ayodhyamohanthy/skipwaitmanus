@@ -282,7 +282,7 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
     expect(classify).toBeGreaterThanOrEqual(0);
     expect(steps[classify]).toMatch(/BEFORE_SHA: \$\{\{ github\.event\.before \}\}/);
     expect(steps[wait]).toMatch(/if: steps\.api-changes\.outputs\.classification == 'runtime'/);
-    expect(steps[wait]).toMatch(/RELEASE_API_WAIT_MINUTES: "45"/);
+    expect(steps[wait]).toMatch(/RELEASE_API_WAIT_MINUTES: "12"/);
     expect([classify < wait, wait < deploy]).toEqual([true, true]);
   });
 
