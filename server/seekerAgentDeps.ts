@@ -41,6 +41,8 @@ import {
   VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
 } from "../shared/vouchEvidence";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
+import { defaultReferralBonusStore } from "./referralBonusStore";
+import { bonusPagesEnabled } from "./referralBonusRoutes";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
@@ -241,7 +243,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "companyBonusReports" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -604,6 +606,22 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     companySuggestions: {
       list: (userId: number) => listMyCompanySuggestions(userId),
       create: (userId, input) => createCompanySuggestion(userId, input),
+    },
+    /**
+     * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
+     * report store (`defaultReferralBonusStore`), always on the grant owner's user id; the
+     * validation, company-slug rule, unknown/hidden-company 404 and five-a-day cap stay
+     * single-sourced.
+     */
+    companyBonusReports: {
+      enabled: () => bonusPagesEnabled(),
+      report: async (userId, slug, input) => {
+        const store = await defaultReferralBonusStore();
+        if (!store) throw new Error("Referral bonus store unavailable");
+        const company = await store.companyBySlug(slug);
+        if (!company || company.status === "hidden") return "not_found";
+        return store.createReport(company.id, userId, input, new Date());
+      },
     },
     /**
      * D-443 (2), D-904 (AGENT-ACT-credits): the person's own job-seeker wallet
