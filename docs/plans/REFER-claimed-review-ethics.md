@@ -74,3 +74,4 @@ confirm step; `REFER-honest-vouch` (D-511) added the vouch choice to all accept 
 
 - `REFER-claimed-review-ethics`: registered by CEO review D-970 on 21 Dec 2026 (main `d9d5eb90d`);
   build not started.
+- REFER-claimed-review-ethics: in progress — DeepSeek V4.1 Flash · 8ae5 — 2026-12-21 — branch agent/queue/refer-claimed-review-ethics.
