@@ -146,6 +146,8 @@ export const LANDING_PT_BR: LandingContent = {
     barErrorSearchTooLong: "Longo demais para buscar.",
     navHowItGoes: "Como funciona",
     navFairRules: "Regras justas",
+    navPricing: "Preços",
+    navPlans: "Planos",
     navGiveReferral: "Indique alguém",
     menuLabel: "Menu",
     cookieStrong: "Cookies, sem rodeios.",
