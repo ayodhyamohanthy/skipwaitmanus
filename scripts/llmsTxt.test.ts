@@ -46,7 +46,7 @@ describe("llms.txt (D-443)", () => {
 
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
-    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/company-bonuses", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
       expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
@@ -346,6 +346,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("at least three decisions");
     expect(line).toContain("no referrer, name, rank or exact duration");
     expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
+  });
+
+  // AGENT-READ-company-bonus (D-443, D-374): the public company-bonus reads and the plain-HTML fact are documented.
+  it("documents the public company-bonus reads and the plain-HTML bonus fact (D-443, D-374)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/company-bonuses") && entry.includes("GET /api/company-bonuses/<slug>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("public, max-age=300");
+    expect(line).toContain("404");
+    expect(line).toContain("plain HTML");
+    expect(line).toContain("referral-programme fact");
+    expect(crawlerMayRead("/api/company-bonuses")).toBe(true);
+    expect(crawlerMayRead("/api/company-bonuses/google")).toBe(true);
   });
 
   it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {

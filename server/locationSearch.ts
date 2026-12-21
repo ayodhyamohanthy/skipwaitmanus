@@ -107,6 +107,34 @@ function regionNamesByCode(places: GazetteerIndex): RegionCodeNames {
   return rows;
 }
 
+type UsStateRegions = ReadonlyMap<string, GazetteerPlace>;
+const usStateCache = new WeakMap<GazetteerIndex, UsStateRegions>();
+/** D-963: the 50 USPS state codes plus DC, mapped to their US region place. */
+function usStateRegionsByCode(places: GazetteerIndex): UsStateRegions {
+  let rows = usStateCache.get(places);
+  if (!rows) {
+    const map = new Map<string, GazetteerPlace>();
+    for (const place of places.places) {
+      if (place.kind !== "region" || place.countryCode !== "US") continue;
+      const code = regionPostalCode(place);
+      if (code && code.length === 2) map.set(foldLocation(code), place);
+    }
+    rows = map;
+    usStateCache.set(places, rows);
+  }
+  return rows;
+}
+
+/** D-963: a bare two-letter USPS state code ("tx", "TX") names its US region. A connector or a
+ * job-title, employment-type, career-stage or common-word place alias is never read as a state code. */
+function bareUsStateRegion(places: GazetteerIndex, query: string): GazetteerPlace | null {
+  const trimmed = query.trim();
+  if (!trimmed || trimmed.includes(",") || /\s/.test(trimmed)) return null;
+  const folded = foldLocation(trimmed);
+  if (folded.length !== 2 || CONNECTOR_WORDS.has(folded) || isNeverPlaceQualifier(folded)) return null;
+  return usStateRegionsByCode(places).get(folded) ?? null;
+}
+
 /** D-816: a state or province postal code after a comma ("New York, NY", "San Francisco, CA", "Sydney, NSW")
  * reads as the region's gazetteer name, so the gazetteer's qualifier check finds the city. The original
  * part stays a candidate too, so "Toronto, CA" (Canada's country code) and "ON, CA" keep their meaning. */
@@ -279,6 +307,14 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     items.push(suggestion(match));
     if (match.place.kind === "country") items.push(remoteCountry(match));
   }
+  // D-963: a bare two-letter USPS state code ("tx", "ca") suggests its US region first, keeping the
+  // existing country/city suggestions after it.
+  const stateRegion = bareUsStateRegion(places, query);
+  if (stateRegion) {
+    const stateMatch = places.search(stateRegion.name, { exact: true, kinds: ["region"], limit: 5 })
+      .find(match => match.place.id === stateRegion.id);
+    if (stateMatch && !items.some(item => item.id === `region:${stateRegion.id}`)) items.unshift(suggestion(stateMatch));
+  }
   return locationSearchResponseSchema.parse({ suggestions: items.slice(0, LOCATION_SEARCH_LIMIT) });
 }
 
@@ -383,7 +419,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
-    }).length > 0 || (!scoped && commaQualifiedPlace(places, tail));
+    }).length > 0 || (!scoped && commaQualifiedPlace(places, tail)) || (!scoped && bareUsStateRegion(places, tail) !== null);
     // D-856: a space-separated qualifier ("london uk", "austin tx", "bengaluru india") resolves through
     // the same country/region rewrite; the longest tail wins ("new york ny" before "york ny").
     const qualified = !found && !tail.includes(",") && spaceQualifierQueries(places, tail)

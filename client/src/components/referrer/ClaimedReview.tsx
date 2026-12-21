@@ -35,14 +35,14 @@ function Kicker({ children }: { children: string }) {
 
 export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { screen: string; eyebrow: string; title: string; backHref: string; children?: ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalButton variant="ghost" flush asChild className="mb-5"><Link href={backHref}><ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />Back</Link></GoalButton>
       <header className="grid gap-1">
         <Kicker>{eyebrow}</Kicker>
         <h1 className="text-balance text-g-display text-g-ink">{title}</h1>
       </header>
       {children}
-    </main>
+    </div>
   );
 }
 
@@ -242,7 +242,7 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
 export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
   const approved = decision === "approved";
   return (
-    <main data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <section className="mx-auto grid max-w-xl justify-items-center py-10 text-center gdesk:py-14">
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
         <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
@@ -254,6 +254,6 @@ export function DecisionRecorded({ decision, request, onMessage }: { decision: "
           <GoalButton variant="ghost" asChild><Link href="/inbox">Return to My Company Inbox</Link></GoalButton>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
