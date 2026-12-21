@@ -86,6 +86,7 @@ export default function JobsResultsPage() {
   const splitWorkMode = first?.splitWorkMode;
   const splitLocation = first?.splitLocation;
   const splitPlaceOnly = first?.splitPlaceOnly === true;
+  const splitBareJobQuery = first?.splitBareJobQuery === true;
   const splitEmploymentType = first?.splitEmploymentType;
   const splitLevel = first?.splitLevel;
   // D-772/D-770/D-811: a leading "remote" or a hybrid/onsite phrase is the Work mode filter; an inline
@@ -124,6 +125,14 @@ export default function JobsResultsPage() {
     try { nav.filter({ ...nav.filters, q: "", location: splitLocation }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
   }, [splitPlaceOnly, splitWorkMode, splitLocation, splitLevel, nav]);
+  // D-955: a bare job-search phrase ("jobs", "vacancies", "open positions") is the unfiltered jobs list;
+  // clear the box and URL once, keeping the page and every other filter, so the alert, paging and filters
+  // use the unfiltered list.
+  useEffect(() => {
+    if (!splitBareJobQuery || nav.filters.q === "") return;
+    try { nav.filter({ ...nav.filters, q: "" }, true, nav.page); }
+    catch { /* the unfiltered answer still shows the jobs */ }
+  }, [splitBareJobQuery, nav]);
   // D-812: a bare employment-type phrase ("full-time", "contract jobs") is the Employment type filter;
   // clear the words and apply the filter once, keeping a split place or work mode the server returned.
   useEffect(() => {

@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -620,7 +620,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitBareJobQuery?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -762,6 +762,7 @@ async function readJobResults(
     ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery }),
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     ...(split.splitPlaceOnly === true ? { splitPlaceOnly: true as const } : {}),
+    ...(split.splitBareJobQuery === true ? { splitBareJobQuery: true as const } : {}),
     ...(split.splitEmploymentType === undefined ? {} : { splitEmploymentType: split.splitEmploymentType }),
     ...(split.splitLevel === undefined ? {} : { splitLevel: split.splitLevel }),
     facets: aggregates.facets, nextOffset,
@@ -786,7 +787,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = split;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitBareJobQuery?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = split;
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
@@ -1033,6 +1034,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
               splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
             }
           }
+        }
+        // D-955: "jobs", "vacancies", "open positions" — a bare job-search phrase is the unfiltered jobs
+        // list (the same read as an empty q, keeping every chosen filter), unless a listed company's own
+        // name is the whole query ("Jobs", "Careers").
+        if (query.q && query.exact !== "1" && isBareJobSearchQuery(query.q) && !(await wholeCompany())) {
+          query = jobsResultsQuerySchema.parse({ ...query, q: "" });
+          splitValues = { ...splitValues, splitBareJobQuery: true };
         }
         // D-783: "engineer jobs", "data analyst roles" — strip a job-search word when the whole query and
         // the kept words name no listed company (a company's own name is never stripped); exact=1 searches

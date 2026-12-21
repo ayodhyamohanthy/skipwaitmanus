@@ -666,6 +666,46 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
   });
 });
 
+describe("SEARCH-bare-jobs-query (D-955): a bare job-search phrase shows the unfiltered jobs list", () => {
+  it("clears the query box and URL to the unfiltered list once and refetches it", async () => {
+    window.history.replaceState(null, "", "/jobs?q=jobs");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "jobs"
+        ? resultPage({ splitBareJobQuery: true, total: 38443 })
+        : resultPage({ total: 38443 }));
+    });
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBeNull());
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?offset=0");
+  });
+
+  it("keeps the chosen filters and page on the unfiltered list", async () => {
+    window.history.replaceState(null, "", "/jobs?q=vacancies&location=India&workMode=remote&page=2");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "vacancies"
+        ? resultPage({ splitBareJobQuery: true, total: 4706 })
+        : resultPage({ total: 4706 }));
+    }));
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("location")).toBe("India");
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("page")).toBe("2");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+  });
+});
+
 describe("SEARCH-jobs-word-place-query (D-845): the job word stripped before the place or remote split", () => {
   it("applies the trailing place split as the Location filter, query box and URL", async () => {
     window.history.replaceState(null, "", "/jobs?q=software+engineer+remote+jobs");

@@ -424,6 +424,22 @@ export function stripJobSearchWord(query: string): { query: string; words: reado
   return { query: kept.join(" "), words };
 }
 
+/**
+ * D-955 (SEARCH-bare-jobs-query): a query made only of job-search words ("jobs", "vacancies",
+ * "job openings", "open positions", "job vacancies") — one word or a short phrase, with an optional
+ * leading "open" before a job-search word. Returns the typed words lowercased; null for every other
+ * query (a role query, a place, a company name, "open" alone). Callers keep a listed company whose
+ * own name is the query whole.
+ */
+export function isBareJobSearchQuery(query: string): readonly string[] | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > 3) return null;
+  const words = tokens.map(token => token.toLowerCase());
+  const allJobWords = words.every(word => JOB_SEARCH_QUERY_WORDS.has(word));
+  const openPhrase = words.length >= 2 && words[0] === "open" && words.slice(1).every(word => JOB_SEARCH_QUERY_WORDS.has(word));
+  return allJobWords || openPhrase ? words : null;
+}
+
 /** D-795: the typed words before trailing job-search words ("bengaluru jobs" -> "bengaluru"), else null. */
 export function leadingPlaceCandidate(query: string): string | null {
   const tokens = query.trim().split(/\s+/).filter(Boolean);
@@ -772,6 +788,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitLevel: jobLevelSchema.optional(),
   /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
   splitPlaceOnly: z.literal(true).optional(),
+  /** D-955: true when the whole query was a bare job-search phrase ("jobs", "vacancies", "open positions"), answered as the unfiltered jobs list; absent when none. */
+  splitBareJobQuery: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,
