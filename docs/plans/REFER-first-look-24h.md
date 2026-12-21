@@ -134,4 +134,4 @@ next eligible referrers; not an expiry) stay unchanged.
 
 ## Status
 
-- REFER-first-look-24h: in progress — Claude Sonnet 4.5 · b607 — 2026-12-21 — branch agent/queue/refer-first-look-24h.
+- REFER-first-look-24h: done — 80bb8c64b — Claude Sonnet 4.5 · b607 — 2026-12-21. `OPPORTUNITY_FIRST_LOOK_HOURS = 24` (D-220); the `ask_new` notice, the lapsed-release notice, the `first-look-release` job description and the `/ask` post line all say 24 hours (the line reads the constant). Red first: `OPPORTUNITY_FIRST_LOOK_MS` and a created ask's `firstLookUntil` were 48 h; the new boundary test holds a colleague out a millisecond before 24 h and lets them claim a millisecond after. 103 tests across the five affected suites pass, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with main. The D-038 48-hour claim lapse, the 30-day post TTL and the D-517 (4) rules-poster-only rule are unchanged. Live readback after deploy still owed.
