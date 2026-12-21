@@ -44,7 +44,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
 // every address in an HTML response into __cf_email__ markup unless it sits between these
@@ -481,7 +481,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
-    const html = manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, templateAssets)) : template;
+    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
+    const html = files ? withPagePreloads(template, files) : template;
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });

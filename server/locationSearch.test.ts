@@ -640,6 +640,43 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
   });
 });
 
+describe("SEARCH-abbreviation-place-alias-more (D-906): sr and ba are job-title abbreviations, never a leading or trailing place", () => {
+  it.each([
+    "sr software engineer", "sr engineer", "sr developer", "sr product manager", "sr data analyst",
+    "sr manager", "sr recruiter", "sr qa engineer", "ba analyst", "ba manager", "ba lead", "ba business analyst",
+  ])("keeps the leading abbreviation in %j as a title word", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each(["sr software engineer", "sr engineer", "ba analyst", "ba manager"])("keeps the trailing abbreviation in %j as a title word", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each([
+    ["jobs in suriname", { query: "jobs", location: "suriname" }],
+    ["jobs in bosnia and herzegovina", { query: "jobs", location: "bosnia and herzegovina" }],
+  ] as const)("keeps the real trailing place split in %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["us engineer", { query: "engineer", location: "us" }],
+    ["uae engineer", { query: "engineer", location: "uae" }],
+    ["suriname engineer", { query: "engineer", location: "suriname" }],
+  ] as const)("keeps the real place-first split in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["engineer in qatar", { query: "engineer", location: "qatar" }],
+    ["qa engineer in london", { query: "qa engineer", location: "london" }],
+    ["qa engineer remote", { query: "qa engineer", location: "remote" }],
+  ] as const)("keeps the remaining real trailing place split in %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
 describe("SEARCH-tech-word-place-alias (D-931): tech-skill and role words are never a leading or trailing place", () => {
   it.each([
     "rust developer", "rust engineer", "rust software engineer", "spring boot developer", "spring developer",

@@ -8,12 +8,12 @@
 //
 // Fixture assumptions (named, never inferred from production):
 // - The quote witness declares `volumeDiscountBasis: "order"` and `institutionApproved: false`.
-//   Production still refuses `group_terms_unconfirmed` until the owner confirms the pooling
-//   basis and an admin institution-approval store exists; this fixture exercises the approved
-//   D-413 policy arithmetic with an explicit basis.
+//   Production leaves the pooling basis open (pricing identically-priced orders, refusing only
+//   where the two readings differ) and resolves the institution 10% from the admin
+//   institution-approval store (GROUP-qa gap 3); this fixture exercises the approved D-413
+//   policy arithmetic with an explicit basis.
 // - The mock provider supports the multi-component composition (recurring plan + one-time
-//   referrals) that the real Chargebee adapter currently refuses as `unsupported_composition`.
-//   That refusal is recorded as a remaining gap in docs/qa/group-plan-acceptance.md.
+//   referrals) as one page per component, matching the real Chargebee adapter (GROUP-qa gap 2).
 // - The identity resolver maps a QA-only `x-qa-actor` header to the fictional account, standing
 //   in for the session layer; every ownership, canonical-person and verified-alias check still
 //   runs against real rows.
@@ -286,7 +286,7 @@ export type MockGroupPlanProvider = {
 };
 
 export function createMockGroupPlanProvider(): MockGroupPlanProvider {
-  const pages = new Map<string, { request: GroupCheckoutRequest; checkoutUrl: string }>();
+  const pages = new Map<string, { request: GroupCheckoutRequest; checkoutUrl: string; pageType: "checkout_one_time" | "checkout_new" }>();
   const invoices = new Map<string, GroupProviderInvoice>();
   const subscriptions = new Map<string, GroupProviderSubscription>();
   const creditNotes = new Map<string, GroupProviderCreditNote>();
@@ -297,11 +297,12 @@ export function createMockGroupPlanProvider(): MockGroupPlanProvider {
     environment: GROUP_QA_SITE.environment,
     plan(input, configuredSite) {
       if (input.site !== configuredSite) throw new GroupProviderRefusal("wrong_site", "Group checkout belongs to another site.");
-      // The migrated page index stores one component per provider page; the fixture provider
-      // supports the multi-component composition the real adapter currently refuses.
+      // GROUP-qa gap 2: one page per component; a recurring plan component opens a subscription
+      // checkout and a one-time referrals component opens a one-time checkout.
       const planned = {
         pages: input.components.map(component => ({
-          kind: "one_time" as const, components: [component], idempotencyKey: pageKey(component),
+          kind: component.kind === "recurring" ? "subscription" as const : "one_time" as const,
+          components: [component], idempotencyKey: pageKey(component),
         })),
         requiresSeparatePages: false,
         discountAmount: input.discountAmount,
@@ -313,9 +314,11 @@ export function createMockGroupPlanProvider(): MockGroupPlanProvider {
       return input.components.map(component => {
         const hostedPageId = `hp_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
         const checkoutUrl = `https://skipwait-test.chargebee.com/hosted_pages/${hostedPageId}`;
-        pages.set(hostedPageId, { request: input, checkoutUrl });
+        const pageType = component.kind === "recurring" ? "checkout_new" as const : "checkout_one_time" as const;
+        pages.set(hostedPageId, { request: input, checkoutUrl, pageType });
         return {
-          kind: "one_time", hostedPageId, checkoutUrl, site: input.site, environment: input.environment,
+          kind: component.kind === "recurring" ? "subscription" as const : "one_time" as const,
+          hostedPageId, checkoutUrl, site: input.site, environment: input.environment,
           orderId: input.orderId, expectedProviderCustomerId: input.customer.id,
           componentIds: [component.id], idempotencyKey: pageKey(component),
         };
@@ -327,7 +330,7 @@ export function createMockGroupPlanProvider(): MockGroupPlanProvider {
       return {
         site: binding.site, environment: binding.environment, orderId: binding.orderId,
         checkoutIntentId: binding.checkoutIntentId, hostedPageId: binding.hostedPageId,
-        pageType: "checkout_one_time", state: "requested", expiresAt: null,
+        pageType: page.pageType, state: "requested", expiresAt: null,
         checkoutUrl: page.checkoutUrl, canResume: true, providerCustomerId: page.request.customer.id, invoice: null,
       };
     },
@@ -458,6 +461,7 @@ export function buildGroupPlanQaApp(world: QaWorld, mock: MockGroupPlanProvider,
   });
   const settler = createGroupPlanWebhookSettler({
     getDb: deps.getDb, site: deps.site, now: deps.now, providerReads: mock.reads,
+    send: mock.send, origin: deps.origin, canEmail: deps.canEmail,
   });
   return { app, jobs, settler, afterSend };
 }
