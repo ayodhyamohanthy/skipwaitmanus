@@ -286,6 +286,28 @@ describe("GoalPassReasons", () => {
     expect(radios[2].getAttribute("aria-checked")).toBe("true");
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
+
+  it("ignores digits typed in a textarea while closed and preselects nothing", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><textarea aria-label="question" /><GoalPassReasons {...closed} /></div>);
+    const textarea = screen.getByLabelText("question");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    rerender(<div className="relative"><textarea aria-label="question" /><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
+
+  it("ignores a digit typed in an input while open", () => {
+    render(<div className="relative"><input aria-label="note" /><GoalPassReasons {...props} /></div>);
+    const input = screen.getByLabelText("note");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
 });
 
 describe("GoalDrawer and GoalSheet", () => {
