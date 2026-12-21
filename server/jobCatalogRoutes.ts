@@ -8,7 +8,7 @@
 
 import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
@@ -55,6 +55,8 @@ export type JobCatalogStore = {
   getSourceForCompany(companyId: number): Promise<StoredJobSource | null>;
   listCatalogJobs(companyId: number): Promise<StoredCatalogJob[]>;
   createJobSource(input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified"; lastCount?: number; lastFetchedAt?: Date }): Promise<{ id: number; status: "verified" | "unverified" }>;
+  /** Removes a source and the catalog rows it wrote, so a wrong board can be replaced instead of kept forever. */
+  deleteJobSource(id: number): Promise<{ deleted: boolean; jobs: number }>;
 };
 
 export type JobCatalogRouteDeps = {
@@ -68,7 +70,18 @@ export type JobCatalogRouteDeps = {
   readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
   /** How long a create may wait for the board read. Defaults to BOARD_READ_TIMEOUT_MS. */
   boardReadTimeoutMs?: number;
+  /** How long the whole create may take before it answers with the step it reached. Defaults to CREATE_DEADLINE_MS. */
+  createDeadlineMs?: number;
 };
+
+/**
+ * JOBS-source-create-deadline (owner, 21 Dec 2026): the board read has its own 20 s bound, but the rest of a
+ * create does not, and three Razorpay attempts produced a Worker exception, a closed container port and then six
+ * minutes of silence. A bound on one step cannot explain that, so the whole handler now answers inside this one
+ * and says which step it had reached, which is the only thing that makes the next attempt diagnosable.
+ */
+export const CREATE_DEADLINE_MS = 25_000;
+type CreateStep = "company lookup" | "board read" | "insert";
 
 /**
  * JOBS-sources-review (D-573 follow-up, owner, Dec 21 2026): an admin attaches a board only after it answers as
@@ -242,14 +255,64 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     }
     const parsed = createSourceBodySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Invalid job source" });
+    const progress: { step: CreateStep } = { step: "company lookup" };
+    const deadlineMs = deps.createDeadlineMs ?? CREATE_DEADLINE_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<{ timedOut: true }>((resolve) => {
+      timer = setTimeout(() => resolve({ timedOut: true }), deadlineMs);
+    });
     try {
-      return await createSource(parsed.data, identity.account.id, res);
+      // Promise.race subscribes to both promises, so a create that settles after the deadline is consumed here
+      // rather than escaping as an unhandled rejection.
+      const outcome = await Promise.race([
+        createSource(parsed.data, identity.account.id, res, progress).then((sent) => ({ sent })),
+        deadline,
+      ]);
+      if ("timedOut" in outcome) {
+        void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.create_timeout", outcome: "failure", resourceType: "company_job_source" }).catch(() => undefined);
+        if (res.headersSent) return undefined;
+        return res.status(504).json({
+          error: `The job source create did not finish within ${Math.round(deadlineMs / 1000)} seconds; it was still at the ${progress.step} step. Check whether the source was written before retrying.`,
+          code: "create_timeout",
+          step: progress.step,
+        });
+      }
+      return outcome.sent;
     } catch (error) {
       // A create that throws used to reach the client as a Worker exception page, which tells the admin nothing
       // about whether the row was written. Every failure now comes back as JSON with a reason.
       captureServerError(error, { route: "POST /api/admin/job-sources" });
       if (res.headersSent) return undefined;
       return res.status(500).json({ error: "The job source could not be created. Nothing was written.", code: "create_failed" });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+
+  /**
+   * JOBS-source-delete (owner, 21 Dec 2026): a source could be created and never removed, and the catalog read
+   * took the first row the database happened to return, so a wrong board (Talkdesk verified against an empty
+   * Ashby board while its real board is Greenhouse talkdesk2 with 44 roles) was permanent. The delete removes the
+   * source and the catalog rows it wrote, so a replacement does not inherit the wrong board's jobs.
+   */
+  app.delete("/api/admin/job-sources/:id", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.delete_denied", outcome: "denied" }).catch(() => undefined);
+      return res.status(403).json({ error: "Admin only" });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
+    try {
+      const result = await deps.store.deleteJobSource(id);
+      if (!result.deleted) return res.status(404).json({ error: "Unknown job source" });
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.deleted", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.json({ deleted: true, id, jobs: result.jobs });
+    } catch (error) {
+      captureServerError(error, { route: "DELETE /api/admin/job-sources/:id" });
+      if (res.headersSent) return undefined;
+      return res.status(500).json({ error: "The job source could not be deleted.", code: "delete_failed" });
     }
   });
 
@@ -257,9 +320,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     body: z.infer<typeof createSourceBodySchema>,
     actorUserId: number,
     res: ExpressResponse,
+    progress: { step: CreateStep },
   ): Promise<ExpressResponse> {
     const company = await deps.store.findCompanyBySlug(body.companySlug);
     if (!company) return res.status(404).json({ error: "Unknown company" });
+    progress.step = "board read";
     const read = await readBoardWithin(
       (deps.readBoard ?? readBoardOnce)({ provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl }),
       deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
@@ -273,6 +338,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     }
     // The count the read just produced is recorded with the source, so a board that answered once and never again
     // can be told apart from one that is genuinely empty: lastCount says what it held, lastFetchedAt says when.
+    progress.step = "insert";
     const source = await deps.store.createJobSource({
       companyId: company.id, provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl,
       status: "verified", lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))(),
@@ -292,7 +358,9 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       return rows[0] ?? null;
     },
     async getSourceForCompany(companyId) {
-      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId)).limit(1);
+      // Newest first, not whatever the database returns: a replacement source is a newer row, and an unordered
+      // read let the page keep serving the stale board a replacement was meant to fix.
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId)).orderBy(desc(companyJobSources.id)).limit(1);
       const row = rows[0];
       if (!row) return null;
       return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
@@ -321,6 +389,15 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const result = await db.insert(companyJobSources).values({ ...input, status: input.status ?? "unverified" });
       const id = Number((result as Array<{ insertId?: number }>)[0]?.insertId ?? 0);
       return { id, status: input.status ?? "unverified" };
+    },
+    async deleteJobSource(id) {
+      // The source's own rows go first: a replacement board must not inherit the wrong board's jobs, and the
+      // page lists every catalog row a company has regardless of which source wrote it.
+      const removed = await db.delete(catalogJobs).where(eq(catalogJobs.sourceId, id));
+      const jobs = Number((removed as unknown as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0);
+      const sources = await db.delete(companyJobSources).where(eq(companyJobSources.id, id));
+      const deleted = Number((sources as unknown as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0) > 0;
+      return { deleted, jobs };
     },
   };
 }
