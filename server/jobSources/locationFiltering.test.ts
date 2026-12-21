@@ -46,6 +46,8 @@ describe("canonical location sync and company filtering (Refs #1996)", () => {
       listCatalogJobs: async () => [...rows.values()],
       createJobSource: vi.fn(),
       deleteJobSource: vi.fn(async () => ({ deleted: false, jobs: 0 })),
+      markSourceVerified: vi.fn(async () => null),
+      findSourceById: vi.fn(async () => null),
     };
     const app = express();
     registerJobCatalogRoutes(app, { enabled: true, store, resolveIdentity: async () => null, maybeRefresh: vi.fn(), now: () => now });
