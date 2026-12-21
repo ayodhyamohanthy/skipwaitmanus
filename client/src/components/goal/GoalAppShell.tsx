@@ -67,6 +67,15 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       showAlerts={isLoaded && Boolean(isSignedIn)}
+      // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
+      // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
+      // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision
+      // inside the shell, never a consequence of which wrapper the page happens to use.
+      //
+      // The bottom bar is deliberately NOT hidden on /conversation here: AppShell hides it there, but this
+      // shell draws the opened request's conversation with its own back link and the bar still on screen,
+      // which is what e2e/mobile-app-shell-release.e2e.ts pins at 390x664 and 320x568 (seeker and referrer).
+      radarHref={isLoaded && isSignedIn ? "/radar" : null}
       drawer={drawer}
     >
       <GoalLanguageConsent />
