@@ -34000,6 +34000,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
+    },
+    {
+      "id": "REFER-verify-company-default",
+      "title": "/verify preselects Wipro for every referrer: start with no company selected, disable Continue until the referrer picks one, and update the tests (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-company-default.md",
+      "tier": 2,
+      "lane": "refer-verify-company-default",
+      "branch": "agent/queue/refer-verify-company-default",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/REFER-verify-company-default.md",
+        "docs/plans/tasks/1334-REFER-verify-company-default.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-997 CEO review (D-515 stand-in, referrer journey verify; D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 64fe17ae8): client/src/pages/goal/verify/GoalVerify.tsx:34 defines DEFAULT_COMPANY = \"wipro\" and :163 sets selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0], so the company step (Pick the company you can open a work email at today., :288) opens with Wipro checked (:308-311) and Continue enabled (:328); after Continue the email step says Your Wipro email with placeholder you@wipro.com (:174-176), and a referrer from any other company who types their real email is told This doesn't match Wipro. Wipro emails end in @wipro.com. and has to go Back and pick their company; client/src/pages/verifyGoal.test.tsx:123-130 pins the Wipro default. Fix per packet docs/plans/REFER-verify-company-default.md: in GoalVerify.tsx remove DEFAULT_COMPANY, start const [company, setCompany] = useState(\"\"), derive const selected = companies.find(item => item.slug === company), and disable Continue until a company is picked (disabledReason={selected ? undefined : companies.length ? \"Pick your company first\" : \"No company is open for verification yet\"}); red-first tests in client/src/pages/verifyGoal.test.tsx (no company checked on arrival and Continue disabled with Pick your company first; picking Wipro then Continue still shows Your Wipro email and you@wipro.com; picking another company such as TCS shows Your TCS email and you@tcs.com). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-company-default.md."
     }
   ]
 }
