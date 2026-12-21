@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
-import { workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts } from "../drizzle/schema";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts, workEmailOtpSends } from "../drizzle/schema";
 import { getDb, isWorkEmailDomain } from "./db";
 import { isHardBounceDelivery, sendTransactionalEmail } from "./emailDelivery";
 import { sandboxEmailRecipientDomain, type SandboxEmailTransportConfig } from "./sandboxEmailTransport";
@@ -19,14 +19,35 @@ export type OtpVerifyResult =
   | { status: "locked"; retryAfterSeconds: number; lockedUntil: Date };
 /** Which sign-in asked: seeker code (`s`), referrer work-email login (`r`), or a work-email code inside the portal (`w`). */
 export type OtpSendPlane = "s" | "r" | "w";
-/** One line per code email sent (D-491 (6)): no email address, code or link. */
-export type OtpSendLine = { event: "otp_send"; plane: OtpSendPlane; latencyMs: number; outcome: "sent" | "not_configured" | "delivery_failed" | "suppressed"; requestId?: string };
+/** One line per code email sent (D-491 (6)): no email address, code or link. `addressHash` is the OTP tables' own one-way fingerprint. */
+export type OtpSendLine = { event: "otp_send"; plane: OtpSendPlane; latencyMs: number; outcome: "sent" | "not_configured" | "delivery_failed" | "suppressed"; requestId?: string; addressHash?: string };
+/** What a report reads back for one send: no address, no code, no link. */
+export type OtpSendRow = { id: number; event: string; plane: string; latencyMs: number; outcome: string; requestId: string | null; addressHash: string | null; createdAt: Date };
+/** Writes one send line to the database so it can be queried (P0-email-code-server). Never throws: the record never changes the answer. */
+export async function recordOtpSend(line: OtpSendLine): Promise<void> {
+  try {
+    const db = await getDb(); if (!db) return;
+    await db.insert(workEmailOtpSends).values({
+      event: line.event, plane: line.plane, latencyMs: Math.max(0, Math.round(line.latencyMs)), outcome: line.outcome,
+      requestId: line.requestId ?? null, addressHash: line.addressHash ?? null,
+    });
+  } catch { /* a missed record never changes the answer */ }
+}
+/** Newest send lines first, for the report that closes the row. An absent database reads as no rows, never an error. */
+export async function readOtpSendRows(options: { limit?: number } = {}): Promise<OtpSendRow[]> {
+  const db = await getDb(); if (!db) return [];
+  const limit = Math.min(Math.max(Math.floor(options.limit ?? 20), 1), 200);
+  const rows = await db.select().from(workEmailOtpSends).orderBy(desc(workEmailOtpSends.createdAt)).limit(limit);
+  return rows as OtpSendRow[];
+}
 const SLOW_SEND_MS = 5_000;
 /** Writes the send line and reports a slow or failed send to Sentry with the same fields. */
-export function reportOtpSend(line: OtpSendLine, sinks: { log?: (text: string) => void; capture?: (error: Error, context: Record<string, unknown>) => void } = {}): void {
+export function reportOtpSend(line: OtpSendLine, sinks: { log?: (text: string) => void; capture?: (error: Error, context: Record<string, unknown>) => void; record?: (line: OtpSendLine) => void } = {}): void {
   const log = sinks.log ?? (text => console.info(text));
   const capture = sinks.capture ?? captureServerError;
   log(JSON.stringify(line));
+  // P0-email-code-server: a line nobody can query is not observability. The console keeps the live tail; the row is what a report reads back.
+  try { (sinks.record ?? (written => { void recordOtpSend(written); }))(line); } catch { /* the record never changes the answer */ }
   // An address that never receives mail (the demo reviewer accounts) is not a provider failure.
   if (line.outcome === "suppressed") return;
   if (line.outcome !== "sent") capture(new Error("Sign-in code email was not sent"), { ...line });
@@ -249,7 +270,7 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
       const delivery: { sent: boolean; reason: string; providerStatus?: number; requestId?: string } = await sendEmail({ to: email, code, ...(context.seeker ? { seeker: true } : {}), ...(context.confirmCompany ? { confirmCompany: context.confirmCompany } : {}) }).catch(() => ({ sent: false, reason: "delivery_failed" }));
       const outcome: OtpSendLine["outcome"] = delivery.sent ? "sent" : delivery.reason === "not_configured" ? "not_configured" : delivery.reason === "suppressed" ? "suppressed" : "delivery_failed";
       try {
-        logSend({ event: "otp_send", plane: context.plane ?? (context.seeker ? "s" : "r"), latencyMs: Math.max(0, now() - startedAt), outcome, ...(delivery.requestId ? { requestId: delivery.requestId } : {}) });
+        logSend({ event: "otp_send", plane: context.plane ?? (context.seeker ? "s" : "r"), latencyMs: Math.max(0, now() - startedAt), outcome, addressHash: workEmailStorageKeys(email).write, ...(delivery.requestId ? { requestId: delivery.requestId } : {}) });
       } catch { /* the send line never changes the answer */ }
       if (!delivery.sent) {
         try { await refundLimits(db, perEmail, timestamp); } catch { /* a missed refund only shortens the person's allowance */ }

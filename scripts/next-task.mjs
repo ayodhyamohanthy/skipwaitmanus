@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -129,6 +129,15 @@ const fail = (message, code = 1) => {
 export const RUN_LOCK_TAKEOVER_MS = 30 * 60 * 1000;
 export const RUN_LOCK_HUNG_MS = 15 * 60 * 1000;
 export const RUN_QUEUE_MAX_MS = 30 * 60 * 1000;
+/**
+ * PICKER-no-wait (owner, 21 Dec 2026: "no holds, no waits, a blocked task never makes unrelated tasks wait").
+ * A second picker run on one clone used to queue inside the command for up to 30 minutes, so a session that
+ * ran the picker sat idle behind another session's pick - "waiting for my turn to get the assignment". It now
+ * waits only long enough for an ordinary pick to finish and then answers NEXT: WAIT with exit 4, so the session
+ * does other work and runs the picker again. RUN_QUEUE_MAX_MS stays exported for callers that opt into the old
+ * bound explicitly; the command no longer does.
+ */
+export const RUN_QUEUE_WAIT_MS = 5_000;
 const RUN_QUEUE_POLL_MS = 200;
 
 const RUN_LOCK_NAME = "next-task-run.lock";
@@ -291,7 +300,7 @@ export function waitForRunTurn(commonDir, {
   now = () => Date.now(),
   sleep = sleepSync,
   log = console.log,
-  maxWaitMs = RUN_QUEUE_MAX_MS,
+  maxWaitMs = RUN_QUEUE_WAIT_MS,
   pollMs = RUN_QUEUE_POLL_MS,
   ownerPid = process.pid,
 } = {}) {
@@ -359,7 +368,7 @@ export function waitForRunTurn(commonDir, {
         const pidPart = holder?.pid ? `pid ${holder.pid}` : "starting";
         const sincePart = holder?.startedAt ? `, since ${holder.startedAt}` : "";
         const filePart = holder?.file ? `, ${holder.file}` : "";
-        log(`another picker run is in progress on this clone (${pidPart}${sincePart}${filePart}); waiting for my turn`);
+        log(`another picker run is in progress on this clone (${pidPart}${sincePart}${filePart}); waiting at most ${Math.round(maxWaitMs / 1000)}s for my turn, then answering`);
       }
 
       if (currentNow - enteredAt >= maxWaitMs) {
@@ -372,7 +381,7 @@ export function waitForRunTurn(commonDir, {
         return {
           acquired: false,
           timedOut: true,
-          message: `NEXT: WAIT\nwaited ${Math.round(maxWaitMs / 60_000)} minutes for picker lock (${pidLabel}, age ${ageSec}, queue length ${qlen}); rerun when the clone frees. Nothing was picked.\n`,
+          message: `NEXT: WAIT\nanother picker run is in progress on this clone (${pidLabel}, age ${ageSec}, queue length ${qlen}); this run answered at once instead of queueing behind it. Do other work and run the picker again. Nothing was picked.\n`,
         };
       }
 
@@ -639,10 +648,14 @@ export function argsOf(argv) {
  */
 export function renderIneligible(pick, who) {
   const id = pick.task?.id ?? pick.id ?? "that task";
+  const level = pick.priority?.level ? ` (${pick.priority.level})` : "";
+  const take = pick.takeInstead
+    ? `Take ${pick.takeInstead.id} instead: it is ${pick.takeInstead.level} work and claimable now. Run \`node scripts/next-task.mjs --claim "${who}" --task ${pick.takeInstead.id}\`, or drop --task to be handed it.`
+    : `Nothing was claimed. Run \`node scripts/next-task.mjs --claim "${who}"\` without --task to be handed the next eligible task, or ask again with --task once this changes.`;
   return [
-    `NEXT: NOT ELIGIBLE — ${id}${pick.task?.title ? ` — ${pick.task.title}` : ""}`,
+    `NEXT: NOT ELIGIBLE — ${id}${level}${pick.task?.title ? ` — ${pick.task.title}` : ""}`,
     `${pick.reason}.`,
-    `Nothing was claimed. Run \`node scripts/next-task.mjs --claim "${who}"\` without --task to be handed the next eligible task, or ask again with --task once this changes.`,
+    take,
     "",
   ].join("\n");
 }
@@ -1116,18 +1129,17 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
     const ownFix = own.pull ? mergedPullOf(own.pull) : null;
     const fixPulls = ownFix && !mergedPulls.some(p => p.number === ownFix.number) ? [ownFix, ...mergedPulls] : mergedPulls;
     let fix = bugIssueFixEvidence({ issueNumber: task.issueNumber, branch, mergedPulls: fixPulls, supersededBy: state.supersededBy });
+    let fromSuperseded = false;
     if (!fix && Number.isSafeInteger(state.supersededBy)) {
       let extra = extraMerged.get(state.supersededBy);
       if (extra === undefined) {
         try { extra = mergedPullOf(await github(repo, `/pulls/${state.supersededBy}`)); } catch { extra = null; }
         extraMerged.set(state.supersededBy, extra);
       }
-      if (extra) fix = { state: "merged", number: extra.number, mergeSha: extra.mergeSha };
+      if (extra) { fix = { state: "merged", number: extra.number, mergeSha: extra.mergeSha }; fromSuperseded = true; }
     }
     const prState = openPull ? (state.reopened ? "closed/reopened" : "open") : closedPull ? "closed" : null;
-    if (prState || state.superseded || fix) {
-      prFacts.set(branch, { ...(prFacts.get(branch) ?? {}), ...(prState ? { prState } : {}), superseded: state.superseded, reopened: state.reopened, ...(fix ? { fix } : {}) });
-    }
+    let acceptedFix = fix;
     let round = null;
     if (fix?.state === "merged") {
       const comments = await readComments(task.issueNumber);
@@ -1138,14 +1150,39 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
         const full = tryGit("rev-parse", "--verify", "-q", `${releaseSha}^{commit}`);
         return Boolean(full) && tryGit("merge-base", "--is-ancestor", fix.mergeSha, full.trim()) !== null;
       };
-      if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) {
+      const roundOf = async () => {
         let pageRounds = 0;
         for (const pull of mergedPulls) {
           const match = new RegExp(`^agent/bug/${task.issueNumber}-r([1-9][0-9]*)`).exec(pull.headRef ?? "");
           if (match) pageRounds = Math.max(pageRounds, Number(match[1]));
         }
-        round = 1 + await landedRounds(task, pageRounds);
+        return 1 + await landedRounds(task, pageRounds);
+      };
+      if (own.unreadable) {
+        // An unreadable own-branch lookup keeps today's state: the loaded-page evidence stands and only a proven
+        // deployed failure re-offers a round; nothing is guessed from the unreadable answer.
+        if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) round = await roundOf();
+      } else if (changedPaths === null) {
+        // Path facts unknown (the merge is not in the local clone): fail closed, keep today's state, never open a round.
+        acceptedFix = fix;
+      } else if (hasDeployedPath(changedPaths)) {
+        acceptedFix = fix;
+        if (Array.isArray(comments) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) round = await roundOf();
+      } else {
+        // D-993: a merged PR that changed no deployed path is not a fix. Its own-branch PR or a Superseded note's PR
+        // re-offers the fresh round branch when the newest QA comment proves a post-fix failure; without that proof
+        // the own-branch done state stays (D-512), and a mentioning PR never counts as fix evidence.
+        const ownBranchFix = ownFix !== null && fix.number === ownFix.number;
+        if (Array.isArray(comments) && (ownBranchFix || fromSuperseded) && postFixFailureOnRelease({ comments, mergeSha: fix.mergeSha, descends })) {
+          round = await roundOf();
+          acceptedFix = null;
+        } else {
+          acceptedFix = ownBranchFix ? fix : null;
+        }
       }
+    }
+    if (prState || state.superseded || acceptedFix) {
+      prFacts.set(branch, { ...(prFacts.get(branch) ?? {}), ...(prState ? { prState } : {}), superseded: state.superseded, reopened: state.reopened, ...(acceptedFix ? { fix: acceptedFix } : {}) });
     }
     if (round !== null) {
       out.push({ ...task, branch: bugIssueBranch({ number: task.issueNumber, title: task.title }, { round }), round });
@@ -1703,23 +1740,13 @@ async function main() {
   // every exit path below, so a second run waits instead of starving the first (D-324). The two
   // short marker writes are exempt: blocking a --heartbeat behind a long scan would let the very
   // claim it protects decay (D-085), and neither one does the expensive reads.
-  const lightMarker = Boolean(args.report || args.heartbeat);
-  if (!lightMarker) {
-    // PICKER-common-dir-lock + PICKER-run-queue (D-470 (3)(b)): one lock per Git common directory;
-    // a second run waits its turn inside the command with zero Git/GitHub reads instead of exiting 4.
-    const commonDir = commonDirOf();
-    const turn = waitForRunTurn(commonDir);
-    if (!turn.acquired) {
-      if (turn.unreadableLegacy) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or remove that file and rerun. Nothing was picked.\n`);
-      } else {
-        console.log(turn.message);
-      }
-      process.exitCode = EXIT.wait;
-      return;
-    }
-    heldRunLock = turn.lockFile;
-  }
+  // PICKER-no-clone-lock (owner, 21 Dec 2026: "Like agents get work immediately"). The pick takes no clone-wide
+  // lock. It used to take `next-task-run.lock` and queue behind whoever held it, which left a session idle behind
+  // another session's pick. Nothing in the command needs that lock: the only shared local write is the session
+  // record, and saveSession already writes it through a temp file and a rename, so a concurrent writer cannot tear
+  // it; and duplicate claims were never prevented by the lock, they are prevented by the claim itself, a marker
+  // commit pushed fast-forward to refs/heads/agent/*, which exactly one session can win. A session that loses that
+  // race re-reads and picks the next eligible row inside runCommand's bounded retry loop.
   if (args.claim) {
     autoSyncSetup();
     // PICKER-short-session (D-401): the name is chosen once the claim state is loaded (runCommand), because a bare
@@ -1871,6 +1898,13 @@ async function runCommand(args) {
   // Keep the same unique session identity across every snapshot retry.
   let who = args.claim ?? args.as ?? null;
   // D-324: many sessions start at once and race for the same top pick; six tries let each fall through to its own.
+  // PICKER-no-clone-lock (owner, 21 Dec 2026): a session that named a row and lost the claim race is handed the next
+  // eligible row instead of being told its row is taken. The named row is the preference, not a promise, and the
+  // session that lost should work rather than be sent back to ask again.
+  const dropNamedRowAfterLostRace = (message, attempt) => {
+    console.error(args.task ? `${message} (attempt ${attempt}); dropping --task ${args.task} and taking the next eligible row` : `${message} (attempt ${attempt}); picking again`);
+    if (args.task) delete args.task;
+  };
   for (let attempt = 1; attempt <= 6; attempt++) {
     const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const now = Date.now();
@@ -1955,7 +1989,7 @@ async function runCommand(args) {
       claimed = claim(pick, who, branches, args.provenance ? `provenance ${args.provenance}` : undefined);
     } catch (error) {
       if (!(error instanceof RefSnapshotChanged) || !pick.task || !error.changed?.includes(pick.task.branch)) throw error;
-      console.error(`next-task: another agent claimed ${pick.task.id} first (attempt ${attempt}); picking again`);
+      dropNamedRowAfterLostRace(`next-task: another agent claimed ${pick.task.id} first`, attempt);
       continue;
     }
     if (claimed) {
@@ -1965,7 +1999,7 @@ async function runCommand(args) {
       saveSession({ model: modelOfSession(args.requested ?? who), name: who, at: new Date(now).toISOString() });
       return;
     }
-    console.error(`next-task: another agent pushed first (attempt ${attempt}); picking again`);
+    dropNamedRowAfterLostRace("next-task: another agent pushed first", attempt);
   }
   fail("six claims in a row were taken by other agents; run again in a minute");
 }
@@ -1987,6 +2021,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   }).finally(() => {
     // PICKER-single-flight: released on every exit path, so a crash cannot block the clone.
-    if (heldRunLock) releaseRunLock(heldRunLock);
+    // No clone lock is taken by the pick any more, so there is nothing to release here.
   });
 }

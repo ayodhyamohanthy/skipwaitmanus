@@ -2586,7 +2586,7 @@ async function readPostRulesFacts(db: NonNullable<Awaited<ReturnType<typeof getD
 }
 
 /**
- * The 48-hour first look: true when this ask is still inside its poster's head
+ * The 24-hour first look: true when this ask is still inside its poster's head
  * start and the viewer is someone else. Missing or unparsable data never hides
  * an ask (fail open), and the poster always sees their own ask.
  * RULES-referrer-posts (D-517 (4)): a request written through a post with rules
@@ -2625,7 +2625,7 @@ export function resolvePostRulesDeclineIndex(value: unknown, rules: OpportunityA
 }
 
 /**
- * Whether the poster of a post keeps the ask for 48 hours: they must still be an
+ * Whether the poster of a post keeps the ask for 24 hours: they must still be an
  * open referrer of the post's company (the same D-062 availability rule the
  * public directory and coverage delivery use), and someone other than the
  * asker. Returns the referrer id and the first-look end, or null so the ask
@@ -3266,7 +3266,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     const blockedWithSeeker=await blockedCounterpartsFailOpen(tx,userId,[...eligible.map(employee=>employee.userId),...(fastTrackLink?[fastTrackLink.referrerId]:[])],"ask_create_delivery");
     if(fastTrackLink&&blockedWithSeeker.has(fastTrackLink.referrerId))throw directReferral?new Error("OPEN_REFERRAL_ACCESS_LOST"):new BlockedPersonalLinkError();
     const reachable=eligible.filter(employee=>!blockedWithSeeker.has(employee.userId));
-    // D-022: an ask written from a post goes to the poster alone for 48 hours
+    // D-022/D-220: an ask written from a post goes to the poster alone for 24 hours
     // while they still count as an open referrer; otherwise it opens to the team.
     // D-517 (4): a request through a post with rules stays with the poster alone,
     // with no release to colleagues when the first look lapses.
@@ -3329,7 +3329,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // complete inside this transaction; a waiting ask has not gone out yet, so its rewards unlock at delivery (see
     // deliverWaitingAskTx).
     if(!isWaiting)await grantPendingActionRewardsTx(tx,userId,"job_seeker","referral_request",String(requestId));
-    // D-022 first look: only the poster is told while their 48 hours run; every
+    // D-022 first look: only the poster is told while their 24 hours run; every
     // other eligible employee is told when the first look lapses (the sweep).
     // A waiting ask reaches no one yet, so it writes no referrer notice and no review link (delivery writes them, the link behind POOL_NUDGES_ENABLED).
     // D-517 (4): a request through a post with rules goes to the poster alone and stays with them.
@@ -3342,7 +3342,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     const notified=preferenced.length?preferenced:baseNotified;
     const rulesFirstLookNotice = posterKeepsRequest ? `A Job Seeker answered your post's rules and asked for a referral at ${companyDomain}. These rules requests stay with you to decide.` : null;
     for(const employee of notified){
-      const employeeNotice=await tx.insert(notifications).values({ kind: "ask_new",userId:employee.userId,category:"referral",refId:requestId,title:firstLook?"A candidate asked from your post":directReferral?"A candidate you expressed interest in asked for a referral":fastTrackLink?"A referral request from your link is ready":"A private referral request is available",body:rulesFirstLookNotice ?? (firstLook?`A Job Seeker asked for a referral at ${companyDomain} after seeing your opening. You have the first look for 48 hours; if you cannot take it, it opens to other verified employees.`:directReferral?`A Job Seeker accepted your interest and asked for a referral at ${companyDomain}. Review it to decide.`:fastTrackLink?`A Job Seeker used your private link for a role at ${companyDomain}. Review it only if you choose to help.`:`A Job Seeker shared a role at ${companyDomain}. Sign in to review and claim it.`)});
+      const employeeNotice=await tx.insert(notifications).values({ kind: "ask_new",userId:employee.userId,category:"referral",refId:requestId,title:firstLook?"A candidate asked from your post":directReferral?"A candidate you expressed interest in asked for a referral":fastTrackLink?"A referral request from your link is ready":"A private referral request is available",body:rulesFirstLookNotice ?? (firstLook?`A Job Seeker asked for a referral at ${companyDomain} after seeing your opening. You have the first look for 24 hours; if you cannot take it, it opens to other verified employees.`:directReferral?`A Job Seeker accepted your interest and asked for a referral at ${companyDomain}. Review it to decide.`:fastTrackLink?`A Job Seeker used your private link for a role at ${companyDomain}. Review it only if you choose to help.`:`A Job Seeker shared a role at ${companyDomain}. Sign in to review and claim it.`)});
       if(!sandbox) await enqueueReferrerNotificationPushTx(tx,{ notification: employeeNotice, recipientUserId: employee.userId, requestId, revision: 0, companyDomains: domains, kind: "referrer_request" });
       if(await writeReviewGrantTx(tx,{requestId,referrerId:employee.userId,email:employee.email,workEmailDomain:employee.workEmailDomain,nowMs:Date.now()}))await tx.insert(referralReviewDeliveries).values({referralRequestId:requestId,referrerId:employee.userId,channel:"email",grantVersion:1,status:"pending"});
     }
@@ -3491,7 +3491,7 @@ export async function prepareReferrerReviewEmailNotifications(requestId: number)
   const recipients = await db.select({ userId: profiles.userId, email: users.email, workEmailDomain: profiles.workEmailDomain, accountType: profiles.accountType, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, notifyNewAsk: profiles.notifyNewAsk }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
   const passes = await db.select({ referrerId: referralRequestPasses.referrerId }).from(referralRequestPasses).where(eq(referralRequestPasses.referralRequestId, requestId));
   const passed = new Set(passes.map(row => row.referrerId));
-  // D-022: while the poster's 48-hour first look runs, no one else is emailed or Slacked.
+  // D-022: while the poster's 24-hour first look runs, no one else is emailed or Slacked.
   const prepNowMs = Date.now();
   const eligible = await filterCurrentReferrerEmploymentForDispatch(db, recipients.filter(recipient => !recipient.paused && recipient.notifyNewAsk !== false && !isSandboxAccount(recipient.email) && !passed.has(recipient.userId) && !firstLookExcludesViewer(current, recipient.userId, prepNowMs) && (!current.referrerId || recipient.userId === current.referrerId) && isVerifiedEmployeeOfCompany(recipient, domains) && referrerReverifyCurrent(recipient.workEmailVerifiedAt, prepNowMs, recipient.workEmailBouncedAt)), domains, new Date(prepNowMs));
   // P0-block-delivery: no link, delivery row, email or Slack for an employee blocked with the seeker (either way); fail-open (server/blockedPairs.ts).
@@ -3812,7 +3812,7 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
     ? eq(seekerUsers.email, SANDBOX_SEEKER_EMAIL)
     : and(inArray(jobs.company, domains), or(isNull(seekerUsers.email), ne(seekerUsers.email, SANDBOX_SEEKER_EMAIL)));
   const request = await db.select({ id: referralRequests.id, title: jobs.title, referralRoleTitle: jobs.referralRoleTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateMessage: referralRequests.personalPitch, askChannel: askOrigins.channel }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(seekerUsers, eq(seekerUsers.id, referralRequests.jobSeekerId)).leftJoin(askOrigins, eq(askOrigins.referralRequestId, referralRequests.id)).leftJoin(referralRequestPasses,and(eq(referralRequestPasses.referralRequestId,referralRequests.id),eq(referralRequestPasses.referrerId,userId))).where(and(eq(referralRequests.id, requestId), eq(referralRequests.status, "pending"), eq(referralRequests.waitingForCoverage, false), or(isNull(referralRequests.referrerId), eq(referralRequests.referrerId, userId)), companyScope,isNull(referralRequestPasses.id),
-    // D-022 first look: only the poster may preview during their 48 hours (or anyone after it lapses).
+    // D-022 first look: only the poster may preview during their 24 hours (or anyone after it lapses).
     // Lapsed = firstLookUntil <= now, kept as lt-or-eq so every row-lock fixture in this repo can evaluate it.
     // D-517 (4): a rules request stays with its poster and is never previewed by a colleague, lapsed or not.
     or(
@@ -4125,7 +4125,7 @@ export async function expireStalePendingReferralRequest(userId: number, requestI
 }
 
 /**
- * D-022 first-look release: after the poster's 48 hours lapse without a
+ * D-022 first-look release: after the poster's 24 hours lapse without a
  * decision, the ask opens to the rest of the company. Runs under the ask's row
  * lock and re-checks every precondition, so a claim, a decision or a repeated
  * sweep can never release twice or overwrite a decision; each colleague is
@@ -4155,7 +4155,7 @@ export async function releaseFirstLookForRequest(requestId: number, nowMs: numbe
     const recipients = colleagues.filter(employee => !blockedWithSeeker.has(employee.userId));
     for (const employee of recipients) {
       const eventKey = `first_look_released:${requestId}:${employee.userId}`.slice(0, 120);
-      const notice = await tx.insert(notifications).values({ kind: "ask_new", userId: employee.userId, category: "referral", refId: requestId, title: `A referral request is open at ${current.companyDomain}`, body: "The poster's 48-hour head start on this request lapsed. Review it only if you choose to help.", eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+      const notice = await tx.insert(notifications).values({ kind: "ask_new", userId: employee.userId, category: "referral", refId: requestId, title: `A referral request is open at ${current.companyDomain}`, body: "The poster's 24-hour head start on this request lapsed. Review it only if you choose to help.", eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
       await enqueueReferrerNotificationPushTx(tx, { notification: notice, recipientUserId: employee.userId, requestId, revision: request.revision, companyDomains: domains, kind: "referrer_released" });
     }
     await tx.insert(operationalActivityLogs).values({ action: "first_look.released", outcome: "success", resourceType: "referral_request", resourceId: String(requestId).slice(0, 120), companyDomain: current.companyDomain.toLowerCase().slice(0, 255), metadata: JSON.stringify({ notified: recipients.length }) });
@@ -4877,7 +4877,7 @@ export async function claimCompanyReferralRequest(userId: number, requestId: num
     if (current && (current.request.referrerId === null
       ? isAskExpired({ status: current.request.status, referrerId: current.request.referrerId, createdAt: current.request.createdAt, coverageVisibleAt: current.request.coverageVisibleAt, waitingForCoverage: current.request.waitingForCoverage }, claimNowMs)
       : isPastAskWindow(current.request, claimNowMs) && await heldForReferrerTx(tx, current.request) !== null)) throw new ReferralTransitionConflict("This referral request expired before it could be claimed", { status: current.request.status, revision: current.request.revision });
-    // D-022: during the poster's 48-hour first look, nobody else can claim.
+    // D-022: during the poster's 24-hour first look, nobody else can claim.
     if (current && firstLookExcludesViewer(current.request, userId, claimNowMs)) throw new ReferralTransitionConflict("This referral request is still in its poster's first look", { status: current.request.status, revision: current.request.revision });
     const passed = (await tx.select({id:referralRequestPasses.id}).from(referralRequestPasses).where(and(eq(referralRequestPasses.referralRequestId,requestId),eq(referralRequestPasses.referrerId,userId))).limit(1))[0];
     if (passed) throw new Error("You already passed on this referral request");
@@ -7264,30 +7264,53 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       return { status: "ignored" as const, reason: PLAN_RETIRED_CODE };
     }
 
+    // PAY-webhook-never-silent (owner, 22 Dec 2026): every early return below either applies the event or parks it in
+    // the billing review queue with the provider, the event type, the subscription id and which check refused it. A
+    // provider event we cannot apply is never recorded-and-forgotten: the owner's bar is that payments never break
+    // silently, and a 401 or a dropped cancellation is the loudest version of it.
+    const park = async (reason: "unknown_subscription" | "unapplied_event", detail?: string) => {
+      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason, ...(detail ? { detail } : {}) });
+    };
     const intent = input.hostedPageId && input.passThruContent
       ? (await tx.select().from(subscriptionCheckoutIntents).where(and(eq(subscriptionCheckoutIntents.hostedPageId, input.hostedPageId), eq(subscriptionCheckoutIntents.checkoutIntentId, input.passThruContent))).limit(1).for("update"))[0]
       : undefined;
     const walletBySubscription = await tx.select().from(tokenBalances).where(eq(tokenBalances.subscriptionId, input.subscriptionId)).limit(1).for("update");
-    if ((input.hostedPageId || input.passThruContent) && !intent) return { status: "ignored" as const, reason: "checkout_intent_mismatch" };
-    if (intent && walletBySubscription[0] && (walletBySubscription[0].userId !== intent.userId || walletBySubscription[0].role !== intent.role)) return { status: "ignored" as const, reason: "subscription_owner_mismatch" };
-    const wallet = walletBySubscription[0] ?? (intent
+    if ((input.hostedPageId || input.passThruContent) && !intent) { await park("unapplied_event", "checkout_intent_mismatch"); return { status: "ignored" as const, reason: "checkout_intent_mismatch" }; }
+    if (intent && walletBySubscription[0] && (walletBySubscription[0].userId !== intent.userId || walletBySubscription[0].role !== intent.role)) { await park("unapplied_event", "subscription_owner_mismatch"); return { status: "ignored" as const, reason: "subscription_owner_mismatch" }; }
+    let wallet = walletBySubscription[0] ?? (intent
       ? (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, intent.userId), eq(tokenBalances.role, intent.role))).limit(1).for("update"))[0]
       : undefined);
-    const sameSubscription = wallet?.subscriptionId === input.subscriptionId;
-    if (!sameSubscription && intent && intent.status !== "pending") return { status: "ignored" as const, reason: "checkout_already_reconciled" };
-    if (wallet && !sameSubscription && (wallet.plan !== "free" || wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing")) return { status: "ignored" as const, reason: "subscription_conflict" };
-    if (intent && input.currency && input.currency !== intent.currency) return { status: "ignored" as const, reason: "currency_mismatch" };
+    // PAY-cancel-matches-term (owner, 22 Dec 2026): a cancellation names no checkout intent, so the only lookup used
+    // to be tokenBalances.subscriptionId - and a wallet whose id had drifted from the subscription we granted sent a
+    // real cancellation to unknown_subscription, leaving the app reporting a dead subscription as active. Match the
+    // term we actually granted: the banded membership records the subscription id independently of the wallet.
+    let matchedByMembership = false;
+    if (!wallet && !intent) {
+      const membershipSite = input.site ?? resolveBillingEnvironment();
+      const membership = await bandedGrantDbForSite(tx, membershipSite)
+        .getMembership({ site: membershipSite, subscriptionId: input.subscriptionId })
+        .catch(() => null);
+      if (membership?.userId) {
+        const byMembership = (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, membership.userId), eq(tokenBalances.role, "job_seeker"))).limit(1).for("update"))[0];
+        if (byMembership) { wallet = byMembership; matchedByMembership = true; }
+      }
+    }
+    const sameSubscription = wallet?.subscriptionId === input.subscriptionId || matchedByMembership;
+    if (!sameSubscription && intent && intent.status !== "pending") { await park("unapplied_event", "checkout_already_reconciled"); return { status: "ignored" as const, reason: "checkout_already_reconciled" }; }
+    if (wallet && !sameSubscription && (wallet.plan !== "free" || wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing")) { await park("unapplied_event", "subscription_conflict"); return { status: "ignored" as const, reason: "subscription_conflict" }; }
+    if (intent && input.currency && input.currency !== intent.currency) { await park("unapplied_event", "currency_mismatch"); return { status: "ignored" as const, reason: "currency_mismatch" }; }
     // A pass's term is part of what was bought: a 90-day delivery must never
     // activate the 30-day intent that started it (each term has its own item price).
-    if (intent && input.itemPriceId && input.itemPriceId !== intent.itemPriceId) return { status: "ignored" as const, reason: "item_price_mismatch" };
-    if (intent && input.interval && input.interval !== intent.billingPeriod) return { status: "ignored" as const, reason: "billing_period_mismatch" };
+    if (intent && input.itemPriceId && input.itemPriceId !== intent.itemPriceId) { await park("unapplied_event", "item_price_mismatch"); return { status: "ignored" as const, reason: "item_price_mismatch" }; }
+    if (intent && input.interval && input.interval !== intent.billingPeriod) { await park("unapplied_event", "billing_period_mismatch"); return { status: "ignored" as const, reason: "billing_period_mismatch" }; }
     const expectedPlan = intent?.plan ?? input.plan ?? (wallet?.plan !== "free" ? wallet?.plan : undefined);
     if (!wallet && !intent) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await park("unknown_subscription", "no wallet or checkout intent names this subscription");
       return { status: "ignored" as const, reason: "unknown_subscription" };
     }
     if (intent && input.plan && input.plan !== intent.plan) {
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
+      await park("unapplied_event", "plan_mismatch");
       return { status: "ignored" as const, reason: "plan_mismatch" };
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {

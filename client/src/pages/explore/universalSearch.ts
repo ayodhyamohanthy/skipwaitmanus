@@ -121,6 +121,8 @@ export interface UniversalSearchState {
   correctedQuery?: string | null;
   /** D-498: up to three companies the seeker may have meant, when no one was clearly meant; absent means none. */
   didYouMean?: readonly CompanyTypoSuggestion[];
+  /** SEARCH-company-alias-abbreviations: the shorthand resolved to this company, when it did. */
+  aliasFor?: { query: string; slug: string; name: string } | null;
   /** The settled query got an answer with no company, no job and no resolved link. */
   noMatch: boolean;
   /** Set only while status is "invalid". */
@@ -160,7 +162,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
     location,
     kind: null, suggestions: [] as SearchResponse["companies"], discovered: [] as DiscoveredCompany[],
     jobLink: null, jobs: [] as SearchJobHit[], catalogState: "unavailable" as const,
-    correctedQuery: null, didYouMean: [] as CompanyTypoSuggestion[], noMatch: false, retry,
+    correctedQuery: null, didYouMean: [] as CompanyTypoSuggestion[], aliasFor: null, noMatch: false, retry,
   };
   if (!enabled || typed.length === 0) return { status: "idle", query: "", ...empty };
   if (query === typed && !acceptedByRoute(query)) return { status: "invalid", invalidReason: "too-long", query, ...empty };
@@ -174,6 +176,6 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
     status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitPlaceOnly || data.splitEmploymentType || (data.splitLevel !== undefined && data.splitQuery === undefined) ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitWorkMode: data.splitWorkMode, splitQuery: data.splitQuery, splitPlaceOnly: data.splitPlaceOnly === true || undefined, splitLocation: data.splitLocation, splitEmploymentType: data.splitEmploymentType, splitLevel: data.splitLevel, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
-    correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,
+    correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], aliasFor: data.aliasFor ?? null, noMatch, retry,
   };
 }

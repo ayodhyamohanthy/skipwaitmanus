@@ -91,6 +91,7 @@ describe("My Company Inbox pending states", () => {
     const fetchMock = stubFetch((url) => {
       if (url.includes("/inbox?scope=new")) { attempts += 1; return attempts === 1 ? { __status: 503, error: "Private company inbox is temporarily unavailable" } : { requests: [] }; }
       if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/api/referrer/home")) return { home: { routing: { state: "at_capacity" } } };
       return {};
     });
     render(<Queue />);
@@ -123,6 +124,26 @@ describe("My Company Inbox pending states", () => {
     expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to you.");
     expect(alert.textContent).not.toMatch(/\bcredit/i);
     // The list stays in view; the referrer picks the next ask.
+    expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
+  });
+
+  it("surfaces the pass-race copy with no money term when a decline is refused", async () => {
+    stubFetch((url, init) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/one-click-review") && init?.method === "POST") return { __status: 409, error: "This referral request is no longer available" };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Not my team or function/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Pass failed");
+    expect(alert.textContent).not.toContain("Accept failed");
+    expect(alert.textContent).not.toMatch(/charged/i);
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing changed for you.");
     expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
   });
 
@@ -200,6 +221,59 @@ describe("queue empty state follows routing state", () => {
     render(<Queue />);
     expect(await screen.findByText("Ready to help?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open referral capacity" })).toBeTruthy();
+  });
+
+  const expectUnknownRouting = async (homeResponse: unknown) => {
+    stubFetch((url) => {
+      if (url.includes("/api/referrer/home")) return homeResponse;
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    expect(await screen.findByText("We couldn't check your referral capacity")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("Ready to help?")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+  };
+
+  it("shows an honest retry and never the open-capacity nudge when the routing read fails", async () => {
+    await expectUnknownRouting({ __status: 503, error: "Referrer home is temporarily unavailable" });
+  });
+
+  it("treats an empty routing answer as unknown and never offers capacity", async () => {
+    await expectUnknownRouting({});
+  });
+
+  it("treats a malformed routing answer as unknown and never offers capacity", async () => {
+    await expectUnknownRouting({ home: { routing: { state: "unexpected" } } });
+  });
+
+  const retryCases: Array<[state: "paused" | "active" | "at_capacity", expectedText: string, expectedAction: string | null]> = [
+    ["paused", "New requests are paused", "Open settings"],
+    ["active", "No requests right now.", null],
+    ["at_capacity", "Ready to help?", "Open referral capacity"],
+  ];
+  it.each(retryCases)("retry re-reads only the routing read and then shows the %s state", async (state, expectedText, expectedAction) => {
+    let homeCalls = 0;
+    const fetchMock = stubFetch((url) => {
+      if (url.includes("/api/referrer/home")) {
+        homeCalls += 1;
+        return homeCalls === 1 ? { __status: 503, error: "Referrer home is temporarily unavailable" } : { home: { routing: { state } } };
+      }
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    expect(await screen.findByText("We couldn't check your referral capacity")).toBeTruthy();
+    const inboxCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes("/inbox")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(expectedText)).toBeTruthy();
+    if (expectedAction) expect(screen.getByRole("button", { name: expectedAction })).toBeTruthy();
+    else expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
+    expect(homeCalls).toBe(2);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/inbox")).length).toBe(inboxCalls);
   });
 
   // D-038-A: the referrer's own claim carries a 48-hour decision deadline; an ask nobody claimed does not.

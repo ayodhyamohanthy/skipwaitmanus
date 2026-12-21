@@ -62,6 +62,7 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
 async function reachEmailStep(email = "name@wipro.com") {
   const view = renderVerify();
   await screen.findAllByRole("radio");
+  fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
   fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
   fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: email } });
   return view;
@@ -120,13 +121,37 @@ describe("Goal /verify", () => {
     expect(container.textContent).not.toMatch(/\bcredits?\b/i);
   });
 
+  it("starts with no company selected and holds Continue until one is picked", async () => {
+    stubApi();
+    renderVerify();
+    const radios = await screen.findAllByRole("radio");
+    for (const radio of radios) expect(radio.getAttribute("aria-checked")).toBe("false");
+    const continueButton = screen.getByRole("button", { name: /Continue/ });
+    expect(continueButton.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Pick your company first")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
+    expect(screen.getByRole("radio", { name: /Wipro/ }).getAttribute("aria-checked")).toBe("true");
+    expect(continueButton.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
   it("names the company it will send the code to", async () => {
     stubApi();
     renderVerify();
     expect(await screen.findByRole("radio", { name: /Wipro/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(screen.getByText("Your Wipro email")).toBeTruthy();
     expect(screen.getByLabelText(/Work email/).getAttribute("placeholder")).toBe("you@wipro.com");
+  });
+
+  it("names the company the referrer picks", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /TCS/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByText("Your TCS email")).toBeTruthy();
+    expect(screen.getByLabelText(/Work email/).getAttribute("placeholder")).toBe("you@tcs.com");
   });
 
   it("signed out, hands off to the work-email OTP with a same-origin return target", async () => {
@@ -269,6 +294,7 @@ describe("Goal /verify", () => {
     stubApi({ send: [ok({ sent: true })] });
     renderVerify();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
@@ -284,6 +310,7 @@ describe("Goal /verify", () => {
     const calls = stubApi({ send: [ok({ sent: true }), ok({ sent: true }), reply(429, { error: "Too many code requests. Wait before trying again.", retryAfterSeconds: 120 })] });
     renderVerify();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
@@ -416,6 +443,7 @@ describe("Goal /verify", () => {
     const company = renderVerify();
     await screen.findAllByRole("radio");
     assertGoalPage(company.container, GOAL_PAGE);
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     assertGoalPage(company.container, GOAL_PAGE);
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });

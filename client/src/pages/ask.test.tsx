@@ -258,7 +258,7 @@ describe("Ask composer page (goal, W2)", () => {
     window.history.replaceState(null, "", "/ask?post=91&job=https%3A%2F%2Fcareers.wipro.com%2Fjobs%2F1234567-product-designer");
     renderPage();
     await waitFor(() => expect((screen.getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer"));
-    expect(screen.getByText("The employee who posted this role sees your referral request first, for 48 hours. After that, other verified referrers at the company can pick it up.")).toBeTruthy();
+    expect(screen.getByText("The employee who posted this role sees your referral request first, for 24 hours. After that, other verified referrers at the company can pick it up.")).toBeTruthy();
     fillReasons();
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     await screen.findByRole("status");
@@ -346,13 +346,21 @@ describe("Goal redesign of /ask", () => {
     assertGoalPieces(container, "Get referred at Wipro.");
   });
 
-  it("shows an auth-loading frame instead of the composer while sign-in resolves", async () => {
+  it("renders the composer while sign-in resolves, keeps the way back, and waits only on the commit", async () => {
     authState.isLoaded = false;
     stub();
     renderPage();
-    expect(screen.getByRole("status").textContent).toContain("Checking sign-in");
-    expect(screen.queryByLabelText(/Job link/)).toBeNull();
+    // The job link, the resume and the reasons do not depend on who is signed in (owner, 21 Dec 2026), so the
+    // form is usable from the first paint; an empty frame with no way back was the worst version of the wait.
+    expect(screen.getByLabelText(/Job link/)).toBeTruthy();
+    // What the session decides waits for it, and says what is being checked rather than guessing (packet item 5:
+    // no send is offered under an unresolved identity).
+    expect(screen.getByTestId("ask-auth-pending").textContent).toContain("Checking sign-in");
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sign in and send/ })).toBeNull();
+    expect(screen.queryByText(/You’ll sign in before it’s sent/)).toBeNull();
+    expect(screen.getByTestId("goal-ask-cost").textContent).toContain("once sign-in is checked");
+    expect(screen.getByRole("link", { name: /All companies/ }).getAttribute("href")).toBe("/explore");
   });
 
   it("states the cost with the full money sentence beside the commit", async () => {

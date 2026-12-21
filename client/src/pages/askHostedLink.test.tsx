@@ -157,7 +157,9 @@ describe("/ask hosted link (packet T4b)", () => {
     fillLink("https://careers.wipro.com/jobs/1234567-product-designer");
     fillReasons();
     await settlePreview();
-    expect(await screen.findByText("You can still send it; we check the company when you send.")).toBeTruthy();
+    // Owner, 21 Dec 2026: a link on the company's own careers host is already placed, so the reachability line
+    // does not show. This control used to assert that line; what it exists for, the company, still holds.
+    expect(screen.queryByText("You can still send it; we check the company when you send.")).toBeNull();
     const body = await send(fetchMock);
     expect(body).toMatchObject({ companySlug: "wipro" });
   });
