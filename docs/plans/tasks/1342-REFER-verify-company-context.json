@@ -1,0 +1,25 @@
+{
+  "id": "REFER-verify-company-context",
+  "title": "The company page's employee link drops the company context for a signed-in unverified colleague: ReferrerVerifyLink renders /verify with no company and GoalVerify ignores a company query param (D-064, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verify-company-context.md",
+  "tier": 2,
+  "lane": "refer-verify-company-context",
+  "branch": "agent/queue/refer-verify-company-context",
+  "status": "todo",
+  "syncedTo": "D-1012",
+  "dependsOn": [
+    "REFER-verify-company-default"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/refer/ReferrerVerifyLink.tsx",
+    "client/src/components/refer/referrerVerifyLink.test.tsx",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/pages/verifyGoal.test.tsx",
+    "docs/plans/REFER-verify-company-context.md",
+    "docs/plans/tasks/1342-REFER-verify-company-context.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 742439c6e): the company page renders Work at <Company>? Verify your work email to help. through ReferrerVerifyLink (ReferrerVerifyLink.tsx:25-43; ExploreCompany.tsx:219,250; CompanySeoLoading.tsx:77; ExploreDiscoveredCompany.tsx:97; CompanyDemandLine.tsx:28), which for a signed-in unverified account (access.status === \"unverified\", :29-31) renders <Link href=\"/verify\"> with no company even though the component receives companyDomain; GoalVerify.tsx reads no company query param (:138-165), and after D-997 (REFER-verify-company-default, PR #4291) /verify starts with no company selected, so a colleague who clicked the employee link on the Google page must find Google in the company list; the signed-out path goes through /refer and the work-email sign-in, which verifies the domain directly. Fix per packet docs/plans/REFER-verify-company-context.md: in ReferrerVerifyLink.tsx render /verify?company=<encoded companyDomain> for a signed-in unverified account when companyDomain is present (else /verify); in GoalVerify.tsx read the company query param and preselect the listed company whose slug or domain matches it, keeping D-997's no-default behavior when the param is absent or unmatched; red-first tests in referrerVerifyLink.test.tsx and verifyGoal.test.tsx. Depends on REFER-verify-company-default (both edit GoalVerify.tsx; whoever lands second merges current main and keeps both changes). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-company-context.md."
+}

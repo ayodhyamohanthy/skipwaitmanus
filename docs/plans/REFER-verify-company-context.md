@@ -1,0 +1,96 @@
+# REFER-verify-company-context: the company page's employee link drops the company context for a signed-in unverified colleague
+
+| Field | Value |
+|---|---|
+| Task / tier | `REFER-verify-company-context` / Tier 2 |
+| Lane / branch | `refer-verify-company-context` / `agent/queue/refer-verify-company-context` |
+| Packet | `docs/plans/REFER-verify-company-context.md` |
+| Checked | main `742439c6e`, D-1012 |
+| Depends on | `REFER-verify-company-default` (D-997): both edit `GoalVerify.tsx`; whoever lands second merges current main and keeps both changes |
+
+## Why
+
+The company page is the main supply entry for the companies seekers ask for most (D-064): a listed
+company page with no verified referrer renders `Work at <Company>? Verify your work email to help.`
+through `ReferrerVerifyLink` (`client/src/components/refer/ReferrerVerifyLink.tsx:25-43`;
+`client/src/pages/ExploreCompany.tsx:219,250`; `client/src/pages/explore/CompanySeoLoading.tsx:77`;
+`client/src/pages/ExploreDiscoveredCompany.tsx:97`; `client/src/components/demand/CompanyDemandLine.tsx:28`).
+
+For a signed-in unverified account (`access.status === "unverified"`, `ReferrerVerifyLink.tsx:29-31`)
+the link is `<Link href="/verify">` with no company, even though the component already receives
+`companyDomain`. `GoalVerify.tsx` reads no `company` query param (`:138-165`), and after D-997
+(`REFER-verify-company-default`, PR #4291) `/verify` starts with no company selected. So a colleague
+who clicks the employee link on the Google page lands on `/verify` with no company selected and must
+search the company list for their employer. The signed-out path goes through `/refer` and the
+work-email sign-in, which verifies the domain directly; the gap is the signed-in unverified path.
+
+`client/src/components/refer/referrerVerifyLink.test.tsx:49-54` pins `href === "/verify"`. No open
+row or PR covers the company context: `REFER-verify-company-default` (D-997) removes the Wipro
+default and does not add a company param; `REFER-door-referrer-pages` (PR #4198) routes signed-out
+referrer CTAs through `/refer`; `REFER-verify-link-remaining` (D-919) changed the links into
+`/verify` (board and open PRs checked 21 Dec 2026).
+
+## What to build (`owns`)
+
+- **`client/src/components/refer/ReferrerVerifyLink.tsx`**: for `access.status === "unverified"`,
+  render `/verify?company=<encodeURIComponent(companyDomain)>` when `companyDomain` is present
+  (else `/verify`). Keep the signed-out `/refer`, `code_required` step-up, `verified` next step,
+  `checking` and `error` branches unchanged.
+- **`client/src/pages/goal/verify/GoalVerify.tsx`**: read the `company` query param (safe same-origin
+  value) and preselect the listed company whose slug or domain matches it; keep D-997's no-default
+  behavior when the param is absent or unmatched (no Wipro or first-company fallback). Keep the
+  company grid, search, `Suggest it` link and every other step unchanged.
+- **Red-first tests**: `client/src/components/refer/referrerVerifyLink.test.tsx` (signed-in
+  unverified link is `/verify?company=acme.com` when `companyDomain` is given and `/verify` without
+  it) and `client/src/pages/verifyGoal.test.tsx` (arriving at `/verify?company=google.com` checks the
+  Google radio and enables Continue; arriving without the param keeps no company selected and
+  Continue disabled; an unmatched param keeps no company selected).
+- **This packet**: Status line and evidence.
+- **`docs/plans/tasks/1342-REFER-verify-company-context.json`** and
+  **`docs/plans/assignments.json`**: row state only.
+
+No server, API shape, schema, migration, route, switch, environment key, dependency, price, money,
+login, identity, privacy, legal-text or ranking-order change.
+
+## 10/10 precheck (D-437)
+
+- **Any colleague on desktop or phone:** clicking the company page's employee link lands on `/verify`
+  with their company already selected and Continue enabled; a visitor arriving without the param
+  still picks their company (D-997).
+- **Truth:** the preselection comes from the company page's own domain and the listed directory;
+  an unmatched or missing param selects nothing.
+- **Keyboard and screen reader:** the company options stay `role="radio"` buttons with
+  `aria-checked`; the disabled Continue states its reason; the search box and focus flow are
+  unchanged.
+- **Failure stays honest:** the directory error/retry, empty directory, email validation, code
+  attempts and resend states are unchanged.
+- **No new cost or risk:** one query param and one derived selection.
+
+## Acceptance
+
+- Red-first `referrerVerifyLink.test.tsx` and `verifyGoal.test.tsx` fail before the change and pass
+  after; affected verify/referrer suites stay green.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`,
+  `node scripts/check-deploy-triggers.mjs` and `pnpm build` pass on the branch merged with main;
+  required CI green on the exact head (D-082).
+- After deploy, a signed-in unverified colleague on `/explore/google` clicks the employee link and
+  `/verify` opens with Google selected; `/verify` without the param still opens with no company
+  selected.
+- No server, API shape, schema, migration, route, switch, environment key, dependency, price, money,
+  login, identity, privacy, legal or ranking-order change.
+
+## Sources
+
+- Code read 21 Dec 2026 (main `742439c6e`):
+  `client/src/components/refer/ReferrerVerifyLink.tsx:25-43`;
+  `client/src/pages/ExploreCompany.tsx:219,250`;
+  `client/src/pages/explore/CompanySeoLoading.tsx:77`;
+  `client/src/pages/ExploreDiscoveredCompany.tsx:97`;
+  `client/src/components/demand/CompanyDemandLine.tsx:28`;
+  `client/src/pages/goal/verify/GoalVerify.tsx:34,138-165`;
+  `client/src/components/refer/referrerVerifyLink.test.tsx:49-54`.
+- D-064, D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- REFER-verify-company-context: todo — registered by CEO review (D-1012) — 2026-12-21.
