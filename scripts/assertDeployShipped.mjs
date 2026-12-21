@@ -64,9 +64,19 @@ export function servedCommitOf(text) {
 
 const HEALTH = "https://skipwait.me/api/health";
 
+/**
+ * DEPLOY-health-cache-busted (owner, 22 Dec 2026): /api/health can answer a stale copy for a few seconds around a
+ * container swap - measured 04:27:38 to 04:28:02, three plain reads returned the previous deploy's sha while a
+ * cache-busted read returned the new one immediately. A verdict read from a stale body can fail a good deploy or
+ * pass against the wrong commit, so every read here asks for a URL no cache has seen.
+ */
+export function healthUrl(nowMs = Date.now()) {
+  return `${HEALTH}?cb=${nowMs}`;
+}
+
 async function readServed() {
   try {
-    const res = await fetch(HEALTH, { headers: { "cache-control": "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(healthUrl(), { headers: { "cache-control": "no-cache", pragma: "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
     return res.ok ? servedCommitOf(await res.text()) : null;
   } catch {
     return null;
@@ -79,7 +89,9 @@ async function main(env = process.env) {
   const liveBefore = /^[0-9a-f]{40}$/.test(env.LIVE_BEFORE ?? "") ? env.LIVE_BEFORE : null;
   const verdict = await awaitShipped({ expected, liveBefore, read: readServed });
   if (env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Deploy API (Cloudflare Containers)\n- result: **${verdict.message}**\n- resolved target: \`${expected}\`\n- production before this run: \`${liveBefore ?? "unreadable"}\`\n`);
+    // The served commit and how it was read, so nobody has to guess later whether a stale edge copy was in play.
+    const served = await readServed();
+    appendFileSync(env.GITHUB_STEP_SUMMARY, `### Deploy API (Cloudflare Containers)\n- result: **${verdict.message}**\n- resolved target: \`${expected}\`\n- production before this run: \`${liveBefore ?? "unreadable"}\`\n- production after this run: \`${served ?? "unreadable"}\` (read cache-busted: \`${healthUrl()}\`)\n`);
   }
   if (!verdict.ok) {
     console.error(`::error::${verdict.message}`);

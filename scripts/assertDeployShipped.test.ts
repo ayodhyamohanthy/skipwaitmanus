@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertDeployShipped, awaitShipped, servedCommitOf } from "./assertDeployShipped.mjs";
+import { assertDeployShipped, awaitShipped, healthUrl, servedCommitOf } from "./assertDeployShipped.mjs";
 import { deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 const TARGET = "a1f42bbb1c290ab13f80d62c5605ad8ff26d2e81";
@@ -7,6 +7,16 @@ const LIVE = "514c647d43b9ad18a2c49850ed326c408fcbade7";
 
 // DEPLOY-green-means-live (21 Dec 2026): five Deploy API runs concluded success while production stayed on
 // 514c647d4. These pin the two clauses that make that a failure, and the dispatch question that stops it earlier.
+describe("DEPLOY-health-cache-busted", () => {
+  it("asks for a URL no cache has seen, so a stale edge copy cannot decide the verdict", () => {
+    const first = healthUrl(1_700_000_000_000);
+    const second = healthUrl(1_700_000_001_000);
+    expect(first).toBe("https://skipwait.me/api/health?cb=1700000000000");
+    expect(first).not.toBe(second);
+    expect(first.startsWith("https://skipwait.me/api/health?")).toBe(true);
+  });
+});
+
 describe("a deploy that ships nothing is not a successful deploy", () => {
   it("fails when the run resolved to the commit production already served", () => {
     const verdict = assertDeployShipped({ expected: LIVE, liveBefore: LIVE, served: LIVE });

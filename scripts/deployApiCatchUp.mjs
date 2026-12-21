@@ -163,7 +163,8 @@ async function readNewestGreen(get) {
 
 async function readLiveSha() {
   try {
-    const res = await fetch(HEALTH, { headers: { "cache-control": "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+    // DEPLOY-health-cache-busted: a plain read can answer the previous deploy for a few seconds around a swap.
+    const res = await fetch(`${HEALTH}?cb=${Date.now()}`, { headers: { "cache-control": "no-cache", pragma: "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
     return res.ok ? liveApiShaOf(await res.text()) : null;
   } catch {
     return null;
