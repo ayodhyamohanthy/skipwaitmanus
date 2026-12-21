@@ -18,9 +18,10 @@ import { getGlobalAccessToken } from "./_core/accessToken";
 import { initializeDevicePreferences } from "./lib/device";
 import { loadRevealFonts } from "./lib/revealFonts";
 import "./index.css";
-import { bootstrapSmoke, smokeFetch } from "./contexts/smokeRuntime";
+import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
+import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
 import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
@@ -145,10 +146,15 @@ const trpcClient = trpc.createClient({
         return {};
       },
       fetch(input, init) {
-        return smokeFetch(input, {
+        const request = () => smokeFetch(input, {
           ...(init ?? {}),
           credentials: "include",
         });
+        // PERF-requests-usable / BUG-2665: take the auth.me answer index.html started on /requests once for the
+        // matching cookie-authenticated batch, so the page's auth gate does not wait for the entry to download
+        // and parse first. Smoke mode and token-authenticated requests always use the ordinary fetch.
+        const early = smokeState().active ? null : takePrefetchedAuthMe(input, init);
+        return early ? early.then(response => response ?? request()) : request();
       },
     }),
   ],

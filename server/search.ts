@@ -18,7 +18,7 @@ import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { companyFirstRemoteQuery, isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
-import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
@@ -919,6 +919,16 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     query = companyPlaceQuery(query, split);
     split = null;
   }
+  // D-979: a whole query that names a discovered company ("goldman sachs", "morgan stanley",
+  // "wells fargo", "capital one", "bank of america") stays whole, never split into a place.
+  let keptWholeDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
+  if (split && !exact && await companyNameSplitCandidate(query, split)) {
+    const outcome = await discoverSafely(deps, query, clientKey);
+    if (namesDiscoveredCompany(query, outcome.discovered)) {
+      split = null;
+      keptWholeDiscovery = outcome;
+    }
+  }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
   let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
@@ -1327,7 +1337,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // words and keeps the role words; a bare name keeps D-498's whole-query correction.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
-  let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
+  let typedDiscovery = keptWholeDiscovery;
   const titleWords = queryHasJobTitleWords(searchText);
   const mixedWords = titleWords ? mixedQueryWords(searchText) : null;
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && splitLevel === undefined && correctTypos && !exact && matched.length === 0 && (!titleWords || mixedWords !== null)) {
@@ -1343,7 +1353,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
         // #3328: a real company of exactly the typed name is never corrected into a different listed one.
         if (forgiven.correctedQuery) {
-          typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+          typedDiscovery = typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
           if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
           else typedDiscovery = undefined;
         }
