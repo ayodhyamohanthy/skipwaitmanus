@@ -64,7 +64,13 @@ export function BandedPlanAction({ planId, sales, primary, offPrimary, earlyBird
   if (!sales) return <OffState primary={offPrimary} compact={compact} />;
   const { offer } = sales;
   if (offer.status === "loading") return <Status busy compact={compact}>{OFFER_LOADING_LABEL}</Status>;
-  if (offer.status === "error") return <><Status compact={compact}>Not available right now</Status><Note>Nothing is charged.</Note></>;
+  // A failed check says what happened and offers the one action that can fix it, rather than leaving the
+  // card looking busy or dead (SCORECARD-plans-check).
+  if (offer.status === "error") return <>
+    <Status compact={compact}>{offer.message}</Status>
+    <button type="button" onClick={offer.retry} className={actionClass(outlineButton)}>Try again</button>
+    <Note>Nothing is charged.</Note>
+  </>;
   if (!offer.offer.onSale) return <OffState primary={offPrimary} compact={compact} />;
 
   const live = offer.offer;
