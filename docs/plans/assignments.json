@@ -33751,6 +33751,35 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-984 CEO review (referrer journey safety; D-278, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9b2c34d69): ReferrerConversation.tsx:433 renders the footer Report or block link as bare href=/report for every state while the seeker side SeekerConversation.tsx:269 carries /report?request=<id> only when isAccepted(request); the component already computes accepted = isAccepted(request) && !steppedBack at :168. GoalReport.tsx:69-73,139 reads ?request= and only then renders the Also block this person toggle (:247-253) and sends referralRequestId (:176); without it the page shows NO_CONTEXT_BLOCK_NOTE (:55) and live /report still says With a conversation open, you can also block the person. Server already supports either participant: blocksRoutes.ts:77-85 defaultFindCounterpart accepts jobSeekerId or referrerId, POST /api/blocks :168-222 blocks by referralRequestId; db.ts:1279-1328 createSafetyReport accepts either participant (:1296-1299) and snapshots up to 50 messages (:1316-1327). No other client block entry exists: only GoalReport.tsx:154 posts /api/blocks; Settings privacyPanels.tsx:25-45 only lists and removes via settingsApi.ts:192-196. D-278 CONV-report-entry landed the seeker side only and its packet s9 deferred the referrer side; D-048-p3-conversation and D-048-K-kit are done so the goal conversation page is live and the gap remains. Fix per packet docs/plans/REFER-report-block-entry.md: change ReferrerConversation.tsx:433 to href={accepted && !passed ? `/report?request=${request.id}` : /report} reusing accepted (:168) and passed; red-first tests in new client/src/pages/conversation/referrerReportEntry.test.tsx for approved/intro_made/interview/offer/closed -> /report?request=601, pending/claimed-not-accepted/steppedBack/passed/withdrawn/declined -> /report and no user id or reference in href; extend e2e/report-from-conversation.e2e.ts with the referrer href and toggle assertion without changing seeker steps or block-last. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-report-block-entry.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-capture-wire.md",
+      "syncedTo": "D-985",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "OUTCOME-capture-wire",
+      "title": "Outcome capture never runs: register the 14/30/60-day outcome-capture sweep in the scheduled job registry and mount the one-tap prompt in the seeker and referrer conversations (D-558)",
+      "lane": "outcome-capture-wire",
+      "branch": "agent/queue/outcome-capture-wire",
+      "owns": [
+        "server/scheduledJobRegistry.ts",
+        "server/scheduledJobRegistry.test.ts",
+        "shared/scheduledJobs.ts",
+        "server/askExpirySweep.test.ts",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/conversation/outcomeCapture.mount.test.tsx",
+        "docs/plans/OUTCOME-capture-wire.md",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-985 CEO review (D-515 stand-in, D-481 final-version list focus; D-558, D-426, D-086, D-060, D-153, D-437, D-434, D-200, D-085): the built outcome-capture feature never runs — code read 21 Dec 2026 (main aa9bddfed): server/outcomeCapture.ts:112 exports createOutcomeCaptureSweep and :163 runOutcomeCaptureSweep, but server/scheduledJobRegistry.ts:60 SCHEDULED_JOBS does not import or register it and shared/scheduledJobs.ts:10 SCHEDULED_JOB_NAMES does not list it (grep for runOutcomeCaptureSweep|createOutcomeCaptureSweep matches only the module and its test), so no notification row is claimed, no prompt email is sent and no prompt is ever due; client/src/components/outcome-capture/OutcomeCapturePrompt.tsx:60 is imported only by its own test, and client/src/pages/conversation/SeekerConversation.tsx:265 and ReferrerConversation.tsx:366 mount OutcomePanel when accepted but not OutcomeCapturePrompt, so the one-tap prompt never renders; docs/plans/FEATURE-map-gaps.md:111 records that wiring the sweep into the scheduled registry and mounting the prompt in the conversations are outside the OUTCOME-capture row's owns and pending, while docs/plans/GOAL_UI_COVERAGE.md:283 already claims the prompt is mounted (drift); the OUTCOME-capture row is done (PR #3064) and no open row or PR covers the wiring (OUTCOME-referrer-notify-wire D-556 is the separate notice; open PRs checked 21 Dec 2026); live 21 Dec 2026 entry bundle assets/index-C5wxhIhz.js has no 'Any news on your referral' copy. Fix per packet docs/plans/OUTCOME-capture-wire.md: register outcome-capture-sweep in SCHEDULED_JOBS and SCHEDULED_JOB_NAMES (hourly windowMs 60*MINUTE, leaseMs 5*MINUTE, description <=200 chars, before board-discovery-sweep and jobs-index-sweep) calling createOutcomeCaptureSweep(); mount OutcomeCapturePrompt with viewer seeker/referrer beside the accepted OutcomePanel in both conversations; red-first tests in server/scheduledJobRegistry.test.ts, server/askExpirySweep.test.ts and the conversation tests; correct GOAL_UI_COVERAGE.md:283 and FEATURE-map-gaps.md:111; 1280/390 captures and live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/OUTCOME-capture-wire.md."
     }
   ]
 }
