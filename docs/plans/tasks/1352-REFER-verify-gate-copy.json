@@ -1,0 +1,21 @@
+{
+  "id": "REFER-verify-gate-copy",
+  "title": "The /referrer verify gate promises the resume and a forwardable note before acceptance: state the acceptance boundary truthfully (D-1021, D-019(e), D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verify-gate-copy.md",
+  "tier": 2,
+  "lane": "refer-verify-gate-copy",
+  "branch": "agent/queue/refer-verify-gate-copy",
+  "status": "todo",
+  "syncedTo": "D-1021",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/components/referrerPrivacyCopy.test.tsx",
+    "docs/plans/REFER-verify-gate-copy.md",
+    "docs/plans/tasks/1352-REFER-verify-gate-copy.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1021 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-019(e), D-012(3), D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (web 433200ca9, API 010c3e05d), signed in as an unverified account at 390, /referrer prints 'Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.' (client/src/pages/goal/referrer/GoalReferrer.tsx:86, the GoalVerifyGate rendered for access.status === 'unverified' at :458). The resume stays locked until the referrer accepts (D-019(e), D-012(3)): the queue detail says 'Resume and profile shared after acceptance' (client/src/pages/conversation/ReferrerConversation.tsx:376) and 'Identity and resume are shared after you accept' (client/src/pages/MyCompanyInbox.tsx:504), and the sign-in copy was already corrected by UI-referrer-privacy-copy (packet docs/plans/UI-referrer-privacy-copy.md) to 'You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.' (client/src/pages/goal/referrer/GoalOtpSignIn.tsx:117); the regression client/src/components/referrerPrivacyCopy.test.tsx:64-66 covers only ReferrerOtpSignIn, WorkEmailSignIn and GoalOtpSignIn, not GoalReferrer, so the same promise survived on the verify gate. Fix per packet docs/plans/REFER-verify-gate-copy.md: replace the gate sentence with the truthful boundary — the role and note can be reviewed before choosing, the seeker's name and resume stay hidden until the referrer accepts, and resume access after acceptance needs active document access; never promise a forwardable packet before the server supplies it; keep the /verify link, layout, Goal primitives and every handler unchanged; extend the privacy-copy regression to the gate, red-first. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/REFER-verify-gate-copy.md."
+}
