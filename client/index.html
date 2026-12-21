@@ -47,54 +47,10 @@
     <meta name="twitter:title" content="Get referred by a verified employee — skipwait.me" />
     <meta name="twitter:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
-    <script>
-      // Refs #2975: this runs in <head>, before the blocking stylesheet and entry script are discovered, so a slow
-      // phone starts its data request at HTML parse instead of waiting for the CSS download first.
-      // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
-      // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
-      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict). On a device
-      // where someone signed in (the app's sw-signed-in mark) but no referrer bundle loaded yet, it asks the ungated access
-      // check first and starts the gated bundle only when the server says a verified referrer whose session needs no
-      // work-email code (D-057), so a seeker never sends it (BUG-2089) and a signed-out device sends nothing.
-      try {
-        var homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1";
-        var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
-        if (homeHint && location.pathname === "/referrer-home") {
-          window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
-        } else if (homeHint && location.pathname === "/inbox") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
-        } else if (location.pathname === "/inbox" && localStorage.getItem("sw-signed-in") === "1") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
-            .catch(function () { return null; }) };
-        } else if (location.pathname === "/employer/billing" && localStorage.getItem("sw-signed-in") === "1") {
-          // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
-          // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
-          // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
-          window.__swEmployerBilling = { at: Date.now(),
-            account: fetch("/api/employer/account", { credentials: "include" }),
-            spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
-        } else if (location.pathname === "/requests" && localStorage.getItem("sw-signed-in") === "1") {
-          // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
-          // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
-          // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
-          // the shell and app download. The server enforces the session; the page takes each answer once
-          // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
-          window.__swRequests = { at: Date.now(),
-            mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
-            interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
-            skippy: fetch("/api/skippie/access", { credentials: "include" }) };
-        } else if (location.pathname === "/explore") {
-          // PERF-phone-budget-2500 (#2239): /explore's directory and default-location reads start with the
-          // HTML, in parallel with the entry and route chunks, instead of after auth.me and the first render.
-          // The page takes each answer once (takePrefetchedExplore) and otherwise asks the server normally.
-          window.__swExplore = { at: Date.now(),
-            companies: fetch("/api/companies", { credentials: "same-origin" }),
-            location: fetch("/api/locations/default", { credentials: "same-origin" }) };
-        }
-      } catch (e) {}
-    </script>
+    <!-- PERF-phone-budget-2500-next: the early route-data prefetch is an external same-origin script so the
+         container's enforced CSP (script-src 'self') runs it exactly as Pages does; the inline copy it replaced
+         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script. -->
+    <script src="/sw-prefetch.js" async></script>
       <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>

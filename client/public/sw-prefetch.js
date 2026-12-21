@@ -1,0 +1,82 @@
+// Early route data prefetch (PERF-phone-budget-2500, issue #2239; BUG-2178; BUG-2665; BUG-2975).
+// Loaded from <head> as an external same-origin script so the container's enforced CSP (script-src 'self')
+// runs it exactly as Pages does; the inline copy it replaces was blocked by the container CSP.
+// Each read starts with the session cookie at HTML parse, in parallel with the entry and route chunks;
+// the page takes each answer once and otherwise asks the server normally.
+// A signed-in browser is marked by the server's sw_signed_in=1 hint cookie (set when the session cookie is
+// present) or the app's sw-signed-in localStorage mark, so signed-out visitors send nothing.
+(function () {
+  try {
+    var signedIn = false;
+    try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
+    var cookieSignedIn = /(?:^|;\s*)sw_signed_in=1(?:;|$)/.test(document.cookie);
+    if (!signedIn) signedIn = cookieSignedIn;
+    var homeHint = false;
+    try { homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1"; } catch (e) {}
+    var path = location.pathname;
+    var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
+    // PERF-phone-budget-2500-next: auth.me gates every signed-in route's render; starting it with the HTML
+    // overlaps it with the entry download instead of waiting for the app to mount. It answers null when
+    // signed out, so every visitor can start it.
+    window.__swAuthMe = { at: Date.now(), response: fetch("/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D", { credentials: "include" }) };
+    if (signedIn) {
+      // The shell's credits pill is aria-busy while it loads and the claim-offer check reads the same URL;
+      // two early answers let both resolve with the page instead of after the app mounts.
+      window.__swCredits = { at: Date.now(), responses: [
+        fetch("/api/credits/summary?role=job_seeker", { credentials: "include" }),
+        fetch("/api/credits/summary?role=job_seeker", { credentials: "include" })
+      ] };
+      // The private trust-score card is aria-busy while it loads; start its read with the HTML too.
+      window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
+    }
+    if ((homeHint || signedIn) && path === "/referrer-home") {
+      window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
+    } else if ((homeHint || cookieSignedIn) && path === "/inbox") {
+      // PERF-phone-budget-2500-next: the server's signed-in hint cookie means a session cookie exists, so the
+      // inbox bundle starts directly (the server reads no inbox for an unverified account, BUG-2077) and the
+      // seeker's own list starts beside it; the localStorage-only mark keeps the access-first chain (BUG-2089).
+      window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
+      if (cookieSignedIn) window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
+    } else if (path === "/inbox" && signedIn) {
+      // BUG-2089: on a signed-in device with no referrer bundle yet, ask the ungated access check first and start
+      // the gated bundle only when the server says a verified referrer whose session needs no work-email code.
+      window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
+        .catch(function () { return null; }) };
+    } else if (path === "/queue" && signedIn) {
+      // PERF-phone-budget-2500-next: /queue's access verdict and its two lists start with the HTML instead of
+      // after auth.me and the access check, one round trip after another.
+      window.__swQueue = { at: Date.now(),
+        access: fetch("/api/company-referrals/access", { credentials: "include" }),
+        fresh: fetch("/api/company-referrals/inbox?scope=new", { credentials: "include" }),
+        saved: fetch("/api/company-referrals/inbox?scope=saved", { credentials: "include" }),
+        home: fetch("/api/referrer/home", { credentials: "include" }),
+        prefs: fetch("/api/referrer-preferences", { credentials: "include" }) };
+    } else if (path === "/employer/billing" && signedIn) {
+      // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
+      // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
+      // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
+      window.__swEmployerBilling = { at: Date.now(),
+        account: fetch("/api/employer/account", { credentials: "include" }),
+        spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
+    } else if (path === "/requests" && signedIn) {
+      // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
+      // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
+      // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
+      // the shell and app download. The server enforces the session; the page takes each answer once
+      // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
+      window.__swRequests = { at: Date.now(),
+        mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
+        interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
+        skippy: fetch("/api/skippie/access", { credentials: "include" }) };
+    } else if (path === "/explore") {
+      // PERF-phone-budget-2500 (#2239): /explore's directory and default-location reads start with the
+      // HTML, in parallel with the entry and route chunks, instead of after auth.me and the first render.
+      // The page takes each answer once (takePrefetchedExplore) and otherwise asks the server normally.
+      window.__swExplore = { at: Date.now(),
+        companies: fetch("/api/companies", { credentials: "same-origin" }),
+        location: fetch("/api/locations/default", { credentials: "same-origin" }) };
+    }
+  } catch (e) {}
+})();

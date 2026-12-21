@@ -1,6 +1,6 @@
 // First: Zod parses jitless before any module can parse (BUG-3042, no eval CSP report per page).
 import "./lib/zodJitless";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,6 +24,8 @@ import { reportQueryCacheError } from "./lib/apiFetch";
 import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
+import { takePrefetchedAuthMe } from "./lib/authPrefetch";
+import { earlyOrRequest } from "./lib/requestsPrefetch";
 
 // PERF-phone-budget-2500 (issue 2239): the install, push and badge UI is not needed for the first
 // paint; loading it on demand keeps it out of the entry bundle.
@@ -145,14 +147,32 @@ const trpcClient = trpc.createClient({
         return {};
       },
       fetch(input, init) {
-        return smokeFetch(input, {
+        const request = () => smokeFetch(input, {
           ...(init ?? {}),
           credentials: "include",
         });
+        // PERF-phone-budget-2500-next: auth.me may already be in flight from sw-prefetch.js; take it once.
+        return earlyOrRequest(takePrefetchedAuthMe(input), request);
       },
     }),
   ],
 });
+
+// PERF-phone-budget-2500-next: install, push and badge UI is not needed for the first paint; mount it after
+// the page is interactive so its chunks do not compete with the route's data on a slow phone.
+function DeferredChrome({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof idle === "function") {
+      const id = idle(() => setReady(true), { timeout: 2500 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setReady(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
 
 const mount=()=>createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
@@ -163,12 +183,12 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <DisplayPrefsSync />
         <SignedInHintSync />
         <App />
-        <Suspense fallback={null}>
+        <DeferredChrome>
           <InstallPrompt />
           <InstallBar />
           <WebPushOffer />
           {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
-        </Suspense>
+        </DeferredChrome>
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>

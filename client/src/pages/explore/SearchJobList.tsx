@@ -1,6 +1,7 @@
 import type { SearchJobHit } from "@shared/search";
 import { searchListUpdatedLabel } from "@shared/search";
-import { GoalButton, GoalJobTitleLink } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
 

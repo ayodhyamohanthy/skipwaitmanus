@@ -12,6 +12,7 @@ import { JOB_LEVELS, REFERRER_AREAS, jobFunctionFieldSchema, type JobFunction } 
 import { referrerThankYouWallSchema, type ReferrerThankYouWall } from "@shared/landedJourney";
 import { REQUEST_INBOX_LINK_ENABLED, inboxDirectFlagSchema } from "@shared/requestInboxLink";
 import { readApiJson } from "@/lib/apiResponse";
+import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 export type TokenSource = () => Promise<string | null | undefined>;
@@ -114,9 +115,10 @@ function refusal(status: number, payload: Record<string, unknown>, fallback: str
 }
 
 /** The shared referrer read: auth header, the D-057 step-up signal, a plain-words refusal and a Zod parse at the edge. */
-export async function getJson<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
+export async function getJson<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string, early?: Promise<Response | null> | null): Promise<T> {
   const token = await getToken();
-  const response = await fetch(path, { credentials: "include", headers: authHeaders(token) });
+  // A cookie-only session may take the early answer sw-prefetch.js started; a WorkOS token session asks itself.
+  const response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { credentials: "include", headers: authHeaders(token) }));
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
   if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
@@ -144,13 +146,13 @@ export async function sendJson<T>(path: string, method: "PUT" | "POST", body: un
 }
 
 /** The server's verified-referrer verdict, judged by the one shared predicate. A failed or malformed check throws; it never reads as "not verified". */
-export async function fetchCompanyAccess(getToken: TokenSource, options?: { openReferrals?: boolean; referrerSearch?: boolean }): Promise<CompanyAccess> {
+export async function fetchCompanyAccess(getToken: TokenSource, options?: { openReferrals?: boolean; referrerSearch?: boolean; early?: Promise<Response | null> | null }): Promise<CompanyAccess> {
   const params = new URLSearchParams();
   if (options?.openReferrals) params.set("openReferrals", "1");
   if (options?.referrerSearch) params.set("referrerSearch", "1");
   const query = params.toString();
   const path = query ? `${REFERRER_ACCESS_PATH}?${query}` : REFERRER_ACCESS_PATH;
-  return toCompanyAccess(await getJson(path, getToken, referrerAccessResponseSchema, "We could not check your work-email verification."));
+  return toCompanyAccess(await getJson(path, getToken, referrerAccessResponseSchema, "We could not check your work-email verification.", options?.early));
 }
 
 /** The server's access answer as every referrer surface reads it (also the inbox's early verdict, BUG-2178). */

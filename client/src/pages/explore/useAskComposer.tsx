@@ -21,7 +21,7 @@ import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsProm
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
-import { useOnlineStatus } from "@/components/goal";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";

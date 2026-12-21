@@ -8,7 +8,10 @@ import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchBillingState } from "./employerBillingData";
 
-const TEMPLATE = readFileSync(path.resolve(__dirname, "../../../../index.html"), "utf8");
+const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../../index.html"), "utf8");
+// PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
+const PREFETCH = readFileSync(path.resolve(__dirname, "../../../../public/sw-prefetch.js"), "utf8");
+const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
 const SIGNED_IN = "sw-signed-in";
 const ACCOUNT = "/api/employer/account";
 const SPEND = "/api/employer/spend-history";
@@ -29,7 +32,8 @@ function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, a
       if (marks.hint) window.localStorage.setItem(HINT, "1");
       if (marks.signedIn) window.localStorage.setItem(SIGNED_IN, "1");
       Object.assign(window, { fetch: (target: string, init?: { credentials?: unknown }) => {
-        calls.push({ url: target, credentials: init?.credentials });
+        // PERF-phone-budget-2500-next: auth.me is started on every route; the route-specific reads are asserted here.
+        if (!target.startsWith("/api/trpc/auth.me") && !target.startsWith("/api/credits/summary") && !target.startsWith("/api/trust/score-summary")) calls.push({ url: target, credentials: init?.credentials });
         const reply = answer(target);
         if (reply === undefined) return new Promise(() => {});
         if (reply === "network-error") return Promise.reject(new TypeError("Failed to fetch"));

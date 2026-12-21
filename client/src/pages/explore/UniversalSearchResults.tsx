@@ -8,7 +8,8 @@
 // such job (D-175).
 import { Link, useLocation } from "wouter";
 import { SEARCH_JOB_LIMIT, type SearchJobLink } from "@shared/search";
-import { GoalButton, GoalJobTitleLink } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import type { UniversalSearchState } from "./universalSearch";
 import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
 import { SaveSearchAlertButton } from "./SaveSearchAlertButton";

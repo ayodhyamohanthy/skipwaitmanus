@@ -6,16 +6,12 @@
 import { FileText, Info, Lock } from "lucide-react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import {
-  GoalButton,
-  GoalDrawer,
-  GoalField,
-  GoalFieldError,
-  GoalNum,
-  GoalReasonInput,
-  GoalVerifiedMark,
-  GoalTextInput,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalDrawer } from "@/components/goal/GoalDrawer";
+import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/GoalField";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
+import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";

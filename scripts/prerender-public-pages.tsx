@@ -482,7 +482,10 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
     const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
-    const html = files ? withPagePreloads(template, files) : template;
+    // PERF-phone-budget-2500-next: route shells render goal pages (Instrument Sans), never the landing's
+    // SW Instrument Sans headline, so the landing font preloads only compete with the entry on a slow phone.
+    // The reveal waits for the four Instrument Sans weights, so the shell starts them with the HTML.
+    const html = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });
