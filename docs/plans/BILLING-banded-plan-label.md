@@ -131,4 +131,12 @@ privacy or ranking-order change. No change to the Chargebee cancel call or Charg
 
 ## Status
 
-- BILLING-banded-plan-label: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- BILLING-banded-plan-label: todo — registered by CEO review (D-1049, D-1050), 2026-12-22.
+- Re-synced to D-1052 (D-202, 22 Dec 2026): D-1042 (PICKER-landed-registration-resync), D-1043
+  (unblock ruling for REFER-queue-phone-decision), D-1044 (AGENT-ACT-supply-rewards), D-1045
+  (REFER-pass-reason-stale-pick reopen), D-1046/D-1048/D-1051
+  (REFER-queue-pass-button-dialog-state), D-1047 (REFER-conversation-accept-step-focus) and
+  D-1052 (company-page ask drawer) are other lanes' rows and do not change this packet's scope,
+  owns or ruling. D-1049 and D-1050 are the two CEO review entries that registered this row with
+  the same ruling the packet already carries; no change to the packet's scope, owns or acceptance.
+- BILLING-banded-plan-label: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/architect/billing-banded-plan-label (re-sync only).
