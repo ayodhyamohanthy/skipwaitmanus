@@ -28,7 +28,7 @@ Cause:
 
 No schema, migration, switch, env key, dependency, price, money rule, login rule, identity, privacy or legal-text change.
 
-Owns: `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/JobsResultsPage.test.tsx`, `client/src/pages/jobs/JobsResultsLayout.test.tsx`, `client/src/pages/jobs/jobsResultsClient.ts`, `client/src/pages/jobs/jobsResultsClient.test.ts`, `client/src/pages/jobs/startJobsRequestHandoff.test.tsx`, `client/src/pages/goal/start/GoalStart.tsx`, `client/src/App.tsx`, `client/src/lib/requestRedirect.tsx`, `client/src/lib/fastTrackHandoff.ts`, `client/src/lib/fastTrackHandoff.test.ts`, `design/goal-ui/captures/start-jobs-request-handoff/`, `docs/plans/START-jobs-request-handoff.md`, `docs/plans/assignments.json`.
+Owns: `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/JobsResultsPage.test.tsx`, `client/src/pages/jobs/JobsResultsLayout.test.tsx`, `client/src/pages/jobs/jobsResultsClient.ts`, `client/src/pages/jobs/jobsResultsClient.test.ts`, `client/src/pages/jobs/JobsResultsReach.test.tsx`, `client/src/pages/jobs/startJobsRequestHandoff.test.tsx`, `client/src/pages/goal/start/GoalStart.tsx`, `client/src/App.tsx`, `client/src/lib/requestRedirect.tsx`, `client/src/lib/fastTrackHandoff.ts`, `client/src/lib/fastTrackHandoff.test.ts`, `design/goal-ui/captures/start-jobs-request-handoff/`, `docs/plans/START-jobs-request-handoff.md`, `docs/plans/assignments.json`.
 
 ## 10/10 precheck (D-437)
 

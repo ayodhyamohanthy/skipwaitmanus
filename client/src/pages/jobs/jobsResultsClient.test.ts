@@ -4,7 +4,7 @@ import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, jobsResultsAskHref, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
 import { jsonResponse, resultPage } from "./jobsResults.fixtures";
 
-afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("jobs-results client boundary", () => {
   it("carries legacy query/location, multi-select company slugs, sort and every job filter, then serializes canonical validated filter names", () => {
@@ -75,6 +75,12 @@ describe("jobs-results client boundary", () => {
 
   it("builds the direct ask composer target for the selected job with no /jobs query", () => {
     expect(jobsResultsAskHref("https://careers.synthetic.example/jobs/2")).toBe(`/ask?jobUrl=${encodeURIComponent("https://careers.synthetic.example/jobs/2")}`);
+  });
+
+  it("replaces an older tab prefill so the picked job, not an earlier company door, fills the composer", () => {
+    sessionStorage.setItem("skipwait-ask-prefill", JSON.stringify({ companySlug: null, targetRoleUrl: "https://old.example/jobs/9", note: "old", savedAt: Date.now() }));
+    prepareJobsResultsReferral("https://careers.synthetic.example/jobs/2");
+    expect(JSON.parse(sessionStorage.getItem("skipwait-ask-prefill") ?? "{}")).toMatchObject({ companySlug: null, targetRoleUrl: "https://careers.synthetic.example/jobs/2", note: "" });
   });
 
   it("preserves same-target compensation and confirmation", () => {
