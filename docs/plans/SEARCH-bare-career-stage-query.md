@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-bare-career-stage-query` / Tier 2 |
 | Lane / branch | `search-bare-career-stage-query` / `agent/queue/search-bare-career-stage-query` |
 | Packet | `docs/plans/SEARCH-bare-career-stage-query.md` |
-| Checked | main `b69ed26f7`, D-1017 |
+| Checked | main `b69ed26f7`, D-1018 |
 | Depends on | none |
 
 ## Why
@@ -107,4 +107,4 @@ method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- SEARCH-bare-career-stage-query: todo — registered by CEO review (D-1017) — 2026-12-21.
+- SEARCH-bare-career-stage-query: todo — registered by CEO review (D-1018) — 2026-12-21.
