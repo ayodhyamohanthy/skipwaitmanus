@@ -643,7 +643,7 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-production-sample",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-999",
       "dependsOn": [],
       "owns": [
@@ -661,8 +661,13 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows.",
-      "epic": "P0-email-code"
+      "note": "Closed 21 Dec 2026 on a live read, not a merge: the write half (recordOtpSend) and the read half (GET /api/admin/otp-sends, #4384) were both live on c2f662f68 and the route answered 200 with the row the send had just written. It could not close earlier because the deploy path reported success while shipping nothing (#4395 fixed that).",
+      "epic": "P0-email-code",
+      "verification": {
+        "proof": "GET /api/admin/otp-sends answered 200 on build c2f662f68 with three rows; newest is id 3, event otp_send, plane r, latencyMs 467, outcome sent, createdAt 2026-12-21T17:57:19Z, from a real send on /sign-in?intent=referrer a second earlier, with the code step left unentered",
+        "kind": "live-read",
+        "at": "2026-12-21T17:57:19Z"
+      }
     },
     {
       "id": "P0-referrer-prefs-prompt",
