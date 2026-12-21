@@ -31744,7 +31744,7 @@
       "tier": 2,
       "lane": "search-place-typo-query",
       "branch": "agent/queue/search-place-typo-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-960",
       "dependsOn": [],
       "epic": "ROADMAP",
