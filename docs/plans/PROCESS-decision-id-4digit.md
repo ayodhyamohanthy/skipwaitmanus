@@ -95,4 +95,4 @@ price, money, login method, identity, privacy, legal-text or ranking-order chang
 
 ## Status
 
-- PROCESS-decision-id-4digit: todo — registered by CEO review (D-997; no new decision row because the register parser rejects D-1000) — 2026-12-21.
+- PROCESS-decision-id-4digit: in progress — DeepSeek V4.1 Flash 1214 · 60d1 — 2026-12-21 — branch agent/queue/process-decision-id-4digit — registered by CEO review (D-997; no new decision row because the register parser rejects D-1000); build started.
