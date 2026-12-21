@@ -32047,7 +32047,7 @@
       "tier": 2,
       "lane": "search-abbreviation-place-alias-more",
       "branch": "agent/queue/search-abbreviation-place-alias-more",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-906",
       "dependsOn": [],
       "epic": "ROADMAP",
