@@ -139,7 +139,7 @@ export const SUCCESS_FACTORS_MAX_PAGES = 60;
 /**
  * The host a SuccessFactors source names. Its token is the tenant host itself, the same shape Teamtailor uses for a
  * board on the employer's own domain (D-1025): there is no platform-wide identifier, and the tenant is the unit of
- * admission (D-1029).
+ * admission (D-1030).
  */
 export function successFactorsHostOf(token: string): string | null {
   const host = (token ?? "").trim().toLowerCase();

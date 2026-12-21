@@ -92,7 +92,7 @@ describe("deny before any provider I/O (D-524 (3)/(4))", () => {
   });
 });
 
-// D-1029 (owner, 21 Dec 2026): successfactors stays permanent_no as a provider, and a tenant is admitted on its own
+// D-1030 (owner, 21 Dec 2026): successfactors stays permanent_no as a provider, and a tenant is admitted on its own
 // evidence. No tenant inherits another's clearance.
 describe("successfactors is admitted per tenant, never as a provider", () => {
   it("denies the provider without a tenant host", () => {
