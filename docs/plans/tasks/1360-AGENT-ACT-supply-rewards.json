@@ -7,7 +7,7 @@
   "lane": "agent-act-supply-rewards",
   "branch": "agent/queue/agent-act-supply-rewards",
   "status": "todo",
-  "syncedTo": "D-1051",
+  "syncedTo": "D-1044",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
