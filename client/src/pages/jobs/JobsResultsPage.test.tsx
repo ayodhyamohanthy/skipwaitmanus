@@ -1048,3 +1048,99 @@ describe("SEARCH-career-stage-level-query (D-892): career-stage phrases apply th
     });
   });
 });
+
+describe("D-1029: /jobs reads loc as a ranked place", () => {
+  const rankedPage = () => resultPage({
+    total: 11800,
+    locationTotal: 324,
+    jobs: [
+      resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),
+      resultJob(2, { locations: ["London"], locationMatch: false }),
+    ],
+  });
+  const resultUrls = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map(([input]) => String(input)).filter(url => url.startsWith("/api/jobs/results"));
+  const countLine = (text: string) => screen.findByText((_content, element) => element?.tagName === "P" && element.textContent === text);
+
+  it("ranks the chosen place, shows the paged list's count and split headings, and keeps Location empty", async () => {
+    window.history.replaceState(null, "", "/jobs?q=dev&loc=Bengaluru");
+    const fetchMock = vi.fn(async () => jsonResponse(rankedPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(await countLine("324 in Bengaluru · 11,800 across all locations")).toBeTruthy();
+    expect(resultUrls(fetchMock)[0]).toBe("/api/jobs/results?q=dev&loc=Bengaluru&offset=0");
+    expect(screen.getByRole("heading", { name: "Matching jobs in Bengaluru" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("");
+    const ranked = screen.getByTestId("jobs-ranked-location");
+    expect(ranked.textContent).toContain("Showing jobs in Bengaluru first.");
+    fireEvent.click(within(ranked).getByRole("button", { name: "Show jobs everywhere" }));
+    await waitFor(() => expect(window.location.search).toBe("?q=dev"));
+    await waitFor(() => expect(resultUrls(fetchMock)).toContain("/api/jobs/results?q=dev&offset=0"));
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
+  });
+
+  it("says truthfully when no in-place job is on this page", async () => {
+    window.history.replaceState(null, "", "/jobs?q=dev&loc=Bengaluru");
+    const elsewhereOnly = () => resultPage({ total: 11800, locationTotal: 324, jobs: [resultJob(2, { locationMatch: false })] });
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(elsewhereOnly())));
+    mount();
+    expect(await screen.findByText("No more jobs in Bengaluru on this page. Here are jobs in other locations.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Matching jobs in Bengaluru" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Matching jobs in other locations" })).toBeTruthy();
+    cleanup();
+
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    const emptyPlace = () => resultPage({ total: 11800, locationTotal: 0, jobs: [resultJob(2, { locationMatch: false })] });
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(emptyPlace())));
+    mount();
+    expect(await screen.findByText("No matching jobs in Bengaluru right now. Here are jobs in other locations.")).toBeTruthy();
+  });
+
+  it("keeps the total line and flat list for an older API without locationTotal", async () => {
+    window.history.replaceState(null, "", "/jobs?q=dev&loc=Bengaluru");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ total: 11800, jobs: [resultJob(1), resultJob(2)] }))));
+    mount();
+    expect(await countLine("11,800 jobs match this search.")).toBeTruthy();
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Matching jobs in / })).toBeNull();
+    expect(screen.getByRole("list", { name: "Job results" }).querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("moves a chosen Location filter to location= and drops loc", async () => {
+    window.history.replaceState(null, "", "/jobs?q=dev&loc=Bengaluru");
+    const fetchMock = vi.fn(async () => jsonResponse(rankedPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(await countLine("324 in Bengaluru · 11,800 across all locations")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: /^Location/ }), { target: { value: "India" } });
+    await waitFor(() => expect(window.location.search).toBe("?q=dev&location=India"));
+    await waitFor(() => expect(resultUrls(fetchMock)).toContain("/api/jobs/results?q=dev&location=India&offset=0"));
+  });
+
+  it("keeps a strict location from a link that carries both and drops loc", async () => {
+    window.history.replaceState(null, "", "/jobs?q=dev&location=India&loc=Bengaluru");
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    expect(window.location.search).toBe("?q=dev&location=India");
+    expect(resultUrls(fetchMock)[0]).toBe("/api/jobs/results?q=dev&location=India&offset=0");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("India");
+  });
+
+  it("keeps loc on numbered page links and clears it on Reset filters", async () => {
+    window.history.replaceState(null, "", "/jobs?q=dev&loc=Bengaluru");
+    const fetchMock = vi.fn(async () => jsonResponse(rankedPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    expect(await countLine("324 in Bengaluru · 11,800 across all locations")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Page 2" }).getAttribute("href")).toBe("/jobs?q=dev&loc=Bengaluru&page=2");
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(window.location.search).toBe("?q=dev"));
+  });
+
+  it("does not count loc as an active filter or save it in a search alert", () => {
+    expect(jobsAlertFilters({ q: "dev", loc: "Bengaluru", location: undefined, industry: undefined }))
+      .toEqual({ query: "dev", location: null, workMode: null, omitted: [] });
+  });
+});
