@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
+import { ASK_COST_SENTENCE, MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { SEEKER_SOCIAL, seekerSocialUrl } from "@/components/SeekerSignIn";
 import { assertGoalPage } from "@/test/goalPageContract";
 import SignIn from "./SignIn";
@@ -91,6 +91,24 @@ describe("goal /sign-in: the retired route", () => {
   });
 });
 
+describe("goal /sign-in: phone seeker help line names the free account (D-709)", () => {
+  it("keeps 'New here? This creates your free account.' under the email field on the compact phone layout", () => {
+    const width = window.innerWidth;
+    window.history.replaceState({}, "", "/sign-in");
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+      stubLocation("?intent=seeker");
+      render(<SignIn />);
+      expect(screen.getByLabelText("Email address")).toBeTruthy();
+      expect(screen.getByText(/New here\? This creates your free account\./)).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    }
+  });
+});
+
 describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () => {
   it("opens with one email-link commit and keeps the password form one tap away", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
@@ -100,6 +118,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(container.querySelector('[data-skipwait-screen="sign-in"]')).not.toBeNull();
     expect(primary(container)?.textContent).toBe("Email me a sign-in link");
     expect(screen.queryByLabelText("Password")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(primary(container)?.textContent).toBe("Sign in");
     expect(screen.getByLabelText("Password")).toBeTruthy();
@@ -108,15 +127,33 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("D-440: shows only email and Google up front; every other method is one toggle away", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    stubLocation();
+    render(<SignIn />);
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+    for (const hidden of ["Continue with Microsoft", "Continue with GitHub", "Continue with LinkedIn", "Continue with Slack", "Use a password instead"]) expect(screen.queryByRole("button", { name: hidden })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage saved passkeys" })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "More ways to sign in" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Fewer options" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("group", { name: "More ways to sign in" })).toBeTruthy();
+    for (const shown of ["Continue with Microsoft", "Continue with GitHub", "Continue with LinkedIn", "Continue with Slack", "Use a password instead"]) expect(screen.getByRole("button", { name: shown })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Continue with Google" })).toHaveLength(1);
+  });
+
   it("puts the email field first (no tap needed) and offers all five social providers straight to WorkOS", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
     const assign = stubLocation();
     render(<SignIn />);
     const form = screen.getByTestId("seeker-sign-in");
     expect(form.querySelectorAll<HTMLElement>("input, button")[0]).toBe(screen.getByLabelText("Email address"));
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     for (const provider of ["Google", "Microsoft", "GitHub", "LinkedIn", "Slack"]) expect(screen.getByRole("button", { name: `Continue with ${provider}` })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(document.querySelector("input[type=password]")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue with GitHub" }));
     expect(assign).toHaveBeenCalledWith("/api/auth/workos/sign-in?returnTo=%2Fexplore&provider=github");
     expect(assign).not.toHaveBeenCalledWith(expect.stringContaining("authkit.app"));
@@ -144,6 +181,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     });
     const assign = stubLocation();
     const { container } = render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " Asha@Example.com " } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Secret!Pass123" } });
@@ -162,6 +200,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     });
     stubLocation();
     const { container } = render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "asha@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "WrongPassword" } });
@@ -173,7 +212,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("asha@example.com");
   });
 
-  it("honours a same-origin returnTo only where the kit page does (D-095: /admin), never an off-site one", () => {
+  it("honours a same-origin returnTo (D-095: /admin) but not the purchase page while one-tap pay is off", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
     let assign = stubLocation("?returnTo=%2Fadmin%2Fpayments");
     const first = render(<SignIn />);
@@ -188,11 +227,27 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(assign).toHaveBeenCalledWith(seekerSocialUrl("google", "/explore"));
   });
 
+  it("returns a seeker to the half-written request that asked for sign-in, never off-site", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    let assign = stubLocation("?returnTo=%2Fask%3Fcompany%3Dopenai");
+    const first = render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(assign).toHaveBeenCalledWith(seekerSocialUrl("google", "/ask?company=openai"));
+    first.unmount();
+    vi.unstubAllGlobals();
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    assign = stubLocation("?returnTo=https%3A%2F%2Fevil.example%2Fask");
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(assign).toHaveBeenCalledWith(seekerSocialUrl("google", "/explore"));
+  });
+
   it("offers the saved-passkey sign-in and its management link when the server enables passkeys (DEVICE-SIGNIN-passkeys)", async () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: true } } });
     vi.stubGlobal("PublicKeyCredential", function PublicKeyCredential() { /* jsdom stand-in */ });
     stubLocation();
     const { container } = render(<SignIn />);
+    fireEvent.click(await screen.findByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     expect(await screen.findByRole("button", { name: "Use a saved passkey" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Manage saved passkeys" }).getAttribute("href")).toBe("/sign-in?passkeys=manage");
     expect(screen.getByLabelText("Email address").getAttribute("autocomplete")).toBe("username webauthn");
@@ -222,27 +277,56 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
   });
 });
 
-describe("goal /sign-in: referrer (work-email code only, D-030/D-057)", () => {
-  it("?intent=referrer opens on Give a referral with the company email only: no personal email, social or passkey", async () => {
-    const { calls } = stubFetch({});
+describe("goal /sign-in footer: the money rule follows the chosen side (D-467, JOURNEY-ref-signin-footer)", () => {
+  const footer = () => screen.getByRole("link", { name: "Terms" }).closest("p");
+
+  it("?intent=referrer states the referrer rule, never the seeker balance line, with the legal links unchanged", () => {
+    stubFetch({});
     stubLocation("?intent=referrer&returnTo=%2Freferrer-home");
+    render(<SignIn />);
+    expect(footer()?.textContent).toBe(`By continuing, you agree to the Terms and acknowledge the Privacy Policy. ${REFERRING_FREE_LINE} A referral never guarantees an interview.`);
+    expect(document.body.textContent).not.toContain(ASK_COST_SENTENCE);
+    expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms");
+    expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe("/privacy");
+  });
+
+  it("switching sides swaps the sentence both ways", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    stubLocation();
+    render(<SignIn />);
+    expect(footer()?.textContent).toContain(MONEY_SENTENCE_SHORT);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(footer()?.textContent).toContain(REFERRING_FREE_LINE);
+    expect(footer()?.textContent).not.toContain(ASK_COST_SENTENCE);
+    fireEvent.click(screen.getByRole("button", { name: /Find a referral/ }));
+    expect(footer()?.textContent).toContain(MONEY_SENTENCE_SHORT);
+    expect(footer()?.textContent).not.toContain(REFERRING_FREE_LINE);
+  });
+});
+
+describe("goal /sign-in: referrer (work-email account only, D-030/D-057/D-494)", () => {
+  it("?intent=referrer opens on Give a referral with the company email first; the released passkey stays availability-gated and personal email/social are absent", async () => {
+    const { calls } = stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });    stubLocation("?intent=referrer&returnTo=%2Freferrer-home");
     const { container } = render(<SignIn />);
     assertGoalPage(container, SIGN_IN_PAGE);
     expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByLabelText("Company email")).toBeTruthy();
     expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
+    await waitFor(() => expect(calls.map(call => call.url)).toEqual(["/api/auth/passkey/referrer/availability"]));    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     expect(screen.queryByLabelText("Email address")).toBeNull();
     expect(screen.queryByRole("button", { name: /passkey/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /passkey/i })).toBeNull();
     expect(screen.getByText(/The seeker's name and resume stay hidden until you accept/)).toBeTruthy();
     expect(screen.getByText(/open the resume only while your document access is active/)).toBeTruthy();
     expect(screen.getByText("Work email only. We never use personal email or social logins for referrers.")).toBeTruthy();
-    expect(calls).toEqual([]);
   });
 
   it("switching to Give a referral removes every personal and social option", () => {
-    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    stubFetch({
+      "/api/auth/passkey/availability": { status: 200, body: { enabled: false } },
+      "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } },
+    });
     stubLocation();
     const { container } = render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
@@ -254,6 +338,7 @@ describe("goal /sign-in: referrer (work-email code only, D-030/D-057)", () => {
 
   it("sends and verifies through the work-domain OTP routes, never WorkOS, then lands on the safe return path", async () => {
     const { calls } = stubFetch({
+      "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } },
       "/api/auth/otp/send": { status: 200, body: { sent: true } },
       "/api/auth/otp/verify": { status: 200, body: { signedIn: true } },
     });
@@ -264,19 +349,26 @@ describe("goal /sign-in: referrer (work-email code only, D-030/D-057)", () => {
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "654321" } });
     assertGoalPage(container, SIGN_IN_PAGE);
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    // D-494 on: the first sign-in offers the password sheet; Not now finishes the sign-in.
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-home"));
-    expect(calls.map(call => call.url)).toEqual(["/api/auth/otp/send", "/api/auth/otp/verify"]);
+    expect(calls.map(call => call.url).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual(["/api/auth/otp/send", "/api/auth/otp/verify"]);
     expect(calls.some(call => call.url.includes("workos"))).toBe(false);
   });
 
   it("an off-site referrer returnTo falls back to /referrer-setup", async () => {
-    stubFetch({ "/api/auth/otp/send": { status: 200, body: { sent: true } }, "/api/auth/otp/verify": { status: 200, body: { signedIn: true } } });
+    stubFetch({
+      "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } },
+      "/api/auth/otp/send": { status: 200, body: { sent: true } },
+      "/api/auth/otp/verify": { status: 200, body: { signedIn: true } },
+    });
     const assign = stubLocation("?intent=referrer&returnTo=https%3A%2F%2Fevil.example%2Fx");
     render(<SignIn />);
     fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "asha@example.org" } });
     fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "654321" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
   });
 
@@ -344,13 +436,12 @@ describe("goal /reset-password", () => {
     expect(calls).toEqual([]);
   });
 
-  it("checking state: shows a status line and no next step (exempt from the one-commit contract while the link is checked)", () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => { /* never settles */ })));
+  it("shows the reset form without a token preflight", async () => {
+    const { calls } = stubFetch({});
     window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123");
-    const { container } = render(<ResetPassword />);
-    expect(screen.getByRole("status").textContent).toContain("Checking this link");
-    expect(container.querySelectorAll("h1")).toHaveLength(1);
-    expect(primary(container)).toBeNull();
+    render(<ResetPassword />);
+    expect(await screen.findByLabelText("New password")).toBeTruthy();
+    expect(calls).toEqual([]);
   });
 
   it("a valid link sets a new password with the server's three rules, and the done panel claims no session", async () => {
@@ -372,8 +463,8 @@ describe("goal /reset-password", () => {
     expect(document.body.textContent).not.toMatch(/you're signed in|you are signed in/i);
     expect(document.body.textContent).toContain("Every device signed in to this account was signed out for safety.");
     expect(primary(container)?.closest("a")?.getAttribute("href")).toBe("/sign-in");
-    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/verify?token=tok-fixture-123", "/api/auth/password/reset/confirm"]);
-    expect(calls[1].body).toEqual({ token: "tok-fixture-123", password: "longer-pass-1", confirm: "longer-pass-1" });
+    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/confirm"]);
+    expect(calls[0].body).toEqual({ token: "tok-fixture-123", password: "longer-pass-1", confirm: "longer-pass-1" });
     expect(document.body.innerHTML).not.toContain("tok-fixture-123");
   });
 
@@ -385,20 +476,12 @@ describe("goal /reset-password", () => {
     const commit = screen.getByRole("button", { name: "Update password" });
     expect(commit.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(commit);
-    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/verify?token=tok-fixture-123"]);
+    expect(calls).toEqual([]);
   });
 
-  it("an invalid link, and a confirm refused as consumed, both land on the request-a-new-link panel in the server's words", async () => {
-    stubFetch({ "/api/auth/password/reset/verify": { status: 200, body: { valid: false } } });
-    window.history.replaceState({}, "", "/reset-password?token=tok-old");
-    const first = render(<ResetPassword />);
-    expect(await screen.findByRole("heading", { level: 2, name: "This link has expired or was already used" })).toBeTruthy();
-    assertGoalPage(first.container, RESET_PAGE);
-    first.unmount();
-    vi.unstubAllGlobals();
+  it.each(["expired", "consumed"])("%s token on confirmation offers a new link", async (code) => {
     stubFetch({
-      "/api/auth/password/reset/verify": { status: 200, body: { valid: true } },
-      "/api/auth/password/reset/confirm": { status: 400, body: { error: "This link was already used. Request a new one.", code: "consumed" } },
+      "/api/auth/password/reset/confirm": { status: 400, body: { error: "This link is no longer valid. Request a new one.", code } },
     });
     window.history.replaceState({}, "", "/reset-password?token=tok-used");
     const { container } = render(<ResetPassword />);
@@ -406,13 +489,12 @@ describe("goal /reset-password", () => {
     fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "longer-pass-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     expect(await screen.findByRole("heading", { level: 2, name: "This link has expired or was already used" })).toBeTruthy();
-    expect(document.body.textContent).toContain("This link was already used. Request a new one.");
+    expect(document.body.textContent).toContain("This link is no longer valid. Request a new one.");
     assertGoalPage(container, RESET_PAGE);
   });
 
   it("a 429 or network failure on confirm keeps the form with the reason and a retry", async () => {
     stubFetch({
-      "/api/auth/password/reset/verify": { status: 200, body: { valid: true } },
       "/api/auth/password/reset/confirm": [{ status: 429, body: { error: "Too many requests. Try again later." } }, "network"],
     });
     window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123");
@@ -427,16 +509,18 @@ describe("goal /reset-password", () => {
     expect(screen.getByLabelText("New password")).toBeTruthy();
   });
 
-  it("a network failure while checking the link offers a retry instead of calling the link expired", async () => {
-    stubFetch({ "/api/auth/password/reset/verify": ["network", { status: 200, body: { valid: true } }] });
+  it("an invalid confirmation never reports success", async () => {
+    const { calls } = stubFetch({ "/api/auth/password/reset/confirm": { status: 400, body: { error: "Invalid link.", code: "invalid" } } });
     window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123");
-    const { container } = render(<ResetPassword />);
-    expect(await screen.findByRole("heading", { level: 2, name: "We could not check this link" })).toBeTruthy();
-    expect(screen.queryByText(/expired/)).toBeNull();
-    assertGoalPage(container, RESET_PAGE);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText("New password")).toBeTruthy();
+    render(<ResetPassword />);
+    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "longer-pass-1" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "longer-pass-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Invalid link.");
+    expect(screen.queryByRole("heading", { level: 2, name: "Reset complete" })).toBeNull();
+    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/confirm"]);
   });
+
 });
 
 describe("goal /reviewer-sign-in (demo accounts, behind REVIEWER_LOGIN_ENABLED)", () => {

@@ -1,7 +1,6 @@
-// Goal /reset-password (D-048-p3-signin, packet section 6 step 4). The same
-// three server routes as the kit page: GET /api/auth/password/reset/verify to
-// check the link, POST /api/auth/password/reset/confirm to finish, and the
-// server's three password rules. The token is read once from the address bar,
+// Goal /reset-password (D-048-p3-signin, packet section 6 step 4).
+// A token opens the form; POST /api/auth/password/reset/confirm validates it
+// and applies the server's rules. The token is read once from the address bar,
 // kept in memory and never rendered, logged or put in a link (section 4 rule
 // 10). The done panel says only what the server did: the confirm route signs
 // other sessions out and grants none, so this page never says "You're signed
@@ -12,9 +11,16 @@ import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/continuity/LinkPersonalPassword";
+import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Set a new password and get back in." } as const;
+
+// D-057 linking return: read once and stripped from the address bar before this page renders, fetches
+// or reports telemetry. Ordinary reset links never set purpose=continuity-link and stay untouched.
+const initialContinuityFragment = typeof window === "undefined" ? null : takeContinuityFragment();
 
 type LinkState = "checking" | "valid" | "invalid" | "unreachable";
 
@@ -36,6 +42,18 @@ function ErrorLine({ text }: { text: string }) {
 }
 
 export default function GoalResetPassword() {
+  useGoalPageTitle("resetPassword");
+  if (initialContinuityFragment?.kind === "password" || initialContinuityFragment?.kind === "invalid") {
+    return (
+      <GoalAuthFrame screen="reset-password" page="reset-password" goalLine={PASSWORD_LINK_GOAL_LINE} back={{ href: "/settings?section=account", label: "Back to settings" }}>
+        <div className="mt-8"><LinkPersonalPassword fragment={initialContinuityFragment} /></div>
+      </GoalAuthFrame>
+    );
+  }
+  return <OrdinaryResetPassword />;
+}
+
+function OrdinaryResetPassword() {
   const [token] = useState(tokenFromUrl);
   const [linkState, setLinkState] = useState<LinkState>(() => (token ? "checking" : "invalid"));
   const [expiredReason, setExpiredReason] = useState("");
@@ -47,15 +65,8 @@ export default function GoalResetPassword() {
   const [busy, setBusy] = useState(false);
 
   const checkLink = useCallback(async (signal: { active: boolean }) => {
-    setLinkState("checking");
-    try {
-      const response = await fetch(`/api/auth/password/reset/verify?token=${encodeURIComponent(token)}`, { credentials: "include" });
-      const payload: unknown = await response.json().catch(() => ({}));
-      const valid = response.ok && Boolean(payload && typeof payload === "object" && (payload as { valid?: unknown }).valid === true);
-      if (signal.active) setLinkState(valid ? "valid" : "invalid");
-    } catch {
-      if (signal.active) setLinkState("unreachable");
-    }
+    // The confirmation endpoint validates the token; do not preflight a retired URL.
+    if (signal.active && token) setLinkState("valid");
   }, [token]);
 
   useEffect(() => {

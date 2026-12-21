@@ -13,6 +13,11 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 const passkeys = vi.hoisted(() => ({ enabled: false, autofill: vi.fn() }));
+const trackSignupComplete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/journeyEvents", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/lib/journeyEvents")>();
+  return { ...actual, trackSignupComplete };
+});
 vi.mock("@/components/goal/GoalPasskeySignIn", () => ({
   usePasskeyAvailability: () => ({ enabled: passkeys.enabled }),
   PasskeyAutofill: ({ enabled, returnTo }: { enabled: boolean; returnTo: string }) => {
@@ -28,6 +33,11 @@ function stubFetch(reply: (url: string) => { status: number; body: unknown }) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input);
+    // The released referrer passkey button probes its own availability when the referrer form mounts.
+    // ReferrerPasskeySignIn.test.tsx pins that probe; these D-406 cases count email-link/OTP calls.
+    if (url === "/api/auth/passkey/referrer/availability") {
+      return { ok: true, status: 200, url: `http://localhost${url}`, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ enabled: false }) };
+    }
     calls.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
     const next = reply(url);
     return { ok: next.status < 400, status: next.status, url: `http://localhost${url}`, headers: new Headers({ "content-type": "application/json" }), json: async () => next.body };
@@ -45,6 +55,7 @@ const realLocation = window.location;
 beforeEach(() => {
   passkeys.enabled = false;
   passkeys.autofill.mockClear();
+  trackSignupComplete.mockClear();
   try { localStorage.clear(); } catch { /* jsdom */ }
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Object.defineProperty(window, "location", { configurable: true, value: realLocation }); });
@@ -61,6 +72,7 @@ describe("D-406 emailed link", () => {
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("link");
     expect(calls).toEqual([{ url: "/api/auth/workos/email-code/verify", body: { email: "asha@gmail.com", code: "482913" } }]);
   });
 
@@ -71,6 +83,7 @@ describe("D-406 emailed link", () => {
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
     expect(calls[0].url).toBe("/api/auth/otp/verify");
   });
 
@@ -227,6 +240,8 @@ describe("D-406 seeker email sign-in", () => {
     expect(screen.getByTestId("seeker-email-code").textContent).toContain("asha@gmail.com");
     fireEvent.change(codeInput, { target: { value: "48 29 13" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // D-494 on: the first sign-in offers the browser-saved password sheet; Not now continues to the destination.
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
     expect(calls).toEqual([
       { url: "/api/auth/workos/email-code/send", body: { email: "asha@gmail.com" } },
@@ -238,9 +253,10 @@ describe("D-406 seeker email sign-in", () => {
     openAt();
     stubFetch(() => ({ status: 200, body: {} }));
     render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code instead" }));
     expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
   });
 

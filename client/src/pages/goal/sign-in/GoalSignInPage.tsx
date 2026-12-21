@@ -1,32 +1,33 @@
 // Goal /sign-in (D-048-p3-signin; packet docs/plans/D-048-auth.md and its
 // November 11 correction). Opens with one goal line, keeps D-033's choice of
 // side, and puts the chosen side's sign-in in the one "Your next step" block.
-// FOUNDER-LOCKED login rule (D-030 as amended by D-049/D-057): job seekers use
+// FOUNDER-LOCKED login rule (D-030 as amended by D-049/D-057/D-494): job seekers use
 // a personal email with password (or, under D-406, an emailed link + code),
 // a social provider or a saved passkey (GoalSeekerForm);
-// referrers use the work-email code only (GoalReferrerCodeForm), never personal
-// email, social or passkey. Return targets are the kit page's, unchanged.
+// referrers use their work-email account (code first, with D-494 password or released
+// passkey fallbacks; GoalReferrerCodeForm), never personal email or social. Return targets are the kit page's, unchanged.
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
-import { ONE_TAP_PAY_SIGNIN } from "@/lib/oneTap";
 import { safeReturnTo } from "@/lib/referrerSignIn";
-import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { cn } from "@/lib/utils";
-import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
+import { MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY, USE_PASSWORD_SIGN_IN_REASON, USE_WORK_EMAIL_CODE_REASON } from "@shared/passwordAuth";
 import { EMAIL_LINK_MARKER, EMAIL_SIGN_IN_LINK_ENABLED, parseEmailSignInHash, type EmailLinkPlane, type EmailSignInLink } from "@shared/emailSignIn";
 import { GoalEmailLinkConfirm } from "./GoalEmailLinkConfirm";
 import { GoalReferrerCodeForm } from "./GoalReferrerCodeForm";
 import { GoalAuthFrame } from "./GoalAuthFrame";
-import { GoalPasskeyManageLink, GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
+import { GoalPostSignInCompletion } from "./GoalPostSignInCompletion";
+import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
+import { seekerSignInReturnTo } from "./seekerReturnTo";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Sign in to find or give a referral." } as const;
 
-/** D-414: comparison and real-phone acceptance precede activation. */
-export const MOBILE_SIGNIN_V2 = false;
+/** D-435 (4): on after agent journeys at 390 and 320 (MOBILE-v2-release); rollback is false. Desktop is unchanged. */
+export const MOBILE_SIGNIN_V2 = true;
 
 const PHONE_QUERY = "(max-width: 640px)";
 function subscribePhone(onChange: () => void) {
@@ -49,8 +50,8 @@ const SIDES = [
 
 const COPY: Readonly<Record<Intent, { lead: string; reason: string }>> = {
   seeker: {
-    lead: "Send referral requests to verified employees at the companies you want. Browsing companies needs no account.",
-    reason: "Sign in with a personal email or a social account.",
+    lead: "Ask verified employees for a referral. Browsing needs no account.",
+    reason: "Use your personal email or Google.",
   },
   referrer: {
     lead: "See referral requests for your company and choose who you refer. Basic referring is free.",
@@ -79,6 +80,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 }
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
+  useGoalPageTitle("signIn");
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");
@@ -97,14 +99,29 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const requestedReturnTo = searchParam("returnTo");
   const referrerReturnTo = safeReturnTo(requestedReturnTo, INTENT_RETURN_TO.referrer);
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
-  // D-095: a seeker returns to a purchase only with one-tap pay on; /admin and passkey management always return.
-  const seekerReturnTo = ONE_TAP_PAY_SIGNIN || requestedReturnTo?.startsWith("/admin") || requestedReturnTo === "/sign-in?passkeys=manage"
-    ? safeSignInReturnTo(requestedReturnTo, origin) ?? INTENT_RETURN_TO.seeker
-    : INTENT_RETURN_TO.seeker;
+  // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
+  const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
   const copy = COPY[intent];
+  // D-510: the device prompt reads the live role, including a captured email-link plane r.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (roleChosen || link.status !== "absent") root.dataset.authIntent = intent;
+    else delete root.dataset.authIntent;
+    return () => { delete root.dataset.authIntent; };
+  }, [roleChosen, intent, link.status]);
+
+  // D-495: a completed sign-in (code, link, password or social) arrives here with `completion=passkey` before
+  // its destination. The step owns its own single h1 and continues to the destination, valid attempt or not.
+  if (searchParam("completion") === "passkey") {
+    return (
+      <div className="g-scope min-h-dvh bg-g-canvas px-4 py-8 font-g-sans text-g-ink gdesk:py-14">
+        <GoalPostSignInCompletion search={typeof window === "undefined" ? "" : window.location.search} />
+      </div>
+    );
+  }
 
   if (compact) {
     const choosing = !roleChosen && link.status === "absent";
@@ -191,9 +208,9 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
       </div>
       {intent === "referrer"
         ? <p className="mt-4 text-g-meta text-g-ink-3">Work email only. We never use personal email or social logins for referrers.</p>
-        : <div className="mt-2"><GoalPasskeyManageLink /></div>}
+        : null}
       <p className="mt-6 border-t border-g-hairline pt-5 text-g-meta text-g-ink-3">
-        By continuing, you agree to the <Link href="/terms" className={LINK}>Terms</Link> and acknowledge the <Link href="/privacy" className={LINK}>Privacy Policy</Link>. {MONEY_SENTENCE_SHORT} A referral never guarantees an interview.
+        By continuing, you agree to the <Link href="/terms" className={LINK}>Terms</Link> and acknowledge the <Link href="/privacy" className={LINK}>Privacy Policy</Link>. {intent === "referrer" ? REFERRING_FREE_LINE : MONEY_SENTENCE_SHORT} A referral never guarantees an interview.
       </p>
     </GoalAuthFrame>
   );

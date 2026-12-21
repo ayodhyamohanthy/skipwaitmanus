@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { buildJobsTickRequest, JOBS_CRON, JOBS_TICK_HEADER, JOBS_TICK_PATH } from "../shared/jobsTick";
+import { buildJobsTickRequest, JOBS_CRON, JOBS_SWEEPS_CRON, JOBS_TICK_HEADER, JOBS_TICK_PATH } from "../shared/jobsTick";
+import { JOBS_SWEEP_JOB_NAMES, SCHEDULED_JOB_NAMES, jobInTickScope, jobWindowKey } from "../shared/scheduledJobs";
 import { fetchContainerReplayingIdempotent } from "../src/containerRecovery";
 import { verifyJobsTickToken } from "./jobsTickAuth";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
+import { JOB_WINDOW_OPEN_EARLY_MS } from "./scheduledJobRunner";
 import { registerScheduledJobsRoutes } from "./scheduledJobsRoutes";
 import type { JobRunStore } from "./jobRunStore";
 
@@ -15,16 +17,36 @@ const stopped = "Error proxying request to container: The container is not runni
 const parsedConfig = JSON.parse(config.replace(/^\s*\/\/.*$/gm, "")) as { triggers?: { crons?: string[] } };
 
 describe("Worker cron trigger configuration", () => {
-  it("declares exactly the shared cron schedule", () => {
-    expect(parsedConfig.triggers?.crons).toEqual([JOBS_CRON]);
+  it("declares the hourly tick and the sweeps tick, and nothing else", () => {
+    expect(parsedConfig.triggers?.crons).toEqual([JOBS_CRON, JOBS_SWEEPS_CRON]);
+    expect(JOBS_SWEEPS_CRON).toBe("30 * * * *");
   });
 
   it("gives every job a window that is a whole number of cron periods", () => {
-    // "*/N * * * *" fires every N minutes; "0 * * * *" fires hourly.
+    // "*/N * * * *" fires every N minutes; "0 * * * *" and "30 * * * *" fire hourly.
     const every = /^\*\/(\d+) \* \* \* \*$/.exec(JOBS_CRON)?.[1];
     const period = (every ? Number(every) : JOBS_CRON === "0 * * * *" ? 60 : Number.NaN) * 60_000;
     expect(period).toBeGreaterThan(0);
     for (const job of SCHEDULED_JOBS) expect(job.windowMs % period).toBe(0);
+  });
+
+  it("splits the two heavy search sweeps onto their own tick so every job still runs once per window", () => {
+    // P0-jobs-sweeps-overdue: the tick runs every job in one HTTP request and the Worker cron has a 15-minute
+    // wall-clock limit; the two heaviest sweeps run on the :30 trigger instead of last in the hourly tick.
+    expect([...JOBS_SWEEP_JOB_NAMES]).toEqual(["board-discovery-sweep", "jobs-index-sweep"]);
+    for (const name of JOBS_SWEEP_JOB_NAMES) expect(SCHEDULED_JOB_NAMES).toContain(name);
+    for (const job of SCHEDULED_JOBS) {
+      const sweep = (JOBS_SWEEP_JOB_NAMES as readonly string[]).includes(job.name);
+      expect(jobInTickScope(job.name, "main")).toBe(!sweep);
+      expect(jobInTickScope(job.name, "sweeps")).toBe(sweep);
+      expect(jobInTickScope(job.name, undefined)).toBe(true);
+    }
+    // The :30 sweeps tick and the :00 main tick land in the same hourly window, so each job still runs once.
+    const mainAt = Date.parse("2026-12-19T14:00:00.000Z");
+    const sweepsAt = Date.parse("2026-12-19T14:30:00.000Z");
+    for (const job of SCHEDULED_JOBS) {
+      expect(jobWindowKey(sweepsAt + JOB_WINDOW_OPEN_EARLY_MS, job.windowMs)).toBe(jobWindowKey(mainAt + JOB_WINDOW_OPEN_EARLY_MS, job.windowMs));
+    }
   });
 });
 
@@ -34,7 +56,8 @@ describe("Worker scheduled() and public boundary (src/worker.ts)", () => {
     expect(keys).toContain('"JWT_SECRET"');
     const scheduled = worker.slice(worker.indexOf("async scheduled("));
     expect(scheduled).toContain("env.JWT_SECRET");
-    expect(scheduled).toContain("fetchContainerReplayingIdempotent(container, () => buildJobsTickRequest(secret, Date.now()))");
+    expect(scheduled).toContain("controller.cron === JOBS_SWEEPS_CRON");
+    expect(scheduled).toContain("buildJobsTickRequest(secret, Date.now(), undefined, scope)");
     expect(scheduled).toMatch(/if \(!response\.ok\) throw/);
   });
 

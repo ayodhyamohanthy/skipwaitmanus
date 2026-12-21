@@ -6,13 +6,14 @@
 // States: loading, error with retry, offline, paused and the D-057 step-up, which never sends a
 // signed-in referrer to the work-email sign-in (the shared fetch helpers re-check the access verdict).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Pause, Play } from "lucide-react";
+import { Copy, Pause, Play, Share2 } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalStatus, GoalTextInput, useOnlineStatus } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { trackClarityEvent } from "@/lib/clarity";
+import { canNativeShare, shareLink, usePhoneDeviceNative } from "@/lib/deviceNative";
 import { REQUEST_INBOX_LINK_ENABLED, screenNameRefusalFor } from "@shared/requestInboxLink";
 import {
   checkScreenName, chooseScreenName, fetchReferralLink, isStepUpRequired, pauseReferralLink, resumeReferralLink, screenNameRefusalOf,
@@ -47,12 +48,14 @@ function ReferralLinkPanel() {
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
+  const phoneNative = usePhoneDeviceNative();
   const headingId = useId();
   const key = referralLinkKey(userId ?? null);
   const link = useQuery({ queryKey: key, queryFn: () => fetchReferralLink(fetchToken), retry: false, refetchOnWindowFocus: false });
   const [stepUp, setStepUp] = useState(false);
   const [alert, setAlert] = useState("");
   const [copyNotice, setCopyNotice] = useState("");
+  const [sharing, setSharing] = useState(false);
   const [confirmPause, setConfirmPause] = useState(false);
   const reload = () => queryClient.invalidateQueries({ queryKey: key });
   const failed = (error: unknown, fallback: string) => {
@@ -109,15 +112,17 @@ function ReferralLinkPanel() {
   }
 
   const data = link.data;
+  const sharePayload = { title: "My referral link on SkipWait", url: data.vanityUrl };
+  const nativeShare = phoneNative && canNativeShare(sharePayload);
   const copy = async () => {
     setAlert("");
+    if (nativeShare) { setSharing(true); setCopyNotice(""); }
     try {
-      await navigator.clipboard.writeText(data.vanityUrl);
-      setCopyNotice("Link copied.");
-      trackClarityEvent("referral_link_copied");
-    } catch {
-      setCopyNotice("Copy is unavailable in this browser. Select the link above and copy it.");
-    }
+      const outcome = await shareLink(sharePayload);
+      if (outcome === "copied") { setCopyNotice("Link copied."); trackClarityEvent("referral_link_copied"); }
+      else if (outcome === "shared") trackClarityEvent("referral_link_shared");
+      else if (outcome === "failed") setCopyNotice("Copy is unavailable in this browser. Select the link above and copy it.");
+    } finally { setSharing(false); }
   };
 
   return (
@@ -127,7 +132,7 @@ function ReferralLinkPanel() {
       <p data-testid="referral-link-url" className="mt-2 text-g-label text-g-ink [overflow-wrap:anywhere]">{displayUrl(data.vanityUrl)}</p>
       {data.isActive ? (
         <>
-          <GoalButton className="mt-2" variant="outline" size="sm" leadingIcon={Copy} onClick={() => { void copy(); }}>Copy link</GoalButton>
+          <GoalButton className="mt-2" variant="outline" size="sm" leadingIcon={nativeShare ? Share2 : Copy} busy={sharing} busyLabel="Opening share…" onClick={() => { void copy(); }}>{nativeShare ? "Share link" : "Copy link"}</GoalButton>
           {copyNotice ? <p role="status" className="mt-1 text-g-meta text-g-ink-2">{copyNotice}</p> : null}
         </>
       ) : (

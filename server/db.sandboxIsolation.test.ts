@@ -6,7 +6,10 @@ import {
   referralRequestPasses, referralRequestSaves, referralRequests, referralTransitionEvents, users,
 } from "../drizzle/schema";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
-import { getUnclaimedCompanyReferralPreview, listCompanyReferralInboxByState, saveCompanyReferralRequest } from "./db";
+import {
+  claimCompanyReferralRequest, getClaimedCompanyReferralDetail, getUnclaimedCompanyReferralPreview, listCompanyReferralInboxByState,
+  oneClickReviewReferralRequest, reviewReferralRequest, saveCompanyReferralRequest,
+} from "./db";
 
 /*
  * D-393 (a): a sandbox request (its seeker is the reviewer demo seeker) reaches only the demo referrer, who acts
@@ -132,6 +135,11 @@ function fixtureDatabase() {
       const flat = flatten(combo);
       const out: Row = {};
       for (const [key, value] of Object.entries(projection)) {
+        if (value instanceof Table) {
+          const part = combo.find(item => item.source === sourceNameOf(value));
+          out[key] = part?.row ? structuredClone(part.row) : null;
+          continue;
+        }
         const text = sqlTextOf(value);
         if (text !== null) {
           const column = COUNT_COLUMN.exec(text);
@@ -252,6 +260,59 @@ describe("D-393 (5): the demo referrer tests a sandbox request at any company", 
     expect(JSON.stringify(preview)).not.toContain("Demo Seeker");
     expect(JSON.stringify(preview)).not.toContain(SANDBOX_SEEKER_EMAIL);
   });
+
+  it("lets the demo referrer save a sandbox request at a company it is not verified at", async () => {
+    await expect(saveCompanyReferralRequest(DEMO_REFERRER, SANDBOX_REQUEST, true)).resolves.toEqual({ requestId: SANDBOX_REQUEST, saved: true });
+    await expect(saveCompanyReferralRequest(DEMO_REFERRER, SANDBOX_REQUEST, false)).resolves.toEqual({ requestId: SANDBOX_REQUEST, saved: false });
+  });
+});
+
+import { sandboxAllowsReferrerAction } from "./sandboxAccess";
+
+describe("D-393 (a): the referrer-side sandbox decision in one place", () => {
+  it("allows only the demo referrer for a sandbox request and no sandbox login for a real request", () => {
+    expect(sandboxAllowsReferrerAction(SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL)).toBe(true);
+    expect(sandboxAllowsReferrerAction("employee@acme.com", SANDBOX_SEEKER_EMAIL)).toBe(false);
+    expect(sandboxAllowsReferrerAction(SANDBOX_REFERRER_EMAIL, "real@example.com")).toBe(false);
+    expect(sandboxAllowsReferrerAction(SANDBOX_SEEKER_EMAIL, "real@example.com")).toBe(false);
+    expect(sandboxAllowsReferrerAction("employee@acme.com", "real@example.com")).toBe(true);
+    expect(sandboxAllowsReferrerAction(null, "real@example.com")).toBe(true);
+    expect(sandboxAllowsReferrerAction(SANDBOX_REFERRER_EMAIL, null)).toBe(false);
+  });
+});
+
+describe("D-393 isolation is unconditional: the demo domain never admits a real request, and a sandbox login never acts on one", () => {
+  const DEMO_DOMAIN_JOB = 5;
+  const REAL_AT_DEMO_REQUEST = 603;
+  const withRealAtDemoDomain = (referrerId: number | null = null) => {
+    rows.jobs = [...rows.jobs, { id: DEMO_DOMAIN_JOB, company: "reviewer.skipwait.me", title: "Real role at the demo domain", targetRoleUrl: "https://reviewer.skipwait.me/jobs/1", jobFunction: "Design", compensation: null }];
+    rows.referralRequests = [...rows.referralRequests, { ...request(REAL_AT_DEMO_REQUEST, DEMO_DOMAIN_JOB, REAL_SEEKER, "A real seeker's pitch."), referrerId }];
+  };
+
+  it("keeps a real request at the demo domain out of the demo referrer's inbox and preview", async () => {
+    withRealAtDemoDomain();
+    expect(await inboxIds(DEMO_REFERRER)).toEqual([SANDBOX_REQUEST]);
+    expect(await getUnclaimedCompanyReferralPreview(DEMO_REFERRER, REAL_AT_DEMO_REQUEST)).toBeUndefined();
+  });
+
+  it("refuses the demo referrer's save, claim, review, one-click review and detail of a real request", async () => {
+    withRealAtDemoDomain(DEMO_REFERRER);
+    await expect(saveCompanyReferralRequest(DEMO_REFERRER, REAL_AT_DEMO_REQUEST, true)).rejects.toThrow(/no longer available to save/);
+    await expect(claimCompanyReferralRequest(DEMO_REFERRER, REAL_AT_DEMO_REQUEST)).rejects.toThrow(/no longer available/);
+    await expect(reviewReferralRequest(DEMO_REFERRER, { requestId: REAL_AT_DEMO_REQUEST, decision: "declined" })).rejects.toThrow(/not found/);
+    await expect(oneClickReviewReferralRequest(DEMO_REFERRER, { requestId: REAL_AT_DEMO_REQUEST, decision: "declined" })).rejects.toThrow(/no longer available/);
+    expect(await getClaimedCompanyReferralDetail(DEMO_REFERRER, REAL_AT_DEMO_REQUEST)).toBeUndefined();
+  });
+});
+
+describe("D-393: a real employee never acts on a sandbox request", () => {
+  it("refuses claim, review, one-click review and detail even if the row names the real employee", async () => {
+    rows.referralRequests = rows.referralRequests.map(row => row.id === SANDBOX_REQUEST ? { ...row, referrerId: EMPLOYEE } : row);
+    await expect(claimCompanyReferralRequest(EMPLOYEE, SANDBOX_REQUEST)).rejects.toThrow(/no longer available/);
+    await expect(reviewReferralRequest(EMPLOYEE, { requestId: SANDBOX_REQUEST, decision: "declined" })).rejects.toThrow(/not found/);
+    await expect(oneClickReviewReferralRequest(EMPLOYEE, { requestId: SANDBOX_REQUEST, decision: "declined" })).rejects.toThrow(/no longer available/);
+    expect(await getClaimedCompanyReferralDetail(EMPLOYEE, SANDBOX_REQUEST)).toBeUndefined();
+  });
 });
 
 describe("a real request keeps its ordinary scope", () => {
@@ -264,5 +325,32 @@ describe("a real request keeps its ordinary scope", () => {
   it("never reaches the demo referrer", async () => {
     expect(await inboxIds(DEMO_REFERRER)).not.toContain(REAL_REQUEST);
     expect(await getUnclaimedCompanyReferralPreview(DEMO_REFERRER, REAL_REQUEST)).toBeUndefined();
+  });
+});
+
+describe.each([
+  { audience: "demo referrer", viewerId: DEMO_REFERRER, requestId: SANDBOX_REQUEST, hiddenRequestId: REAL_REQUEST, originalTitle: "Sandbox role", note: "Sandbox pitch from the demo seeker.", seekerName: "Demo Seeker", seekerEmail: SANDBOX_SEEKER_EMAIL },
+  { audience: "real employee", viewerId: EMPLOYEE, requestId: REAL_REQUEST, hiddenRequestId: SANDBOX_REQUEST, originalTitle: "Real role", note: "A real seeker's pitch.", seekerName: "Sam Seeker", seekerEmail: "sam@example.com" },
+])("$audience display-title projection", ({ viewerId, requestId, hiddenRequestId, originalTitle, note, seekerName, seekerEmail }) => {
+  it.each<{ label: string; referralRoleTitle: string | null; snapshotTitle: string | null }>([
+    { label: "nonblank snapshot", referralRoleTitle: "  Senior Product Designer  ", snapshotTitle: "Senior Product Designer" },
+    { label: "null snapshot", referralRoleTitle: null, snapshotTitle: null },
+    { label: "whitespace snapshot", referralRoleTitle: " \t\n ", snapshotTitle: null },
+  ])("uses the $label in inbox and preview without crossing scope or revealing identity", async ({ referralRoleTitle, snapshotTitle }) => {
+    rows.jobs = rows.jobs.map(job => ({ ...job, referralRoleTitle, isPrivateReferral: true }));
+    const expectedTitle = snapshotTitle ?? originalTitle;
+    const inbox = await listCompanyReferralInboxByState(viewerId, "new");
+    const preview = await getUnclaimedCompanyReferralPreview(viewerId, requestId);
+
+    expect(inbox.map(row => row.id)).toEqual([requestId]);
+    expect(inbox[0]).toMatchObject({ jobTitle: expectedTitle, officialLinkIncluded: true, fitNoteIncluded: false, resumeAttached: false, askStrength: "basic" });
+    expect(preview).toMatchObject({ id: requestId, title: expectedTitle, candidateMessage: note, attachments: [], workItems: [] });
+    expect(await getUnclaimedCompanyReferralPreview(viewerId, hiddenRequestId)).toBeUndefined();
+    for (const result of [inbox[0], preview]) {
+      expect(result).toBeDefined();
+      for (const internal of ["referralRoleTitle", "isPrivateReferral", "name", "candidateName"]) expect(result).not.toHaveProperty(internal);
+      expect(JSON.stringify(result)).not.toContain(seekerName);
+      expect(JSON.stringify(result)).not.toContain(seekerEmail);
+    }
   });
 });

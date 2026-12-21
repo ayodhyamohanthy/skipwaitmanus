@@ -29,6 +29,11 @@ const { go, authState, accessState, signIn, routeState } = vi.hoisted(() => ({
   routeState: { isDoor: true, slug: "wipro" },
 }));
 
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken: async () => (authState.isSignedIn ? "test-token" : null) }),
   useUser: () => ({ user: authState.isSignedIn ? { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } : null }),
@@ -183,6 +188,36 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url: "https://boards.greenhouse.io/infosys/jobs/42", preview: infosys, company: null, companies: companyDirectory })).toBe("From the posting: Analyst at infosys.com");
     expect(jobLinkLine({ url: "https://boards.greenhouse.io/infosys/jobs/42", preview: infosys, company: null })).toBe("From the posting: Analyst at infosys.com");
   });
+
+  it("shows the catalog role title for a catalog-listed preview even though the page was not fetched (START-catalog-preview, D-754)", () => {
+    const url = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Sr. Backend Engineer at Zapier");
+  });
+
+  it("says a closed catalog job is no longer listed without hiding the role (START-catalog-preview, D-754)", () => {
+    const url = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    const closed = preview(url, {
+      status: "unreachable", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
+    });
+    expect(jobLinkLine({ url, preview: closed, company: null })).toBe("This role is no longer listed. You can still send it; we check the company when you send.");
+  });
+
+  it("still blocks another company's closed catalog posting on a company door", () => {
+    const url = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    const closed = preview(url, {
+      status: "unreachable", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
+    });
+    expect(jobLinkLine({ url, preview: closed, company: WIPRO })).toBe("This posting looks like Zapier’s, not Wipro’s.");
+  });
 });
 
 describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
@@ -194,6 +229,24 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/42");
     expect(await within(drawer).findByText("From the posting: Analyst at Wipro")).toBeTruthy();
     expect(previewUrl(fetchMock)).toBe("https://boards.greenhouse.io/wipro/jobs/42");
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("shows the catalog role line for a catalog-listed Ashby link and keeps Send enabled (START-catalog-preview, D-754)", async () => {
+    const url = "https://jobs.ashbyhq.com/wipro/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    stub({
+      previewReply: () => ({
+        status: 200,
+        body: preview(url, {
+          status: "fresh", employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro",
+          roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+          reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+        }),
+      }),
+    });
+    const drawer = await openDoorDrawer();
+    fillLink(drawer, url);
+    expect(await within(drawer).findByText("From the posting: Sr. Backend Engineer at Wipro")).toBeTruthy();
     expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
   });
 
@@ -310,5 +363,40 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(within(drawer).queryByText(/could not reach/i)).toBeNull();
     expect(within(drawer).queryByText(/You can still send it/)).toBeNull();
+  });
+});
+
+describe("preview visit labels (D-937)", () => {
+  const previewBody = (fetchMock: ReturnType<typeof vi.fn>, index = 0) => JSON.parse(String((previewCalls(fetchMock)[index][1] as RequestInit).body)) as Record<string, unknown>;
+  const withReferrer = async (referrer: string, run: () => Promise<void>) => {
+    Object.defineProperty(document, "referrer", { configurable: true, get: () => referrer });
+    try { await run(); } finally { Reflect.deleteProperty(document, "referrer"); }
+  };
+
+  it.each([
+    ["", "direct"],
+    ["https://www.google.com/search?q=engineer", "search"],
+    ["https://www.linkedin.com/feed/", "social"],
+    ["https://news.example.com/article", "referral"],
+  ])("sends the closed source label for referrer %s and the ask_link_valid step, never the raw referrer", async (referrer, expected) => {
+    await withReferrer(referrer, async () => {
+      const fetchMock = stub();
+      const drawer = await openDoorDrawer();
+      fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/61");
+      await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+      const body = previewBody(fetchMock);
+      expect(body).toEqual({ url: "https://boards.greenhouse.io/wipro/jobs/61", source: expected, step: "ask_link_valid" });
+      if (referrer) expect(JSON.stringify(body)).not.toContain(referrer);
+    });
+  });
+
+  it("labels a same-host referrer as internal", async () => {
+    await withReferrer(`${window.location.origin}/explore`, async () => {
+      const fetchMock = stub();
+      const drawer = await openDoorDrawer();
+      fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/62");
+      await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+      expect(previewBody(fetchMock)).toMatchObject({ source: "internal", step: "ask_link_valid" });
+    });
   });
 });

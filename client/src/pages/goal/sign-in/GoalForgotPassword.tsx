@@ -12,6 +12,7 @@ import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Get back into your account." } as const;
 
@@ -19,6 +20,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const OFFLINE_REASON = "You are offline. Your email is kept; send the link when you are back online.";
 
 export default function GoalForgotPassword() {
+  useGoalPageTitle("forgotPassword");
   const online = useOnlineStatus();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);

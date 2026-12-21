@@ -34,6 +34,42 @@ describe("bugsFromSummary", () => {
   it("files a run-level bug when no summary was written", () => {
     expect(bugsFromSummary(null).map(b => b.key)).toEqual([keyOf("run", "no-summary")]);
   });
+
+  it("files the /run and /release bugs but no per-route cascade or unattempted sign-in bug when the network run aborted before measuring (BUG-3630, BUG-3636)", () => {
+    const bugs = bugsFromSummary(summary([
+      {
+        role: "network-public", signIn: { ok: true }, routes: [
+          { route: "/run", width: 390, status: null, fails: ["Network QA could not complete; no passing proof"] },
+          { route: "/release", width: 390, status: null, fails: ["Exact ready releases were missing or changed during QA"] },
+          { route: "/", width: 390, status: null, fails: ["Required network check did not run"] },
+          { route: "/explore", width: 390, status: null, fails: ["Required network check did not run"] },
+          { route: "/offline", width: 390, status: null, fails: ["Required network check did not run"] },
+        ],
+      },
+      { role: "network-seeker", signIn: { ok: false, status: null, message: "Demo sign-in was not verified" }, routes: [] },
+    ]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/run"), keyOf("network-public", "/release")]);
+    expect(bugs.some(b => b.title.includes("Required network check did not run"))).toBe(false);
+    expect(bugs.some(b => b.key === keyOf("network-seeker", "sign-in"))).toBe(false);
+  });
+
+  it("still files a real seeker sign-in failure when the run did not abort", () => {
+    const bugs = bugsFromSummary(summary([
+      { role: "network-public", signIn: { ok: true }, routes: [{ route: "/", width: 390, status: 200, fails: [] }] },
+      { role: "network-seeker", signIn: { ok: false, status: 401, message: "secrets do not match" }, routes: [] },
+    ]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-seeker", "sign-in")]);
+  });
+
+  it("still files a per-route bug when a measured route fails without a run abort", () => {
+    const bugs = bugsFromSummary(summary([{
+      role: "network-public", signIn: { ok: true }, routes: [
+        { route: "/", width: 390, status: 200, fails: ["LCP 5200 ms exceeds 4000 ms"] },
+        { route: "/explore", width: 390, status: 200, fails: [] },
+      ],
+    }]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/")]);
+  });
 });
 
 describe("planIssueActions", () => {
@@ -64,6 +100,15 @@ describe("planIssueActions", () => {
     const seekerDown = summary([{ role: "seeker", signIn: { ok: false, status: 429, message: "rate limited" }, routes: [] }]);
     const actions = planIssueActions({ summary: seekerDown, openIssues: [open(keyOf("seeker", "/explore"), 7)], runUrl: RUN });
     expect(actions.some(a => a.kind === "close")).toBe(false);
+  });
+
+  it("keeps prior issues open after an incomplete journey while still reporting observed failures", () => {
+    for (const complete of [false, "malformed"]) {
+      const partial = summary([{ role: "seeker-journey", signIn: { ok: true, status: 200 }, complete, routes: [route({ fails: ["Company search failed"] })] }]);
+      const actions = planIssueActions({ summary: partial, openIssues: [open(keyOf("seeker-journey", "/ask#sent"), 8)], runUrl: RUN });
+      expect(actions.some(action => action.kind === "close")).toBe(false);
+      expect(actions).toEqual([expect.objectContaining({ kind: "create", title: "Live QA: seeker-journey /explore — Company search failed" })]);
+    }
   });
 
   it("never touches issues without its key marker", () => {

@@ -19,7 +19,8 @@ describe("banded plan hosted page", () => {
   it("opens a renewing monthly subscription to the one plan item price, keyed for idempotency", async () => {
     const seen = stubProvider();
     const page = await createBandedPlanPage(credentials, { itemPriceId: "skipwait_early_to_mid_monthly-INR", checkoutIntentId: "bp_abc", idempotencyKey: "bp_abc", billingCountry: "IN", email: "member@example.com", firstName: "Sam", ...urls });
-    expect(page).toEqual({ hostedPageId: "hp_fixture", checkoutUrl: "https://fixture-test.chargebee.com/pages/v4/hp_fixture/checkout" });
+    // BILLING-checkout-host: the provider URL is rewritten onto our billing domain before it reaches a browser.
+    expect(page).toEqual({ hostedPageId: "hp_fixture", checkoutUrl: "https://billing.skipwait.me/pages/v4/hp_fixture/checkout" });
     expect(seen).toHaveLength(1);
     expect(seen[0].url).toBe("https://fixture-test.chargebee.com/api/v2/hosted_pages/checkout_new_for_items");
     expect(seen[0].headers["chargebee-idempotency-key"]).toBe("bp_abc");

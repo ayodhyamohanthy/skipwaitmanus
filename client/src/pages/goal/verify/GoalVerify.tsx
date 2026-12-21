@@ -6,17 +6,21 @@
 // hook, verifyApi's three calls, referrerData's two reads and
 // referrerSignInHref. Nothing here changes who may sign in or what a code
 // proves (D-030, D-049, D-057).
-import { ArrowLeft, ArrowRight, BadgeCheck, Check, Clock3, LockKeyhole, Mail, RefreshCw, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Check, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useOnlineStatus, useCodeResendCountdown } from "@/components/goal";
+import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
-import { fetchProfileHandle, fetchReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
 
@@ -25,8 +29,6 @@ export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const
 // them, and every server answer is shown in the server's words.
 const PERSONAL_DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me"];
 const MAX_ATTEMPTS = 5;
-/** The server accepts one code request per email per 30 seconds. */
-const RESEND_SECONDS = 30;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
 const DEFAULT_COMPANY = "wipro";
@@ -36,7 +38,6 @@ const STEP_ORDER: Step[] = ["company", "email", "code", "done"];
 const STAGES = ["Company", "Work email", "Code", "Verified"] as const;
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
-const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /** Where "View my profile" goes: the public page when a handle exists, else the handle field. */
 const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
@@ -80,15 +81,20 @@ function Stage({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * The done panel. Both reads are independent and neither blocks the badge:
- * a failed preference read drops the function name, a failed handle read
- * falls back to the handle field.
+ * a failed preference read offers a retry before choosing the next step,
+ * and a failed handle read falls back to the handle field.
  */
 function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource }) {
   const preferences = useQuery({ queryKey: ["goal-verify", "referrer-preferences"], queryFn: () => fetchReferrerPreferences(fetchToken), retry: false, staleTime: 60_000 });
   const handle = useQuery({ queryKey: ["goal-verify", "profile-handle"], queryFn: () => fetchProfileHandle(fetchToken), retry: false, staleTime: 60_000 });
   const primaryFunction = preferences.data?.preferAreas[0];
+  const hasPreferences = hasReferrerPreferences(preferences.data);
+  const checkingPreferences = preferences.isPending || preferences.isFetching;
+  const reason = preferences.isSuccess && !checkingPreferences
+    ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
+    : undefined;
   return (
-    <>
+    <GoalNextStep reason={reason}>
       <div className="mt-3 flex items-center gap-3">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-g-tile border border-g-hairline"><BadgeCheck className="size-5 text-g-ink" strokeWidth={1.75} /></span>
         <p className="text-g-heading text-g-ink">You&apos;re verified at {company.name}.</p>
@@ -105,19 +111,36 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
         </div>
       </div>
       <p className="mt-3 text-g-meta text-g-ink-3">Your badge stays on your account. Verify again here if your work email changes.</p>
+      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off. */}
+      <FindCandidatesEntry className="mt-4" getToken={fetchToken} />
       <div className="mt-4">
         <GoalButton variant="outline" asChild><Link href={profileHref(handle.data)}>View my profile</Link></GoalButton>
       </div>
-    </>
+      <div className="mt-5">
+        {checkingPreferences ? (
+          <p role="status" className="text-g-meta text-g-ink-2">Checking your referral preferences…</p>
+        ) : preferences.isError ? (
+          <>
+            <p role="alert" className="mb-3 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{preferences.error.message}</p>
+            <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
+          </>
+        ) : (
+          <GoalButton variant="primary" touch="large" asChild><Link href={hasPreferences ? "/referrer-home" : "/referrer-setup"}>{hasPreferences ? "Go to referrer home" : "Set up referring"}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+        )}
+      </div>
+    </GoalNextStep>
   );
 }
 
 export default function GoalVerify() {
+  useGoalPageTitle("verify");
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const [step, setStep] = useState<Step>("company");
   const [company, setCompany] = useState(DEFAULT_COMPANY);
+  const [companyQuery, setCompanyQuery] = useState("");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [sending, setSending] = useState(false);
@@ -125,25 +148,24 @@ export default function GoalVerify() {
   const [codeError, setCodeError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [attempts, setAttempts] = useState(0);
-  const [resendIn, setResendIn] = useState(0);
+  const { resendIn, setResendIn } = useCodeResendCountdown();
+  const [sentAgain, setSentAgain] = useState("");
   // A correct code yields a single-use receipt; keep it in memory only, so a
   // failed enrolment retries without spending a new code.
   const [receipt, setReceipt] = useState("");
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const directory = useCompanyDirectory();
   const companies = directory.data?.companies ?? [];
+  const companyFilter = companyQuery.trim().toLowerCase();
+  const visibleCompanies = companyFilter
+    ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
+    : companies;
   const selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0];
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
 
-  useEffect(() => {
-    if (step !== "code" || resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn(value => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [step, resendIn]);
-
-  const backToEmail = () => { setReceipt(""); setCodeError(""); setStep("email"); };
+  const backToEmail = () => { setReceipt(""); setCodeError(""); setSentAgain(""); setResendIn(0); setStep("email"); };
 
   const sendCode = async (from: "email" | "code") => {
     const showError = from === "email" ? setEmailError : setCodeError;
@@ -156,9 +178,15 @@ export default function GoalVerify() {
     showError(""); setSending(true);
     try {
       await sendWorkEmailCode(email.trim(), fetchToken);
-      setCode(EMPTY_CODE); setCodeError(""); setAttempts(0); setReceipt(""); setResendIn(RESEND_SECONDS); setStep("code");
+      if (from === "code") { setCodeError(""); setSentAgain(codeResentMessage(email.trim())); }
+      else { setCode(EMPTY_CODE); setCodeError(""); setSentAgain(""); }
+      setAttempts(0); setReceipt(""); setResendIn(CODE_RESEND_SECONDS); setStep("code");
       setTimeout(() => inputs.current[0]?.focus(), 50);
-    } catch (reason) { showError(messageOf(reason, "We could not send the verification code")); }
+    } catch (reason) {
+      const refused = reason instanceof VerifyRequestError && reason.status === 429;
+      showError(refused ? resendRefusalText(messageOf(reason, "We could not send the verification code"), reason.retryAfterSeconds) : messageOf(reason, "We could not send the verification code"));
+      if (refused) setResendIn(resendWaitSeconds(reason.retryAfterSeconds));
+    }
     finally { setSending(false); }
   };
 
@@ -234,10 +262,11 @@ export default function GoalVerify() {
         <GoalNextStep reason="A work-email sign-in comes first, then the one-time code that proves where you work today.">
           <Stage title="Sign in to verify">
             <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
-            <div className="mt-5">
-              <GoalButton variant="primary" touch="large" asChild>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
                 <Link href={referrerSignInHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
+              <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
             </div>
           </Stage>
         </GoalNextStep>
@@ -248,12 +277,7 @@ export default function GoalVerify() {
   if (step === "done" && selected) {
     return (
       <Frame screen="verify-done" stage={3}>
-        <GoalNextStep reason="Choose the roles you can review and how many referral requests fit your week.">
-          <VerifiedResult company={selected} fetchToken={fetchToken} />
-          <div className="mt-5">
-            <GoalButton variant="primary" touch="large" asChild><Link href="/referrer-setup">Set up referring<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
-          </div>
-        </GoalNextStep>
+        <VerifiedResult company={selected} fetchToken={fetchToken} />
       </Frame>
     );
   }
@@ -264,15 +288,34 @@ export default function GoalVerify() {
         <GoalNextStep reason={directory.isError ? "We could not load the companies. Try again to see who you can verify at." : "Pick the company you can open a work email at today."}>
           <Stage title="Where do you work?">
             {directory.data ? (companies.length ? (
-              <div className="mt-4 grid gap-2 gdesk:grid-cols-2" role="radiogroup" aria-label="Company">
-                {companies.map(item => (
-                  <button key={item.slug} type="button" role="radio" aria-checked={selected?.slug === item.slug} onClick={() => setCompany(item.slug)} className={`flex min-h-14 items-center gap-3 rounded-g-tile border p-3 text-left transition-colors ${selected?.slug === item.slug ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
-                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-g-tile border border-g-hairline text-g-meta font-semibold">{item.initials}</span>
-                    <span className="min-w-0 flex-1"><strong className="block text-g-label text-g-ink">{item.name}</strong><small className="block text-g-meta text-g-ink-3">@{item.domains[0]}</small></span>
-                    {selected?.slug === item.slug ? <Check aria-hidden="true" className="size-4 shrink-0 text-g-ink" strokeWidth={1.75} /> : null}
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="mt-4">
+                  <GoalField label="Search companies" htmlFor="goal-verify-company-search">
+                    <GoalTextInput
+                      id="goal-verify-company-search"
+                      type="search"
+                      value={companyQuery}
+                      onChange={event => setCompanyQuery(event.target.value)}
+                      placeholder="Company name or domain"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </GoalField>
+                </div>
+                {visibleCompanies.length ? (
+                  <div className="mt-4 grid gap-2 gdesk:grid-cols-2" role="radiogroup" aria-label="Company">
+                    {visibleCompanies.map(item => (
+                      <button key={item.slug} type="button" role="radio" aria-checked={selected?.slug === item.slug} onClick={() => setCompany(item.slug)} className={`flex min-h-14 items-center gap-3 rounded-g-tile border p-3 text-left transition-colors ${selected?.slug === item.slug ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
+                        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-g-tile border border-g-hairline text-g-meta font-semibold">{item.initials}</span>
+                        <span className="min-w-0 flex-1"><strong className="block text-g-label text-g-ink">{item.name}</strong><small className="block text-g-meta text-g-ink-3">@{item.domains[0]}</small></span>
+                        {selected?.slug === item.slug ? <Check aria-hidden="true" className="size-4 shrink-0 text-g-ink" strokeWidth={1.75} /> : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p role="status" className="mt-4 rounded-g-tile bg-g-surface-hover p-4 text-g-meta text-g-ink-2">No companies match “{companyQuery.trim()}”. Try another name or domain.</p>
+                )}
+              </>
             ) : <p className="mt-4 rounded-g-tile bg-g-surface-hover p-4 text-g-meta text-g-ink-2">No companies are open for verification yet.</p>)
               : directory.isError ? (
                 <p role="alert" className="mt-4 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{directory.error.message}</p>
@@ -312,6 +355,7 @@ export default function GoalVerify() {
               </GoalField>
               {emailError ? <p role="alert" className="mt-2 text-g-meta text-g-crimson">{emailError}</p> : null}
             </div>
+            <ReferrerFears />
             <div className="mt-5 flex items-center justify-between gap-3">
               <GoalButton variant="ghost" onClick={() => setStep("company")}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
               <GoalButton variant="primary" touch="large" busy={sending} busyLabel="Sending…" disabledReason={!online ? "Reconnect to send the code." : undefined} onClick={() => { void sendCode("email"); }}>Send code<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
@@ -345,12 +389,8 @@ export default function GoalVerify() {
             ))}
           </div>
           {codeError ? <p role="alert" className="mt-3 flex items-start gap-2 text-g-meta text-g-crimson"><ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />{codeError}</p> : null}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-g-meta text-g-ink-3">
-            {resendIn > 0
-              ? <span className="flex items-center gap-1"><Clock3 aria-hidden="true" className="size-4" />Resend in {countdown(resendIn)}</span>
-              : <button type="button" className="flex items-center gap-1 underline underline-offset-2 hover:no-underline" disabled={sending} onClick={() => { void sendCode("code"); }}><RefreshCw aria-hidden="true" className="size-4" />{sending ? "Sending…" : "Resend code"}</button>}
-            <span>Check spam or quarantine — some company filters hold codes.</span>
-          </div>
+          {sentAgain ? <p role="status" className="mt-3 text-g-meta text-g-emerald">{sentAgain}</p> : null}
+          <GoalCodeHelp resendIn={resendIn} resending={sending} onResend={() => { void sendCode("code"); }} />
           <div className="mt-5 flex items-center justify-between gap-3">
             <GoalButton variant="ghost" onClick={backToEmail}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
             <GoalButton variant="primary" touch="large" busy={verifying} busyLabel="Verifying…" disabledReason={!online ? "Reconnect to verify the code." : locked ? LOCKED_MESSAGE : !receipt && entered.length < 6 ? "Enter all six digits first" : undefined} onClick={() => { void check(); }}>Verify<Check className="size-4" aria-hidden="true" /></GoalButton>

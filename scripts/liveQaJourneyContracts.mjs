@@ -12,8 +12,8 @@ const directoryProjection = z.object({ company: z.object({
   slug: z.literal(SANDBOX_COMPANY.slug), name: z.literal("Wipro"),
   domains: z.array(z.string().min(1)).refine(domains => domains.includes(SANDBOX_COMPANY.domain)),
 }) });
-const uploadProjection = z.object({ status: z.literal(201), body: z.object({
-  id: positiveId, fileName: z.literal("qa-demo-resume.png"), mimeType: z.literal("image/png"),
+const uploadProjection = (fileName) => z.object({ status: z.literal(201), body: z.object({
+  id: positiveId, fileName: z.literal(fileName), mimeType: z.literal("image/png"),
   fileSize: z.number().int().positive(), url: z.string(),
 }) }).refine(reply => reply.body.url === `/api/documents/${reply.body.id}`);
 const createdProjection = z.object({ status: z.union([z.literal(200), z.literal(201)]), body: z.object({
@@ -45,6 +45,9 @@ const ledgerProjection = z.object({ entries: z.array(z.object({
   reference: z.object({ type: z.string().min(1).max(40), id: z.string().min(1).max(80) }).nullable(),
   createdAt: z.iso.datetime(),
 })) });
+const seekerRequestsProjection = z.object({ requests: z.array(z.object({
+  id: positiveId, status: z.string().min(1), pitch: z.string().nullish(), companyDomain: z.string().nullish(),
+})) });
 const moneyExpectation = z.object({ spend: z.boolean(), refund: z.boolean(), walletDelta: z.number().int().optional() });
 const lockedAttachment = z.strictObject({
   mimeType: z.string().nullish(), fileSize: z.number().int().nonnegative().nullish(), availability: z.literal("after_claim"),
@@ -57,8 +60,8 @@ export function directoryCompany(body) {
 }
 
 /** Take an upload id only after its metadata and exact private URL validate. */
-export function uploadedAttachment(reply) {
-  const parsed = uploadProjection.safeParse(reply);
+export function uploadedAttachment(reply, fileName = "qa-demo-resume.png") {
+  const parsed = uploadProjection(fileName).safeParse(reply);
   return parsed.success ? parsed.data.body.id : null;
 }
 
@@ -108,6 +111,12 @@ export function freeWallet(body) {
   const parsed = freeWalletProjection.safeParse(body);
   if (!parsed.success) return null;
   return { total: parsed.data.summary.totalAvailable, free: parsed.data.summary.monthlyCreditsRemaining };
+}
+
+/** The demo seeker's own requests (GET /api/company-referrals/mine): only id, status, note and company are read. */
+export function seekerRequests(body) {
+  const parsed = seekerRequestsProjection.safeParse(body);
+  return parsed.success ? parsed.data.requests : null;
 }
 
 /** Parse consumed public ledger fields, never provider or internal idempotency fields. */

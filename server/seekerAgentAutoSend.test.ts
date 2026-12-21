@@ -127,7 +127,7 @@ function makeApp(opts: {
   registerSeekerAgentRoutes(app, {
     enabled: () => opts.enabled ?? true,
     autoSendEnabled: () => opts.autoSendEnabled ?? true,
-    allowedUserIds: () => opts.allowed ?? new Set([7, 8]),
+    allowedUser: userId => (opts.allowed ?? new Set([7, 8])).has(userId),
     resolveIdentity: async () => (opts.userId ? { account: { id: opts.userId } } : undefined),
     store,
     listCompanies: async () => companies as any,

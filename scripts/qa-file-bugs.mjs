@@ -28,13 +28,21 @@ export function bugsFromSummary(summary) {
   }
   const release = `API \`${short(summary.release?.api)}\` · web \`${short(summary.release?.web)}\``;
   const bugs = [];
+  // BUG-3630/BUG-3636 (D-409): a run that aborted before measuring (for example the network QA could not read a
+  // stable release) leaves a /run entry saying the run could not complete, a "Required network check did not run"
+  // entry for every expected route, and the seeker sign-in never attempted. That is one run-level failure, not a
+  // defect on each route or role: keep only the /run and /release entries so the board is not flooded with false
+  // route and sign-in bugs.
+  const runAborted = summary.roles.some(role => (role.routes ?? []).some(r => r.route === "/run" && problemsOf(r).some(problem => /could not complete/i.test(problem))));
   for (const role of summary.roles) {
     if (!role.signIn?.ok) {
+      if (runAborted) continue;
       bugs.push({ key: keyOf(role.role, "sign-in"), title: `Live QA: ${role.role} sign-in fails (${role.signIn?.status ?? "no answer"})`, body: `The demo ${role.role} could not sign in: ${role.signIn?.message ?? "no answer"}.\n\nRelease: ${release}` });
       continue;
     }
+    const routes = role.routes ?? [];
     const byRoute = new Map();
-    for (const r of role.routes ?? []) {
+    for (const r of runAborted ? routes.filter(r => r.route === "/run" || r.route === "/release") : routes) {
       const problems = problemsOf(r);
       if (!problems.length) continue;
       const entry = byRoute.get(r.route) ?? [];
@@ -65,7 +73,7 @@ export function planIssueActions({ summary, openIssues, runUrl }) {
     if (existing) actions.push({ kind: "comment", number: existing.number, body: `Still failing in ${runUrl}\n\n${bug.body}` });
     else actions.push({ kind: "create", title: bug.title, labels: LABELS, body: `${bug.body}\n\nRun: ${runUrl}\n\nThis issue closes itself when a later live QA run passes for this role and page (D-409).\n\n<!-- live-qa-key: ${bug.key} -->` });
   }
-  const checked = new Set(Array.isArray(summary?.roles) ? summary.roles.filter(r => r.signIn?.ok).map(r => r.role) : []);
+  const checked = new Set(Array.isArray(summary?.roles) ? summary.roles.filter(r => r.signIn?.ok && (r.complete === undefined || r.complete === true)).map(r => r.role) : []);
   for (const [key, issue] of keyed) {
     if (current.has(key)) continue;
     const role = key.slice(0, key.indexOf(":"));

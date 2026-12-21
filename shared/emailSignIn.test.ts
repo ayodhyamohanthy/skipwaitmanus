@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_LINK_VERIFY_PATH, EMAIL_SIGN_IN_LINK_ENABLED, emailSignInLink, parseEmailSignInHash } from "./emailSignIn";
+import { EMAIL_LINK_VERIFY_PATH, EMAIL_SIGN_IN_LINK_ENABLED, PASSWORD_EVERYONE_ENABLED, emailSignInLink, parseEmailSignInHash } from "./emailSignIn";
+
+describe("D-494 password sign-in release", () => {
+  it("is switched on by AUTH-password-everyone-release", () => {
+    expect(PASSWORD_EVERYONE_ENABLED).toBe(true);
+  });
+});
 
 describe("D-406 email sign-in link", () => {
   it("is switched on by AUTH-email-link-release", () => {

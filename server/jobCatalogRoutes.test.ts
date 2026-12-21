@@ -2,7 +2,12 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { JOB_CATALOG_ENABLED, companyJobsResponseSchema } from "../shared/jobCatalog";
-import { sourceLookupWithSeed } from "./jobCatalogRoutes";
+import { sourceLookupWithSeed, createDrizzleJobCatalogStore } from "./jobCatalogRoutes";
+import { companyJobSources } from "../drizzle/schema";
+import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
+
+const database = vi.hoisted(() => ({ getDb: vi.fn() }));
+vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 import { assignJobLevel } from "../shared/jobLevel";
 import { registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
@@ -61,6 +66,23 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
 }
 
 describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
+  it("passes the stored validator/count and EU evidence to page-open sync without exposing metadata publicly", async () => {
+    const fixture = createInMemoryDrizzle([[companyJobSources, [{ id: 5, companyId: 10, provider: "lever", boardToken: "acme", evidenceUrl: "https://jobs.eu.lever.co/acme", status: "verified", lastFetchedAt: new Date("2026-10-25T09:00:00Z"), lastCount: 31, etag: 'W/"private-validator"' }]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const stored = await createDrizzleJobCatalogStore();
+    const source = await stored.getSourceForCompany(10);
+    expect(source).toMatchObject({ lastCount: 31, etag: 'W/"private-validator"' });
+    const maybeRefresh = vi.fn();
+    const { app, store } = appWith({ maybeRefresh }, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const response = await request(app).get("/api/companies/acme/jobs");
+    expect(response.status).toBe(200);
+    expect(maybeRefresh).toHaveBeenCalledWith(source);
+    expect(response.body.source).not.toHaveProperty("etag");
+    expect(response.body.source).not.toHaveProperty("lastCount");
+    expect(JSON.stringify(response.body)).not.toContain("private-validator");
+  });
+
   it("answers unavailable with the switch off", async () => {
     const { app } = appWith({ enabled: false });
     const res = await request(app).get("/api/companies/acme/jobs");
@@ -79,9 +101,75 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     companyJobsResponseSchema.parse(res.body);
     expect(res.body.completeness).toBe("complete");
     expect(res.body.jobs).toHaveLength(2);
-    expect(res.body.facets.locations).toMatchObject({ Bengaluru: 1, Remote: 1 });
+    expect(res.body.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 1, Remote: 1 });
     expect(res.body.facets.functions).toMatchObject({ Engineering: 1, Design: 1 });
     expect(res.body.source.boardToken).toBe("acme");
+  });
+
+  it("FIRSTVISIT-location-facets: one location option per place, counted as choosing it filters, never a placeholder", async () => {
+    const { app } = appWith({}, [
+      jobRow({ locations: ["Dublin, IE"] }),
+      jobRow({ id: 2, externalId: "2", locations: ["Dublin, Ireland", "LOCATION"] }),
+      jobRow({ id: 3, externalId: "3", locations: ["LOCATION"] }),
+      jobRow({ id: 4, externalId: "4", locations: ["Bangalore, India", "Bengaluru"] }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    const options = Object.entries(res.body.facets.locations as Record<string, number>);
+    expect(options.some(([label]) => /location/i.test(label))).toBe(false);
+    const dublin = options.filter(([label]) => label.startsWith("Dublin"));
+    expect(dublin).toHaveLength(1);
+    expect(dublin[0]?.[1]).toBe(2);
+    expect(options.filter(([label]) => label.startsWith("Bengaluru"))).toEqual([["Bengaluru, Karnataka, India", 1]]);
+    const chosen = await request(app).get("/api/companies/acme/jobs").query({ location: dublin[0]?.[0] });
+    expect(chosen.body.jobs.map((job: { id: number }) => job.id).sort()).toEqual([1, 2]);
+  });
+
+  it("D-753: preferLocation picks the busiest matching place in the same response and filters by it", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", title: "Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+      jobRow({ id: 2, externalId: "2", title: "Remote Engineer", locations: ["Remote"], workMode: "remote" }),
+      jobRow({ id: 3, externalId: "3", title: "Hyderabad Engineer", locations: ["Hyderabad, Telangana, India"], workMode: "onsite" }),
+      jobRow({ id: 4, externalId: "4", title: "Another Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "India" });
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.preferredLocation).toEqual({ place: "Bengaluru, Karnataka, India", others: 1 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id).sort()).toEqual([1, 4]);
+    expect(res.body.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 2, Remote: 1, "Hyderabad, Telangana, India": 1 });
+  });
+
+  it("D-753: preferLocation with no matching place returns every job and says so", async () => {
+    const { app } = appWith({}, [jobRow({ id: 1, externalId: "1", locations: ["Remote"], workMode: "remote" })]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "Tokyo" });
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.preferredLocation).toEqual({ place: null, others: 0 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([1]);
+  });
+
+  it("D-753: an explicit location wins over preferLocation and omits the applied preference", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+      jobRow({ id: 2, externalId: "2", locations: ["Remote"], workMode: "remote" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ location: "Remote", preferLocation: "India" });
+    expect(res.status).toBe(200);
+    expect(res.body.preferredLocation).toBeUndefined();
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([2]);
+  });
+
+  it("D-753: preferLocation applies with level/function filters and pages", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", title: "Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite", level: 5, jobFunction: "Engineering" }),
+      jobRow({ id: 2, externalId: "2", title: "Remote Designer", locations: ["Remote"], workMode: "remote", level: 4, jobFunction: "Design" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "Bengaluru", level: "5", function: "Engineering" });
+    expect(res.status).toBe(200);
+    expect(res.body.preferredLocation).toEqual({ place: "Bengaluru, Karnataka, India", others: 0 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([1]);
   });
 
   it("a closed job leaves the API", async () => {
@@ -136,6 +224,73 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(page2.body.jobs).toHaveLength(10);
     const filtered = await request(app).get("/api/companies/acme/jobs?q=analyst&level=2");
     expect(filtered.body.jobs.every((j: { title: string; level: number }) => /analyst/i.test(j.title) && j.level === 2)).toBe(true);
+  });
+
+  it("D-872: a plain company jobs call keeps its six keys and omits total", async () => {
+    const { app } = appWith({}, [jobRow()]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(["completeness", "facets", "jobs", "nextCursor", "source", "syncedAt"]);
+    expect(res.body).not.toHaveProperty("total");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("D-872: cursor adds the matching total for the same filters and leaves nextCursor unchanged", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => jobRow({ id: i + 1, externalId: String(i + 1), title: i % 2 ? "Engineer" : "Analyst", level: (i % 10) + 1 }));
+    const { app } = appWith({}, many);
+    const page1 = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(page1.status).toBe(200);
+    expect(page1.body.total).toBe(60);
+    expect(page1.body.nextCursor).toBe("50");
+    expect(page1.body.jobs).toHaveLength(50);
+    companyJobsResponseSchema.parse(page1.body);
+    const page2 = await request(app).get("/api/companies/acme/jobs?cursor=50");
+    expect(page2.status).toBe(200);
+    expect(page2.body.total).toBe(60);
+    expect(page2.body.nextCursor).toBeNull();
+    expect(page2.body.jobs).toHaveLength(10);
+    companyJobsResponseSchema.parse(page2.body);
+    expect(page1.body.jobs.length + page2.body.jobs.length).toBe(page1.body.total);
+    const filtered = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1&cursor=0");
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.total).toBe(6);
+    expect(filtered.body.jobs).toHaveLength(6);
+    companyJobsResponseSchema.parse(filtered.body);
+    const filteredPlain = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1");
+    expect(filteredPlain.body.jobs).toHaveLength(6);
+    expect(filteredPlain.body).not.toHaveProperty("total");
+    expect(filtered.body.total).toBe(filteredPlain.body.jobs.length);
+  });
+
+  it("D-872: an unavailable read omits total even when cursor is sent", async () => {
+    const { app } = appWith({ enabled: false });
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(res.body).not.toHaveProperty("total");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it.each(["India", "Karnataka", "Bangalore"])("finds Bengaluru through %s without changing the source text", async location => {
+    const { app } = appWith({}, [jobRow(), jobRow({ id: 2, externalId: "2", locations: ["London"] })]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ location });
+    expect(res.status).toBe(200);
+    expect(res.body.jobs.map((job: { id: number }) => job.id)).toEqual([1]);
+    expect(res.body.jobs[0].locations).toEqual(["Bengaluru"]);
+  });
+
+  it("respects remote scope and preserves unparsed places", async () => {
+    const { app } = appWith({}, [
+      jobRow({ locations: ["Bengaluru"], workMode: "remote" }),
+      jobRow({ id: 2, externalId: "2", locations: ["Remote - EMEA"], workMode: "remote" }),
+      jobRow({ id: 3, externalId: "3", locations: ["Orbit Station"] }),
+    ]);
+    const scoped = await request(app).get("/api/companies/acme/jobs").query({ location: "Remote in India" });
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.jobs.map((job: { id: number }) => job.id)).toEqual([1]);
+    const unknown = await request(app).get("/api/companies/acme/jobs").query({ location: "Orbit Station" });
+    expect(unknown.body.jobs.map((job: { id: number }) => job.id)).toEqual([3]);
+    expect(unknown.body.jobs[0].locations).toEqual(["Orbit Station"]);
   });
 
   it("a company without a verified source answers unavailable with source null", async () => {
@@ -200,6 +355,14 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
     expect(res.status).toBe(500);
     expect(res.body.error).toBe("We could not load the job catalog right now");
     expect(captureServerError).toHaveBeenCalled();
+  });
+
+  it("D-872: a failed read answers no total even when cursor is sent", async () => {
+    const { app, store } = appWith();
+    store.listCatalogJobs.mockRejectedValueOnce(new Error("db down"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(500);
+    expect(res.body).not.toHaveProperty("total");
   });
 });
 

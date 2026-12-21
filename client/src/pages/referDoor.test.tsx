@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+// REFER-door (D-508 (2), D-511): the door before the work email. These pins are
+// the packet's proof list: each answer's path, the sign-in link going through
+// referrerSignInHref(), the five employer-rules points word for word, the drawn
+// Accept/Pass decision, the goal-page contract, and a page that fetches nothing.
+import React from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assertGoalPage } from "@/test/goalPageContract";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { EMPLOYER_RULES_POINTS } from "@shared/employerRulesCopy";
+import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER } from "@shared/referDoorContent";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+
+const telemetry = vi.hoisted(() => ({
+  answer: vi.fn(),
+  signInStart: vi.fn(),
+}));
+vi.mock("@/lib/referDoorTelemetry", () => ({
+  recordReferDoorAnswer: telemetry.answer,
+  recordReferDoorSignInStart: telemetry.signInStart,
+}));
+
+import ReferDoor, { GOAL_PAGE } from "./ReferDoor";
+
+let fetchSpy: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  telemetry.answer.mockReset();
+  telemetry.signInStart.mockReset();
+  fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const commit = () => screen.queryByTestId("refer-commit");
+
+describe("/refer, the referrer's door", () => {
+  it("meets the goal-page contract: one h1 goal line and one next-step block with the page's only black commit", () => {
+    const { container } = render(<ReferDoor />);
+    assertGoalPage(container, GOAL_PAGE);
+    expect(container.querySelectorAll("[data-g-primary='true']")).toHaveLength(1);
+  });
+
+  it("leads with the referral desk pitch (D-553, REFERRER-desk-pitch)", () => {
+    render(<ReferDoor />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
+  });
+
+  it("asks the policy question out loud, with every answer's guidance already in the HTML", () => {
+    render(<ReferDoor />);
+    expect(screen.getByText(REFER_DOOR.policy.question)).toBeTruthy();
+    for (const choice of REFER_DOOR_ANSWER_ORDER) {
+      expect(screen.getByRole("button", { name: REFER_DOOR.policy.choices[choice] })).toBeTruthy();
+      // All three sentences exist in the markup for people and agents that never run the bundle...
+      const guidance = screen.getByTestId(`refer-policy-answer-${choice}`);
+      expect(guidance.textContent).toBe(REFER_DOOR.policy.answers[choice]);
+      // ...and none is shown before the person answers.
+      expect(guidance.hidden).toBe(true);
+    }
+  });
+
+  it("sends the header Sign in to the work-email referrer sign-in, not the seeker sign-in", () => {
+    render(<ReferDoor />);
+    const header = screen.getByRole("navigation", { name: "Site" });
+    const signIn = within(header).getByRole("link", { name: "Sign in" });
+    expect(signIn.getAttribute("href")).toBe(referrerSignInHref());
+  });
+
+  it("Yes carries on to the existing work-email sign-in, through referrerSignInHref()", () => {
+    render(<ReferDoor />);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.getByTestId("refer-policy").getAttribute("data-answer")).toBe("yes");
+    expect(screen.getByTestId("refer-policy-answer-yes").hidden).toBe(false);
+    expect(commit()?.getAttribute("href")).toBe(referrerSignInHref());
+    expect(telemetry.answer).toHaveBeenCalledWith("yes");
+  });
+
+  it("Not sure is told to check the policy first, and keeps the way in", () => {
+    render(<ReferDoor />);
+    fireEvent.click(screen.getByRole("button", { name: "Not sure" }));
+    expect(screen.getByTestId("refer-policy-answer-unsure").hidden).toBe(false);
+    expect(screen.getByTestId("refer-policy-answer-unsure").textContent).toMatch(/check your referral policy first/i);
+    expect(commit()?.getAttribute("href")).toBe(referrerSignInHref());
+    expect(telemetry.answer).toHaveBeenCalledWith("unsure");
+  });
+
+  it("No is told to pass and is not offered the way in", () => {
+    render(<ReferDoor />);
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByTestId("refer-policy-answer-no").textContent).toMatch(/pass/i);
+    expect(commit()).toBeNull();
+    expect(screen.queryByText(REFER_DOOR.emailNote)).toBeNull();
+    expect(screen.getByTestId("refer-pass-instead").textContent).toBe(REFER_DOOR.passInstead);
+    expect(telemetry.answer).toHaveBeenCalledWith("no");
+    // The door never offers a personal, social or password sign-in (D-030).
+    expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toBeNull();
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+  });
+
+  it("counts a work-email sign-in start only when the commit is pressed", () => {
+    render(<ReferDoor />);
+    expect(telemetry.signInStart).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("refer-commit"));
+    expect(telemetry.signInStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows what reaches a referrer as a request to press: closed until Accept, and passing says it is fine", () => {
+    render(<ReferDoor />);
+    const art = screen.getByTestId("refer-request-art");
+    expect(screen.getByTestId("refer-request-outcome").textContent).toBe(REFER_DOOR.art.closed);
+    fireEvent.click(within(art).getByRole("button", { name: "Accept" }));
+    expect(art.getAttribute("data-decision")).toBe("accept");
+    expect(screen.getByTestId("refer-request-outcome").textContent).toBe(REFER_DOOR.art.accepted);
+    fireEvent.click(within(art).getByRole("button", { name: "Pass" }));
+    expect(art.getAttribute("data-decision")).toBe("pass");
+    expect(screen.getByTestId("refer-request-outcome").textContent).toBe(REFER_DOOR.art.passed);
+  });
+
+  it("prints the five employer-rules points word for word, each behind a closed mark", () => {
+    render(<ReferDoor />);
+    const facts = screen.getByTestId("refer-facts");
+    const details = Array.from(facts.querySelectorAll("details"));
+    expect(details).toHaveLength(EMPLOYER_RULES_POINTS.length);
+    EMPLOYER_RULES_POINTS.forEach((point, index) => {
+      const mark = details[index]!;
+      expect(mark.open).toBe(false);
+      expect(mark.querySelector("summary")?.textContent).toBe(point.title);
+      // The sentence is in the HTML even while the mark is closed (D-443).
+      expect(mark.textContent).toContain(point.body);
+    });
+  });
+
+  it("reaches no API and starts no session read, before or after a decision", () => {
+    render(<ReferDoor />);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

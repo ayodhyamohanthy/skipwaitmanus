@@ -184,11 +184,12 @@ describe("assistant connections", () => {
   });
 
   // D-067: Max no longer carries assistant access; every gate fails closed for a wallet still marked max or pro.
-  it.each(["max", "pro"])("a wallet still marked %s has no assistant access and every gate fails closed", async plan => {
+  it.each(["max", "pro"])("a wallet still marked %s has a free readout and every gate follows the agent switch", async plan => {
     tables.wallets = [walletRow(plan)];
-    expect(await getAssistantAccess(7)).toEqual({ plan: "free", planLabel: "Free", tier: "free", hasAccess: false });
+    expect(await getAssistantAccess(7)).toEqual({ plan: "free", planLabel: "Free", tier: "free", hasAccess: true });
     vi.stubEnv("SKIPPIE_AGENT_ENABLED", "false");
     expect(await hasAssistantAccess(7)).toBe(false);
+    expect(await getAssistantAccess(7)).toEqual({ plan: "free", planLabel: "Free", tier: "free", hasAccess: false });
     await expect(connectAssistant(7, { provider: "chatgpt" })).rejects.toBeInstanceOf(AssistantPlanRequiredError);
     await expect(createAssistantToken(7, { name: "Notion tracker" })).rejects.toBeInstanceOf(AssistantPlanRequiredError);
     await expect(createDeveloperApp(7, { name: "Instinct", kind: "web_app", description: "d", redirectUrls: ["https://a.app/cb"], scopes: ["companies:read"], agreeToTerms: true })).rejects.toThrow(/Agent access is not open/);

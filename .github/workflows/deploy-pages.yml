@@ -7,15 +7,18 @@ on:
       - "client/**"
       - "shared/**"
       - "functions/**"
-      # `pnpm build` writes the no-JavaScript HTML through these two files, so a
-      # change to either changes the deployed site even when no client file
+      # `pnpm build` writes the no-JavaScript HTML through these files, so a
+      # change to one changes the deployed site even when no client file
       # moves. Without them a copy or metadata-only edit merges and never ships.
       - "scripts/prerender-public-pages.tsx"
       - "scripts/prerenderSeo.ts"
+      - "scripts/routePreload.ts"
       - "vite.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/deploy-pages.yml"
+      # The Pages Functions' bindings (the API service binding for company pages).
+      - "wrangler.toml"
   workflow_dispatch:
 
 concurrency:
@@ -36,10 +39,14 @@ permissions:
 
 jobs:
   # P1-deploy-green-gate (#748): nothing deploys until CI has passed on this exact
-  # commit. It waits for CI and refuses on red, cancelled, skipped, missing, still
-  # running at the timeout, a GitHub error, or a commit a newer successful deploy
-  # has already moved past. Manual recovery: dispatch this workflow on main once
-  # main's CI is green (dispatch CI on main first if the tip skipped CI).
+  # commit. It reads that commit's existing CI conclusion rather than requiring a
+  # new run, and it refuses on red, missing, still running at the timeout, a GitHub
+  # error, or a commit a newer successful deploy has already moved past. A cancelled
+  # or skipped CI run reached no verdict, so it does not count either way: a green run
+  # of the same commit still releases it, and a commit whose runs were all cancelled
+  # or skipped is refused with the dispatch that would test it. Manual recovery:
+  # dispatch this workflow on main once main's CI is green (dispatch CI on main first
+  # if the tip skipped CI).
   release-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -83,6 +90,7 @@ jobs:
         run: pnpm build
         env:
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
+          VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
           VITE_GIT_COMMIT_SHA: ${{ github.sha }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
@@ -90,10 +98,30 @@ jobs:
           # D-394 (owner, Nov 24): company search-as-you-type with worldwide discovery is live.
           # Rollback: set "false" (or remove the line) and redeploy (client/src/pages/explore/useCompanySearch.ts).
           VITE_COMPANY_TYPEAHEAD: "true"
+          # BYOR-release (D-090/D-426); rollback both this and the server manifest flag.
+          VITE_BYOR_LINK: "true"
+          # SHARE-impact-card-release (D-106/D-426); rollback: set "false" here and SHARE_IMPACT_CARD_ENABLED in the API Worker vars.
+          VITE_SHARE_IMPACT_CARD: "true"
+          # COMPANY-claim-release (D-107/D-481); rollback: set "false" here and COMPANY_CLAIM_ENABLED in the API Worker vars.
+          VITE_COMPANY_CLAIM: "true"
+          # D-099-bonus-release (D-099/D-374/D-538); rollback: set "false" here and BONUS_PAGES_ENABLED in the API Worker vars.
+          VITE_BONUS_PAGES: "true"
+          # AUTH-one-tap-pay-release (D-095 item 1/D-481/D-766); rollback: set "false" or remove the line.
+          VITE_ONE_TAP_PAY_SIGNIN: "true"
+          # SHARE-win-card-release (D-105/D-766); rollback: set "false" or remove the line and redeploy.
+          VITE_SHARE_WIN_CARD: "true"
+          # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
+          VITE_COMPANY_RESPONSE_SIGNAL: "true"
+          # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          VITE_GROUP_PLAN: "false"
+          # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
+          # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
+          # the line or clear the variable.
+          VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
-      # descendant. Fail closed: no 200 `state: "ready"` answer within 45 minutes (a
+      # descendant. Fail closed: no 200 `state: "ready"` answer within 12 minutes (a
       # timeout, a 5xx, a 401, an HTML body) fails this step, so the Pages deploy below is
       # skipped and the live web keeps the release its API is running.
       - name: Wait for the live API to run this commit
@@ -101,7 +129,12 @@ jobs:
         if: steps.api-changes.outputs.classification == 'runtime'
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          RELEASE_API_WAIT_MINUTES: "45"
+          # DEPLOY-web-api-wait-bound: this step holds a runner for as long as it waits. At 45 minutes, one web
+          # deploy that ran ahead of its API held a slot for three quarters of an hour while 95 runs queued
+          # behind it (run 50685083857, 21 Dec 2026). Twelve minutes covers an API rollout that has started; a
+          # web deploy that gives up fails closed - the live web keeps its release - and the web catch-up
+          # dispatches again once the API has converged, so giving up sooner loses nothing.
+          RELEASE_API_WAIT_MINUTES: "12"
         run: node scripts/rollbackTarget.mjs wait-api
 
       # The Deploy failed issue says why. The notify step below records the failed run on it.
@@ -112,14 +145,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.workflow }}
         run: |
-          msg="API did not converge on ${GITHUB_SHA} within 45 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          msg="API did not converge on ${GITHUB_SHA} within 12 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           echo "::error::${msg}"
           echo "### ${msg}" >> "$GITHUB_STEP_SUMMARY"
           title="Deploy failed: ${WORKFLOW}"
           gh label create incident --color B60205 >/dev/null 2>&1 || true
-          num=$(gh issue list --label incident --state open --limit 100 --json number,title | TITLE="$title" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=JSON.parse(s||"[]").find(x=>x.title===process.env.TITLE);process.stdout.write(i?String(i.number):"")})' || true)
+          # DEPLOY-incident-close-all (D-827): the notify step below opens the one incident for this failed
+          # run. Comment here on an existing matching incident (title or body marker) and never create a
+          # second one: two steps creating at once is how #3846 and #3847 both opened for one run.
+          num=$(gh issue list --label incident --state open --limit 100 --json number,title,body | TITLE="$title" WORKFLOW="$WORKFLOW" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=process.env.TITLE,w=process.env.WORKFLOW,m=`— workflow: ${w}, commit: `;const i=JSON.parse(s||"[]").find(x=>x.title===t||(/^Deploy [a-z]+ — workflow: /.test(x.body||"")&&(x.body||"").split("\n")[0].includes(m)));process.stdout.write(i?String(i.number):"")})' || true)
           if [ -n "$num" ]; then gh issue comment "$num" --body "$msg" || true
-          else gh issue create --title "$title" --label incident --body "$msg" || true
           fi
 
       # Last look before the production write: CI may have been re-run red since
@@ -169,12 +204,19 @@ jobs:
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             try {
               const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'incident', per_page: 100 });
-              const existing = open.find(issue => issue.title === title && !issue.pull_request);
+              // A person may retitle the incident to name the bug (#2509 was): it is still this workflow's
+              // incident while its body opens with this workflow's marker, so the next success still closes it.
+              const marker = `— workflow: ${{ github.workflow }}, commit: `;
+              const ours = issue => !issue.pull_request && (issue.title === title
+                || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
+              // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
+              // open (#3846 and #3847); a success closes every one of them, not only the first.
+              const matching = open.filter(ours);
               if (status === 'success') {
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
-                  await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });
-                  console.log('Closed #' + existing.number);
+                for (const issue of matching) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed #' + issue.number);
                 }
               } else {
                 try {
@@ -183,9 +225,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
-                  console.log('Updated #' + existing.number);
+                if (matching.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
+                  console.log('Updated #' + matching[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);

@@ -128,7 +128,7 @@ describe("Referrer work-email OTP verification", () => {
     expect(select.value).toBe("Design");
     fireEvent.change(select, { target: { value: "Data" } });
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ preferAreas: ["Data", "Design"] }) })));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ preferAreas: ["Data", "Design"], referralCapacity: 3 }) })));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -212,19 +212,25 @@ describe("Referrer work-email OTP verification", () => {
 
   it("keeps the Referrer approval free and offers a direct private-message handoff after approval", async () => {
     window.history.pushState({}, "", "/referrer?request=901");
-    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
       if (url.endsWith("/901") && !init?.method) return { ok: true, json: async () => ({ request: { id: 901, candidateName: "Avery", companyDomain: "acme.com", targetRoleUrl: "https://careers.acme.com/jobs/design", attachments: [{ id: "doc-1", fileName: "avery-resume.pdf", mimeType: "application/pdf", fileSize: 8, key: "private/doc-1", url: "https://signed.example/avery-resume.pdf" }] } }) };
-      if (url.endsWith("/901/review") && init?.method === "POST") return { ok: true, json: async () => ({ status: "approved" }) };
+      if (url.endsWith("/901/review") && init?.method === "POST") return { ok: true, json: async () => ({ status: "approved", vouchBasis: "known_work", replayed: false }) };
       return { ok: true, json: async () => ({}) };
-    }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Referrer />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Approve referral" })).toBeTruthy());
     expect(screen.getByText("Reviewing costs you nothing.")).toBeTruthy();
     expect(screen.queryByText(/token per approved referral/i)).toBeNull();
+    // D-511: approving asks how the referrer knows the person first.
+    expect(screen.getByRole("button", { name: "Approve referral" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve referral" }));
     await waitFor(() => expect(screen.getByText("Referral approved.")).toBeTruthy());
+    const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/901/review"));
+    expect(JSON.parse(String(review?.[1]?.body))).toMatchObject({ decision: "approved", vouchBasis: "known_work" });
     expect(screen.getByRole("button", { name: "Message Job Seeker" })).toBeTruthy();
     // The colleague invite is informational, next to the handoff — never a gate.
     expect(screen.getByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeTruthy();
@@ -260,11 +266,32 @@ describe("Referrer work-email OTP verification", () => {
     window.history.pushState({}, "", "/referrer?company=acme.com&source=coverage&invite=abc123");
     renderWithQuery(<Referrer />);
     const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
-    expect(banner.textContent).toMatch(/verify a work email and choose whether to help/i);
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).not.toMatch(/has a waiting private referral request/i);
+    expect(banner.textContent).not.toMatch(/A private referral request is waiting/i);
+    expect(banner.textContent).toMatch(/verify your work email and choose whether to help/i);
     const emailShare = screen.getByRole("link", { name: "Share by email" });
     expect(emailShare.getAttribute("href")).toContain(encodeURIComponent("/referrer?company=acme.com"));
     expect(emailShare.getAttribute("href")).toContain(encodeURIComponent("invite=abc123"));
+    const emailBody = decodeURIComponent(emailShare.getAttribute("href") ?? "");
+    expect(emailBody).toContain("If you work at acme.com, verify a work email and choose whether to help:");
+    expect(emailBody).not.toMatch(/waiting/i);
     window.history.pushState({}, "", "/");
+  });
+
+  it("renders the coverage banner for google.com without claiming a waiting request or reading demand", () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    render(<ReferralCoverageInviteBanner companyDomain="google.com" />);
+    const banner = screen.getByRole("region", { name: "Strengthen private coverage at google.com" });
+    expect(banner.textContent).toContain("A colleague at google.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).not.toMatch(/has a waiting private referral request/i);
+    expect(banner.textContent).not.toMatch(/A private referral request is waiting/i);
+    const emailBody = decodeURIComponent(screen.getByRole("link", { name: "Share by email" }).getAttribute("href") ?? "");
+    expect(emailBody).toContain("If you work at google.com, verify a work email and choose whether to help:");
+    expect(emailBody).not.toMatch(/waiting/i);
+    expect(decodeURIComponent(screen.getByRole("link", { name: "Share on WhatsApp" }).getAttribute("href") ?? "")).toContain("/referrer?company=google.com");
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("builds the coverage banner link with the company and invite code only", () => {

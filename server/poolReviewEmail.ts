@@ -25,7 +25,7 @@ import { configuredPublicOrigin } from "./_core/authPostGuard";
 import { claimReferralReviewDelivery, completeReferralReviewDelivery, getDb, prepareReferrerReviewEmailNotifications } from "./db";
 import type { TransactionalEmailResult } from "./emailDelivery";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
-import { sendReferrerReviewEmail } from "./referrerReviewEmail";
+import { sendReferrerReviewEmail, type ReferrerReviewEmailInput } from "./referrerReviewEmail";
 import { deliveryError } from "./reviewDeliveryRetry";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 
@@ -34,8 +34,8 @@ export const POOL_REVIEW_EMAIL_LOOKBACK_MS = 72 * 3_600_000;
 export const POOL_REVIEW_EMAIL_BATCH = 100;
 
 export type PoolReviewCandidate = { requestId: number; referrerId: number; visibleAtMs: number };
-type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string };
-type CompleteResult = { status: "sent" | "failed" | "unknown"; providerMessageId?: string; error?: string };
+type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string };
+type CompleteResult = { status: "sent" | "failed" | "unknown" | "suppressed"; providerMessageId?: string; error?: string };
 
 export type PoolReviewEmailDeps = {
   enabled: () => boolean;
@@ -45,7 +45,7 @@ export type PoolReviewEmailDeps = {
   prepare: (requestId: number) => Promise<ReviewLink[]>;
   claim: (requestId: number, referrerId: number, channel: "email", leaseOwner: string) => Promise<{ id: number; attemptCount: number } | undefined>;
   complete: (id: number, leaseOwner: string, result: CompleteResult) => Promise<{ recorded: boolean }>;
-  send: (input: { to: string; companyDomain: string; reviewUrl: string }) => Promise<TransactionalEmailResult>;
+  send: (input: ReferrerReviewEmailInput) => Promise<TransactionalEmailResult>;
   origin: () => string | undefined;
   newLeaseOwner: () => string;
 };
@@ -133,8 +133,8 @@ export function createPoolReviewEmail(overrides: Partial<PoolReviewEmailDeps> = 
       if (!claim) continue; // another runner holds it
       let result: CompleteResult;
       try {
-        const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}` });
-        result = sent.sent ? { status: "sent" } : { status: "failed", error: deliveryError(sent) };
+        const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}`, ...(link.roleTitle === undefined ? {} : { roleTitle: link.roleTitle }) });
+        result = sent.sent ? { status: "sent" } : sent.reason === "suppressed" ? { status: "suppressed", error: "suppressed" } : { status: "failed", error: deliveryError(sent) };
       } catch (error) {
         result = { status: "unknown", error: error instanceof Error ? error.message : "delivery interrupted" };
       }
@@ -142,6 +142,7 @@ export function createPoolReviewEmail(overrides: Partial<PoolReviewEmailDeps> = 
         const recorded = await deps.complete(claim.id, leaseOwner, result);
         if (!recorded.recorded) { fail(new Error("Pool review email could not record its delivery outcome")); continue; }
         if (result.status === "sent") { output.processed += 1; continue; }
+        if (result.status === "suppressed") continue;
         fail(new Error(`pool review email ${result.status}: ${result.error ?? "unknown"}`));
       } catch (error) { fail(error); }
     }

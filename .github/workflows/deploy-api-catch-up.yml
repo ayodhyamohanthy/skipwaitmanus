@@ -1,0 +1,74 @@
+name: Deploy API catch-up
+
+# DEPLOY-api-catch-up (D-541): the API twin of deploy-web-catch-up.yml (D-388). On Dec 17 2026 Deploy API
+# runs 49976961846 and 49981995052 were refused because the CI they needed was cancelled or red; the newer
+# commits on main matched no API path, so nothing re-ran the deploy and the live API stayed behind until a
+# person dispatched Deploy API by hand. After every CI run on main completes, this decides whether the live
+# API is owed a deploy (scripts/deployApiCatchUp.mjs) and, if so, dispatches deploy-api.yml on main with no
+# inputs: the manual recovery docs/DEPLOY.md names. It never deploys itself and never overrides a rollback
+# or a real deploy failure; every Deploy API gate runs unchanged in the dispatched run, and deploy-api.yml
+# is not edited. CI on main is started by pushes, so its completion does raise this workflow_run event.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+# The newest CI completion supersedes an older pending decision.
+concurrency:
+  group: deploy-api-catch-up-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  catch-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # main's tip and full history: the decision checks ancestry and diffs live..head.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # One decision per head: CI for one commit can complete more than once (a re-run, a cancellation and
+      # a retry), and each completion used to start another catch-up for a head already decided (D-865).
+      - name: Decide this head once
+        id: once
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/catchUpOncePerHead.mjs deploy-api-catch-up.yml >> "$GITHUB_OUTPUT"
+
+      - name: Decide whether the live API is owed a deploy
+        if: steps.once.outputs.skip != 'true'
+        id: owed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          CI_EVENT: ${{ github.event.workflow_run.event }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/deployApiCatchUp.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Report the decision
+        if: steps.once.outputs.skip != 'true'
+        env:
+          DEPLOY: ${{ steps.owed.outputs.deploy }}
+          NOTICE: ${{ steps.owed.outputs.notice }}
+          REASON: ${{ steps.owed.outputs.reason }}
+        run: |
+          kind=notice
+          if [ "$NOTICE" = true ]; then kind=warning; fi
+          if [ "$DEPLOY" = true ]; then verb=deploying; else verb=skipped; fi
+          echo "::${kind}::Deploy API catch-up ${verb}: ${REASON}"
+
+      # No inputs: the reviewer password reset keeps its default, off.
+      - name: Dispatch Deploy API on main
+        if: steps.once.outputs.skip != 'true' && steps.owed.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy-api.yml --ref main

@@ -7,8 +7,8 @@
 | Task / tier | `D-057-referrer-continuity.employment-release` / 1 |
 | Lane / branch | `d057-continuity-employment-release` / `agent/queue/d057-continuity-employment-release` |
 | Depends on | `D-057-referrer-continuity.release` |
-| Initial status | `owner`: only the old-employer referral/document decision below |
-| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+| Initial status | `owner`, answered by D-433 (Dec 1); now `todo` behind its dependencies |
+| Checked | main `0de747971`, D-974 |
 
 ## Owner question and exact release condition
 
@@ -19,6 +19,8 @@ D-057 says a new verified employer ends the former company's access and a gap pr
 **Recommended direction, 8/10, not permission:** finish or explicitly step back from accepted work before changing employer; release unaccepted assignments using existing transitions, revoke old-company access/grants and send truthful notices, with no newly invented debit/refund. Strongest counterargument: a person who already left the employer might be unable to finish work, and ordinary step-back may not fully settle the desired document/charge treatment. Close that gap with the owner's exact disposition for each state and its existing refund source, then add deterministic lifecycle tests. Until then, the implemented action refuses all affected states without changing anything. Personal linking/private history/Find ship independently.
 
 **Return to `todo` only when** the owner's exact answer is recorded in `docs/DECISIONS.md`, affected contract/implementation/QA packets are re-synced and any required normal fix rows are registered, and the composed tests prove that answer. Do not clear this owner hold with a coordinator preference, generic D-057 wording or an unrelated dependency merge. Registration itself starts no code, mail, migration, credential change or production action.
+
+**Owner answer (D-433, Dec 1):** use the recommendation, without a grace period. Unfinished old-company work (allocated, claimed, or accepted but not Referred) goes back to that company's other referrers through the existing D-038 transitions at no new charge. Old-company document grants, request threads, live posts, capacity allocations and unsent dispatch end at the change. Accepted-and-Referred work stays in the private record. Seekers and the leaver each get one plain notice. No new debit or refund. The release acceptance proves exactly this.
 
 ## Scope and activation contract
 
@@ -32,18 +34,26 @@ One protected PR turns this switch on after focused controls/runtime gate and ex
 
 Only when the owner answer, composed acceptance and exact live proof exist may this child and the full D-057 product outcome be called released. Record what was actually inspected; no new users, real payments, founder/admin QA, private public captures or shared passwords. An owner question is a hold on this release and the affected mutations, not on independent contract/linking/history work.
 
-## Build-ahead prerequisite readback (December 1, 2026)
+## Build-ahead prerequisite readback (December 21, 2026)
 
-On main `82c990073`, `shared/referrerContinuity.ts` does not exist. The prerequisite
-personal-release [#1836](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1836)
-at `51a9261f88d7a6af007d163b38633819cf29906a` and QA
-[#1835](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1835) at
-`932295b4444360134f9a1ce78ba92c14fccbb143` each change only their own packet.
-Their inspected file lists establish documentation handoffs, not implemented
-continuity, composed QA or permission to activate employer/gap changes.
-Keep this carrier draft without auto-merge; the exact owner answer and all
-implementation, provider, lifecycle, canonical and 24-hour watch proof remain owed.
+On main `0de747971`, `shared/referrerContinuity.ts` exists and both `REFERRER_CONTINUITY_ENABLED`
+and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` are `false` (`shared/referrerContinuity.ts:7-8`). The
+implementation and composed-QA rows for this child are done on main (`D-057-referrer-continuity.employment`,
+`.employment-access` and its sessions/callers/handback, `.enrollment-cutover`, `.revocation`,
+`.integration`, and `D-057-referrer-continuity.qa-matrix`: 13 composed real-MySQL tests, proof
+`design/goal-ui/captures/d057-continuity/qa/PROOF.md` per the release packet). `D-433`'s owner
+answer is recorded above.
+
+Its dependency `D-057-referrer-continuity.release` is at `owner` (D-746, 19 Dec 2026): the owner's
+real WorkOS password/inbox and Google method attestations, same-account later sign-ins, exact-release
+verification and the 24-hour Sentry watch remain owed, so it is not done and the picker withholds
+this child's review and landing (D-315). The employment release switch flip, production migration/
+ownership acceptance, 1280/390 employer/gap captures and the 24-hour watch cannot start ahead of
+that dependency without inventing its proof; no code, switch, provider setting or production change
+is made here. This carrier stays a draft and is not ready or auto-merged.
 
 ## Status
 
-D-057-referrer-continuity.employment-release: draft held — GPT-6.1 Sol · 580c — 2026-12-01 — [claim 876ed9dc9](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/876ed9dc9); inspected missing activation module and docs-only prerequisite heads. Owner question in §1 remains unanswered; implementation and production acceptance are unverified, with no switch change.
+D-057-referrer-continuity.employment-release: owner — GPT-6.1 Sol · 1d65 — 2026-12-01 — exact old-employer allocated/claimed/accepted/document disposition pending; switch stays off and production acceptance is unverified.
+D-057-referrer-continuity.employment-release: todo — Claude Code · cb1d — 2026-12-01 — owner answered (D-433); waits on its dependencies; switch stays off and production acceptance is unverified.
+- D-057-referrer-continuity.employment-release: draft held — DeepSeek V4.1 Flash 1214 · bba7 — 2026-12-21 — takeover `44f61587e` reviewed against main `0de747971`: `REFERRER_EMPLOYMENT_CHANGE_ENABLED` stays false (`shared/referrerContinuity.ts:8`); dependency `D-057-referrer-continuity.release` is `owner` (D-746), so the switch flip, live proof, captures and 24-hour watch cannot start; no code, switch or production change.

@@ -39,19 +39,22 @@ export class ReferralPricingUnavailableError extends Error {
  */
 export function openAskCondition(userId: number, nowMs: number): SQL {
   const cutoff = new Date(nowMs - ASK_TTL_MS);
+  // D-174: with the ask clocks off nothing expires, so every pending ask that has reached a referrer
+  // (not waiting for coverage) keeps its slot until it is answered or withdrawn, whether or not any
+  // employee claimed it. Dropping only the age windows would leave the assigned-only clause and
+  // stop counting unclaimed asks (the "Open requests 0 of 3 beside 2 active requests" defect).
+  const open = ASK_NO_EXPIRY_ENABLED
+    ? undefined
+    : or(
+        and(isNotNull(referralRequests.referrerId), assignedAskNotHeldCondition()),
+        and(isNotNull(referralRequests.coverageVisibleAt), gt(referralRequests.coverageVisibleAt, cutoff)),
+        and(isNull(referralRequests.coverageVisibleAt), gt(referralRequests.createdAt, cutoff)),
+      );
   const condition = and(
     eq(referralRequests.jobSeekerId, userId),
     eq(referralRequests.status, "pending"),
     eq(referralRequests.waitingForCoverage, false),
-    or(
-      and(isNotNull(referralRequests.referrerId), assignedAskNotHeldCondition()),
-      // D-174: with the ask clocks off an unclaimed visible ask keeps its slot until it is claimed
-      // or withdrawn, so the age windows drop out and the ask stays counted.
-      ...(ASK_NO_EXPIRY_ENABLED ? [] : [
-        and(isNotNull(referralRequests.coverageVisibleAt), gt(referralRequests.coverageVisibleAt, cutoff)),
-        and(isNull(referralRequests.coverageVisibleAt), gt(referralRequests.createdAt, cutoff)),
-      ]),
-    ),
+    open,
   );
   if (!condition) throw new Error("Open-ask condition could not be built");
   return condition;

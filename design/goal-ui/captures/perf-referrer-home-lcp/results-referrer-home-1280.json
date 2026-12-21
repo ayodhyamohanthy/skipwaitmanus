@@ -1,0 +1,75 @@
+{
+  "source": {
+    "head": "c932fbff904ec02fd8904804755b9ecc7a943a38",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "10fe9868abe9c4800cf3e650ebf7dec1c61c8105351a400180c970fa1b82a80e",
+  "mode": "signed-in",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "route": "/referrer-home",
+  "summary": {
+    "landing": {
+      "samples": 1,
+      "green": 1,
+      "lcpMs": [
+        3712
+      ],
+      "meanLcpMs": 3712,
+      "commitMs": [
+        3837
+      ],
+      "meanCommitMs": 3837,
+      "reviewMs": [
+        null
+      ],
+      "meanReviewMs": null,
+      "lcpElements": [
+        {
+          "tag": "p",
+          "id": null,
+          "className": "mt-3 max-w-[620px] text-g-body text-g-ink-2",
+          "text": "Review referral requests from people looking to join your company, when you are ready.",
+          "rect": {
+            "x": 272,
+            "y": 136,
+            "width": 620,
+            "height": 48
+          }
+        }
+      ]
+    },
+    "shell": {
+      "samples": 1,
+      "green": 1,
+      "lcpMs": [
+        3048
+      ],
+      "meanLcpMs": 3048,
+      "commitMs": [
+        3413
+      ],
+      "meanCommitMs": 3413,
+      "reviewMs": [
+        null
+      ],
+      "meanReviewMs": null,
+      "lcpElements": [
+        {
+          "tag": "p",
+          "id": null,
+          "className": "mt-3 max-w-[620px] text-g-body text-g-ink-2",
+          "text": "Review referral requests from people looking to join your company, when you are ready.",
+          "rect": {
+            "x": 272,
+            "y": 136,
+            "width": 620,
+            "height": 48
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "signedIn": { "id": 77, "name": "Rao Verma", "email": "rao.verma@acme.example", "role": "user" },
+  "routes": [
+    { "method": "GET", "path": "/api/company-referrals/access", "match": "exact", "status": 200, "body": { "verifiedCompanyAccess": true, "workEmailDomain": "acme.example", "companyName": "Acme", "companyInitials": "A" } },
+    { "method": "GET", "path": "/api/company-referrals/mine", "match": "exact", "status": 200, "body": { "requests": [] } },
+    { "method": "GET", "path": "/api/company-referrals/9", "match": "exact", "status": 200, "body": { "request": {
+      "id": 9, "title": "Senior Backend Engineer", "targetRoleUrl": "https://careers.acme.example/jobs/123", "companyDomain": "acme.example",
+      "companyName": "Acme", "companyInitials": "A", "jobFunction": "Engineering",
+      "candidateMessage": "I have five years of backend experience building payment systems.\nI led the move of our ledger to an event-sourced design with zero downtime.",
+      "candidateName": "Avery Lee", "referrerId": 77, "status": "approved", "vouchBasis": "known_work",
+      "attachments": [{ "id": 41, "fileName": "Avery_Lee_CV.pdf", "mimeType": "application/pdf", "fileSize": 245760, "url": "/api/documents/41" }],
+      "decisionDueAt": null, "referredDueAt": null, "extensionUsed": false
+    } } },
+    { "method": "GET", "path": "/api/company-referrals/9/conversation", "match": "exact", "status": 200, "body": { "messages": [
+      { "id": 1, "body": "Thank you for accepting. Happy to answer anything about my background.", "createdAt": "2026-12-17T10:00:00.000Z", "isMine": false }
+    ], "referenceId": null } }
+  ]
+}

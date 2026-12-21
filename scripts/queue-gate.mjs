@@ -6,12 +6,22 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { bugIssueBranch, eligibleBugIssue, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueBranchMatches, eligibleBugIssue, isDocumentPath, parseBugIssueBranch, slugOf, tasksWithHeadRows } from "./nextTaskCore.mjs";
+import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
 const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const BUG_ISSUE_UNKNOWN = "queue-gate: the bug issue could not be verified as an open eligible issue; refusing this issue-fix branch.";
-const git = args => execFileSync("git", args, { encoding: "utf8" }).trim();
+const git = args => readGitOutput(args);
+
+/** The branch's own task list, so a row can travel with its code; an unreadable list is no rows. */
+function headTasks() {
+  try {
+    return JSON.parse(git(["show", `HEAD:${ASSIGNMENTS}`]))?.tasks ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function ensureOriginMainHistory() {
   try {
@@ -35,16 +45,8 @@ function knownTaskList(tasks) {
   );
 }
 
-function isDocumentPath(path) {
-  if (path.startsWith("docs/") || path.startsWith("app/docs/")) return true;
-  if (path === ASSIGNMENTS) return true;
-  if (path.endsWith(".md") && !path.includes("/")) return true;
-  if (!path.startsWith(".github/")) return false;
-  const underGithub = path.slice(".github/".length);
-  return underGithub.endsWith(".md") && !underGithub.includes("/");
-}
 
-const bugBranchNumber = branch => /^agent\/bug\/([1-9][0-9]*)-[a-z0-9.-]+$/.exec(branch ?? "")?.[1] ?? null;
+const bugBranchNumber = branch => parseBugIssueBranch(branch)?.number ?? null;
 const closingReference = (text, number) => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*(?:[: ]\\s*)?#${number}\\b`, "i").test(String(text ?? ""));
 const nonClosingReference = (text, number) => new RegExp(`\\bRefs\\s+#${number}\\b`).test(String(text ?? ""));
 
@@ -56,7 +58,9 @@ function bugIssueGate({ branch, issues, pullRequestBody, commitMessages = [], cl
   const issue = issues.find(candidate => Number(candidate?.number) === Number(number) && !candidate?.pull_request);
   const eligibility = eligibleBugIssue(issue);
   if (!issue || issue.state !== "open" || !eligibility) return BUG_ISSUE_UNKNOWN;
-  if (bugIssueBranch(issue) !== branch) return `queue-gate: ${BUG_ISSUE_UNKNOWN.slice("queue-gate: ".length)} branch slug does not match issue #${number}.`;
+  // PICKER-bug-post-fix-failure (D-512, D-548): the base branch or a fresh -r<k> round branch for this same live
+  // issue and title slug; any other issue, slug or shape is refused.
+  if (!bugIssueBranchMatches(branch, issue)) return `queue-gate: ${BUG_ISSUE_UNKNOWN.slice("queue-gate: ".length)} branch slug does not match issue #${number}.`;
   const messages = Array.isArray(commitMessages) ? commitMessages.join("\n") : String(commitMessages ?? "");
   if (!nonClosingReference(pullRequestBody, number)) return `queue-gate: issue branch ${branch} must use the exact non-closing reference Refs #${number}.`;
   if (closingReference(pullRequestBody, number) || closingReference(messages, number) || (Array.isArray(closingIssues) && closingIssues.includes(Number(number)))) {
@@ -138,9 +142,17 @@ export function runQueueGate() {
     const eventName = process.env.GITHUB_EVENT_NAME;
     if (eventName && eventName !== "pull_request") return 0;
 
+    // Founder instruction, 20 Dec 2026: speed, not gates. The queue row requirement is removed from the
+    // merge path. This job stays and passes because it is a required status check: deleting it would leave
+    // a required check that never reports, which blocks every merge forever. The rule functions below are
+    // kept so nothing importing them breaks.
+    console.log("queue-gate: the queue row requirement was removed on 20 Dec 2026 (founder: speed, not gates). Passing.");
+    return 0;
+
     ensureOriginMainHistory();
     const assignments = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
-    const tasks = assignments?.tasks;
+    // QUEUE-row-on-branch: a row may arrive on this branch with its code (see tasksWithHeadRows).
+    const tasks = tasksWithHeadRows(assignments?.tasks, headTasks());
     if (!knownTaskList(tasks)) {
       console.warn("queue-gate: origin/main task list has an unknown structure — not failing the branch.");
       return 0;

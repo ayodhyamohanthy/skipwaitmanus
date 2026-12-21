@@ -9,7 +9,7 @@
 ## Overview
 - Direction (D-070): Triage Desk's layout with Signal's type scale. Linear-quiet: dimmed chrome so content leads, a dense list then detail, one pinned decision bar on the referral queue. No "Seeking / Giving" mode switch.
 - Compass (D-048): seekers send referral-worthy asks quickly; referrers decide with confidence; trust is visible; money is honest. Every non-visual decision stays binding: D-006/D-040 fairness, D-030 as amended by D-049/D-057, D-012(3), the money rules, "private until a referrer accepts", no public per-referrer metrics, no invented numbers, the lasting D-001 rules.
-- Light mode only. White surfaces with hairlines.
+- Light by default; a dark counterpart with the values in `client/src/styles/goalDark.css` (owner, Oct 25).
 
 ### Binding rules (a change needs the owner)
 1. **One primary action per screen.** Exactly one solid black element per screen, and it is the commit action (Send referral request, Accept & connect, Request a referral). A screen without a commit action (a list) has none. Selected chips, tabs and nav items use tints and borders, never a black fill. The brand is a wordmark. The Pass confirm is an ink outline.
@@ -70,7 +70,7 @@ Availability is internal routing only (D-176), not a visible directory status, l
 ## Layout
 - Breakpoint: phone `max-gdesk:` (width < 641px), desktop `gdesk:` (width ≥ 641px). Do not use Tailwind `sm:` for goal UI. Verify every screen at 1280 and 390.
 - Spacing: 4px base; Tailwind's default spacing scale (4, 8, 12, 16, 20, 24, 32, 40px …).
-- Shell (desktop): rail 104px (`--g-rail-w`; tiles 88×56, radius 8px) on `#fafafa` with a right hairline; top bar 56px with a bottom hairline (page name left; credits pill on seeker pages and the bell right). Phone: top bar 56px (avatar and "Give a referral" left; compact credits and bell right), no wordmark, a 56px bottom bar of three or four items that hides on an opened request and under sheets.
+- Shell (desktop): labeled 240px sidebar (`--g-rail-w`; updated from 104px rail under `D-477` / `SHELL-sidebar-240`; wordmark + `BETA` badge header, full-width nav rows for `Find`, `Ask`, `Refer` via `referrerSignInHref()`/`/queue`, `My Referrals`, verified `Queue` and `Inbox`, plus flagged `Warm Paths` / `Agents` only when enabled per `D-153`, and bottom-left utility stack for `Claim offer BETA` when enabled, `Give Feedback` when enabled, `More`, and bordered `AccountSlot`/`Sign in`) on `#fafafa` with a right hairline; active item uses `--g-ink` fill (never `data-g-primary`); top bar 56px with a bottom hairline (page name left; credits pill on seeker pages and the bell right). Phone: top bar 56px (avatar and "Give a referral" left; compact credits and bell right), no wordmark, a 56px bottom bar of three or four items that hides on an opened request and under sheets.
 - Find a referral: rail | directory | 480px ask drawer docked flush under the top bar, no scrim (desktop); full-height sheet with an 8px top inset on phones.
 - Referral queue: rail | 360px queue list | opened ask capped at 680px, with the 72px decision bar pinned at the bottom (`position: sticky`). Phone: the opened ask under the app top bar with a 48px sub-header (back, "n / N", previous/next) and the 72px decision bar; the pass reasons open in a medium sheet.
 - My asks: rail | 440px list (three-line rows) | detail capped at 680px. Phone: the list only.

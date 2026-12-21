@@ -11,9 +11,11 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { DECLINED_LINE, WITHDRAW_CONFIRM_AWAITING, WITHDRAW_CONFIRM_VISIBLE, seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
+import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import ReferralConversation from "./ReferralConversation";
 import { GOAL_PAGE as CONVERSATION_GOAL } from "./conversation/ReferrerConversation";
 import { assertGoalPage } from "@/test/goalPageContract";
+import { setDeviceNativeForTests } from "@/lib/deviceNative";
 
 const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReferralConversation /></QueryClientProvider>);
 
@@ -54,28 +56,81 @@ beforeEach(() => {
   captureSpy.mockReset();
   meState.data = { id: 9 };
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const originalVibrate = navigator.vibrate;
+function nativeHaptics(enabled = true, phone = true) {
+  setDeviceNativeForTests(enabled);
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === "(max-width: 640px)", addEventListener() {}, removeEventListener() {} }));
+  const vibrate = vi.fn().mockReturnValue(true);
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
+  return vibrate;
+}
+afterEach(() => {
+  cleanup(); vi.unstubAllGlobals(); setDeviceNativeForTests(null);
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: originalVibrate });
+});
 
 const seekerPending = { id: 601, title: "Product Designer", pitch: "I have led two end-to-end redesigns.", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", status: "pending", referrerId: null, queueStatus: null, referrerMessage: null, unreadMessageCount: 0, createdAt: "2026-09-01T08:00:00.000Z", updatedAt: "2026-09-01T08:00:00.000Z", attachmentCount: 0 };
 const seekerApproved = { ...seekerPending, status: "approved", referrerId: 77 };
 const referrerPreview = { id: 601, title: "Product Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: "Asha R.", candidateMessage: "I have led two end-to-end redesigns.", status: "pending", attachments: [] };
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init)));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; these fixtures have no clarification.
+    if (String(input).includes("/pre-accept-question")) return ok({ state: "unavailable" });
+    // REFER-conversation-evidence (D-899): the deciding page mounts the shared evidence section; these fixtures have none.
+    if (String(input).includes("/evidence")) return ok({ requestId: 601, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
+    return handler(String(input), init);
+  }));
 }
 const ok = (json: unknown) => ({ ok: true, json: async () => json });
 const fail = (status: number, error: string) => ({ ok: false, status, json: async () => ({ error }) });
 
 describe("ReferralConversation thread", () => {
-  it("keeps the thread behind sign-in", () => {
+  it("uses referral-request wording throughout the visible referrer conversation (D-180)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/601/preview") ? ok({ request: referrerPreview }) : ok({ messages: [] }));
+    const { container } = renderPage();
+    await screen.findByRole("heading", { name: "Would you refer this person?" });
+    expect((container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "")).not.toMatch(/\basks?\b/i);
+    expect(screen.getByRole("region", { name: "The referral request" })).toBeTruthy();
+  });
+
+  it("keeps the thread behind sign-in and offers the referrer work-email sign-in", () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
-    expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+      const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
+      // D-838: the only signed-out request is the public referrer passkey availability probe.
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("offers only the work-email sign-in on the referrer inbox conversation path", () => {
+    authState.isSignedIn = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    try {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
+      const gate = document.querySelector('[data-skipwait-screen="referral-conversation-sign-in"]') as HTMLElement;
+      expect(within(gate).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
+      expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+      const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
+      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      // D-838: the only signed-out request is the public referrer passkey availability probe.
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("names the company from the server directory fields on the thread", async () => {
@@ -130,7 +185,7 @@ describe("ReferralConversation thread", () => {
     expect(await screen.findByText(/Product Designer/)).toBeTruthy();
     expect(screen.getByText(/I have led two end-to-end redesigns/)).toBeTruthy();
     expect(screen.getByText(/Waiting for a verified acme.com referrer/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw request/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/withdraw", expect.objectContaining({ method: "POST" })));
   });
@@ -139,7 +194,7 @@ describe("ReferralConversation thread", () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).includes("/one-click-review")) {
         const body = JSON.parse(String(init?.body));
-        if (body.decision === "approved") return ok({ status: "approved", companyDomain: "acme.com" });
+        if (body.decision === "approved") { expect(body).toEqual({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }); return ok({ status: "approved", vouchBasis: "known_work", replayed: false }); }
         expect(body).toEqual({ decision: "declined", declineReason: "timing" });
         return ok({ status: "passed", companyDomain: "acme.com", declineReason: "timing" });
       }
@@ -161,6 +216,10 @@ describe("ReferralConversation thread", () => {
     const acceptButton = await screen.findByRole("button", { name: "Accept" });
     expect(acceptButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByLabelText(/refer only through/));
+    // REFER-honest-vouch: the official-process tick alone is not enough; the answer is explicit and never preselected.
+    expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
+    expect((await screen.findByRole("button", { name: "Accept" })).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/one-click-review", expect.objectContaining({ method: "POST" })));
   });
@@ -190,6 +249,120 @@ describe("ReferralConversation thread", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "timing", passReason: "at_capacity" }) }),
     ));
     expect(await screen.findByText("You passed privately.")).toBeTruthy();
+  });
+
+  it("shows the poster's rules and the seeker's answers for a rules request preview (D-886)", async () => {
+    const rulesPreview = {
+      ...referrerPreview,
+      rules: [{ kind: "check", text: "Meet every must-have in the job post" }, { kind: "ask", text: "Tell me in one line why this role" }],
+      ruleAnswers: [{ kind: "check", met: true }, { kind: "ask", answer: "I have shipped two payments platforms." }],
+      rulesStillMatch: true,
+    };
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: rulesPreview }) : fail(404, "gone"));
+    renderPage();
+    const block = await screen.findByTestId("post-rules-review");
+    expect(within(block).getByText("2 rules before asking")).toBeTruthy();
+    expect(within(block).getByText("Meet every must-have in the job post")).toBeTruthy();
+    expect(within(block).getByText("Seeker confirmed they meet this.")).toBeTruthy();
+    expect(within(block).getByText("Tell me in one line why this role")).toBeTruthy();
+    expect(within(block).getByText("Answer: “I have shipped two payments platforms.”")).toBeTruthy();
+  });
+
+  it("renders no rules block for a plain request preview (D-886)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
+    renderPage();
+    await screen.findByText("Would you refer this person?");
+    expect(screen.queryByTestId("post-rules-review")).toBeNull();
+  });
+
+  it("declines naming the rule the seeker did not follow and sends declineRuleIndex (D-886)", async () => {
+    const rulesPreview = {
+      ...referrerPreview,
+      rules: [{ kind: "check", text: "Meet every must-have in the job post" }],
+      ruleAnswers: [{ kind: "check", met: true }],
+      rulesStillMatch: true,
+    };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/mine")) return ok({ requests: [] });
+      if (String(url).endsWith("/preview")) return ok({ request: rulesPreview });
+      if (String(url).includes("/one-click-review")) {
+        expect(JSON.parse(String(init?.body))).toEqual({ decision: "declined", declineReason: "role_not_a_fit", declineRuleIndex: 0 });
+        return ok({ status: "passed", companyDomain: "acme.com", declineReason: "role_not_a_fit", declineMessage: "Didn't follow: Meet every must-have in the job post" });
+      }
+      return fail(404, "gone");
+    });
+    stubFetch(fetchMock);
+    renderPage();
+    await screen.findByText("Would you refer this person?");
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const choices = await screen.findByTestId("post-rules-decline");
+    fireEvent.click(within(choices).getByRole("button", { name: "Didn't follow: Meet every must-have in the job post" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/one-click-review", expect.objectContaining({ method: "POST" })));
+    expect(await screen.findByText("You passed privately.")).toBeTruthy();
+  });
+
+  it("returns a signed-in referrer to the queue from a conversation opened without from=inbox (D-853)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      const page = await screen.findByTestId("goal-referrer-conversation");
+      const back = within(page).getByRole("link", { name: "All requests" });
+      expect(back.getAttribute("href")).toBe("/queue");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("points the passed-state All requests commit at the referrer queue without from=inbox (D-853)", async () => {
+    stubFetch(async url => {
+      if (url.endsWith("/mine")) return ok({ requests: [] });
+      if (url.endsWith("/preview")) return ok({ request: referrerPreview });
+      if (url.includes("/one-click-review")) return ok({ status: "passed", companyDomain: "acme.com" });
+      return fail(404, "gone");
+    });
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      await screen.findByText("Would you refer this person?");
+      fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+      fireEvent.click(await screen.findByRole("radio", { name: /At capacity right now/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Pass$/ }));
+      expect(await screen.findByText("You passed privately.")).toBeTruthy();
+      const page = screen.getByTestId("goal-referrer-conversation");
+      const links = within(page).getAllByRole("link", { name: "All requests" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/queue");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("keeps /inbox for a referrer conversation opened from the Inbox (D-853)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    try {
+      renderPage();
+      const page = await screen.findByTestId("goal-referrer-conversation");
+      expect(within(page).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
+      expect(within(page).queryByRole("link", { name: "All requests" })).toBeNull();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("keeps the seeker's My referrals return on a conversation without from=inbox (D-853)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [seekerPending] }) : ok({ messages: [] }));
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      const links = await screen.findAllByRole("link", { name: "My referrals" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/requests");
+      expect(screen.queryByRole("link", { name: "All requests" })).toBeNull();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("renders the approved conversation and sends a message through the request-scoped endpoint", async () => {
@@ -290,6 +463,25 @@ describe("ReferralConversation thread", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/progress", expect.objectContaining({ method: "POST" })));
   });
 
+  // FIRSTVISIT-hired-ending (§2.22): after the seeker marks Hired the server now serves the closed request to the
+  // referrer who accepted it (server/hiredEnding.test.ts), so the page shows the happy ending and the thank-you
+  // message instead of "This thread isn't available."
+  it("shows the referrer the Hired ending, the thank-you and a file whose access has ended", async () => {
+    stubFetch(url => {
+      if (url.endsWith("/mine")) return ok({ requests: [] });
+      if (url.endsWith("/preview")) return fail(404, "claimed");
+      if (url.endsWith("/conversation")) return ok({ messages: [{ id: 1, body: "Thank you for opening the door.", createdAt: "2026-12-09T05:06:00.000Z", isMine: false }], progressStatus: "closed", referenceId: "TC-4410" });
+      return ok({ request: { ...referrerPreview, status: "closed", referrerId: 9, candidateName: "Asha R.", attachments: [{ id: 7, fileName: "asha-resume.pdf", mimeType: "application/pdf", fileSize: 2048 }] } });
+    });
+    renderPage();
+    expect(await screen.findByText("Hired. Thank you for opening this door.")).toBeTruthy();
+    expect(await screen.findByText("Thank you for opening the door.")).toBeTruthy();
+    expect(screen.getAllByText("Asha R.").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/This thread isn.t available/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /asha-resume\.pdf/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark as referred/ })).toBeNull();
+  });
+
   it("sends the optional portal reference ID with Mark as referred", async () => {
     const bodies: unknown[] = [];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -346,7 +538,7 @@ describe("ReferralConversation thread", () => {
     stubFetch(async (url: string) => (url.endsWith("/mine") ? ok({ requests: [{ ...seekerPending, referrerId: 77 }] }) : fail(404, "gone")));
     renderPage();
     expect(await screen.findByText(/is reviewing your request/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Withdraw ask/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Withdraw request/ })).toBeNull();
   });
 
   it("denies a pending seeker the message box at the page level, not just the component's prop (packet item 3)", async () => {
@@ -374,7 +566,7 @@ describe("ReferralConversation thread", () => {
     expect(await screen.findByText(/Sent privately/)).toBeTruthy();
     expect(screen.getByText(/Sent privately to the acme\.com employee whose link you used\. Expires in 5 days if they don't respond/)).toBeTruthy();
     expect(screen.queryByText(/is reviewing your request/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw request/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/withdraw", expect.objectContaining({ method: "POST" })));
   });
@@ -387,7 +579,7 @@ describe("ReferralConversation thread", () => {
     stubFetch(fetchMock);
     renderPage();
     expect(await screen.findByText(/is reviewing your request/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw request/ }));
     expect(await screen.findByText(WITHDRAW_CONFIRM_VISIBLE)).toBeTruthy();
     expect(WITHDRAW_CONFIRM_VISIBLE).toBe(withdrawConfirmLine("available_for_review"));
     expect(screen.queryByText(WITHDRAW_CONFIRM_AWAITING)).toBeNull();
@@ -403,12 +595,14 @@ describe("ReferralConversation thread", () => {
       return ok({ request: { ...referrerPreview, status: "intro_made", referrerId: 9, attachments: [{ id: 31, fileName: "Resume.pdf", url: "/api/documents/31" }] } });
     });
     renderPage();
-    expect(await screen.findByText("Asha R.")).toBeTruthy();
+    expect((await screen.findAllByText("Asha R.")).length).toBeGreaterThan(0);
     // Opened straight from the claimed detail, with no preview loaded first: the
     // ask's role title and note come from that response alone (D-019(d)).
-    expect(screen.getByText("Product Designer")).toBeTruthy();
-    expect(screen.getByText(/I have led two end-to-end redesigns/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Resume.pdf/ }).getAttribute("href")).toBe("/api/documents/31");
+    expect(screen.getAllByText("Product Designer").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/I have led two end-to-end redesigns/).length).toBeGreaterThan(0);
+    const resumeLinks = screen.getAllByRole("link", { name: /Resume\.pdf/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(screen.getByText("Rahul K.")).toBeTruthy();
     expect(screen.getByText("Referred", { exact: true })).toBeTruthy();
     expect(screen.getByLabelText("Message")).toBeTruthy();
@@ -451,7 +645,9 @@ describe("ReferralConversation thread", () => {
       return ok({ request: { id: 601, title: "Product Designer", targetRoleUrl: null, companyDomain: "acme.com", status: "approved", referrerId: 9, candidateName: "Asha R.", candidateMessage: "Note.", attachments: [{ id: 31, fileName: "Asha_R_Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] } });
     });
     renderPage();
-    expect((await screen.findByRole("link", { name: /Asha_R_Resume/ })).getAttribute("href")).toBe("/api/documents/31");
+    const resumeLinks = await screen.findAllByRole("link", { name: /Asha_R_Resume/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(screen.queryByText(/Resume access has ended/)).toBeNull();
   });
 
@@ -464,11 +660,14 @@ describe("ReferralConversation thread", () => {
     });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
     fireEvent.click(screen.getByLabelText(/refer only through/));
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     const confirmation = await screen.findByRole("group", { name: "Accept this request" });
     expect((await screen.findByRole("alert")).textContent).toBe("Another verified employee already accepted this request");
     expect(confirmation).toBeTruthy();
+    // A retry keeps the referrer's own answer.
+    expect((screen.getByRole("radio", { name: "Profile match: I haven’t worked with them" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("surfaces a failed message send without losing the draft", async () => {
@@ -504,6 +703,27 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     return ok({ request: { ...referrerPreview, status, referrerId: 9, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Asha_R_Resume.pdf", url: "/api/documents/31" }] } });
   });
 
+  // D-467 F3: g-num's negative word spacing squeezed "Referral request" to one word at 390.
+  const expectWordLabel = (label: HTMLElement) => {
+    expect(label.classList.contains("g-num")).toBe(false);
+    expect(label.classList.contains("font-g-mono")).toBe(true);
+  };
+
+  it("labels the Referral request section in the mono kicker, not the numeral style (D-467 F3)", async () => {
+    stubFetch(pendingFetch());
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    expectWordLabel(within(page).getByRole("heading", { level: 2, name: "Referral request" }));
+  });
+
+  it("labels the accepted Conversation section in the mono kicker too (D-467 F3)", async () => {
+    stubFetch(acceptedFetch("approved"));
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    expectWordLabel(await within(page).findByRole("heading", { level: 2, name: "Conversation" }));
+    expectWordLabel(within(page).getByRole("heading", { level: 2, name: "Referral request" }));
+  });
+
   it("renders the released goal referrer page by default without a surface override", async () => {
     stubFetch(pendingFetch());
     renderPage();
@@ -531,22 +751,83 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
   });
 
   it("accepts only after the official-process attestation, through one-click review", async () => {
-    const fetchMock = pendingFetch(url => (url.includes("/one-click-review") ? ok({ status: "approved", companyDomain: "acme.com" }) : undefined));
+    const vibrate = nativeHaptics();
+    const fetchMock = pendingFetch(url => (url.includes("/one-click-review") ? ok({ status: "approved", vouchBasis: "profile_match", replayed: false }) : undefined));
     stubFetch(fetchMock);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
     const group = await screen.findByRole("group", { name: "Accept this request" });
+    fireEvent.click(within(group).getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
     expect(within(group).getByText(/both see names, and you.ll get the resume/)).toBeTruthy();
     const accept = within(group).getByRole("button", { name: /^Accept/ });
     expect(accept.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(accept);
+    expect(vibrate).not.toHaveBeenCalled();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/one-click-review"))).toBe(false);
     fireEvent.click(within(group).getByLabelText(/refer only through .+ official process/i));
+    expect(vibrate).not.toHaveBeenCalled();
     fireEvent.click(within(group).getByRole("button", { name: /^Accept/ }));
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       "/api/company-referrals/601/one-click-review",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }) }),
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" }) }),
     ));
+  });
+
+  it.each([{ enabled: false, phone: true }, { enabled: true, phone: false }])("accepts without a tick when native=$enabled and phone=$phone", async ({ enabled, phone }) => {
+    const vibrate = nativeHaptics(enabled, phone);
+    const fetchMock = pendingFetch(url => url.includes("/one-click-review") ? ok({ status: "approved", vouchBasis: "known_work", replayed: false }) : undefined);
+    stubFetch(fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByLabelText(/refer only through/));
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes("/one-click-review"))).toBe(true));
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it.each(["accept", "referred"])("ticks only once while the final %s commit is pending", async kind => {
+    const vibrate = nativeHaptics();
+    const pending = new Promise<ReturnType<typeof ok>>(() => {});
+    const mutation = (url: string) => url.includes("/one-click-review") || url.endsWith("/progress") ? pending : undefined;
+    const fetchMock = kind === "accept" ? pendingFetch(mutation) : acceptedFetch("approved", mutation);
+    stubFetch(fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: kind === "accept" ? "Accept & connect" : "Mark as referred" }));
+    if (kind === "accept") { fireEvent.click(screen.getByRole("radio", { name: "I know their work" })); fireEvent.click(screen.getByLabelText(/refer only through/)); }
+    const commit = screen.getByRole("button", { name: kind === "accept" ? "Accept" : "Confirm" });
+    fireEvent.click(commit);
+    fireEvent.click(commit);
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
+    expect(commit.getAttribute("aria-disabled")).toBe("true");
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes("/one-click-review") || url.endsWith("/progress"))).toHaveLength(1));
+  });
+
+  it.each(["accept", "referred"])("opening and cancelling %s never ticks", async kind => {
+    const vibrate = nativeHaptics();
+    const fetchMock = kind === "accept" ? pendingFetch() : acceptedFetch("approved");
+    stubFetch(fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: kind === "accept" ? "Accept & connect" : "Mark as referred" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(vibrate).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it("an offline final confirmation never ticks or submits", async () => {
+    const vibrate = nativeHaptics();
+    const fetchMock = pendingFetch();
+    stubFetch(fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Accept & connect" }));
+    fireEvent.click(screen.getByLabelText(/refer only through/));
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onTestFinished(() => onLine.mockRestore());
+    fireEvent(window, new Event("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(vibrate).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
   it("renders a server refusal of the accept in plain words and keeps the confirm open", async () => {
@@ -554,6 +835,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
     const group = await screen.findByRole("group", { name: "Accept this request" });
+    fireEvent.click(within(group).getByRole("radio", { name: "I know their work" }));
     fireEvent.click(within(group).getByLabelText(/official process/i));
     fireEvent.click(within(group).getByRole("button", { name: /^Accept/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("Another verified employee already accepted this request");
@@ -561,6 +843,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
   });
 
   it("passes privately with an actively picked reason and says the identity stayed hidden (D-052)", async () => {
+    const vibrate = nativeHaptics();
     const fetchMock = pendingFetch(url => (url.includes("/one-click-review") ? ok({ status: "passed", companyDomain: "acme.com" }) : undefined));
     stubFetch(fetchMock);
     renderPage();
@@ -578,9 +861,11 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     ));
     expect(await screen.findByText(/You passed privately/)).toBeTruthy();
     expect(screen.getByText(/Your identity was never revealed/)).toBeTruthy();
+    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("opens names, resume and messages only after acceptance, and marks Referred with the optional reference", async () => {
+    const vibrate = nativeHaptics();
     const bodies: unknown[] = [];
     stubFetch(acceptedFetch("approved", (url, init) => {
       if (url.endsWith("/progress")) { bodies.push(JSON.parse(String(init?.body))); return ok({ progress: { status: "intro_made", changed: true } }); }
@@ -589,18 +874,23 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     renderPage();
     const page = await screen.findByTestId("goal-referrer-conversation");
     expect(within(page).getAllByText("Asha R.").length).toBeGreaterThan(0);
-    expect(within(page).getByRole("link", { name: /Asha_R_Resume\.pdf/ }).getAttribute("href")).toBe("/api/documents/31");
+    const resumeLinks = within(page).getAllByRole("link", { name: /Asha_R_Resume\.pdf/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(await within(page).findByText("Thanks for accepting.")).toBeTruthy();
     expect(within(page).getByLabelText("Message")).toBeTruthy();
     expect(page.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     fireEvent.click(within(page).getByRole("button", { name: /Mark as referred/ }));
     const group = await screen.findByRole("group", { name: "Mark as referred" });
     fireEvent.change(within(group).getByLabelText(/Reference ID/), { target: { value: " TC-4410 " } });
+    expect(vibrate).not.toHaveBeenCalled();
     fireEvent.click(within(group).getByRole("button", { name: /Confirm/ }));
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
     await waitFor(() => expect(bodies).toEqual([{ status: "intro_made", referenceId: "TC-4410" }]));
   });
 
   it("sends a message as the accepted referrer and keeps the draft when the server refuses", async () => {
+    const vibrate = nativeHaptics();
     stubFetch(acceptedFetch("approved", (url, init) => (init?.method === "POST" && url.endsWith("/conversation") ? fail(403, "We could not send this private message") : undefined)));
     renderPage();
     const composer = await screen.findByLabelText("Message");
@@ -608,6 +898,52 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("We could not send this private message")).toBeTruthy();
     expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("Submitted today.");
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it.runIf(REFERRED_DEADLINE_ENABLED)("extends the deadline without a commit haptic", async () => {
+    const vibrate = nativeHaptics();
+    const fetchMock = acceptedFetch("approved", (url, init) => {
+      if (init?.method === "POST" && url.endsWith("/extend-referred-deadline")) return ok({ extended: true });
+      if (url.endsWith("/601")) return ok({ request: { ...referrerPreview, status: "approved", referrerId: 9, referredDueAt: "2026-12-09T12:00:00.000Z", extensionUsed: false } });
+      return undefined;
+    });
+    stubFetch(fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Need 3 more days" }));
+    fireEvent.click(screen.getByRole("button", { name: "Extend" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/extend-referred-deadline", expect.objectContaining({ method: "POST" })));
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  // #2078 (live QA, Dec 4): after a successful step back the request is no longer this referrer's, so the reload
+  // was refused and the page kept the stale Accepted controls under that refusal.
+  it.runIf(REFERRED_DEADLINE_ENABLED)("closes the page kindly after Step back instead of reloading a request that is no longer theirs", async () => {
+    const vibrate = nativeHaptics();
+    let steppedBack = false;
+    stubFetch(acceptedFetch("approved", (url, init) => {
+      if (init?.method === "POST" && url.endsWith("/step-back")) { steppedBack = true; return ok({ steppedBack: true }); }
+      if (steppedBack && !url.endsWith("/mine")) return fail(403, "This private request is not assigned to your verified employee account");
+      return undefined;
+    }));
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    fireEvent.click(await within(page).findByRole("button", { name: "I can’t refer this after all" }));
+    const group = await screen.findByRole("group", { name: "Step back from this referral" });
+    fireEvent.click(within(group).getByRole("button", { name: "Step back" }));
+    expect(await within(page).findByRole("heading", { level: 1, name: "You stepped back." })).toBeTruthy();
+    expect(within(page).getByText(/told kindly, and the request is open to your colleagues/)).toBeTruthy();
+    expect(within(page).queryByRole("alert")).toBeNull();
+    expect(within(page).queryByText(/not assigned to your verified employee account/)).toBeNull();
+    expect(within(page).queryByRole("button", { name: /Mark as referred/ })).toBeNull();
+    expect(within(page).queryByRole("button", { name: "I can’t refer this after all" })).toBeNull();
+    expect(within(page).queryByLabelText("Message")).toBeNull();
+    expect(within(page).queryByRole("link", { name: /Asha_R_Resume\.pdf/ })).toBeNull();
+    expect(within(page).queryByText("Asha R.")).toBeNull();
+    const primaries = page.querySelectorAll("[data-g-primary]");
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0].textContent).toBe("All requests");
+    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("states the referred outcome without promising a hire", async () => {

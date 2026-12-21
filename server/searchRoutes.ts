@@ -6,12 +6,16 @@
 import type { Express } from "express";
 import { SEARCH_RATE_LIMIT, searchQuerySchema, type SearchResponse } from "../shared/search";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
 export type SearchRouteDeps = {
-  search: (query: string, clientKey?: string) => Promise<SearchResponse>;
+  /** `correctTypos` (D-498), `locationDefault` (D-514/D-441), `offset` (SEARCH-api-paging) and `exact` (D-783) travel only when the client asked for them. */
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, locationDefault?: boolean, offset?: number, exact?: boolean) => Promise<SearchResponse>;
   now?: () => number;
+  /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
+  reachWitness?: ReachWitnessIssuer;
 };
 
 const WINDOW_MS = 60_000;
@@ -44,8 +48,31 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
     hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
 
     try {
-      const result = await deps.search(parsed.data.q, req.ip);
-      res.set("Cache-Control", result.discoveryState === "degraded" ? "private, no-store" : "public, max-age=30").json(result);
+      // The extra arguments travel only when asked for, so every other call is exactly as before.
+      const exact = parsed.data.exact === "1";
+      const correctTypos = parsed.data.typos === "1" && !exact;
+      const locationDetails = parsed.data.locationDetails === "1";
+      const locationDefault = parsed.data.locDefault === "1" && parsed.data.loc !== undefined;
+      const offset = parsed.data.offset;
+      const found = exact
+        ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, correctTypos, locationDefault, offset, true)
+        : offset !== undefined
+          ? correctTypos
+            ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, true, locationDefault, offset)
+            : locationDefault
+              ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, false, true, offset)
+              : await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, false, false, offset)
+          : correctTypos
+            ? locationDefault
+              ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, true, true)
+              : await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, true)
+            : locationDefault
+              ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, locationDetails, false, true)
+              : locationDetails
+                ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true)
+                : await deps.search(parsed.data.q, req.ip, parsed.data.loc);
+      const result = deps.reachWitness ? { ...found, discovered: withReachWitnesses(found.discovered, deps.reachWitness) } : found;
+      res.set("Cache-Control", result.discoveryState === "degraded" || result.catalogState === "unavailable" ? "private, no-store" : "public, max-age=30").json(result);
     } catch (error) {
       if (error instanceof CompanyDirectoryUnavailableError) {
         return res.status(503).set("Cache-Control", "no-store").json({ error: error.message });

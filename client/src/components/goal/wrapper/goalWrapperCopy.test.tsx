@@ -6,8 +6,8 @@
 //   "Try again, or come back in a moment.");
 // - the offline notice knows only navigator's offline flag, which does not
 //   prove any saved data exists ("You're offline.").
-// The legacy variants (SystemStates ErrorScreen, StatusBanner) are read-only
-// in this row and keep their words; behaviour, roles and aria-live stay.
+// With the kit layer and the goal surface flag module gone (D-332) the goal
+// states render on every route; behaviour, roles and aria-live stay.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ErrorBoundary, { ErrorFallbackSwitch } from "@/components/ErrorBoundary";
@@ -94,28 +94,10 @@ describe("preserved: words this repair does not touch", () => {
     expect(screen.getByRole("status").textContent).toBe("Slow connection. Pages may take a moment to load.");
   });
 
-  it("with the surface off, the legacy offline banner (read-only here) keeps its words", () => {
-    vi.stubEnv("VITE_GOAL_SURFACES", "");
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    render(<OfflineNotice />);
-    const region = screen.getByRole("status");
-    expect(region.getAttribute("data-goal-wrapper")).toBeNull();
-    expect(region.textContent).toBe("You're offline. Showing saved info.");
-  });
-
-  it("with the surface off, the legacy error screen (read-only here) keeps its words", () => {
-    vi.stubEnv("VITE_GOAL_SURFACES", "");
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    function Boom(): never { throw new Error("x"); }
-    const { container } = render(<ErrorBoundary><Boom /></ErrorBoundary>);
-    expect(container.querySelector("[data-goal-wrapper='error']")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "Something went wrong on our side." })).toBeTruthy();
-  });
-
-  it("on a route whose goal surface is off (/queue), the switch keeps the legacy screen", () => {
+  it("on /queue the switch renders the same goal screen", () => {
     window.history.replaceState(null, "", "/queue");
     const { container } = render(<ErrorFallbackSwitch screen="route-error" onRetry={() => undefined} legacy={<p>legacy</p>} />);
-    expect(container.querySelector("[data-goal-wrapper='error']")).toBeNull();
-    expect(screen.getByText("legacy")).toBeTruthy();
+    expect(container.querySelector("[data-goal-wrapper='error']")).not.toBeNull();
+    expect(screen.queryByText("legacy")).toBeNull();
   });
 });

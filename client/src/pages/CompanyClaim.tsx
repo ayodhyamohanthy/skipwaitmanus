@@ -4,6 +4,7 @@ import { SeekerSignIn } from "@/components/SeekerSignIn";
 import { CompanyResponseSignalView } from "@/components/explore/CompanyResponseSignal";
 import { BadgeCheck } from "lucide-react";
 import { useAuth } from "@/_core/auth";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import content from "../../../design/goal-ui/content.json";
 const copy = content.claimCompany;
 export const companyClaimVisible = () => import.meta.env.VITE_COMPANY_CLAIM === "true";
@@ -76,7 +77,7 @@ export default function CompanyClaim() {
         <div className="company-claim-benefits">{copy.benefits.map(item => <section key={item.title}><h3>{item.title}</h3><p>{item.body}</p></section>)}</div>
         <h2>{copy.privacyTitle}</h2><p>{copy.privacy}</p>
       </> : null}
-      {!isSignedIn ? <section className="company-claim-signin"><p>{copy.signin}</p><SeekerSignIn returnTo={window.location.pathname} /></section> : isDashboard ? <>
+      {!isSignedIn ? <section className="company-claim-signin"><p>{copy.signin}</p><p><span>Want to give referrals instead?</span> <Link href={referrerSignInHref()} className="font-semibold text-g-ink underline underline-offset-2">Verify your work email</Link></p><SeekerSignIn returnTo={window.location.pathname} /></section> : isDashboard ? <>
         {!dashboard && !error ? <p role="status">{copy.loading}</p> : null}
         {company ? <p className="company-claim-verified"><BadgeCheck size={16} />{company.domain} verified · {copy.period}</p> : null}
         {signal?.state === "shown" ? <div className="company-claim-kpis"><div><strong>{signal.answeredThisMonth}</strong><span>{copy.answered}</span></div><div><strong>{signal.usualFirstReplyDays} days</strong><span>{copy.reply}</span></div><div><strong>{signal.referrersInside}</strong><span>{copy.employees}</span></div></div> : signal ? <p className="company-claim-empty">{copy.insufficient}</p> : null}

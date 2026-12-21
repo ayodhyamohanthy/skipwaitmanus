@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY } from "@shared/passwordAuth";
 import SignIn from "./SignIn";
@@ -27,7 +27,8 @@ describe("SignIn", () => {
     expect(screen.queryByText("YOUR DOOR STARTS HERE")).toBeNull();
     expect(screen.queryByAltText(/open blue door/)).toBeNull();
     expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
-    // FOUNDER-LOCKED login rule (Oct 16 2026): Give a referral = work-email OTP only, no personal or social options.
+    // FOUNDER-LOCKED login rule (Oct 16 2026, D-494 released): Give a referral = work-email first sign-in,
+    // never a personal email or social option.
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
     expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Sign in with your company email. A one-time code proves where you work.")).toBeTruthy();
@@ -36,6 +37,19 @@ describe("SignIn", () => {
     expect(screen.getByLabelText("Company email")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send sign-in code" })).toBeTruthy();
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  // D-408 (2): the released referrer passkey switch checks availability, never showing a dead control
+  // while availability is off; personal email, social and password stay absent.
+  it("Give a referral is availability-gated for the released referrer passkey and offers no password or social login", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
+    vi.stubGlobal("fetch", fetchMock);    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /passkey/i })).toBeNull();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.getByLabelText("Company email")).toBeTruthy();
   });
 
   it("keeps Terms and Privacy Policy reachable with persistent underlines and hover decoration", () => {
@@ -48,17 +62,23 @@ describe("SignIn", () => {
     }
   });
 
-  // D-406 retains D-049's password fallback for seekers only.
-  it("the password fallback is for seekers only (D-049, D-406)", () => {
+  // D-494 (owner, Dec 9 2026; released by AUTH-password-everyone-release): password from the second sign-in
+  // for both roles; the referrer password is for the work email only and the code stays one tap away.
+  it("offers the password fallback for seekers and, from the second sign-in, for referrers on their work email", () => {
     render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
     expect(document.querySelector("input[type=password]")).toBeTruthy();
     expect(screen.queryByLabelText("Six-digit code")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
-    expect(screen.queryByLabelText("Password")).toBeNull();
-    expect(document.querySelector("input[type=password]")).toBeNull();
     expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeTruthy();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
   });
 
   it("the email field is reachable without a tap (D-095 item 2)", () => {
@@ -68,6 +88,7 @@ describe("SignIn", () => {
     const seekerForm = screen.getByTestId("seeker-sign-in");
     const focusable = seekerForm.querySelectorAll<HTMLElement>("input, button");
     expect(focusable[0]).toBe(emailInput);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     for (const name of ["Google", "GitHub", "Microsoft", "LinkedIn", "Slack"]) {
       expect(screen.getByRole("button", { name: new RegExp(`Continue with ${name}`) })).toBeTruthy();
     }
@@ -120,6 +141,7 @@ describe("SignIn", () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "?reason=use_password_sign_in" });
     render(<SignIn />);
     expect(screen.getByRole("status").textContent).toBe(USE_PASSWORD_SIGN_IN_COPY);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
     cleanup();

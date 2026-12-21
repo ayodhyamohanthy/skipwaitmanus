@@ -1,48 +1,111 @@
-// Goal work-email sign-in for referrers (D-030/D-049/D-057, FOUNDER-LOCKED):
-// the six-digit work-email code IS the login - never personal email, social
-// login or password. Goal-styled twin of the kit ReferrerOtpSignIn with the
+// Goal work-email sign-in for referrers (D-030/D-049/D-057/D-494, FOUNDER-LOCKED):
+// the work-email code is the first sign-in; under D-494 the same work-email
+// account may also use its saved password (or released passkey). Never personal
+// email, social login or a personal-address password. Goal-styled twin of the kit ReferrerOtpSignIn with the
 // same /api/auth/otp/send + /api/auth/otp/verify contract and server copy.
+// D-490 A3: the code step shares the resend countdown, spam hint and support step (GoalCodeHelp).
 import { useState } from "react";
-import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { GoalButton, GoalCodeHelp, GoalField, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useCodeResendCountdown } from "@/components/goal";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
+import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
+import { PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
+import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
+import { ReferrerPasswordForm } from "../sign-in/ReferrerPasswordForm";
+import { ReferrerPasskeySaveStep, ReferrerPasskeyButton, ReferrerPasskeySkipStep, useReferrerPasskeyAvailability, type ReferrerPasskeySaveOutcome } from "../sign-in/ReferrerPasskeySignIn";
+import { canOfferPasswordSave, hasSignedInBefore, markFirstSignInDone } from "../sign-in/passwordOfferPolicy";
+import { shouldLeadWithPasskey } from "../sign-in/passkeyOfferPolicy";
+import { ReferrerFears } from "@/components/refer/ReferrerFears";
+import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
 
-export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) {
+type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
+
+export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: { onSignedIn?: () => void; passwordEveryoneEnabled?: boolean; referrerPasskeysEnabled?: boolean } = {}) {
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
+  const [mode, setMode] = useState<"code" | "password" | "save" | "save-passkey">(() => passwordEveryoneEnabled && hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer") ? "password" : "code");
+  const passkeyAvailability = useReferrerPasskeyAvailability(referrerPasskeysEnabled);
+  const passkeyLeading = shouldLeadWithPasskey("referrer");
+  const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
+  const passkeyPrimary = passkeyLeading && passkeyReady;
   const [remembered, setRemembered] = useState(() => rememberedSignInEmail("referrer") !== "");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { resendIn, setResendIn } = useCodeResendCountdown();
+  const normalizedEmail = email.trim().toLowerCase();
 
   const send = async () => {
     if (busy) return;
-    const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) { setError("Enter your work email first."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
       const res = await fetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.sent) { setError(body.error || "We could not send the code. Try again shortly."); return; }
+      const body = (await res.json().catch(() => ({}))) as SendBody;
+      if (!res.ok || !body.sent) { setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined)); return; }
       setNotice("Code sent to your company email.");
       setStage("code");
+      setResendIn(CODE_RESEND_SECONDS);
     } catch { setError("We could not send the code. Try again shortly."); } finally { setBusy(false); }
+  };
+
+  const resend = async () => {
+    if (busy || resending) return;
+    setResending(true); setError("");
+    try {
+      const res = await fetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+      const body = (await res.json().catch(() => ({}))) as SendBody;
+      if (!res.ok || !body.sent) {
+        setNotice("");
+        setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined));
+        if (res.status === 429) setResendIn(resendWaitSeconds(body.retryAfterSeconds));
+        return;
+      }
+      setNotice(codeResentMessage(normalizedEmail));
+      setResendIn(CODE_RESEND_SECONDS);
+    } catch { setError("We could not send the code. Try again shortly."); } finally { setResending(false); }
   };
 
   const verify = async () => {
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const res = await fetch("/api/auth/otp/verify", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }) });
+      const res = await fetch("/api/auth/otp/verify", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail, code: code.trim() }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.signedIn) { setError(body.error || "That code could not be verified."); return; }
       rememberSignInEmail("referrer", email);
+      recordReferDoorSignInFinish();
+      const normalized = email.trim().toLowerCase();
+      if (passwordEveryoneEnabled) markFirstSignInDone(normalized, "referrer");
+      // D-495: the biometric step comes first; the D-494 password sheet only where it could
+      // not run or right after "Not now".
+      if (referrerPasskeysEnabled) { setMode("save-passkey"); return; }
+      if (passwordEveryoneEnabled && canOfferPasswordSave(normalized, "referrer", Date.now())) { setMode("save"); return; }
       if (onSignedIn) onSignedIn(); else window.location.reload();
     } catch { setError("That code could not be verified."); } finally { setBusy(false); }
   };
 
+  if (passwordEveryoneEnabled && mode === "password") {
+    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
+  }
+  if (passwordEveryoneEnabled && mode === "save") {
+    return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
+  }
+  if (referrerPasskeysEnabled && mode === "save-passkey") {
+    const finish = () => { if (onSignedIn) onSignedIn(); else window.location.reload(); };
+    const afterPasskey = (outcome: ReferrerPasskeySaveOutcome) => {
+      const normalized = email.trim().toLowerCase();
+      if (passwordEveryoneEnabled && outcome !== "saved" && canOfferPasswordSave(normalized, "referrer", Date.now())) { setMode("save"); return; }
+      finish();
+    };
+    if (passkeyAvailability.pending) return <p role="status" className="w-full rounded-[10px] border border-g-hairline bg-g-surface-sunken p-4 text-g-small text-g-ink-2">Checking passkey setup…</p>;
+    if (!passkeyAvailability.enabled) return <ReferrerPasskeySkipStep onDone={() => afterPasskey("unavailable")} />;
+    return <ReferrerPasskeySaveStep enabled onDone={afterPasskey} />;
+  }
   if (stage === "email") {
     return (
       <div className="w-full">
@@ -56,6 +119,7 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
             <p>This confirms access to a company email address - not employment or employer endorsement.</p>
           </div>
         </details>
+        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={onSignedIn} /></div> : null}
         <div className="mt-4">
           <GoalField label="Work email" htmlFor="goal-otp-referrer-email">
             <GoalTextInput id="goal-otp-referrer-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" placeholder="you@company.com" value={email}
@@ -63,16 +127,19 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
               onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void send(); } }} />
           </GoalField>
         </div>
+        <ReferrerFears />
+        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={onSignedIn} /> : null}
         {remembered ? <button type="button" className="mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant="primary" busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
+        <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
+        {passwordEveryoneEnabled ? <button type="button" className="mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>
     );
   }
 
   return (
     <div className="w-full rounded-[10px] border border-g-hairline bg-g-surface-sunken p-4">
-      <p className="text-g-small font-semibold text-g-ink">Code sent to {email.trim().toLowerCase()}</p>
+      <p className="text-g-small font-semibold text-g-ink">Code sent to {normalizedEmail}</p>
       {notice ? <p role="status" className="mt-1 text-g-meta text-g-emerald">{notice}</p> : null}
       <div className="mt-3">
         <GoalField label="Six-digit code" htmlFor="goal-otp-referrer-code">
@@ -82,10 +149,11 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
             className="font-semibold tracking-[.3em]" />
         </GoalField>
       </div>
+      <GoalCodeHelp resendIn={resendIn} resending={resending} onResend={() => { void resend(); }} />
       {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <GoalButton variant="primary" busy={busy} busyLabel="Verifying…" disabledReason={code.length === 6 ? undefined : "Enter the six-digit code first."} onClick={() => { void verify(); }}>Verify &amp; sign in</GoalButton>
-        <GoalButton variant="outline" onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); }}>Change email</GoalButton>
+        <GoalButton variant="outline" onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); setResendIn(0); }}>Change email</GoalButton>
       </div>
     </div>
   );

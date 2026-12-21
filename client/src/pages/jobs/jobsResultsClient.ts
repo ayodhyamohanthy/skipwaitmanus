@@ -1,0 +1,64 @@
+import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
+import { readApiJson } from "@/lib/apiResponse";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+
+export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
+// URL state is shared with the server-rendered /jobs HTML (JOBS-numbered-pages, D-612).
+export { buildJobsResultsSearch, readJobsResultsUrl };
+
+/**
+ * One job by id. A shared or crawled link carries an id that is not in the page already loaded, so the page asks for
+ * that role directly; a closed, unlisted or unverified role answers 404 and the page keeps its "not in these results"
+ * message instead of inventing a job.
+ */
+export async function fetchJobById(id: number, signal: AbortSignal): Promise<JobsResultsJob | null> {
+  const response = await fetch(`/api/jobs/${id}`, { signal, headers: { accept: "application/json" } });
+  if (response.status === 404) return null;
+  const payload = await readApiJson<{ job?: unknown }>(response, JOBS_RESULTS_LOAD_ERROR);
+  const parsed = jobsResultsJobSchema.safeParse(payload.job);
+  if (!parsed.success) throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  return parsed.data;
+}
+
+export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: AbortSignal, locationDefault = false) {
+  const parsed = jobsResultsQuerySchema.parse(query);
+  const { offset, loc, ...filters } = parsed;
+  const params = new URLSearchParams(buildJobsResultsSearch(filters));
+  if (loc) params.set("loc", loc);
+  // D-514/D-772: mark a location that is only the connection's country default, so a typed place wins.
+  if (locationDefault) params.set("locDefault", "1");
+  params.set("offset", String(offset));
+  const response = await fetch(`/api/jobs/results?${params}`, { signal });
+  const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
+  if (!response.ok) throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  const page = jobsResultsResponseSchema.safeParse(payload);
+  if (!page.success || (page.data.nextOffset !== null && page.data.nextOffset !== parsed.offset + page.data.jobs.length)) {
+    throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  }
+  return page.data;
+}
+
+/** Same existing composer handoff as GoalJobs; catalog IDs never reach savedRoles. */
+export function prepareJobsResultsReferral(roleUrl: string): void {
+  if (!isValidTargetRoleUrl(roleUrl) || !jobsResultsJobSchema.shape.applyUrl.safeParse(roleUrl).success) {
+    throw new Error("We could not use this job link. Open the role on the careers site and paste its link instead.");
+  }
+  try {
+    const targetUrl = normalizeTargetRoleUrl(roleUrl);
+    const draft = readReferralDraft();
+    if (normalizeTargetRoleUrl(draft?.targetUrl || "") !== targetUrl) {
+      localStorage.removeItem("bridge-target-compensation");
+      localStorage.removeItem("bridge-company-confirmation");
+    }
+    const name = draft?.name || "";
+    saveReferralDraft({ name, targetUrl });
+    // saveReferralDraft is best-effort: prove persistence before leaving this page.
+    const saved = readReferralDraft();
+    if (saved?.targetUrl !== targetUrl || saved.name !== name) throw new Error("Draft not stored");
+    localStorage.setItem("bridge-target-url", targetUrl);
+    localStorage.removeItem("skipwait-job-source");
+  } catch {
+    throw new Error("We could not save this job link on your device. Copy the listing URL and paste it to continue.");
+  }
+}

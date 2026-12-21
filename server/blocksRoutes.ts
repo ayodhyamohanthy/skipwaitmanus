@@ -3,6 +3,7 @@ import express, { type Express, type Request } from "express";
 import { referralRequests, userBlocks, users } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
+import { withPushRecipientGate } from "./pushNotificationStore";
 
 type Account = { id: number; openId: string; role?: "user" | "admin" };
 type Identity = { account: Account };
@@ -33,17 +34,22 @@ export type BlocksRouteDeps = {
 
 // The cause-walking duplicate check (FND-3): drizzle wraps the mysql2 error.
 
-async function defaultBlockUser(blockerUserId: number, blockedUserId: number, reason: string | null): Promise<BlockResult> {
+export async function defaultBlockUser(blockerUserId: number, blockedUserId: number, reason: string | null): Promise<BlockResult> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   if (blockedUserId === blockerUserId) throw new Error("You cannot block yourself");
-  const target = (await db.select({ id: users.id }).from(users).where(eq(users.id, blockedUserId)).limit(1))[0];
-  if (!target) throw new Error("This member is not available");
-  const prior = (await db.select({ id: userBlocks.id }).from(userBlocks).where(and(eq(userBlocks.blockerUserId, blockerUserId), eq(userBlocks.blockedUserId, blockedUserId))).limit(1))[0];
-  if (prior) return { id: prior.id, blockedUserId, created: false };
+  const targets = await db.select({ id: users.id, canonicalPersonId: users.canonicalPersonId }).from(users).where(inArray(users.id, [blockerUserId, blockedUserId]));
+  if (!targets.some(row => row.id === blockedUserId)) throw new Error("This member is not available");
+  // PUSH-integration: acquire both recipient gates in ascending person order
+  // before the block row is written, serializing the block against dispatch.
+  const personIds = targets.map(row => row.canonicalPersonId).filter((id): id is number => typeof id === "number" && Number.isInteger(id) && id > 0);
   try {
-    const inserted = await db.insert(userBlocks).values({ blockerUserId, blockedUserId, reason });
-    return { id: Number(inserted[0].insertId), blockedUserId, created: true };
+    return await db.transaction(async tx => withPushRecipientGate(tx as never, personIds, async () => {
+      const prior = (await tx.select({ id: userBlocks.id }).from(userBlocks).where(and(eq(userBlocks.blockerUserId, blockerUserId), eq(userBlocks.blockedUserId, blockedUserId))).limit(1))[0];
+      if (prior) return { id: prior.id, blockedUserId, created: false };
+      const inserted = await tx.insert(userBlocks).values({ blockerUserId, blockedUserId, reason });
+      return { id: Number(inserted[0].insertId), blockedUserId, created: true };
+    }, new Date()));
   } catch (error) {
     // A concurrent first block can win the unique pair race; re-read so the
     // second writer still reports an idempotent re-block instead of a 500.
@@ -54,7 +60,7 @@ async function defaultBlockUser(blockerUserId: number, blockedUserId: number, re
   }
 }
 
-async function defaultUnblockUser(blockerUserId: number, blockId: number): Promise<{ unblocked: true }> {
+export async function defaultUnblockUser(blockerUserId: number, blockId: number): Promise<{ unblocked: true }> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   const result = await db.delete(userBlocks).where(and(eq(userBlocks.id, blockId), eq(userBlocks.blockerUserId, blockerUserId)));
@@ -62,13 +68,13 @@ async function defaultUnblockUser(blockerUserId: number, blockId: number): Promi
   return { unblocked: true };
 }
 
-async function defaultListBlocks(blockerUserId: number): Promise<BlockEntry[]> {
+export async function defaultListBlocks(blockerUserId: number): Promise<BlockEntry[]> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   return db.select({ id: userBlocks.id, blockedUserId: userBlocks.blockedUserId, reason: userBlocks.reason, createdAt: userBlocks.createdAt }).from(userBlocks).where(eq(userBlocks.blockerUserId, blockerUserId)).orderBy(desc(userBlocks.createdAt)).limit(100);
 }
 
-async function defaultFindCounterpart(userId: number, referralRequestId: number): Promise<{ counterpartUserId: number }> {
+export async function defaultFindCounterpart(userId: number, referralRequestId: number): Promise<{ counterpartUserId: number }> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   const row = (await db.select({ jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId }).from(referralRequests).where(eq(referralRequests.id, referralRequestId)).limit(1))[0];

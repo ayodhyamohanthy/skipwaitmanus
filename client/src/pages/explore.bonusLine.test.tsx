@@ -10,7 +10,19 @@ import { REFERRAL_BONUS_HONESTY } from "@shared/moneyCopy";
 import type * as GoalComponents from "@/components/goal";
 
 const state = vi.hoisted(() => ({ enabled: true, signedIn: true, event: vi.fn() }));
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("@/lib/flags", () => ({ get BONUS_PAGES() { return state.enabled; } }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({
+    isLoaded: true, isSignedIn: state.signedIn,
+    userId: state.signedIn ? "bonus-fixture" : null,
+    getToken: async () => null,
+  }),
+}));
 vi.mock("@/components/goal", async importOriginal => ({
   ...await importOriginal<typeof GoalComponents>(),
   GoalAppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
@@ -18,7 +30,7 @@ vi.mock("@/components/goal", async importOriginal => ({
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
 vi.mock("@/components/demand/CompanyDemandList", () => ({ CompanyDemandList: () => null }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
-vi.mock("@/lib/clarity", () => ({ trackClarityEvent: state.event }));
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: state.event, isClarityActive: () => false })); // Explore now mounts CookieConsent (XP-cookie-notice), which reads isClarityActive
 vi.mock("./explore/AskDrawer", () => ({ AskDrawer: () => null }));
 vi.mock("./explore/CompanyJobs", () => ({ CompanyJobs: () => null }));
 vi.mock("./explore/useAskComposer", () => ({ useAskComposer: () => ({ signedIn: state.signedIn, selectPost: vi.fn(), clearAfterClose: vi.fn() }) }));

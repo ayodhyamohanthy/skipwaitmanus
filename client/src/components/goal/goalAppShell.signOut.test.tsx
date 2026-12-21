@@ -44,7 +44,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.signedIn = true; });
 describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
   it("opens the account menu with Sign out from the avatar", async () => {
     renderShell();
-    const avatars = screen.getAllByRole("button", { name: "Account menu" });
+    // PERF-phone-budget-2500 (issue 2239): AccountMenu is lazy, so wait for its chunk to resolve.
+    const avatars = await screen.findAllByRole("button", { name: "Account menu" });
     expect(avatars.length).toBeGreaterThan(0);
     fireEvent.pointerDown(avatars[0], { button: 0, ctrlKey: false });
     expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeTruthy();
@@ -53,7 +54,8 @@ describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
 
   it("Sign out clears private browser data, then ends the session once", async () => {
     renderShell();
-    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Account menu" })[0], { button: 0, ctrlKey: false });
+    const avatars = await screen.findAllByRole("button", { name: "Account menu" });
+    fireEvent.pointerDown(avatars[0], { button: 0, ctrlKey: false });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
     expect(clearPrivate).toHaveBeenCalledTimes(1);
@@ -64,5 +66,22 @@ describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
     state.signedIn = false;
     renderShell();
     expect(screen.queryAllByRole("button", { name: "Account menu" })).toHaveLength(0);
+  });
+});
+
+describe("signed-out shell header (AUDIT-first-minute-polish, B8)", () => {
+  it("hides the dead-end alerts bell and shows a Sign in link when signed out", () => {
+    state.signedIn = false;
+    renderShell();
+    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    expect(signIn[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("keeps the bell for a signed-in person", () => {
+    state.signedIn = true;
+    renderShell();
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
   });
 });

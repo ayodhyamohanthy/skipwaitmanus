@@ -10,19 +10,44 @@ import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalMiniStepper, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
+import { GivingCardBesideName } from "@/components/giving-card";
 import { referrerGreeting } from "@/components/landed/landedModel";
-import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { isPostApprovalReferralStatus, REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
-import { SEEKER_MILESTONES } from "@/components/thread/ThreadDecisionPanels";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
+import { AtsSubmitStatus } from "@/components/requests/AtsSubmitStatus";
 import { isUnknownCompany } from "@shared/companies";
-import { companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
+import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../goal/sign-in/ReferrerPasskeySignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
+import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
+
+/** PREP-ui-release (D-476): the referrer's optional three-bullet prep note arrives as a private message. */
+export function isInsiderPrepNote(message: Pick<ThreadMessage, "body" | "isMine">): boolean {
+  return !message.isMine && message.body.startsWith("Interview prep from your referrer\n\n");
+}
+
+export function InsiderPrepNoteMessage({ body }: { body: string }) {
+  const [heading, ...parts] = body.split("\n\n");
+  return (
+    <div data-testid="insider-prep-note-message" className="mt-2 grid gap-2 rounded-g-control border border-g-hairline bg-g-surface-sunken p-3">
+      <p className="text-g-label text-g-ink">{heading}</p>
+      {parts.map((part, index) => <p key={index} className="break-words whitespace-pre-line text-g-body text-g-ink-2">{part}</p>)}
+    </div>
+  );
+}
 
 function nextLine(request: ThreadRequest, name: string, unknown: boolean): string | null {
   const claimed = request.referrerId !== null;
@@ -81,7 +106,7 @@ export function SeekerConversation(props: Props) {
     try { await action(); setConfirm(null); done?.(); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
   };
 
-  const backLabel = returnPath === "/inbox" ? "Inbox" : "My asks";
+  const backLabel = returnPath === "/inbox" ? "Inbox" : "My referrals";
   const back = (
     <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
       <ArrowLeft aria-hidden="true" className="size-4" />{backLabel}
@@ -111,6 +136,8 @@ export function SeekerConversation(props: Props) {
   const line = nextLine(request, company, unknown);
   const canWithdraw = request.status === "pending" && (request.referrerId === null || request.heldForReferrer === true || request.unclaimedAssignment === true);
   const closedFor = ["Declined", "Expired", "Withdrawn"].includes(stage);
+  // ENTRY-live-pages (D-891): an accepted or referred seeker can share proof of the referral.
+  const proofEligible = ["Accepted", "Referred", "Interviewing", "Offer", "Hired"].includes(stage);
   const confirmEmailPending = request.status === "approved" && REFERRED_DEADLINE_ENABLED && confirm !== "email";
   // The immediate next milestone is this screen's one black commit, so it moves
   // into the next-step block; the later milestones stay available as secondary
@@ -134,6 +161,8 @@ export function SeekerConversation(props: Props) {
           <GoalStatus status={view.status} label={view.label} className="text-g-label" />
           {view.stepper ? <GoalMiniStepper stage={view.stepper.stage} terminal={view.stepper.terminal} label={`Stage ${view.stepper.stage + 1} of 4: ${view.label}`} /> : null}
         </div>
+        <AtsProofBadge requestId={request.id} viewer="seeker" reported={["intro_made", "interview", "offer", "closed"].includes(request.status)} />
+        {isPostApprovalReferralStatus(request.status) && request.referrerId !== null ? <AtsSubmitStatus requestId={request.id} jobUrl={request.targetRoleUrl ?? null} /> : null}
         {line ? (
           <div className="mt-4">
             <GoalNextStep reason={line}>
@@ -159,19 +188,27 @@ export function SeekerConversation(props: Props) {
             </GoalNextStep>
           </div>
         ) : null}
-        {props.referrerName ? <p className="mt-1 text-g-meta text-g-ink-2">Your referrer <span className="text-g-ink">{props.referrerName}</span></p> : null}
+        {props.referrerName ? (
+          <div className="mt-1">
+            <p className="text-g-meta text-g-ink-2">Your referrer <span className="text-g-ink">{props.referrerName}</span></p>
+            <GivingCardBesideName requestId={request.id} />
+          </div>
+        ) : null}
         {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw ask</GoalButton> : null}
+          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw request</GoalButton> : null}
+          {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner. */}
+          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton> : null}
           {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
+          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2">Share proof</Link> : null}
           {laterMilestones.map(m => (
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}
         </div>
         {confirm === "withdraw" ? (
-          <div className="mt-3" role="group" aria-label="Withdraw this ask">
-            <p className="text-g-label text-g-ink">Withdraw this ask?</p>
+          <div className="mt-3" role="group" aria-label="Withdraw this request">
+            <p className="text-g-label text-g-ink">Withdraw this request?</p>
             <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{withdrawConfirmLine(request.queueStatus)}</p>
             <div className="mt-3 flex items-center gap-2">
               <GoalButton variant="ghost" flush size="sm" onClick={() => setConfirm(null)}>Keep it</GoalButton>
@@ -182,10 +219,12 @@ export function SeekerConversation(props: Props) {
         {actionError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{actionError}</p> : null}
 
         <div className="mt-6 border-t border-g-hairline pt-4">
-          <h2 className="g-num text-g-ink-3 uppercase">Conversation</h2>
+          <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
+          {/* CLARIFY-ui (D-475): the one anonymous question and reply card before a decision, behind the off switch. */}
+          {request.status === "pending" ? <PreAcceptQuestionPanel requestId={request.id} viewer="seeker" className="mb-3" /> : null}
           {request.pitch ? (
             <div data-testid="conversation-ask" className={`py-3 ${props.messages.length > 0 ? "border-b border-g-hairline" : ""}`}>
-              <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Ask · ${sent}`}</GoalNum> : null}</p>
+              <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Request · ${sent}`}</GoalNum> : null}</p>
               <p className="mt-1 break-words whitespace-pre-line text-g-body text-g-ink">{request.pitch}</p>
             </div>
           ) : null}
@@ -195,28 +234,35 @@ export function SeekerConversation(props: Props) {
               return (
                 <li key={message.id} className="border-b border-g-hairline py-3">
                   <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : props.referrerLabel}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
-                  <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                  {isInsiderPrepNote(message) ? <InsiderPrepNoteMessage body={message.body} /> : <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>}
+                  {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                 </li>
               );
             })}
           </ul>
           {props.canMessage ? (
-            <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
-              <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
-                <input
-                  value={props.draft}
-                  onChange={event => props.setDraft(event.target.value)}
-                  placeholder="Write a reply…"
-                  aria-label="Message"
-                  maxLength={3000}
-                  className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
-                />
-                <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
-              </div>
-              {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
-            </form>
+            <>
+              {VOUCH_EVIDENCE_ENABLED && isAccepted(request) ? <IntroCallDraftButton className="mb-3" onFill={draft => props.setDraft(draft.message)} /> : null}
+              <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
+                <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
+                  <input
+                    value={props.draft}
+                    onChange={event => props.setDraft(event.target.value)}
+                    placeholder="Write a reply…"
+                    aria-label="Message"
+                    maxLength={3000}
+                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                  />
+                  <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
+                </div>
+                {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
+                <ChatMoneyReminder draft={props.draft} />
+              </form>
+            </>
           ) : null}
         </div>
+
+        {isAccepted(request) ? <OutcomePanel key={request.id} requestId={request.id} viewer="seeker" companyName={company} /> : null}
 
         <p className="mt-6 border-t border-g-hairline pt-4 text-pretty text-g-meta text-g-ink-2">{HONESTY}</p>
         <p className="mt-2 text-pretty text-g-meta text-g-ink-3">
@@ -231,16 +277,44 @@ export function SeekerConversation(props: Props) {
 /** Signed-out gate: the /ask pattern. One line, one black Sign in, one quiet privacy line. */
 export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
   const { openSignIn } = useAuth();
+  const referrerPath = returnPath === "/inbox";
+  // D-838: the referrer-only gate (from=inbox) leads with the passkey when the device's last
+  // confirmed sign-in was a referrer passkey; the shared gate keeps the seeker Sign in primary.
+  const passkeyLeads = useReferrerPasskeyLead(referrerPath);
+  // D-716: keep the exact conversation URL (with its ?from=inbox) so the work-email sign-in comes back to it.
+  const conversationPath = typeof window !== "undefined" && window.location.pathname.startsWith("/conversation")
+    ? `${window.location.pathname}${window.location.search}`
+    : returnPath;
+  const workEmailHref = referrerSignInHref(conversationPath);
   return (
-    <GoalAppShell active={returnPath === "/inbox" ? "inbox" : "asks"} pageTitle="Conversation">
+    <GoalAppShell active={referrerPath ? "inbox" : "asks"} pageTitle="Conversation">
       <div data-skipwait-screen="referral-conversation-sign-in" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-          <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "My asks"}
+          <ArrowLeft aria-hidden="true" className="size-4" />{referrerPath ? "Inbox" : "My referrals"}
         </Link>
         <h1 className="mt-6 text-g-display text-g-ink">Sign in to see this conversation.</h1>
         <p className="mt-3 text-pretty text-g-meta text-g-ink-2">Conversations stay private to the two people in them.</p>
         <div className="mt-6 max-gdesk:grid">
-          <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" onClick={() => { openSignIn(); }}>Sign in</GoalButton>
+          {referrerPath ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" className="max-gdesk:w-full" asChild>
+                <a href={workEmailHref}>Sign in with your work email</a>
+              </GoalButton>
+              <ReferrerPasskeySignInLink returnTo={conversationPath} />
+            </div>
+          ) : (
+            <>
+              <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" onClick={() => { openSignIn(); }}>Sign in</GoalButton>
+              {/* D-716: referrer reply emails link to /conversation/<id> without from=inbox, so offer the work-email sign-in beside the seeker one. */}
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <p className="text-g-meta leading-relaxed text-g-ink-3">
+                  Give referrals? You can <a href={workEmailHref} className={INLINE_LINK}>sign in with your work email</a>.
+                </p>
+                {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+                <ReferrerPasskeySignInLink returnTo={conversationPath} primary={false} />
+              </div>
+            </>
+          )}
         </div>
       </div>
     </GoalAppShell>

@@ -1,3 +1,5 @@
+import type * as ReferralTitleModule from "./referralTitle";
+vi.mock("./referralTitle", async original => ({ ...await original<typeof ReferralTitleModule>(), resolveReferralRoleTitle: vi.fn(async () => null) }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
 // no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
@@ -18,7 +20,8 @@ import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { OPPORTUNITY_FIRST_LOOK_MS, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
 import {
   claimCompanyReferralRequest, closeCompanyOpportunity, companyReferralFingerprint,
-  createCompanyReferralRequest, firstLookExcludesViewer, getUnclaimedCompanyReferralPreview,
+  createCompanyReferralRequest, createCompanyReferralRequestInTx, firstLookExcludesViewer, getDb,
+  getUnclaimedCompanyReferralPreview,
   listCompanyOpportunityPosts, listCompanyReferralInboxByState, listMyCompanyOpportunities,
   oneClickReviewReferralRequest, publishCompanyOpportunity, releaseFirstLookForRequest, renewCompanyOpportunity,
   saveCompanyReferralRequest, opportunityPosterOf,
@@ -294,7 +297,11 @@ function fixtureDatabase() {
     },
   });
   const api = { select, update, insert, delete: remove };
-  return { ...api, transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb(api) };
+  return { ...api, transaction: async (cb: (tx: unknown) => Promise<unknown>) => {
+    const snapshotRows = structuredClone(rows);
+    const snapshotSequence = structuredClone(sequence);
+    try { return await cb(api); } catch (error) { rows = snapshotRows; sequence = snapshotSequence; throw error; }
+  } };
 }
 
 const userRow = (id: number, name: string, email: string) => ({ id, name, email, suspended: false, canonicalPersonId: null });
@@ -694,5 +701,42 @@ describe("the posting caps and the one expiry clock", () => {
     const stored = rows.companyOpportunities.find(row => row.id === created.id)!;
     expect(stored).toMatchObject({ kind: "walk_in", isActive: true, showPosterFirstName: false });
     expect((stored.expiresAt as Date).getTime()).toBe(NOW + 3 * HOUR);
+  });
+});
+
+describe("OPEN-interest-inbox transaction seam (D-480)", () => {
+  const input = (over: Record<string, unknown> = {}) => ({
+    targetRoleUrl: URL_, personalPitch: "I shipped the approvals redesign this role describes.",
+    attachmentIds: [41], idempotencyKey: "open-ask-tx-key-0001", directReferrerId: POSTER, ...over,
+  });
+
+  it("creates a direct-referrer request with the interested referrer's own notice and one debit", async () => {
+    const result = await createCompanyReferralRequest(SEEKER, input());
+    expect(result).toMatchObject({ coverageStatus: "covered", fastTrack: true, notifiedEmployees: 1, replayed: false });
+    expect(rows.referralRequests[0]).toMatchObject({ jobSeekerId: SEEKER, referrerId: POSTER, status: "pending" });
+    expect(rows.notifications[0]).toMatchObject({ userId: POSTER, kind: "ask_new", title: "A candidate you expressed interest in asked for a referral" });
+    expect(String(rows.notifications[0].body)).toContain("accepted your interest");
+    expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
+  });
+
+  it("rolls back request, debit and notices when the acceptance transaction fails, then commits and replays once", async () => {
+    const db = await getDb();
+    if (!db) throw new Error("fixture db missing");
+    const before = { requests: rows.referralRequests.length, jobs: rows.jobs.length, balance: rows.tokenBalances[0].monthlyCreditsRemaining };
+    await expect(db.transaction(async tx => {
+      await createCompanyReferralRequestInTx(tx as never, SEEKER, input());
+      throw new Error("interest linkage failed");
+    })).rejects.toThrow("interest linkage failed");
+    expect(rows.referralRequests).toHaveLength(before.requests);
+    expect(rows.jobs).toHaveLength(before.jobs);
+    expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(before.balance);
+    const result = await createCompanyReferralRequest(SEEKER, input());
+    expect(result).toMatchObject({ notifiedEmployees: 1, replayed: false });
+    expect(rows.referralRequests).toHaveLength(1);
+    expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
+    const replay = await createCompanyReferralRequest(SEEKER, input());
+    expect(replay).toMatchObject({ requestId: result.requestId, replayed: true });
+    expect(rows.referralRequests).toHaveLength(1);
+    expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
   });
 });

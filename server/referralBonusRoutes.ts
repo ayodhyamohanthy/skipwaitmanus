@@ -7,21 +7,28 @@
 //   POST /api/admin/company-bonuses/:companyId/withdraw  admin: withdraw
 //   GET  /api/admin/company-bonus-reports        admin: reports by status, never the reporter's email
 //   POST /api/admin/company-bonus-reports/:id/decision   admin: fixed | dismissed
+//   GET  /api/referrer/bonus-tracker             signed-in verified referrer: own private counts + employer bonus
 // Every route answers 404 while BONUS_PAGES_ENABLED is off (D-097). There is no
 // public bonus page, sitemap entry or middleware pattern (D-374).
 import type { Express, Request, Response } from "express";
+import { and, eq } from "drizzle-orm";
 import {
   BONUS_REPORT_LIMIT_MESSAGE,
-  BONUS_REPORTS_PER_DAY,
   BONUS_SOURCE_DOMAIN_ERROR,
   adminBonusUpsertSchema,
   bonusDetailResponseSchema,
   bonusListResponseSchema,
   bonusReportDecisionSchema,
   bonusReportInputSchema,
+  isFresh,
+  referrerBonusTrackerResponseSchema,
   sourceHostAllowed,
+  summarizeReferrerTracker,
+  type ReferrerBonusTracker,
 } from "../shared/referralBonus";
 import { COMPANY_SLUG_PATTERN } from "../shared/companies";
+import { referralRequests, referralTransitionEvents } from "../drizzle/schema";
+import { getDb, getVerifiedWorkEmailAccess } from "./db";
 import type { ReferralBonusStore } from "./referralBonusStore";
 import { defaultReferralBonusStore, toPublicBonus } from "./referralBonusStore";
 
@@ -29,7 +36,6 @@ export const BONUS_PAGES_FLAG = "BONUS_PAGES_ENABLED";
 export const bonusPagesEnabled = () => process.env[BONUS_PAGES_FLAG] === "true";
 
 const PUBLIC_CACHE = "public, max-age=300";
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
 type ActivityInput = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number };
@@ -40,7 +46,30 @@ export type ReferralBonusRouteDeps = {
   store?: () => Promise<ReferralBonusStore | undefined>;
   enabled?: () => boolean;
   now?: () => Date;
+  /** REFERRER-why-bonus: the signed-in caller's own private tracker and verified work domain; injected in tests. */
+  referrerTracker?: (userId: number) => Promise<ReferrerBonusTrackerData | undefined>;
 };
+
+export type ReferrerBonusTrackerData = { tracker: ReferrerBonusTracker; domain: string };
+
+/** The caller's own finished requests: cumulative counts like getPrivateReferrerImpactSummary, and only a closed request they accepted counts as hired. */
+async function defaultReferrerTracker(userId: number): Promise<ReferrerBonusTrackerData | undefined> {
+  const access = await getVerifiedWorkEmailAccess(userId);
+  if (!access) return undefined;
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.select({ id: referralRequests.id, status: referralRequests.status })
+    .from(referralRequests).where(eq(referralRequests.referrerId, userId));
+  if (rows.length === 0) return { tracker: { referred: 0, interview: 0, hired: 0 }, domain: access.workEmailDomain };
+  const accepted = await db.select({ requestId: referralTransitionEvents.referralRequestId })
+    .from(referralTransitionEvents)
+    .where(and(eq(referralTransitionEvents.actorUserId, userId), eq(referralTransitionEvents.resultingStatus, "approved")));
+  const acceptedIds = new Set(accepted.map(row => Number(row.requestId)));
+  return {
+    tracker: summarizeReferrerTracker(rows.map(row => ({ status: row.status, acceptedByYou: acceptedIds.has(Number(row.id)) }))),
+    domain: access.workEmailDomain,
+  };
+}
 
 export function registerReferralBonusRoutes(app: Express, deps: ReferralBonusRouteDeps) {
   const enabled = deps.enabled ?? bonusPagesEnabled;
@@ -98,6 +127,25 @@ export function registerReferralBonusRoutes(app: Express, deps: ReferralBonusRou
     }
   });
 
+  app.get("/api/referrer/bonus-tracker", async (req, res) => {
+    if (!enabled()) return off(res);
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).set("Cache-Control", "no-store").json({ error: "Sign in to view your referral progress" });
+    try {
+      const data = await (deps.referrerTracker ?? defaultReferrerTracker)(identity.account.id);
+      if (!data) return res.status(403).set("Cache-Control", "no-store").json({ error: "Verify your work email to view your referral progress" });
+      const store = await requireStore(res);
+      if (!store) return;
+      const at = now();
+      // The employer's own published figure only when its source sits on the caller's verified company domain.
+      const bonus = (await store.listPublished(at))
+        .find(entry => sourceHostAllowed(entry.bonus.sourceUrl, [data.domain]) && isFresh(entry.bonus.checkedAt, at))?.bonus ?? null;
+      res.set("Cache-Control", "private, no-store").json(referrerBonusTrackerResponseSchema.parse({ tracker: data.tracker, bonus }));
+    } catch {
+      res.status(503).set("Cache-Control", "no-store").json({ error: "We could not load your referral progress" });
+    }
+  });
+
   app.post("/api/company-bonuses/:slug/reports", async (req, res) => {
     if (!enabled()) return off(res);
     const identity = await deps.resolveIdentity(req);
@@ -111,11 +159,10 @@ export function registerReferralBonusRoutes(app: Express, deps: ReferralBonusRou
     try {
       const company = await store.companyBySlug(slug);
       if (!company || company.status === "hidden") return res.status(404).set("Cache-Control", "no-store").json({ error: "This door doesn't lead anywhere" });
-      const since = new Date(now().getTime() - DAY_MS);
-      if (await store.countReportsSince(identity.account.id, since) >= BONUS_REPORTS_PER_DAY) {
+      const reportTime = now();
+      if (await store.createReport(company.id, identity.account.id, parsed.data, reportTime) === "limited") {
         return res.status(429).set("Cache-Control", "no-store").json({ error: BONUS_REPORT_LIMIT_MESSAGE });
       }
-      await store.createReport(company.id, identity.account.id, parsed.data, now());
       // The reporter's note never reaches the activity log (ruling 10).
       record({ actorUserId: identity.account.id, action: "company_bonus.report_filed", outcome: "success", resourceType: "company", resourceId: company.id });
       res.status(201).set("Cache-Control", "no-store").json({ ok: true });

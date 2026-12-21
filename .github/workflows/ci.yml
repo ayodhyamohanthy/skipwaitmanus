@@ -8,9 +8,11 @@ on:
   merge_group:
     types: [checks_requested]
 
+# Issue #2804: on a pull-request ref a newer push cancels the older run. On main every commit keeps its own group and
+# runs to the end, so a busy main still produces a green commit for scripts/require-green-release.mjs to deploy.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
 # on main (ruleset 25433342). They used to skip every `agent/reports/`,
@@ -33,6 +35,14 @@ concurrency:
 # pushed. Every unreadable, shallow, truncated or contradictory read runs the
 # full steps.
 #
+# CI-docs-light (D-542 (8), docs/plans/CI-speed-dec17.md): the same classifier,
+# after every guarantee above holds for a non-empty diff, prints
+# `docs_only=true` only when every changed path is on its documentation
+# allow-list. Then the build job and shards 2 and 3 skip their heavy steps, and
+# shard 1 runs the script tests plus every test that reads a doc. Typecheck
+# always runs in full. The jobs still start and classify; any other answer,
+# including an unreadable one, leaves `docs_only` unset or false and runs all.
+#
 # Only one job uses `needs:`: the required `unit + component + route tests`
 # aggregate over the three unit-test shards (GATE-unit-shards, D-351). A job that
 # needs a failed or skipped job is itself skipped, and a skipped required job
@@ -42,6 +52,47 @@ concurrency:
 # `needs:` is the non-required release-capture job waiting on its planner
 # (GATE-release-captures, at the end of this file); no required job reads either.
 jobs:
+  # PROCESS-queue-gate-named (D-166): the queue gate gets its own check name. It used to fail
+  # inside the required `typecheck` job, so a branch named outside the accepted patterns read as
+  # a code failure and cost a full CI cycle to diagnose. `check` needs this job, so a naming
+  # failure shows here and skips typecheck instead of failing it.
+  queue-gate:
+    name: queue gate (branch naming, D-166)
+    runs-on: ubuntu-latest
+    # CI-queue-slots (owner, 20 Dec): a branch-name check gates nothing on a push to main, and it should not
+    # compete for a runner with the jobs that gate a deploy. Nothing needs this job (typecheck does not), so
+    # skipping it on a main push costs nothing.
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Queue gate (branch naming, D-166)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Accepted branch shapes:"
+          echo "  agent/queue/<row>          a row in docs/plans/assignments.json whose branch is this exact name"
+          echo "  agent/bug/<issue>-<slug>   an open issue labelled bug + automated (or ux-gap), slug from its title,"
+          echo "                             and the pull request body carrying Refs #<issue> with no closing keyword"
+          echo "  docs-only branches         every changed path under docs/ or a top-level .md"
+          echo "  dependabot/*               or a pull request carrying the owner-direct label (the owner applies it)"
+          node scripts/queue-gate.mjs
+      # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
+      # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a
+      # conflict loop. Main moved, each branch was left holding an older copy, and git reported ZERO
+      # conflicts - a clean merge would have reverted every row other lanes added since. Appending passes;
+      # dropping a line main carries fails, naming the file and how many lines would be lost.
+      - name: Shared doc files keep main's lines (D-868)
+        run: node scripts/sharedFileDrift.mjs
+
   check:
     name: typecheck
     runs-on: ubuntu-latest
@@ -91,6 +142,8 @@ jobs:
           # M1: only a pull request against the default branch may fast-path.
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
+      - name: Canonical task list
+        run: node scripts/queueJsonCanonical.mjs --check
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Typecheck
@@ -109,6 +162,15 @@ jobs:
       # work merged on Sep 24 and never deployed. Nothing called it either.
       - name: Deploy trigger coverage
         run: node scripts/check-deploy-triggers.mjs
+      # PROCESS-ten-gate (D-528, docs/plans/QUALITY-ten.md): a pull request that changes what a
+      # person sees (client/) or what an agent can read or do (a public endpoint) carries
+      # `Gauge: ... = 8/8` and `Agent: ... = 4/4` lines with evidence links, or `P0 exception: <row id>`.
+      # Required CI: it runs in this job, so a missing line fails the required typecheck check.
+      - name: 10/10 evidence gate
+        if: ${{ github.event_name == 'pull_request' && steps.classify.outputs.marker_only != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ten-gate.mjs
       # PICKER-owns-scope (docs/plans/PICKER-PARALLEL.md): judge what this branch changed
       # against the files its task declared it would touch. It reads the task from the
       # branch name, and fails open (with a warning) only when it cannot run at all, so a
@@ -147,7 +209,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
       - name: Fetch the pinned base and head
         if: ${{ github.event_name == 'pull_request' }}
         continue-on-error: true
@@ -175,8 +236,11 @@ jobs:
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && (steps.classify.outputs.docs_only != 'true' || matrix.shard == 1) }}
         run: pnpm install --frozen-lockfile
+      - name: Careers-site audit harness
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' && matrix.shard == 1 }}
+        run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts
       - name: Vitest
         # The full suite runs across the three shards with no exclusions: each
         # shard takes its slice of the test files, and together they cover all
@@ -184,8 +248,20 @@ jobs:
         # tRPC mock harness now pass (settings.workEmail, settings.slackTriage)
         # or never needed excluding (policyPages). Re-adding an --exclude here
         # hides a red main.
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm vitest run --shard=${{ matrix.shard }}/3
+      # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
+      # every script test (the decision register, the queue, these workflow
+      # pins) and every test outside scripts/ that reads a doc. The list comes
+      # from the classifier; a failed or empty list fails this step red.
+      - name: Script tests and the tests that read docs (docs-only change)
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only == 'true' && matrix.shard == 1 }}
+        run: |
+          set -euo pipefail
+          list=$(node scripts/classifyCiChange.mjs --docs-light-tests)
+          mapfile -t filters <<< "$list"
+          test "${filters[0]}" = "scripts/"
+          pnpm vitest run "${filters[@]}"
 
   # The required check (ruleset 25433342). It always starts, waits for the
   # shards, and passes only when all three succeeded; anything else fails it.
@@ -242,13 +318,13 @@ jobs:
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
@@ -268,10 +344,20 @@ jobs:
   # database, dump or secret. A base revision it cannot resolve or push falls
   # back to the head schema and warns, so a broken tool never reddens a pull
   # request for a reason that is not a breach.
-  e2e:
-    name: e2e journeys
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  e2e-shard:
+    name: e2e journeys (shard ${{ matrix.shard }}/4)
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
+    timeout-minutes: 20
+    # GATE-e2e-shard: four shards of measured duration (scripts/e2eShardPlan.mjs). Four, not six: what CI
+    # is short of is job slots, not wall time, so two fewer jobs per run buys more than two saved minutes.
+    # The aggregator job below
+    # is the one named `e2e journeys`, so the required check and the release gate keep the name they know.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       mysql:
         image: mysql:8.0
@@ -287,6 +373,11 @@ jobs:
           --health-retries=30
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+      VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
+      # Issue #2823: vite.typeahead-flag.ts turns the company typeahead (and its place field) on only when
+      # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
+      # different /explore than main and production, so a phone layout that fails on main passed every PR.
+      VITE_COMPANY_TYPEAHEAD: "true"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -334,14 +425,27 @@ jobs:
         run: node scripts/e2e-server.mjs prepare
       - name: Journeys
         if: ${{ steps.docs.outputs.docs_only != 'true' }}
-        run: pnpm e2e
+        # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
+        run: node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
+      - name: Upload phone performance budget report
+        if: ${{ always() && steps.docs.outputs.docs_only != 'true' && hashFiles('e2e/.results/**/perf-budget/report.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-budget-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
+          include-hidden-files: true
+          path: |
+            e2e/.results/**/perf-budget/report.json
+            e2e/.results/**/perf-budget/summary.md
+            e2e/.results/**/perf-budget/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: error
       # These four synthetic UI fixtures are acceptance proof even on a green run.
       # Retain only the explicit consent captures, not successful signed-in traces.
       - name: Upload synthetic consent captures
         if: ${{ always() && hashFiles('e2e/.results/**/awaiting-*.png') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: consent-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          name: consent-captures-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           # .results is hidden; only the explicitly named synthetic PNGs are included.
           include-hidden-files: true
           path: |
@@ -353,16 +457,28 @@ jobs:
         if: ${{ always() && hashFiles('e2e/.results/**/company-jobs-*.png') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: company-jobs-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          name: company-jobs-captures-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           include-hidden-files: true
           path: e2e/.results/**/company-jobs-*.png
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload synthetic mobile candidate captures
+        if: ${{ always() && hashFiles('e2e/.results/**/mobile-v2-*.png') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-v2-captures-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
+          include-hidden-files: true
+          path: |
+            e2e/.results/**/mobile-v2-*.png
+            e2e/.results/**/mobile-v2-receipt*.json
           retention-days: 14
           if-no-files-found: error
       - name: Upload the Playwright trace and screenshots
         if: ${{ failure() && steps.docs.outputs.docs_only != 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}
+          name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
+          include-hidden-files: true
           path: |
             e2e/.results
             e2e/.report
@@ -380,10 +496,41 @@ jobs:
   # docs/plans/assignments.json), every id the pull request adds to RELEASED,
   # and the canary surfaces when the capture tooling itself changes. Any other
   # pull request plans nothing, and the capture job does not start.
+  # GATE-e2e-shard: the required check keeps this exact name, so scripts/require-green-release.mjs and branch
+  # protection still find it. It fails if any shard failed, and names which ones, so a red still tells the
+  # reader something instead of only saying "e2e".
+  e2e:
+    name: e2e journeys
+    needs: e2e-shard
+    if: always()
+    # It installs nothing and runs no Playwright: only the shard job carries the 24.04 pin.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require every shard green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          set -euo pipefail
+          if [ "$SHARD_RESULT" = "success" ]; then
+            echo "All four e2e shards passed."
+            exit 0
+          fi
+          echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" \
+            --jq '.check_runs[] | select(.name | startswith("e2e journeys (shard")) | select(.conclusion != "success") | "::error::\(.name) concluded \(.conclusion)"' || true
+          exit 1
+
   capture-plan:
     name: release captures (plan)
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' }}
+    # CI-queue-slots (owner, 20 Dec): a draft pull request releases nothing, so it plans nothing. Off the
+    # per-push path for drafts, and it never gates a merge in any case.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -409,7 +556,8 @@ jobs:
   # upload every route's PNGs as the artifact `release-captures-<id>`.
   capture:
     name: release captures (${{ matrix.id }})
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     needs: capture-plan
     if: ${{ needs.capture-plan.outputs.capture == 'true' }}
     timeout-minutes: 20

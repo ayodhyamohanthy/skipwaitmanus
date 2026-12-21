@@ -1,3 +1,4 @@
+import { ITEM_PRICE_LOOKUP_TIMEOUT_MS } from "./chargebeeSubscriptionApi";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { planPrice, type CatalogPrice } from "../shared/billingCatalog";
 import { PROBE_DEADLINE_MS, availablePriceIds, clearPriceAvailabilityCache, isPriceAvailable, itemPriceAvailability, priceAvailability } from "./billingAvailability";
@@ -62,11 +63,12 @@ describe("billing availability", () => {
   });
 
   it("keeps the probe budget above the provider layer's own abort", () => {
-    // server/chargebeeSubscriptionApi.ts stops one item price lookup at 8s. A
-    // tighter app backstop would report a working but slow provider as
-    // "unknown" and make the catalog refuse prices it can actually read
-    // (a live cold resolve of the whole catalog measures 7.0-7.6s).
-    expect(PROBE_DEADLINE_MS).toBeGreaterThan(8_000);
+    // server/chargebeeSubscriptionApi.ts stops one item price lookup at
+    // ITEM_PRICE_LOOKUP_TIMEOUT_MS. A tighter app backstop would report a
+    // working but slow provider as "unknown" and make the catalog refuse prices
+    // it can actually read (a live cold resolve of the whole catalog measures
+    // 7.0-7.6s).
+    expect(PROBE_DEADLINE_MS).toBeGreaterThan(ITEM_PRICE_LOOKUP_TIMEOUT_MS);
   });
 
   it("reports unknown ids and saleable ids together for a whole catalog", async () => {

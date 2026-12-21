@@ -141,6 +141,34 @@ Only after all four routes have current-head behavior proof and synthetic 1280/3
 
 Routing verification uses the actual picker APIs with the known merged-release evidence, not a live claim: the original release branch projects `ineligible: done`; the registered fresh successor projects BUILD. K still names the unfinished R dependency. An initial throwaway assertion incorrectly expected every targeted K selection to be refused; the actual D-315 fallback can offer **draft build-ahead** with `ahead: [D-048-R-admin-money]` when no current branch/PR is modeled. That is not review, FIX or landing eligibility, and current remote locks/PR #1315 are not modeled by this projection. Preserve D-315's permitted draft preparation and D-134's dependency gates; never interpret this diagnostic as a source claim or permission to land early.
 
+### D-048-K-admin-money: Ported assertions (draft, December 1)
+
+The fresh carrier retains the owner's published seven-file retirement change
+(`34af7a4fe`) and completes the catalog/money-check wrappers. All four public
+default exports keep their lazy goal target and `Suspense fallback={null}`.
+No goal-page handler, request, schema, auth check or money rule changes.
+
+| Legacy assertion group | Goal destination / retirement reason |
+|---|---|
+| `adminCatalogSync.test.tsx`: signed-out sign-in, no catalog read | `adminMoneySwitch.goal.test.tsx` exercises all four public routes signed out, with administrator sign-in offered and zero fetches; `adminCatalogSignIn.goal.test.tsx` preserves the exact catalog return link and 401/403 recovery. |
+| Catalog environment, site and every dry-run list | `adminMoney.goal.test.tsx` checks site, environment and plan hash; `adminMoneyFindings.goal.test.tsx` checks every creation's parameters, expected/actual mismatch and sellability, blocked reason, and object-level extras/exclusions. Old Kit test IDs and section wording retire with that presentation. |
+| Blank/wrong-site apply refusal and exact confirmed POST body | Existing goal confirmation tests retain the blank refusal and exact hash/site body; the findings case also refuses a wrong site before accepting the exact site. Goal controls use `aria-disabled`, not the retired native-disabled presentation. |
+| Partial result, failed/not-attempted objects and deliberate read refresh | Existing findings cases retain created IDs/differences, failed ID/message, every not-attempted ID, one explicit GET, confirmation reset and retained prior report on read failure. The released wording does not falsely call an unconfirmed creation a confirmed refusal. |
+| Catalog read failure and exactly one deliberate retry | Ported to `adminMoney.goal.test.tsx`: two GETs to the catalog route, a visible failure before retry, then the returned plan; no apply. |
+| `adminMoneyCheck.test.tsx`: findings, unchanged cookie POST and actual email outcome | Existing `adminMoneyCheck.goal.test.tsx` checks findings, exact run request and owner-alert outcome; its no-findings case keeps the clear result distinct from failed/missing data. |
+| Money-check 403 recovery, 429 delay and failed-delivery banner/count | Existing goal cases keep the delay and delivery failure/count; the ported run-403 case proves administrator sign-in recovery with the exact return link after the run is refused. |
+| Money-check test alert and abandoned checkout preview/apply | Existing goal cases retain the exact test-alert call and returned outcome, `{apply:false}` before explicit `{apply:true}`, failure/retry and no repeat of an unconfirmed close. |
+| `adminPaymentsReview.test.tsx`: revocation, every parked-reason action, refund facts/count bounds, confirmations, refusal and resolved-row reload | All ten cases remain on the public lazy goal route, including the owner's assertion ports. No payment test case is deleted. |
+| Token recovery account/reference/reason/confirmation and history | Existing goal money/findings cases retain the exact grant body, no grant before required confirmation, and loading/error/retry without invented empty history. |
+| `adminMoneySwitch.goal.test.tsx`: four goal pages plus flag-off Kit/flag-call expectations | Keep the four public goal/sign-in/no-private-read cases without a surface mock. Delete the obsolete Kit-render and flag-call implementation assertions under D-332; no runtime switch remains to test. |
+| `client/src/test/goalDesignRatchet.baseline.json`: switch allowances for the four admin-money wrappers | Remove only the four now-obsolete `surfaceSwitch` entries under D-332 rule 3; keep `released`, `measuredOn`, every other entry and the ratchet assertions unchanged. |
+
+The two legacy catalog/money-check suites are removed only after this mapping;
+existing goal coverage remains and the two missing consumer behaviors are ported.
+Baseline on integrated main had 76 passes and five obsolete switch failures.
+Candidate focused verification: six files, 74 tests passed. This is local proof,
+not canonical administrator acceptance or permission to land ahead of D-419.
+
 ## 3c. Post Opportunity required-link parity before retirement (D-368)
 
 **Evidence.** Official UNBLOCK `574065152`, GPT-6.1 Sol · 92ad. Read the current entry and continuity instructions, register through D-366, the D-048 retirement rules, and prior block `3b3d4795f` on [draft #1297](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1297) at `6e9cadb8`. [Exact-head red CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/44398361791) includes the missing native constraint and two separate retirement expectations; do not treat those wrapper expectations as source-repair acceptance. On main `80e089b2`, `PostOpportunity.tsx` still forwards `required` only in `hiring_now` mode, its unchanged legacy tests pin both modes, and `GoalPostOpportunity.tsx` still has only required help text. `post-opportunity` is already in `RELEASED` from #1020; neither original build #578 nor R4 is reopened. [Scope prerequisite #1361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1361) changes no runtime code.
@@ -309,16 +337,576 @@ The baseline is measured on `origin/main` when the row is built. Read `client/sr
 
 Release rows are not slowed by it: adding an id to `RELEASED` passes rule 1 unchanged. Retirement rows are not slowed by it: an allow-list entry whose file no longer matches is harmless and is pruned by `D-048-K-kit`.
 
+## 5a. D-048-K-kit: importer inventory (December 4, 2026)
+
+Measured on the task branch after merging main `ad7d42dc0` with `git grep -l -E "components/kit|styles/kit\.css" -- client/src | grep -v components/kit/`, plus an import-graph walk from `client/src/main.tsx` (static, dynamic and CSS imports). Classes: **(a)** dead, nothing in the app imports it, deleted with tests that test only it; **(b)** live file whose kit use sat only in unreachable exports or bodies, which were deleted; **(c)** kit primitive swapped for a goal primitive with no visible change; **(d)** live kit use whose swap would visibly change a surface or needs a design call, left unchanged and registered as its own row; **(layer)** goes with the kit layer deletion itself.
+
+| File | Class | Reason and action |
+|---|---|---|
+| `components/VisualJourney.tsx` | a | No importer since the kit landing retired. Deleted. |
+| `components/plans/BillingPanels.tsx` | a | Kit `/billing` panels; `GoalBilling` uses `GoalBillingPanels`. Only `creditPacksOffSale.test.tsx` imported it. Deleted; its case ported (table below). |
+| `components/referrer-home/ShareImpactCard.tsx` (+ test) | a | Mounted only by the kit `HomeAside`, deleted by D-048-K-referrer-home (`ae64c305c`). Its own 9-case test tested only it. Deleted. The flag-off server route, `shared/shareImpactCard.ts`, `fetchImpactCard` and `VITE_SHARE_IMPACT_CARD` stay; a goal mount would be a new build. |
+| `components/settings/AccountPanels.tsx` | a | Kit settings panel orphaned by D-048-K-settings; goal `accountPanels.tsx` replaced it. Deleted; `sessionsPanel.test.tsx` ported. |
+| `components/settings/BlockedPeople.tsx` | a | As above (goal `privacyPanels.tsx`). Deleted; `blockedPeople.test.tsx` ported. |
+| `components/settings/PrivacyPanels.tsx` | a | As above (goal `PrivacySection.tsx`). Deleted; `cookiePanel.test.tsx`, `dataExportPanel.test.tsx` and `server/talentConsent.test.ts` ported. |
+| `components/settings/RegionPanel.tsx` (+ `regionPanel.language.test.tsx`) | a | As above (goal `RegionSection.tsx`). Deleted; its five cases already exist as `pages/goal/settings/regionSection.language.test.tsx`. |
+| `components/settings/TalentConsentPanel.tsx` | a | Imported only by the dead `PrivacyPanels`. Deleted. |
+| `components/settings/settingsUi.tsx` | a | Imported only by the four dead panels above. Deleted. |
+| `components/kit/status-pill.tsx` | a | Kit file with no importer (`BillingPanels` used the CSS class, not the component). Deleted; the rest of the kit folder stays. |
+| `components/thread/ThreadDecisionPanels.tsx` | b | The released `SeekerConversation` read only `SEEKER_MILESTONES`; the kit `SeekerPanel`, `ReferrerPanel` and `PASS_REASONS` had no app importer. The constant moved unchanged to `threadModel.ts`; the file is deleted and its deadline-off test ported. |
+| `components/thread/ThreadModal.tsx` | b | Used only by the unreachable panels above. Deleted. |
+| `components/requests/RequestStates.tsx` | b, then d | Unused kit `RequestsEmpty` deleted. `RequestsLoading` and `RequestsAlert` stay live on `/landed` → row `D-048-K-kit-request-states`. |
+| `components/alerts/SavedAlerts.tsx` | d | Rendered by released `GoalAlerts` (Saved view) with kit Panel/Button/field → `D-048-K-kit-saved-alerts`. |
+| `components/referrer/ClaimedReview.tsx` | d | `ClaimedReview`, `DecisionRecorded`, `ReviewFrame` rendered by released `GoalReferrer`; kit Buttons on a privacy-pinned decision panel → `D-048-K-kit-claimed-review` (Tier 1). |
+| `pages/TrustPrivacy.tsx` | d | `/privacy` section 09 "Open privacy controls" is a kit outline Button inside the goal policy frame; the Privacy text is owner-controlled → `D-048-K-kit-privacy-link`. |
+| `pages/Plans.tsx`, `components/plans/PendingCheckoutReturn.tsx`, `PlanCards.tsx`, `PlansCredits.tsx`, `PlansKitSections.tsx`, `PlansReference.tsx` | d | Kit `/plans` body, still served for every `/plans?payment=pending` hosted-checkout return (via `PlansV2Connected`) and for the `VITE_PLAN_FAMILY_V2=false` rollback; `bandedSales.ts` uses `clearPendingCheckout` from `PlansKitSections`. Money path → `D-048-K-kit-plans-legacy` (Tier 1). |
+| `components/SeekerSignIn.tsx`, `components/seeker-sign-in/PasswordForm.tsx`, `CheckEmailStep.tsx` | d | The kit password sign-in is rendered only by the flag-off company-claim page (`VITE_COMPANY_CLAIM`, D-107); the goal sign-in imports `SEEKER_SOCIAL`, `seekerSocialUrl`, `PasswordMode`, `LOCKED_SIGN_IN_HINT` from these files. Sign-in design call under the founder-locked login rule → `D-048-K-kit-company-claim-signin` (Tier 1). |
+| `index.css` | layer | `@import "./styles/kit.css"` and the Kit v4 token block; the token block also feeds `components/ui/*` and the legacy wrapper variants. Removed by this row's final step. |
+| `kitCssOverrides.test.ts` | layer | Tests `kit.css`; goes with it. |
+| `test/goalPageContract.ts` | layer | `assertGoalPage` reads `kit.css` to reject kit classes on goal pages; its check must be rewritten when `kit.css` goes. |
+| `test/goalDesignRatchet.test.ts`, `test/goalPagesBoundary.test.ts` | guard | Name the kit path only as the forbidden pattern and in fixtures; they stay after the layer is gone. |
+
+**No class (c) swap was made.** Every remaining live importer paints the kit Button, Panel or field on real pixels (pill radius, Kit v4 blue/yellow, `brand-button` offset shadow), and no goal primitive renders the same pixels; copying the kit classes into a goal file would rename the kit, not retire it. So each is a design call and has its own row.
+
+**Counts.** 29 matching files before (24 app source files, `index.css` and 4 test files); 18 after (13 app source files in 6 follow-up rows, `index.css` and 4 test files). Deleted: 11 kit-importing source files (9 class a; `ThreadDecisionPanels` and `ThreadModal`, class b) and the dead kit `status-pill.tsx`. The shell parts (`AccountMenu`, `NotificationBell`, `BetaNotice`, `CookieConsent`) import no kit file; `D-048-F-shell-parts` is done, so it no longer blocks this row.
+
+**Parity proof.** The only live surface whose import graph changed is the released goal conversation page (`SEEKER_MILESTONES` moved into `threadModel.ts`); every other deleted file was unreachable from `client/src/main.tsx`. Production builds of `abfe9e6f9` (main `ad7d42dc0` plus a docs-only change) and this branch (`f73ae69f5`) were served locally and captured with `scripts/kit-screens/capture.mjs --goal conversation` on two committed fixtures (seeker after Referred, referrer after accepting) at 1280 and 390: 4 of 4 pairs byte-identical, 0 differing pixels, no horizontal overflow, the same console output on both sides. Captures, fixtures and `receipt.json` are in `design/goal-ui/captures/d048-k-kit/`. Bundles: 314 assets on both sides; the CSS loses 7 utility rules no remaining source uses, and the conversation chunk loses only the dead kit panel code.
+
+**What the layer deletion still owes after the six rows land.** `index.css` (kit.css import, Kit v4 token block, its consumers in `components/ui/*`, `App.tsx`, `PwaStatus`, `ErrorBoundary` legacy variants), `goalPageContract.ts`'s kit-class check, `kitCssOverrides.test.ts`, and the flag module with `routeSurface.ts`: `ErrorBoundary` and `PwaStatus` still pick their legacy variant on routes whose surface is not in `RELEASED`, which includes the in-place `queue`, `ask` and `company` routes, so deleting the module decides those routes' wrapper look.
+
+**Ported assertions — D-048-K-kit**
+
+| Deleted or rewritten test | Where the assertion lives now |
+|---|---|
+| `sessionsPanel.test.tsx` (4 cases on kit `AccountPanels`) | Same file, same 4 cases and assertions, rendering the released goal `SessionsPanel` (`pages/goal/settings/accountPanels.tsx`). |
+| `blockedPeople.test.tsx` (5 cases on kit `BlockedPeople`) | Same file, rendering goal `BlockedPeoplePanel`; 4 cases unchanged; the row-line case renders the row for the same input and asserts the same `Member · blocked · Asked for payment` text instead of calling the now-private label helper. |
+| `cookiePanel.test.tsx` (2 cases on kit `PrivacyPanels`) | Same file and assertions, rendering goal `CookiePanel`. |
+| `dataExportPanel.test.tsx` (4 cases on kit `PrivacyPanels`) | Same file and assertions, rendering goal `PrivacySection` with the other privacy panels stubbed as before. |
+| `creditPacksOffSale.test.tsx` "the Free billing panel shows no Add credits button" (kit `CurrentPlanPanel`) | Same case on goal `PlanSection`: no `Add credits` link and no `/premium` link with packs off sale; the heading asserted is the section's own `Your plan` (the kit card's `Free` heading does not exist on the goal page). `goalBillingOffSale.test.tsx` keeps the page-level pin. |
+| `server/talentConsent.test.ts` UI case (read kit `TalentConsentPanel`/`PrivacyPanels` source) | Same three copy assertions read from goal `privacyPanels.tsx`; the mount check reads `PrivacySection.tsx` for `<TalentConsentPanel />`. |
+| `components/settings/regionPanel.language.test.tsx` (5 cases) | Already ported by D-048-K-settings as `pages/goal/settings/regionSection.language.test.tsx` (same five cases on the goal Region section). |
+| `components/thread/ThreadDecisionPanels.test.tsx` referrer case (deadline off: Mark as referred, no deadline line, no extension, no step-back) | New `pages/conversation/ReferrerConversation.deadlineOff.test.tsx` on the released goal referrer conversation, flag mocked off; red with the flag mocked on (the deadline line appears). |
+| `components/thread/ThreadDecisionPanels.test.tsx` seeker case (no "I got the referral email") | Already in `SeekerConversation.goal.test.tsx` ("approved with the referred-deadline flag OFF"). The kit-only coordinate sentence is not on the goal seeker page. |
+| `components/referrer-home/ShareImpactCard.test.tsx` (9 cases) | Subject deleted (class a, no mount anywhere). Server-side gates stay covered by the server impact-card tests. |
+| `client/src/test/goalDesignRatchet.baseline.json` | 11 allow entries removed under §5 rule 3 (their files are gone); 14 remain. |
+
+### D-048-K-kit-saved-alerts: acceptance and takeover receipt (December 6, 2026)
+
+This row authorizes the Goal list-row, empty-state and inline-form design call using [DESIGN.md](../../DESIGN.md) and existing Goal primitives. Keep current copy, API contracts, exports and helpers. No new analytics, money behavior, auth boundary, server/schema work, dependency or feature flag is in scope.
+
+**Human:** a seeker returning to Saved wants control over alerts, fears losing an entered domain or seeing false success, and expects changes to persist. Reduce re-entry effort (Fogg Behavior Model) and preserve deliberate create/pause/resume/delete choices (Ryan & Deci's self-determination theory), as cited in [docs/PSYCHOLOGY.md](../PSYCHOLOGY.md). The person should thank us for retained input and truthful outcomes; these are acceptance principles, not measured results.
+
+**Read receipt and source baseline.** Integrated main `9bbe35a94` was read with `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`, this packet and decisions D-466–D-477. Earlier published checkpoints `c794883a0`, `184860908` and `60896158a` are baseline/QA evidence only; they contain no prior Saved Alerts implementation PR or runtime change. The historical before screenshots show the 104px shell; capture a fresh integrated-shell before state before implementation and do not claim old screenshots establish current parity. This takeover carries the task on `75c116311`; the merged source integration is staged and was not overwritten by this packet update.
+
+**Reference lock / decision ledger.** Dominant reference is the existing Goal system in [DESIGN.md](../../DESIGN.md) and approved Triage Desk / Signal direction (D-070/D-071): flat white surface, hairlines, Instrument Sans, quiet ink focus, no new theme. Keep company initials neutral (never logos or invented identity), use dot + text for status, and retain Goal controls with visible ink focus and 44px phone targets. Use separate semantic action buttons rather than nested clickable rows/buttons. The inline form uses the existing labelled Goal form pattern. Preserve exact existing user copy, API payloads and helpers (`domainInitials`, `alertIdentity`, `SavedAlerts`); only presentation selectors/pins may change. Borrow explicit labels, semantic controls, and preserving typed input on failure from Refero's bundled `craft-details.md` form guidance and the existing Goal settings/form patterns; this is a bounded accessibility/recovery detail, not a second visual theme.
+
+| Decision | Contract and source |
+|---|---|
+| List, empty state and mark | Use Goal list-row/empty-state composition; keep company initials and real directory-derived identity neutral, with the current domain fallback and exact status text. `DESIGN.md`; existing `alertIdentity`/`domainInitials` helpers. |
+| Actions and touch | Keep pause/resume and delete as individually named semantic Goal controls; no nested buttons or clickable row; visible ink focus and at least 44px targets on phone. `DESIGN.md` accessibility/control rules and Goal primitives. |
+| Inline form and failure | Label the existing domain field, keep the same create request and copy, and retain the entered domain after server refusal. Existing Goal field/button and settings patterns; Refero bundled `craft-details.md` labels and error-recovery practice. |
+| Offline and slow network | Use `useOnlineStatus` to prevent network writes and an existing Goal `disabledReason`; preserve query cache and any entered draft, but never queue or claim an offline write. Released Alerts already receives app-wide `PwaStatus` copy `You're offline.`; do not add a duplicate local banner or new offline wording. Keep loading, error/retry and server-confirmed mutation behavior. |
+
+**10/10 precheck.** Beyond the existing first-time, trust and retained-input checks, verify every audience and supported language, country and entry path; 320, 390 and 1280 widths; slow, offline, load-error and mutation-error states; keyboard/screen-reader operation; and signed-in ownership/auth boundaries. No action may imply a write before server confirmation. This extends the precheck; it is not evidence that acceptance has passed.
+
+**Exact implementation targets (five):** `client/src/components/alerts/SavedAlerts.tsx`, `client/src/components/alerts/savedAlerts.test.tsx`, `client/src/pages/alertsGoal.test.tsx`, `client/src/test/goalDesignRatchet.baseline.json`, and `client/src/components/goal/goalBoundary.test.ts` for the exact `MOVED_SURFACES` registration of `components/alerts/SavedAlerts.tsx`. The registered `owns` paths remain authoritative for source edits; coordinate any required test-boundary scope through the task's normal ownership path before touching an unowned path.
+
+**Ported assertions plan.** No existing test file, case or behavioral assertion is to be removed. Replace only Kit-specific structure/class/presentation pins with the equivalent released Goal presentation checks; retain exact copy, callbacks, request counts and outcomes.
+
+| Existing coverage / assertion | Destination or bounded action |
+|---|---|
+| `savedAlerts.test.tsx`: real list/status, named directory company and initials, unknown-domain fallback, and helper/schema behavior | Keep all cases and helper contracts; adapt only Kit DOM/class selectors to Goal list rows, neutral initials mark and dot-plus-text status. |
+| `savedAlerts.test.tsx`: create, plan cap, preserved typed domain, cancel, pause/resume, delete, server refusal, loading/empty, retry, malformed/network failure, directory failure and 44px hit area | Keep every case and API expectation; replace Kit control/form selectors with labelled Goal controls, visible focus and measured 44px phone hit targets. Failed create retains the domain; failed pause/delete leave rows unchanged; no optimistic mutation. |
+| `alertsGoal.test.tsx`: released goal route, auth gate, notification sections/routing/read behavior and retry semantics | Preserve every route/notification assertion. Integrate the actual Saved tab only where needed to exercise its released mount; keep all reads and writes mocked and retain existing signed-in boundary checks. |
+| `goalDesignRatchet.baseline.json` Kit allowance | Remove only the obsolete `SavedAlerts.tsx` allowance; keep all other entries, released IDs and ratchet rules unchanged. |
+| `goalBoundary.test.ts` boundary manifest | Register exactly `components/alerts/SavedAlerts.tsx` in `MOVED_SURFACES`; change no other boundary assertion or allowlist rule. |
+
+**Observed prerequisite validation (before this docs refresh):** `pnpm check` exited 0; four focused files / 79 tests passed, including `savedAlerts`, `alertsGoal`, ratchet and `liveQaSignedIn`; `git diff --check` exited 0. These are prerequisite results, not fresh post-implementation verification. Current-integrated-shell before capture, implementation, after captures, current-head required CI and canonical signed-in acceptance remain pending; no completion is claimed.
+
+### D-048-K-kit-saved-alerts resolution (December 18, 2026)
+
+`SavedAlerts.tsx` now draws the Saved tab on Goal primitives only — `GoalCompanyMark` in each row, dot-plus-text status with the same `Paused` / `Watching · instant` / `Notified — door open` copy, `GoalIconButton` pause/resume and delete controls with their 44px phone hit targets, `GoalErrorState` for a load failure with Try again, `GoalField`/`GoalTextInput`/`GoalFieldError` for the inline domain form and `GoalButton` for the actions. `useOnlineStatus` blocks every write offline through a Goal `disabledReason` (`Connect to change alerts`, the saved-job-alerts wording) while keeping the cached rows and typed domain; no write is queued. All API calls, copy, exports (`domainInitials`, `alertIdentity`, `SavedAlerts`) and server-confirmed mutation behavior are unchanged; the kit import is gone, the `SavedAlerts.tsx` ratchet allowance is removed and `components/alerts/SavedAlerts.tsx` is registered in `MOVED_SURFACES`.
+
+**Evidence:** `savedAlerts.test.tsx` 14 tests (Goal row and status dot, neutral initials mark, 44px `g-hit`/`max-gdesk:size-11` controls, and the new offline no-write/retained-domain case), `alertsGoal.test.tsx` 10, `goalDesignRatchet.test.ts` 19 and `goalBoundary.test.ts` 3 pass — red first before the rebuild (stale allowance and old DOM selectors failed); `pnpm check` and the token audit pass. The row's local browser journey (`design/goal-ui/captures/saved-alerts-retire/journey.mjs`) passes on the production build at 1280, 390 and 320 (63 captures, 105 checks: loading/error/empty, create pending/confirmed, pause/resume/delete pending/refused/confirmed, offline no-send with retained form, reconnect save, no overflow, no nested controls, at most one primary, 44px controls); receipt under `design/goal-ui/captures/saved-alerts-retire/runs/after-20261218-098b/`. Required CI, landing and canonical signed-in live acceptance remain.
+
 ## 6. What this packet does not decide
 
 - **Order in the list.** Retirement and the gate are new work and sit last (FIFO). Only the release rows moved (D-332 (2)).
 - **The soak length.** Seven days, as the split set it. Shortening it is an owner question (D-332).
-- **`D-048-F-shell-parts`.** Held by the owner on PR #767 (D-231). `D-048-K-kit` cannot finish while those four parts import the kit.
+- **`D-048-F-shell-parts`.** Done; the four shell parts import no kit file (re-checked December 4, §5a), so they no longer hold `D-048-K-kit`.
 - **`D-048-dark-mode`.** Unrelated to removal; still the owner's (D-230).
-- **The legacy `/plans` page and its parts.** They retire with the pricing rows, not here (split K1 note; D-219, D-221).
+- **The legacy `/plans` page and its parts.** Still served for hosted-checkout returns and the plan-family rollback; registered December 4 as `D-048-K-kit-plans-legacy` (§5a), a money-path design call this packet does not make (D-219, D-221).
 - **Prices, legal text, the login rule, what is on sale.** Untouched.
 
+### D-580 unblock ruling — re-carrier the remaining importers and widen owns (December 18, 2026)
+
+The blocked report on `D-048-K-kit` (`new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3c1b`) asked for the order and an owns widening. D-579 cleared the report with no change; on main `d544c6438` the evidence still stands:
+
+- Seven non-test files import `client/src/components/kit`: `components/alerts/SavedAlerts.tsx` (`D-048-K-kit-saved-alerts`; PR #2223 merged only captures/docs/scripts), `pages/Plans.tsx` plus `components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx` (`D-048-K-kit-plans-legacy`; PR #2141 merged only `PendingCheckoutReturn`), and `components/referrer/ClaimedReview.tsx` (`D-048-K-kit-claimed-review`; PR #2125 was a claim-marker merge with no file changes). The picker counts a dependency done when its branch has a merged PR or its status is `done` (`scripts/nextTaskCore.mjs` `blockEvidenceFor`), so all three read as met despite the live imports.
+- `D-048-K-kit-request-states`, `-privacy-link` and `-company-claim-signin` carry no kit import in their owns on main; they do not block.
+- Deleting `goalSurfaces.ts`/`routeSurface.ts`, `kit.css` and the Kit v4 token block requires files outside `D-048-K-kit`'s current owns: `PwaStatus.tsx`, `ErrorBoundary.tsx`, `app-states/SystemStates.tsx` (+ test), `test/goalPageContract.ts` (+ test), `pages/ask.test.tsx`, `pages/explore.test.tsx`, `components/goal/wrapper/{appWrapperBoundary.test.ts,appWrapper.goal.test.tsx}`, `scripts/designTokenAudit.test.ts`, `scripts/release-captures.mjs`, `scripts/releaseCaptures.test.ts`, `scripts/kit-screens/capture.mjs`, `components/ui/**`, the seven goal tests mocking `@/lib/goalSurfaces`, and the remaining legacy-token consumers (`AIChatBox.tsx`, `PolicyPageShell.tsx`, `CoverageInviteBanner.tsx`, `SettingsNav.tsx`, `ComponentShowcase.tsx`, `Terms.tsx`, `TrustPrivacy.tsx`, `pwaStatus.test.tsx`, `systemStates.test.tsx`, `goalPagesBoundary.test.ts`).
+
+Ruling (D-580, amending D-579's no-change clause): the three remaining importer rows move to fresh carriers — `D-048-K-kit-saved-alerts` to `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1` (PR #2462's proposed carrier), `D-048-K-kit-plans-legacy` to `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`, and `D-048-K-kit-claimed-review` from `done` back to `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218` — and `D-048-K-kit` owns is widened with the measured files above. The row still lands only when every D-048-K row is done, no `client/src/components/kit` import remains and no `goalSurfaceOn` call sits outside the flag module. No runtime, dependency, switch, price, legal, login, identity, privacy, money or CI change; class changes only in `Terms.tsx`/`TrustPrivacy.tsx` keep legal text byte-identical.
+
+## 5b. D-048-K-kit-request-states (December 5, 2026)
+
+Seeker moment: someone returning to thank their referrer needs to know whether
+requests are loading, failed to load or contain no hire, and to recover without
+losing their place (loop L3). The D-437 acceptance target is visible, static
+loading with the existing slow reassurance; an honest server/offline failure;
+keyboard-accessible retry and return controls at 1280, 390 and 320; no invented
+hire, repeated mutation or changed copy. All supported language and entry-path
+behavior stays with the existing page. This presentation change adds no event,
+provider, price, route, switch or migration.
+
+Original preflight: main `1d2989249`, instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration, DESIGN and this packet read through D-468. No prior implementation
+or PR existed then; the published claim was `b53799633`. The first claim
+returned the shared-picker lock; its first 25-second retry acquired the lock and
+assigned `Cline GPT-6 · 9b36`. The original dirty checkout remained untouched;
+that earlier isolated worktree used the owner's shared `node_modules` symlink. D-464–468
+do not change this row's request-state scope. Shared ratchet-baseline edits must
+preserve the Saved Alerts holder's removal when integrating main.
+
+Design call under the registered D-332 task: keep both shared exports and every
+prop/callback. Use `GoalSkeletonRows` for static loading with visible existing
+copy, `GoalErrorState` for the ink error/retry, and an outline `GoalButton` for
+the existing return action. No primary commit exists in a failed read. The
+existing `/landed` query, fifteen-second slow threshold, minimum loading hold,
+authentication, thank-you and pay-forward behavior are unchanged.
+
+Before proof: the existing capture harness with committed fictional fixtures
+captured loading/error at 1280 and 390 from the actual baseline production
+bundle. Both error viewports have zero overflow and no unmatched API request;
+the expected 503/query failure and SDK-free local-auth notice are retained in
+the receipt. Screenshots confirm the old pink error surface and blue kit button.
+The baseline `pnpm build` completed with exit 0. The source retirement regression
+failed on kit imports before replacement (five existing cases passed). Component
+execution initially failed worker startup; a standalone jsdom import took
+76,880 ms, exceeding Vitest's 60-second startup allowance on a machine whose
+load average exceeded 800. No timeout or test was weakened. Candidate proof was
+pending at the original handoff.
+
+Takeover — `GPT-6.1 Sol · 1918`, December 5, 2026, [PR #2126](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2126),
+head `a47eef74d23070d1cbce8a028ff340a711c43701`: the clean worktree's own
+`pnpm install --frozen-lockfile` passed in 5m 22.6s without a tracked-file change.
+With `LANG=en_US.UTF-8 TMPDIR=/private/tmp` and `--maxWorkers=1`, the baseline
+`requestStates.goal.test.tsx` passed all 6 cases in 12.54s; `goalBoundary.test.ts`
+reproduced the sole failure at `65:23`, expecting `[]` and receiving only
+`components/requests/RequestStates.tsx` (1 failed, 2 passed, 2.50s). The bounded
+repair registers that exact migrated module, whose only live consumer is
+`GoalLanded`; every boundary assertion and the `ALLOWLIST` regex remain unchanged.
+After registration, the same environment and worker setting with `pnpm exec
+vitest run` over `goalBoundary.test.ts`, `requestStates.goal.test.tsx` and
+`inplaceRetirement.test.ts` passed 3 files / 15 tests in 16.91s. `pnpm check`
+(`tsc --noEmit`) passed with exit 0. `git diff --check` passed; the boundary diff
+is exactly the two-line registration/comment. Current-head required CI,
+candidate build/captures and canonical acceptance remain pending.
+
+| Ported assertions / contract | Destination |
+|---|---|
+| Existing retirement checks and live consumer | All five existing cases in `inplaceRetirement.test.ts` remain; an additional case refuses kit imports/tokens and the obsolete ratchet allowance. |
+| Existing landed thank-you, consent, empty, auth and error behavior | `landed.test.tsx` and `goal/seeker-small/landedGoal.test.tsx` remain unchanged. |
+| Loading announcement, busy marker, slow reassurance, static skeleton | New `requestStates.goal.test.tsx` checks the retained copy/markers and no pulse; the page case checks the unchanged 15-second threshold. |
+| Error title/detail/reassurance, retry and dismiss callbacks | New component checks preserve exact strings and one call per click, focusability, goal controls and no primary; the page case retries one failed read into the existing empty state. |
+| Private read during auth loading | New page case requires the loading state and zero request reads. |
+| Ratchet allowance | Remove only the `RequestStates.tsx` kit-import allowance; every other allowance and released surface stays. |
+
+Gauge target: intent 2 + win 2 + trust 2 + return 1 = 7/8. Existing L3 journey
+owns return; no new reminder is promised. Agent target: read 2 + act 2 = 4/4
+through the same signed-in accessible browser controls. These targets do not
+claim completed canonical or real-device acceptance.
+
+### D-048-K-kit-privacy-link: Ported assertions
+
+| Source / assertion group | Preserved destination or retirement |
+|---|---|
+| `client/src/pages/trustPrivacy.test.tsx`: account-controls href | Same test retains `/settings` and adds exact accessible name, outline GoalButton marker, no primary marker or button type, enabled state and focus. No case removed. |
+| Same file: processors, privacy safeguards, disclosures and nine section anchors | Every existing assertion remains. |
+| `client/src/pages/goal/policy/policyText.goal.test.tsx` | Unchanged legal-prop/fetch-free suite passes. |
+| `client/src/test/goalDesignRatchet.baseline.json`: TrustPrivacy exception | Removed after its final Kit import is gone; all unchanged ratchet tests pass. |
+
+Local proof: [capture and browser evidence](../../design/goal-ui/captures/kit-privacy-link/README.md).
+Red first: missing goal-button marker (1 failed / 2 passed); candidate: 37/37
+across Privacy, policy-text and ratchet suites. Both 1280/390 captures inspected;
+keyboard focus/Enter, destination, 40/44px targets and zero overflow proved.
+Legal source differs only in import/control wrapper. Typecheck, production
+build, token audit, migration lint and deploy-trigger audit pass. Full-suite,
+exact-head CI and canonical release proof remain separate acceptance.
+
+## 5c. D-048-K-kit-plans-legacy: checkout-return checkpoint (December 6, 2026)
+
+Changeable execution direction under D-332/D-200: preserve the legacy plans rollback and
+checkout recovery; convert `PendingCheckoutReturn` presentation to Goal primitives using
+current copy only. Every state keeps its heading, body and destination, adds “Your next
+step” and one primary Goal action, and shows a checkmark only after confirmed activation.
+The receipt, three-attempt/focus retry logic, dates and provider contracts stay intact;
+this neither retires recovery nor enables sales. No price, provider, schema or configuration
+change. Other rollback components and full acceptance remain separate work in this row.
+
+10/10 criteria: truthful provider state and one clear next action; keyboard, screen-reader
+and phone usability; receipts and retries preserved through network failures. Human:
+the seeker returning from checkout fears a duplicate charge and wants a truthful outcome;
+use uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) through the
+existing confirming/active/expired copy, never an early success signal.
+
+Before source edits, the unchanged `PendingCheckoutReturn.test.tsx` suite with
+`LANG=en_US.UTF-8 pnpm exec vitest run client/src/components/plans/PendingCheckoutReturn.test.tsx --maxWorkers=1`
+ran eight tests: seven passed and only the Goal-presentation case failed at line 21
+because `.g-scope` was absent (18.16s). With the unchanged suite plus
+`client/src/test/goalDesignRatchet.test.ts`, the candidate passes 8/8 return tests and
+19/19 ratchet tests (27/27, 19.11s); `pnpm check` exits 0. The recovery prefix is
+byte-identical apart from the GoalButton import, the test file is byte-identical, and
+only this component's obsolete Kit allowance is removed. The whole task still requires
+the remaining rollback conversion, integrated full required CI/build, 1280/390 browser
+captures and canonical live acceptance. D-370 removes the historical model/review gates,
+not test integrity or release proof.
+
+Boundary CI repair — GPT-6.1 Sol · 0278, December 6: official takeover `8dfb23fb9`,
+integrated HEAD `96a9a7bcd`; `PendingCheckoutReturn.tsx` and its test remain byte-identical
+to `c52f88054`. Before registration,
+`LANG=en_US.UTF-8 pnpm exec vitest run client/src/components/goal/goalBoundary.test.ts --maxWorkers=1`
+failed at line 72 with only `components/plans/PendingCheckoutReturn.tsx` as the offender:
+1 failed / 2 passed, exit 1 (2.53s). Added only that exact `MOVED_SURFACES` path beside
+`RequestStates`; scanner, assertions and `ALLOWLIST` are unchanged.
+`LANG=en_US.UTF-8 pnpm exec vitest run client/src/components/goal/goalBoundary.test.ts client/src/components/plans/PendingCheckoutReturn.test.tsx client/src/test/goalDesignRatchet.test.ts --maxWorkers=1`
+then passed 3 files / 30 tests, exit 0 (34.00s). The preserved pending-return suite at
+this HEAD contains eight cases. `pnpm check` (`tsc --noEmit`) and `git diff --check`
+both exit 0; TypeScript completed after the shell's 120s foreground window without
+starting a duplicate or changing timeouts.
+These focused results precede the coordinated conversion of `PlanCards`, `PlansCredits`,
+`PlansReference` and `UpgradeMoments`; their eventual Goal registrations and integrated
+boundary rerun belong to the next checkpoint. Remaining rollback migration/tests,
+required CI/build, 1280/390 captures and canonical acceptance remain unfinished.
+
+## 5d. D-048-K-kit-company-claim-signin: design and acceptance checkpoint (December 7, 2026)
+
+**Read receipt / carrier.** Primary `GPT-6.1 Sol · e528` supplied the
+integrated-main baseline `6873d2863`; BRIEF, PRD, AGENTS, COLLABORATION, this packet,
+DESIGN, PSYCHOLOGY and the register through D-478 were checked. D-466–D-478 do not
+alter this password-flow contract. The #1656 follow-up left `SeekerSignIn.tsx`,
+`seeker-sign-in/PasswordForm.tsx` and `seeker-sign-in/CheckEmailStep.tsx` unchanged.
+The primary's reconciliation confirms the task is unmerged, owned by that session,
+and remains `todo` on `agent/queue/d048-k-kit-company-claim-signin`. The misleading
+local "merged into main" cleanup message creates no extra hold. This documentation
+checkpoint preserves the assigned branch, status and history.
+
+**Human:** a signed-out company representative, first-time or returning, wants to
+reach company access through the same account, fears creating a duplicate account
+or losing the way back, and expects trustworthy sign-in and recovery. Lower effort
+with the existing choices and retained email (Fogg Behavior Model, B = MAP), and
+reduce uncertainty with the existing truthful error/check-email explanations
+(Hirsh, Mar & Peterson 2012), both cited in [PSYCHOLOGY.md](../PSYCHOLOGY.md#principles-we-use-and-what-each-means-here).
+They should thank us for a familiar account path and honest recovery, not feel
+steered into a new identity or authentication method (loop L6).
+
+**Reference lock / selected direction.** Use [DESIGN.md](../../DESIGN.md) and existing
+Goal forms: white surfaces, black/ink `--g-*` tokens, hairlines, labelled fields,
+visible ink focus and at least 44px phone targets. Keep one primary commit per
+actionable state; informational check-email has no invented commit. Convert the
+existing three components in place. Retain all five social options (Google,
+Microsoft, GitHub, LinkedIn, Slack), `SEEKER_SOCIAL`, `seekerSocialUrl`, `PasswordMode`
+and `LOCKED_SIGN_IN_HINT` exports and their import contracts. Goal-only implementations
+at the existing paths resolve the older inventory/note's hypothetical export move;
+no export relocation or `GoalSeekerSignIn` substitution is selected. Preserve the
+same options/password/sign-up/check-email states, exact copy, callbacks, schemas,
+endpoints and payloads, normalized email, verbatim password, safe return validation,
+remember/forget-email behavior, forgot-password and work-code recovery. Add no auth
+method. `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` both stay off.
+
+**Exact implementation targets:** `client/src/components/SeekerSignIn.tsx`,
+`client/src/components/seeker-sign-in/PasswordForm.tsx`,
+`client/src/components/seeker-sign-in/CheckEmailStep.tsx`,
+`client/src/components/seekerSignIn.test.tsx`, `client/src/pages/CompanyClaim.test.tsx`
+and `client/src/test/goalDesignRatchet.baseline.json`. The supporting ownership
+additions are exactly `client/src/components/goal/goalBoundary.test.ts` (only the
+three `MOVED_SURFACES` registrations for those components; no scanner, `ALLOWLIST`
+or assertion changes), `design/goal-ui/captures/kit-company-claim-signin/**`
+(isolated synthetic capture fixtures, generator and evidence), and `client/src/index.css`
+(only the existing company-claim paragraph selector exclusion described below). D-200/D-332/D-370
+support these same-task additions, with merged precedents #2126 and #2208; no
+main-first scope prerequisite is needed because no unowned test is deleted.
+The packet is already the row's declared packet; add only those three supporting `owns` paths.
+Under [DELEGATION.md line 136](../DELEGATION.md), advance only this row's `syncedTo`
+to D-478. This checkpoint introduces no new decision ID or product rule.
+
+**Scoped CSS evidence / repair boundary.** The primary's synthetic baseline browser
+evidence (42 PNGs) measured the invalid-credentials paragraph as gray
+`rgb(107, 107, 115)`, with 14px text, 22.4px line height and 10px vertical margins.
+The source is the page-only `.company-claim-main p` rule at `client/src/index.css:469`,
+which overrides the sign-in error presentation. Limit this task's CSS change to
+replacing that selector with
+`.company-claim-main p:not(:where(.company-claim-signin .g-scope p))`, excluding only
+descendant paragraphs inside the new Goal sign-in subtree. The zero-specificity
+`:where()` argument retains the existing selector specificity and all paragraph
+styling outside that subtree; keep the declarations and every other CSS rule
+unchanged. This records the supplied screenshot/measurement baseline and bounded
+implementation scope; this documentation edit makes no runtime CSS change.
+
+**10/10 acceptance checklist (targets, not passes):**
+
+- First-time and returning company representatives, including people who also seek
+  or give referrals, keep the same account path in every supported locale, country
+  and entry path, including claim/dashboard links and safe returns.
+- At 320/390/1280, keyboard and screen-reader users can identify labels, errors,
+  busy state and recovery; focus is visible, phone targets are at least 44px and
+  there is no horizontal overflow or hidden action.
+- Slow, offline and failed requests never claim success early or send twice;
+  retries remain deliberate, existing draft/back behavior stays intact, and
+  blocked/busy controls make no request. Preserve all error and work-code exits.
+- Proof uses isolated synthetic fixtures with intercepted email/auth/provider
+  requests: no real email, sign-in, company verification or provider effect.
+  Production stays dark; canonical checks verify release identity and the existing
+  unavailable/no-read boundary only, without enabling either flag.
+
+**Ported assertions — every existing case retained; execution status below:**
+
+| Existing coverage | Implemented destination / bounded replacement |
+|---|---|
+| `seekerSignIn.test.tsx`: GitHub `.google-g` structure | Replaced only the retired wrapper selector with the same accessible GitHub button name and decorative `aria-hidden` Lucide icon; the no-stray-letter guarantee remains. |
+| Same file: native `.disabled` properties on empty/ready/busy submit | Ported to Goal `aria-disabled` / `aria-busy` semantics and explicit no-request assertions for empty/repeated presses, including direct form submission; readiness, exact payload/count assertions and existing cases remain. |
+| Same file: password, signup, check-email, navigation and errors | Retained all cases and exact copy/payload assertions. Added five-provider company-return/external-return coverage, remembered/forgotten-email isolation and focus, both check-email origins and back navigation, and password visibility recovery. Native email inputs trim surrounding whitespace while retaining case in the form; requests remain normalized and passwords verbatim. The password toggle's positioning now belongs to a plain wrapper, preserving the button's relative `.g-hit`, labels, events and size without a global CSS change. |
+| `CompanyClaim.test.tsx`: seven existing cases | Removed the placeholder mock and exercised the real five-provider/email/account entry within Goal scope, without a referrer-enrollment path or initial request. All seven cases remain and pass: signed-out company entry, flag-off/no reads, min-three/work-email-only verification body, non-JSON error, network error, explicit link confirmation only, and under-three hidden stats. |
+| Ratchet baseline and boundary manifest | Removed exactly the three obsolete component Kit allowances and registered exactly their three moved paths. A structural comparison confirms every other allowance/released ID and the complete scanner/`ALLOWLIST`/assertions are unchanged; both guard suites pass in the nine-file candidate run. |
+
+**Reported baseline / remaining proof.** The primary reported the unchanged baseline
+as seven files / 131 tests, exit 0, 401.72s, with 42 baseline images; those baseline
+captures remain unchanged. Under primary `GPT-6.1 Sol · e3ea`, carrier
+`7474c95ae` normally integrated main `451982483` without committing; this task's
+D-478 scope and unrelated main registry rows are preserved. The real company-entry
+Goal-scope assertion first failed as intended (1 failed / 6 skipped, exit 1,
+63.47s). Two added email-whitespace expectations were corrected to native input
+behavior after the first candidate run; a subsequent auth-regression dispatch and
+its process diagnostic hit `opencode-pty request timed out`. After the layout-only
+password-toggle wrapper fix, the complete candidate run passed **nine files / 124
+tests, exit 0, 300.67s**, using `LANG=en_US.UTF-8` and `--maxWorkers=2`: corrected
+seeker sign-in, real CompanyClaim, deviceSignIn, passkeyGoalGate, unchanged
+loginRule/signIn/signInGoal pins, goalBoundary and goalDesignRatchet. TypeScript
+with a 6 GiB heap reached the 1,200-second command limit and was terminated with
+exit 143 without compiler diagnostics, before that layout wrapper; typecheck
+remains unverified and no duplicate compiler was launched. Build, candidate
+captures, required CI and canonical acceptance remain pending. Structural
+checks passed; provider data, public signatures, stage/submit logic, auth helpers
+and pins, CompanyClaim source, dependencies and captures were unchanged.
+Gauge target: intent 2 · win 2 · trust 2 · return 2 = 8/8 (clear company
+entry, existing account continuation, honest recovery, reliable return). Agent
+target: read 2 · act 2 = 4/4 through the same accessible browser controls and user
+grant. These are acceptance targets, not fabricated measured or production passes.
+
+### December 8 make-green continuation
+
+`Codex GPT-6 · e544` continues the published #2356 carrier from `ff25e346a`
+against main `b34b0e806`, retaining §5d and D-466–D-478/D-480. Exact CI
+[47968411721](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47968411721)
+fails before startup at immutable 0137 line 313. Native local MySQL 8.0.46
+reproduces that failure with the server default `utf8mb4_0900_ai_ci`; the
+new process regression also fails on that inherited default.
+
+**Historical setup direction, superseded by the December 12 BUG-2366 correction below.**
+Continue 64f8's announced generator scope (coordination comment 7498105217):
+`scripts/e2e-server.mjs` must create primary, fallback and reference scratch
+schemas as `utf8mb4` / `utf8mb4_bin` before Drizzle pushes. Add the matching
+process assertions in `scripts/migrationGateCleanup.test.ts`; retain all
+cleanup, definite-failure and second-pass idempotency checks. Register those
+two supporting paths only. This corrects local/CI setup without changing
+0137, any migration checksum, production database, deployment gate or auth.
+No dependency, environment key or exported API changes. Candidate captures,
+full gate, exact required CI and canonical dark-route acceptance remain open.
+
+### December 8 make-green evidence continuation
+
+`GPT-6.1 Sol · effd` took over through the official picker at `fde1e32713`,
+preserved the existing implementation and `87c6eac38a`, and published integration
+`a533128fc7` with main `2241271122`. Current instructions, this packet, prior
+#2356 outcomes and D-466–D-478/D-480 were read. Dependencies were symlinked
+immediately; no package, lockfile, authentication or presentation change was made.
+
+The takeover's [CI 48009869617](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48009869617)
+passed typecheck and production build but failed in the base-schema/apply-twice
+step before application startup. [Issue #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7509532956)
+has the separate active generator/model repair owner; do not duplicate that fix,
+edit immutable 0137 or weaken the compatibility refusal on this sign-in carrier.
+
+The unchanged synthetic server returned its strict source identity on `a533128fc7`.
+The first capture attempt timed out at the fixture-status request; a retry after
+that endpoint answered reached its 120-second deadline without a completed
+receipt. Independent canonical Chromium startup and WebKit navigation also timed
+out. Host load averages were 281.50/256.11/218.31; this is environment evidence,
+not a diagnosed product failure. The session stopped its own fixture server.
+The canonical readiness read returned `ready` on API `f8ef9af5ae61`; the HTML fetch
+and failed browser attempts do not prove the client flag-off/no-read boundary.
+Candidate 1280/390/320, keyboard, canonical dark-route and exact required-CI
+acceptance remain **UNVERIFIED**. Both company-claim switches stay off.
+
+**December 12 setup correction — GPT-6.1 Sol · 61de, takeover `3d1f59b63b`.**
+Inherited [CI 48949733321](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48949733321)
+is red in shard 3/E2E; prior same-tree [CI 48853563917](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48853563917)
+identifies the oversized brief and lowercase title search returning no mixed-case jobs.
+The global binary database default propagates through Drizzle/`SHOW CREATE TABLE` to
+catalog `LIKE` matching. Main `f8d59f26` already supplies BUG-2366's exact deploy-owned
+table drops before 0137/0138, so ordinary scratch database creation supersedes the
+December 8 global-collation assumption. Compatibility guards, apply-twice and drift
+checks remain. Red first: brief 1 failed/55 passed (10,367 > 10,240 bytes); updated
+DB-1 1 failed/60 passed (`utf8mb4_bin` instead of the ordinary default). Candidate:
+four focused files/144 tests passed, exit 0, 83.82s; brief 9,974 bytes with all links,
+decision IDs and the company-sign-in receipt retained. Assertions increase 21→34;
+cleanup/fault/oracle controls are byte-identical. MySQL/E2E, main integration, pixels,
+required CI and canonical acceptance remain unverified; sign-in code and flags stay unchanged.
+
+## 5e. D-048-K-kit-claimed-review: Goal UI port (December 18, 2026)
+
+Read receipt: takeover `new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ec7a` on main `475e33ced` (D-580 fresh carrier); checked D-332, D-019(e), D-511, D-553, D-572, D-580, `DESIGN.md` and this packet. The privacy-pinned claimed-request review (`/referrer?request=:id`) and its recorded decision now render on Goal primitives and tokens only: `ClaimedReview.tsx` imports `GoalButton` and `GoalCompanyMark` from `@/components/goal`; no `components/kit` import or kit class remains. Exports (`ClaimedReview`, `DecisionRecorded`, `ReviewFrame`, `companyInitial`, types), props, copy, routes, API calls, privacy gating (locked files until the referrer's own acceptance) and every decision flow are unchanged. `Approve referral` is the screen's single black commit (`data-g-primary`), uses `aria-disabled` with a spoken reason instead of the native disabled attribute while the vouch answer or a document is missing, and `busy` shows the existing "Recording decision…" label. `Decline respectfully`, Back, Open in new tab, Download and Retry preview are Goal buttons; `DecisionRecorded` keeps one primary (`Message Job Seeker`) on approval and none on a private pass. The `ReferralCoverageInviteBanner` inside the approval screen is unchanged and remains owned by `D-048-K-kit` (D-580 (2)).
+
+**10/10 precheck.** A referrer opening a claimed request wants to judge the role, evidence and documents in seconds, record an honest decision without exposing the seeker, and know what happens next. First time and every time: 1280 and 390 (plus the existing phone layout at 320), keyboard and screen-reader names, loading/error/offline states (preview loading, retry and download; save refusal alert), the locked, access-ended and no-document states, and no horizontal overflow. Evidence: the before/after captures in `design/goal-ui/captures/d048-k-kit-claimed-review/` and the focused tests below. Nothing here claims a measured conversion or live-release result.
+
+**Human:** the referrer is deciding whether to spend their reputation on a stranger; they fear exposing a seeker's private file too early or recording a decision they did not choose. The explicit two-answer vouch question (no preselection) and the single primary commit support autonomy (Ryan & Deci 2000); locked files and plain outcome copy reduce uncertainty (Hirsh, Mar & Peterson 2012), both cited in `docs/PSYCHOLOGY.md`. They would thank us for a quieter screen and no surprises.
+
+**Gauge:** intent 2 · win 2 · trust 2 · return 2 = 8/8. Intent: the route opens directly on the named request (`PRIVATE REVIEW`, candidate title, role link) with no typing ([after 1280](design/goal-ui/captures/d048-k-kit-claimed-review/after/live/web/claimed-review.png)). Win: the whole review fits one screen at 1280 and the decision records in one tap after the required answer (`claimedReview.test.tsx`, `goalReferrer.vouch.test.tsx`). Trust: before acceptance only the document count appears, never a name, file name or link; the screen states "Reviewing costs you nothing." and the private-pass outcome states the ask reopens to colleagues ([after mobile](design/goal-ui/captures/d048-k-kit-claimed-review/after/live/mobile/claimed-review-approved.png)). Return: an approval leaves the private conversation with "Message Job Seeker" and the pass reopens the request to colleagues; the page names the next step and the inbox/notifications path ([approval capture](design/goal-ui/captures/d048-k-kit-claimed-review/after/live/web/claimed-review-approved.png)).
+
+**Agent:** read n/a (private route behind sign-in; stays out of public reads) · act 2/2. Every control is a native button/anchor/radio with an accessible name; the tests and the capture click radios and buttons by role and name; no action depends on hover or a canvas. Evidence: `claimedReview.test.tsx` `getByRole` cases and the capture fixture actions.
+
+**Ported assertions — D-048-K-kit-claimed-review**
+
+| Source | Destination / outcome |
+|---|---|
+| `claimedReview.test.tsx` (8 existing cases: locked files, vouch-required approve, decline, access ended, PDF open/download, image preview fetch/revoke/cancel, unexpected-content retry, required-document state) | All 8 kept with the same names, copy and behaviour; 4 added goal-presentation cases (Goal buttons, single `data-g-primary`, `aria-disabled` not native disabled, goal frame heading/back link, approved and passed decision primaries). 12 tests pass. |
+| `pages/referrer.otp.test.tsx` D-511 approve-waits case | Same case; the blocked check now asserts `aria-disabled="true"` on the Goal control; 16 tests pass. |
+| `pages/goal/referrer/goalReferrer.vouch.test.tsx` (explicit answer, conflict reread, refusal keeps choice) | Same three cases; the blocked approve check reads `aria-disabled`; 3 tests pass. |
+| `client/src/test/goalDesignRatchet.baseline.json` ClaimedReview Kit allowance | Entry removed because the file no longer imports the kit; ratchet 19 tests pass; no other entry, released id or rule changed. |
+| `client/src/components/goal/goalBoundary.test.ts` moved-surface manifest | Exact `components/referrer/ClaimedReview.tsx` added to `MOVED_SURFACES`; boundary 3 tests pass. |
+
+**Verification:** focused `LANG=en_US.UTF-8 pnpm exec vitest run client/src/components/referrer client/src/components/referrer-review client/src/pages/goal/referrer client/src/pages/referrer.otp.test.tsx --maxWorkers=1` passed 24 files / 216 tests; the five directly affected suites passed 5 files / 53 tests; `pnpm check` and `node scripts/design-token-audit.mjs` pass. Captures at 1280 and 390 (pending review and approved decision, before and after; `scripts/kit-screens/capture.mjs`, fictional fixture data) are in `design/goal-ui/captures/d048-k-kit-claimed-review/` with 0 px horizontal overflow and the same two shell-only unmatched APIs and local WorkOS warning before and after (`PROOF.md`). Required CI, PR landing, canonical deployment and signed-in live acceptance remain unverified in this branch.
+## 5f. D-048-K-kit-plans-legacy: goal conversion checkpoint (December 18, 2026)
+
+Session `new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03`, branch
+`agent/queue/d048-k-kit-plans-legacy-runtime-20261218` (D-580 carrier). The remaining
+kit importers on this money path — `pages/Plans.tsx`,
+`components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx` — are
+rebuilt on Goal primitives and tokens (`GoalButton`, `g-scope`, `--g-*` colours,
+hairlines, mono eyebrows, focus-visible ink outlines, 44px phone hits). The same change
+converts `components/plans/UpgradeMoments.tsx`, which the legacy page renders and whose
+Kit CSS classes would otherwise vanish when `D-048-K-kit` deletes `kit.css`; its logic
+and exported `upgradeMoments` contract are unchanged. `PendingCheckoutReturn.tsx` and
+its suite stay byte-identical to the December 6 checkpoint (§5c). No flow, copy, route,
+price, catalog, checkout, refund, switch, sign-in or legal change: `PlansV2Connected`
+still routes `/plans?payment=pending` to the legacy body (now Goal-styled), the
+`VITE_PLAN_FAMILY_V2=false` rollback keeps the legacy body (now Goal-styled), and every
+catalog/checkout/cancel/recovery endpoint, body and storage key is unchanged.
+
+Ratchet and boundary: the five legacy-file allowances are pruned from
+`client/src/test/goalDesignRatchet.baseline.json` (only
+`goalSurfaces.test.ts` remains; `ClaimedReview.tsx` and `SavedAlerts.tsx` were already removed on main), and
+`client/src/components/goal/goalBoundary.test.ts` registers `pages/Plans.tsx` and the
+four `components/plans/` parts beside the already-registered `PendingCheckoutReturn.tsx`
+(`UpgradeMoments.tsx` uses goal tokens only and imports no goal module). D-200 owns
+widening for `UpgradeMoments.tsx`, `goalBoundary.test.ts` and this captures folder is
+recorded on the row.
+
+**Ported assertions (GATE-test-integrity).** No test is deleted or weakened; every
+existing assertion is kept. Two presentation-only class selectors moved to the Goal
+markup's data attributes:
+
+| Test file | Assertion kept | Ported form |
+|---|---|---|
+| `client/src/pages/plans.kit.test.tsx` | The active plan card is marked as the featured card | `card.className` contains `featured` → `card.getAttribute("data-featured") === "true"` |
+| `client/src/pages/plans.kit.test.tsx` | The active plan card names no price (summary carries no term/currency) | `card.querySelector(".plan-price")` is null → `card.querySelector("[data-plan-price]")` is null (the price block carries `data-plan-price`) |
+| `client/src/components/plans/PendingCheckoutReturn.test.tsx` | Prior checkpoint's Goal-scope presentation assertion | Unchanged from §5c (`.g-scope` present, legacy `.workspace-empty, .brand-button, .empty-icon` absent) |
+
+Focused verification on this branch: the ten plans/ratchet/boundary suites —
+`plans.kit`, `plans.goLive`, `plans.paymentRoute`, `plans.paymentRecovery`,
+`creditPacksOnSale`, `creditPacksOffSale`, `coverageBlock`, `PendingCheckoutReturn`,
+`goalBoundary`, `goalDesignRatchet` — pass 10 files / 72 tests.
+
+Clean-browser capture with the committed synthetic harness and fixtures
+(`design/goal-ui/captures/d048-k-kit-plans-legacy/`), 19 states × 1280/390/320 = 57
+runs: **57/57 pass**, `after-all-receipt.json` records `passed: true`,
+`sourcesStable: true`, zero horizontal overflow, zero axe WCAG 2.1/2.2 AA violations,
+keyboard Tab/Shift+Tab/focus-visible checks, the exact expected recovery/cancellation
+call counts, and receipt retention/clearing. The committed before captures
+(`before-receipt.json`, 3 baseline states × 3 widths from December 6) stay immutable;
+the after receipt adds the other 16 states (full fixtures, installed fonts, phone 320).
+One harness classification was corrected without hiding a condition: the app's shared
+QueryCache logs a failed read as `[API Query Error] …`, so a console error caused by a
+fixture call the harness itself marked expected (`expectedFailure` on the synthetic
+catalog 503/offline runs) is classified `expected: true` beside the existing expected
+`http-error` and `request-failed` rows; the alert UI, retry recovery and call counts on
+those runs are still asserted.
+
+Local gate on the merged head: `pnpm check`, token audit, migration lint, deploy-trigger
+and canonical-queue checks, and `pnpm build` pass; focused ten suites pass 10 files / 72
+tests after merging origin/main. Full local Vitest (before the docs-only latest main
+merge): 23,806 passed / 59 skipped across 1,503 files; the four failures were the three
+known macOS `/var` script flakes (`branchHygiene`, `syncClone`, `syncTidy`) and one
+parallel `server/chargebeeRoutes.test.ts` timing flake that passes alone (29/29, 3.65s).
+Required CI on the exact head, landing and canonical live check follow; the row is set
+`done` in the same pull request.
+
+### Ported assertions — D-048-K-kit (December 18, 2026)
+
+With the kit layer, kit stylesheet and goal surface flag module removed (D-332, D-580), the tests that
+pinned the removed legacy variants and the surface switch changed shape; every remaining contract
+stays asserted:
+
+| Changed test file | Where the removed assertions now live |
+|---|---|
+| `client/src/components/goal/goalBoundary.test.ts` | The index.css marker test now asserts the phase-2 marker appears once and the removed kit stylesheet import is gone; the removed `.app-footer a` legacy-rule order assertion has no rule left to order. |
+| `client/src/components/goal/wrapper/appWrapper.goal.test.tsx` | The surface-lookup suite and the "surface off" legacy-variant cases are removed with the flag module; the goal notice, goal error fallback and goal toaster assertions stay and now run unconditionally. |
+| `client/src/components/goal/wrapper/appWrapperBoundary.test.ts` | The wrapper module list drops `routeSurface.ts`; the kit.css class scan is gone with the kit; the negative control now proves the walk catches a real ui import (ComponentShowcase) and the shadcn-token scan catches legacy tokens. |
+| `client/src/components/goal/wrapper/goalWrapperCopy.test.tsx` | The three "surface off" legacy-copy assertions are replaced by one `/queue` always-goal switch case; every goal-copy assertion stays. |
+| `client/src/components/pwaStatus.test.tsx` | The legacy kit banner class assertions are replaced by `data-goal-wrapper="notice"` goal-notice assertions on the same copy and SVG checks. |
+| `client/src/pages/ask.test.tsx` | The kit-class scan is removed with kit.css; the goal-contract (h1, next step, one black commit) assertions stay. |
+| `client/src/pages/explore.test.tsx` | The kit-class scan is removed with kit.css; the goal-contract assertions stay. |
+| `client/src/pages/goal/employer-talent/talentSwitch.goal.test.tsx` | The `asked` surface-switch assertion is removed with the flag module; the goal page render and retired-wrapper assertions stay. |
+| `client/src/pages/goal/plans/goalBillingOffSale.test.tsx` | The `goalSurfaceOn("plans")` assertion is removed with the flag module; the plans-link and no-`/premium` assertions stay. |
+| `client/src/pages/startGoal.test.tsx` | The surface-switch assertion is removed with the flag module; the goal render assertion stays. |
+| `client/src/test/goalDesignRatchet.test.ts` | Rules 1 and 3 (released list and allow-list shrinking) go with the deleted flag module and baseline allowances; the ratchet now asserts every client source has no kit import and no `goalSurfaceOn` call, and the scanner fixtures stay. |
+| `client/src/test/goalPageContract.test.tsx` | The kit.css-class case is removed with kit.css; the remaining goal-page contract cases stay. |
+| `scripts/releaseCaptures.test.ts` | The source-parser and RELEASED-diff cases are replaced by `SURFACE_ROUTES` table assertions and the same route, persona, capture-plan and CI planner assertions. |
+
 ## Status
+
+- D-048-K-kit: done — d91ba55d3 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-18 — branch agent/queue/d048-k-kit-layer — layer deletion built: kit folder, kit.css, kitCssOverrides test and the Kit v4 token block removed from index.css; goalSurfaces.ts, goalSurfaces.test.ts and routeSurface.ts deleted; PwaStatus/ErrorBoundary always render the goal wrapper variants; goalPageContract, goalDesignRatchet, designTokenAuditCore, release-captures and kit-screens capture, ui and legacy-token consumers and the tests mocking the switch updated. Focused suites, pnpm check, design-token audit, migration lint, deploy-trigger check, pnpm build and full local vitest (23,932 passed; three known macOS script flakes and three parallel-load server flakes pass isolated) pass; exact-head CI and live check pending.
+- D-048-K-kit-claimed-review: review — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ec7a — 2026-12-18 — branch agent/queue/d048-k-kit-claimed-review-runtime-20261218 — built on Goal primitives/tokens in `d804db6f1`: kit import gone, exports/copy/privacy/flow unchanged; 5 suites/53 tests, 24 referrer files/216 tests, `pnpm check`, token audit pass; 1280/390 before/after captures in `design/goal-ui/captures/d048-k-kit-claimed-review/` (0 overflow); required CI, landing and canonical acceptance pending (§5e).
+- D-048-K-kit: D-580 unblock ruling — three remaining importer rows are re-carriered (`D-048-K-kit-saved-alerts` → `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`; `D-048-K-kit-plans-legacy` → `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`; `D-048-K-kit-claimed-review` → `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218`) and `D-048-K-kit` owns is widened for the flag/token/test/script files measured on main `d544c6438`; it still lands only after they finish and zero kit imports remain.
+- D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · 61de — 2026-12-12 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `3d1f59b63b`; brief and ordinary-database regressions reproduced red, repaired; four focused files / 144 tests pass (83.82s), brief 9,974 bytes; BUG-2366 exact-table drops and all migration guards retained; main integration, MySQL/E2E, candidate pixels, exact-head required CI and canonical acceptance remain unverified; registry `todo`, both company-claim switches stay off.
+
+- D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · effd — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrated/pushed `a533128fc7`; shared E2E prerequisite belongs to #2366, local browser/capture attempts timed out; candidate viewport, canonical dark-route and exact required-CI acceptance remain unverified; registry `todo`.
+- D-048-K-kit-saved-alerts: done — 37cbce2eb — DeepSeek V4.1 Flash · 098b — 2026-12-18 — branch agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1 — SavedAlerts.tsx rebuilt on Goal primitives (GoalCompanyMark, dot-plus-text status, GoalIconButton 44px hit targets, GoalErrorState, GoalField/GoalTextInput/GoalFieldError, GoalButton, offline disabledReason blocking writes); kit import gone, ratchet allowance removed, goalBoundary MOVED_SURFACES registered; 46 focused tests pass (savedAlerts 14 incl. offline, alertsGoal 10, ratchet 19, goalBoundary 3), check/token audit pass; local browser journey passed at 1280/390/320 (63 captures, 105 checks) in design/goal-ui/captures/saved-alerts-retire/runs/after-20261218-098b/; §5a resolution recorded; required CI, landing and canonical live acceptance remain.
+- D-048-K-kit-plans-legacy: done — c9aec6ae8 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03 — 2026-12-18 — branch agent/queue/d048-k-kit-plans-legacy-runtime-20261218 — legacy /plans body and UpgradeMoments rebuilt on Goal primitives and tokens; kit imports gone, five ratchet allowances pruned, five boundary registrations added; focused 10 suites / 72 tests, 57/57 captures at 1280/390/320 (0 overflow, 0 axe findings, 0 unexpected diagnostics), local gate and build pass (§5f).
+- D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
+- D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.
+- D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
+- D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
+- D-048-K-kit: moved to a fresh branch — Claude Code · db76 — 2026-12-04. Partial PR #1656 (dead importers deleted, six follow-up rows registered) merged from `agent/queue/d048-k-kit`, and the picker counts a merged task branch as landed. So this `todo` row read done, and `D-048-dark-mode` (which waits for it under D-413 (2)) was handed out to land. Following D-189 and D-373 (6), the row now uses `agent/queue/d048-k-kit-layer`. Scope, dependencies, tier and queue position are unchanged; the layer deletion in §5a is still owed.
+- D-048-K-employer-talent: done — Claude Code · 5825 — 2026-12-04 — `TalentDiscovery.tsx` keeps its path and default export and only lazy-loads `GoalEmployerTalent`: the kit body, the `goalSurfaceOn("employer-talent")` switch and their imports are gone. Release `D-048-R-employer-talent` is done and `employer-talent` has been in `RELEASED` since `b9f7784bf` (Nov 16); D-349 waives the soak. Kit-drift check: the kit body last changed in `cd330d637` (the switch line itself), so the goal page has every kit behaviour. `talentDiscovery.test.tsx` is deleted after its assertions were ported (table below); `talentSwitch.goal.test.tsx` now requires the goal page with every surface switch reading off (red on the kit body first); the unlock-cost pin reads the server's `EMPLOYER_UNLOCK_CREDIT_COST`; `server/talentDiscoveryClient.test.ts` reads the goal page that makes the talent calls. The ratchet baseline drops the TalentDiscovery entry. Parity: 7 states × 1280/390 from synthetic fixtures, 14/14 pairs byte-identical, no overflow or page error ([receipt](../../design/goal-ui/captures/d048-k-employer-talent/receipt.json)). `client/src/components/employer/**` stays (still imported elsewhere). The unfinished ca30 loopback harness under `docs/evidence/D-048-K-employer-talent/retire-ca30/` was never on main and carried local machine paths, so it is removed from the branch (its history stays in git). Canonical post-landing live check and Sentry query are not part of this proof.
+- D-048-K-employer-talent: in progress — Codex GPT-6 · ca30 — 2026-11-25 — branch agent/queue/d048-k-employer-talent-fresh, takeover `645a67953`, current main `8951b1518`. D-399 held draft preparation only; the D-370/D-388 owner and `BANDED-release` hold and `D-048-R-employer-talent` release-acceptance dependency stay in place. Read receipt: AGENTS, BRIEF, PRD, BUILD_CONTINUITY, COLLABORATION, DELEGATION and this packet, checked against the register through D-405. Prior record retained: Codex GPT-6 · eea3, main `3deb1fab7`, claim `856d903fb`, read receipt through D-402; source and prior-artifact audit pending, no runtime or release acceptance claimed. Earlier worktree `d048-k-employer-talent-fresh-eea3` has uncommitted work left untouched. Source parity audit pending; no runtime/QA or release acceptance, completion or landing claimed.
+- D-048-K-admin-money: done — Claude Code · 119c — 2026-12-04 — landed from [PR #1817](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1817) after merging current main (`c361ac4fc`, which had retired admin-people): the kit bodies and switch of AdminCatalogSync, AdminMoneyCheck, AdminPaymentsReview and AdminTokenRecovery are gone and only the goal pages remain. The ratchet baseline keeps both rows' removals. On the merge: `pnpm check` clean; 17 focused files / 328 tests pass (admin money, admin people, ratchet); required CI on the exact head decides the landing (D-370).
+- D-048-K-admin-money: draft build-ahead — GPT-6.1 Sol · d083 — 2026-12-01 — [PR #1817](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1817); four Goal-only exports and assertion ports, 74 focused tests, local TypeScript/build/audits pass. First CI head failed test-integrity/ratchet; PR table and four stale allowances now corrected, rerun pending. Synthetic 1280/390 parity and D-419 administrator/Sentry acceptance remain unverified.
+- D-048-K-admin-money: guidance for the next builder — Claude Code · 77ec — 2026-11-28 — (1) The standing block by GPT-6.1 Sol · b400 ("the designated branch worktree has uncommitted admin-money changes") is void under D-407 (1)(a)/(b) and §3e: never touch another worktree's uncommitted files; create a fresh worktree at a new path from published `agent/queue/d048-k-admin-money-fresh` and build there. (2) The owner's local retirement edits are published on branch `owner/admin-money-local` (7 files: deletes `client/src/components/admin/PaymentReviewRow.tsx`; `AdminPaymentsReview.tsx` and `AdminTokenRecovery.tsx` render only their goal pages; `GoalPaymentReviewRow.tsx` owns `ReviewQueuePayment`/`ReviewSubmitResult`; `outcomeBadge` removed from `paymentReviewCopy.ts`; `adminPaymentsReview.test.tsx` updated). Merge or cherry-pick them instead of redoing them. (3) On that branch `client/src/pages/goal/admin-money/adminMoneySwitch.goal.test.tsx` fails 5 cases: it still asserts the kit/goal switch the retirement deletes. Port its goal-page assertions (Ported assertions table, GATE-test-integrity rule 4), then delete the switch cases; `AdminCatalogSync` and `AdminMoneyCheck` are not in that change and keep §3b's rules. (4) The row still waits on D-048-R-admin-money (D-134): build ahead only (D-399), never land before it.
+- D-048-K-admin-money: in progress, not accepted — GPT-6.1 Sol · 3000 — 2026-11-26 — branch `agent/queue/d048-k-admin-money-fresh`, official claim `5196beef0`; current main `495d34035` integrated and pushed as `6f8b9133b`. Predecessor entries are historical notes only. Runtime wrappers and test porting remain in progress.
+  - Proof: baseline focused run passed 8 files / 155 tests (raw integrated log `/tmp/d048-k-admin-money-fresh-3000-baseline.log`). Local helper `design/goal-ui/captures/admin-money/retire-3000/fixture-server.mjs` serves 31 synthetic cases on loopback previews 16300/16301; `node --check`, HTTP assertions and existing Zod payload checks passed. Baseline `/admin/payments` renders Goal at 1280/390; the mobile full-page PNG remains **UNVERIFIED** because IAB surface preparation timed out after 3000 ms, not because of a product-page failure.
+  - Complete gate, screenshots, canonical release and Sentry proof remain pending. D-399 draft build-ahead only: registry `owner`, dependency `D-048-R-admin-money`, D-370/D-388 `BANDED-release` hold and the 24-hour Sentry release watch are unchanged. Existing owner action: record the live admin catalog dry run/create-only apply; the TEST payment is already verified, refunded and cancelled, with no repeat payment question. No new decision or hold clearance.
+
+- D-048-K-admin-money: in progress — GPT-6.1 Sol · 37f6 — 2026-11-25 — branch `agent/queue/d048-k-admin-money-fresh`, official claim `3156cee1a`, base main `755bc1d99`. Draft build-ahead only under D-399; the row remains at `owner` and depends on `D-048-R-admin-money`. Read current BRIEF, PRD, AGENTS, BUILD_CONTINUITY, COLLABORATION, DELEGATION, this packet and decisions through D-400. Prior outcome: #1315/`a73fb6ba` reproduced catalog parity gaps; successor release #1365/`3d1656f13` landed their source repair and goal money-check, with canonical acceptance and its 24-hour Sentry watch still separate. Rebuild from current main under D-388, preserving all four lazy public exports, goal implementations, API calls and existing behavior assertions; remove only unreachable legacy bodies and switches. Goal contribution: one reliable operations interface supporting referral recovery (L6). Owner/release question: has `BANDED-release` landed and has the four-route release acceptance, including the required Sentry watch, been recorded so this retirement may return to `todo`? Until then keep the implementation draft; no activation, landing, completed-retirement or live-proof claim.
+
+- D-048-K-admin-people: done — Claude Code · a618 — 2026-12-03 — landed from [PR #1650](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1650) as merge `c361ac4fc` (required CI green on head `0405a2386`: typecheck, three unit shards and aggregate, production build, e2e, CodeQL) after merging main `08cca1340` (1,708 commits behind; the two conflicts were the ratchet baseline, rebuilt from main's file minus the `AdminUsers.tsx` and `AdminPrivacyRequests.tsx` entries, and this Status section, both sides kept). The kit bodies and `goalSurfaceOn("admin-people")` switch are gone from both page files; each keeps its default export, lazy goal import and null Suspense fallback, so `App.tsx` is untouched. Release dependency `D-048-R-admin-people` is done (D-458: owner's signed-in captures and the 24-hour Sentry watch recorded); main changed neither kit body since the merge base. Focused admin-people, ratchet, boundary, goal-surface and page-contract suites 8 files / 150 tests, `pnpm check`, `pnpm build`, token audit, migration lint, deploy-trigger and scope checks pass. [Receipt](../../design/goal-ui/captures/d048-k-admin-people/receipt.json): 13 fixture states of `/admin/users` and `/admin/privacy-requests` at 1280 and 390, main build against this build, 26/26 pairs byte-identical, no horizontal overflow. Post-deploy canonical check of the live page is not claimed here.
+- D-048-K-admin-people: make green — GPT-6.1 Sol · 05cd — 2026-11-29 — PR #1650, integrated `d3512c419`; post-integration focused 5 files / 61 tests, typecheck/token audit/migration lint/deploy-trigger guard/build pass; prior local full gate not green (15 failed / 9,914 passed / 19 skipped), not rerun in this phase; current-head CI and canonical/Sentry acceptance unverified.
+
+**Historical admin-people checkpoints (earlier launch-hold statements are superseded by §3d):**
+
+- D-048-K-admin-people: D-407 draft refresh — GPT-6.1 Sol · fbc0 — 2026-11-26 — official TAKEOVER `5c6eb6428`; main `eac7b8e4c` merged cleanly at `be87ff8cb`. PR #1650 stays draft, auto-merge off; owner/BANDED and release-acceptance holds unchanged. Preflight read AGENTS, BRIEF, PRD, BUILD_CONTINUITY, COLLABORATION, KIT §§3–6, BUGFREE_GATE, DELEGATION, retirement packet and decisions through D-409. Prior source `99162a219`; d328 outcome/table retained; #1318 is history only.
+
+  Checks: exact CI `45774791408` and integrated CI `45782321002` failed shard2 on stale ratchet allowlist entries. Correction only in `client/src/test/goalDesignRatchet.baseline.json` removes `AdminUsers.tsx` and `AdminPrivacyRequests.tsx`, preserving all RELEASED ids, other allow items and gate/test assertions (D-370 out-of-owns notice; no new decision). Local ratchet: 1 failed / 18 passed before; corrected ratchet/users/admin-people run: 5 files, 61/61 passed. Typecheck, token audit and diff check passed; build, migration lint and deploy-trigger guard also passed on `be87ff8cb`. Full local suite not rerun; final-correction required CI pending. Browser/Sentry/live acceptance remain unverified as below. No runtime behavior, exports/API/schema/env/dependency/deployment or hold-status change.
+
+- D-048-K-admin-people: in progress — GPT-6.1 Sol · d328 — 2026-11-25 — official takeover `cdde1b545`, branch `agent/queue/d048-k-admin-people-fresh`; integrated main `f7020bb37` at `ca41d64ef`. Preflight read AGENTS, BRIEF, PRD, BUILD_CONTINUITY, COLLABORATION, KIT_V4_BUILD_PLAN §§3–6, BUGFREE_GATE, DELEGATION, this retirement packet and DECISIONS through D-405. Prior repo-only outcome: old draft #1318 remains preserved history under D-388's fresh-rebuild requirement; the fresh branch contained only the prior `77ce` claim, and unpublished local work elsewhere was left untouched. Build-ahead is under D-399; the row's status remains owner-controlled. No landing, done status or hold release is claimed. Goal contribution: L6, a consistent admin experience that supports trustworthy help without changing user money or privacy. Source parity, tests, browser evidence and current required CI remain unverified. No new owner decision, source edit, Sentry/live result, exports/contracts or deployment change is claimed.
+  - Subsequent verified source checkpoint (original read receipt above preserved): baseline `3356ac185`, predecessor `ca41d64ef`, passed 4 files / 41 tests. Red-first switch regression: 4 failed / 1 passed; after the source change, 4 files / 42 tests passed, `pnpm check` exited 0 and `git diff --check` exited 0. Exact source scope: `client/src/pages/AdminUsers.tsx`, `client/src/pages/AdminPrivacyRequests.tsx`, `client/src/pages/adminUsers.test.tsx` and `client/src/pages/goal/admin-people/adminPeopleSwitch.goal.test.tsx`. Both entrypoints preserve their named default functions, lazy goal imports and null Suspense fallbacks. All five legacy users cases are ported in the same test file, with a new D-400 refusal-safety case; the existing 16 users + 15 privacy goal tests and all their assertions remain unchanged. No tests are deleted; goal implementations, auth and data are untouched. No Kit drift since goal landing `34e93fff5`; release #1205 merged as `276c0fea1` on 2026-11-16 and `admin-people` is already in `RELEASED`, but release-row acceptance and the BANDED/owner hold are still uncleared. Status remains **in progress / build-ahead**, not done. Build, full CI, browser parity, Sentry and live signed-in acceptance remain unverified. Existing goal defects are recorded separately as source findings only: the POST 403 payload's `reason` is discarded for a generic access error; the forbidden view has no return-to-admin-sign-in CTA; and composite `GoalButton`/`SignInButton` creates nested buttons. No source fix for those defects is included here.
+
+**Ported assertions — D-048-K-admin-people**
+
+| Edited test file | Assertion destination / bounded disposition |
+|---|---|
+| `client/src/pages/adminUsers.test.tsx` | All five legacy cases remain in this file: roles/work-email verification/joined date; search; suspension confirmation with the exact POST; truthful failure with retry; and 403 access/home recovery. Kit presentation pins move from “Verified” to “Work email verified” and from the “Back to skipwait.me” accessible name to the goal frame's home `href="/"`. The former optimistic case is renamed server-confirmed because the old test never asserted an update before the response. Adds a D-400 safe-403 refusal case. |
+| `client/src/pages/goal/admin-people/adminPeopleSwitch.goal.test.tsx` | Kit on/off/flag-asked expectations are obsolete under D-332; the suite now checks both unforced goal routes, the same Sign in action, no Kit rendering, and source boundaries with no switch while retaining lazy goal imports, named default exports and `hex`. No test is deleted, and none of the assertions in the existing 31 direct goal tests is removed. |
 
 - D-048-K-employer: done — Claude Code · cb1d — 2026-11-30 — landed from PR #1624 after merging current main: kit employer bodies, `EmployerFrame` and `EmployerOverview` deleted; per D-420 `EmployerGoalFrame` now carries Talent, Billing and For companies (kit order, wraps on phones, captures at 390/1280 in `design/goal-ui/captures/d048-k-employer/`); the open ported items (nav, no fabricated numbers, pending-application refusals, open-account inactive-until-named and returned-account overview) are restored in `employer.goal.test.tsx`. 16 suites / 259 tests, `pnpm check`, token audit pass.
 - D-048-K-employer: BLOCKED — GPT-6.1 Sol · b28c — 2026-11-28 — [PR #1624 @ `42d5bb708`](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1624), [required CI #46168567322 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46168567322); five focused suites, 109/109 passed. The [PR #1352 established-employer probe](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1352) documents missing `/employer/talent`, `/employer/billing` and `/for-companies` destinations in the released goal page; the packet requires repair on build lineage before deleting the Kit fallback, and authorizes no navigation implementation in this retirement. Fresh 1280/390 parity, real employer signed-in acceptance, scoped Sentry and canonical release proof remain unverified.
@@ -623,7 +1211,7 @@ No test case or file is removed. All data, delivery, consent, invoice-lock, vali
 | `trustCluster.test.tsx`: no hire or identity invented before sign-in | Same negative assertions, waiting for the real goal sign-in action rather than the retired teaser sentence. Safety/help/sign-in cases are untouched. |
 
 
-- D-048-K-assistants: in progress — GPT-6.1 Sol · 9e10 — 2026-12-01 — merged `origin/main` `f5227d02` at `95ca6ef3` on [PR #1669](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1669); focused 8 files/107 tests, typecheck, token/migration/deploy audits and build pass; exact CI `46515134307` passes on `38d323bac9`. Local full suite: 11 failures across 8 files unchanged by this PR (10,435 passed; 19 skipped). Canonical signed-in captures and qualified 24 h Sentry acceptance remain unverified.
+- D-048-K-assistants: done — `09626b57` (PR #1308, protected merge; Cline · 7033, 2026-12-01). Current main `90ac25c43` retains the four unconditional goal entrypoints. Focused retirement/behavior/boundary validation passes 6 files / 67 tests; `pnpm check`, production build, design-token, migration, deploy-trigger, scope and whitespace checks pass. Live QA [46561126218](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46561126218) covers the four routes at 1280/390 with web/API `82c990073079013111ec8a5d5cbbfc6f0486609d`; read-only Sentry checks for web and backend over the last 24 hours returned zero unresolved production issues for `/assistants`, `/approve`, `/connect-assistant` and `/agents`. Captures and summary are in `/tmp/d048-k-assistants-liveqa` locally; no product, auth, API, price or dependency behavior changed.
   - Prior GPT-6.1 Sol · b634 refresh (2026-11-30): fetch confirmed main unchanged at that SHA; `git merge --no-ff --no-commit origin/main` completed without conflicts. Only that Status block differed from main; all four page entry points unconditionally exported the released Goal pages. PR #1669 remained draft with auto-merge OFF; authority/holds unchanged; final-head required CI tracked on PR #1669. No local full-suite, build, browser, production or Sentry proof was claimed then.
   - Prior-refresh parent read receipt (2026-11-30): AGENTS, BRIEF, PRD, BUILD_CONTINUITY, COLLABORATION, DELEGATION §4, KIT build plan §§3–6, BUGFREE_GATE, this retirement packet and register entries D-349–D-410. That session checked the task worktree, route exports and existing test paths; export signatures and data flow were unchanged.
   - Merge facts: prior GitHub confirmation records #1308 MERGED at `2026-11-19T05:57:25Z`, head `8d7539a5bf44c7d8ba571faf3e11156082b6a99c`, merge `09626b57ac8eafe2f30c76b15c1f13b9f5d4bc3a`; a fresh ancestry check passed against `origin/main` `6e64d7fe8c7c32dbfa4c0b4419ccd47a2129f589` (exit 0). Pre-refresh merge base: `eac7b8e4c544aef10ef7857a3369dea1e7cac50d`. No live acceptance claimed.
@@ -934,10 +1522,31 @@ Pinned login/money suites remain unchanged. Capture tooling adds output-director
 - The first verifier attempt failed before any successful case because it counted three blocked report-only CSP POSTs as business writes. Only the external verifier was repaired: the diagnosed Cloudflare-beacon, eval and Sentry-ingest report classes are recorded separately and still aborted; every business write/private read and unexpected CSP report remains a failure. No production policy/handler change. Fresh scoped Sentry searches over the prior 24h returned zero unresolved matches/no further page for all five routes; this is a point-in-time query, not a new 24-hour watch.
 - The historical 5,400-second local timeout without final totals and completed 56/57 unchanged-file diagnostic remain **non-green**, separately from complete CI. No unchanged full-local rerun or test/timeout/gate weakening. The 72 synthetic captures/36 identical pairs and the four populated-phone overflows remain retained; `D-048-admin-ops-mobile-width` stays separate and unfinished. Signed-out fit does not resolve that finding.
 - Documentation follow-up created from `0facc460` and normally fast-forwarded to main `495bdd399` before its first commit; the incoming Premium source-repair routing receipt and its hold are preserved. Current entry/continuity/collaboration, prior repo-only outcome, retirement/admin packets and decisions through D-367 checked. Pricing-only D-367 does not alter this scope. All 386 queue rows/order, both original tail additions, incoming acceptance, main's `DECISIONS.md` bytes and other task holds are preserved. Only this task's completion field and its evidence are updated; its landed D-366 sync stamp remains. No runtime/API/export change or unrelated-worktree operation.
+
 - Normal post-merge `--report landed` was rejected after automatic source-branch deletion removed the picker's recognized holder. [Delivery-gap record](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1332#issuecomment-7024000960) remains unresolved; no successful report marker, forced claim, restored source branch or forged marker is claimed. The ordinary protected documentation path records acceptance without bypassing that rejection.
 - Final documentation integration: main `a61d38ed` was merged normally as the second parent before landing. Incoming D-368, §3c, the Post Opportunity parity dependency and its FIFO-tail repair row are preserved, not resolved by this acceptance. D-368 was read and changes no admin-ops scope. All 387 current queue rows/order and every unrelated field/hold survive; only this task's status differs from that main, with its D-366 sync stamp retained. Main's `DECISIONS.md` bytes and all historical images/receipts remain unchanged. Fresh focused checks and exact-head required CI are still required on this integrated follow-up.
 
 - GATE-goal-design-ratchet: built — DeepSeek V4.1 Flash · 296d — 2026-11-24 — branch `agent/queue/gate-goal-design-ratchet`, claim `8a28c004`, base main `2d8abf469`. Read BRIEF, AGENTS, BUILD_CONTINUITY, this packet §5, `client/src/test/goalPagesBoundary.test.ts`, `scripts/designTokenAuditCore.mjs`, `client/src/lib/goalSurfaces.ts` and decisions through D-383. Adds `client/src/test/goalDesignRatchet.test.ts` (required unit job, no workflow edit) and `client/src/test/goalDesignRatchet.baseline.json`, measured on main `2d8abf469`: 41 released ids and 42 allow entries (29 kit importers + 15 `goalSurfaceOn` callers; `Home.tsx` and `EmployerDashboard.tsx` are both). Rules: (1) every baseline released id is still in `RELEASED`; (2) only allow-listed files outside `client/src/pages/goal/`, `client/src/components/goal/` and the flag module may import `client/src/components/kit` or call `goalSurfaceOn`; (3) an entry whose file stops importing the kit, loses its switch or disappears must be removed, and every entry names a decision id; (4) each rule has a failing fixture, plus scanner fixtures for comments, strings, dynamic import, aliased and namespace calls. The scan tokenizes with the TypeScript scanner (comments and strings stay single tokens, template substitutions are handled), so fixture text is not a match, and it parses only files whose text names the kit path or the switch. Evidence: focused run 19/19 pass; end-to-end red proofs — a temporary `client/src/pages/__ratchet_probe__.tsx` importing `@/components/kit/button` failed rule 2, and removing `skippy` from `RELEASED` failed rule 1 with "skippy is no longer in RELEASED"; both probes removed. `pnpm check` (tsc --noEmit) passes on the merged tree, and the focused run stays 19/19 after integrating main `9596a319c`. No page, runtime code, price, legal text, login rule or money path changes.
+
+- D-048-K-kit: build-ahead assessment — GPT-6.1 Sol · e011 — 2026-11-25 — branch `agent/queue/d048-k-kit`, claimed at `1271fe9a6` from main `f7020bb37`, decision review through D-405. The task remains `owner` in `docs/plans/assignments.json`; this is not a retirement completion or permission to land. Current-source audit finds 29 non-test Kit importers and 17 runtime `goalSurfaceOn` callers outside the flag module, so the required zero-import/zero-call prerequisite is not met and deleting the Kit layer would break still-active consumers. The current assignment marks `D-048-F-shell-parts` done (`syncedTo: D-333`), and a current source audit confirms `AccountMenu`, `NotificationBell`, `BetaNotice` and `CookieConsent` have no Kit imports; shell parts are not an outstanding prerequisite for this row. D-383/D-392 still require accepted BANDED-release evidence; a documentation merge alone does not satisfy that condition. No runtime, test, CSS, token, flag, release or owner-held task was changed. No owner question remains from the shell-parts prerequisite; status stays owner and every landing/acceptance gate remains.
+
+- D-048-K-kit: D-407 draft refresh — GPT-6.1 Sol · b540 — 2026-11-26 — merged current `origin/main` `6e64d7fe8c7c32dbfa4c0b4419ccd47a2129f589` as second parent in `81b82a1e46c7b49269baa78929ccb4998b26dbb6`, preserving the published task history and concurrent main changes. Rechecked the register through D-409; `syncedTo` advances to D-409. The task stays `owner`, draft #1656 stays unlanded with auto-merge off, and BANDED-release acceptance remains the release condition. Required CI passed on the prior integrated head `81b82a1e46c7b49269baa78929ccb4998b26dbb6`; fresh required CI is needed for this receipt update. The local D-202 Vitest was not run because this isolated worktree has no `node_modules`. No Kit code, tests, CSS, tokens, flags, workflow or production behavior changed.
+
+- D-048-K-kit: D-407 draft refresh — official GPT-6.1 Sol · 5a5f takeover `684ee11e4752a41fccbe3a785ff716cb0176af91` — 2026-11-26 — integrated main `23c1cbe3477e0c9d6bb50560077f967a484ac78f` with `git merge --no-commit --no-ff origin/main` before this receipt commit, preserving published task history, the existing K-kit registry updates and main's D-089.ui/D-178.release registry updates. Checked BRIEF, BUILD_CONTINUITY, AGENTS, PRD, COLLABORATION, DELEGATION, KIT_V4_BUILD_PLAN, BUGFREE_GATE, this task packet and decisions D-349–D-410. D-410 affects D-178.release only; K-kit advances only `syncedTo` from D-409 to D-410 and keeps status `owner`, draft #1656 unlanded with auto-merge off, every dependency and the accepted BANDED-release condition under D-370/D-383/D-392. Read-only TypeScript AST audit confirms 29 external non-test Kit importer files and 16 actual `goalSurfaceOn` calls in 15 runtime files outside the flag module; the earlier 17-file raw search also matched comment-only GoalPricing/GoalSkippy. This corrects the current count without rewriting historical receipts. AccountMenu, NotificationBell, BetaNotice and CookieConsent have no Kit imports; shell parts are clear, but the zero-import/zero-call prerequisite is unmet, so no Kit layer is deleted. Local `pnpm install --frozen-lockfile` passed (1,129 packages, own node_modules directory), and the existing local `pnpm check` passed (`tsc --noEmit`, exit 0). Focused `LANG=en_US.UTF-8 pnpm vitest run scripts/nextTask.test.ts -t 'is valid and every packet it names exists|D-202: syncedTo'` passed: 1 file, 3 tests passed, 180 filter-skipped out of 183, exit 0 (4.71 s; tests 272 ms). The initial `pnpm --dir` launcher returned EACCES before Vitest started; rerunning the requested command with this worktree as its explicit cwd produced that passing result, without permission or dependency changes. `git diff --check`, `git diff --cached --check` and `git diff --check origin/main` passed again with empty stdout/stderr and exit 0 each. Final requested focused rerun at 13:06:26 passed with exact result `scripts/nextTask.test.ts (183 tests | 180 skipped) 112ms`, `Test Files 1 passed (1)`, `Tests 3 passed | 180 skipped (183)`, `Duration 3.40s (transform 1.49s, setup 331ms, import 2.02s, tests 112ms, environment 0ms)`; stderr was empty and exit was 0. With `GITHUB_HEAD_REF=agent/queue/d048-k-kit`, the final `node scripts/scope-check.mjs --branch` rerun returned `review-gate: no independent review is required (D-370, owner Nov 20 2026); green required CI lands this pull request.` and `scope-check: 11 owned path(s), every change inside them.`; `node scripts/decision-id-check.mjs` returned `decision-id-check: 684ee11e adds no decision ID or migration number that origin/main already uses.` Both had empty stderr and exit 0. Those two scripts inspect committed HEAD, not this uncommitted merge; a separate working-tree comparison confirms exactly two changed docs against main, all 473 registry rows in main's order, all 472 unrelated rows equal main, every one of K-kit's 39 dependencies unchanged, and all historical packet bytes preserved as a prefix. Fresh exact-head required CI remains pending. Against the integrated main there is no runtime delta; only this packet and the K-kit registry row differ. No source, other row, dependency, PR state, owner setting or production behavior is changed by this documentation step.
+
+- D-048-K-employer-billing: in progress — GPT-6.1 Sol · d8aa — 2026-11-25 — task branch `agent/queue/d048-k-employer-billing-fresh`, claim `eaa5fe007c1c1c3f430d3d99d2ed3baa46c69fd6`, based on current main `f7020bb3789e562f3e7b970da6d45469fc9fbc18`. This is build-ahead under D-399, draft-only; the D-370/D-388 owner hold remains. Do not ready, auto-merge, land, mark done or clear the hold. Read BRIEF, PRD, AGENTS, BUILD_CONTINUITY, COLLABORATION, TURN-CAPPED-CLIENTS, this packet §§1–3/5–6, the assignment row and relevant decisions D-332/D-349/D-370/D-388/D-399/D-405. Stale PR #1375 is unmerged; release #1214 (`6f789d7ed1775f7c006c6de92ea785024b2dac67`) is an ancestor of current main. `EmployerBilling.tsx` has no changes after goal build `57b252165`, so the kit-drift check found nothing to port. D-349 suspends the seven-day soak in launch mode. Signed-in `/employer/billing` release acceptance and Sentry evidence remain unestablished. Owner questions remain: Where is the live catalog-sync dry-run/apply receipt and completed BANDED-release activation evidence? Which authorized signed-in run captures `/employer/billing` at 1280/390 on the exact current release? The BANDED epic's 10/10 child-row count and TEST proof do not establish activation; no clearance is inferred.
+
+  Red-first on the old wrapper: 2/2 retirement tests failed on the remaining switch and Kit default render. Candidate focused results: the unforced wrapper suite passes 2/2 and the goal billing suite passes 24/24. The wrapper test awaits the real lazy module in `beforeAll`; no module mock, timeout increase or skip. An initial combined run failed before tests because Vitest workers timed out at startup; serial runs completed. `pnpm check`, the design-token audit (484 files), migration lint, deploy-trigger audit, production build, `git diff --check` and the worktree scope check passed. Build: Vite completed in 1m34s, prerendering and server bundling completed, and postbuild outputs exist; non-blocking output warned about unset build-time VITE placeholders, a shared JSON import-attribute mismatch and chunks over 500 kB. `scope-check` reports three owned paths and every change inside them. The full local suite was not run. No new visual captures were made; prior IAB surface-preparation attempts timed out at 3000ms. Canonical signed-in QA and Sentry remain unverified. Available disk after worktree/build: 278 MiB. The status-only note is separate from the validated source/test changes; the draft PR remains pending the primary session.
+
+- D-048-K-employer-billing: build-ahead — GPT-6.1 Sol · e011 — 2026-11-26 — branch `agent/queue/d048-k-employer-billing-fresh`, [draft PR #1670](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1670). Main `bf5d91a467ee12daa92004f4593fed895db3b1ee` integrated at `a735194825255778e4847f4b728ee6c2296754ce` and pushed. Read D-388–D-406 (D-397/D-404 absent); D-388/D-399 keep this draft-only, and D-392 leaves BANDED-release with the owner for the live catalog-sync dry run and any needed apply. Stale PR #1375 was closed as superseded. Focused tests pass (2 files/26 tests), as do `pnpm check`, token audit (486 files), migration lint, deploy-trigger audit, `pnpm build`, and `git diff --check`. Scope check passes on the exact assigned branch: 3 owned paths, all changes inside; the initial session-alias check was refused. Full local suite not run; exact PR CI is in progress. Existing 1280/390 captures predate retirement; candidate parity, signed-in QA on the current release, Sentry and canonical acceptance remain unverified. `D-048-R-employer-billing` remains todo. Owner question: has the live catalog-sync dry run and any required apply been recorded? No production/live action, activation or landing was performed.
+
+**Ported assertions — D-048-K-employer-billing**
+
+| Previous assertion | Current goal-route assertion or disposition |
+|---|---|
+| Switch test: goal page rendered when `goalSurfaceOn` returned true and the switch was called | Unforced default export renders the goal heading/page; source guard requires no switch and retains lazy import plus null Suspense fallback. |
+| Switch test: flag-off Kit heading, three `Buy` buttons and legacy empty-state wording | Legacy presentation expectations are retired with the Kit body; goal tests retain empty-ledger, spend-record and checkout behavior assertions, and the wrapper test requires the one goal commit. |
+| Goal test: client pack values matched by reading the legacy wrapper source | Replaced with exact frozen starter/growth/scale values (10/29/2900, 50/129/12900, 200/399/39900); existing selected-pack/amount/unit/order checks remain. |
 - D-048-K-premium: verified for landing — GPT-6.1 Sol · 37b9 — 2026-11-30 — [PR #1673](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1673), evidence `8824ff249`, [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46413828991), 93 focused tests/check/build/audits and [24 exact 1280/390 parity pairs](../../design/goal-ui/captures/premium/retire-37b9/parity.json); integrated main `2311b1911` preserving D-420; canonical post-deploy acceptance remains unverified.
 
 **Ported assertions — D-048-K-premium (November 26 source-retirement history; the D-370 launch hold was satisfied by PR #1664, and §3d now governs)**
@@ -977,3 +1586,25 @@ Paths in this table are repository-relative. `goal` means `client/src/pages/prem
 | `server/mobilePwaAudit.test.ts`: Kit `isSignedIn && balance !== null` implementation pin | `retirement`: authenticated loaded server data is displayed, signed-out cached data is hidden, and both roles wait for loaded auth before recovery. `goal` retains ordinary auth-loading coverage. Remove only the obsolete implementation string; keep no-local-balance, branding, PWA, keyboard and logout assertions unchanged. |
 
 - D-048-K-premium: historical preparation — GPT-6.1 Sol · 8d46 — 2026-11-25 — `d579fb660` recorded draft preparation before source implementation; no test, browser or live acceptance was established then.
+
+- D-048-K-employer-billing: prepared — Codex GPT-6 · 48ac — 2026-12-02 — [PR #1670](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1670) integrates main `7dda4172c` and removes the stale ratchet allowance (red-first); 238 focused tests, typecheck, build and audits pass; [eight pixel-identical desktop/phone pairs](../../design/goal-ui/captures/employer-billing/retire-48ac/README.md); full local run interrupted with failures outside billing, exact-head CI and canonical retirement acceptance remain unverified.
+
+### D-048-K-employer-talent: Ported assertions
+
+`client/src/pages/talentDiscovery.test.tsx` (the kit test) is deleted; every assertion is ported or dropped with its reason.
+
+| Retired assertion | Destination / reason |
+|---|---|
+| `talentDiscovery.test.tsx`: both anonymized refs render; locked row shows `Locked`, unlocked row `Unlocked` | Already in `talent.goal.test.tsx` ("opens with the goal line…": `REF_A` Locked, `REF_B` Unlocked). |
+| `talentDiscovery.test.tsx`: locked row offers `Unlock · 5 credits` | Same case requires `Unlock profile · costs 5`; the released goal copy never says "credit" to an employer (D-048-employer.md rule 1a, its own test). |
+| `talentDiscovery.test.tsx`: skills render as chips (`react`) | Ported: the same goal case now requires the `Skills` list on the locked row to hold `Go` and `Postgres`. |
+| `talentDiscovery.test.tsx`: identity fields in the payload (name, email, resume URL) never render | Ported: new goal case "never renders identity fields even if the server payload carried them" (also no resume link). |
+| `talentDiscovery.test.tsx`: optimistic unlock decrements the balance before the response | Already in the goal "blocks B while A is pending" case (balance 15 while the POST is held). |
+| `talentDiscovery.test.tsx`: the card flips to `Unlocked` before the response lands | Dropped: the released goal page deliberately keeps the row `Locked` with no profile or intro action until the server confirms (PR #1210 / D-342 findings), pinned by "offers no profile or intro action while an unlock is still pending" and the serialized-unlock cases. |
+| `talentDiscovery.test.tsx`: a 402 unlock routes to `/employer/billing` | Already in "restores the row and routes to billing when the balance is too low (402)". |
+| `talentDiscovery.test.tsx`: View profile shows `Experience:` and `6 years` | Already in "opens an unlocked profile only through the profile endpoint…" (`6-10 years`, the server's coarsened value) and the shared-profile cases. |
+| `talentDiscovery.test.tsx`: empty state `No opt-in talent matches yet.` | Already in "says so honestly when no opt-in talent matches". |
+| `talentSwitch.goal.test.tsx`: goal page with the flag on, kit page with the flag off, the flag is asked | Replaced: the wrapper renders the goal page even when every switch reads off and never asks the flag module; its source holds only the lazy goal import. No runtime switch remains to test (D-332). |
+| `talent.goal.test.tsx`: unlock cost pinned to the kit's `UNLOCK_CREDIT_COST` | Repointed to the server's `EMPLOYER_UNLOCK_CREDIT_COST = 5` in `server/db.ts`, the one source the shown cost must match; the kit constant retired with the page. |
+| `server/talentDiscoveryClient.test.ts`: talent calls keyed by `displayRef`, never `userId` | Same five assertions, now read from `GoalEmployerTalent.tsx`, the page that makes the calls. |
+| `client/src/test/goalDesignRatchet.baseline.json`: TalentDiscovery switch allowance | Removed under §5 rule 3 (the list only shrinks); every other entry unchanged. |

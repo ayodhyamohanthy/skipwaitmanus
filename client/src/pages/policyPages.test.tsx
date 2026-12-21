@@ -132,6 +132,12 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(screen.getAllByRole("link", { name: "support@skipwait.me" }).every(link => link.getAttribute("href") === "mailto:support@skipwait.me")).toBe(true);
   });
 
+  it("D-791: Guidelines say referral requests, not the noun asks", () => {
+    const { container } = render(<Guidelines />);
+    expect(container.textContent).toContain("Don't send identical referral requests in bulk or follow up more than once if there's no reply.");
+    expect(container.textContent).not.toContain("identical asks");
+  });
+
   it("Guidelines carry the no-money rules and the D-063 cost line, published, with no intro paragraph", () => {
     const { container } = render(<Guidelines />);
     expect(document.querySelector('[data-skipwait-screen="guidelines"]')).toBeTruthy();
@@ -194,7 +200,7 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     // D-219 (6) / D-214 (3): the legacy credit packs are paused, so /pricing
     // states the pause and never lists a pack price. Re-enabling packs on this
     // page therefore fails this guard until the copy is updated on purpose.
-    expect(screen.getByText(/old referral packs are paused/)).toBeTruthy();
+    expect(screen.getByText(/(?:legacy|old) referral packs.*paused/i)).toBeTruthy();
     expect(screen.queryByText(firstPackClaim("INR")!)).toBeNull();
     const text = document.body.textContent ?? "";
     // "₹1,299" was the old Max price and now equals the frozen Senior to Executive INR price - dropped from the retired list.
@@ -206,7 +212,8 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(document.querySelector('[data-skipwait-screen="support"]')).toBeTruthy();
     const email = screen.getByRole("link", { name: /Email support@skipwait.me/ });
     expect(email.getAttribute("href")).toMatch(/^mailto:support@skipwait\.me\?subject=/);
-    expect(screen.getByRole("link", { name: /Re-check payment/ }).getAttribute("href")).toBe("/premium");
+    // HELP-plan-carryover-truth: the link is named after the page it opens (/premium's heading).
+    expect(screen.getAllByRole("link", { name: /Get more referral requests/ }).every(link => link.getAttribute("href") === "/premium")).toBe(true);
     expect(screen.getByRole("link", { name: /Open My requests/ }).getAttribute("href")).toBe("/requests");
     expect(screen.getAllByRole("link", { name: /Open Settings|Privacy controls/ }).every(link => link.getAttribute("href") === "/settings")).toBe(true);
     expect(screen.queryByText("Draft · pending legal review")).toBeNull();
@@ -312,15 +319,30 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
     expect(metaDesc).not.toMatch(/Extra credits are sold in packs/i);
     cleanup();
   });
+
+  // D-153 / D-732: About §02 renders the live on-sale truth from shared/moneyCopy — the
+  // same words as /pricing, /premium and /plans — and never says "credit"/"credits".
+  it("About states the live on-sale plans and extra referrals, legacy packs paused, and never says credit", () => {
+    const { container: about } = render(<About />);
+    const text = about.textContent ?? "";
+    expect(text).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(text).toContain("Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application.");
+    expect(text).toContain("Extra referrals can be bought for the referral levels your plan covers, with volume discounts.");
+    expect(text).toContain("Legacy referral packs are paused, and referral requests already bought still work.");
+    expect(text).not.toContain("one-off extra referral requests are currently paused");
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    cleanup();
+  });
 });
 
 describe("/pricing free allowance copy (D-219, D-173, D-180, PR666 F3)", () => {
-  it("/pricing states 3 free referrals a month at any level with a verified card and contains no credit/ask in its free line", () => {
+  it("/pricing states 3 free referrals a month at any level, no card needed while the card switch is off, and contains no credit/ask in its free line", () => {
     render(<Pricing />);
     const freeSection = screen.getByRole("heading", { name: "Free" }).closest("section")!;
-    expect(freeSection.textContent).toContain("3 free referrals a month at any level with a verified card");
+    expect(freeSection.textContent).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(freeSection.textContent).not.toMatch(/verified card/i);
     const freeLine = freeSection.querySelector("p")?.textContent ?? "";
-    expect(freeLine).toBe("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(freeLine).toBe("3 free referrals a month at any level; no carry-forward.");
     expect(freeLine).not.toMatch(/\bcredits?\b/i);
     expect(freeLine).not.toMatch(/\basks?\b/i);
     cleanup();

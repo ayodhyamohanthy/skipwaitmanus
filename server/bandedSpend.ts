@@ -2,15 +2,19 @@ import { and, asc, eq } from "drizzle-orm";
 import { bandedReferralBalances, tokenBalances, tokenTransactions } from "../drizzle/schema";
 import { acceptedAskCostSchema, isBandedPlan, sameAcceptedAskCost, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import { bandIncludes, referralLevelForJobLevel, type JobLevelNumber } from "../shared/planFamily";
+import { SUPPLY_REWARD_V2_ENABLED, supplyRewardCycleKeySchema } from "../shared/supplyReward";
 import { AskPriceChangedError } from "./planGates";
-import { CreditSpendConflictError, InsufficientCreditsError, digest, writeLedgerRow, type LedgerTx, type SpendMeta, type WalletRow } from "./creditLedger";
+import { CreditSpendConflictError, InsufficientCreditsError, digest, ledgerIdempotencyKey, writeLedgerRow, type LedgerTx, type SpendMeta, type WalletRow } from "./creditLedger";
+import { canonicalPersonIdOfUserTx, readActiveSupplyRewardTx, supplyRewardGrants, supplyRewardLedgerCycleKey } from "./supplyReward";
 
 type LevelBalance = typeof bandedReferralBalances.$inferSelect;
 const sourcePrefix = "banded:";
 const cycleIdentity = (key: string) => digest("banded-cycle", key).slice(0, 16);
 
 function activeBand(wallet: WalletRow, now: Date) {
-  return isBandedPlan(wallet.plan) && wallet.subscriptionId !== null &&
+  // GROUP-qa gap 1: a group seat binds its wallet by plan and term dates, not by a provider
+  // subscription id (several seats share one subscription, and tokenBalances.subscriptionId is unique).
+  return isBandedPlan(wallet.plan) &&
     (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing") &&
     wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= now.getTime() &&
     wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > now.getTime()
@@ -24,15 +28,20 @@ export async function readBandedAllocationTx(tx: LedgerTx, wallet: WalletRow, le
   const balance = (await tx.select().from(bandedReferralBalances).where(and(eq(bandedReferralBalances.userId, wallet.userId), eq(bandedReferralBalances.level, band))).limit(1).for("update"))[0];
   const included = inBand && balance?.includedCycleKey && balance.includedExpiresAt && balance.includedExpiresAt.getTime() > now.getTime() ? balance.includedRemaining : 0;
   const free = Math.max(0, wallet.monthlyCreditsRemaining);
+  // D-473 §8.3: supply rewards spend after included/free and before purchased, across any band. While the
+  // switch is false this read never touches supplyRewardGrants and the legacy allocation is unchanged.
+  const supply = SUPPLY_REWARD_V2_ENABLED ? await readActiveSupplyRewardTx(tx, wallet.userId, now) : { personId: null, grant: null, activeUnits: 0 };
   const purchased = inBand ? balance?.purchasedRemaining ?? 0 : 0;
   const cost: AcceptedAskCost = included > 0 && balance?.includedCycleKey
     ? { units: 1, band, source: [{ bucket: "included", units: 1, cycleKey: cycleIdentity(balance.includedCycleKey) }] }
     : free > 0
       ? { units: 1, band, source: [{ bucket: "free", units: 1, cycleKey: wallet.monthlyCycleKey }] }
-      : purchased > 0
-        ? { units: 1, band, source: [{ bucket: "purchased", units: 1, cycleKey: null }] }
-        : { units: 0, band, source: [] };
-  return { cost, balance, available: included + free + purchased };
+      : supply.grant
+        ? { units: 1, band, source: [{ bucket: "supply_reward", units: 1, cycleKey: `supply:${supply.grant.id}` }] }
+        : purchased > 0
+          ? { units: 1, band, source: [{ bucket: "purchased", units: 1, cycleKey: null }] }
+          : { units: 0, band, source: [] };
+  return { cost, balance, available: included + free + supply.activeUnits + purchased };
 }
 
 /** Allocation is selected once under the wallet/level locks, compared and then spent unchanged. */
@@ -43,6 +52,24 @@ export async function spendBandedReferralTx(tx: LedgerTx, input: { wallet: Walle
   const source = allocation.cost.source[0];
   if (!source) throw new CreditSpendConflictError();
   let wallet = input.wallet;
+  if (source.bucket === "supply_reward") {
+    // Non-cash reward unit: lock and re-verify the grant, decrement with an optimistic guard, attribute the
+    // ledger debit to the grant id. Monthly/purchased wallet buckets are untouched.
+    const grantId = Number(supplyRewardCycleKeySchema.parse(source.cycleKey).slice("supply:".length));
+    const [grant] = await tx.select().from(supplyRewardGrants).where(eq(supplyRewardGrants.id, grantId)).limit(1).for("update");
+    const personId = await canonicalPersonIdOfUserTx(tx, input.wallet.userId);
+    if (!grant || personId === null || grant.inviterCanonicalPersonId !== personId || grant.status !== "unlocked" || grant.unitsRemaining <= 0 || !grant.expiresAt || grant.expiresAt.getTime() <= input.now.getTime()) throw new CreditSpendConflictError();
+    const remaining = grant.unitsRemaining - 1;
+    const changed = await tx.update(supplyRewardGrants).set({ unitsRemaining: remaining, updatedAt: input.now })
+      .where(and(eq(supplyRewardGrants.id, grant.id), eq(supplyRewardGrants.status, "unlocked"), eq(supplyRewardGrants.unitsRemaining, grant.unitsRemaining)));
+    if (Number(changed[0]?.affectedRows) !== 1) throw new CreditSpendConflictError();
+    await writeLedgerRow(tx, {
+      userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}supply_reward:${allocation.cost.band}`,
+      sourceCycleKey: supplyRewardLedgerCycleKey(grant.id), referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`,
+      idempotencyKey: ledgerIdempotencyKey(input.meta.idempotencyKey, 1), creditGrantId: grant.id, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance,
+    });
+    return { wallet, chargedCost: allocation.cost };
+  }
   if (source.bucket === "free") {
     const remaining = wallet.monthlyCreditsRemaining - 1;
     const changed = await tx.update(tokenBalances).set({ monthlyCreditsRemaining: remaining }).where(and(eq(tokenBalances.id, wallet.id), eq(tokenBalances.userId, wallet.userId), eq(tokenBalances.monthlyCycleKey, wallet.monthlyCycleKey), eq(tokenBalances.monthlyCreditsRemaining, wallet.monthlyCreditsRemaining)));
@@ -80,7 +107,7 @@ export async function spendBandedReferralTx(tx: LedgerTx, input: { wallet: Walle
       }
     }
   }
-  await writeLedgerRow(tx, { userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}${source.bucket}:${allocation.cost.band}`, sourceCycleKey: source.cycleKey, referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`, idempotencyKey: `${input.meta.idempotencyKey}#1`, creditGrantId, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance });
+  await writeLedgerRow(tx, { userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}${source.bucket}:${allocation.cost.band}`, sourceCycleKey: source.cycleKey, referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`, idempotencyKey: ledgerIdempotencyKey(input.meta.idempotencyKey, 1), creditGrantId, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance });
   return { wallet, chargedCost: allocation.cost };
 }
 
@@ -90,15 +117,23 @@ export async function readBandedChargeTx(tx: LedgerTx, userId: number, requestId
   const debit = debits.find(row => row.tokenCount === -1 && row.source?.startsWith(sourcePrefix));
   if (!debit?.source) return undefined;
   const [, bucket, band] = debit.source.split(":");
-  return acceptedAskCostSchema.parse({ units: 1, band, source: [{ bucket, units: 1, cycleKey: debit.sourceCycleKey }] });
+  // Supply debits reconstruct the canonical cost key from the authoritative grant id; the stored
+  // sourceCycleKey stays within the 16-character ledger column for large grant ids.
+  const cycleKey = bucket === "supply_reward" && debit.creditGrantId != null ? `supply:${debit.creditGrantId}` : debit.sourceCycleKey;
+  return acceptedAskCostSchema.parse({ units: 1, band, source: [{ bucket, units: 1, cycleKey }] });
 }
 
 /** Historical banded debits remain recoverable even after the sales switch is off. */
 export async function refundBandedDebitTx(tx: LedgerTx, wallet: WalletRow, debit: typeof tokenTransactions.$inferSelect, now: Date): Promise<{ handled: boolean; restored: number; monthly: number }> {
   if (!debit.source?.startsWith(sourcePrefix)) return { handled: false, restored: 0, monthly: wallet.monthlyCreditsRemaining };
-  const parsed = acceptedAskCostSchema.parse({ units: 1, band: debit.source.split(":")[2], source: [{ bucket: debit.source.split(":")[1], units: 1, cycleKey: debit.sourceCycleKey }] });
+  const [, refundBucket, refundBand] = debit.source.split(":");
+  const refundCycleKey = refundBucket === "supply_reward" && debit.creditGrantId != null ? `supply:${debit.creditGrantId}` : debit.sourceCycleKey;
+  const parsed = acceptedAskCostSchema.parse({ units: 1, band: refundBand, source: [{ bucket: refundBucket, units: 1, cycleKey: refundCycleKey }] });
   const source = parsed.source[0];
   if (!source || debit.tokenCount !== -1) throw new CreditSpendConflictError();
+  // D-457 (3) / D-473 §8.3: supply reward units carry no cash value and never come back on a reversal. The
+  // caller still writes its idempotent zero-unit reversal audit row; no bucket or grant units move.
+  if (source.bucket === "supply_reward") return { handled: true, restored: 0, monthly: wallet.monthlyCreditsRemaining };
   if (source.bucket === "free") {
     const monthly = source.cycleKey === wallet.monthlyCycleKey ? Math.min(wallet.monthlyAllowance, wallet.monthlyCreditsRemaining + 1) : wallet.monthlyCreditsRemaining;
     return { handled: true, restored: monthly - wallet.monthlyCreditsRemaining, monthly };

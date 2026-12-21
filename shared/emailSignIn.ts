@@ -41,3 +41,38 @@ export function parseEmailSignInHash(hash: string): EmailSignInLink | null {
   const result = linkSchema.safeParse({ email: params.get("e") ?? "", code: params.get("c") ?? "", plane: params.get("p") ?? "" });
   return result.success ? result.data : null;
 }
+
+/**
+ * D-494 switch (owner's explicit say-so on the login rule): email + password from the second sign-in for
+ * seekers and referrers, with the work email re-checked in the background. Source constant only; released
+ * by AUTH-password-everyone-release; setting it back to false is the rollback.
+ */
+export const PASSWORD_EVERYONE_ENABLED = true;
+export const REFERRER_PASSWORD_SAVE_PATH = "/api/auth/password/referrer/save";
+export const REFERRER_PASSWORD_SIGN_IN_PATH = "/api/auth/password/referrer/sign-in";
+export const SEEKER_PASSWORD_SAVE_PATH = "/api/auth/password/seeker/save";
+/** D-494: the stale password session's "Confirm you still work at <Company>" action and its one-click link. */
+export const REFERRER_WORK_EMAIL_RENEWAL_PATH = "/api/referrer/work-email/renewal";
+export const REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH = "/api/referrer/work-email/renewal/send";
+
+const passwordEveryoneEmailSchema = z.string().trim().toLowerCase().max(320).email();
+const passwordEveryonePasswordSchema = z.string().min(1).max(256);
+const passwordEveryoneReturnToSchema = z.string().max(2048).optional();
+
+/** A referrer saves a password only from a session that just proved the work email by code. */
+export const referrerPasswordSaveRequestSchema = z.strictObject({ password: passwordEveryonePasswordSchema });
+export type ReferrerPasswordSaveRequest = z.infer<typeof referrerPasswordSaveRequestSchema>;
+export const referrerPasswordSaveSuccessSchema = z.strictObject({ ok: z.literal(true) });
+
+/** A seeker saves a password only from a session that just proved the personal email by code. */
+export const seekerPasswordSaveRequestSchema = z.strictObject({ password: passwordEveryonePasswordSchema });
+export type SeekerPasswordSaveRequest = z.infer<typeof seekerPasswordSaveRequestSchema>;
+export const seekerPasswordSaveSuccessSchema = z.strictObject({ ok: z.literal(true) });
+
+/** A returning referrer signs in with the work email and password; the username stays the work email. */
+export const referrerPasswordSignInRequestSchema = z.strictObject({
+  email: passwordEveryoneEmailSchema,
+  password: passwordEveryonePasswordSchema,
+  returnTo: passwordEveryoneReturnToSchema,
+});
+export type ReferrerPasswordSignInRequest = z.infer<typeof referrerPasswordSignInRequestSchema>;

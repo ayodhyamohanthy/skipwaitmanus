@@ -7,10 +7,22 @@ export function renderReleaseLights(release) {
     "LIVE RELEASE — seven lights (D-212)",
     `Web SHA: ${release.sha ?? "unknown"} · API SHA: ${release.apiSha ?? "unknown"}`,
     ...release.lights.map(l => `${l.number}. ${l.label}: ${l.state} — ${l.detail}`),
-    releaseLandingHold(release) ? "Confirmed red: landings only are held except registered incident/release fixes; branch work continues."
+    releaseLandingHold(release) ? "Confirmed red: landings only are held except registered incident/release fixes and documentation-only pull requests (D-520 (5)); branch work continues."
       : "No confirmed live-release landing hold; unknown is not green and never holds work by itself.",
     "",
   ].join("\n");
+}
+
+export function renderReadAllowanceStatus(stats) {
+  const rest = Number(stats?.restCounted ?? 0);
+  const hits = Number(stats?.cacheHits304 ?? 0);
+  const gql = Number(stats?.graphqlFallbacks ?? 0);
+  const rem = stats?.remaining != null && Number.isFinite(stats.remaining) ? String(stats.remaining) : "unknown";
+  const reset = stats?.resetEpochSec && Number.isFinite(stats.resetEpochSec)
+    ? new Date(stats.resetEpochSec * 1000).toISOString().replace(/\.\d{3}Z$/, " UTC").replace("T", " ")
+    : "unknown";
+  const gqlPart = gql > 0 ? `, ${gql} via GraphQL fallback` : "";
+  return `GitHub reads: ${rest} counted REST, ${hits} from cache (304)${gqlPart} · allowance remaining: ${rem} (resets ${reset})`;
 }
 
 const CMD = "node scripts/next-task.mjs";
@@ -20,6 +32,7 @@ const land = [
   "Land under D-082: push the branch, open the pull request, mark it ready and turn on auto-merge (merge commit), and wait until every check on that exact commit is green and main's own CI is green.",
   "Then land it with GitHub's merge-commit button (`gh pr merge <number> --merge`; never `--admin`, `--squash` or `--rebase`, D-134 (6), D-200). If that push is refused because main moved, merge the latest origin/main into your branch, re-run the full gate, push, wait until every check on the new commit is green and merge again; never force-push.",
   "Watch main's CI and both deploys to the end and run the live check from docs/BRIEF.md \"How to ship\".",
+  "The merged pull request is already done for the picker: never open a follow-up pull request only to mark this row done or to record landing or live evidence; send that evidence in your `--report` note (D-520 (4)).",
   "If anything goes red, revert or fix your commit before anything else.",
   "After the live check: delete the task branch and its marker branches on origin and locally with `node scripts/branch-cleanup.mjs --apply --only <task id>`.",
 ];
@@ -39,7 +52,13 @@ const tagOf = who => {
 export const worktreeDirFor = (base, who) => `../skipwaitmanus-wt/${base}-${tagOf(who)}`;
 /** The picker never touches a folder itself; the session checks it before using it (D-388). */
 const REUSE = "(if it already exists and is clean, use it; if it holds uncommitted changes, stop and report instead of using it)";
-const worktree = (branch, who) => `Work in your own worktree, never by switching branches in a shared checkout: git fetch origin && git worktree add ${worktreeDirFor(slugOf(branch), who)} ${branch} ${REUSE}. Then run \`${INSTALL}\` before your first \`pnpm check\`: ${INSTALL_WHY}`;
+/**
+ * D-520 (3): a branch the picker handed you can be checked out, often with uncommitted changes, in another worktree of
+ * this clone (a quiet holder's). Git then refuses a second checkout and sessions reported the row blocked for days.
+ * The session saves that work to origin without touching the folder, then continues in its own detached worktree.
+ */
+export const salvageLine = (branch, who) => `If git refuses because ${branch} is already checked out in another worktree, or that worktree holds uncommitted changes, never report the row blocked: this pick is yours (D-520 (3)). Run \`node scripts/salvage-worktree.mjs <that worktree's folder> --as "${who}"\` (it saves those changes and any unpushed commits on origin under agent/salvage/ and never touches that folder), then \`git worktree add --detach ${worktreeDirFor(slugOf(branch), who)} origin/${branch}\`, merge the saved work in with \`git merge --no-edit <the commit it prints>\` when it belongs to this task, and push with \`git push origin HEAD:${branch}\`.`;
+const worktree = (branch, who) => `Work in your own worktree, never by switching branches in a shared checkout: git fetch origin && git worktree add ${worktreeDirFor(slugOf(branch), who)} ${branch} ${REUSE}. ${salvageLine(branch, who)} Then run \`${INSTALL}\` before your first \`pnpm check\`: ${INSTALL_WHY}`;
 /** D-085: origin is the only place other agents can see; a claim nobody pushes to for 2 hours is free again. */
 const keepAlive = who => `Push your branch after every commit. Before any step that may take over an hour without a commit (the full gate, a long test run), run \`${CMD} --heartbeat --as "${who}"\`: a claim nobody has pushed to for 2 hours is handed to the next agent (D-085). Before you stop for any reason, commit (a WIP commit is fine) and push.`;
 const unclear = "If anything is unclear, a test fails for a reason the packet does not give, or the call is the owner's: stop, write the question in your status line (your §3b row, or your line in the packet's Status section when the row is shared), push the branch and ask the owner. Never guess about money, sign-in, identity or privacy.";
@@ -58,15 +77,25 @@ const parkedLines = pick => (pick.parked ? [`BUILD AHEAD OF A HOLD (D-399): ${pi
 const refreshLines = pick => (pick.refresh ? [`KEEP A BUILT-AHEAD DRAFT CURRENT (D-407 (4)): ${pick.task.id} cannot land yet (a dependency, an owner call or a block holds it) and ${pick.refresh}, and nothing else was free, so you keep it ready instead of waiting. In its own branch: merge origin/main, keep both sides of any conflict, make required CI green on the draft and push; then \`${CMD} --report review\` with the new head. never land it, never mark it done, never clear a block and never make an owner call (prices, plan contents, legal text, the login rule, settings, secrets, spending, a production switch). Do not take on new packet work here unless the packet already decides it.`] : []);
 // D-412 (3): a pull request holding only status notes is unbuilt; it is never reviewed or landed as it is.
 const statusOnlyLines = pick => (pick.statusOnly ? [`STATUS NOTES ARE NOT THE BUILD (D-412): pull request ${pick.pr ?? "on this branch"} changes only documentation (the packet, the task list or other Markdown) while ${pick.task.id} owns code. Build the implementation the packet describes on this branch first; the picker hands out no review or landing for it until the pull request carries that code, and never mark the row done from status notes.`] : []);
+// PICKER-empty-landing (issue #3164): an open pull request whose own commits change no file is not built work.
+const emptyPullLines = pick => (pick.emptyPull ? [`AN EMPTY PULL REQUEST IS NOT THE BUILD (issue #3164): ${pick.pr ? `pull request ${pick.pr}` : "the pull request on this branch"} changes no file against main. Every commit on ${pick.work} beyond main is a claim or takeover marker, a merge of main or an empty status commit, so there is nothing to land or make green and GitHub would merge nothing. Build the work the packet describes on this branch, then the picker hands out its landing as usual.`] : []);
 const aheadLines = pick =>(pick.ahead?.length ? [`AHEAD OF ITS DEPENDENCIES (D-315): ${pick.ahead.join(", ")} ${pick.ahead.length === 1 ? "is" : "are"} not done yet, and nothing else was free, so you start this now instead of waiting. Work only on its own branch from current origin/main and open a draft pull request; never land it, never mark it done and never edit a dependency's files to make it pass. The picker withholds its review and landing until every dependency is done; then merge origin/main into the branch and adapt to what they changed. If the packet truly needs a dependency's output to go further, push what you have, report it with \`${CMD} --report review\`, and run the picker again for your next task.`] : []);
 const holding = pick => (pick.holds ? [`You also hold ${pick.holds.id} (${pick.holds.branch}). This higher priority needs hands first (D-085): your own work is pushed (the picker checked), and it stays yours for 2 hours; come back to it with \`${CMD} --claim\` as soon as this is done.`] : []);
 const isBugTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
 const bugRef = task => `Refs #${task.issueNumber}`;
 const bugTitle = task => isBugTask(task) ? `FIX BUG #${task.issueNumber} — ${task.title}` : `BUILD ${task.id} — ${task.title}`;
 const bugAssociation = task => `This is live issue work for ${bugRef(task)}. Keep the issue open until a later matching QA run proves the merged fix; never use \`Fixes #${task.issueNumber}\`, \`Closes #${task.issueNumber}\` or another closing keyword.`;
+// PICKER-bug-post-fix-failure (D-512, D-548): a re-offered issue is the next round after a landed fix that still failed QA.
+const bugRoundLine = task => {
+  const round = Number.isSafeInteger(task?.round) ? task.round : task?.bugRound;
+  return Number.isSafeInteger(round) && round >= 1
+    ? `Round ${round} fix: an earlier fix landed, but matching live QA still failed on a release containing its merge commit, so this issue is handed out again on ${task.branch}. Reproduce the failure named in the QA filer's newest comment first.`
+    : null;
+};
 
 function bugWorkSteps(task, who) {
   return [
+    ...(bugRoundLine(task) ? [bugRoundLine(task)] : []),
     bugAssociation(task),
     `Read the issue at ${task.issueUrl ?? `https://github.com/ayodhyamohanthy/skipwaitmanus/issues/${task.issueNumber}`} and the current packet ${task.packet}; reproduce the reported behavior twice before editing. Treat the issue as evidence, not approval to change owner-reserved product rules.`,
     `Implement the smallest root-cause fix on ${task.branch}, add a focused regression, and run the applicable checks plus the full gate after merging current origin/main.`,
@@ -286,9 +315,19 @@ function waitLines(pick, who) {
 
 const HEALTH = { done: "done", green: "GREEN", red: "RED", progress: "in progress", open: "not started", owner: "waits for the owner" };
 /** D-085: one board every agent reads — the priorities top down, green or not. */
+/** PICKER-priority (D-509): the open rows at each level, on one line; null when the rows carry no level. */
+const PRIORITY_ORDER = ["P0", "P1", "P2", "P3"];
+function priorityLine(rows) {
+  const counts = new Map(PRIORITY_ORDER.map(level => [level, 0]));
+  let any = false;
+  for (const r of rows) if (counts.has(r.priority)) { counts.set(r.priority, counts.get(r.priority) + 1); any = true; }
+  if (!any) return null;
+  return `Priority (D-509): ${PRIORITY_ORDER.map(level => `${level} ${counts.get(level)}`).join(" · ")} open. The highest level with eligible work is handed out first; first in, first out inside a level.`;
+}
+
 export function renderBoard(rows) {
   const lines = rows.map((r, i) => {
-    const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, HEALTH[r.health] ?? r.state, r.state];
+    const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, ...(r.priority ? [`${r.priority}${r.priorityRule ? ` (${r.priorityRule})` : ""}`] : []), HEALTH[r.health] ?? r.state, r.state];
     if (r.review) bits.push(`review ${r.review}${r.stage ? ` by ${r.stage}` : ""}`);
     else if (r.stage) bits.push(`unblocking: ${r.stage}`);
     // D-412 (4): a claim quiet past the 2-hour lease is free (D-085); name its last holder only as history.
@@ -298,6 +337,7 @@ export function renderBoard(rows) {
       if (r.quietHours !== null && r.quietHours !== undefined) bits.push(`quiet ${r.quietHours}h`);
     }
     if (r.pr) bits.push(r.pr);
+    if (r.prState) bits.push(`pr ${r.prState}`);
     if (r.pr && r.state !== "done") bits.push(`behind main ${Number.isSafeInteger(r.behindMain) && r.behindMain >= 0 ? r.behindMain : "unknown"}`);
     if (r.report) {
       bits.push(`report: ${r.report.status} — ${r.report.who}${r.report.note ? `: ${r.report.note}` : ""}`);
@@ -311,7 +351,8 @@ export function renderBoard(rows) {
     return bits.join(" · ");
   });
   const summaries = epicSummaries(rows).map(s => `${s.epic}: ${s.done}/${s.total} done, ${s.prs} PR, ${s.red} red, released: ${s.released.join(", ") || "none"}`);
-  return ["STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)", ...summaries, ...lines, ""].join("\n");
+  const levels = priorityLine(rows);
+  return ["STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)", ...(levels ? [levels] : []), ...summaries, ...lines, ""].join("\n");
 }
 
 /**
@@ -322,8 +363,10 @@ export function renderBoard(rows) {
 export function renderBoardSummary(rows) {
   const done = rows.filter(r => r.state === "done").length;
   const summaries = epicSummaries(rows).map(s => `${s.epic}: ${s.done}/${s.total} done, ${s.prs} PR, ${s.red} red, ${s.released.length} released`);
+  const levels = priorityLine(rows);
   return [
     "STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)",
+    ...(levels ? [levels] : []),
     ...summaries,
     `${rows.length} tasks, ${done} done. Every task, holder and report: node scripts/next-task.mjs --status`,
     "",
@@ -356,7 +399,11 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
     ]) + take;
     case "ceo": return head("CEO REVIEW (D-085)", [
       ...(pick.board ? [renderBoard(pick.board)] : []),
-      "Nothing is left for you: no red main, nothing of yours open, no block you may clear, no packet, review, landing or build. The queue:",
+      // PICKER-never-idle: a session the queue would have left waiting does this review instead (scripts/nextTaskStandIn.mjs).
+      ...(pick.standIn ? [
+        `The queue has nothing else you may take right now: ${pick.standIn.held}. That hold stands; this review is your work meanwhile, so you never wait. Run the picker again after it: held work is handed out as soon as it frees.`,
+        `Start with ${pick.standIn.focus}. Before you add a row, check the board and the open pull requests for one that already covers it.`,
+      ] : ["Nothing is left for you: no red main, nothing of yours open, no block you may clear, no packet, review, landing or build. The queue:"]),
       ...pick.skipped.map(s => `- ${s.id}: ${s.reason}`),
       ceoSteps(),
     ]);
@@ -394,11 +441,13 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
     ]) + take;
     case "architect": return head(`WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [
       `Any agent (D-109); Claude Code may revise it · lock ${pick.lock}${pick.from ? ` · taken over from ${pick.from}, quiet for 2 hours` : ""}`,
+      ...holding(pick),
       ...aheadLines(pick),
       architectSteps(pick, who, claimed),
     ]) + take;
     case "resync": return head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [
       `A decision newer than this task's stamp (${pick.task.syncedTo ?? "none"}) names it: no build, takeover, review, fix or landing until the packet is re-synced. Lock ${pick.lock}; any capable session may take it (D-202, D-200).`,
+      ...holding(pick),
       ...aheadLines(pick),
       resyncSteps(pick, who, register),
     ]) + take;
@@ -409,12 +458,15 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       ...refreshLines(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
+      ...emptyPullLines(pick),
+      ...statusOnlyLines(pick),
       resumeSteps(pick.task, who, pick.work),
     ]) + take;
     case "build": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `BUILD ${pick.task.id} — ${pick.task.title}`, [
       `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.task.branch}`,
       ...(pick.ciRunning ? ["main's CI is still running: you may start, but push nothing to main until it is green."] : []),
       ...(pick.overlaps?.length ? [`Shares owned files with open ${pick.overlaps.join(", ")} (D-309, D-314): build on your own branch in your own worktree, never in theirs. Whoever lands second merges origin/main and resolves the overlap, keeping both changes; never overwrite or revert their work.`] : []),
+      ...holding(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
       buildSteps(pick.task, who, date, pick.task.branch),
@@ -430,7 +482,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         case "architect": return head(`CONTINUE: WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, architectSteps({ ...pick, lockExists: true }, who, true)]);
         case "resync": return head(`CONTINUE: RESYNC ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, resyncSteps({ ...pick, lockExists: true }, who, register)]);
         case "unblock": return head(`CONTINUE: UNBLOCK ${pick.task.id} — ${pick.task.title}`, [intro, `${pick.report.who} reported it ${pick.report.status}${pick.report.note ? `: ${pick.report.note}` : ""}. Lock ${pick.lock}.`, unblockSteps(pick, who)]);
-        default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), resumeSteps(pick.task, who, pick.work)]);
+        default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), ...emptyPullLines(pick), resumeSteps(pick.task, who, pick.work)]);
       }
     }
     default: throw new Error(`unknown pick kind ${pick.kind}`);
@@ -453,10 +505,20 @@ export function renderResumeCommand(name) {
   return `If your client ends this conversation, start the next one with: node scripts/next-task.mjs --claim "${name}"`;
 }
 
+/** PICKER-priority (D-509): the level of the task a pick hands out and the rule that set it, right under its NEXT line. */
+function withPriorityLine(text, pick) {
+  if (!pick?.priority?.level) return text;
+  const lines = text.split("\n");
+  const at = lines.findIndex(line => line.startsWith("NEXT: "));
+  if (at < 0) return text;
+  lines.splice(at + 1, 0, `Priority ${pick.priority.level}${pick.priority.rule ? ` (${pick.priority.rule})` : ""}. The picker hands out the highest level with eligible work first: P0, then P1, P2, P3 (D-509).`);
+  return lines.join("\n");
+}
+
 export function renderPick(pick, context) {
-  const base = renderPickLegacy(pick, context);
+  const base = withPriorityLine(renderPickLegacy(pick, context), pick);
   // D-324: work goes on while main is red; landings do not.
   let text = pick.mainRedNote ? base + "\nmain is red right now (D-324): do this work on its own branch as usual, but land nothing and merge nothing into main until main's CI is green again. Merge origin/main into your branch once it is.\n" : base;
-  if (pick.releaseHold) text += `\nLive release ${pick.releaseHold.sha.slice(0, 8)} has red lights ${pick.releaseHold.lights.join(", ")}: landings only are held (D-212), not builds, fixes or packets. ${pick.releaseFix ? "This row is a registered repair. Revert the causal commit first only if evidence proves a code-only release caused the incident; never blindly revert schema or money changes. Every required CI, ownership and release gate still applies (D-370); no review is required." : "Work on your own branch and push it, but do not follow any landing instruction above until the release recovers. Only its explicitly registered repair may land."}\n`;
+  if (pick.releaseHold) text += `\nLive release ${pick.releaseHold.sha.slice(0, 8)} has red lights ${pick.releaseHold.lights.join(", ")}: landings only are held (D-212), not builds, fixes or packets. ${pick.releaseFix ? "This row is a registered repair. Revert the causal commit first only if evidence proves a code-only release caused the incident; never blindly revert schema or money changes. Every required CI, ownership and release gate still applies (D-370); no review is required." : "Work on your own branch and push it, but do not follow any landing instruction above until the release recovers. Only its explicitly registered repair and documentation-only pull requests may land (D-520 (5))."}\n`;
   return pick.provenanceRoute ? text + `\nExternal model route: ${pick.provenanceRoute}. Keep your actual operator/session name. Preserve --provenance on claims/reclaims and add --execution for a completed exact-head verdict/fix. Read docs/MODEL_PROVENANCE.md; route qualification alone is not execution evidence.\n` : text;
 }

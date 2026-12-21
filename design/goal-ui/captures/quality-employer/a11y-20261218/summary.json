@@ -1,0 +1,676 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "a11y",
+  "release": {
+    "api": "bb4cc39f607d36b49cff64e49ce69a1831a14309",
+    "web": "bb4cc39f607d36b49cff64e49ce69a1831a14309"
+  },
+  "roles": [
+    {
+      "role": "a11y-public",
+      "signIn": {
+        "ok": true,
+        "status": null
+      },
+      "routes": [
+        {
+          "route": "/",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/--screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-explore-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore/wipro",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-explore-wipro-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/jobs",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-jobs-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/sign-in",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-sign-in-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/pricing",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-pricing-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/help",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-help-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/--screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-explore-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore/wipro",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-explore-wipro-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/jobs",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-jobs-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": [
+            "a[aria-describedby]: passes once scrolled clear of the phone bottom bar",
+            "[id]: passes once scrolled clear of the phone bottom bar"
+          ]
+        },
+        {
+          "route": "/sign-in",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-sign-in-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/pricing",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-pricing-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/help",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-help-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        }
+      ]
+    },
+    {
+      "role": "a11y-seeker",
+      "signIn": {
+        "ok": true,
+        "status": 200
+      },
+      "routes": [
+        {
+          "route": "/requests",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-seeker/-requests-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/ask",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-seeker/-ask-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-seeker/-explore-composer-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Reach company search: PASS",
+            "Choose Wipro: PASS",
+            "Composer finished opening: yes",
+            "Reach Send referral request without sending: PASS"
+          ],
+          "remeasured": []
+        },
+        {
+          "route": "/requests",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-seeker/-requests-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/ask",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-seeker/-ask-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-seeker/-explore-composer-390.png",
+          "fails": [
+            "Reach company search: focus is not visible in the viewport"
+          ],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Reach company search: FAIL (focus is not visible in the viewport)"
+          ],
+          "remeasured": []
+        }
+      ]
+    },
+    {
+      "role": "a11y-referrer",
+      "signIn": {
+        "ok": true,
+        "status": 200
+      },
+      "routes": [
+        {
+          "route": "/sign-in",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-sign-in-referrer-intent-1280.png",
+          "fails": [
+            "Select work-email sign-in without sending a code: focus indicator is missing"
+          ],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Select work-email sign-in without sending a code: FAIL (focus indicator is missing)"
+          ],
+          "remeasured": []
+        },
+        {
+          "route": "/sign-in",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-sign-in-referrer-intent-390.png",
+          "fails": [
+            "Select work-email sign-in without sending a code: focus indicator is missing"
+          ],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Select work-email sign-in without sending a code: FAIL (focus indicator is missing)"
+          ],
+          "remeasured": []
+        },
+        {
+          "route": "/referrer-home",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-referrer-home-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/inbox",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-inbox-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/queue",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-queue-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/post-opportunity",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-post-opportunity-screen-1280.png",
+          "fails": [
+            "/post-opportunity | 1280px | label-content-name-mismatch (serious) | .border-g-ink → .hover_border-g-control-edge"
+          ],
+          "findings": [],
+          "violations": [
+            {
+              "rule": "label-content-name-mismatch",
+              "impact": "serious",
+              "selectors": [
+                ".border-g-ink",
+                ".hover_border-g-control-edge"
+              ]
+            }
+          ],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/conversation/:demo-request",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-conversation--demo-request-request-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Open this run's demo request: PASS",
+            "Reach Accept without deciding: PASS",
+            "Reach Pass without deciding: PASS"
+          ],
+          "remeasured": []
+        },
+        {
+          "route": "/referrer-home",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-referrer-home-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/inbox",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-inbox-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/queue",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-queue-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/post-opportunity",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-post-opportunity-screen-390.png",
+          "fails": [
+            "/post-opportunity | 390px | label-content-name-mismatch (serious) | .border-g-ink → .hover_border-g-control-edge"
+          ],
+          "findings": [],
+          "violations": [
+            {
+              "rule": "label-content-name-mismatch",
+              "impact": "serious",
+              "selectors": [
+                ".border-g-ink",
+                ".hover_border-g-control-edge"
+              ]
+            }
+          ],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/conversation/:demo-request",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-conversation--demo-request-request-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Open this run's demo request: PASS",
+            "Reach Accept without deciding: PASS",
+            "Reach Pass without deciding: PASS"
+          ],
+          "remeasured": []
+        }
+      ]
+    },
+    {
+      "role": "a11y-employer",
+      "signIn": {
+        "ok": true,
+        "status": 200
+      },
+      "routes": [
+        {
+          "route": "/employer",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-employer/-employer-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer/talent",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-employer/-employer-talent-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer/billing",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-employer/-employer-billing-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer/opportunities",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-employer/-employer-opportunities-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-employer/-employer-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer/talent",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-employer/-employer-talent-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer/billing",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-employer/-employer-billing-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/employer/opportunities",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-employer/-employer-opportunities-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        }
+      ]
+    }
+  ],
+  "demoRequest": {
+    "id": 182,
+    "ledgerKeys": [
+      "182#1",
+      "182#refund#1"
+    ],
+    "ledger": [
+      {
+        "id": 481,
+        "kind": "credit_spend",
+        "credits": -1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "182#1"
+        }
+      },
+      {
+        "id": 482,
+        "kind": "withdrawal_refund",
+        "credits": 1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "182#refund#1"
+        }
+      }
+    ],
+    "swept": [],
+    "withdrawn": [
+      182
+    ],
+    "remaining": []
+  },
+  "routeTiming": [
+    {
+      "route": "/post-opportunity",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 5152,
+      "headingMs": null,
+      "fails": [
+        "heading did not become visible"
+      ],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/post-opportunity",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4960,
+      "headingMs": null,
+      "fails": [
+        "heading did not become visible"
+      ],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 1268,
+      "headingMs": 5626,
+      "fails": [],
+      "lcpWithinBudget": true,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 1264,
+      "headingMs": 5142,
+      "fails": [],
+      "lcpWithinBudget": true,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/talent",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4312,
+      "headingMs": 4305,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/talent",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4184,
+      "headingMs": 4173,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/billing",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4960,
+      "headingMs": 4308,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/billing",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4944,
+      "headingMs": 4151,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/opportunities",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4348,
+      "headingMs": 4340,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/opportunities",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4124,
+      "headingMs": 4114,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    }
+  ]
+}

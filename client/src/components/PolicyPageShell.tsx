@@ -6,6 +6,7 @@ import { applySeo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { breadcrumbsFor, publicRoute } from "@shared/publicRoutes";
 import { GoalPolicyPage, goalPolicyLine } from "@/pages/goal/policy/GoalPolicyPage";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 /**
  * Shared reading-page props and SEO. Declared policy routes always use the
@@ -66,13 +67,13 @@ export function Breadcrumbs({ path, className = "mb-4" }: { path: string; classN
   if (trail.length < 2) return null;
   return (
     <nav aria-label="Breadcrumb" className={className}>
-      <ol className="flex flex-wrap items-center gap-1 text-xs font-semibold text-muted-foreground">
+      <ol className="flex flex-wrap items-center gap-1 text-xs font-semibold text-g-ink-2">
         {trail.map((crumb, index) => {
           const isLast = index === trail.length - 1;
           return (
             <li key={crumb.path} className="flex items-center gap-1" aria-current={isLast ? "page" : undefined}>
               {index > 0 ? <ChevronRight aria-hidden className="size-3" /> : null}
-              {isLast ? <span className="text-foreground">{crumb.label}</span> : <Link href={crumb.path} className="hover:text-foreground hover:underline">{crumb.label}</Link>}
+              {isLast ? <span className="text-g-ink">{crumb.label}</span> : <Link href={crumb.path} className="hover:text-g-ink hover:underline">{crumb.label}</Link>}
             </li>
           );
         })}
@@ -90,7 +91,7 @@ function sectionNumber(number: string): string {
 export function PolicySection({ number, title, children }: { number: string; title: string; children: ReactNode }) {
   return <section aria-labelledby={`policy-${number}`}>
     <h2 id={`policy-${number}`} className="scroll-mt-6 text-xl font-semibold">{sectionNumber(number)}. {title}</h2>
-    <div className="mt-3 space-y-3 leading-relaxed text-muted-foreground [&_strong]:text-foreground [&_ul]:space-y-3">{children}</div>
+    <div className="mt-3 space-y-3 leading-relaxed text-g-ink-2 [&_strong]:text-g-ink [&_ul]:space-y-3">{children}</div>
   </section>;
 }
 
@@ -136,15 +137,15 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
   // The live intro (including any acceptance clause) leads the reading column,
   // so the kit header stays eyebrow, title and date.
   const body = <>
-    {intro ? <p className="leading-relaxed text-muted-foreground">{intro}</p> : null}
+    {intro ? <p className="leading-relaxed text-g-ink-2">{intro}</p> : null}
     {children}
-    {footnote ? <p className="text-sm text-muted-foreground">{footnote}</p> : null}
-    {sections ? <p className="text-sm text-muted-foreground">Questions? Write to <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-foreground">{SUPPORT_EMAIL}</a>.</p> : null}
+    {footnote ? <p className="text-sm text-g-ink-2">{footnote}</p> : null}
+    {sections ? <p className="text-sm text-g-ink-2">Questions? Write to <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-g-ink">{SUPPORT_EMAIL}</a>.</p> : null}
   </>;
   const Content = embedded ? "div" : "main";
-  return <div data-skipwait-screen={screen} className={embedded ? "bg-background" : "min-h-screen bg-background"}>
+  return <div data-skipwait-screen={screen} className={embedded ? "bg-g-canvas" : "min-h-screen bg-g-canvas"}>
     {!embedded ? <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4">
-      <Link href="/" className="wordmark" aria-label="skipwait.me home"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="wordmark-logo" /></Link>
+      <Link href="/" className="wordmark" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="wordmark-logo" /></Link>
       <nav aria-label="Legal" className="flex gap-4 text-sm">
         {LEGAL_NAV.map(item => {
           const active = item.href === canonicalPath;
@@ -157,24 +158,24 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
       <div className="mb-6 flex min-h-7 items-center">{canonicalPath ? <Breadcrumbs path={canonicalPath} className="" /> : null}</div>
       <span className="eyebrow">{eyebrow}</span>
       <h1 className="mt-2 max-w-3xl text-4xl font-semibold sm:text-5xl">{heading}<span className="brand-dot">.</span></h1>
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-g-ink-2">
         <span>Last updated {updated}</span>
-        {status === "draft" ? <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">Draft · pending legal review</span> : null}
+        {status === "draft" ? <span className="rounded-full bg-g-surface-hover px-2.5 py-0.5 text-xs font-semibold text-g-ink">Draft · pending legal review</span> : null}
       </p>
-      {summary ? <section aria-labelledby="policy-summary" className="mt-8 rounded-3xl bg-accent p-6 text-accent-foreground">
+      {summary ? <section aria-labelledby="policy-summary" className="mt-8 rounded-3xl bg-g-surface-hover p-6 text-g-ink">
         <h2 id="policy-summary" className="font-semibold">The short version</h2>
         <ul className="mt-3 space-y-2">{summary.map(item => <li key={item} className="flex gap-2"><span aria-hidden>•</span>{item}</li>)}</ul>
       </section> : null}
       {sections ? <div className="mt-10 grid gap-10 md:grid-cols-[200px_minmax(0,1fr)]">
         <nav className="hidden md:block" aria-label="On this page">
           <ul className="sticky top-6 space-y-2 text-sm">
-            {sections.map(section => <li key={section.id}><a href={`#policy-${section.id}`} className="text-muted-foreground hover:text-foreground">{section.label}</a></li>)}
+            {sections.map(section => <li key={section.id}><a href={`#policy-${section.id}`} className="text-g-ink-2 hover:text-g-ink">{section.label}</a></li>)}
           </ul>
         </nav>
         <article className="min-w-0 space-y-10">{body}</article>
       </div> : <article className="mt-10 min-w-0 max-w-3xl space-y-10">{body}</article>}
-      <nav aria-label="Policies" className="mt-16 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-6 text-xs text-muted-foreground">
-        {policyLinks.map(link => <Link key={link.href} href={link.href} className="hover:text-foreground">{link.label}</Link>)}
+      <nav aria-label="Policies" className="mt-16 flex flex-wrap gap-x-4 gap-y-2 border-t border-g-hairline pt-6 text-xs text-g-ink-2">
+        {policyLinks.map(link => <Link key={link.href} href={link.href} className="hover:text-g-ink">{link.label}</Link>)}
       </nav>
     </Content>
   </div>;

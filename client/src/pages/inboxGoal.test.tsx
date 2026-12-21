@@ -12,6 +12,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import UnifiedInbox from "./UnifiedInbox";
 import { ThreadListAlias } from "./ThreadAlias";
 import { assertGoalPage } from "@/test/goalPageContract";
+// Resolve the route's dependencies before testing inbox behavior through its lazy wrapper.
+import "./goal/inbox/GoalInbox";
 
 const { authState, accessState, go } = vi.hoisted(() => ({
   authState: { isSignedIn: true },
@@ -20,7 +22,7 @@ const { authState, accessState, go } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, userId: "u1", getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
   useUser: () => ({ user: { id: "u1", emailAddresses: [{ emailAddress: "seeker@example.com" }] } }),
 }));
 vi.mock("wouter", () => ({
@@ -29,15 +31,29 @@ vi.mock("wouter", () => ({
   useRoute: () => [false, {}],
   Redirect: () => null,
 }));
-vi.mock("@/hooks/useReferrerAccess", () => ({
-  useReferrerAccess: () => accessState.status === "verified"
-    ? { status: "verified", access: { verified: true, domain: "quillmint.com", companyName: "Quillmint", companyInitials: "QU" } }
-    : accessState.status === "checking"
-      ? { status: "checking" }
-      : accessState.status === "error"
-        ? { status: "error", error: new Error("verification check failed"), retrying: false, retry: vi.fn() }
-        : { status: "unverified", access: { verified: false } },
-}));
+vi.mock("@/hooks/useReferrerAccess", async () => {
+  const { useQuery } = await import("@tanstack/react-query");
+  // Same query key as the real hook, so the step-up's invalidation re-reads the verdict and the inbox opens in place.
+  const key = (userId: string | null) => ["referrer-access", userId] as const;
+  return {
+    referrerAccessKey: key,
+    useReferrerAccess: () => {
+      // Observe the same query key the step-up invalidates (so confirming the code re-renders the page), and read
+      // the verdict from the mutable accessState this test controls.
+      useQuery({ queryKey: key("u1"), queryFn: async () => accessState.status, staleTime: 0 });
+      const status = accessState.status;
+      return status === "verified"
+        ? { status: "verified", access: { verified: true, domain: "quillmint.com", companyName: "Quillmint", companyInitials: "QU" } }
+        : status === "code_required"
+          ? { status: "code_required", access: { verified: true, domain: "quillmint.com", companyName: "Quillmint", companyInitials: "QU", codeRequired: true } }
+          : status === "checking"
+            ? { status: "checking" }
+            : status === "error"
+              ? { status: "error", error: new Error("verification check failed"), retrying: false, retry: vi.fn() }
+              : { status: "unverified", access: { verified: false } };
+    },
+  };
+});
 vi.mock("@/components/AppShell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div data-testid="app-shell">{children}</div> }));
 
 const GOAL_LINE = "Keep your referrals moving.";
@@ -50,9 +66,16 @@ const referringRow = (id: number, extra: Record<string, unknown> = {}) => ({ id,
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // BUG-2077: the referring side's one call, answered from the same handler as the two separate lists; a list the
+    // handler fails is missing from it, so the page reads that list separately.
+    if (String(url).includes("/api/referrer/home-bundle")) {
+      const list = (scope: string) => { const body = handler(`/api/company-referrals/inbox?scope=${scope}`, init); return body && typeof body === "object" && "__status" in body ? null : body ?? null; };
+      const verified = accessState.status === "verified";
+      return { ok: true, status: 200, json: async () => ({ access: { verifiedCompanyAccess: verified, workEmailDomain: verified ? "quillmint.com" : null }, inboxNew: verified ? list("new") : null, inboxCompleted: verified ? list("completed") : null, failed: [] }) };
+    }
     const body = handler(String(url), init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
-    return { ok: true, json: async () => body ?? {} };
+    return { ok: true, status: 200, json: async () => body ?? {} };
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -87,7 +110,39 @@ describe("goal inbox", () => {
     expect(screen.getByRole("heading", { name: /Waiting on them/ })).toBeTruthy();
     expect(screen.getByText("Accepted")).toBeTruthy();
     expect(screen.getByText("Waiting")).toBeTruthy();
-    expect(screen.getByLabelText(/2 unread/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /2 unread/ })).toBeTruthy();
+  });
+
+  it("keeps withdrawn, closed, declined and expired requests out of the active inbox groups", async () => {
+    stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return {
+        requests: [
+          askingRow(1, { status: "withdrawn", referrerId: null }),
+          askingRow(2, { status: "closed", referrerId: null }),
+          askingRow(3, { status: "declined", referrerId: 42 }),
+          askingRow(4, { status: "pending", referrerId: null, queueStatus: "available_for_review" }),
+        ],
+      };
+      return { requests: [] };
+    });
+    render(<Page />);
+    expect(await screen.findByText(/Product Designer 4/)).toBeTruthy();
+    expect(screen.queryByText("Withdrawn")).toBeNull();
+    expect(screen.queryByText("Closed")).toBeNull();
+    expect(screen.queryByText("Declined")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Product Designer 1/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Product Designer 2/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^All.*1/ }) ?? screen.getByRole("button", { name: /^All/ })).toBeTruthy();
+  });
+
+  it("gives a verified referrer with no conversations a role-aware empty state that never says Find a referrer", async () => {
+    accessState.status = "verified";
+    stubFetch(() => ({ requests: [] }));
+    render(<Page />);
+    expect(await screen.findByText("No conversations yet.")).toBeTruthy();
+    const cta = screen.getByRole("link", { name: "Review new requests" });
+    expect(cta.getAttribute("href")).toBe("/queue");
+    expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
   });
 
   it("shows the loading skeleton while the lists are still in flight, never an empty inbox", async () => {
@@ -165,11 +220,35 @@ describe("goal inbox", () => {
     expect(screen.queryByText(/We couldn't load your inbox/)).toBeNull();
   });
 
-  it("gates a signed-out visitor on one sign-in commit and fetches nothing", async () => {
+  it("does not retry an old referrer failure after verified access is lost", async () => {
+    accessState.status = "verified";
+    let mineReady = false;
+    const fetchMock = stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return mineReady ? { requests: [askingRow(5)] } : { __status: 503, error: "Requests unavailable" };
+      if (url.includes("scope=new")) return { __status: 503, error: "Referrer inbox unavailable" };
+      return { requests: [] };
+    });
+    const client = queryClient();
+    const { rerender } = render(<QueryClientProvider client={client}><UnifiedInbox /></QueryClientProvider>);
+    await screen.findByText("We couldn't load your inbox.");
+    const beforeRetry = fetchMock.mock.calls.filter(([url]) => /home-bundle|inbox\?scope=/.test(String(url))).length;
+    expect(beforeRetry).toBeGreaterThan(0);
+    accessState.status = "unverified";
+    rerender(<QueryClientProvider client={client}><UnifiedInbox /></QueryClientProvider>);
+    mineReady = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Quillmint/)).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => /home-bundle|inbox\?scope=/.test(String(url))).length).toBe(beforeRetry);
+    expect(screen.queryByRole("button", { name: /^Referring/ })).toBeNull();
+  });
+
+  it("gates a signed-out visitor on one sign-in commit, offers the referrer work-email sign-in and fetches nothing", async () => {
     authState.isSignedIn = false;
     const fetchMock = stubFetch(() => ({ requests: [] }));
     const { container } = render(<Page />);
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
     expect(() => assertGoalPage(container, { goalLine: GOAL_LINE })).not.toThrow();
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals")).length).toBe(0);
   });
@@ -264,8 +343,10 @@ describe("goal inbox", () => {
   it("renders the released inbox without a surface override", async () => {
     stubFetch((url) => (url.includes("/api/company-referrals/mine") ? { requests: [askingRow(5)] } : { requests: [] }));
     render(<Page />);
-    const row = await screen.findByRole("link", { name: /Your referrer · Quillmint, Product Designer 5, Accepted/ });
+    const row = await screen.findByRole("link", { name: /^Your referrer · Quillmint\s*Accepted\s*Product Designer 5/ });
     expect(row.getAttribute("href")).toBe("/conversation/5");
+    // WCAG 2.5.3 label in name (#1950, #2065): the row is named by the text a person sees, never a different aria-label.
+    expect(row.hasAttribute("aria-label")).toBe(false);
     expect(screen.getByRole("heading", { level: 1, name: GOAL_LINE })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Your next step" })).toBeTruthy();
   });
@@ -276,5 +357,50 @@ describe("goal inbox", () => {
     expect(await screen.findByText(GOAL_LINE)).toBeTruthy();
     expect(screen.getByTestId("app-shell")).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Reply" })).toBeTruthy();
+  });
+
+  it("says a row's unread count to screen readers inside the row's own name (#1950)", async () => {
+    stubFetch((url) => (url.includes("/api/company-referrals/mine") ? { requests: [askingRow(5, { unreadMessageCount: 2 })] } : { requests: [] }));
+    render(<Page />);
+    const row = await screen.findByRole("link", { name: /^Your referrer · Quillmint.*2 unread$/ });
+    expect(row.hasAttribute("aria-label")).toBe(false);
+  });
+});
+
+// D-057 / D-901: a verified referrer signed in with a personal login (Google, personal email or password) has no
+// work-email proof in this session. Every other referrer surface shows the in-session step-up; /inbox must too,
+// never the seeker empty state, and the Referring side opens in place once the code is confirmed.
+describe("goal inbox in a personal-login session", () => {
+  it("shows the work-email step-up instead of the seeker empty state and fetches no referring data", async () => {
+    accessState.status = "code_required";
+    const fetchMock = stubFetch(() => ({ requests: [] }));
+    render(<Page />);
+    expect(await screen.findByText("Confirm you still work at Quillmint with a code to your work email.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
+    expect(screen.queryByText("No conversations yet.")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Referring/ })).toBeNull();
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.some(url => url.includes("/api/referrer/home-bundle") || url.includes("/api/company-referrals/inbox"))).toBe(false);
+    expect(urls.some(url => url.includes("/api/auth/otp") || url.includes("/sign-in"))).toBe(false);
+  });
+
+  it("opens the Referring side in place after the work-email code is confirmed", async () => {
+    accessState.status = "code_required";
+    const fetchMock = stubFetch((url) => {
+      if (url.endsWith("/api/referrer/step-up/send")) return { sent: true, challengeId: "c".repeat(43), expiresAt: "2026-12-20T12:10:00.000Z" };
+      if (url.endsWith("/api/referrer/step-up/verify")) return { verified: true, expiresAt: "2026-12-21T00:00:00.000Z" };
+      if (url.includes("/api/company-referrals/mine")) return { requests: [] };
+      if (url.includes("scope=new")) return { requests: [referringRow(9)] };
+      return { requests: [] };
+    });
+    render(<Page />);
+    fireEvent.change(await screen.findByLabelText("Work email"), { target: { value: "ref@quillmint.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
+    accessState.status = "verified";
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByRole("button", { name: /Referring/ })).toBeTruthy();
+    expect(await screen.findByText("New referral request")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);
   });
 });
