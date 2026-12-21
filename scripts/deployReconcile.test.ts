@@ -10,10 +10,12 @@ const directories: string[] = [];
 
 type Answers = {
   health?: { commitSha?: string } | null;
+  webHtml?: string | null;
   commits?: string[];
   ci?: Record<string, string | null>;
+  compare?: { status?: string; files?: Array<{ filename: string }> } | null;
   deployRuns?: string[];
-  deployRunObjects?: Array<{ status: string; conclusion: string | null; updated_at?: string }>;
+  deployRunObjects?: Array<{ status: string; conclusion: string | null; updated_at?: string; head_sha?: string; created_at?: string }>;
   dispatchStatus?: number;
 };
 
@@ -30,7 +32,12 @@ const server = createServer((request, response) => {
     if (!answers.health) { response.writeHead(503); response.end("down"); return; }
     return json(answers.health);
   }
+  if (url.pathname === "/") {
+    if (answers.webHtml === null || answers.webHtml === undefined) { response.writeHead(503); response.end("down"); return; }
+    response.writeHead(200, { "content-type": "text/html" }); response.end(answers.webHtml); return;
+  }
   if (url.pathname === "/dispatched") return json({ dispatched });
+  if (url.pathname.includes("/compare/")) return json(answers.compare ?? { status: "ahead", files: [] });
   if (url.pathname.endsWith("/commits")) return json((answers.commits ?? []).map(sha => ({ sha })));
   if (url.pathname.endsWith("/actions/runs")) {
     const sha = url.searchParams.get("head_sha");
@@ -153,6 +160,102 @@ describe("reconcile production with main", () => {
     const dispatched = await server.dispatched();
     await server.close();
     expect(result.stderr).toContain("no commit sha");
+    expect(dispatched).toHaveLength(0);
+  });
+});
+
+const webHtml = (sha: string) => `<html><head><meta name="git-commit" content="${sha}" /></head><body>skipwait</body></html>`;
+const webRun = (base: string, env: Record<string, string> = {}) => run(base, { DEPLOY_TARGET: "web", SKIPWAIT_WEB_URL: `${base}/`, ...env });
+const OLD = "1".repeat(40);
+const NEW = "2".repeat(40);
+const SAME = "3".repeat(40);
+const LIVE = "4".repeat(40);
+
+describe("reconcile the live web with main (D-982)", () => {
+  it("dispatches Deploy Web when the live web is behind the newest green main commit with web-path changes", async () => {
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: [NEW, OLD],
+      ci: { [NEW]: "success", [OLD]: "success" },
+      compare: { status: "ahead", files: [{ filename: "client/src/pages/Explore.tsx" }] },
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("dispatching deploy-pages.yml");
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]).toContain("deploy-pages.yml");
+  });
+
+  it("does nothing when the live web already carries the newest green commit", async () => {
+    const server = await serve({ webHtml: webHtml(SAME), commits: [SAME], ci: { [SAME]: "success" } });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("nothing owed");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("does nothing when no web-path file changed since the live web", async () => {
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: [NEW],
+      ci: { [NEW]: "success" },
+      compare: { status: "ahead", files: [{ filename: "docs/DEPLOY.md" }, { filename: "server/db.ts" }] },
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("no web-path change");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("does nothing when a Deploy Web run for that commit is already queued or running", async () => {
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: [NEW],
+      ci: { [NEW]: "success" },
+      compare: { status: "ahead", files: [{ filename: "client/src/App.tsx" }] },
+      deployRunObjects: [{ status: "queued", conclusion: null, head_sha: NEW, created_at: new Date().toISOString() }],
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toMatch(/already (queued|pending|in_progress|waiting)/);
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("refuses to guess when the live web commit cannot be read", async () => {
+    const server = await serve({ webHtml: null, commits: [NEW], ci: { [NEW]: "success" } });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("could not read the live web commit");
+    expect(result.stderr).toContain("refusing to guess");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("refuses to guess when the live web page has no full git-commit meta tag", async () => {
+    const server = await serve({ webHtml: "<html><head></head></html>", commits: [NEW], ci: { [NEW]: "success" } });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("could not read the live web commit");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("refuses to override a live web commit that is not an ancestor of the target", async () => {
+    const server = await serve({
+      webHtml: webHtml(LIVE),
+      commits: [NEW],
+      ci: { [NEW]: "success" },
+      compare: { status: "diverged", files: [{ filename: "client/src/App.tsx" }] },
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("not an ancestor");
     expect(dispatched).toHaveLength(0);
   });
 });

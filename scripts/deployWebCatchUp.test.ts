@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decideCatchUp, liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
+import { decideCatchUp, incidentCommitOf, incidentSuperseded, liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 // DEPLOY-web-catch-up (D-388): a web deploy refused while main was red ships by itself once main is green.
 const workflowText = (file: string) => readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), "utf8");
@@ -109,5 +109,39 @@ describe("the catch-up workflow", () => {
     expect(PAGES).toMatch(/^ {2}workflow_dispatch:/m);
     expect(PAGES).not.toMatch(/workflow_run/);
     expect(PAGES).toMatch(/run: node scripts\/require-green-release\.mjs --target web\s*$/m);
+  });
+});
+
+describe("superseded Deploy Web incidents (D-982)", () => {
+  const INCIDENT = "0e26cfb762bea1256e24f0a31fcfe1a2d35fd021";
+  const LIVE = "1bec87b3a29da86596e3085d0322b3ff0c1e2241";
+
+  it("reads the incident commit from the notify body", () => {
+    expect(incidentCommitOf(`Deploy cancelled — workflow: Deploy Web (Cloudflare Pages), commit: ${INCIDENT}, run: https://github.com/o/r/actions/runs/1`)).toBe(INCIDENT);
+    expect(incidentCommitOf("no commit here")).toBeNull();
+    expect(incidentCommitOf("commit: abc123")).toBeNull();
+    expect(incidentCommitOf(null)).toBeNull();
+  });
+
+  it("closes a superseded incident when the live web carries a newer commit", () => {
+    expect(incidentSuperseded({ incidentCommit: INCIDENT, liveCommit: LIVE, liveHealthy: true, liveIsAhead: true })).toBe(true);
+  });
+
+  it("keeps a newer incident open when the live web is older or the same", () => {
+    expect(incidentSuperseded({ incidentCommit: LIVE, liveCommit: INCIDENT, liveHealthy: true, liveIsAhead: false })).toBe(false);
+    expect(incidentSuperseded({ incidentCommit: LIVE, liveCommit: LIVE, liveHealthy: true, liveIsAhead: true })).toBe(false);
+  });
+
+  it("keeps the incident open when the live web cannot be read", () => {
+    expect(incidentSuperseded({ incidentCommit: INCIDENT, liveCommit: null, liveHealthy: false, liveIsAhead: false })).toBe(false);
+    expect(incidentSuperseded({ incidentCommit: INCIDENT, liveCommit: LIVE, liveHealthy: false, liveIsAhead: true })).toBe(false);
+  });
+
+  it("the notify step closes superseded incidents and keeps the success-run close and duplicate guard", () => {
+    expect(PAGES).toContain("Superseded: live web carries");
+    expect(PAGES).toContain("compareCommitsWithBasehead");
+    expect(PAGES).toContain('name="git-commit"');
+    expect(PAGES).toContain("if (status === 'success')");
+    expect(PAGES).toContain("matching.length > 0");
   });
 });
