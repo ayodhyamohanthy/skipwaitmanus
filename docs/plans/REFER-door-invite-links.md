@@ -98,7 +98,4 @@ checked 21 Dec 2026 at main `8099c2754`.
 
 ## Status
 
-- `REFER-door-invite-links`: registered by D-987 (CEO review), packet ready, with
-  `dependsOn: REFER-door-referrer-pages`. That D-973 task is on `main` and `todo`; PR #4147 only
-  registered it. Do not start until the helper (`referDoorHref(returnTo)`) lands. The row is `todo`
-  and not for this session. This is not an owner question.
+- `REFER-door-invite-links`: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2d69 — 2026-12-21 — branch agent/queue/refer-door-invite-links. Started ahead of its dependency (D-315): `REFER-door-referrer-pages` is still in progress and `referDoorHref` is not on main yet; red-first tests are pushed, the page changes wait for the helper to land.
