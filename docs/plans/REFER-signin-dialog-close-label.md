@@ -1,0 +1,76 @@
+# REFER-signin-dialog-close-label: the /referrer sign-in dialog's close button is labelled "Close setup"
+
+| Field | Value |
+|---|---|
+| Task / tier | `REFER-signin-dialog-close-label` / Tier 2 |
+| Lane / branch | `refer-signin-dialog-close-label` / `agent/queue/refer-signin-dialog-close-label` |
+| Packet | `docs/plans/REFER-signin-dialog-close-label.md` |
+| Checked | main `935c38b34`, D-PENDING |
+| Depends on | none |
+
+## Why
+
+`GoalSignInDialog` (`client/src/pages/goal/referrer/GoalReferrer.tsx`) is the `/referrer` work-email
+sign-in dialog. Its close button carries the label of the other dialog on the same page:
+
+```tsx
+// sign-in dialog, :131
+<button type="button" aria-label="Close setup" onClick={close} ...><X ... /></button>
+...
+<h2 id="goal-referrer-sign-in-title" ...>Sign in with your work email.</h2>   // :136
+```
+
+The setup dialog at `:188` correctly uses `aria-label="Close setup"`. So a screen-reader user on
+`/referrer` (desktop or phone) hears "Close setup" for the sign-in dialog, which names a different
+action (D-153: names state the actual action). The tests click it by that wrong name:
+`client/src/pages/referrer.otp.test.tsx:146` and `client/src/pages/referrerGoal.test.tsx:83`.
+
+No open row or pull request covers it (board and open PRs checked 22 Dec 2026):
+`REFER-door-referrer-pages` (D-973) and `REFER-door-remaining-entries` (D-1017) are the `/refer`
+door entries.
+
+## What to build (`owns`)
+
+- **`client/src/pages/goal/referrer/GoalReferrer.tsx`**: change the sign-in dialog's close button
+  `aria-label` (`:131`) from `"Close setup"` to `"Close sign in"` (or `"Close sign-in"`). Keep the
+  setup dialog's `"Close setup"` (`:188`) unchanged.
+- **`client/src/pages/referrer.otp.test.tsx`** and **`client/src/pages/referrerGoal.test.tsx`**:
+  update the two clicks (`:146` and `:83`) to the new name; add a red-first assertion that the
+  sign-in dialog's close button is not named "Close setup" and the setup dialog's stays "Close
+  setup".
+- **This packet**: Status line and evidence.
+- **`docs/plans/tasks/1359-REFER-signin-dialog-close-label.json`** and
+  **`docs/plans/assignments.json`**: the row (`node scripts/taskRows.mjs --write` canonical form).
+
+No server, API shape, schema, migration, route, switch, environment key, dependency, price, money,
+login method, identity, privacy, legal-text or ranking-order change.
+
+## 10/10 precheck (D-437)
+
+- **Any referrer on desktop or phone, including screen-reader users:** the sign-in dialog's close
+  button says "Close sign in"; the setup dialog's stays "Close setup".
+- **Truth:** the button name matches the action it takes.
+- **Known behaviour unchanged:** closing the sign-in dialog still dismisses it and keeps the
+  overview reachable; the setup dialog is unchanged.
+- **Failure stays honest:** no new error path.
+- **No new cost or risk:** one aria-label and two test updates.
+
+## Acceptance
+
+- Red-first test fails on the old "Close setup" label for the sign-in dialog and passes after;
+  the referrer sign-in and setup suites stay green; `pnpm check`, design-token audit, migration
+  lint, deploy-trigger check and `pnpm build` pass; required CI green on the exact head (D-082).
+- After deploy, the `/referrer` sign-in dialog's close button is named "Close sign in" and the
+  setup dialog's close button stays "Close setup".
+- No schema, migration, switch, environment key, dependency, price, money, login method, identity,
+  privacy, legal or ranking-order change.
+
+## Sources
+
+- Code read 22 Dec 2026 (main `935c38b34`): `client/src/pages/goal/referrer/GoalReferrer.tsx:131,136,188`;
+  `client/src/pages/referrer.otp.test.tsx:146`; `client/src/pages/referrerGoal.test.tsx:83`.
+- D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- REFER-signin-dialog-close-label: todo — registered by CEO review (D-PENDING) — 2026-12-22.

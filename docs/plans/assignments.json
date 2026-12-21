@@ -35083,6 +35083,28 @@
       ],
       "syncedTo": "D-1027",
       "note": "Owner (01:48, 22 Dec 2026, relayed by Main): do not build a separate browser client for HCLTech, Wipro and SAP; fold all three into careers_page and record the reason on each. Measured 22 Dec 2026 with our bot user agent: careers.hcltech.com/jobs.rss answers 200 with 136,934 bytes of HTML whose 19 item blocks are marketing banners and zero postings, and /search/?q=&startrow=0 is titled HCLTech Jobs with 0 data-row, 0 jobTitle-link, 0 /job/ links and no Results label, so it is client-rendered; robots allows /search/ and /job/ and it is a SuccessFactors tenant on hcm55.sapsf.eu, so the provider and the reader are right and the page is the obstacle. careers.wipro.com/search/ returns the shell with no job links and jobs.rss returns HTML. SAP answers 403 to a plain fetch, so its total is not readable at all. Acceptance, explicit because the row carries more than one employer: a host is covered when its listing renders and the catalog serves its roles with a count compared against the portal's own total. The reader is reusable and must not be rewritten per host: parseSuccessFactorsJobs, the pagination, the total, the host-keyed admission (D-1033), the identity clamp and the publication path are shared, and what varies per host is only how the listing is obtained."
+    },
+    {
+      "id": "REFER-signin-dialog-close-label",
+      "title": "The /referrer sign-in dialog's close button is labelled \"Close setup\": label it \"Close sign in\" and keep the setup dialog's \"Close setup\" (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-signin-dialog-close-label.md",
+      "tier": 2,
+      "lane": "refer-signin-dialog-close-label",
+      "branch": "agent/queue/refer-signin-dialog-close-label",
+      "status": "todo",
+      "syncedTo": "D-1039",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "docs/plans/REFER-signin-dialog-close-label.md",
+        "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 935c38b34): client/src/pages/goal/referrer/GoalReferrer.tsx:131 renders the sign-in dialog's close button with aria-label=\"Close setup\" while the dialog's own title (:136) is \"Sign in with your work email.\" (the setup dialog at :188 correctly uses \"Close setup\"); a screen-reader user on /referrer (desktop or phone) hears \"Close setup\" for the sign-in dialog, which names a different action (D-153: names state the actual action); tests click it by that wrong name (client/src/pages/referrer.otp.test.tsx:146, client/src/pages/referrerGoal.test.tsx:83). Fix per packet docs/plans/REFER-signin-dialog-close-label.md: in client/src/pages/goal/referrer/GoalReferrer.tsx change the sign-in dialog's close button aria-label (:131) from \"Close setup\" to \"Close sign in\" (or \"Close sign-in\"); keep the setup dialog's \"Close setup\" (:188) unchanged; update client/src/pages/referrer.otp.test.tsx:146 and client/src/pages/referrerGoal.test.tsx:83 to click the new name; red-first test asserting the sign-in dialog's close button is not named \"Close setup\" and the setup dialog's stays \"Close setup\". No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-signin-dialog-close-label.md."
     }
   ]
 }
