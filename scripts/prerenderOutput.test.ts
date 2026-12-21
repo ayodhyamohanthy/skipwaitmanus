@@ -671,6 +671,15 @@ describe("the guides are pages, not link stubs", () => {
  */
 const MIN_INBOUND_SOURCES = 3;
 
+/**
+ * D-973 (REFER-door-referrer-pages): the referrer workspace `/referrer` is entered through the
+ * referrer's door `/refer` — the employer-policy question and the five rules come before the
+ * work-email sign-in — so the marketing pages and snapshots link to `/refer` instead. The
+ * workspace stays in the sitemap; the door is its one entry, and the door itself must be well
+ * linked (checked below).
+ */
+const DOOR_ENTRY_ROUTES: Readonly<Record<string, string>> = { "/referrer": "/refer" };
+
 /** Every internal path the written page links to, trailing slashes normalized. */
 function outboundTargets(routePath: string): Set<string> {
   const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
@@ -686,9 +695,12 @@ describe("every public route is reachable from the rest of the site", () => {
   it("leaves no public page an orphan or a one-link page", () => {
     const thin = PUBLIC_ROUTES
       .map(route => ({ route: route.route, sources: inboundSources(route.route) }))
-      .filter(entry => entry.sources.length < MIN_INBOUND_SOURCES)
+      .filter(entry => entry.sources.length < MIN_INBOUND_SOURCES && DOOR_ENTRY_ROUTES[entry.route] === undefined)
       .map(entry => `${entry.route} (${entry.sources.length}: ${entry.sources.join(", ") || "nothing"})`);
     expect(thin, `linked from fewer than ${MIN_INBOUND_SOURCES} pages`).toEqual([]);
+    for (const [route, door] of Object.entries(DOOR_ENTRY_ROUTES)) {
+      expect(inboundSources(door).length, `${door} is the entry for ${route}`).toBeGreaterThanOrEqual(MIN_INBOUND_SOURCES);
+    }
   });
 
   it("links each public route to at least two others, so nothing is a dead end", () => {
