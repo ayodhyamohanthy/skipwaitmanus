@@ -170,8 +170,20 @@ export function companyInitialsFromDomain(domain: string): string {
 }
 
 /** "Go Neutrinos" -> "go-neutrinos"; empty when the name has no letters or digits. */
+/**
+ * How much of a name the slug sees. Far beyond the 48-character column and beyond any real company name, and
+ * small enough that a pathological input cannot make the regexes below do polynomial work.
+ */
+export const COMPANY_SLUG_SOURCE_MAX = 256;
+
 export function deriveCompanySlug(name: string): string {
-  return name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/g, "");
+  // CodeQL js/polynomial-redos (high, alert on shared/companies.ts): the anchored alternation `^-+|-+$` can
+  // backtrack polynomially over a long run of separators. The input is therefore bounded BEFORE any of those
+  // regexes run, so the worst case is a fixed 256-character scan instead of an unbounded one. Leading separators
+  // are stripped first with one anchored quantifier, which is linear, so a name with a long hyphen prefix keeps
+  // the real text after it.
+  const source = String(name ?? "").normalize("NFKD").toLowerCase().replace(/^[^a-z0-9]+/, "").slice(0, COMPANY_SLUG_SOURCE_MAX);
+  return source.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/g, "");
 }
 
 /**
