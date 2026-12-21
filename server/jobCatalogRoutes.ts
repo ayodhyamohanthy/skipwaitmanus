@@ -154,6 +154,10 @@ const createSourceBodySchema = z
 
 const EMPTY_FACETS = { locations: {}, levels: {}, functions: {} };
 
+/** How long a seed may publish inside the read that admitted it (JOBS-seed-publishes). A one-request board answers in
+ *  well under a second; a paged board that misses this leaves the read honest and the hourly sweep picks it up. */
+const SEED_PUBLISH_TIMEOUT_MS = 15_000;
+
 function publishedTime(job: StoredCatalogJob): number | null {
   if (!job.publishedAt) return null;
   const time = Date.parse(job.publishedAt);
@@ -551,18 +555,64 @@ export function createJobCatalogRefresher(): (source: CatalogSourceRow) => void 
 }
 
 /**
+ * Default seed publisher (JOBS-seed-publishes, owner 22 Dec 2026): run a source that has never published through the
+ * sweep's own write path, once, before the read that found it is answered. A seeded source used to be visible and
+ * empty until the next hourly sweep - Deloitte answered 200 with zero jobs at 01:13 on 22 Dec 2026 for exactly that
+ * reason. Returns true when the publish applied, so the caller re-reads the row instead of serving the seed's copy.
+ * A source that has already published costs one date check and no request.
+ */
+export function createSeededSourcePublisher(timeoutMs = SEED_PUBLISH_TIMEOUT_MS): (source: CatalogSourceRow) => Promise<boolean> {
+  return async (source) => {
+    if (source.lastFetchedAt) return false;
+    const store = await createDrizzleCatalogSyncStore();
+    // Bounded: a 60-page SuccessFactors board is read within the sweep's own budget, not inside a page request. A
+    // board that does not answer in time answers false here, the read says unavailable, and the sweep still has it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); });
+    try {
+      return await Promise.race([syncOneSource(source, store, new Date()).then((outcome) => outcome.ok), deadline]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+}
+
+/**
  * D-394 release: the reviewed boards are seeded by the daily job-catalog-sync, so on the day the switch goes on
  * no company has a source until the next run. When a company has none, seed the reviewed boards once per process
  * (insert-if-missing, idempotent) and look again; the existing stale-source refresh then fetches that board. A
  * failed seed is reported and may be retried by a later read.
+ *
+ * JOBS-seed-publishes (owner, 22 Dec 2026): the seed only wrote the row, so the seeded employer read as verified and
+ * served nothing until the hourly sweep reached it. When a `publish` is supplied it runs in the same read - awaited,
+ * through `syncOneSource`, the same write path the sweep and the admin create use - and the row is re-read, so the
+ * first visitor after a seed sees the jobs. A source that has never published and cannot publish answers no source
+ * rather than a verified one with nothing behind it: the route then says unavailable, which is what it is.
  */
-export function sourceLookupWithSeed<T>(getSource: (companyId: number) => Promise<T | null>, seed: () => Promise<unknown>): (companyId: number) => Promise<T | null> {
+export function sourceLookupWithSeed<T extends { lastFetchedAt: Date | null }>(
+  getSource: (companyId: number) => Promise<T | null>,
+  seed: () => Promise<unknown>,
+  publish?: (source: T) => Promise<boolean>,
+): (companyId: number) => Promise<T | null> {
   let seeded: Promise<boolean> | null = null;
   return async (companyId) => {
-    const found = await getSource(companyId);
-    if (found) return found;
-    seeded ??= seed().then(() => true, (error: unknown) => { seeded = null; captureServerError(error, { lane: "job-catalog-seed-on-read" }); return false; });
-    return (await seeded) ? getSource(companyId) : null;
+    let found = await getSource(companyId);
+    if (!found) {
+      seeded ??= seed().then(() => true, (error: unknown) => { seeded = null; captureServerError(error, { lane: "job-catalog-seed-on-read" }); return false; });
+      if (!(await seeded)) return null;
+      found = await getSource(companyId);
+    }
+    if (!found || !publish) return found;
+    let published = false;
+    try {
+      published = await publish(found);
+    } catch (error) {
+      captureServerError(error, { lane: "job-catalog-seed-publish", sourceId: found && "id" in found ? (found as { id?: number }).id : undefined });
+      published = false;
+    }
+    if (published) return (await getSource(companyId)) ?? found;
+    // Verified by its evidence but never published: nothing behind it yet, so it is not served as a listed source.
+    return found.lastFetchedAt ? found : null;
   };
 }
 
@@ -583,6 +633,7 @@ export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogSto
     getSourceForCompany: sourceLookupWithSeed(
       async (companyId: number) => (await lazy()).getSourceForCompany(companyId),
       async () => { const db = await getDb(); if (db) await seedJobSourcesIfMissing(db); },
+      createSeededSourcePublisher(),
     ),
     listCatalogJobs: async (companyId: number) => (await lazy()).listCatalogJobs(companyId),
   };
@@ -615,6 +666,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       getSourceForCompany: sourceLookupWithSeed(
         async (companyId) => (await store()).getSourceForCompany(companyId),
         async () => { const db = await getDb(); if (db) await seedJobSourcesIfMissing(db); },
+        createSeededSourcePublisher(),
       ),
       listCatalogJobs: async (companyId) => (await store()).listCatalogJobs(companyId),
       createJobSource: async (input) => (await store()).createJobSource(input),
