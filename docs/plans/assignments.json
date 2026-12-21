@@ -32393,7 +32393,7 @@
       "lane": "entry-wall-link",
       "branch": "agent/queue/entry-wall-link",
       "status": "todo",
-      "syncedTo": "D-928",
+      "syncedTo": "D-1015",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
