@@ -133,4 +133,5 @@ environment key, and any change to the person UI.
 
 ## Status
 
+- in progress — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — branch agent/queue/agent-act-personal-invite
 - Registered by D-983 (CEO review, 21 Dec 2026, main `9bf2822d1`); build pending.
