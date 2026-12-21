@@ -150,7 +150,23 @@ describe("actual --claim --task with local Git origins", () => {
     expect(f.refs()).not.toContain("refs/heads/agent/queue/a");
   }));
 
-  it("D-399: an owner row with a packet is claimed to build ahead, on its own branch, never landed", () => withFixture(f => {
+  it("refuses a named lower-level row while a higher row is claimable, and names the row to take instead (D-509)", () => withFixture(f => {
+    // PICKER-priority-strict: asking for B no longer jumps the queue. The answer says which level B is, which row
+    // comes first and why, and the exact command that claims it, so the session does not have to ask again.
+    const before = f.refs(), result = f.run("B");
+    expect(result.status, result.stdout + result.stderr).toBe(6);
+    expect(result.stdout).toContain("NEXT: NOT ELIGIBLE — B");
+    expect(result.stdout).toContain("B is P3 work, and A is P2 work that is claimable now");
+    expect(result.stdout).toContain("Take A instead: it is P2 work and claimable now");
+    expect(result.stdout).toContain("--task A");
+    expect(f.refs()).toBe(before);
+  }, { status: "owner" }));
+
+  it("D-399: an owner row with a packet is claimed to build ahead once nothing higher is claimable, on its own branch, never landed", () => withFixture(f => {
+    // The build-ahead contract still holds; what changed is that it waits until the higher row is no longer claimable.
+    const first = f.run("A");
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    expect(first.stdout).toContain("NEXT: BUILD A");
     const result = f.run("B");
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stdout).toContain("NEXT: BUILD B");
@@ -160,7 +176,9 @@ describe("actual --claim --task with local Git origins", () => {
   }, { status: "owner" }));
 
   it.each([
-    { extra: { status: "owner", packet: null }, id: "B", args: [], reason: "waits for the owner" },
+    // PICKER-priority-strict: the priority refusal answers first while a higher row is claimable, so this case now
+    // names the row to take instead of reporting that the owner row is waiting.
+    { extra: { status: "owner", packet: null }, id: "B", args: [], reason: "Take A instead" },
     { extra: { status: "done" }, id: "B", args: [], reason: "done" },
     { extra: {}, id: "MISSING", args: [], reason: "no task MISSING" },
     { extra: {}, id: "B", args: ["--avoid", "B"], reason: "you asked to avoid it" },

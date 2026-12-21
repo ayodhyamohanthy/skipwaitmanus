@@ -2313,7 +2313,11 @@ export function pickNextTask(input) {
         const avoid = new Set([...asked, ...[...levels.keys()].filter(id => levelOf(id) !== level)]);
         const higher = pickWithin({ ...scoped, avoid, noAhead: level !== "P0" });
         if (higher?.kind === "stop") return higher;
-        if (higher && WORK_KINDS.has(higher.kind) && higher.task && higher.task.id !== input.only) {
+        // "Take X instead" must name work the session could start now. A row this same session already holds comes
+        // back from the probe as its own unfinished work ("continue"), and telling a session to take a row it is
+        // already holding is not an answer: it sent the build-ahead case back to NOT ELIGIBLE forever.
+        const startableNow = higher && higher.kind !== "continue" && !higher.holds;
+        if (startableNow && WORK_KINDS.has(higher.kind) && higher.task && higher.task.id !== input.only) {
           return {
             kind: "ineligible", task: named,
             reason: `${input.only} is ${namedLevel} work, and ${higher.task.id} is ${level} work that is claimable now; the picker hands out P0 then P1 then P2, so ${higher.task.id} comes first (D-509)`,
