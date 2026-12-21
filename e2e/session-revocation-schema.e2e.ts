@@ -53,9 +53,12 @@ test("the applied 0135 schema is ready: every session-revocation check passes", 
   });
 });
 
-test("a dropped user index is caught by the index check alone", async () => {
+test("an extra index is caught by the index check alone", async () => {
+  // An extra index, not a dropped one: MySQL refuses to drop session_revocations_user_idx while the
+  // user foreign key needs it (run 50816131242: "Cannot drop index ... needed in a foreign key
+  // constraint"), so an addition is the case that changes only what the index check reads.
   await withDatabase(async ({ db, reader }) => {
-    await db.query("ALTER TABLE `sessionRevocations` DROP INDEX `session_revocations_user_idx`");
+    await db.query("ALTER TABLE `sessionRevocations` ADD INDEX `extra_probe_idx` (`revokedAt`)");
     const checks = await validateSessionRevocationsSchema(reader as never);
     expect(failing(checks)).toEqual(["sessionRevocations:indexes"]);
   });
