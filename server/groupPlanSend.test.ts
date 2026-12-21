@@ -453,7 +453,12 @@ describe("views", () => {
     const world = await proposed();
     const view = await readGroupPlanProposal({ caller: CANDIDATE, approvalId: APPROVAL_ID, now: LATER, store: world.store, delegationStore: world.delegationStore, quote });
     expect(view).toMatchObject({ role: "candidate", expired: false, sendable: true, quote: { acceptedCost: COVERED_COST, coverageStatus: "covered", quoteFingerprint: approval().quoteFingerprint } });
-    expect(await decide(world, approval(COVERED_COST, { quoteFingerprint: view?.role === "candidate" ? view.quote?.quoteFingerprint : "" }))).toMatchObject({ ok: true, state: "sent" });
+    if (view?.role !== "candidate") throw new Error("expected the candidate view");
+    // GROUP-qa gap 6: the candidate view carries no buyer id and no server idempotency key.
+    expect(view.proposal).not.toHaveProperty("buyerId");
+    expect(view.proposal).not.toHaveProperty("idempotencyKey");
+    expect(view.proposal).toMatchObject({ id: APPROVAL_ID, candidateId: CANDIDATE.canonicalPersonId, jobUrl: JOB_URL });
+    expect(await decide(world, approval(COVERED_COST, { quoteFingerprint: view.quote?.quoteFingerprint ?? "" }))).toMatchObject({ ok: true, state: "sent" });
   });
 
   it("the candidate gets no quote on a revoked permission or a failed quote", async () => {
@@ -472,7 +477,11 @@ describe("views", () => {
 
   it("lists the candidate's own proposals, and only the buyer's own permission's progress", async () => {
     const world = await proposed();
-    expect(await listGroupPlanProposals({ caller: CANDIDATE, now: LATER, store: world.store, delegationStore: world.delegationStore })).toMatchObject({ role: "candidate", proposals: [{ id: APPROVAL_ID }] });
+    const listed = await listGroupPlanProposals({ caller: CANDIDATE, now: LATER, store: world.store, delegationStore: world.delegationStore });
+    expect(listed).toMatchObject({ role: "candidate", proposals: [{ id: APPROVAL_ID }] });
+    if (listed?.role !== "candidate") throw new Error("expected the candidate list");
+    expect(listed.proposals[0]).not.toHaveProperty("buyerId");
+    expect(listed.proposals[0]).not.toHaveProperty("idempotencyKey");
     expect(await listGroupPlanProposals({ caller: OTHER, now: LATER, store: world.store, delegationStore: world.delegationStore })).toEqual({ role: "candidate", proposals: [] });
     expect(await listGroupPlanProposals({ caller: BUYER, delegationId: DELEGATION_ID, now: LATER, store: world.store, delegationStore: world.delegationStore })).toEqual({ role: "buyer", proposals: [expect.objectContaining({ id: APPROVAL_ID, state: "awaiting_candidate" })] });
     for (const caller of [CANDIDATE, OTHER]) {
