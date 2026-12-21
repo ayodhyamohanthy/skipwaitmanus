@@ -31281,7 +31281,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-company-alerts.md",
       "syncedTo": "D-734",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
