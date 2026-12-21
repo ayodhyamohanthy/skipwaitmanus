@@ -79,3 +79,4 @@ Refs #2665 (never a closing keyword; only the QA filer closes it on a matching l
 ## Status
 
 - PICKER-bug-fix-lookup: todo — registered by CEO review (D-926), 2026-12-20.
+- PICKER-bug-fix-lookup: in progress — Claude Code · 8972 — 2026-12-21 — branch agent/queue/picker-bug-fix-lookup — the picker now looks the issue's own branch pull request up by head (cached) when the one loaded closed page misses it, and prefers that exact branch over any body-mention PR (got: bugIssueBranchHeadQuery and bugIssueOwnBranchPull in nextTaskCore.mjs, used by augmentBugIssueTasks and landedRounds in next-task.mjs). Red-first: the new core cases failed before, then 39 focused tests (nextTaskBugPostFix + nextTaskBugIssues) pass; pnpm check clean; no round is invented on an unreadable lookup (today's done state stands).

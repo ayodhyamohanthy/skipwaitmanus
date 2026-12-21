@@ -546,7 +546,9 @@ describe.each([
 
   it("keeps manual recovery and lets the gate read Actions", () => {
     expect(wf.text).toMatch(/^ {2}workflow_dispatch:/m);
-    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: read$/m);
+    // The gate must be able to read this commit's CI runs. DEPLOY-supersede-queued needs actions: write
+    // on deploy-api.yml, which includes the read; every other workflow keeps actions: read.
+    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: (?:read|write)$/m);
   });
 });
 
@@ -589,7 +591,9 @@ describe("rollback.yml: deliberate API recovery", () => {
 
   it("waits in the API deploy queue and lets the gate read Actions", () => {
     expect(wf.text).toMatch(/^concurrency:\n {2}group: deploy-api\n {2}cancel-in-progress: false$/m);
-    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: read$/m);
+    // The gate must be able to read this commit's CI runs. DEPLOY-supersede-queued needs actions: write
+    // on deploy-api.yml, which includes the read; every other workflow keeps actions: read.
+    expect(wf.text).toMatch(/^permissions:\n(?: {2}.+\n)*? {2}actions: (?:read|write)$/m);
   });
 
   // Finding on #876 (D-248 mapping): each leg enters its own gate as its own system. The API

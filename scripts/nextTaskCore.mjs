@@ -304,6 +304,31 @@ export function bugIssueFixEvidence({ issueNumber, branch = null, mergedPulls = 
   return hit ? { state: "merged", number: hit.number, mergeSha: hit.mergeSha } : null;
 }
 
+/**
+ * D-548 (PICKER-bug-fix-lookup): the by-head closed pull request query for one branch. GitHub's head filter
+ * needs the repo owner, so a repo without owner/name has no query. A query is a read; nothing is written.
+ */
+export function bugIssueBranchHeadQuery({ repo, branch, state = "closed" } = {}) {
+  const [owner, name] = typeof repo === "string" ? repo.split("/") : [];
+  if (!owner || !name || typeof branch !== "string" || !branch.trim()) return null;
+  return `/pulls?state=${encodeURIComponent(state)}&head=${encodeURIComponent(`${owner}:${branch}`)}&sort=updated&direction=desc&per_page=100`;
+}
+
+/**
+ * D-548: the issue's own branch pull request. The loaded closed page is read first; when it does not carry
+ * the branch, the by-head lookup page is used. Only the exact `head.ref === branch` counts (GitHub's head
+ * filter may return a prefix match). A missing lookup (`undefined`) is not unreadable; a failed or malformed
+ * one (`null` or a non-array) is, and is never read as an empty page.
+ */
+export function bugIssueOwnBranchPull({ branch, loaded = [], lookup } = {}) {
+  const page = Array.isArray(loaded) ? loaded : [];
+  const exact = page.find(p => p && p.head?.ref === branch) ?? null;
+  if (exact) return { pull: exact, unreadable: false };
+  if (lookup === undefined) return { pull: null, unreadable: false };
+  if (!Array.isArray(lookup)) return { pull: null, unreadable: true };
+  return { pull: lookup.find(p => p && p.head?.ref === branch) ?? null, unreadable: false };
+}
+
 /** The newest QA filer comment on an issue when it is a "Still failing" report; its exact release SHAs or null. */
 export function qaStillFailingRelease(comments = []) {
   if (!Array.isArray(comments)) return null;
