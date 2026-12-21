@@ -346,13 +346,16 @@ describe("Goal redesign of /ask", () => {
     assertGoalPieces(container, "Get referred at Wipro.");
   });
 
-  it("shows an auth-loading frame instead of the composer while sign-in resolves", async () => {
+  it("shows an auth-loading frame instead of the composer while sign-in resolves, and keeps the way back", async () => {
     authState.isLoaded = false;
     stub();
     renderPage();
     expect(screen.getByRole("status").textContent).toContain("Checking sign-in");
     expect(screen.queryByLabelText(/Job link/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    // The way back does not depend on who is signed in (owner, 21 Dec 2026): this state was measured on the live
+    // site holding for at least twelve seconds with no back control at all.
+    expect(screen.getByRole("link", { name: /All companies/ }).getAttribute("href")).toBe("/explore");
   });
 
   it("states the cost with the full money sentence beside the commit", async () => {

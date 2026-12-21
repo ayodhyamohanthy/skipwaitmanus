@@ -113,10 +113,16 @@ export default function Ask() {
   // signed-out form exists for reading, but a send under an unresolved
   // identity is never offered — the frame says what is happening instead.
   if (!isLoaded) {
+    // The way back does not depend on who is signed in, so it is here from the first paint (owner, 21 Dec 2026).
+    // This state was measured on the live site holding for at least twelve seconds with no back control at all,
+    // which is the worst version of a loading screen: no content and no exit.
     return (
       <GoalAppShell active="find" pageTitle="Ask for a referral">
-        <div data-skipwait-screen="ask-auth-loading" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6" aria-busy="true">
-          <p role="status" className="text-g-body text-g-ink-2">Checking sign-in — one moment.</p>
+        <div data-skipwait-screen="ask-auth-loading" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6" aria-busy="true">
+          <Link href={company ? `/explore/${company.slug}` : "/explore"} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
+            <ArrowLeft aria-hidden="true" className="size-4" />{company ? company.name : "All companies"}
+          </Link>
+          <p role="status" className="mt-4 text-g-body text-g-ink-2">Checking sign-in — one moment.</p>
         </div>
       </GoalAppShell>
     );
