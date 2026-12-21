@@ -1,0 +1,23 @@
+{
+  "id": "PICKER-landed-report-build-check",
+  "title": "A landed report for a docs-only registration or packet PR is not the row's build landing: the D-942 resync marks rows done while their builds are not on main (REFER-queue-pass-sheet-radiogroup, REFER-pass-reason-stale-pick, SEARCH-see-all-same-list)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-landed-report-build-check.md",
+  "tier": 2,
+  "lane": "picker-landed-report-build-check",
+  "branch": "agent/queue/picker-landed-report-build-check",
+  "status": "todo",
+  "syncedTo": "D-1039",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PICKER-landed-report-build-check.md",
+    "docs/plans/tasks/1359-PICKER-landed-report-build-check.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-PENDING CEO review (D-515 stand-in, the board's red, blocked and re-sync rows; D-942, D-972, D-986, D-1021, D-1023, D-1027, D-1029, D-1037, D-200, D-085): read 22 Dec 2026 (main 935c38b34): the picker's D-942 landed-report resync treats a row's latest landed report as proof the build landed (scripts/nextTaskCore.mjs:1269-1274 reportGap landed-report-not-done, :1515 landedResync; scripts/nextTaskText.mjs:285-289 sets the row done), but sessions emit --report landed when they land a row's docs-only registration or packet PR, not only the build. Measured: REFER-queue-pass-sheet-radiogroup's latest landed report 927ddc328 names PR #4373 (d5f61f383), the docs-only D-1023 registration, and resync PR #4422 merged 01:12 IST marking the row done while client/src/pages/MyCompanyInbox.tsx:640 still has <ul role=\"radiogroup\"> (blocked report afe94fa50); REFER-pass-reason-stale-pick's latest landed report 404f12627 names PR #4369 (f53f70e31), the docs-only D-1021 registration, and resync PR #4420 merged 01:01 IST marking the row done while client/src/components/goal/GoalPassReasons.tsx:27,38,65 never resets picked on close/reopen (blocked report 8a1b9abe2); SEARCH-see-all-same-list's landed report 3d6ce7fa9 names PR #4398 (b9f90cf70), the architect packet PR, PR #4413 was closed as invalid and PR #4417 merged 00:20 IST marking the row done while build PR #4443 is open; REFER-queue-phone-decision's landed report 013f84efc names PR #4389 (8aa1664f0), the docs-only D-1027 registration, build not on main (GoalDetailPane.tsx:44-45 renders children before dock; MyCompanyInbox.tsx:524 passes the decision block as dock), blocked report 6e0279fde. Fix per packet docs/plans/PICKER-landed-report-build-check.md: the D-942 landed-report-not-done gap and landedResync require the row's build to have landed (the row's own branch PR merged via the D-986 ownBranchPull lookup, or the landed report's PR changed the row's owned code paths, not only docs/plans/assignments.json, the packet, docs/DECISIONS.md and the task row); a landed report whose merged PR is docs-only is a registration/packet landing, not the build, so the row is not done, the board does not show stale (landed report), and the picker hands the build, never a resync that marks the row done; landedReportResyncSteps refuses to set done when the build is not on main; extend the D-986 own-branch lookup to rows whose latest report is landed; red-first tests in scripts/nextTask.test.ts for the REFER-queue-pass-sheet-radiogroup, REFER-pass-reason-stale-pick and SEARCH-see-all-same-list cases, a real build landing (REFER-verify-gate-copy PR #4401) and an unreadable lookup; keep bug-issue rows and D-972's landed-report resync for genuine build landings unchanged. No product, API, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-landed-report-build-check.md."
+}
