@@ -109,4 +109,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-queue-decline-race-copy: todo — registered by CEO review (D-1013) — 2026-12-21.
+- REFER-queue-decline-race-copy: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/refer-queue-decline-race-copy
