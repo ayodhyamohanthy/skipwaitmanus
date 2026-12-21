@@ -99,3 +99,4 @@ login method, identity, privacy, legal-text or ranking-order change.
   `<ul role="radiogroup" aria-label="Pass reason">` over plain `<button>` children), the task row
   JSON and this packet still say `todo`, and no build PR exists. The row is back to `todo` for the
   build; the standing blocked report `afe94fa50` is cleared by the D-1023 evidence.
+- REFER-queue-pass-sheet-radiogroup: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/refer-queue-pass-sheet-radiogroup.
