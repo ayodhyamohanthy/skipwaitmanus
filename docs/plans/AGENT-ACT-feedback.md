@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-feedback.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `47ef8d2ae` (live API `0b9d700029`), D-973 |
+| Checked | main `47ef8d2ae` (live API `0b9d700029`), D-981 |
 
 ## Why
 
@@ -162,7 +162,7 @@ person must leave the conversation, find More → Give Feedback and type it by h
 - **`scripts/llmsTxt.test.ts`**: pin the new route lines and the corrected acting sentence.
 - **This packet**: Status line and evidence.
 - **`docs/plans/assignments.json`** and
-  **`docs/plans/tasks/1297-AGENT-ACT-feedback.json`**: row state only.
+  **`docs/plans/tasks/1329-AGENT-ACT-feedback.json`**: row state only.
 
 No other files are in this row. No new scope, switch, environment key, MCP tool, schema, migration,
 dependency, price, money, refund, login, identity rule, privacy rule or legal-text change; the
@@ -232,4 +232,4 @@ proof, open to referrals, safety reports and account deletion are out of scope.
 
 ## Status
 
-- AGENT-ACT-feedback: todo — registered by the D-973 CEO review (docs only); no build yet.
+- AGENT-ACT-feedback: todo — registered by the D-981 CEO review (docs only); no build yet.

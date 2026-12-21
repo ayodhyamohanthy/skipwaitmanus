@@ -130,4 +130,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-shell-surface-routes: todo — registered by CEO review (D-947) — 2026-12-21.
+- REFER-shell-surface-routes: done — dbd4801b0 — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/refer-shell-surface-routes. Added `isReferrerSurfacePath` in `client/src/lib/referrerSignIn.ts` (queue, referrer, referrer-*, referrer/*, verify, post-opportunity, drives/new, verified-history; drive/:slug and invite stay shared) and used it in `AppShell.tsx` and `GoalAppShell.tsx`; red-first `client/src/lib/referrerSignIn.test.ts` (21 tests) and `appShell.test.tsx` (`/drives/new` and `/verified-history` added to the signed-out Sign in, hidden allowance and D-467 lists); focused shell/referrer suites 165 pass; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` green; full vitest 28,277 passed with the 3 known macOS script failures and 3 parallel-env flakes that pass alone (`dmRoutes` 27, `seekerAgentReferralProof` 27, `seekerAgents` 28).

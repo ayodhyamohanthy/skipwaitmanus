@@ -12,6 +12,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AlertChannelsSettings, { AlertsBeyondEmail } from "./alertChannels";
 import NotificationsSection from "./NotificationsSection";
 
+vi.mock("@/hooks/useReferrerAccess", () => ({
+  referrerAccessKey: (userId: string | null) => ["referrer-access", userId],
+  useReferrerAccess: () => ({ status: "unverified", access: { verified: false, verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } }),
+}));
+
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const destination = (over: Record<string, unknown> = {}) => ({ channel: "slack", status: "active", hint: "https://hooks.slack.com/…", ...over });
 type FetchHandler = (init?: RequestInit) => { ok: boolean; status: number; json(): Promise<unknown> };
@@ -230,7 +235,6 @@ describe("Settings: Alerts beyond email", () => {
 
   it("shows the released Alerts beyond email section inside Notifications while keeping email and push rows", async () => {
     const fetch = mockFetch({
-      "GET /api/company-referrals/access": () => json({ verifiedCompanyAccess: false, workEmailDomain: null }),
       "GET /api/push/state": () => json({ version: 1, state: "unavailable", reason: "disabled" }),
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -241,8 +245,8 @@ describe("Settings: Alerts beyond email", () => {
     );
     expect(await screen.findByRole("heading", { name: "How we reach you" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Alerts beyond email" })).toBeTruthy();
-    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === "/api/company-referrals/access")).toBe(true));
-    expect(fetch.mock.calls.some(([url]) => String(url) === "/api/alert-channels")).toBe(true);
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === "/api/alert-channels")).toBe(true));
+    expect(fetch.mock.calls.some(([url]) => /\/api\/referrer-(preferences|slack-webhook)/.test(String(url)))).toBe(false);
     expect(screen.queryByText(/WhatsApp/i)).toBeNull();
   });
 });

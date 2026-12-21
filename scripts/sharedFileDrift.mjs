@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * A pull request may add to a shared doc file; it may not silently take lines away from main.
+ * A pull request may add to a shared doc file, and edit its own lines; it may not silently take away
+ * lines main added after its fork point.
  *
  * Incident, 20 Dec 2026: to escape a merge-conflict loop, three pull requests dropped
  * docs/DECISIONS.md and docs/plans/assignments.json from their diffs by copying main's copy over their own.
@@ -9,14 +10,18 @@
  * clean merge would have taken the older copy and reverted every row other lanes had added since. That is
  * silent data loss that looks like a clean merge, so it gets a check rather than good luck.
  *
- * The rule: for each shared file a pull request touches, every line in main's copy must still be present in
- * the head's copy. Appending passes. Reverting main's newer lines fails, and the failure names the file and
+ * The rule: for each shared file a pull request touches, every line main added after the PR's fork point
+ * must still be present in the PR head's copy. Appending passes. Lines that already existed at the fork
+ * point - a row's own "status": "todo" -> "done", or its "owns" list - may be edited by the PR, so they
+ * are not counted; reverting lines main added since the fork fails, and the failure names the file and
  * how many lines would be lost.
  *
  * On a GitHub pull_request job the checked-out ref is the pull-request merge ref
  * (refs/remotes/pull/<n>/merge): a merge commit whose first parent is the main snapshot GitHub merged the
- * PR head into. Main advancing after that merge ref was built is not the pull request losing lines, so the
- * comparison base is that first parent (HEAD^1). Local, push and workflow_dispatch runs keep origin/main.
+ * PR head into, and whose second parent is the PR head. Main advancing after that merge ref was built is
+ * not the pull request losing lines, so the comparison base is that first parent (HEAD^1), the PR's copy
+ * is its second parent (HEAD^2), and the fork point is their merge base. Local, push and workflow_dispatch
+ * runs compare origin/main with HEAD.
  *
  * Usage: node scripts/sharedFileDrift.mjs   (needs origin/main fetched; exits 1 on drift)
  */
@@ -41,15 +46,30 @@ function counts(lines) {
   return map;
 }
 
-/** Lines of `main` that `head` no longer carries, as [{line, missing}]. */
-export function lostLines(mainText, headText) {
+/** Lines `main` added after `fork` that `head` no longer carries, as [{line, missing}]. */
+export function lostLines(mainText, headText, forkText = "") {
   const head = counts(headText.split("\n"));
+  const fork = counts(forkText.split("\n"));
   const lost = [];
   for (const [line, count] of counts(mainText.split("\n"))) {
-    const kept = head.get(line) ?? 0;
-    if (kept < count) lost.push({ line, missing: count - kept });
+    const added = count - (fork.get(line) ?? 0);
+    if (added <= 0) continue;
+    const missing = Math.min(count - (head.get(line) ?? 0), added);
+    if (missing > 0) lost.push({ line, missing });
   }
   return lost;
+}
+
+const PULL_MERGE_REF = /^refs\/pull\/\d+\/merge$/;
+
+/** The given parent rev of a pull-request merge ref's HEAD, or null off a pull request or when unreadable. */
+function mergeParent(env, parent, run) {
+  if (!PULL_MERGE_REF.test(env.GITHUB_REF ?? "")) return null;
+  try {
+    return run(["rev-parse", "--verify", "--quiet", parent]).trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -59,26 +79,34 @@ export function lostLines(mainText, headText) {
  * Any other run (local, push, workflow_dispatch) or an unreadable HEAD^1 keeps origin/main.
  */
 export function resolveBase(env = process.env, run = git) {
-  if (!/^refs\/pull\/\d+\/merge$/.test(env.GITHUB_REF ?? "")) return "origin/main";
-  try {
-    const parent = run(["rev-parse", "--verify", "--quiet", "HEAD^1"]).trim();
-    return parent || "origin/main";
-  } catch {
-    return "origin/main";
-  }
+  return mergeParent(env, "HEAD^1", run) ?? "origin/main";
 }
 
-export function checkSharedFiles({ base = "origin/main", head = "HEAD", files = SHARED_FILES, read = show } = {}) {
-  const mergeBase = git(["merge-base", base, head]).trim();
+/**
+ * Which revision the PR's own copy is read from. On a pull-request merge ref HEAD is the merged result,
+ * which carries lines only main has; the PR's own copy is its second parent, HEAD^2. Any other run or an
+ * unreadable HEAD^2 reads HEAD.
+ */
+export function resolveHead(env = process.env, run = git) {
+  return mergeParent(env, "HEAD^2", run) ?? "HEAD";
+}
+
+/** The commit the PR head branched from: the merge base of the comparison base and the PR head. */
+export function forkPoint(base, prHead) {
+  return git(["merge-base", base, prHead]).trim();
+}
+
+export function checkSharedFiles({ base = "origin/main", head = "HEAD", prHead = head, files = SHARED_FILES, read = show } = {}) {
+  const fork = forkPoint(base, prHead);
   const problems = [];
   for (const file of files) {
     const mainText = read(base, file);
-    const headText = read(head, file);
+    const headText = read(prHead, file);
     if (mainText === null || headText === null) continue;
     if (mainText === headText) continue;
-    const atBase = read(mergeBase, file);
-    if (atBase === headText) continue; // the branch did not touch this file
-    const lost = lostLines(mainText, headText);
+    const atFork = read(fork, file);
+    if (atFork === headText) continue; // the branch did not touch this file
+    const lost = lostLines(mainText, headText, atFork ?? "");
     if (lost.length) problems.push({ file, lost });
   }
   return problems;
@@ -88,7 +116,7 @@ export function runSharedFileDrift() {
   const base = resolveBase();
   let problems;
   try {
-    problems = checkSharedFiles({ base });
+    problems = checkSharedFiles({ base, head: resolveHead() });
   } catch (error) {
     const label = base === "origin/main" ? "origin/main" : "HEAD^1";
     console.error(`shared-file-drift: could not compare with ${label} (${error instanceof Error ? error.message : String(error)}) — run git fetch origin main first`);

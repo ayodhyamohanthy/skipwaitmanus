@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { lostLines, resolveBase } from "./sharedFileDrift.mjs";
+import { lostLines, resolveBase, resolveHead } from "./sharedFileDrift.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const script = join(root, "scripts/sharedFileDrift.mjs");
@@ -55,6 +55,55 @@ describe("lostLines", () => {
 
   it("counts a repeated line, not just its presence", () => {
     expect(lostLines("x\nx\n", "x\n")).toEqual([{ line: "x", missing: 1 }]);
+  });
+
+  it("does not report a line the PR changed that existed at its fork point", () => {
+    expect(lostLines(
+      'row-1\n  "status": "todo",\n',
+      'row-1\n  "status": "done",\n',
+      'row-1\n  "status": "todo",\n',
+    )).toEqual([]);
+  });
+
+  it("does not report an owns line that only gained a comma when the PR appended to its list", () => {
+    expect(lostLines(
+      '        "scripts/a.mjs"\n      ],\n',
+      '        "scripts/a.mjs",\n        "scripts/b.mjs"\n      ],\n',
+      '        "scripts/a.mjs"\n      ],\n',
+    )).toEqual([]);
+  });
+
+  it("reports a line main added after the fork point that the head lacks", () => {
+    expect(lostLines(
+      'row-1\n  "status": "todo",\n  "their-row"\n',
+      'row-1\n  "status": "done",\n',
+      'row-1\n  "status": "todo",\n',
+    )).toEqual([{ line: '  "their-row"', missing: 1 }]);
+  });
+
+  it("counts only the copies main added after the fork point", () => {
+    expect(lostLines("x\nx\n", "x\n", "x\n")).toEqual([{ line: "x", missing: 1 }]);
+    expect(lostLines("x\nx\n", "", "x\n")).toEqual([{ line: "x", missing: 1 }]);
+  });
+});
+
+describe("resolveHead", () => {
+  it("uses HEAD without a pull-request merge ref", () => {
+    expect(resolveHead({})).toBe("HEAD");
+    expect(resolveHead({ GITHUB_REF: "refs/heads/main" })).toBe("HEAD");
+  });
+
+  it("uses the merge ref's second parent (HEAD^2, the PR head) on a pull request", () => {
+    const sha = "b".repeat(40);
+    expect(resolveHead({ GITHUB_REF: "refs/pull/12/merge" }, () => `${sha}\n`)).toBe(sha);
+  });
+
+  it("falls back to HEAD when HEAD^2 cannot be read", () => {
+    const boom = () => {
+      throw new Error("no second parent");
+    };
+    expect(resolveHead({ GITHUB_REF: "refs/pull/12/merge" }, boom)).toBe("HEAD");
+    expect(resolveHead({ GITHUB_REF: "refs/pull/12/merge" }, () => "")).toBe("HEAD");
   });
 });
 
@@ -163,18 +212,42 @@ describe("the shared-file drift check on a pull-request merge ref", () => {
     expect(T).toMatch(/^[0-9a-f]{40}$/);
   });
 
-  it("still fails a merge ref whose merged result drops a line main carries", () => {
+  it("passes a merge ref whose head edits a line that existed at its fork point", () => {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", 'row-1\n  "status": "todo",\n');
+    commit("base");
+    write("docs/DECISIONS.md", 'row-1\n  "status": "todo",\nrow-theirs\n');
+    commit("main moves on");
+    const T = git("rev-parse", "HEAD").stdout.trim();
+    // The PR forks at T and marks its own row done: the line it changes already existed at its fork.
+    git("checkout", "-q", "-b", "work", T);
+    write("docs/DECISIONS.md", 'row-1\n  "status": "done",\nrow-theirs\nrow-mine\n');
+    commit("mine");
+    const H = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "merge-ref", T);
+    git("merge", "-q", "--no-ff", "work", "-m", `Merge ${H} into ${T}`);
+    expect(git("status", "--porcelain").stdout).toBe("");
+    const M = git("rev-parse", "HEAD").stdout.trim();
+    git("update-ref", "refs/remotes/origin/main", T);
+    git("checkout", "-q", M);
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: pullMergeEnv() });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("would lose");
+  });
+
+  it("still fails a merge ref whose merged result drops a line main added after the fork", () => {
     const { dir, git, write, commit } = repo();
     write("docs/DECISIONS.md", "row-1\n");
     commit("base");
     write("docs/DECISIONS.md", "row-1\nrow-keep\n");
-    commit("T");
+    commit("main adds a row after the fork");
     const T = git("rev-parse", "HEAD").stdout.trim();
-    git("checkout", "-q", "-b", "work");
+    // The PR forked at base (main~1); main added row-keep after the fork and the merge drops it.
+    git("checkout", "-q", "-b", "work", "main~1");
     write("docs/DECISIONS.md", "row-1\nrow-mine\n");
-    commit("mine");
+    commit("mine, on the fork copy");
     git("checkout", "-q", "main");
-    git("merge", "-q", "--no-ff", "work", "-m", "Merge merge ref");
+    git("merge", "-q", "--no-ff", "-X", "theirs", "work", "-m", "Merge merge ref");
     const M = git("rev-parse", "HEAD").stdout.trim();
     git("update-ref", "refs/remotes/origin/main", T);
     git("checkout", "-q", M);

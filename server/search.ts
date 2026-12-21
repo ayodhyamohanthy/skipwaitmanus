@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -547,6 +547,22 @@ function typedPlace(query: string, folded: string): string {
 }
 
 /**
+ * D-966: the words as a leading place plus a company name ("london stripe" -> query "stripe",
+ * location "london"). Reuses splitLeadingLocation with a title word appended so the same gazetteer
+ * guards decide what is a place; the caller confirms the rest names a listed company exactly.
+ */
+async function splitLeadingPlaceCompany(phrase: string): Promise<{ query: string; location: string } | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  let split: { query: string; location: string } | null = null;
+  try { split = await splitLeadingLocation(`${phrase} engineer`); } catch { return null; }
+  if (!split || !split.query.toLowerCase().endsWith(" engineer")) return null;
+  const query = split.query.slice(0, -" engineer".length).trim();
+  if (!query) return null;
+  return { query, location: split.location };
+}
+
+/**
  * D-868: whether a place split that names a listed company should read as the company instead. The "at"
  * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
  * form ("sofi engineer", "engineer in sofi") prefers it only when the split location is a gazetteer alias,
@@ -580,6 +596,9 @@ function companyPlaceQuery(query: string, split: { query: string; location: stri
  * same leading remote phrase. D-861: a D-796 remote-work phrase ("work from home", "wfh", "work from
  * anywhere", with optional job-search words or a "remote" word) before the place is the same Remote work
  * mode in that place; its remaining role words ("work from home engineer in india") stay the title search.
+ * D-957: a role before a trailing "remote [job-search word]" ("engineer remote jobs in india", "software
+ * engineer remote jobs in usa") is the same Remote work mode in that place, with the role words as the
+ * title search.
  * Null when the words before the place are not a remote phrase.
  */
 function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
@@ -591,7 +610,9 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
   if (!leadingRemote) {
     if (isRemoteJobsQuery(splitQuery)) return { query: "" };
     const phrase = splitLeadingRemote(splitQuery);
-    return phrase ? { query: phrase.query } : null;
+    if (phrase) return { query: phrase.query };
+    const roleRemote = roleRemotePlaceQuery(splitQuery);
+    return roleRemote ? { query: roleRemote.query } : null;
   }
   if (isBareRemotePhrase(splitQuery) || isRemoteJobsQuery(splitQuery)) return { query: "" };
   const leading = splitLeadingRemote(splitQuery);
@@ -950,6 +971,15 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           place = inPlace.place;
           words = inPlace.query;
         }
+      } else {
+        // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the place;
+        // when the words before "remote" are role words, that tail is the Remote work mode in <place>.
+        const inRemote = /^remote\s+in\s+(.+)$/i.exec(split.location);
+        const role = inRemote ? roleRemotePlaceQuery(`${split.query} remote`) : null;
+        if (inRemote && role && await knownPlace(inRemote[1]!)) {
+          place = typedPlace(query, foldLocation(inRemote[1]!));
+          words = role.query;
+        }
       }
     } else {
       const candidate = placeFirstRemoteQuery(query);
@@ -1171,23 +1201,54 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           keptInline = { query: leadingRemote.query, location: leadingRemote.location };
           effectiveLocation = leadingRemote.location;
         } else {
-          let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
-          try {
-            keptSplit = await splitTrailingLocation(keptQuery);
-          } catch {
-            catalogState = "unavailable";
-            reportSearchFailure("location_split");
-          }
-          if (keptSplit && matchedFor(keptSplit.query).length === 0) {
-            keptQuery = keptSplit.query;
-            keptInline = keptSplit;
-            effectiveLocation = typedPlace(kept, keptSplit.location);
+          // D-966: "<place> <company>" ("london stripe jobs", "london google jobs") is the company's
+          // jobs in that place; the company wins over a trailing-place split that reads it as the place.
+          const leadingCompany = await splitLeadingPlaceCompany(keptQuery);
+          const leadingMatches = leadingCompany
+            ? matchedFor(leadingCompany.query).filter(company => isExactCompanyName(leadingCompany.query, company.name, COMPANY_NAME_ALIASES[company.slug]))
+            : [];
+          if (leadingCompany && leadingMatches.length > 0) {
+            keptQuery = leadingCompany.query;
+            keptInline = { query: leadingCompany.query, location: leadingCompany.location };
+            effectiveLocation = typedPlace(kept, leadingCompany.location);
+            matched = leadingMatches;
+          } else {
+            let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+            try {
+              keptSplit = await splitTrailingLocation(keptQuery);
+            } catch {
+              catalogState = "unavailable";
+              reportSearchFailure("location_split");
+            }
+            const splitMatches = keptSplit ? matchedFor(keptSplit.query) : [];
+            const exactSplitCompany = keptSplit !== null && splitMatches.some(company => isExactCompanyName(keptSplit.query, company.name, COMPANY_NAME_ALIASES[company.slug]));
+            if (keptSplit && (splitMatches.length === 0 || exactSplitCompany)) {
+              keptQuery = keptSplit.query;
+              keptInline = keptSplit;
+              effectiveLocation = typedPlace(kept, keptSplit.location);
+              if (exactSplitCompany) matched = splitMatches.filter(company => isExactCompanyName(keptSplit.query, company.name, COMPANY_NAME_ALIASES[company.slug]));
+            }
           }
         }
       }
       searchText = keptQuery;
       splitQuery = keptQuery;
       if (keptInline) inline = { query: keptQuery, location: keptInline.location };
+    }
+  }
+  // D-966: "london stripe" — a leading known place plus a listed company exactly, without a job-search
+  // word; the company's jobs in that place, as the Company and Location filters would answer.
+  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && matched.length === 0 && !exact
+    && inline === null && (!location || locationDefault) && searchText === query) {
+    const leading = await splitLeadingPlaceCompany(searchText);
+    const leadingMatches = leading
+      ? matchedFor(leading.query).filter(company => isExactCompanyName(leading.query, company.name, COMPANY_NAME_ALIASES[company.slug]))
+      : [];
+    if (leading && leadingMatches.length > 0) {
+      matched = leadingMatches;
+      searchText = leading.query;
+      inline = { query: leading.query, location: leading.location };
+      effectiveLocation = typedPlace(query, leading.location);
     }
   }
   // D-812: "full-time", "part time", "contract jobs", "internship" — a bare employment-type phrase is
@@ -1327,7 +1388,13 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     // D-759: the words the server actually searched when it split an inline place from the query.
     ...(inline ? { query: searchText } : {}),
   } : undefined;
-  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
+  // SEARCH-job-title-word-company (D-802): a directory suggestion that only starts with or contains
+  // a job-title word ("Salesloft" for "sales") must not flip the answer to company-name. Only an exact
+  // name/alias directory match does; a non-job-title query still counts any directory match.
+  const exactDirectoryMatches = queryHasJobTitleWords(searchText)
+    ? matched.filter(company => isExactCompanyName(searchText, company.name, COMPANY_NAME_ALIASES[company.slug])).length
+    : companies.length;
+  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered, exactDirectoryMatches);
   const updatedAt = (offsetRequested ? pageUpdatedAt : undefined) ?? latestUpdatedAt(rankedJobs);
   return searchResponseSchema.parse({
     kind,
