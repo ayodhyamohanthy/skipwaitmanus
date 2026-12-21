@@ -326,3 +326,112 @@ describe("PICKER-bug-issue-claim-reread: the real CLI never claims a closed bug 
     expect(f.remoteHas("agent/queue/w")).toBe(true);
   }));
 });
+
+// PICKER-bug-fix-lookup (D-548): the loaded closed-PR page misses #3271 for issue #2665, so the picker must look
+// the issue's own branch up by head, take #3271 as its fix and hand out the fresh round branch.
+function bugFixLookupFixture() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "picker-bug-lookup-"));
+  const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
+  mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+  mkdirSync(path.join(work, "client/src/pages/explore"), { recursive: true });
+  mkdirSync(path.join(work, "scripts"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8", stdio: "pipe" }).trim();
+  execFileSync("git", ["init", "--bare", remote], { stdio: "pipe" });
+  git("init", "-b", "main");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.test");
+  git("remote", "add", "origin", remote);
+  const task = { id: "W", title: "W title", row: "W", packet: "docs/plans/test.md", tier: 2,
+    lane: "w", branch: "agent/queue/w", status: "todo", dependsOn: [], syncedTo: "D-001" };
+  writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
+  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+  writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
+    "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
+  git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
+  const base = git("rev-parse", "HEAD");
+  git("switch", "-c", "agent/queue/qa-scheduled-capture-starvation");
+  writeFileSync(path.join(work, "scripts/capture.ts"), "export const capture = 1;\n");
+  git("add", "scripts/capture.ts"); git("commit", "-m", "QA-scheduled-capture-starvation"); git("push", "origin", "HEAD");
+  const mention = git("rev-parse", "HEAD");
+  git("switch", "main"); git("merge", "--no-ff", "-m", "QA-scheduled-capture-starvation", "agent/queue/qa-scheduled-capture-starvation");
+  const mentionMerge = git("rev-parse", "HEAD");
+  const live = { ...liveIssue(2665, ["bug", "automated"]), title: "Live QA: network-seeker /requests — LCP 4096 ms exceeds 4000 ms" };
+  const fixBranch = "agent/bug/2665-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms";
+  git("switch", "-c", fixBranch);
+  writeFileSync(path.join(work, "client/src/pages/explore/Requests.tsx"), "export const requests = 1;\n");
+  git("add", "client/src/pages/explore/Requests.tsx"); git("commit", "-m", "BUG-2665: speed up /requests"); git("push", "origin", "HEAD");
+  const fixHead = git("rev-parse", "HEAD");
+  git("switch", "main"); git("merge", "--no-ff", "-m", "BUG-2665: speed up /requests", fixBranch);
+  const fixMerge = git("rev-parse", "HEAD");
+  git("commit", "--allow-empty", "-m", "release web");
+  const web = git("rev-parse", "HEAD");
+  git("push", "origin", "main");
+  const closedPage = [{ number: 3987, state: "closed", merged_at: "2026-12-20T11:06:00Z", merge_commit_sha: mentionMerge,
+    head: { ref: "agent/queue/qa-scheduled-capture-starvation", sha: mention }, body: "Refs #2665" }];
+  const fixPull = { number: 3271, state: "closed", merged_at: "2026-12-18T00:00:00Z", merge_commit_sha: fixMerge,
+    head: { ref: fixBranch, sha: fixHead }, body: "Refs #2665" };
+  const failing = `Still failing in https://github.com/example/repo/actions/runs/50073538696\n\nSigned-in live QA as the demo seeker found problems on \`/requests\`.\n\n- **390px** (document 200):\n  - LCP 7748 ms exceeds 4000 ms\n\nRelease: API \`${"a".repeat(8)}\` · web \`${web.slice(0, 8)}\``;
+  writeFileSync(mock, `
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+const setup = JSON.parse(process.env.REF_FIXTURE);
+const record = key => writeFileSync(setup.reads, JSON.stringify([...(existsSync(setup.reads) ? JSON.parse(readFileSync(setup.reads, 'utf8')) : []), key]));
+const response = body => ({ ok: true, status: 200, json: async () => body });
+let lists = 0;
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/issues?')) { record('list'); return response(lists++ === 0 ? setup.openIssues : setup.nextOpenIssues); }
+  if (url.includes('/issues/2665/comments')) { record('comments'); return response(setup.comments); }
+  if (url.includes('head=')) {
+    record('head');
+    if (setup.headError) return { ok: false, status: 500, json: async () => ({}) };
+    return response(setup.headPulls);
+  }
+  if (/\\/issues\\/\\d+$/.test(url)) {
+    record('issue');
+    if (setup.issueError) return { ok: false, status: 404, json: async () => ({}) };
+    return response(setup.liveIssue);
+  }
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) return response({ workflow_runs: [{ status: 'completed', conclusion: 'success', head_sha: setup.head, updated_at: new Date().toISOString() }] });
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response(setup.closedPulls);
+  throw Error('unexpected fixture fetch: ' + url);
+};
+`);
+  const run = (setup: { headError?: boolean; closedPulls?: unknown[]; headPulls?: unknown[] }) => spawnSync(process.execPath, ["--import", mock, CLI, "--claim", "Fixture · bugclaim"], {
+    cwd: work, encoding: "utf8", timeout: 25_000, env: { ...process.env,
+      NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-only",
+      REF_FIXTURE: JSON.stringify({ head: web, reads: path.join(dir, "reads.json"), openIssues: [live], nextOpenIssues: [],
+        liveIssue: live, comments: [{ user: { login: "github-actions[bot]" }, created_at: "2026-12-20T12:33:00Z", body: failing }],
+        headPulls: [fixPull], closedPulls: closedPage, ...setup }) },
+  });
+  const remoteHas = (branch: string) => spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", `refs/heads/${branch}`]).status === 0;
+  return { dir, run, remoteHas, fixBranch, base, mentionMerge, fixMerge, web };
+}
+
+describe("PICKER-bug-fix-lookup: the issue's own branch PR is looked up by head (D-548)", () => {
+  it("re-offers #2665 on the fresh round branch when #3271 is missing from the loaded closed page", () => {
+    const f = bugFixLookupFixture();
+    try {
+      const round = f.fixBranch.replace("agent/bug/2665-", "agent/bug/2665-r1-");
+      const result = f.run({});
+      expect(result.status, output(result)).toBe(0);
+      expect(result.stdout).toContain("NEXT: FIX BUG #2665");
+      expect(result.stdout).toContain(round);
+      expect(result.stdout).toContain("Round 1 fix");
+      expect(f.remoteHas(round)).toBe(true);
+      expect(f.remoteHas(f.fixBranch)).toBe(true);
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps today's done state when the by-head lookup is unreadable", () => {
+    const f = bugFixLookupFixture();
+    try {
+      const round = f.fixBranch.replace("agent/bug/2665-", "agent/bug/2665-r1-");
+      const result = f.run({ headError: true });
+      expect(result.status, output(result)).toBe(0);
+      expect(result.stdout).toContain("NEXT: BUILD W");
+      expect(result.stdout).not.toContain("FIX BUG #2665");
+      expect(f.remoteHas(round)).toBe(false);
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+});
