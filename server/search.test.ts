@@ -4745,3 +4745,44 @@ describe("SEARCH-company-place-jobs-query (D-966): a company and a place with a 
     expect(reads).toHaveBeenCalledWith("stripe", SEARCH_JOB_LIMIT * 5, "london", [stripe.id]);
   });
 });
+
+describe("SEARCH-company-name-place-split (D-979): a whole company name ending in a place alias stays whole", () => {
+  const live = [
+    ["goldman sachs", "Goldman Sachs", "goldmansachs.com"],
+    ["morgan stanley", "Morgan Stanley", "morganstanley.com"],
+    ["wells fargo", "Wells Fargo", "wellsfargo.com"],
+    ["capital one", "Capital One", "capitalone.com"],
+    ["bank of america", "Bank of America", "bankofamerica.com"],
+  ] as const;
+
+  it.each(live)("%j stays whole and answers the discovered company %j", async (query, name, domain) => {
+    const discover = vi.fn(async () => ({ companies: [{ name, domain, source: "wikidata" as const }], degraded: false }));
+    const result = await runUniversalSearch(query, deps({ discover }), undefined, undefined, true);
+    expect(discover).toHaveBeenCalledWith(query, undefined);
+    expect(result.discovered.map(company => company.name)).toEqual([name]);
+    expect(result.kind).toBe("company-name");
+    expect(result).not.toHaveProperty("locationResult");
+    expect(result).not.toHaveProperty("splitQuery");
+    expect(result).not.toHaveProperty("splitLocation");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("still splits the live strings when discovery names no company", async () => {
+    const result = await runUniversalSearch("goldman sachs", deps(), undefined, undefined, true);
+    expect(result).toHaveProperty("locationResult", { location: "sachs", state: "none", query: "goldman" });
+    expect(result.discovered).toEqual([]);
+  });
+
+  it("keeps the real place splits unchanged and does not call discovery for them", async () => {
+    const discover = vi.fn(async () => ({ companies: [], degraded: false }));
+    const london = await runUniversalSearch("london engineer", deps({ discover }), undefined, undefined, true);
+    expect(london).toHaveProperty("locationResult", { location: "london", state: "none", query: "engineer" });
+    expect(discover).not.toHaveBeenCalled();
+    const bengaluru = await runUniversalSearch("engineer in bengaluru", deps({ discover }), undefined, undefined, true);
+    expect(bengaluru).toHaveProperty("locationResult", { location: "bengaluru", state: "none", query: "engineer" });
+    expect(discover).not.toHaveBeenCalled();
+    const bare = await runUniversalSearch("new york", deps({ discover }), undefined, undefined, true);
+    expect(bare).toHaveProperty("locationResult", { location: "new york", state: "none" });
+    expect(discover).not.toHaveBeenCalled();
+  });
+});
