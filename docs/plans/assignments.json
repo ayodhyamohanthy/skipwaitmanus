@@ -34919,6 +34919,29 @@
       ],
       "syncedTo": "D-1026",
       "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\""
+    },
+    {
+      "id": "JOBS-careers-page-provider",
+      "title": "careers_page: read an employer's own career site so Snap, Wise and Cognizant stop being posting-verified and unreadable",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-careers-page-provider.md",
+      "tier": 1,
+      "lane": "jobs-careers-page-provider",
+      "branch": "agent/queue/jobs-careers-page-provider",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-careers-page-provider.md",
+        "shared/jobCatalog.ts",
+        "shared/boardDiscovery.ts",
+        "server/jobSources/sourceAdmission.ts",
+        "server/jobSources/careerPage.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/careerBoards.ts",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-1027",
+      "note": "Owner (22:07, 21 Dec 2026): first thing next session, five pieces and two test employers. Why: Snap 155, Wise 10 and Cognizant 10 are posting-verified and unreadable because their postings live on their own career sites, so this turns three employers from absent into real pages in one change and answers the 48 zero-job pages. Pieces: (1) the provider value in shared/jobCatalog jobCatalogProviderSchema and EXISTING_SUPPORTED_SOURCES in server/jobSources/sourceAdmission.ts with its admission reasoning recorded - a new provider is an admission question first; (2) the D-1025 hostname token, reusing the shape and not the Teamtailor exemption, with the per-provider refusal kept for every provider that has not earned it; (3) a reader that follows the listing page to the posting page and accepts only a posting with a title, built on careerPage.ts pageLinks and parseCareerPage rather than a second parser; (4) the dispatch in fetchJobBoard so the sweep, the admin proof and publish-on-admission share one read path; (5) completeness that cannot read complete before a job row exists. Test employers: career.spendesk.com (Teamtailor on the employer's own domain, /jobs.rss 200 with 10 items) proves the hostname path and keeps the two providers apart; Wise on wise.jobs (/jobs.rss 404) proves the listing-to-posting path with no feed. Release proof is the three live company pages, verified through the public page."
     }
   ]
 }
