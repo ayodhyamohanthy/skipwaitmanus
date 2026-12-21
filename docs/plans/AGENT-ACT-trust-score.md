@@ -167,4 +167,4 @@ environment key, and any change to the person UI, the scoring formula or the per
 
 ## Status
 
-- `AGENT-ACT-trust-score`: in progress — deepseek-v4.1-flash · 3eb4 — 2026-12-21 — branch agent/queue/agent-act-trust-score.
+- `AGENT-ACT-trust-score`: in progress — deepseekv4.1-flash-1214 · 16c1 (takeover of deepseek-v4.1-flash · 3eb4) — 2026-12-21 — implementation committed (`3c8bf6ac8`: schema, route, deps, llms.txt, 10 tests); merged origin/main; full gate pending.
