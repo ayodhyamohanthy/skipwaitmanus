@@ -2,10 +2,11 @@
 
 **Decision:** D-975 (CEO review, D-515 stand-in, referrer supply; 21 Dec 2026).
 **Row:** `REFER-door-invite-links` · Tier 2 · `docs/plans/tasks/1297-REFER-door-invite-links.json`.
-**Depends on:** the open PR #4147 lane, `REFER-door-referrer-pages` (D-973 claim). That lane adds
+**Depends on:** `REFER-door-referrer-pages` (D-973), whose registration landed on `main` at
+`a0e7bdc30` (PR #4147) and whose task row remains `todo`. That task adds
 `referDoorHref(returnTo)` beside `referrerSignInHref` in `client/src/lib/referrerSignIn.ts` and lets
-`/refer`'s `PolicyCheck.tsx` commit read the page's safe `returnTo` query. It is not on `main` at
-this packet's check, so the row has `dependsOn: []` for now.
+`/refer`'s `PolicyCheck.tsx` commit read the page's safe `returnTo` query. This row carries
+`dependsOn: REFER-door-referrer-pages` and must not start until that task is done.
 
 ## Finding
 
@@ -28,11 +29,11 @@ policy answer. That is the same seam D-948 built the door for on the company pag
 loading fallback, demand line/list and shell "Give a referral".
 
 D-948 (`REFER-door-entries`, landed) covered only those entries; its task row is one of the
-landed-report mismatches D-972 registers. The open PR #4147 lane
-(`REFER-door-referrer-pages`, D-973 claim) owns the helper, `/refer`'s `returnTo` commit and the
-generic referrer pages; its task file's `owns` list does not include either invite page. The open
-`UNFURL-invite-links` row owns `functions/r/[token].ts` and neither client page. No open queue row
-owns these two pages; board, task rows and open PR findings checked 21 Dec 2026 at main `8099c2754`.
+landed-report mismatches D-972 registers. The D-973 `REFER-door-referrer-pages` task (on `main`,
+`todo`) owns the helper, `/refer`'s `returnTo` commit and the generic referrer pages; its `owns` list
+does not include either invite page. The open `UNFURL-invite-links` row owns `functions/r/[token].ts`
+and neither client page. No open queue row owns these two pages; board, task rows and open PR findings
+checked 21 Dec 2026 at main `8099c2754`.
 
 ## Owner direction and prior decisions
 
@@ -42,14 +43,14 @@ owns these two pages; board, task rows and open PR findings checked 21 Dec 2026 
 - **D-948:** landed; its entry list does not include `/r/:token` or `/request-share/:token`, and its
   task row is one of the landed-report mismatches D-972 registers.
 - **D-030:** work-email-only sign-in and its verification gates stay unchanged.
-- **D-973 (open PR #4147, not on main):** adds `referDoorHref(returnTo = "/referrer-setup")` and
+- **D-973 (landed at `a0e7bdc30`; task `REFER-door-referrer-pages` on main, todo):** adds `referDoorHref(returnTo = "/referrer-setup")` and
   consumes a safe `returnTo` at the `/refer` commit. This row consumes that helper; it does not
   reimplement the door.
 
 ## What to build (`owns`)
 
 1. **`client/src/pages/AskInviteLink.tsx`**
-   - Import `referDoorHref` from `@/lib/referrerSignIn` once the helper is on `main`.
+   - Import `referDoorHref` from `@/lib/referrerSignIn` once `REFER-door-referrer-pages` lands the helper.
    - `SignInAction`: change the "Use your company email" link to
      `referDoorHref(\`/r/${token}\`)`. The same link is the signed-out primary CTA; keep the copy,
      its button styling and `companyName` display.
@@ -83,8 +84,8 @@ owns these two pages; board, task rows and open PR findings checked 21 Dec 2026 
 - **`client/src/pages/RequestShare.test.tsx`** (new): signed-out CTA is
   `/refer?returnTo=%2Frequest-share%2F<token>`; the signed-in branch still resolves and shows the
   review action.
-- **`client/src/lib/referrerSignIn.test.ts` and `client/src/pages/referDoor.test.tsx`** are D-973's
-  tests; do not alter their helper contract.
+- **`client/src/lib/referrerSignIn.test.ts` and `client/src/pages/referDoor.test.tsx`** are the D-973
+  task's tests; do not alter their helper contract.
 - Focused proof: `pnpm vitest run client/src/pages/AskInviteLink.test.tsx
   client/src/pages/RequestShare.test.tsx`, `pnpm check`, `pnpm build`; the landing PR's required CI
   covers the remaining D-370 checks.
@@ -97,8 +98,7 @@ owns these two pages; board, task rows and open PR findings checked 21 Dec 2026 
 
 ## Status
 
-- `REFER-door-invite-links`: registered by D-975 (CEO review), packet ready but **held** on the
-  open `REFER-door-referrer-pages` lane (PR #4147, D-973 claim), which adds `referDoorHref(returnTo)`.
-  Do not start before that helper is on `main`. When that row lands, add it to `dependsOn` and take
-  this row; the row is `todo` only because the queue has no blocked status and its note carries the
-  same hold. This is not an owner question.
+- `REFER-door-invite-links`: registered by D-975 (CEO review), packet ready, with
+  `dependsOn: REFER-door-referrer-pages`. That D-973 task is on `main` and `todo`; PR #4147 only
+  registered it. Do not start until the helper (`referDoorHref(returnTo)`) lands. The row is `todo`
+  and not for this session. This is not an owner question.
