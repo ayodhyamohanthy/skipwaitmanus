@@ -294,6 +294,37 @@ export function expectedApiSha(lsRemoteOutput) {
 const ACTIVE = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 
 /**
+ * D-951: allow a verification while a deploy run is queued or running when the
+ * live web and API already equal their expected heads. Setting this false is the
+ * one-line rollback to the previous all-supersede guard (D-240/D-551).
+ */
+export const VERIFY_SETTLED_LIVE = true;
+
+/**
+ * D-951: the live site already serves the expected web and API heads, so a
+ * queued or running deploy has not moved it yet. A verification may run without
+ * smoking a moving site (D-240); the smoke re-reads both SHAs after the checks
+ * and ends inconclusive if either changed.
+ */
+export function liveReleaseSettled({ liveWebSha, liveApiSha, webSha, apiSha }) {
+  if (!VERIFY_SETTLED_LIVE) return false;
+  return isSha(liveWebSha) && isSha(liveApiSha) && isSha(webSha) && isSha(apiSha)
+    && liveWebSha === webSha && liveApiSha === apiSha;
+}
+
+/**
+ * D-951: the post-smoke verdict. A deploy that switched the live web or API SHA
+ * during the smoke makes the result inconclusive (no status, no incident); a
+ * real failure with unchanged SHAs keeps the existing "Release not verified" path.
+ */
+export function smokeVerdict({ ok, expectedWebSha, expectedApiSha, liveWebSha, liveApiSha }) {
+  const unchanged = isSha(liveWebSha) && isSha(liveApiSha)
+    && liveWebSha === expectedWebSha && liveApiSha === expectedApiSha;
+  if (!unchanged) return "inconclusive";
+  return ok ? "verified" : "failed";
+}
+
+/**
  * Any queued, waiting, pending, requested or running deploy run on main (D-551).
  * The live site can change under a smoke while one is active, so a dispatched
  * verification is superseded rather than smoking a moving site (D-240).
@@ -312,10 +343,12 @@ export function activeDeployRun(runs) {
  * the same deploy workflow is still going (its completion triggers its own
  * verification), or when a run of the other deploy workflow is still going:
  * the live site would change under the smoke, and that run's completion
- * triggers a fresh verification too.
+ * triggers a fresh verification too. D-951: when the live release is already
+ * settled at the expected heads, the newer run has not moved it yet, so it does
+ * not supersede.
  */
-export function supersededBy(trigger, runs) {
-  if (!trigger) return null;
+export function supersededBy(trigger, runs, { liveSettled = false } = {}) {
+  if (!trigger || liveSettled) return null;
   const triggerTime = runTime(trigger);
   for (const run of runs || []) {
     if (run.id === trigger.id || !ACTIVE.has(run.status)) continue;
@@ -342,20 +375,23 @@ export function supersededBy(trigger, runs) {
  *   any incident by the web SHA the live release was expected to serve, so two
  *   completions over the same live SHAs share one incident.
  */
-export function planVerification({ event, trigger = null, dispatchSha = null, runs = [], apiTagOutput = "" }) {
+export function planVerification({ event, trigger = null, dispatchSha = null, runs = [], apiTagOutput = "", liveWebSha = null, liveApiSha = null }) {
   const webSha = expectedWebSha(runs);
   const apiSha = expectedApiSha(apiTagOutput);
+  const settled = liveReleaseSettled({ liveWebSha, liveApiSha, webSha, apiSha });
   let statusSha;
   if (event === "workflow_dispatch") {
     // D-551: a dispatched verification (for example the release-verify catch-up) must
-    // not smoke the live site while a deploy run is queued or running. The deploy's
-    // completion triggers a fresh verification, and the catch-up retries after it.
+    // not smoke the live site while a deploy run is queued or running. D-951: when the
+    // live web and API already equal the expected heads, the deploy has not moved the
+    // live release yet, so the verification may run; the smoke re-reads both SHAs after
+    // the checks and ends inconclusive if either changed.
     const active = activeDeployRun(runs);
-    if (active) return { action: "superseded", reason: `${active.name} run ${active.id} is ${active.status}` };
+    if (active && !settled) return { action: "superseded", reason: `${active.name} run ${active.id} is ${active.status}` };
     statusSha = dispatchSha;
   } else if (event === "workflow_run") {
     if (!trigger) return { action: "skip", reason: "no triggering deploy run" };
-    const newer = supersededBy(trigger, runs);
+    const newer = supersededBy(trigger, runs, { liveSettled: settled });
     if (newer) return { action: "superseded", reason: `${newer.name} run ${newer.id} is ${newer.status}` };
     if (trigger.conclusion !== "success") {
       const reason = `${trigger.name} ended ${trigger.conclusion} at ${String(trigger.head_sha || "unknown").slice(0, 8)}; checking what is live, no status on that commit`;
