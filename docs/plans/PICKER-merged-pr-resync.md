@@ -65,4 +65,4 @@ remaining acceptance (MCP `search_referrals` offset/total/nextOffset and the
 
 ## Status
 
-- PICKER-merged-pr-resync: todo — registered by CEO review (D-986), 2026-12-21.
+- PICKER-merged-pr-resync: in progress — DeepSeek V4.1 Flash · a9d5 — 2026-12-21 — branch agent/queue/picker-merged-pr-resync (ahead of dependencies PICKER-bug-fix-lookup and PICKER-landed-report-resync; draft only, never landed from here)
