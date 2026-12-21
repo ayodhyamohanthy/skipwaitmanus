@@ -1,0 +1,32 @@
+{
+  "id": "AUTH-email-link-return",
+  "title": "Sign-in email one-click link drops the return destination: a seeker from /ask, a company door, a plan claim or an alert save — and a referrer returning to a shared request — lands on /explore or /referrer-setup instead of the page that asked (D-406)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-email-link-return.md",
+  "tier": 2,
+  "lane": "auth-email-link-return",
+  "branch": "agent/queue/auth-email-link-return",
+  "status": "todo",
+  "syncedTo": "D-994",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/emailSignIn.ts",
+    "shared/emailSignIn.test.ts",
+    "server/workEmailOtp.ts",
+    "server/workEmailOtp.test.ts",
+    "server/_core/seekerEmailCode.ts",
+    "server/_core/seekerEmailCode.test.ts",
+    "server/_core/otpLogin.ts",
+    "server/_core/otpLogin.test.ts",
+    "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+    "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+    "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
+    "client/src/components/goal/GoalSeekerSignIn.tsx",
+    "docs/plans/AUTH-email-link-return.md",
+    "docs/plans/tasks/1332-AUTH-email-link-return.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-994 CEO review (seeker journey sign-in return; D-406, D-030, D-049, D-095, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 5285552060e2): shared/emailSignIn.ts:29-34 builds the emailed link as <origin>/sign-in#email-link&e=<email>&c=<code>&p=<plane> with no return destination; GoalSignInPage.tsx:68-80,99-103 reads returnTo only from searchParam on the page URL; send forms post only { email } (GoalSeekerEmailCode.tsx:57,68; GoalReferrerCodeForm.tsx:51,64; GoalSeekerSignIn.tsx:36) and both send routes read only req.body.email (server/_core/seekerEmailCode.ts:64,68,73; server/_core/otpLogin.ts:99,101,111) before server/workEmailOtp.ts:314 builds the link; GoalEmailLinkConfirm.tsx:34-37 navigates to the returnTo prop (defaults /explore seeker, /referrer-setup referrer); emailLinkSignIn.test.tsx:65-77 pins assign(/explore) for a link with no query and :188-196 preserves a query only when the link opens over an existing /sign-in?returnTo= URL, not the email link. Live 21 Dec 2026 (API 29749e918, web 1bec87b3a): GET /sign-in?returnTo=%2Fask 200; opening /sign-in#email-link&e=asha%40example.com&c=123456&p=s clears to bare /sign-in and shows Sign in as asha@example.com with no destination. So a seeker from /ask (saved job link and reasons), /explore/:slug?open=1, /plans?claim=early_to_mid, an alert save or bonus report, or a referrer returning to /request-share/<token>, who clicks the emailed one-click link lands on the default instead of the page that asked, while the code typed in the same tab keeps its destination (GoalSeekerEmailCode.tsx:95); PLANS-claim-signin-return (D-776) and ALERTS-save-signin-return (D-922) only preserve via the sign-in URL; REFER-coverage-invite-goal-otp (D-990) is the invite code in the goal form. Fix per packet docs/plans/AUTH-email-link-return.md: optional returnTo in shared/emailSignIn EmailSignInLink/linkSchema as fragment r, embedded by emailSignInLink only when safeSignInReturnTo(returnTo, origin) yields a same-site non-auth path different from the plane default and link stays <=2048 chars, read by parseEmailSignInHash (unsafe values dropped, send never fails); GoalSignInPage falls back to the link returnTo when the query lacks one; GoalSeekerEmailCode, GoalSeekerSignIn and GoalReferrerCodeForm (new optional returnTo prop) send the current destination when non-default; seekerEmailCode.ts and otpLogin.ts accept optional bounded returnTo and thread it through workEmailOtp.sendCode to signInEmailMessage -> emailSignInLink; step-up/confirm messages unchanged. Red-first tests in shared/emailSignIn.test.ts, server/workEmailOtp.test.ts, server/_core/seekerEmailCode.test.ts, server/_core/otpLogin.test.ts and client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx; focused suites, pnpm check/build, exact-head required CI and live readback through the protected sandbox Testmail path (D-516) where available. No login method, identity, session, schema, migration, switch, environment key, dependency, price, money, legal, privacy or ranking change. Packet docs/plans/AUTH-email-link-return.md."
+}
