@@ -299,6 +299,8 @@ export const GLOBAL_LANDING = {
   /** Header nav + menu (chrome). English bytes are the design's; locale twins translate them. */
   navHowItGoes: "How it goes",
   navFairRules: "Fair rules",
+  navPricing: "Pricing",
+  navPlans: "Plans",
   navGiveReferral: "Give a referral",
   menuLabel: "Menu",
   /** Cookie banner (chrome). */
@@ -396,6 +398,8 @@ export type LandingGlobalContent = {
   tryChips?: readonly string[];
   navHowItGoes: string;
   navFairRules: string;
+  navPricing: string;
+  navPlans: string;
   navGiveReferral: string;
   menuLabel: string;
   cookieStrong: string;

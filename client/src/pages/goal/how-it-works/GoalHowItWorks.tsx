@@ -3,9 +3,9 @@
 // figures and their Jobvite source are the same words in both places. Linked, prerendered and in the
 // sitemap only while MOBILE_LANDING_V2 is on.
 import { Link } from "wouter";
+import { PublicHeader } from "@/components/nav/PublicNav";
 import CookieConsent from "@/components/CookieConsent";
 import { GoalButton, GoalNextStep } from "@/components/goal";
-import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { HOW_IT_WORKS } from "@shared/landingContent";
 import { LandingFooter, LandingProofSections } from "./LandingProofSections";
 import { PublicProof } from "@/pages/goal/home/PublicProof";
@@ -15,12 +15,7 @@ export default function GoalHowItWorks() {
   useGoalPageTitle("howItWorks");
   return (
     <div className="g-scope min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-how-it-works">
-      <header className="border-b border-g-hairline">
-        <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-5 gdesk:px-8">
-          <Link href="/" aria-label="skipwait.me home" className="inline-flex items-center"><GoalBrandMark /></Link>
-          <Link href="/sign-in" className="text-g-small font-medium">Sign in</Link>
-        </div>
-      </header>
+      <PublicHeader current="/how-it-works" width="wide" />
       {/* A11Y-public-one-main: the page's single main landmark, target of the skip link (#main-content). */}
       <main id="main-content" tabIndex={-1} className="outline-none">
         <section className="border-b border-g-hairline">
