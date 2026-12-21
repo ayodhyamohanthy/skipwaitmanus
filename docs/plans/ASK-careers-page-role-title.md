@@ -36,7 +36,7 @@ posting's role title:
 
 Why it happens:
 
-- `server/jobLinkPreview.ts:202-217` `extractRoleTitle` falls back from a JSON-LD `JobPosting` title
+- `server/jobLinkPreview.ts:202-219` `extractRoleTitle` falls back from a JSON-LD `JobPosting` title
   to `og:title` and `<title>` for any fetched page; `:239` fetches the link (following redirects, but
   keeps only `.body`) and `:241` sets `roleTitle = extractRoleTitle(body, companyName)`.
 - `server/referralTitle.ts:26-44` `titleFromPreview` accepts that `roleTitle` when
@@ -134,7 +134,7 @@ legal-text or ranking-order change.
   `https://boards.greenhouse.io/robinhood/jobs/999999999`,
   `https://careers.microsoft.com/v2/global/en/home.html`; `/ask?jobUrl=...` and `/start` at 1280 and
   390.
-- Code read 21 Dec 2026 (main `cb046f186`): `server/jobLinkPreview.ts:202-217,220-241`;
+- Code read 21 Dec 2026 (main `cb046f186`): `server/jobLinkPreview.ts:202-219,220-241`;
   `server/referralTitle.ts:10,26-44,46`; `server/db.ts:3065`;
   `client/src/pages/explore/jobLinkPrefill.ts:88`;
   `client/src/pages/goal/start/GoalStart.tsx:180`; `shared/jobLinkHosts.ts:63-100`.
