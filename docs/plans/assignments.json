@@ -643,8 +643,8 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-production-sample",
-      "status": "todo",
-      "syncedTo": "D-980",
+      "status": "owner",
+      "syncedTo": "D-999",
       "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
