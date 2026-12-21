@@ -178,15 +178,18 @@ describe("actual --claim --task with local Git origins", () => {
     expect(f.refs()).toBe(before);
   }, {}, true));
 
-  it("rechecks B after losing its claim race and never claims A", () => withFixture(f => {
+  it("drops the named row after losing its claim race and takes the next eligible one", () => withFixture(f => {
+    // PICKER-no-clone-lock: the named row is a preference, not a promise. A session that lost the race for B has work
+    // available in A, so it is handed A rather than sent back to ask again with NOT ELIGIBLE (exit 6).
     const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const rivalSha = f.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "Claim B: Codex · rival");
     const markerPath = path.join(f.dir, "raced");
     const result = f.run("B", [], false, { realGit, rivalSha, markerPath });
-    expect(result.status, result.stdout + result.stderr).toBe(6);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stderr).toContain("another agent pushed first");
-    expect(result.stdout).toContain("in progress by Codex · rival");
-    expect(f.refs()).not.toContain("refs/heads/agent/queue/a");
+    expect(result.stderr).toContain("dropping --task B and taking the next eligible row");
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(f.refs()).toContain("refs/heads/agent/queue/a");
     expect(f.git("log", "-1", "--format=%s", "origin/agent/queue/b")).toBe("Claim B: Codex · rival");
   }), 30_000);
 });
