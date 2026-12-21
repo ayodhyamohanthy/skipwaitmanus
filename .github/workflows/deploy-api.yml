@@ -251,7 +251,7 @@ jobs:
   # MySQL before any API image ships, so code can never run ahead of its tables.
   # A failure here fails the run and the deploy job never starts.
   migrate-db:
-    needs: [release-gate, source-retirement, reviewer-reset-preflight]
+    needs: [release-gate, source-retirement, reviewer-reset-preflight, resolve-target]
     if: needs.source-retirement.outputs.mode == 'normal'
     runs-on: ubuntu-latest
     timeout-minutes: 15
