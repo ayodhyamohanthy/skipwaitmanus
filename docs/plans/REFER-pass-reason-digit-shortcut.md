@@ -130,4 +130,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-pass-reason-digit-shortcut: todo — registered by CEO review (D-1019) — 2026-12-21.
+- REFER-pass-reason-digit-shortcut: in progress — DeepSeek V4.1 Flash 1214 · 9535 — 2026-12-21 — branch agent/queue/refer-pass-reason-digit-shortcut.
