@@ -123,7 +123,7 @@ export function SearchJobsPaged({ query, location, workMode, employmentType, lev
         : <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />}
       <JobsResultsPagination
         pagination={jobsResultsPagination(page, data.total)}
-        filters={{ q: query, location: location || undefined, industry: undefined, ...(workMode ? { workMode } : {}), ...(employmentType ? { employmentType } : {}) }}
+        filters={{ q: query, location: undefined, loc: location || undefined, industry: undefined, ...(workMode ? { workMode } : {}), ...(employmentType ? { employmentType } : {}) }}
         selectedId={null}
         disabled={!online}
         onGo={next => { setPage(next); writeExplorePage(next); }}

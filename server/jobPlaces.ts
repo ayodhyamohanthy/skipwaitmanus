@@ -294,6 +294,11 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     matches.find(outer => matches.every(place => idsOf(place).includes(outer.id)));
   const sourceIdsOnce = (parts: readonly string[]): readonly number[] => {
     const first = parts[0] ?? "";
+    // D-1040 (owner, 22 Dec 2026, superseding the stored-side half of D-628): a stored bare code with no city is
+    // unresolved when it is also a country's ISO code. "IN" on an Indian employer's posting is not Indiana by any
+    // reading, and a posting that matches no location filter is better than one that matches the wrong country. A
+    // code that names no country ("TX") still resolves to its state, because there the code can tell.
+    if (parts.length === 1 && countryForBareCode(first)) return [];
     if (stateRegionFor(first) || candidatesFor(first).length > 0) {
       const matches = narrowedOnce(parts);
       const match = matches.at(0);
