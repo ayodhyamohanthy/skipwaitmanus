@@ -121,5 +121,4 @@ Source on main `73a547c5d`:
 
 ## Status
 
-- SEARCH-careers-refusal-none: todo — row registered by the D-991 CEO review; build, red-first
-  tests, live readback and evidence to be recorded here.
+- SEARCH-careers-refusal-none: in progress — DeepSeek V4.1 Flash · a9d5 — 2026-12-21 — branch agent/queue/search-careers-refusal-none
