@@ -18,7 +18,7 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean };
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean };
 type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
 type ReadResponse = { status: () => number; ok: () => boolean; url: () => string; request: () => { method: () => string } };
 
@@ -46,6 +46,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
           let width = 0, current = "", menuOpen = false, savedOpen = false, savedSettled = false;
           let savedResponse: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
+          const menuChecks = new Map<string, number>(); // BUG-4402: a signed-out first render shows the button after a reload
           const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
           return {
             setViewportSize: async (v: { width: number }) => { width = v.width; },
@@ -110,6 +111,11 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
                     calls.push(`VISIBLE Account menu ${key}`);
                     const s = pageScript();
                     if (s.accountMenuButtonVisible === false) return false;
+                    if (s.accountMenuButtonAfterRetry) {
+                      const seen = (menuChecks.get(key) ?? 0) + 1;
+                      menuChecks.set(key, seen);
+                      return seen > 1;
+                    }
                     return s.accountMenuButtonLate ? appeared.has(key) : true;
                   },
                   click: async () => { calls.push(`CLICK Account menu ${key}`); menuOpen = true; },
@@ -512,6 +518,18 @@ describe("runLiveQa", () => {
     expect(issues[0]?.body).toContain("**1280px**");
     expect(issues[0]?.body).toContain("**390px**");
     expect(issues[0]?.body?.match(/account menu: button Account menu is not visible/g)).toHaveLength(2);
+  });
+
+  it("BUG-4402: reloads a route once when the account menu is not visible because the page rendered signed-out, then passes", async () => {
+    const h = harness({ pages: { "seeker/suggest-company@1280": { accountMenuButtonAfterRetry: true } } });
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(0);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/suggest-company" && r.width === 1280);
+    expect(route.fails).toEqual([]);
+    expect(route.accountMenuError).toBeUndefined();
+    expect(route.accountMenuCapture).toBe("seeker/suggest-company-1280-account-menu.png");
+    expect(h.calls.filter(c => c === `GOTO ${ORIGIN}/suggest-company 1280`)).toHaveLength(2);
+    expect(h.calls.filter(c => c === "CLICK Account menu seeker/suggest-company@1280")).toHaveLength(1);
   });
 
   it("records a missing Sign out item, closes the menu with Escape, and never selects it", async () => {
