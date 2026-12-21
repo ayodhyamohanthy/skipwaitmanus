@@ -35276,7 +35276,7 @@
       "lane": "quality-newer-routes-identity",
       "branch": "agent/queue/quality-newer-routes-identity",
       "status": "todo",
-      "syncedTo": "D-1051",
+      "syncedTo": "D-1059",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35321,7 +35321,7 @@
       "lane": "agent-act-safety-reports",
       "branch": "agent/queue/agent-act-safety-reports",
       "status": "todo",
-      "syncedTo": "D-1052",
+      "syncedTo": "D-1058",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35385,6 +35385,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-913, D-990, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 1f5b29b9c): client/src/pages/goal/referrer/GoalReferrer.tsx:353 reads skipwait:employee-sign-in-email from sessionStorage on every render and :424-427 redirects to /inbox whenever employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding(); GoalOtpSignIn.tsx:29-38 (code path; also password at :88 and passkey at :96-99) and WorkEmailSignIn.tsx:22-28 write the key, and nothing in the signed-in flow removes it (only logoutPrivacy.ts:20,22 at sign-out), so a referrer who signs in on /referrer with a work-email code lands on /inbox once and then every later /referrer visit in the same tab (Overview link in GoalWorkspaceNav on /referrer and /referrer/impact, bookmark, back) redirects to /inbox again and re-posts verify-work-email (:397); the Overview workspace (GoalOverview, Preview incoming referral requests) is unreachable until sign-out; referrer.otp.test.tsx:173-189 pins only the first landing, and D-913's one-shot marker fix (REFER-password-signin-landing) does not touch this key. Fix per packet docs/plans/REFER-otp-landing-repeat.md: in GoalReferrer.tsx make the landing one-shot so the first arrival after sign-in still lands on safeReturnTo || /inbox, later /referrer visits stay on the overview without redirecting or re-posting verify-work-email, and the one-time work-email push offer (WebPushControls.tsx:358-369) still sees its first-load signal; keep the enrollment/invite redemption and every other sign-in surface unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx (first landing, later visit stays on overview, fresh sign-in lands once, invite posts once) and webPushControls.test.tsx pass. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-otp-landing-repeat.md."
+    },
+    {
+      "id": "PICKER-claim-report-tolerance",
+      "title": "Claims and other scoped picker writes stop with 'authoritative refs kept changing' because another task's report landed on the shared report log while the picker read: adopt only other tasks' appended empty Report commits in the scoped write guard (D-470, D-324, D-372)",
+      "row": "PICKER",
+      "packet": "docs/plans/PICKER-claim-report-tolerance.md",
+      "tier": 2,
+      "lane": "picker-claim-report-tolerance",
+      "branch": "agent/queue/picker-claim-report-tolerance",
+      "status": "todo",
+      "syncedTo": "D-1056",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskAuthoritativeRefs.test.ts",
+        "docs/plans/PICKER-claim-report-tolerance.md",
+        "docs/plans/tasks/1364-PICKER-claim-report-tolerance.json",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "D-470/D-324 picker defect repair (D-372, D-202, D-085): measured 22 Dec 2026 21:59Z-22:45Z, claim attempts on the shared clone and on a fresh full clone of main 782f40d68 each ended after three snapshot rereads in 'STOP: authoritative refs kept changing' (exit 2), while reports landed on agent/reports/log every 1-5 minutes; last claim/heartbeat marker on origin was ~99 minutes old. requireCurrentRefs (scripts/next-task.mjs:580-603) compares the whole shared report log exactly for every scoped write, so another task's report appended during the 1.5-2 minute read invalidates the write; reportParentFor (:1419-1445, D-372) already tolerates this for the report command only. Fix per packet docs/plans/PICKER-claim-report-tolerance.md: add adoptUnrelatedReportAppends(scope) and call it in requireCurrentRefs when the only moved scoped ref is agent/reports/log: fetch the log, prove append-only history (fast-forward, no merges) of file-free recognized Report markers with a non-empty who and a task id outside scope.taskIds, then adopt the new sha; creation, same-task, unknown, file-changing, merge, rewritten or unreadable history still throws RefSnapshotChanged. Red-first cases in scripts/nextTaskAuthoritativeRefs.test.ts (claim proceeds while another task's reports keep arriving; same-task report still stops; non-report commit still stops). No product, route, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-claim-report-tolerance.md."
     }
   ]
 }
