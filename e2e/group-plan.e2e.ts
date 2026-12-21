@@ -8,8 +8,10 @@
 // buyer refusals; included/free/purchased spend through the real creator; candidate-approved
 // on-behalf send with replay; buyer/candidate privacy; decline; revocation; refund before
 // claim, unspent-lot revocation and spent-shortfall review; and recovery after a process
-// restart (fresh app instance and jobs). Remaining gaps are recorded in
-// docs/qa/group-plan-acceptance.md.
+// restart (fresh app instance and jobs). The nine GROUP-qa gaps (D-949) are fixed and pinned
+// here: multi-seat grant, real provider composition, quote witness institution approval,
+// automatic activation enqueue, mounted refund recovery, candidate view privacy, banded plan
+// entitlements, claim-start seat term and the allocation UUID claim response.
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { expect, test } from "playwright/test";
@@ -23,9 +25,6 @@ import {
 import { readGroupPlanFlags } from "../server/groupPlanFlags";
 import { createGroupPlanGrantStore } from "../server/groupPlanGrantStore";
 import { grantGroupAllocation } from "../server/groupPlanGrants";
-import { createGroupActivationNotifier, createGroupNotificationStore } from "../server/groupPlanNotifications";
-import { createGroupPlanPaymentStore } from "../server/groupPlanPaymentStore";
-import { createGroupPlanRecoveryService, createGroupPlanRecoveryStore } from "../server/groupPlanRecovery";
 import { providerComponentSchema, type ProviderComponent } from "../shared/groupPlanPayment";
 import {
   buildGroupPlanQaApp, checkoutBody, createMockGroupPlanProvider, createQaWorld, extractClaimToken, GROUP_QA_ORIGIN,
@@ -279,6 +278,7 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     const resolved = await request(qa.app).get(`/api/group/claim/${tokenA}`);
     expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
     expect(resolved.body).toMatchObject({ returnPath: "/claim", signInRequired: true });
+    expect(resolved.body.allocationId).toBe(allocationA.id);
     const wrongCandidate = await request(qa.app).post(`/api/group/claim/${tokenA}`).set(qaHeaders("candidateB")).send({});
     expect(wrongCandidate.status).toBe(409);
     expect(wrongCandidate.body.code).toBe("email_mismatch");
@@ -288,30 +288,26 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     const claimedA = await request(qa.app).post(`/api/group/claim/${tokenA}`).set(qaHeaders("candidateA")).send({});
     expect(claimedA.status, JSON.stringify(claimedA.body)).toBe(200);
     expect(claimedA.body).toMatchObject({ ok: true, alreadyClaimed: false });
+    expect(claimedA.body.allocationId).toBe(allocationA.id);
     const replayClaim = await request(qa.app).post(`/api/group/claim/${tokenA}`).set(qaHeaders("candidateA")).send({});
     expect(replayClaim.status).toBe(404);
     const claimedB = await request(qa.app).post(`/api/group/claim/${tokenB}`).set(qaHeaders("candidateB")).send({});
     expect(claimedB.status, JSON.stringify(claimedB.body)).toBe(200);
+    expect(claimedB.body.allocationId).toBe(allocationB.id);
     const claimedRows = await allocationsOf(world, initial.orderId);
     expect(claimedRows.every(allocation => allocation.state === "claimed" && allocation.candidateCanonicalPersonId !== null && allocation.verifiedAliasId !== null)).toBe(true);
 
     // 7. Grant: the admin retry route grants each claimed allocation; included early 3 + included mid 1 +
-    // purchased mid 2 for candidateA, included only for candidateB; a replay is a duplicate.
+    // purchased mid 2 for candidateA, included early 3 + included mid 1 for candidateB; a replay is a duplicate.
     const grantStore = createGroupPlanGrantStore(world.fx);
     const grantA = await request(qa.app).post(`/api/admin/group-plans/review/${allocationA.id}`).set(qaHeaders("admin")).send({ decision: "retry" });
     expect(grantA.status, JSON.stringify(grantA.body)).toBe(200);
     expect(grantA.body.result.grant).toBe("grant");
-    // Known gap recorded in docs/qa/group-plan-acceptance.md: both seats share one plan component and
-    // one provider subscription id, while tokenBalances.subscriptionId is unique, so the second
-    // candidate's wallet cannot bind the same subscription. Pin the current failure so the fix flips it.
-    let secondGrantError: unknown;
-    try {
-      await grantGroupAllocation(grantStore, { allocationId: allocationB.id, now: clock.now });
-    } catch (error) {
-      secondGrantError = error;
-    }
-    const secondGrantCause = (secondGrantError as { cause?: { code?: string; message?: string } } | undefined)?.cause;
-    expect(secondGrantCause?.code === "ER_DUP_ENTRY" || /Duplicate entry/.test(String(secondGrantCause?.message ?? secondGrantError))).toBe(true);
+    // GROUP-qa gap 1 fixed: both seats share one plan component and one provider subscription id;
+    // the second candidate's wallet binds the seat term by plan and dates, never the shared subscription id.
+    const grantB = await request(qa.app).post(`/api/admin/group-plans/review/${allocationB.id}`).set(qaHeaders("admin")).send({ decision: "retry" });
+    expect(grantB.status, JSON.stringify(grantB.body)).toBe(200);
+    expect(grantB.body.result.grant).toBe("grant");
     const replayGrant = await grantGroupAllocation(grantStore, { allocationId: allocationA.id, now: clock.now });
     expect(replayGrant.status).toBe("duplicate");
     expect(mock.emails).toHaveLength(2); // the grant retry never sends a second activation email
@@ -322,9 +318,15 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     const receiptsA = await world.fx.select().from(groupPlanGrantReceipts).where(eq(groupPlanGrantReceipts.allocationId, allocationA.id));
     expect(receiptsA.map(receipt => `${receipt.grantKind}:${receipt.level}:${Number(receipt.grantedUnits)}`).sort())
       .toEqual(["included:early:3", "included:mid:1", "purchased:mid:2"]);
+    const balancesB = await world.fx.select().from(bandedReferralBalances).where(eq(bandedReferralBalances.userId, candidateB.userId));
+    expect(balancesB.find(row => row.level === "early")).toMatchObject({ includedRemaining: 3, purchasedRemaining: 0 });
+    expect(balancesB.find(row => row.level === "mid")).toMatchObject({ includedRemaining: 1, purchasedRemaining: 0 });
+    const receiptsB = await world.fx.select().from(groupPlanGrantReceipts).where(eq(groupPlanGrantReceipts.allocationId, allocationB.id));
+    expect(receiptsB.map(receipt => `${receipt.grantKind}:${receipt.level}:${Number(receipt.grantedUnits)}`).sort())
+      .toEqual(["included:early:3", "included:mid:1"]);
     const afterGrant = await allocationsOf(world, initial.orderId);
     expect(afterGrant.find(allocation => allocation.id === allocationA.id)?.state).toBe("active");
-    expect(afterGrant.find(allocation => allocation.id === allocationB.id)?.state).toBe("claimed"); // known gap above
+    expect(afterGrant.find(allocation => allocation.id === allocationB.id)?.state).toBe("active");
 
     // 8. Delegation: only the candidate can consent; the buyer cannot.
     const consentBody = {
@@ -452,14 +454,16 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(buyerProposal.body.proposal).not.toHaveProperty("requestId");
     const outsiderProposal = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("outsider"));
     expect(outsiderProposal.status).toBe(404);
-    // The candidate view exposes no buyer email/name, document bytes or request id before approval; the
-    // numeric buyerId and proposal idempotencyKey remain (recorded as a remaining gap in the acceptance doc).
+    // The candidate view exposes no buyer email/name, document bytes, request id, numeric buyerId or
+    // proposal idempotencyKey before approval (GROUP-qa gap 6 fixed).
     const candidateView = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("candidateA"));
     expect(candidateView.status).toBe(200);
     const candidateText = JSON.stringify(candidateView.body);
     expect(candidateText).not.toContain(buyer.email);
     expect(candidateText).not.toContain(buyer.name);
     expect(candidateText).not.toContain("fileKey");
+    expect(candidateView.body.proposal).not.toHaveProperty("buyerId");
+    expect(candidateView.body.proposal).not.toHaveProperty("idempotencyKey");
     // The created request carries the candidate's own note and document, never the buyer's draft note.
     const [firstRequest] = await world.fx.select().from(referralRequests).where(eq(referralRequests.id, requestIds[0]!));
     expect(firstRequest?.personalPitch).toBe("My own final note");
@@ -542,7 +546,7 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(await orderOf(world, initial.orderId)).toEqual(originalBefore);
     const finalInitial = await allocationsOf(world, initial.orderId);
     expect(finalInitial.find(allocation => allocation.id === allocationA.id)?.state).toBe("active");
-    expect(finalInitial.find(allocation => allocation.id === allocationB.id)?.state).toBe("claimed");
+    expect(finalInitial.find(allocation => allocation.id === allocationB.id)?.state).toBe("active");
     expect(await world.fx.select().from(groupPlanDelegations).where(eq(groupPlanDelegations.allocationId, allocationA.id))).toHaveLength(1);
     expect(await world.fx.select().from(groupPlanSendApprovals).where(eq(groupPlanSendApprovals.groupId, initial.groupId))).toHaveLength(11);
     expect(outsider.userId).not.toBe(buyer.userId);
@@ -566,20 +570,12 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
     const termStart = clock.now;
     const termEnd = new Date(clock.now.getTime() + 30 * DAY_MS);
     const grantStore = createGroupPlanGrantStore(world.fx);
-    const paymentStore = createGroupPlanPaymentStore(world.fx);
-    const recoveryStore = createGroupPlanRecoveryStore(world.fx);
-    const notificationStore = createGroupNotificationStore(world.fx);
-    const notifier = createGroupActivationNotifier({
-      store: notificationStore, send: mock.send, origin: () => GROUP_QA_ORIGIN, now: () => clock.now, canEmail: async () => true,
-    });
-    const recovery = createGroupPlanRecoveryService({
-      store: recoveryStore,
-      readCreditNote: (site, environment, creditNoteId) => mock.reads.readCreditNote(site, environment, creditNoteId),
-      paymentStore,
-      readInvoice: (site, environment, invoiceId) => mock.reads.readInvoice(site, environment, invoiceId),
-      readSubscription: (site, environment, subscriptionId) => mock.reads.readSubscription(site, environment, subscriptionId),
-      grantStore, notifications: notifier, now: () => clock.now,
-    });
+    // GROUP-qa gap 5: refund recovery is called through the mounted admin route, not the service directly.
+    const recoverRefund = async (body: Record<string, unknown>) => {
+      const response = await request(qa.app).post("/api/admin/group-plans/refunds").set(qaHeaders("admin")).send(body);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      return response.body.result as { allocationId: string; componentId: string; refundId: string | null; applied: Record<string, unknown> };
+    };
 
     let groupId: string | undefined;
     const buyAndSettle = async (label: string, email: string, extras: { level: "mid"; quantity: number }[]) => {
@@ -625,7 +621,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
       amount: unclaimed.referralsComponent!.amount, currency: "INR", refundedAt: clock.now,
     });
     expect(unclaimedNote.status).toBe("refunded");
-    const prevented = await recovery.recoverRefund({
+    const prevented = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: unclaimed.allocation.id, componentId: unclaimed.referralsComponent!.id,
       creditNoteId: unclaimedNote.creditNoteId, refundId: `rf_unclaimed_${world.suffix}`, source: "webhook",
@@ -654,7 +650,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
       creditNoteId: `cn_unspent_${world.suffix}`, refundId: `rf_unspent_${world.suffix}`,
       amount: unspent.referralsComponent!.amount, currency: "INR", refundedAt: clock.now,
     });
-    const revoked = await recovery.recoverRefund({
+    const revoked = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: unspent.allocation.id, componentId: unspent.referralsComponent!.id,
       creditNoteId: unspentNote.creditNoteId, refundId: `rf_unspent_${world.suffix}`, source: "webhook",
@@ -662,7 +658,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
     expect(revoked.applied).toMatchObject({ status: "revoked", revokeUnits: 2, level: "mid" });
     const afterRefund = await world.fx.select().from(bandedReferralBalances).where(eq(bandedReferralBalances.userId, candidateA.userId));
     expect(afterRefund.find(row => row.level === "mid")).toMatchObject({ purchasedRemaining: 0 });
-    const replayRefund = await recovery.recoverRefund({
+    const replayRefund = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: unspent.allocation.id, componentId: unspent.referralsComponent!.id,
       creditNoteId: unspentNote.creditNoteId, refundId: `rf_unspent_${world.suffix}`, source: "webhook",
@@ -704,7 +700,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
       creditNoteId: `cn_spent_${world.suffix}`, refundId: `rf_spent_${world.suffix}`,
       amount: spent.referralsComponent!.amount, currency: "INR", refundedAt: clock.now,
     });
-    const reviewed = await recovery.recoverRefund({
+    const reviewed = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: spent.allocation.id, componentId: spent.referralsComponent!.id,
       creditNoteId: spentNote.creditNoteId, refundId: `rf_spent_${world.suffix}`, source: "webhook",

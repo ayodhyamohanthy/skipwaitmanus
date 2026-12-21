@@ -446,6 +446,25 @@ describe("Bounded Group recovery batches and review queue", () => {
     expect(rows(operationalActivityLogs).filter(candidate => candidate.action === "group.recovery.batch")).toHaveLength(2);
   });
 
+  it("enqueues a paid allocation with no activation obligation before sending due emails (GROUP-qa gap 4)", async () => {
+    seed({ receipts: false, allocationState: "paid" });
+    const enqueued: string[] = [];
+    let dueCalls = 0;
+    const svc = service({
+      notifications: {
+        enqueuePaidActivation: async (allocationId: string) => ({ status: "enqueued", allocationId }),
+        enqueueMissingPaid: async () => { enqueued.push(ALLOCATION_A); return 1; },
+        runDue: async () => { dueCalls += 1; return { claimed: 1, sent: 1, failed: 0, unknown: 0, review: 0, deferred: 0, skipped: 0, stale: 0 }; },
+        readStatus: async () => null,
+        readReviewQueue: async () => [],
+      },
+    });
+    const summary = await svc.runBatch({ limit: 5 });
+    expect(summary.activationRuns).toBe(1);
+    expect(enqueued).toEqual([ALLOCATION_A]);
+    expect(dueCalls).toBe(1);
+  });
+
   it("lists allocation review and activation-email review rows for the admin queue", async () => {
     seed({ allocationState: "requires_review", outboxReview: true });
     const items = await createGroupPlanRecoveryStore(mem.db as never).listReviewItems(10);
