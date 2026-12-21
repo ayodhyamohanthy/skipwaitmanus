@@ -2099,6 +2099,32 @@
       "epic": "JOBS-global-search"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-short-role-word-substring.md",
+      "syncedTo": "D-961",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-short-role-word-substring",
+      "title": "\"hr jobs\", \"it jobs\", \"ai jobs\", \"ui jobs\", \"bi jobs\" and \"pr jobs\" on /jobs match substrings in snippets (6,521–32,956 jobs, \"Part Advisor\" first) while the one search box answers the real roles: match short role words as whole words with the reviewed synonyms",
+      "lane": "jobs-short-role-word-substring",
+      "branch": "agent/queue/jobs-short-role-word-substring",
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/jobTitleFulltext.ts",
+        "server/jobTitleFulltext.test.ts",
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "docs/plans/JOBS-short-role-word-substring.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-961 CEO review (D-876, D-775, D-501, D-500, D-783, D-795, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7): GET /api/jobs/results?q=hr%20jobs&offset=0 answers total 6521 with splitQuery hr and first Part Advisor @ Lucid Motors (snippet through) while GET /api/search?q=hr%20jobs&locationDetails=1&typos=1&offset=0 answers total 319 with HR Operations Coordinator and HR Business Partner - Operations; ?q=it%20jobs 32956 vs 285 (IT Helpdesk Specialist II); ?q=ai%20jobs 22884 vs 2655 (AI Support Engineer, Ads); ?q=ui%20jobs 20338 vs 328 (UI/UX Designer | Banking); ?q=bi%20jobs 12978 vs 11 (BI Analyst); ?q=pr%20jobs 27233 vs 20 (PR Lead, EMEA); ?q=qa%20jobs 1013 (Test job, Sustaining Test Engineer) vs 441 (QA Automation Engineer, Oracle ERP); ?q=ml%20jobs 1156 (Machine Learning Engineer, Growth, US Legal Counsel) vs 477 (ML Engineer); ?q=ux%20jobs 1596 (Founding Talent Recruiter) vs 328 (UX Design Intern); ?q=pm%20jobs 3658 (Expansion & Market Development Manager) vs 1016 (PM- Channels). Cause: titleQueryFallsBackToLike (server/jobTitleFulltext.ts:61-75) returns true for any token shorter than 3 characters or in InnoDB stopword list (which includes it), and titleSearchPredicate (server/jobExplorerStore.ts:162-181) then builds j.title LIKE %hr% OR j.snippet LIKE %hr% OR c.name LIKE %hr% OR j.locations LIKE %hr% (the synonym expansion is ORd after the substring match), while the one search box reads the same query with whole-word term matching and the reviewed synonyms (titleTermsSql, server/search.ts:1259,1625; jobTitleTermPattern, shared/jobTitleTerms.ts:282; SYNONYM_EQUIVALENCES :52-69). Fix per packet docs/plans/JOBS-short-role-word-substring.md: in titleSearchPredicate when the query falls back to LIKE, match whole words with the reviewed synonyms the way the one search box does (titleTermsSql/jobTitleTermPattern), add it -> information technology if missing, keep the fulltext and technical-skill paths unchanged; keep quality assurance engineer 228, human resources 28, information technology 2, product manager 1280, machine learning engineer 299, ux designer 296, qa engineer remote 7, hr manager remote 9 unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "JOBS-search-scale",
       "title": "Title search at catalog scale: MATCH AGAINST with relevance and synonyms, readers fill employment type and posted salary, one job shown once (dedupeKey), p95 proof at 1M rows and a storage projection for the founder",
       "row": "ROADMAP",
