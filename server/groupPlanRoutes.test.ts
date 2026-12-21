@@ -270,20 +270,17 @@ describe("Group Plan API composition", () => {
     expect((await request(other.app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: quoteRequest })).status).toBe(404);
   });
 
-  // GROUP-quote-pooling (owner, 20 Dec): the production witness still leaves the pooling basis open. An
-  // order that costs the same under both open readings is quoted at that shared price and the quote records
-  // that the basis is open; an order where the readings differ is still refused.
-  it("quotes at the shared price while the production witness leaves the volume basis unconfirmed", async () => {
+  // GROUP-quote-basis (owner, 21 Dec 2026): the pooling basis is decided - the ladder counts the order's
+  // total extras - so the production witness prices the order and the quote no longer records an open basis.
+  it("prices with the production witness on the order's total extras, with no open-basis block", async () => {
     const { app } = world({ quoteWitness: undefined }, { identity: buyerIdentity });
     const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
     const order = created.body.order;
     const quoted = await request(app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: quoteRequest });
-    expect(quoted.status).toBe(200);
-    expect(quoted.body.quote.fingerprintInput.volumePoolingBasisOpen).toMatchObject({
-      status: "not_decided_priced_identically_either_way",
-      orderTotal: quoted.body.quote.fingerprintInput.total,
-      perSeatTotal: quoted.body.quote.fingerprintInput.total,
-    });
+    expect(quoted.status, JSON.stringify(quoted.body)).toBe(200);
+    expect(quoted.body.quote.fingerprintInput.volumePoolingBasisOpen).toBeUndefined();
+    // One seat, two extras: below the 5-extras rung, and no institution approval, so no discount.
+    expect(quoted.body.quote.fingerprintInput).toMatchObject({ subtotal: 22900, discount: 0, total: 22900 });
   });
 
   it("applies the institution-only 10% only when the admin institution-approval store says approved (GROUP-qa gap 3)", async () => {
@@ -302,7 +299,7 @@ describe("Group Plan API composition", () => {
     expect(quotedPlain.body.quote.fingerprintInput).toMatchObject({ subtotal: 22900, discount: 0, total: 22900 });
   });
 
-  it("refuses a quote while the production witness's two open readings charge different money", async () => {
+  it("prices an order the two readings would have disagreed on, at the order's total (2% on 5 extras)", async () => {
     const splitRequest = {
       ...quoteRequest,
       recipientInput: "a@example.com\nb@example.com",
@@ -315,8 +312,10 @@ describe("Group Plan API composition", () => {
     const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: splitRequest });
     const order = created.body.order;
     const quoted = await request(app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: splitRequest });
-    expect(quoted.status).toBe(409);
-    expect(quoted.body.code).toBe("group_terms_unconfirmed");
+    // The order carries 5 extras, the 2% rung, and the pooled reading applies it to both seats:
+    // subtotal 22900 + 122400 = 145300, discount 2906, total 142394. Per seat it would have been 2448.
+    expect(quoted.status, JSON.stringify(quoted.body)).toBe(200);
+    expect(quoted.body.quote.fingerprintInput).toMatchObject({ subtotal: 145300, discount: 2906, total: 142394 });
   });
 
   // GROUP-draft-cancel (owner, 20 Dec): a buyer who walks away from a draft can clear it, and only a draft.
