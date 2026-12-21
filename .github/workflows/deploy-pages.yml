@@ -200,6 +200,10 @@ jobs:
         run: |
           printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
             "${{ github.workflow }}" "${{ steps.target.outputs.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          # REL-web-follows-api (owner, 21 Dec 2026): the web deploys the commit the live API served when this
+          # run started, so a web commit behind main's tip is the design, not drift. A newer merge reaches the
+          # web on the next Pages run after the API ships it.
+          printf -- '- note: the web serves the commit the live API served when this run started; a newer merge reaches the web on the next Pages run after the API ships it\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always()
