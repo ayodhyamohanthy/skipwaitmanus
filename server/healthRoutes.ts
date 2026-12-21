@@ -39,7 +39,11 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
    return healthJobsResponseSchema.parse({ ok: statuses.every(job => !job.overdue), jobs: statuses });
   } catch (error) {
    capture(error, { path: "/api/health/jobs" });
-   return { ok: false, jobs: jobs.map(job => ({ name: job.name, overdue: true })) };
+   // SENTRY-dec3/BACKEND-1S: a read that failed says the state is unknown, not that every job is overdue.
+   // Fabricating an outage from one slow read teaches everyone to ignore the signal, and it reported the
+   // whole scheduler broken when a single probe missed its 3s deadline. `ok: false` with no job entries is
+   // the honest answer; a job that is actually overdue is named by a read that succeeded.
+   return { ok: false, jobs: [] };
   } finally {
    clearTimeout(deadline);
   }
