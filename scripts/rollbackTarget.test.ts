@@ -327,10 +327,18 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
 
   it("resolves the API's commit first and checks that commit out with full history", () => {
     // REL-web-follows-api (owner, 21 Dec 2026): the web deploys what the API serves, so the target is resolved
-    // before the checkout and the checkout uses it.
-    expect(steps[0]).toMatch(/node scripts\/rollbackTarget\.mjs web-target/);
-    expect(steps[0]).toMatch(/^ {8}id: target$/m);
-    expect(steps[1]).toMatch(/uses: actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ steps\.target\.outputs\.sha \}\}\n {10}fetch-depth: 0/);
+    // before the target checkout and that checkout uses it.
+    //
+    // DEPLOY-pages-target-checkout (owner, 21 Dec 2026): the target step runs a script from this repo, so a plain
+    // checkout now comes first. Without it the step ran in an empty workspace and every Pages run since
+    // REL-web-follows-api died on "Cannot find module scripts/rollbackTarget.mjs". The guard now asserts that
+    // order instead of pinning the target step to index 0, which is what it was really protecting.
+    const firstCheckout = steps.findIndex(step => /uses: actions\/checkout@v4/.test(step) && !/steps\.target\.outputs\.sha/.test(step));
+    const target = at(/node scripts\/rollbackTarget\.mjs web-target/);
+    expect(firstCheckout).toBeGreaterThanOrEqual(0);
+    expect(target).toBeGreaterThan(firstCheckout);
+    expect(steps[target]).toMatch(/^ {8}id: target$/m);
+    expect(steps[target + 1]).toMatch(/uses: actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ steps\.target\.outputs\.sha \}\}\n {10}fetch-depth: 0/);
   });
 
   it("keeps the API wait as a backstop against the resolved target, before the deploy", () => {
