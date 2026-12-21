@@ -169,7 +169,4 @@ are different defects on some of the same files. Board and open PR findings chec
 
 ## Status
 
-- `REFER-door-remaining-entries`: registered by D-1017 (CEO review), packet ready, with
-  `dependsOn: REFER-door-referrer-pages`. That D-973 task is in progress (branch
-  `agent/queue/refer-door-referrer-pages`, PR #4198 open, all checks green, not merged). Do not start
-  until the helper (`referDoorHref(returnTo)`) lands. This is not an owner question.
+- `REFER-door-remaining-entries`: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 2ec7 — 2026-12-22 — branch agent/queue/refer-door-remaining-entries. Started ahead of its dependency (D-315): `REFER-door-referrer-pages` is still in progress (PR #4198 green, held by the red live release) and `referDoorHref` is not on main yet; red-first test pins are pushed, the page changes wait for the helper to land.
