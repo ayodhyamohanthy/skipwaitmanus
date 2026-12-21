@@ -625,8 +625,10 @@
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-production-sample",
       "status": "todo",
-      "syncedTo": "D-980",
-      "dependsOn": [],
+      "syncedTo": "D-985",
+      "dependsOn": [
+        "P0-email-code-sample-actions"
+      ],
       "owns": [
         "server/workEmailOtp.ts",
         "server/_core/otpLogin.ts",
@@ -642,7 +644,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows.",
+      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows. D-985 (CEO review, block ruling under D-200): the deepseek-v4.1-flash · 3eb4 blocked report is valid because CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN exist only as repository Actions secrets; the read now goes through row P0-email-code-sample-actions (workflow-dispatch job using those existing secrets) and this row depends on it. After that row lands, dispatch gh workflow run otp-send-sample.yml -f from=<ISO> -f to=<ISO>, record the sanitized single-line JSON (event, plane, latencyMs, outcome, safe requestId) in docs/plans/P0-email-code.md and report landed; a 403 is D-525's one owner click (Account > Workers Observability > Read on the existing token).",
       "epic": "P0-email-code"
     },
     {
@@ -10409,7 +10411,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-job-title-word-company.md",
       "syncedTo": "D-802",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25121,7 +25123,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEO-job-posting-required-fields.md",
       "syncedTo": "D-871",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30553,7 +30555,7 @@
       "tier": 2,
       "lane": "search-leading-place-space-qualifier",
       "branch": "agent/queue/search-leading-place-space-qualifier",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-967",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31722,7 +31724,7 @@
       "syncedTo": "D-867",
       "lane": "agent-act-dms",
       "branch": "agent/queue/agent-act-dms",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/seekerAgentRoutes.ts",
@@ -31848,7 +31850,7 @@
       "tier": 2,
       "lane": "search-abbreviation-place-alias-more",
       "branch": "agent/queue/search-abbreviation-place-alias-more",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-906",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33371,7 +33373,7 @@
       "tier": 2,
       "lane": "refer-settings-gate",
       "branch": "agent/queue/refer-settings-gate",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-950",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33628,6 +33630,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-979 CEO review (seeker journey, search; D-503, D-783, D-795, D-815, D-862, D-870, D-966, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 47ef8d2ae, API 0b9d70002, web baea85aeb): GET /api/jobs/results?q=goldman%20sachs&offset=0 answers total 0 with splitQuery goldman, splitLocation sachs (Sachs is an alias of Sachse, Texas); ?q=morgan%20stanley 0 (morgan/stanley); ?q=wells%20fargo 0 (wells/fargo); ?q=capital%20one 0 (capital/one, One is an alias of Onex, Switzerland); ?q=bank%20of%20america 13 (bank of/america) returning Brex, Adyen, Doit, Robinhood, Affirm, Payoneer and Upstart jobs instead of Bank of America; GET /api/search?q=goldman%20sachs&loc=India&locationDetails=1&locDefault=1&typos=1&offset=0 answers kind company-name, total 0, locationResult sachs, companies [], discovered [Goldman Sachs]; ?q=morgan%20stanley answers discovered [Morgan Wallen] and locationResult stanley; ?q=capital%20one answers discovered [Capital, Capital] and locationResult one; ?q=wells%20fargo answers discovered [Wells, Wells Fargo] and locationResult fargo; ?q=bank%20of%20america answers discovered [Bank of America, Bank of England] and locationResult america; rendered /jobs?q=goldman%20sachs rewrites to /jobs?q=goldman&location=sachs and shows 0 jobs with Sign in to save “goldman” in sachs.; /jobs?q=bank%20of%20america rewrites to /jobs?q=bank+of&location=america and shows 13 unrelated jobs; /explore?q=morgan%20stanley shows Morgan Wallen (morganwallen.com) and No matching jobs in stanley right now.; /explore?q=capital%20one shows Capital (capital.de, capital.fr) and No matching jobs in one right now.; /explore?q=goldman%20sachs and /explore?q=wells%20fargo show Pick a company from the suggestions. Code: splitTrailingLocation (server/locationSearch.ts:346-390) has no company-name guard; wholeCompany() (server/jobExplorerStore.ts:944-945,965-971) and matchedFor(query) (server/search.ts:844-855,868) check only companies.status = listed directory rows; Goldman Sachs, Morgan Stanley, Wells Fargo, Capital One and Bank of America are discovered companies (not listed), so the split wins before discovery runs. Fix per packet docs/plans/SEARCH-company-name-place-split.md: before a trailing or leading place split on /jobs and the one search box, keep the whole query unsplit when it names a known company (listed directory, discovered company or catalog company name) and do not rewrite the URL or alert to q=<head>&location=<tail>; keep real place queries and the existing D-868/D-843/D-862/D-966 readers unchanged; red-first tests in server/locationSearch.test.ts, server/search.test.ts and server/jobExplorerStore.test.ts with the live strings; live readback of /api/jobs/results and /api/search for the five queries after deploy. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change. Packet docs/plans/SEARCH-company-name-place-split.md."
+    },
+    {
+      "id": "P0-email-code-sample-actions",
+      "title": "Read the sanitized production otp_send sample through a workflow-dispatch Actions job using the existing CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets, then record it (D-985)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-email-code-sample-actions.md",
+      "tier": 2,
+      "lane": "p0-email-code-sample-actions",
+      "branch": "agent/queue/p0-email-code-sample-actions",
+      "status": "todo",
+      "syncedTo": "D-985",
+      "dependsOn": [],
+      "epic": "P0-email-code",
+      "owns": [
+        ".github/workflows/otp-send-sample.yml",
+        "scripts/otpSendSampleWorkflow.test.ts",
+        "docs/plans/P0-email-code-sample-actions.md",
+        "docs/plans/P0-email-code.md",
+        "docs/plans/tasks/1329-P0-email-code-sample-actions.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-985 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-518 (3), D-525, D-980, D-373 (3), D-377, D-346, D-509, D-153, D-437, D-434, D-200, D-085): deepseek-v4.1-flash · 3eb4 reported P0-email-code-server blocked at 2026-12-21T02:36:48Z: the merged reader server/_core/otpSendLog.ts exits 2 with CLOUDFLARE_ACCOUNT_ID is not set (server/_core/otpSendLog.ts:115-116,151-159) because both deployment credential names exist only as repository Actions secrets (gh secret list, names only), and no workflow runs the reader. Fix per packet docs/plans/P0-email-code-sample-actions.md: add .github/workflows/otp-send-sample.yml with workflow_dispatch inputs from/to, permissions contents: read, one job with actions/checkout@v4, pnpm/action-setup@v4, actions/setup-node@v4 (node 22, cache pnpm), pnpm install --frozen-lockfile and one step running pnpm exec tsx server/_core/otpSendLog.ts with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN passed only from secrets into that step's env (never echoed) and stdout written to GITHUB_STEP_SUMMARY; add the shape test scripts/otpSendSampleWorkflow.test.ts; after it lands on main a session dispatches gh workflow run otp-send-sample.yml -f from=<ISO> -f to=<ISO>, records the sanitized one-line JSON (event, plane, latencyMs, outcome, safe requestId) in docs/plans/P0-email-code.md and reports landed; a 403 is D-525's one owner click (Account > Workers Observability > Read on the existing token) and is reported blocked with its exact message. No runtime, switch, schema, migration, new env name, dependency, price, money, login, identity, privacy, legal or ranking-order change; no secret is read, copied or widened. Packet docs/plans/P0-email-code-sample-actions.md."
     }
   ]
 }
