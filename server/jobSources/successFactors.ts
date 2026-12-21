@@ -133,8 +133,13 @@ export function parseSuccessFactorsJobs(html: string, origin: string): Normalize
   return jobs;
 }
 
-/** How many pages one read walks: 25 rows a page, so 60 pages is 1,500 postings, well past a sane board. */
-export const SUCCESS_FACTORS_MAX_PAGES = 60;
+/**
+ * The absolute ceiling one read may walk, 25 rows a page: 400 pages is 10,000 postings. It is a guard against a portal
+ * that never stops paginating, not a truncation point (page-cap row, 22 Dec 2026): the read stops on the portal's own
+ * total, and the old cap of 60 silently truncated Deloitte at 1,500 of its 2,487 India roles while the endpoint
+ * reported `complete`, so 987 postings were missing and nothing said so.
+ */
+export const SUCCESS_FACTORS_MAX_PAGES = 400;
 
 /**
  * The host a SuccessFactors source names. Its token is the tenant host itself, the same shape Teamtailor uses for a
