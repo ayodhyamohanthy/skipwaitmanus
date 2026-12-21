@@ -584,6 +584,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
 
+  it("documents the agent company-claim routes and the truthful acting sentence (D-443, D-1032)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("claiming that person's own company and reading its claimed aggregate company dashboard through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-claim/send"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-claim/send`");
+    expect(line).toContain("`/company-claim/confirm`");
+    expect(line).toContain("`/company-claim/dashboard/<slug>`");
+    expect(line).toContain("`POST /api/agent/v1/company-claim/send` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/company-claim/confirm` needs the `send` scope");
+    expect(line).toContain("`GET /api/agent/v1/company-claim/dashboard/<slug>` takes any live grant");
+    expect(line).toContain("same work-email, deliverable-domain, directory, cap, 10-minute single-use token and same-account rules as the person's own `/company/claim` page");
+    expect(line).toContain("the token is a one-time bearer secret returned only in the person's email and is never logged");
+    expect(line).toContain("the same aggregate-only `{ company, signal }` view the person's claimed dashboard shows");
+    expect(line).toContain("the claim grants no employee management or company ownership rights");
+    expect(line).toContain("the audit log never records the email, token, domain or slug");
+  });
+
   it("documents the agent personal-invite route and the truthful acting sentence (D-443, D-983)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

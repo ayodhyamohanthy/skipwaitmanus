@@ -170,3 +170,4 @@ key, and any change to the aggregate projection or the claim store.
 ## Status
 
 - Registered by D-1032 (CEO review, 21 Dec 2026, main `399e4c62b`); build pending.
+- AGENT-ACT-company-claim: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · dab6 — 2026-12-22 — branch agent/queue/agent-act-company-claim
