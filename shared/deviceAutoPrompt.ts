@@ -29,7 +29,7 @@ export interface DeviceAutoPromptAttemptInput {
 
 const REFERRER_ROOTS = [
   "/refer", "/referrer", "/referrer-home", "/referrer-setup", "/verify", "/queue",
-  "/post-opportunity", "/email-review",
+  "/post-opportunity", "/email-review", "/drives/new", "/verified-history",
 ];
 const QUIET_ROOTS = [
   "/ask", "/request", "/start", "/r", "/fast", "/share-target",

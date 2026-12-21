@@ -23,7 +23,7 @@ export function clampCatalogLocations(locations: readonly string[]): string[] {
   return locations.slice(0, JOB_CATALOG_MAX_LOCATIONS);
 }
 
-/** Catalog providers supported by the existing and D-465 source readers. */
+/** Catalog providers supported by the existing, D-465 and D-452 (4) JobTech source readers. */
 export const jobCatalogProviderSchema = z.enum([
   "greenhouse",
   "ashby",
@@ -32,8 +32,9 @@ export const jobCatalogProviderSchema = z.enum([
   "personio",
   "teamtailor",
   "recruitee",
-  // D-1032 (owner, 21 Dec 2026): admitted per tenant, never as a blanket provider - see sourceAdmission.
+  // D-1033 (owner, 21 Dec 2026): admitted per tenant, never as a blanket provider - see sourceAdmission.
   "successfactors",
+  "jobtech",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 

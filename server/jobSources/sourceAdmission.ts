@@ -8,6 +8,11 @@
 // Existing supported providers and conditional own-domain JobPosting reads stay
 // unchanged (D-524 (5)); the 17 D-524 disposition groups join only after a new
 // scoped decision admits them and updates this file in the same change.
+//
+// The D-452 (4) review of 19 Dec 2026 cleared Sweden's JobTech JobSearch API
+// only (JOBS-engine.md section 3.17; D-609). That one admitted feed sits beside
+// the 17 NO groups, and the public_sector_feeds group still carries every other
+// public-sector source as not cleared.
 
 export type SourceAdmissionStatus = "admitted" | "permanent_no" | "not_cleared";
 
@@ -51,12 +56,12 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
   { id: "eightfold", status: "permanent_no", decision: "D-524", reason: "secret-authorized core positions API; public careers route NOT CLEARED" },
   { id: "phenom", status: "not_cleared", decision: "D-524", reason: "customer platform outside the scoped marketing Website restriction; keyless feed, tenant reuse terms and employer chain unproved" },
   { id: "avature", status: "not_cleared", decision: "D-524", reason: "exact robots/TLS access, documented public feed, applicable terms and employer proof unproved; TLS failure is not a ban" },
-  { id: "public_sector_feeds", status: "not_cleared", decision: "D-524", reason: "per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred" },
+  { id: "public_sector_feeds", status: "not_cleared", decision: "D-524", reason: "per-feed proof: Sweden's JobTech JobSearch API cleared separately (D-452 (4) review, D-609); UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand, India's NCS has no permitted feed, EU EURES has no permitted feed; no worldwide ban inferred" },
   { id: "common_crawl_jobposting", status: "permanent_no", decision: "D-524", reason: "archive-as-permission or WARC/content bypass; URL metadata can suggest candidates only; each new employer source NOT CLEARED" },
 ];
 
 /**
- * D-1032 (owner, 21 Dec 2026): SuccessFactors is admitted **per tenant**, not as a provider. D-524 keeps the
+ * D-1033 (owner, 21 Dec 2026): SuccessFactors is admitted **per tenant**, not as a provider. D-524 keeps the
  * provider `permanent_no` and says "other tenants NOT CLEARED", which asks for a per-tenant proof rather than a ban
  * on every tenant, so a host is admitted here on its own evidence and no tenant inherits another's clearance.
  *
@@ -74,8 +79,22 @@ export function successFactorsHostAdmitted(host: string): boolean {
   return (ADMITTED_SUCCESS_FACTORS_HOSTS as readonly string[]).includes(host);
 }
 
+/**
+ * Public-sector feeds a scoped D-452 (4) review cleared (D-609). The 17 D-524
+ * groups above stay NO; only this entry adds an admitted public-sector reader
+ * (Sweden's JobTech JobSearch API, reviewed 19 Dec 2026 in JOBS-engine §3.17).
+ */
+export const D452_CLEARED_SOURCES: readonly SourceAdmission[] = [
+  {
+    id: "jobtech",
+    status: "admitted",
+    decision: "D-452 (4)",
+    reason: "Sweden's JobTech JobSearch API cleared 19 Dec 2026: CC0, documented public API, no robots.txt (404); USAJOBS, India's NCS and EU EURES stay not cleared",
+  },
+];
+
 const ADMITTED = new Set<string>(EXISTING_SUPPORTED_SOURCES);
-const DISPOSITION_BY_ID = new Map(D524_DISPOSITIONS.map(item => [item.id, item]));
+const DISPOSITION_BY_ID = new Map([...D524_DISPOSITIONS, ...D452_CLEARED_SOURCES].map(item => [item.id, item]));
 
 const keyOf = (provider: string): string => provider.trim().toLowerCase();
 
@@ -91,7 +110,7 @@ export function dispositionOf(provider: string): SourceAdmission | undefined {
  */
 export function isSourceAdmitted(provider: string, host?: string): boolean {
   const key = keyOf(provider);
-  // D-1032: the provider name carries no blanket permission; only an admitted tenant does.
+  // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);

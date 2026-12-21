@@ -33,6 +33,7 @@ import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionP
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { OutcomeCapturePrompt } from "@/components/outcome-capture/OutcomeCapturePrompt";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
@@ -364,6 +365,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
 
         {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
+        {accepted ? <OutcomeCapturePrompt key={`capture-${request.id}`} requestId={request.id} viewer="referrer" companyName={company} /> : null}
         {accepted ? <InsiderPrepNoteCard key={`prep-${request.id}`} requestId={request.id} /> : null}
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">

@@ -81,6 +81,10 @@ export const officialWebsiteOf = (domain: string) => `https://${domain}`;
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 /** Every public board path a provider serves this token on, the first one canonical. */
 export function boardUrlsFor(provider: JobCatalogProvider, token: string, evidenceUrl?: string | null): string[] {
+  // JobTech is an official feed keyed by employer name, not a hosted board. Its hits link to the public
+  // Platsbanken annonser path, and employer names may contain spaces or Unicode, so this case precedes the
+  // host-token check. The public path, not the API host, is the checked board for the company's job links.
+  if (provider === "jobtech") return ["https://arbetsformedlingen.se/platsbanken/annonser"];
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
   switch (provider) {
@@ -93,7 +97,7 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
     case "workable": return [`https://apply.workable.com/${t}/`];
     case "personio": return [`https://${t.toLowerCase()}.jobs.personio.de`, `https://${t.toLowerCase()}.jobs.personio.com`];
     case "teamtailor": return [`https://${t.toLowerCase()}.teamtailor.com`];
-    // D-1032: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
+    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
     // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
     case "successfactors": {
       const host = token.toLowerCase();

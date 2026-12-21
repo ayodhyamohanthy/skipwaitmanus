@@ -181,7 +181,7 @@ export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
-  // D-524: an unadmitted provider is denied before any provider I/O. D-1032: successfactors is admitted per tenant,
+  // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
   // so its token - the tenant host - is what the admission is asked about.
   if (!isSourceAdmitted(source.provider, source.provider === "successfactors" ? source.boardToken : undefined)) {
     return { ok: false, reason: "invalid_input" };
@@ -204,6 +204,12 @@ export async function fetchJobBoard(
   if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
+  }
+  if (source.provider === "jobtech") {
+    // JobTech has no host-style board token: the source row carries the employer
+    // name in boardToken, which the JobSearch API filters by.
+    const { fetchJobTechJobs } = await import("./officialFeeds");
+    return fetchJobTechJobs(source.boardToken, opts);
   }
   return { ok: false, reason: "invalid_input" };
 }

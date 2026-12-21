@@ -646,3 +646,18 @@ describe("clarity replay release config contract (D-490 A5, D-481, D-881)", () =
     expect(comment).toMatch(/Rollback: remove the secret or the line/);
   });
 });
+
+// JOBS-company-registries-wire (D-609, JOBS-engine §3.18): the owner's free UK Companies House API key is a
+// server-only Worker secret. It is declared blank in .env.example and forwarded to the container like
+// USAJOBS_API_KEY; without it Companies House stays no_key and the other registries still answer.
+describe("company registry config contract (JOBS-company-registries-wire, D-609)", () => {
+  it("declares COMPANIES_HOUSE_API_KEY blank in .env.example and never as a VITE_ key", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^COMPANIES_HOUSE_API_KEY=$/m);
+    expect(example).not.toMatch(/^VITE_COMPANIES_HOUSE_API_KEY=/m);
+  });
+
+  it("forwards COMPANIES_HOUSE_API_KEY to the container", () => {
+    expect(workerPassthroughKeys()).toContain("COMPANIES_HOUSE_API_KEY");
+  });
+});

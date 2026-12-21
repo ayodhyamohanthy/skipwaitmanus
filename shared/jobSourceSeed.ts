@@ -24,7 +24,7 @@ export type JobSourceSeed = z.infer<typeof jobSourceSeedSchema>;
 const VERIFIED_AT = "2026-11-24T00:00:00.000Z";
 
 export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
-  // D-1032: the first SuccessFactors tenant, admitted per host. Deloitte India publishes 2,487 India roles at
+  // D-1033: the first SuccessFactors tenant, admitted per host. Deloitte India publishes 2,487 India roles at
   // southasiacareers.deloitte.com/search/, 25 rows a page, server-rendered; robots.txt allows /search/ and /job/.
   {
     companySlug: "deloitte",

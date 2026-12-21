@@ -5,7 +5,6 @@
 // Released by SEARCH-jobs-index-release (Dec 10 2026); nothing here names a person, a query or an account.
 import { z } from "zod";
 import { discoveredCompanySchema } from "./companies";
-import { jobCatalogProviderSchema } from "./jobCatalog";
 
 /**
  * On since SEARCH-jobs-index-release (real-MySQL admission, cap race, catalog sync and title-search proof in
@@ -51,10 +50,21 @@ export const JOBS_INDEX_CHECKED_ACTION = "jobs_index.checked";
  */
 export const JOBS_INDEX_RECORDED_CHECKED_ACTION = "jobs_index.recorded_checked";
 
-// D-1032: a SuccessFactors tenant is named by its host, not by a board token on a canonical root, so it is a catalog
-// provider without being a jobs-index board provider. The index contract keeps its seven canonical roots.
-export const JOBS_INDEX_PROVIDERS = jobCatalogProviderSchema.options.filter(provider => provider !== "successfactors");
-export const jobsIndexProviderSchema = jobCatalogProviderSchema;
+/**
+ * Hosted board providers only (D-432 (3)). Official public-sector feeds such as JobTech are catalog sources
+ * (JOBS-official-feeds-wire), not hosted boards: they have no board host or discovery ladder, so the index
+ * keeps its seven hosted providers even though the catalog now accepts the feed.
+ */
+export const JOBS_INDEX_PROVIDERS = [
+  "greenhouse",
+  "ashby",
+  "lever",
+  "workable",
+  "personio",
+  "teamtailor",
+  "recruitee",
+] as const;
+export const jobsIndexProviderSchema = z.enum(JOBS_INDEX_PROVIDERS);
 export type JobsIndexProvider = z.infer<typeof jobsIndexProviderSchema>;
 
 /** Exact hosts for path boards, or suffixes under one company DNS label for tenant boards. */

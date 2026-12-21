@@ -24,7 +24,12 @@ export const REVERIFY_WARNING_DAYS = 14;
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 const count = z.number().int().nonnegative();
 
-const profileSchema = z.object({ profile: z.object({ workEmailVerifiedAt: timestamp.nullish(), referralCapacity: z.number().int().nullish() }).nullish() });
+const profileSchema = z.object({ profile: z.object({ workEmailVerifiedAt: timestamp.nullish(), referralCapacity: z.number().int().nullish(), handle: z.string().nullish() }).nullish() });
+/** Shared by fetchProfileHandle and the home's existing profile read, so the share link costs no extra request. */
+const profileHandleOf = (profile: { profile?: { handle?: string | null } | null } | null | undefined): string | null => {
+  const handle = profile?.profile?.handle?.trim();
+  return handle ? handle : null;
+};
 const impactSchema = z.object({ summary: z.object({ reviewed: count, approved: count, introductions: count, interviews: count, offers: count, repliedWithin3DaysPct: z.number().min(0).max(100).nullish() }) });
 const inboxRowSchema = z.object({
   id: z.number().int().positive(),
@@ -85,6 +90,8 @@ export type ReferrerHomeData = {
   hasEverReviewed: boolean | null;
   /** The seeker-writable private thank-you wall (queue row 20 slice D); null until it loads. */
   thankYous: ReferrerThankYouWall | null;
+  /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
+  profileHandle?: string | null;
   /**
    * The server's own monthly capacity read model (GET /api/referrer/home, the one /queue follows); null when it
    * could not be read. FIRSTVISIT-referrer-settings-truth: the home shows these numbers, never its own count.
@@ -245,7 +252,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
         ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
       };
     })();
-    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
+    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
     // The page needs preferences and both lists; profile, impact and the wall are optional extras.
     if (!bundle.preferences || !bundle.inboxNew || !bundle.inboxCompleted) return null;
     return {
@@ -259,6 +266,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       hasEverReviewed: bundle.inboxNew.hasEverReviewed ?? null,
       thankYous: bundle.thankYous ?? null,
       monthlyCapacity: toMonthlyCapacity(bundle.home),
+      profileHandle: profileHandleOf(bundle.profile),
     };
   } catch { return null; }
 }
@@ -271,7 +279,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
   const access = await fetchCompanyAccess(getToken, { openReferrals: true, referrerSearch: true });
   // D-057 (D-901): a personal-login session must confirm the work email in place before the gated inbox reads;
   // return the verdict instead of rejecting so the home page shows the step-up, never a dead load error.
-  if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
+  if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
     fetchReferrerPreferences(getToken),
     getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
@@ -292,6 +300,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
     hasEverReviewed: fresh.hasEverReviewed ?? null,
     thankYous,
     monthlyCapacity: toMonthlyCapacity(monthly?.home),
+    profileHandle: profileHandleOf(profile),
   };
 }
 
@@ -299,8 +308,7 @@ const handleSchema = z.object({ profile: z.object({ handle: z.string().nullish()
 
 /** The public profile handle (/p/:handle), or null when unset or unavailable. */
 export async function fetchProfileHandle(getToken: TokenSource): Promise<string | null> {
-  const handle = (await getOptional("/api/profile/me", getToken, handleSchema))?.profile?.handle?.trim();
-  return handle ? handle : null;
+  return profileHandleOf(await getOptional("/api/profile/me", getToken, handleSchema));
 }
 
 /**
@@ -348,6 +356,8 @@ export type ReferrerHomeView = {
   reverifyDue: boolean;
   /** Whole days left before the badge needs re-verifying (grandfathered by the shared policy); null when not verified. */
   reverifyDaysLeft: number | null;
+  /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
+  profileHandle: string | null;
 };
 
 export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): ReferrerHomeView {
@@ -377,6 +387,7 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
     paused: verified && Boolean(data.preferences?.paused),
     reverifyDue: verified && daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS,
     reverifyDaysLeft: verified ? daysLeft : null,
+    profileHandle: data.profileHandle ?? null,
   };
 }
 
