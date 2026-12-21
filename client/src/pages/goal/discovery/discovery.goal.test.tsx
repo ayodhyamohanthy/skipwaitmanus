@@ -516,6 +516,14 @@ describe("goal /jobs", () => {
     expect(caption.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("D-1026: an alias answer still names the company when no jobs match", async () => {
+    window.history.replaceState(null, "", "/jobs?q=synth");
+    stubJobs({ list: [], catalog: [], aliasFor: { query: "synth", slug: "synthetic", name: "Synthetic Co" } });
+    render(<GoalJobs />);
+    expect(await screen.findByText("No jobs match. Try a broader search.")).toBeTruthy();
+    expect(screen.getByTestId("alias-caption").textContent).toBe("Showing Synthetic Co for synth.");
+  });
+
   it("records the chosen catalog company once per deliberate referral gesture without delaying its draft handoff", async () => {
     reach.enabled = true;
     window.history.replaceState(null, "", "/jobs?q=engineer");

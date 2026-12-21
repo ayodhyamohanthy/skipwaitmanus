@@ -390,6 +390,9 @@ describe("UniversalSearchResults", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "TCS", jobs: [job({ companySlug: "tcs", companyName: "TCS" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.queryByTestId("alias-caption")).toBeNull();
     expect(screen.queryByText(/^Showing .+ for .+\.$/)).toBeNull();
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ query: "tata", aliasFor })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByTestId("alias-caption").textContent).toBe("Showing TCS for tata.");
   });
 
   it("D-755/D-452 (8): shows when the job list was last updated and nothing when the answer has no time", () => {
