@@ -1,13 +1,13 @@
 {
   "id": "P0-email-code-sample-actions",
-  "title": "Read the sanitized production otp_send sample through a workflow-dispatch Actions job using the existing CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets, then record it (D-985)",
+  "title": "Read the sanitized production otp_send sample through a workflow-dispatch Actions job using the existing CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets, then record it (D-994)",
   "row": "ROADMAP",
   "packet": "docs/plans/P0-email-code-sample-actions.md",
   "tier": 2,
   "lane": "p0-email-code-sample-actions",
   "branch": "agent/queue/p0-email-code-sample-actions",
   "status": "todo",
-  "syncedTo": "D-985",
+  "syncedTo": "D-994",
   "dependsOn": [],
   "epic": "P0-email-code",
   "owns": [
@@ -18,5 +18,5 @@
     "docs/plans/tasks/1329-P0-email-code-sample-actions.json",
     "docs/plans/assignments.json"
   ],
-  "note": "D-985 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-518 (3), D-525, D-980, D-373 (3), D-377, D-346, D-509, D-153, D-437, D-434, D-200, D-085): deepseek-v4.1-flash · 3eb4 reported P0-email-code-server blocked at 2026-12-21T02:36:48Z: the merged reader server/_core/otpSendLog.ts exits 2 with CLOUDFLARE_ACCOUNT_ID is not set (server/_core/otpSendLog.ts:115-116,151-159) because both deployment credential names exist only as repository Actions secrets (gh secret list, names only), and no workflow runs the reader. Fix per packet docs/plans/P0-email-code-sample-actions.md: add .github/workflows/otp-send-sample.yml with workflow_dispatch inputs from/to, permissions contents: read, one job with actions/checkout@v4, pnpm/action-setup@v4, actions/setup-node@v4 (node 22, cache pnpm), pnpm install --frozen-lockfile and one step running pnpm exec tsx server/_core/otpSendLog.ts with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN passed only from secrets into that step's env (never echoed) and stdout written to GITHUB_STEP_SUMMARY; add the shape test scripts/otpSendSampleWorkflow.test.ts; after it lands on main a session dispatches gh workflow run otp-send-sample.yml -f from=<ISO> -f to=<ISO>, records the sanitized one-line JSON (event, plane, latencyMs, outcome, safe requestId) in docs/plans/P0-email-code.md and reports landed; a 403 is D-525's one owner click (Account > Workers Observability > Read on the existing token) and is reported blocked with its exact message. No runtime, switch, schema, migration, new env name, dependency, price, money, login, identity, privacy, legal or ranking-order change; no secret is read, copied or widened. Packet docs/plans/P0-email-code-sample-actions.md."
+  "note": "D-994 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-518 (3), D-525, D-980, D-373 (3), D-377, D-346, D-509, D-153, D-437, D-434, D-200, D-085): deepseek-v4.1-flash · 3eb4 reported P0-email-code-server blocked at 2026-12-21T02:36:48Z: the merged reader server/_core/otpSendLog.ts exits 2 with CLOUDFLARE_ACCOUNT_ID is not set (server/_core/otpSendLog.ts:115-116,151-159) because both deployment credential names exist only as repository Actions secrets (gh secret list, names only), and no workflow runs the reader. Fix per packet docs/plans/P0-email-code-sample-actions.md: add .github/workflows/otp-send-sample.yml with workflow_dispatch inputs from/to, permissions contents: read, one job with actions/checkout@v4, pnpm/action-setup@v4, actions/setup-node@v4 (node 22, cache pnpm), pnpm install --frozen-lockfile and one step running pnpm exec tsx server/_core/otpSendLog.ts with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN passed only from secrets into that step's env (never echoed) and stdout written to GITHUB_STEP_SUMMARY; add the shape test scripts/otpSendSampleWorkflow.test.ts; after it lands on main a session dispatches gh workflow run otp-send-sample.yml -f from=<ISO> -f to=<ISO>, records the sanitized one-line JSON (event, plane, latencyMs, outcome, safe requestId) in docs/plans/P0-email-code.md and reports landed; a 403 is D-525's one owner click (Account > Workers Observability > Read on the existing token) and is reported blocked with its exact message. No runtime, switch, schema, migration, new env name, dependency, price, money, login, identity, privacy, legal or ranking-order change; no secret is read, copied or widened. Packet docs/plans/P0-email-code-sample-actions.md."
 }

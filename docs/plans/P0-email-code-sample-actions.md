@@ -1,13 +1,13 @@
-# P0-email-code-sample-actions: read the production `otp_send` sample through Actions (D-985)
+# P0-email-code-sample-actions: read the production `otp_send` sample through Actions (D-994)
 
-**Row:** `P0-email-code-sample-actions` (Tier 2, P0 as a dependency of `P0-email-code-server`) · lane `p0-email-code-sample-actions` · branch `agent/queue/p0-email-code-sample-actions` · `syncedTo: D-985`.
+**Row:** `P0-email-code-sample-actions` (Tier 2, P0 as a dependency of `P0-email-code-server`) · lane `p0-email-code-sample-actions` · branch `agent/queue/p0-email-code-sample-actions` · `syncedTo: D-994`.
 
 ## Why (21 Dec 2026, main `88b3a3f52`)
 
 - `deepseek-v4.1-flash · 3eb4` reported `P0-email-code-server` blocked at 2026-12-21T02:36:48Z: the merged reader `server/_core/otpSendLog.ts` exits 2 with `CLOUDFLARE_ACCOUNT_ID is not set` (`server/_core/otpSendLog.ts:115-116,151-159`). A session has neither `CLOUDFLARE_ACCOUNT_ID` nor `CLOUDFLARE_API_TOKEN`; both names exist only as repository Actions secrets (`gh secret list`, names only).
 - No workflow runs the reader (`.github/workflows` has no `otpSendLog` or `otp_send` reference), so the authorized read cannot happen from a session.
 - D-525 authorizes one sanitized production `otp_send` read through the reader with the existing deployment credentials; D-373 (3) says credentials travel through the pipeline, never between sessions. The session's `gh` token carries the `workflow` scope, so `gh workflow run` works once the workflow is on `main`.
-- D-985 rules the block valid and moves the read to a workflow-dispatch job that uses the two existing repository secrets.
+- D-994 rules the block valid and moves the read to a workflow-dispatch job that uses the two existing repository secrets.
 
 ## What to build
 
