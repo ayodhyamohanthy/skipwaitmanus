@@ -36,7 +36,9 @@ same pass flow does it correctly: `ReferrerConversation.tsx:316-330` uses `role=
 The queue sheet is one-tap: each reason button calls `onPass(option.code)` immediately (`:620`).
 So the honest fix is a plain list/group of buttons with an accessible label (for example
 `role="group"` with `aria-label="Pass reason"`, or a plain `<ul>` with the label), not a fake
-radio group. No test opens the pass sheet to assert its ARIA role.
+radio group. The existing e2e journey `e2e/queue-attestation.e2e.ts:34` opens the pass sheet and
+queries `getByRole("radiogroup", { name: "Pass reason" })`; update that locator to the labelled
+group so required e2e journeys stay green (the prior head failed there).
 
 Live read, 21 Dec 2026 (web `3c6e67f4b`): `GET https://skipwait.me/queue` answers `200`.
 
@@ -54,6 +56,9 @@ desktop `GoalPassReasons` popover on the conversation page.
 - **`client/src/pages/myCompanyInbox.pendingStates.test.tsx`** (red first): open the pass sheet
   and assert it exposes a labelled group/list of buttons and no `radiogroup`; keep the existing
   pass tests green.
+- **`e2e/queue-attestation.e2e.ts`**: the existing journey's pass-reason locator (`:34`) queries
+  the old `radiogroup` role; update it to the labelled group so required e2e journeys stay green.
+  No assertion is weakened or removed.
 - **This packet**: Status line and evidence.
 - **`docs/plans/tasks/1354-REFER-queue-pass-sheet-radiogroup.json`** and
   **`docs/plans/assignments.json`**: the row (`node scripts/taskRows.mjs --write` canonical form).
@@ -100,3 +105,4 @@ login method, identity, privacy, legal-text or ranking-order change.
   JSON and this packet still say `todo`, and no build PR exists. The row is back to `todo` for the
   build; the standing blocked report `afe94fa50` is cleared by the D-1023 evidence.
 - REFER-queue-pass-sheet-radiogroup: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/refer-queue-pass-sheet-radiogroup.
+- REFER-queue-pass-sheet-radiogroup: in progress — takeover by DeepSeek V4.1 Flash · a41f — 2026-12-22 — branch agent/queue/refer-queue-pass-sheet-radiogroup; prior head f30bfa16b failed the e2e journey on the stale `radiogroup` locator at `e2e/queue-attestation.e2e.ts:34`.

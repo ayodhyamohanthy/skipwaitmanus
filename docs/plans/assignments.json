@@ -34873,6 +34873,7 @@
       "owns": [
         "client/src/pages/MyCompanyInbox.tsx",
         "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "e2e/queue-attestation.e2e.ts",
         "docs/plans/REFER-queue-pass-sheet-radiogroup.md",
         "docs/plans/tasks/1354-REFER-queue-pass-sheet-radiogroup.json",
         "docs/plans/assignments.json"
