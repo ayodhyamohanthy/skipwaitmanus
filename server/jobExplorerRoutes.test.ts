@@ -312,6 +312,17 @@ describe("GET /api/jobs/results", () => {
     expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "bengaluru remote jobs", offset: 0 });
   });
 
+  it("D-963: passes a bare USPS state code split through the strict response with splitQuery and splitLocation", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitQuery: "engineer", splitLocation: "tx" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer in tx" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitLocation).toBe("tx");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer in tx", offset: 0 });
+  });
+
   it("D-915: passes an in-place remote split through the strict response with splitWorkMode, splitLocation and splitQuery", async () => {
     const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer" };
     const results = vi.fn(async () => split);

@@ -25,11 +25,12 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-# D-443: well-behaved agents may read the public, rate-limited endpoints (search, company directory and jobs).
-# Everything else under /api/ stays private.
+# D-443: well-behaved agents may read the public, rate-limited endpoints (search, company directory, jobs and
+# the published company referral-bonus facts). Everything else under /api/ stays private.
 Allow: /api/search
 Allow: /api/companies
 Allow: /api/jobs
+Allow: /api/company-bonuses
 # Exact location read and query strings; nested routes keep the /api/ restriction.
 Allow: /api/locations$
 Allow: /api/locations?
