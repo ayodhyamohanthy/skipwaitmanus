@@ -1,0 +1,21 @@
+{
+  "id": "REFER-verify-company-default",
+  "title": "/verify preselects Wipro for every referrer: start with no company selected, disable Continue until the referrer picks one, and update the tests (D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verify-company-default.md",
+  "tier": 2,
+  "lane": "refer-verify-company-default",
+  "branch": "agent/queue/refer-verify-company-default",
+  "status": "todo",
+  "syncedTo": "D-997",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/pages/verifyGoal.test.tsx",
+    "docs/plans/REFER-verify-company-default.md",
+    "docs/plans/tasks/1334-REFER-verify-company-default.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-997 CEO review (D-515 stand-in, referrer journey verify; D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 64fe17ae8): client/src/pages/goal/verify/GoalVerify.tsx:34 defines DEFAULT_COMPANY = \"wipro\" and :163 sets selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0], so the company step (Pick the company you can open a work email at today., :288) opens with Wipro checked (:308-311) and Continue enabled (:328); after Continue the email step says Your Wipro email with placeholder you@wipro.com (:174-176), and a referrer from any other company who types their real email is told This doesn't match Wipro. Wipro emails end in @wipro.com. and has to go Back and pick their company; client/src/pages/verifyGoal.test.tsx:123-130 pins the Wipro default. Fix per packet docs/plans/REFER-verify-company-default.md: in GoalVerify.tsx remove DEFAULT_COMPANY, start const [company, setCompany] = useState(\"\"), derive const selected = companies.find(item => item.slug === company), and disable Continue until a company is picked (disabledReason={selected ? undefined : companies.length ? \"Pick your company first\" : \"No company is open for verification yet\"}); red-first tests in client/src/pages/verifyGoal.test.tsx (no company checked on arrival and Continue disabled with Pick your company first; picking Wipro then Continue still shows Your Wipro email and you@wipro.com; picking another company such as TCS shows Your TCS email and you@tcs.com). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-company-default.md."
+}

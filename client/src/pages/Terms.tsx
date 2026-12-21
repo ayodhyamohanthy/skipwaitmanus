@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
-import { CREDIT_RULE } from "@shared/moneyCopy";
+import { CREDIT_RULE, ON_SALE_SENTENCE } from "@shared/moneyCopy";
 
 /**
  * /terms — Terms of Service.
@@ -53,7 +53,7 @@ export default function Terms() {
     <PolicySection number="03" title="Credits, plans, and payment">
       <ul>
         <li>The free allowance is <strong>3 referral requests per calendar month</strong>, subject to account eligibility and card verification when required. Unused monthly allowance does not carry forward. {CREDIT_RULE}</li>
-        <li>Legacy referral packs are paused, and new paid plans are not on sale right now. Existing balances and already-started payments remain subject to their applicable terms and recovery process. If you have an existing renewing plan, cancellation stops renewal at the end of its paid term.</li>
+        <li>{ON_SALE_SENTENCE} Existing balances and already-started payments remain subject to their applicable terms and recovery process. If you have an existing renewing plan, cancellation stops renewal at the end of its paid term.</li>
         <li>Payments are processed by a hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). Purchased referral balance is added only after the payment is verified. Refund and cancellation rules are in the <Link href="/refunds" className="font-semibold text-g-ink">Refunds & cancellation policy</Link>.</li>
         <li>Basic reviewing and referring is free for Referrers. Employees are never paid by skipwait.me for a referral and decide independently under their employer's own process.</li>
       </ul>

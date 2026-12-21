@@ -128,7 +128,7 @@ export default function Ask() {
 
         {sent ? (
           <div className="mt-8" role="status">
-            <h1 className="wrap-anywhere text-g-display text-g-ink">{composer.discoveredCompany ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</h1>
+            <h1 className="wrap-anywhere text-g-display text-g-ink">{sent.waitingForCoverage ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</h1>
             <GoalStatus className="mt-4" status="waiting" label="Waiting" stepper={{ stage: 0 }} />
             <p className="mt-4 text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
             {sent.slots ? <p className="mt-2 text-g-meta text-g-ink-3">{sent.slots}</p> : null}
