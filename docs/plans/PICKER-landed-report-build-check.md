@@ -75,7 +75,9 @@ Register Tier 2 row `PICKER-landed-report-build-check` (D-PENDING, CEO review, 2
 - A row whose latest `landed` report names a docs-only registration or packet PR is handed as
   a build, never as a `RESYNC` that marks it done; a row whose build PR merged is still
   re-synced to `done` as D-942 requires.
-- The wrongly-done rows are reopened by `BOARD-reopen-unbuilt-done` once this fix lands.
+- The wrongly-done rows were reopened by other CEO review PRs (`REFER-queue-pass-sheet-radiogroup`
+  by PR #4450, `REFER-pass-reason-stale-pick` by PR #4464) and `SEARCH-see-all-same-list`'s build
+  PR #4443 merged 22 Dec 2026; this fix keeps the picker from repeating the mislabel.
 
 ## Sources
 

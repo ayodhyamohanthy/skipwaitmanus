@@ -893,7 +893,7 @@ export function jobsResultsPagination(page: number, total: number): JobsResultsP
 }
 
 export const JOBS_RESULTS_URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
+const SINGLE_FILTER_KEYS = ["location", "loc", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
 
 export interface ParsedJobsResultsUrl {
   filters: JobsResultsFilters;
@@ -921,8 +921,21 @@ export function readJobsResultsUrl(search: string): ParsedJobsResultsUrl {
   if (!parsed.success || !page.success || invalidId || repeated) {
     return { filters: { q, location: undefined, industry: undefined }, selectedId: null, page: 1, error: JOBS_RESULTS_URL_ERROR };
   }
-  const { offset: _offset, ...filters } = parsed.data;
+  const { offset: _offset, loc, ...rest } = parsed.data;
+  // D-1029: location (the strict filter) wins when both arrive; a ranked place never doubles a filter.
+  const filters = rest.location !== undefined || loc === undefined ? rest : { ...rest, loc };
   return { filters, selectedId, page: page.data, error: null };
+}
+
+/**
+ * D-1029: the one located-jobs no-match sentence shared by the /explore paged list and /jobs:
+ * an empty in-place section says whether other places hold jobs on this page, never implying the place is empty.
+ */
+export function locatedJobsNoMatchSentence(location: string, locationTotal: number | undefined, hasElsewhere: boolean): string {
+  const suffix = hasElsewhere ? " Here are jobs in other locations." : "";
+  return locationTotal !== undefined && locationTotal > 0
+    ? `No more jobs in ${location} on this page.${suffix}`
+    : `No matching jobs in ${location} right now.${suffix}`;
 }
 
 /** Canonical /jobs query string: page 1 and the default sort are omitted, so a filter change resets to page 1. */
@@ -934,6 +947,8 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
   for (const slug of parsed.company ?? []) params.append("company", slug);
   for (const key of SINGLE_FILTER_KEYS) {
     const value = parsed[key];
+    // D-1029: location and loc are mutually exclusive in a /jobs URL; the strict filter wins.
+    if (key === "loc" && parsed.location !== undefined) continue;
     if (value !== undefined && !(key === "sort" && value === "newest")) params.set(key, String(value));
   }
   if (parsedPage > 1) params.set("page", String(parsedPage));
