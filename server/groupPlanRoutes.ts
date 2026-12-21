@@ -145,16 +145,23 @@ export type GroupPlanRouteDeps = {
 };
 
 /**
- * Production quote witness. The approved D-413 policy and frozen catalog are known; the volume
- * discount pooling basis and an admin institution-approval store are not, so the witness refuses
- * (`group_terms_unconfirmed`) instead of silently choosing a commercial rule (packet §4.2).
+ * Production quote witness. The approved D-413 policy and the frozen D-219 catalog are known, and the
+ * volume-discount pooling basis is decided: the ladder counts the **order's** total extra referrals, not
+ * each candidate's own (owner, 21 Dec 2026, "go with a win-win solution for us and user"). An institution
+ * buying extras for ten candidates in one order reaches the bigger ladder step, which is the reason to
+ * consolidate rather than drip-feed seats, and per seat nobody ever reaches the 25, 50 or 200 step.
+ *
+ * `institutionApproved` stays false here because there is no admin institution-approval store yet: the
+ * witness reports what the order is entitled to, and entitlement comes from that store, not from this
+ * function. When an order is approved, the quote takes the larger of the 10 percent institution discount
+ * and the volume step and never adds them (server/groupPlanQuote.ts).
  */
 export function productionGroupPlanQuoteWitness(): GroupPlanQuoteWitness {
   return {
     policy: GROUP_PLAN_APPROVED_POLICY,
     catalog: GROUP_PLAN_CATALOG_WITNESS,
     institutionApproved: false,
-    volumeDiscountBasis: "unconfirmed",
+    volumeDiscountBasis: "order",
     applicationApprovedEmails: [],
   };
 }
