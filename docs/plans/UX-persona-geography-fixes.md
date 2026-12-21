@@ -5,7 +5,7 @@
 | Task / tier | `UX-persona-geography-fixes` / Tier 2 |
 | Lane / branch | `ux-persona-geography-fixes` / `agent/queue/ux-persona-geography-fixes` |
 | Packet | `docs/plans/UX-persona-geography-fixes.md` |
-| Checked | main `eee84b3e0`, D-975 |
+| Checked | main `eee84b3e0`, D-981 |
 | Depends on | none (shares client shell/landing/referrer files with open rows; whoever lands second merges current main and keeps both changes) |
 
 ## Why
