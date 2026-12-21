@@ -73,4 +73,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-signin-dialog-close-label: todo — registered by CEO review (D-1042) — 2026-12-22.
+- REFER-signin-dialog-close-label: todo — registered by CEO review (D-1052) — 2026-12-22.
