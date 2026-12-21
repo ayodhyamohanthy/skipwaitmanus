@@ -5154,6 +5154,27 @@
       "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1, owner-gated spend (D-031, D-428, D-434): owner gets the exact paid item (Meta WhatsApp Business Cloud API phone/credentials, approved message template, provider spending limit and WHATSAPP_MONTHLY_MESSAGE_CAP hard stop, current public price with source/date and any required Privacy processor wording) and does the one provisioning/payment action; no session spends, creates the account or edits legal text. After owner approval, set the provider secrets, verify fake-transport composed proof (cap 0/at-cap refusal, one message per person per UTC day, STOP signed webhook, code expiry/attempts, erasure, no raw phone/code in logs/API), 1280/390 captures and exact-head CI, then flip WHATSAPP_ALERTS_ENABLED = true; false is the rollback; no live WhatsApp message is sent by a session (D-547)."
     },
     {
+      "id": "ANALYTICS-clarity-release",
+      "title": "Release the consent-gated Microsoft Clarity session replay: the Pages build env reads VITE_CLARITY_PROJECT_ID from a repository secret that was never added, so the banner shows the essential-only notice and Clarity never loads — add the config pin, the QA record and the owner step that adds the secret and proves the consent-gated replay loads (D-490 A5, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-clarity-release.md",
+      "tier": 2,
+      "lane": "analytics-clarity-release",
+      "branch": "agent/queue/analytics-clarity-release",
+      "status": "todo",
+      "syncedTo": "D-881",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "server/configContract.test.ts",
+        "docs/qa/clarity-release.md",
+        "docs/plans/ANALYTICS-clarity-release.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-881 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-490, D-481, D-715, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1dd6811f5): GET https://skipwait.me/ serves bundle assets/index-EscqVnfy.js carrying the Clarity SDK loader (clarity.ms/tag/) but no project id; the cookie notice is the essential-only line \"Essential cookies only: they keep you signed in and the site working.\" with no \"Accept all\"; gh secret list has no VITE_CLARITY_PROJECT_ID. AUDIT-analytics-consent (D-490 A5, done, PR #2632, d1342e53e) wired the CSP hosts (functions/_middleware.ts:209,226-227), the consent-gated Clarity.consentV2 path (CookieConsent.tsx:50-61) and the Pages build env line VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }} (deploy-pages.yml:93), but clarityProjectId() (client/src/lib/clarityConfig.ts:10-21) returns null without the id, initClarity() (client/src/lib/clarity.ts:73-88) returns false before Clarity.init, and CookieConsent.tsx:186 renders the essential-only notice. No row or PR covers it. Fix: keep the Pages env line with a comment naming D-490 A5/D-481/D-881 and the rollback; add a focused server/configContract.test.ts pin (.env.example blank, Pages env carries the secret reference, wrangler.jsonc/wrangler.toml and workerPassthroughKeys() never carry it); record the release evidence in docs/qa/clarity-release.md (agent-verifiable empty-variable build and local test-id build; owner step D-434 (3) to add the repository secret VITE_CLARITY_PROJECT_ID from clarity.microsoft.com -> Settings -> Overview; live proof after the secret: the banner returns to the two-choice form, \"Accept all\" loads Clarity with 2xx and no CSP report, \"Essential only\" denies analytics storage, sensitive paths excluded); add section 5.6 to docs/plans/FINAL-open-all.md. No project-id literal, secret value, Worker/container pass-through, schema, migration, switch constant, API, dependency, price, money-rule, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-clarity-release.md."
+    },
+    {
       "id": "D-048-K-kit-company-claim-signin",
       "title": "Move the flag-off company-claim page's kit seeker sign-in (SeekerSignIn, PasswordForm, CheckEmailStep) to goal primitives (D-332, D-048-K-kit follow-up)",
       "row": "D-048",
@@ -33534,6 +33555,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-970 CEO review (D-515 stand-in, referrer journey review/accept; D-511, D-480, D-019(e), D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): client/src/components/referrer/ClaimedReview.tsx:55-100 renders the vouch choice and the Approve referral button but no official-process checkbox; client/src/pages/goal/referrer/GoalReferrer.tsx:399 posts { decision, message, vouchBasis } to /api/company-referrals/:id/review with no ethicsConfirmed; server/privateReferralRoutes.ts:1782-1796 /review accepts an approve with only vouchBasis and no ethicsConfirmed check, while server/privateReferralRoutes.ts:1798-1805 /one-click-review refuses an approve without ethicsConfirmed === true; the queue (MyCompanyInbox.tsx:219,527-531), conversation (ReferrerConversation.tsx:279-290, threadApi.ts:264-271) and email review (GoalEmailReviewAction.tsx:405-430) all show the checkbox and send ethicsConfirmed: true. Live 21 Dec 2026 (API 0b9d70002): /referrer?request=501 with a mocked signed-in verified referrer renders Approve referral with no official-process checkbox. Fix per packet docs/plans/REFER-claimed-review-ethics.md: add the official-process checkbox to ClaimedReview (unchecked by default, Approve referral disabled until vouch and tick, same copy as the other accept steps), send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without ethicsConfirmed === true with the same 400 message as one-click-review; decline stays one step; keep the vouch choice, D-585 phone order, D-019(e) privacy and D-511 vouch rules unchanged; red-first tests in client/src/components/referrer/claimedReview.test.tsx and server/privateReferralRoutes.review.test.ts. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-ethics.md."
+    },
+    {
+      "id": "SEARCH-company-remote-role-query",
+      "title": "\"stripe remote software engineer\" answers 0 while \"remote software engineer at stripe\" answers 3: read a company before a remote work mode and a role as that company's remote jobs",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-remote-role-query.md",
+      "tier": 2,
+      "lane": "search-company-remote-role-query",
+      "branch": "agent/queue/search-company-remote-role-query",
+      "status": "todo",
+      "syncedTo": "D-971",
+      "dependsOn": [
+        "SEARCH-company-place-jobs-query"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-company-remote-role-query.md",
+        "docs/plans/tasks/1328-SEARCH-company-remote-role-query.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-971 CEO review (seeker journey, search; D-503, D-783, D-795, D-833, D-966, D-870, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d9d5eb90d, API 0b9d7000, web baea85ae): /api/jobs/results?q=stripe%20remote%20software%20engineer 0 with no split, ?q=stripe%20remote%20engineer 0, ?q=stripe%20remote%20product%20manager 0, while ?q=stripe%20software%20engineer&workMode=remote 3, ?q=remote%20software%20engineer%20at%20stripe 3, ?q=remote%20engineer%20at%20stripe 14, ?q=remote%20product%20manager%20at%20stripe 21, ?q=stripe%20remote 110, ?q=remote%20stripe%20jobs 110, ?q=stripe%20engineer%20remote 14, ?q=stripe%20hybrid%20jobs 2, ?q=stripe%20onsite%20jobs 588; /api/search?q=stripe%20remote%20software%20engineer job-title 0, ?q=stripe%20remote%20engineer 0, ?q=stripe%20remote%20product%20manager 0, while ?q=stripe%20software%20engineer 50, ?q=remote%20software%20engineer%20at%20stripe 50, ?q=remote%20engineer%20at%20stripe 157, ?q=remote%20product%20manager%20at%20stripe 57, ?q=stripe%20engineer%20remote 157, ?q=stripe%20remote%20jobs 724 company-name, ?q=stripe%20remote 724, ?q=stripe%20hybrid%20jobs 2391, ?q=stripe%20onsite%20jobs 31320; ?q=stripe%20remote%20jobs on /jobs 0 with splitQuery stripe remote, which D-966's job-word path may fix. Code on main d9d5eb90d: server/jobExplorerStore.ts:766 starts with splitLeadingRemoteQuery (leading only, shared/jobsResults.ts:497) and :826-831 D-833 confirms the words before remote (stripe) with isKnownPlaceName; stripe is a listed company not a known place, so placeFirstRemoteQuery (shared/jobsResults.ts:313) is rejected and the raw words remain literal; server/search.ts:955-963 has the same D-833 path; D-966's D-783 strip path only sees queries with a job-search word and stripe remote software engineer has none. Fix per packet docs/plans/SEARCH-company-remote-role-query.md: add the narrow company-first remote reading or a shared helper with the listed-company check supplied by the caller; in server/jobExplorerStore.ts and server/search.ts read <company> remote <role> as Remote with the listed company and role kept; red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing split; merge current main when landing second to D-966 or open PR #3974; re-measure stripe remote jobs after D-966. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-company-remote-role-query.md."
     },
     {
       "id": "SEARCH-careers-refusal-none",
