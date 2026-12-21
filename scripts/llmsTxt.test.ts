@@ -433,6 +433,17 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("listing and uploading that person's own resumes through the grant surface");
   });
 
+  it("documents the agent resume clear route and the truthful acting sentence (D-443, D-995)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`DELETE /api/agent/v1/resumes` needs the `send` scope");
+    expect(line).toContain("clears the grant owner's own unattached resume uploads and upload sessions exactly like `/start`'s **Clear and start new** (the saved profile resume stays)");
+    expect(line).toContain("is safe to replay and answers `{ cleared }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
+  });
+
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
