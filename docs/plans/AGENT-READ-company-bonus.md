@@ -134,4 +134,5 @@ money, login, identity, privacy, legal-text or ranking-order change. The person-
 
 ## Status
 
+- AGENT-READ-company-bonus: built — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — takeover of the quiet claim; `shared/companyPageHtml.ts` renders the published bonus fact (figure, scope note, source link, checked date, `REFERRAL_BONUS_HONESTY`) in the plain company HTML, `functions/explore/[slug].ts` reads `GET /api/company-bonuses/<slug>` through the service binding and passes it only when published, fresh and same-domain (fail-open to null), `client/public/robots.txt` allows `/api/company-bonuses`, `client/public/llms.txt` lists both public reads and the HTML fact; red-first tests in `shared/companyPageHtml.test.ts` (12), `scripts/companyPageFunction.test.ts` (28), `scripts/robotsTxt.test.ts` (5) and `scripts/llmsTxt.test.ts` (45) pass; `pnpm check` clean; live readback after deploy remains.
 - AGENT-READ-company-bonus: todo — registered by CEO review (D-978) — 2026-12-21.
