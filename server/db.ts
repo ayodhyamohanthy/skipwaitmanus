@@ -2223,6 +2223,25 @@ export async function createCompanyCoverageInvitation(inviterUserId: number, com
   return { inviteCode };
 }
 
+/**
+ * REFER-coverage-invite-sender (D-1004): the caller's own active company-coverage invitation codes,
+ * keyed by referral request id. Owner-scoped: only rows whose inviter is the caller and whose
+ * invitation is still active. The waiting-request insert already created the row; this only reads it.
+ */
+export async function listActiveCoverageInviteCodesForRequests(userId: number, requestIds: number[]): Promise<Map<number, string>> {
+  const ids = Array.from(new Set(requestIds.filter(id => Number.isInteger(id) && id > 0)));
+  if (!ids.length) return new Map();
+  const db = await getDb(); if (!db) return new Map();
+  const rows = await db.select({ referralRequestId: companyCoverageInvitations.referralRequestId, inviteCode: companyCoverageInvitations.inviteCode })
+    .from(companyCoverageInvitations)
+    .where(and(eq(companyCoverageInvitations.inviterUserId, userId), eq(companyCoverageInvitations.status, "active"), inArray(companyCoverageInvitations.referralRequestId, ids)));
+  const result = new Map<number, string>();
+  for (const row of rows) {
+    if (row.referralRequestId != null && typeof row.inviteCode === "string" && row.inviteCode) result.set(row.referralRequestId, row.inviteCode);
+  }
+  return result;
+}
+
 export async function completeWorkEmailOtpEnrollment(input: { receipt: string; email: string; userId: number; inviteCode?: string }) {
   const email = input.email.trim().toLowerCase(); const domain = email.split("@")[1];
   if (!domain || !isWorkEmailDomain(domain) || !Number.isInteger(input.userId) || input.userId <= 0) throw new Error("A verified work email is required");
