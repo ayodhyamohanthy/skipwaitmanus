@@ -1,4 +1,5 @@
-// Read-only catalog projection. No discovery, provider, refresh, saved-role or billing path.
+// Read-only catalog projection. No provider, refresh, saved-role or billing path; D-979 uses the cached
+// company-discovery lookup only to keep a whole company name ("goldman sachs") unsplit.
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
@@ -13,13 +14,14 @@ import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { discoverCompanies } from "./companyDiscovery";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -57,6 +59,8 @@ export interface JobExplorerStoreOptions {
   now?: () => Date;
   /** The place resolver behind the location filter and its facet (bundled gazetteer by default). */
   places?: () => Promise<JobPlaceResolver>;
+  /** D-979: the company-discovery lookup that keeps a whole company name ("goldman sachs") unsplit. */
+  discover?: (query: string) => Promise<{ companies: readonly { name: string }[] }>;
 }
 // REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
 // WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
@@ -957,6 +961,14 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       if (query.q && query.exact !== "1" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")
         && !barePlace && !placeCandidate && stripJobSearchWord(query.q) === null) {
         leadingCompanyPlace = await splitLeadingPlaceCompany(query.q);
+      }
+      // D-979: a whole query that names a discovered company ("goldman sachs", "morgan stanley",
+      // "wells fargo", "capital one", "bank of america") stays whole, never split into a place.
+      if (placeCandidate && query.exact !== "1" && await companyNameSplitCandidate(query.q, placeCandidate)) {
+        try {
+          const outcome = await (options.discover ?? discoverCompanies)(query.q);
+          if (namesDiscoveredCompany(query.q, outcome.companies)) placeCandidate = null;
+        } catch { /* keep today's split */ }
       }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
