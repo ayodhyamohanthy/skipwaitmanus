@@ -34479,7 +34479,7 @@
       "packet": "docs/plans/assignments.json",
       "tier": 1,
       "lane": "jobs",
-      "branch": "job-source-create-bounded",
+      "branch": "agent/bug/job-source-create-bounded",
       "status": "in-review",
       "dependsOn": [],
       "syncedTo": "D-573",
