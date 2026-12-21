@@ -753,4 +753,6 @@ export const AGENT_ERROR = {
   openReferralsScope: "This agent cannot change your Open to referrals consent",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
+  /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
+  feedbackScope: "This agent cannot send feedback",
 } as const;
