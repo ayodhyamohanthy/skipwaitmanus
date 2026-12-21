@@ -35,6 +35,7 @@ import {
   placeFirstWorkModeQuery,
   placeOnlyJobQuery,
   roleRemotePlaceQuery,
+  companyFirstRemoteQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   splitEmploymentTypeQuery,
@@ -1148,5 +1149,36 @@ describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () =>
     expect(jobsResultsResponseSchema.parse(base).splitLevel).toBeUndefined();
     expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 11 }).success).toBe(false);
     expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 0 }).success).toBe(false);
+  });
+});
+
+describe("SEARCH-company-remote-role-query (D-971): company-first remote phrase candidate", () => {
+  it.each([
+    ["stripe remote software engineer", "stripe", "stripe software engineer"],
+    ["stripe remote engineer", "stripe", "stripe engineer"],
+    ["stripe remote product manager", "stripe", "stripe product manager"],
+    ["Stripe Remote Engineer", "Stripe", "Stripe Engineer"],
+    ["bank of america remote software engineer", "bank of america", "bank of america software engineer"],
+    ["stripe remote work engineer", "stripe", "stripe engineer"],
+    ["stripe remote jobs engineer", "stripe", "stripe engineer"],
+    ["  stripe   remote   engineer ", "stripe", "stripe engineer"],
+  ] as const)("reads %j as company %j with search %j", (query, company, text) => {
+    expect(companyFirstRemoteQuery(query)).toEqual({ company, query: text });
+  });
+
+  it.each([
+    "remote software engineer",
+    "remote",
+    "stripe remote",
+    "stripe remote work",
+    "stripe remote jobs",
+    "stripe remote roles",
+    "engineer remote",
+    "in remote engineer",
+    "jobs remote engineer",
+    "stripe engineer remote",
+    "remote software engineer at stripe",
+  ])("leaves %j unchanged", query => {
+    expect(companyFirstRemoteQuery(query)).toBeNull();
   });
 });

@@ -3864,3 +3864,78 @@ describe("SEARCH-company-place-jobs-query (D-966): a company and a place read as
     expect(result.splitLocation).toBeUndefined();
   });
 });
+
+describe("SEARCH-company-remote-role-query (D-971): a listed company before remote reads the Remote work mode with the role", () => {
+  const listed = [
+    { slug: "stripe", name: "Stripe" }, { slug: "google", name: "Google" }, { slug: "meta", name: "Meta" },
+    { slug: "openai", name: "OpenAI" }, { slug: "amazon", name: "Amazon" },
+  ];
+  const remoteFacets = () => {
+    const facets = DEFAULT_FACETS();
+    facets[2] = [{ value: "remote", count: 10 }];
+    return facets;
+  };
+  const remoteStripeRow = { ...row(91), companyId: 43, companySlug: "stripe", companyName: "Stripe", title: "Software Engineer", workMode: "remote" };
+
+  it.each([
+    ["stripe remote software engineer", "stripe software engineer", 3],
+    ["stripe remote engineer", "stripe engineer", 14],
+    ["stripe remote product manager", "stripe product manager", 21],
+  ] as const)("q=%j searches %j in the Remote work mode (%i)", async (q, words, total) => {
+    const test = fixture({ total, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitQuery).toBe(words);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.jobs.map(job => job.id)).toEqual([91]);
+    expect(test.execute).toHaveBeenCalledTimes(7);
+  });
+
+  it("q=stripe remote software engineer matches q=stripe software engineer&workMode=remote", async () => {
+    const inline = fixture({ total: 3, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    inline.execute.mockResolvedValueOnce([listed, []]);
+    const explicit = fixture({ total: 3, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    const inlineResult = await inline.store.results(query({ q: "stripe remote software engineer" }));
+    const explicitResult = await explicit.store.results(query({ q: "stripe software engineer", workMode: "remote" }));
+    expect(inlineResult.splitWorkMode).toBe("remote");
+    expect(inlineResult.splitQuery).toBe("stripe software engineer");
+    expect(inlineResult.splitLocation).toBeUndefined();
+    expect(inlineResult.total).toBe(explicitResult.total);
+    expect(inlineResult.jobs.map(job => job.id)).toEqual(explicitResult.jobs.map(job => job.id));
+  });
+
+  it("keeps a non-listed first word unchanged and does not split it as a company", async () => {
+    const test = fixture({ total: 2, rows: [remoteStripeRow] });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q: "software remote engineer" }));
+    expect(result.splitWorkMode).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+
+  it("keeps an explicit work mode as typed", async () => {
+    const hybrid = fixture({ total: 10, rows: [remoteStripeRow], filtered: ["workModes"], facets: remoteFacets() });
+    const kept = await hybrid.store.results(query({ q: "stripe remote software engineer", workMode: "hybrid" }));
+    expect(kept.splitWorkMode).toBeUndefined();
+    expect(kept.splitQuery).toBeUndefined();
+  });
+
+  it("keeps an explicit location as typed", async () => {
+    const placed = fixture({ total: 10, rows: [remoteStripeRow], vocabulary: [{ locations: '["India"]', workMode: "remote" }] });
+    const located = await placed.store.results(query({ q: "stripe remote software engineer", location: "India" }));
+    expect(located.splitWorkMode).toBeUndefined();
+    expect(located.splitQuery).toBeUndefined();
+  });
+
+  it("keeps stripe remote jobs on the D-966 company-in-place split with no Remote work mode", async () => {
+    const test = fixture({ total: 110, rows: [remoteStripeRow], vocabulary: [{ locations: '["Remote"]', workMode: "remote" }] });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q: "stripe remote jobs" }));
+    expect(result.splitQuery).toBe("stripe");
+    expect(result.splitLocation).toBe("remote");
+    expect(result.splitWorkMode).toBeUndefined();
+    expect(result.total).toBe(110);
+  });
+});

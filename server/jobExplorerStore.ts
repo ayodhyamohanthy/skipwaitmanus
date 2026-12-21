@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -962,6 +962,23 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
+        // D-971 (SEARCH-company-remote-role-query): "stripe remote software engineer" — when the words
+        // before "remote" name a listed company, the query is that company's jobs in the Remote work
+        // mode with the company and role kept in the title search ("stripe software engineer"), not a
+        // place reading. A bare "stripe remote jobs" form has no role word and stays with the D-966 path.
+        if (splitValues.splitWorkMode === undefined && query.workMode === undefined && query.exact !== "1" && query.q
+          && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+          const candidate = companyFirstRemoteQuery(query.q);
+          if (candidate) {
+            let listed: { slug: string; name: string }[] = [];
+            try { listed = await listedCompanyNames(snapshot); } catch { listed = []; }
+            if (listed.length > 0 && namesListedCompanyExactly(listed, candidate.company)) {
+              const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+              query = jobsResultsQuerySchema.parse({ ...rest, q: candidate.query, workMode: "remote" });
+              splitValues = { splitQuery: candidate.query, splitWorkMode: "remote" };
+            }
+          }
+        }
         // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company,
         // not a place, when the head is a company-search or role phrase and the tail is not a real place (or
         // is only a place alias). The existing "at" readers answer the rewritten form. The place splitter
