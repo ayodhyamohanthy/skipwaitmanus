@@ -34802,7 +34802,7 @@
       "tier": 2,
       "lane": "mobile-landing-360-uncovered",
       "branch": "agent/queue/mobile-landing-360-uncovered",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1019",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34925,7 +34925,7 @@
       "tier": 2,
       "lane": "perf-first-api-cold-start",
       "branch": "agent/perf/first-api-cold-start",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/PERF-first-api-cold-start.md",
@@ -35062,6 +35062,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1034 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-490 A5, D-481, D-865, D-881, D-434 (3), D-373 (6), D-153, D-437, D-085): ANALYTICS-clarity-release is done (PR #4215 merged 2cd97c00c, 21 Dec 2026 08:39:53Z, head 1fef71c37; row syncedTo D-881) and its packet Status (docs/plans/ANALYTICS-clarity-release.md:131-133) plus docs/qa/clarity-release.md:44-56 say the owner step and the post-secret live banner/Clarity-request proof remain unverified. gh secret list on 21 Dec 2026 lists 19 secrets and none is VITE_CLARITY_PROJECT_ID (no Clarity secret exists); gh variable list has no Clarity project id. .github/workflows/deploy-pages.yml:113 builds VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }} and an unset secret expands empty. Live 21 Dec 2026 18:29Z: GET https://skipwait.me/ 200 with <meta name=\"git-commit\" content=\"7c7a3e437355a9a755287325771621f66fa39770\"> serves assets/index-CVQ45jxe.js (665,069 bytes), which carries the Clarity loader https://www.clarity.ms/tag/ and the project-id reader inlines \"\" (function AS(){const a=\"\".trim();return a.length>0?a:null}function k4(){return AS()!==null}) while the Mixpanel reader inlines \"3982532103638a9f2a1af7e810c77279\"; live web 7c7a3e437 is newer than the release merge 2cd97c00c (git merge-base --is-ancestor true), so the release line ran in that build and expanded empty; clarityProjectId() returns null (client/src/lib/clarityConfig.ts:10-21) and initClarity() returns false before Clarity.init (client/src/lib/clarity.ts:73-76), so Clarity never loads. The live \"Accept all\" banner comes from the configured Mixpanel token (client/src/components/CookieConsent.tsx:142), not Clarity, so the QA doc line \"banner stays essential-only\" is stale. FINAL-open-all.md §5.10 (D-881) names ANALYTICS-clarity-release as the finishing row and §5.11 (D-481, D-865, main a8ea85b03) lists it among the finishing rows still open (todo, PR #4215); after the merge the row is done and no open row or pull request carries the owner secret or the live proof (D-373 (6)). Register Tier 2 row ANALYTICS-clarity-live at owner: release condition the owner adds the public project id as the repository secret VITE_CLARITY_PROJECT_ID (clarity.microsoft.com → Settings → Overview; never in the repo, .env.example, a workflow or the Worker), then the row returns to todo for the live 1280/390 proof (bundle embeds the id; no clarity.ms script or request before any choice or after Essential only; Clarity requests answer 2xx with no CSP report after Accept all; sensitive paths excluded; proof in docs/qa/clarity-live.md; dashboard arrival owner-confirmed or unverified). Rollback: remove the secret or the workflow line and redeploy. No schema, migration, code switch, API, dependency, price, money, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-clarity-live.md."
+    },
+    {
+      "id": "JOBS-careers-page-provider",
+      "title": "A careers listing that is not in the served HTML is read by rendering the page, and a host counts as covered only when the catalog serves its roles with a count against the portal's own total",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-careers-page-provider.md",
+      "tier": 2,
+      "lane": "jobs-careers-page-provider",
+      "branch": "agent/queue/jobs-careers-page-provider",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-careers-page-provider.md",
+        "server/jobSources/careersPage.ts",
+        "server/jobSources/careersPage.test.ts",
+        "server/jobSources/sourceAdmission.ts",
+        "shared/jobSourceSeed.ts",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-1027",
+      "note": "Owner (01:48, 22 Dec 2026, relayed by Main): do not build a separate browser client for HCLTech, Wipro and SAP; fold all three into careers_page and record the reason on each. Measured 22 Dec 2026 with our bot user agent: careers.hcltech.com/jobs.rss answers 200 with 136,934 bytes of HTML whose 19 item blocks are marketing banners and zero postings, and /search/?q=&startrow=0 is titled HCLTech Jobs with 0 data-row, 0 jobTitle-link, 0 /job/ links and no Results label, so it is client-rendered; robots allows /search/ and /job/ and it is a SuccessFactors tenant on hcm55.sapsf.eu, so the provider and the reader are right and the page is the obstacle. careers.wipro.com/search/ returns the shell with no job links and jobs.rss returns HTML. SAP answers 403 to a plain fetch, so its total is not readable at all. Acceptance, explicit because the row carries more than one employer: a host is covered when its listing renders and the catalog serves its roles with a count compared against the portal's own total. The reader is reusable and must not be rewritten per host: parseSuccessFactorsJobs, the pagination, the total, the host-keyed admission (D-1033), the identity clamp and the publication path are shared, and what varies per host is only how the listing is obtained."
     }
   ]
 }
