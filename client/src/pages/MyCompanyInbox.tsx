@@ -537,7 +537,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <span className="text-g-meta text-g-ink-3"><GoalNum>{index + 1} / {count}</GoalNum></span>
             </span>
             <span className="ml-auto max-gdesk:hidden" />
-            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
+            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" aria-haspopup="dialog" aria-expanded={passOpen} onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
             <GoalButton
               ref={openerRef}
               variant="primary"

@@ -86,6 +86,31 @@ describe("My Company Inbox pending states", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/7/one-click-review", expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit", passReason: "not_my_team" }) })));
   });
 
+  // REFER-queue-pass-button-dialog-state: the Pass privately button says it opens a dialog and whether it is open,
+  // matching the conversation page's button (ReferrerConversation) and the queue's own Accept & connect button.
+  it("announces the pass sheet as a dialog on the Pass privately button, open and closed", async () => {
+    stubFetch((url) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    const passButton = await screen.findByRole("button", { name: /Pass privately/ });
+    await waitFor(() => expect(passButton.getAttribute("aria-disabled")).not.toBe("true"));
+    expect(passButton.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(passButton.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(passButton);
+    await screen.findByTestId("goal-sheet");
+    expect(passButton.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("goal-sheet")).toBeNull();
+    expect(passButton.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("keeps the queue intact and offers Try again when the inbox fails to load", async () => {
     let attempts = 0;
     const fetchMock = stubFetch((url) => {
