@@ -60,12 +60,15 @@
       window.__swEmployerBilling = { at: Date.now(),
         account: fetch("/api/employer/account", { credentials: "include" }),
         spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
-    } else if (path === "/requests" && signedIn) {
+    } else if (path === "/requests") {
       // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
       // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
       // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
-      // the shell and app download. The server enforces the session; the page takes each answer once
-      // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
+      // the shell and app download. Do not gate on the signed-in hint: a valid cookie session can exist before
+      // this browser has ever run the app (live QA signs in by API; an email link opens a fresh tab). The
+      // server enforces the session; a signed-out visit costs three tiny 401 GETs, while the page takes each
+      // signed-in answer once (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise
+      // asks again.
       window.__swRequests = { at: Date.now(),
         mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
         interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),

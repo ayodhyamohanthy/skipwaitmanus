@@ -18,14 +18,13 @@ import { getGlobalAccessToken } from "./_core/accessToken";
 import { initializeDevicePreferences } from "./lib/device";
 import { loadRevealFonts } from "./lib/revealFonts";
 import "./index.css";
-import { bootstrapSmoke, smokeFetch } from "./contexts/smokeRuntime";
+import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
 import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
-import { takePrefetchedAuthMe } from "./lib/authPrefetch";
-import { earlyOrRequest } from "./lib/requestsPrefetch";
+import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
 
 // PERF-phone-budget-2500 (issue 2239): the install, push and badge UI is not needed for the first
 // paint; loading it on demand keeps it out of the entry bundle.
@@ -151,8 +150,11 @@ const trpcClient = trpc.createClient({
           ...(init ?? {}),
           credentials: "include",
         });
-        // PERF-phone-budget-2500-next: auth.me may already be in flight from sw-prefetch.js; take it once.
-        return earlyOrRequest(takePrefetchedAuthMe(input), request);
+        // PERF-requests-usable / BUG-2665: take the auth.me answer index.html started on /requests once for the
+        // matching cookie-authenticated batch, so the page's auth gate does not wait for the entry to download
+        // and parse first. Smoke mode and token-authenticated requests always use the ordinary fetch.
+        const early = smokeState().active ? null : takePrefetchedAuthMe(input, init);
+        return early ? early.then(response => response ?? request()) : request();
       },
     }),
   ],
