@@ -274,7 +274,9 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   try {
     ceremony = await postJson("/api/auth/one-tap/ceremony", {});
   } catch {
-    notify(ONE_TAP_NETWORK_FAILED);
+    // D-925: the background attempt never showed the person a Google prompt; a ceremony request
+    // that cannot reach SkipWait before any prompt or user action fails quietly instead of
+    // blaming their connection on arrival. A picked account's verify failure still notifies.
     return;
   }
   if (!ceremony.ok || typeof ceremony.data.nonce !== "string") {
