@@ -1,0 +1,22 @@
+{
+  "id": "REFER-pass-reason-stale-pick",
+  "title": "The desktop pass-reason popover keeps the old pick after Cancel and reopen: reset picked when the popover closes or reopens so no reason is preselected and Pass stays disabled until a fresh pick (D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-pass-reason-stale-pick.md",
+  "tier": 2,
+  "lane": "refer-pass-reason-stale-pick",
+  "branch": "agent/queue/refer-pass-reason-stale-pick",
+  "status": "todo",
+  "syncedTo": "D-1021",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/GoalPassReasons.tsx",
+    "client/src/components/goal/goalComposites.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "docs/plans/REFER-pass-reason-stale-pick.md",
+    "docs/plans/tasks/1352-REFER-pass-reason-stale-pick.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1021 CEO review (D-515 stand-in, referrer journey review/accept; D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9375907fa): client/src/components/goal/GoalPassReasons.tsx:2 says \"none preselected, Pass stays aria-disabled until a pick\", but :27 holds picked in component state with no reset when open changes; ReferrerConversation.tsx:348-362 keeps GoalPassReasons mounted while deciding and passes open={confirm === \"pass\"} with onOpenChange={next => { if (!next) close(); }}, and close() (:138) only clears confirm and actionError; so a referrer who opens Pass privately, checks a reason, presses Cancel, then reopens Pass sees the old reason still checked and the Pass button enabled (aria-disabled absent) without a fresh pick — reproduced in a throwaway jsdom test on 21 Dec 2026: after open -> click radio 3 -> close -> reopen, radio index 2 is still aria-checked=true and Pass has aria-disabled=null; the phone GoalSheet path resets pick in open() (:137 setPick(null)), so only the desktop popover is affected; goalComposites.test.tsx:270-289 only pins the initial open state, and D-1019 covers the separate window digit listener while closed. Fix per packet docs/plans/REFER-pass-reason-stale-pick.md: in client/src/components/goal/GoalPassReasons.tsx reset picked to null whenever the popover closes or reopens (for example an effect on open that clears it when open is false, or resetting in the onOpenChange path) so a reopened pass popover starts with no reason checked and Pass aria-disabled until a fresh pick; keep the digit shortcut, the rule-named decline choices and every other behaviour unchanged; red-first client/src/components/goal/goalComposites.test.tsx (open -> pick -> close -> reopen leaves no radio checked and Pass aria-disabled) and a conversation-level case if clearer. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-pass-reason-stale-pick.md."
+}
