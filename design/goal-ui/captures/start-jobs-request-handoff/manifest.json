@@ -1,8 +1,8 @@
 {
   "kind": "synthetic-start-jobs-request-handoff-fixture",
-  "status": "passed",
-  "startedAt": "2026-12-21T05:20:43.093Z",
-  "sourceCommit": "57e2aec6607063e03ffaab787e8c7ce4045438d4",
+  "status": "failed",
+  "startedAt": "2026-12-21T05:39:45.946Z",
+  "sourceCommit": "501255de41212f5a4180dd2669c82d648312ef87",
   "component": "client/src/pages/jobs/JobsResultsPage.tsx, client/src/lib/requestRedirect.tsx, client/src/pages/Ask.tsx",
   "safety": {
     "configFile": false,
@@ -18,7 +18,7 @@
         "height": 900
       },
       "state": "jobs-request-ask",
-      "status": "passed",
+      "status": "failed",
       "states": [
         {
           "state": "jobs-request-ask",
@@ -30,94 +30,24 @@
         }
       ],
       "previewCalls": [],
-      "unmocked": [],
+      "unmocked": [
+        "GET /api/search"
+      ],
       "pageErrors": [],
       "expectedConsoleErrors": [
         "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
       ],
-      "unexpectedConsoleErrors": []
-    },
-    {
-      "viewport": {
-        "width": 1280,
-        "height": 900
-      },
-      "state": "jobs-paste-start",
-      "status": "passed",
-      "states": [
-        {
-          "state": "jobs-paste-start",
-          "overflow": {
-            "viewport": 1280,
-            "document": 1280,
-            "body": 1280
-          }
-        }
+      "unexpectedConsoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
-      "previewCalls": [],
-      "unmocked": [],
-      "pageErrors": [],
-      "expectedConsoleErrors": [
-        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      "httpErrors": [
+        "404 http://127.0.0.1:5173/api/search?q=zapier"
       ],
-      "unexpectedConsoleErrors": []
-    },
-    {
-      "viewport": {
-        "width": 390,
-        "height": 844
-      },
-      "state": "jobs-request-ask",
-      "status": "passed",
-      "states": [
-        {
-          "state": "jobs-request-ask",
-          "overflow": {
-            "viewport": 390,
-            "document": 390,
-            "body": 390
-          }
-        }
-      ],
-      "previewCalls": [],
-      "unmocked": [],
-      "pageErrors": [],
-      "expectedConsoleErrors": [
-        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
-      ],
-      "unexpectedConsoleErrors": []
-    },
-    {
-      "viewport": {
-        "width": 390,
-        "height": 844
-      },
-      "state": "jobs-paste-start",
-      "status": "passed",
-      "states": [
-        {
-          "state": "jobs-paste-start",
-          "overflow": {
-            "viewport": 390,
-            "document": 390,
-            "body": 390
-          }
-        }
-      ],
-      "previewCalls": [],
-      "unmocked": [],
-      "pageErrors": [],
-      "expectedConsoleErrors": [
-        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
-      ],
-      "unexpectedConsoleErrors": []
+      "error": "unmocked API calls: [\"GET /api/search\"]\n\n1 !== 0\n"
     }
   ],
   "screenshots": [
-    "design/goal-ui/captures/start-jobs-request-handoff/jobs-request-ask-1280.png",
-    "design/goal-ui/captures/start-jobs-request-handoff/jobs-paste-start-1280.png",
-    "design/goal-ui/captures/start-jobs-request-handoff/jobs-request-ask-390.png",
-    "design/goal-ui/captures/start-jobs-request-handoff/jobs-paste-start-390.png"
+    "design/goal-ui/captures/start-jobs-request-handoff/jobs-request-ask-1280.png"
   ],
   "unverified": [
     "Signed-in live identity or canonical release",
@@ -126,5 +56,6 @@
     "Non-English and real-device/installed-app journeys"
   ],
   "browser": "151.0.7922.34",
-  "finishedAt": "2026-12-21T05:21:01.941Z"
+  "error": "unmocked API calls: [\"GET /api/search\"]\n\n1 !== 0\n",
+  "finishedAt": "2026-12-21T05:39:48.711Z"
 }
