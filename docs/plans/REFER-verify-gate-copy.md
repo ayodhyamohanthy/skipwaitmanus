@@ -1,7 +1,7 @@
-# REFER-verify-gate-copy — the /referrer verify gate states the acceptance boundary truthfully (D-1021)
+# REFER-verify-gate-copy — the /referrer verify gate states the acceptance boundary truthfully (D-1022)
 
 Packet for row `REFER-verify-gate-copy` (Tier 2, lane `refer-verify-gate-copy`, branch
-`agent/queue/refer-verify-gate-copy`), registered by the CEO review recorded as D-1021.
+`agent/queue/refer-verify-gate-copy`), registered by the CEO review recorded as D-1022.
 
 ## The moment (D-434)
 
@@ -99,10 +99,10 @@ cleanup.
   `client/src/pages/MyCompanyInbox.tsx:504`;
   `client/src/components/referrerPrivacyCopy.test.tsx:64-66`;
   `docs/plans/UI-referrer-privacy-copy.md`.
-- D-1021, D-019(e), D-012(3), D-153, D-437, D-434, D-200, D-085; related rows
+- D-1022, D-019(e), D-012(3), D-153, D-437, D-434, D-200, D-085; related rows
   `UI-referrer-privacy-copy`, `REFER-verify-company-default`, `REFER-verify-company-context`,
   `REFER-verify-429-wait-copy`, `REFER-door-remaining-entries`.
 
 ## Status
 
-- REFER-verify-gate-copy: todo — registered by CEO review (D-1021), 2026-12-21.
+- REFER-verify-gate-copy: todo — registered by CEO review (D-1022), 2026-12-21.
