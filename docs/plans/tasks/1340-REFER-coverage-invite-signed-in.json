@@ -1,0 +1,24 @@
+{
+  "id": "REFER-coverage-invite-signed-in",
+  "title": "A signed-in colleague who opens a coverage invite link loses the invite code and company context: /verify enrollment never sends inviteCode, so the invitation is never fulfilled (D-064, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-coverage-invite-signed-in.md",
+  "tier": 2,
+  "lane": "refer-coverage-invite-signed-in",
+  "branch": "agent/queue/refer-coverage-invite-signed-in",
+  "status": "todo",
+  "syncedTo": "D-1002",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/components/verify/verifyApi.ts",
+    "client/src/pages/referrer.otp.test.tsx",
+    "client/src/pages/goal/verify/verifyGoal.test.tsx",
+    "docs/plans/REFER-coverage-invite-signed-in.md",
+    "docs/plans/tasks/1340-REFER-coverage-invite-signed-in.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-055, D-030, D-049, D-057, D-494, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8cbd28744): a seeker with a waiting referral request at a company with no referrer sends one colleague link /referrer?company=<domain>&invite=<code> (ReferralRequest.tsx:291-299; CoverageInviteBanner.tsx:8-13), and /api/company-referrals/verify-work-email fulfils the invitation and rewards the inviter only when the body carries inviteCode (server/privateReferralRoutes.ts:962-978, fulfillCompanyCoverageInvitation at :974); GoalReferrer.tsx:340 parses inviteCode from the URL but passes it only to GoalSignInDialog (:481), which renders only when !isSignedIn (:481); a signed-in unverified colleague (access.status === \"unverified\", :458) gets GoalVerifyGate (:83-91), which links to /verify with no company or invite code; GoalVerify.tsx:239 calls enrollWorkEmail(email.trim(), proof, fetchToken) and verifyApi.ts:69-70 posts { email, receipt } with no inviteCode; GoalVerify.tsx:34,142,163 also preselects Wipro and ignores any company query param. Fix per packet docs/plans/REFER-coverage-invite-signed-in.md: show the existing ReferralCoverageInviteBanner and carry the invite code and company into the signed-in unverified path (the existing skipwait:company-coverage-invite session key and a safe company query param to /verify); in GoalVerify.tsx/verifyApi.ts read the invite code and company, preselect the matching listed company, include inviteCode in the verify-work-email body once and remove the invite key after a successful enrollment; a link without invite stores no invite code and pays no reward; keep the OTP/password/passkey flows, the D-030/D-049/D-057/D-494 sign-in rule, the server domain-family/idempotency rules and D-997's no-default-company behavior unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx and client/src/pages/goal/verify/verifyGoal.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-coverage-invite-signed-in.md."
+}

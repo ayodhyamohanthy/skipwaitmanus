@@ -34304,6 +34304,31 @@
       "note": "CEO review (D-515 stand-in, seeker journey search; D-500, D-174, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 551a1bebf, main da1f38fef): GET https://skipwait.me/api/companies/search?q=nvidia answers {\"companies\":[],\"discovered\":[],\"discoveryState\":\"degraded\",\"discoveryDegradedReason\":\"unavailable\"} and GET https://skipwait.me/api/search?q=nvidia&offset=0 answers kind job-title, total 0, companies [], discovered [], discoveryState degraded, while google/amazon/microsoft/meta/intel/ey/ola/stripe/openai/tesla/netflix/apple answer discoveryState ok. Reproduced locally on main da1f38fef with discoverCompanies(\"nvidia\"): { degraded: true, reason: \"upstream\", companies: [] } after every upstream fetch answered 200; the strict entity schema in server/companyDiscoverySources.ts:13,16 requires datavalue on itemMainsnak and textMainsnak, but Wikidata entity Q182477 (Nvidia) has a P749 parent-organization claim with snaktype novalue and no datavalue, so entitiesSchema.parse throws Invalid input: expected object, received undefined at mainsnak.datavalue, readDiscoveryEntities (:58-66) throws, the Wikipedia fallback returns nothing and discoverCompanies answers degraded upstream; the consumers in server/companyDiscoveryRanking.ts:42-61,132-137 already read claim.mainsnak.datavalue?.value with optional chaining, so only the schema is wrong. With datavalue optional in both mainsnak schemas, discoverCompanies(\"nvidia\") answers { degraded: false, companies: [{ name: \"Nvidia\", domain: \"nvidia.com\" }] }. Fix per packet docs/plans/SEARCH-discovery-novalue-snak.md: make datavalue optional in itemMainsnak and textMainsnak so a novalue/somevalue snak on P31/P749/P137/P856/P154 is skipped instead of failing the whole entity batch, keeping every other schema rule, the 4 s timeout, cache, breaker and degraded answers unchanged; red-first tests in server/companyDiscoverySources.test.ts and server/companyDiscovery.test.ts; live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-discovery-novalue-snak.md."
     },
     {
+      "id": "AGENT-ACT-trust-score",
+      "title": "An agent acting for a seeker cannot read the person's private referral score summary: the /api/trust/score-summary route is session-only and the agent API has no trust-score route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-trust-score.md",
+      "tier": 2,
+      "lane": "agent-act-trust-score",
+      "branch": "agent/queue/agent-act-trust-score",
+      "status": "todo",
+      "syncedTo": "D-998",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentTrustScore.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-trust-score.md",
+        "docs/plans/tasks/1336-AGENT-ACT-trust-score.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-478, D-019(e), D-104, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 042b51fc6) with a well-formed unknown swa_ grant bearer: GET /api/trust/score-summary answers 401 Sign in to view your private score summary (session-only); GET /api/agent/v1/trust-score, /api/agent/v1/trust/score-summary, /api/agent/v1/score-summary and /api/agent/v1/trust-score-summary each answer 404 Not found; control GET /api/agent/v1/credits answers 401 This agent key is not valid; /ask, /requests and /referrer-home answer 200. Code: shared/twoSidedScoring.ts:10 TRUST_SCORING_ENABLED=true; client/src/components/goal/TrustScoreCard.tsx:29 fetches /api/trust/score-summary and shows Your private referral score / Private to you. Never ranked, never public. (:39-40) on Ask.tsx:212 and MyRequests.tsx:461 (role=seeker) and GoalReferrerHome.tsx:367 (role=referrer); server/twoSidedScoringRoutes.ts:52-70 is session-only (enabled() 404, resolveIdentity 401, getScoreSummary 404 not available, strict twoSidedScoreSummaryResponseSchema 200 no-store, errors 503 Retry-After 60) and is registered at server/_core/index.ts:426; server/twoSidedScoringService.ts:463-471 returns { ok, summary: { referrer, seeker } } or not_available; seeker block shared/twoSidedScoring.ts:134-149. The grant surface (server/seekerAgentRoutes.ts, 98 /api/agent/v1/* routes) has no trust-score route; shared/seekerAgents.ts has no schema/AGENT_ERROR; server/seekerAgentDeps.ts:246 has no scoring dep; client/public/llms.txt:51,66 do not mention the score; server/mcpServer.ts:35-59 tools unchanged; no open row or PR covers it; D-478 keeps the score private and never ranked; no decision rules it person-only. Fix per packet docs/plans/AGENT-ACT-trust-score.md: add GET /api/agent/v1/trust-score behind deps.enabled(), agentGuard and a 30/min limiter, any live grant, calling the same getScoreSummary(grant.userId) service, 200 no-store { enabled, seeker } (seeker block only, never referrer), 404 not available, 503 unavailable with Retry-After, audit event without score values; wire trustScore/trustScoreEnabled in server/seekerAgentDeps.ts; red-first server/seekerAgentTrustScore.test.ts; document in client/public/llms.txt and pin in scripts/llmsTxt.test.ts. No schema, migration, person-route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-trust-score.md."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-official-feeds-wire.md",
       "syncedTo": "D-999",
@@ -34380,6 +34405,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md."
+    },
+    {
+      "id": "REFER-coverage-invite-signed-in",
+      "title": "A signed-in colleague who opens a coverage invite link loses the invite code and company context: /verify enrollment never sends inviteCode, so the invitation is never fulfilled (D-064, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-coverage-invite-signed-in.md",
+      "tier": 2,
+      "lane": "refer-coverage-invite-signed-in",
+      "branch": "agent/queue/refer-coverage-invite-signed-in",
+      "status": "todo",
+      "syncedTo": "D-1002",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/components/verify/verifyApi.ts",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/pages/goal/verify/verifyGoal.test.tsx",
+        "docs/plans/REFER-coverage-invite-signed-in.md",
+        "docs/plans/tasks/1340-REFER-coverage-invite-signed-in.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-055, D-030, D-049, D-057, D-494, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8cbd28744): a seeker with a waiting referral request at a company with no referrer sends one colleague link /referrer?company=<domain>&invite=<code> (ReferralRequest.tsx:291-299; CoverageInviteBanner.tsx:8-13), and /api/company-referrals/verify-work-email fulfils the invitation and rewards the inviter only when the body carries inviteCode (server/privateReferralRoutes.ts:962-978, fulfillCompanyCoverageInvitation at :974); GoalReferrer.tsx:340 parses inviteCode from the URL but passes it only to GoalSignInDialog (:481), which renders only when !isSignedIn (:481); a signed-in unverified colleague (access.status === \"unverified\", :458) gets GoalVerifyGate (:83-91), which links to /verify with no company or invite code; GoalVerify.tsx:239 calls enrollWorkEmail(email.trim(), proof, fetchToken) and verifyApi.ts:69-70 posts { email, receipt } with no inviteCode; GoalVerify.tsx:34,142,163 also preselects Wipro and ignores any company query param. Fix per packet docs/plans/REFER-coverage-invite-signed-in.md: show the existing ReferralCoverageInviteBanner and carry the invite code and company into the signed-in unverified path (the existing skipwait:company-coverage-invite session key and a safe company query param to /verify); in GoalVerify.tsx/verifyApi.ts read the invite code and company, preselect the matching listed company, include inviteCode in the verify-work-email body once and remove the invite key after a successful enrollment; a link without invite stores no invite code and pays no reward; keep the OTP/password/passkey flows, the D-030/D-049/D-057/D-494 sign-in rule, the server domain-family/idempotency rules and D-997's no-default-company behavior unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx and client/src/pages/goal/verify/verifyGoal.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-coverage-invite-signed-in.md."
     }
   ]
 }
