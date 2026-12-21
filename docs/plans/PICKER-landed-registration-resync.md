@@ -5,7 +5,7 @@
 | Task / tier | `PICKER-landed-registration-resync` / Tier 2 |
 | Lane / branch | `picker-landed-registration-resync` / `agent/queue/picker-landed-registration-resync` |
 | Packet | `docs/plans/PICKER-landed-registration-resync.md` |
-| Checked | main `fcaa46f28`, D-1040 (CEO review, 22 Dec 2026) |
+| Checked | main `fcaa46f28`, D-1041 (CEO review, 22 Dec 2026) |
 | Depends on | none |
 
 ## Why
@@ -97,4 +97,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- PICKER-landed-registration-resync: todo — registered by CEO review (D-1040) — 2026-12-22.
+- PICKER-landed-registration-resync: todo — registered by CEO review (D-1041) — 2026-12-22.
