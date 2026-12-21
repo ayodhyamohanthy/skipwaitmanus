@@ -118,4 +118,5 @@ whoever lands second merges current main and keeps both changes.
 
 ## Status
 
+- SEARCH-state-code-place-query: in progress — new-provider-19/deepseekv4.1-flash-1214 · 7f19 — 2026-12-21 — branch agent/queue/search-state-code-place-query
 - Registered by CEO review D-963 (20 Dec 2026): Tier 2, todo, no dependency.
