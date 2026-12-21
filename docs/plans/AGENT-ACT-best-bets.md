@@ -186,4 +186,4 @@ unchanged.
 
 ## Status
 
-- AGENT-ACT-best-bets: in progress — new-provider-19/deepseekv4.1-flash-1214 · d0d1 — 2026-12-21 — branch agent/queue/agent-act-best-bets.
+- AGENT-ACT-best-bets: in progress — new-provider-19/deepseekv4.1-flash-1214 · d0d1 — 2026-12-21 — branch agent/queue/agent-act-best-bets — `GET /api/agent/v1/best-bets` added beside the credits reads (30/min limiter, any live grant, 404 while either switch is off, 400 on any query, 503 when the dep is missing or the loader fails, `Cache-Control: private, no-store`, audit `agent.best_bets_read` with at most the bet count); `bestBets` dep wired in `server/seekerAgentDeps.ts` to `getBestBets`/`BEST_BETS_ENABLED`; `AGENT_ERROR.bestBetsQuery`/`bestBetsUnavailable` added; `llms.txt` acting sentence and route list updated with the `scripts/llmsTxt.test.ts` pin. Red-first `server/seekerAgentBestBets.test.ts` 10/10; focused 112/112; `pnpm check` clean; full gate, PR and live readback pending.
