@@ -263,3 +263,18 @@ describe("PICKER-bug-post-fix-evidence: only a deployed path is fix evidence (D-
     expect(postFixFailureOnRelease({ comments: [comment("someone", stillFailing("de49a69c"))], mergeSha, descends })).toBe(false);
   });
 });
+
+// PICKER-bug-post-fix-evidence (D-993): a re-offered round branch is new work. The earlier round's landed report on the
+// same issue id must not mark the fresh round done (D-942), or the issue stays stale and is never handed out again.
+describe("PICKER-bug-post-fix-evidence: an old landed report never hides a fresh round (D-993)", () => {
+  it("hands the fresh round branch even when the issue's earlier fix has a landed report", () => {
+    const open = issue();
+    const base = bugIssueTask(open)!;
+    const round = bugIssueTask(open, { round: 1 })!;
+    const landed = { id: base.id, status: "landed", who: "Other · prior", at: Date.parse("2026-12-16T00:00:00Z"), note: "PR #3271 merged" };
+    // Today's round 0 row stays done through its landed report.
+    expect(pick([base, normal], [], [], { reports: [landed] })).toMatchObject({ kind: "build", task: { id: "NORMAL" } });
+    // The fresh round branch is new work, never marked done by the old round's landed report.
+    expect(pick([round, normal], [], [], { reports: [landed] })).toMatchObject({ kind: "build", task: { id: base.id, branch: round.branch } });
+  });
+});

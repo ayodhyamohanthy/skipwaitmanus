@@ -1287,7 +1287,10 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // instead of being silently counted open or done. Missing reports are not mismatches (most older done rows
     // predate the log); only an actual latest report counts.
     const newestReport = (byTask.get(id) ?? [])[0] ?? null;
-    const reportedLanded = newestReport?.status === "landed";
+    // D-993: a fresh post-fix round (agent/bug/<n>-r<k>-<slug>, k > 0) is new work; the earlier fix's landed report on
+    // the same issue id must not mark it done (D-942), or the issue stays stale and is never handed out again.
+    const freshBugRound = isBugIssueTask(task) && Number(task.round ?? task.bugRound ?? 0) > 0;
+    const reportedLanded = !freshBugRound && newestReport?.status === "landed";
     const reportGap = reportedLanded && task.status !== "done"
       ? "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded
