@@ -153,4 +153,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-job-title-word-company: todo — registered by CEO review (D-802), 2026-12-20.
+- SEARCH-job-title-word-company: in progress — Claude Code · ec9f — 2026-12-21 — branch agent/queue/search-job-title-word-company.
