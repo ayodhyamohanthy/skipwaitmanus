@@ -906,7 +906,7 @@ export function parseDecisionRegister(markdown) {
     // D-024 is a real row that lost its trailing pipe and some cells; read what is there.
     if (cells.at(-1) === "") cells.pop();
     const id = cells[0] ?? "";
-    if (!/^D-\d{3}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn`);
+    if (!/^D-\d{3,}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn or D-nnnn`);
     if (seen.has(id)) throw new Error(`DECISIONS.md:${line}: duplicate ${id}`);
     const date = cells[1] ?? "";
     if (!REGISTER_DATE.test(date)) throw new Error(`DECISIONS.md:${line}: date "${date}" is not YYYY-MM or YYYY-MM-DD`);
@@ -941,7 +941,7 @@ export function validateAssignments(doc, packetExists, register = null) {
     if (!STATUSES.includes(t.status)) errors.push(`${at}: status must be one of ${STATUSES.join(", ")}`);
     // D-202: every task that is not done names the newest decision its packet was checked against;
     // done rows keep the stamp they landed under (and may omit it). An unknown entry is a defect.
-    if (t.syncedTo !== undefined && (typeof t.syncedTo !== "string" || !/^D-\d{3}$/.test(t.syncedTo))) errors.push(`${at}: syncedTo must be D-nnn`);
+    if (t.syncedTo !== undefined && (typeof t.syncedTo !== "string" || !/^D-\d{3,}$/.test(t.syncedTo))) errors.push(`${at}: syncedTo must be D-nnn or D-nnnn`);
     else if (register) {
       if (t.syncedTo === undefined) {
         if (t.status !== "done") errors.push(`${at}: syncedTo is required (the newest decision its packet was checked against)`);
@@ -1152,7 +1152,7 @@ function parseBlockEvidence(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
   if (Object.keys(value).sort().join(",") !== "decisions,doneDependencies,version,work" || value.version !== 1) return invalid();
   if (!Array.isArray(value.work) || !Array.isArray(value.decisions) || !Array.isArray(value.doneDependencies)) return invalid();
-  if (!value.decisions.every(id => typeof id === "string" && /^D-\d{3}$/.test(id)) || !value.doneDependencies.every(evidenceId)) return invalid();
+  if (!value.decisions.every(id => typeof id === "string" && /^D-\d{3,}$/.test(id)) || !value.doneDependencies.every(evidenceId)) return invalid();
   const refs = new Set();
   for (const row of value.work) {
     if (!row || typeof row !== "object" || Array.isArray(row) || Object.keys(row).sort().join(",") !== "branch,sha") return invalid();
@@ -2287,16 +2287,47 @@ function withPriority(pick, levels) {
  * 5. `--task` names one row and hands only that row, under the normal rules; the pick says the row's level.
  */
 export function pickNextTask(input) {
-  if (!priorityRules) return pickWithin(input);
+  // D-509: without the rules module there are no levels, and list order is not the order the owner asked for
+  // ("p0 then p1 then p2"). Refuse rather than hand out whatever the file happens to list first.
+  if (!priorityRules) return {
+    kind: "ineligible",
+    reason: "the priority rules module scripts/nextTaskPriority.mjs did not load, so the picker cannot enforce P0 then P1 then P2 (D-509); restore that file and run this again",
+  };
   const view = buildView({
     ...input, prCi: input.prCi ?? new Map(), mergedHeads: input.mergedHeads ?? new Map(),
     reports: input.reports ?? [], openPrs: input.openPrs ?? new Map(),
   });
   const levels = levelsOf(view, input);
   const ordered = { ...input, tasks: priorityRules.byPriority(input.tasks, levels) };
-  if (input.only) return withPriority(pickWithin(ordered), levels);
   const asked = [...(input.avoid ?? [])];
   const levelOf = id => levels.get(id)?.level ?? null;
+  // D-509 (owner, Dec 21 2026: "No p0 then p1 then p2"): a row named with --task never beats the order. If any
+  // level above it has work this session could claim now, the answer is that work, named, not the named row.
+  if (input.only) {
+    const named = ordered.tasks.find(t => t.id === input.only) ?? null;
+    const namedLevel = levelOf(input.only);
+    if (named && namedLevel) {
+      // `only` must not travel into the higher-level probes, or every probe would answer about the named row again.
+      const { only: _named, ...scoped } = ordered;
+      for (const level of priorityRules.PRIORITY_LEVELS.slice(0, priorityRules.priorityRank(namedLevel))) {
+        const avoid = new Set([...asked, ...[...levels.keys()].filter(id => levelOf(id) !== level)]);
+        const higher = pickWithin({ ...scoped, avoid, noAhead: level !== "P0" });
+        if (higher?.kind === "stop") return higher;
+        // "Take X instead" must name work the session could start now. A row this same session already holds comes
+        // back from the probe as its own unfinished work ("continue"), and telling a session to take a row it is
+        // already holding is not an answer: it sent the build-ahead case back to NOT ELIGIBLE forever.
+        const startableNow = higher && higher.kind !== "continue" && !higher.holds;
+        if (startableNow && WORK_KINDS.has(higher.kind) && higher.task && higher.task.id !== input.only) {
+          return {
+            kind: "ineligible", task: named,
+            reason: `${input.only} is ${namedLevel} work, and ${higher.task.id} is ${level} work that is claimable now; the picker hands out P0 then P1 then P2, so ${higher.task.id} comes first (D-509)`,
+            takeInstead: { id: higher.task.id, level },
+          };
+        }
+      }
+    }
+    return withPriority(pickWithin(ordered), levels);
+  }
   const rankOf = id => priorityRules.priorityRank(levelOf(id));
   const present = new Set([...levels.values()].map(p => p.level));
   // What this session still holds, in list order. A higher level handed out first says so (D-085: it stays yours).

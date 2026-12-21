@@ -1,8 +1,8 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { ensureFeedbackSession, type FeedbackSessionOptions } from "./feedbackSession";
-import { feedbackActorFor, isFeedbackAdmin, type ResolvedIdentityLike } from "./feedbackIdentity";
+import { agentFeedbackActorDigest, ensureFeedbackSession, type FeedbackSessionOptions } from "./feedbackSession";
+import { agentFeedbackActor, feedbackActorFor, isFeedbackAdmin, type ResolvedIdentityLike } from "./feedbackIdentity";
 
 const secret = "feedback-identity-test-secret";
 const now = Date.parse("2026-12-16T10:00:00.000Z");
@@ -66,5 +66,32 @@ describe("feedbackActorFor (D-472 §6.1)", () => {
     expect(isFeedbackAdmin({ account: { id: 1, role: "admin" } })).toBe(true);
     expect(isFeedbackAdmin({ account: { id: 1, role: "user" } })).toBe(false);
     expect(isFeedbackAdmin(undefined)).toBe(false);
+  });
+});
+
+describe("agentFeedbackActor (D-443 (2), D-981)", () => {
+  it("binds the grant id and request id to the digest and carries the supplied account", () => {
+    const account = { userId: 7, canonicalPersonId: 17, verifiedEmail: "member@example.test" };
+    const actor = agentFeedbackActor(3, requestId, account, options);
+    expect(actor.actorDigest).toBe(agentFeedbackActorDigest(3, requestId, options));
+    expect(actor.actorDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(actor.account).toEqual(account);
+  });
+
+  it("keeps an anonymous actor when the account is null", () => {
+    const actor = agentFeedbackActor(3, requestId, null, options);
+    expect(actor.actorDigest).toBe(agentFeedbackActorDigest(3, requestId, options));
+    expect(actor.account).toBeNull();
+  });
+
+  it("never derives identity from a body: only the supplied account is carried", () => {
+    const actor = agentFeedbackActor(3, requestId, { userId: 7, canonicalPersonId: null, verifiedEmail: null }, options);
+    expect(actor.account).toEqual({ userId: 7, canonicalPersonId: null, verifiedEmail: null });
+    expect(JSON.stringify(actor)).not.toContain("contactEmail");
+  });
+
+  it("refuses an invalid grant id or request id", () => {
+    expect(() => agentFeedbackActor(0, requestId, null, options)).toThrow();
+    expect(() => agentFeedbackActor(3, "not-a-uuid", null, options)).toThrow();
   });
 });

@@ -35,14 +35,14 @@ function Kicker({ children }: { children: string }) {
 
 export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { screen: string; eyebrow: string; title: string; backHref: string; children?: ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalButton variant="ghost" flush asChild className="mb-5"><Link href={backHref}><ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />Back</Link></GoalButton>
       <header className="grid gap-1">
         <Kicker>{eyebrow}</Kicker>
         <h1 className="text-balance text-g-display text-g-ink">{title}</h1>
       </header>
       {children}
-    </main>
+    </div>
   );
 }
 
@@ -65,12 +65,17 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   const attachments = request.attachments;
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handedOff, setHandedOff] = useState(false);
-  useEffect(() => { setHandoffOpen(false); setHandedOff(false); }, [request.id]);
+  // D-970 (D-480, D-511): accepting shares names both ways and the resume; it needs the same
+  // official-process tick as the queue, conversation and email review. A new request or a failed
+  // decision starts it unticked again.
+  const [ethicsConfirmed, setEthicsConfirmed] = useState(false);
+  useEffect(() => { setHandoffOpen(false); setHandedOff(false); setEthicsConfirmed(false); }, [request.id]);
+  useEffect(() => { if (error) setEthicsConfirmed(false); }, [error]);
   const approveBlocked = handedOff
     ? "This request was handed to a colleague."
     : !attachments.length
       ? "A document is needed before approving this request."
-      : !vouch ? VOUCH_CHOICE_REQUIRED : undefined;
+      : !vouch ? VOUCH_CHOICE_REQUIRED : !ethicsConfirmed ? "Confirm the official process first" : undefined;
   return (
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
       {error ? <p role="alert" className="mt-6 max-w-[680px] rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink">{error}</p> : null}
@@ -85,7 +90,11 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
               <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
               <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
-              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => onDecide(true)}>
+              <label className="mt-4 flex min-h-11 items-start gap-3 py-2 text-g-meta text-g-ink">
+                <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink" />
+                {`I’ll refer only through ${request.companyDomain}’s official process and won’t accept anything in return.`}
+              </label>
+              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => { if (vouch && ethicsConfirmed) onDecide(true); }}>
                 Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
               </GoalButton>
               <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
@@ -242,7 +251,7 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
 export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
   const approved = decision === "approved";
   return (
-    <main data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <section className="mx-auto grid max-w-xl justify-items-center py-10 text-center gdesk:py-14">
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
         <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
@@ -254,6 +263,6 @@ export function DecisionRecorded({ decision, request, onMessage }: { decision: "
           <GoalButton variant="ghost" asChild><Link href="/inbox">Return to My Company Inbox</Link></GoalButton>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

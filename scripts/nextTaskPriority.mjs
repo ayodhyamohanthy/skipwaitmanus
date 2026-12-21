@@ -99,7 +99,7 @@ const RELEASE_FIX = /^Fixes release: ([a-f0-9]{40})\s*$/m;
 const INCIDENT_FIX = /^Fixes incident: #([1-9][0-9]*)\s*$/m;
 const P0_TITLE = /^P0(?![A-Za-z0-9])/;
 const RETIREMENT = /^D-048-K-/;
-const DECISION_ID = /^D-\d{3}$/;
+const DECISION_ID = /^D-\d{3,}$/;
 
 /** The override a row carries, or null. An override without the decision that set it is not one (the validator refuses it). */
 const overrideOf = task => (PRIORITY_LEVELS.includes(task?.priority) && DECISION_ID.test(task?.priorityBy ?? "")

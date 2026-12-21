@@ -42,7 +42,7 @@ concurrency:
 permissions:
   contents: write
   issues: write
-  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748), and resolve-target
+  # The release gate reads the CI runs of the commit being released (P1-deploy-green-gate, #748), and resolve-target
   # cancels the Deploy API runs waiting behind it (DEPLOY-supersede-queued).
   actions: write
 
@@ -77,32 +77,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # DEPLOY-supersede-queued: a run waiting behind this one would ship the same commit or skip, and it
-      # holds a runner slot the queue needs - on 21 Dec 2026 the Actions queue was 46 deep with nine
-      # docs-only CI runs in front of it. Because this run resolves its target from the live tip, every
-      # waiting run is superseded the moment this one starts. Only waiting runs are cancelled: the run in
-      # flight is never touched, because its migrate-db and source-retirement steps must finish.
-      - name: Supersede queued deploys
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_API_URL: ${{ github.api_url }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          ids=$(curl -sS --max-time 20 \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy-api.yml/runs?per_page=20" \
-            | CURRENT_RUN_ID="$CURRENT_RUN_ID" node scripts/deploySupersedeQueued.mjs)
-          if [ -z "$ids" ]; then echo "no waiting Deploy API run to supersede"; fi
-          for id in $ids; do
-            echo "cancelling superseded Deploy API run $id"
-            curl -sS --max-time 20 -o /dev/null -w "cancel %{http_code}\n" -X POST \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel"
-          done
       - id: tip
         env:
           # On the workflow_run path this run is triggered by CI finishing, and github.sha is the
@@ -120,10 +94,9 @@ jobs:
 
           # DEPLOY-newest-tested: deploy the newest commit on main whose own CI is green, not the commit this
           # run was queued for. Merges outrun deploys, so a queued run's commit is often older than the tip by
-          # the time it starts, and production then trails main for as long as that lasts. Walking back from
-          # the tip until a commit has every required check green keeps the guarantee exactly as it is — the
-          # commit deployed has passed its own CI — and makes production converge on main instead of trailing.
-          required='["typecheck","unit + component + route tests","production build","e2e journeys"]'
+          # the time it starts, and production then trails main for as long as that lasts. Taking the newest
+          # commit CI itself reports as passed keeps the guarantee exactly as it is — the commit deployed has
+          # passed its own CI — and makes production converge on main instead of trailing.
           # DEPLOY-resolve-once-at-execution: the walk starts at the LIVE TIP, not at the commit this run was
           # queued for. A dispatched run waits for a runner and main moves while it waits, so anchoring on its
           # own sha shipped whatever was newest when it was dispatched: run 50682440121 deployed 9b410c914
@@ -131,22 +104,21 @@ jobs:
           # (measured 21 Dec 2026: the newest green commit sat 14 first-parent merges behind the tip).
           # Anchoring on the tip ships the newest commit whose own CI is green at the moment this job runs: the
           # same guarantee (nothing untested ships) with production converging on main instead of trailing it.
-          # The walk depth covers the whole CI lag, so a tip that is still testing does not push the target
-          # below the newest green commit; the first green candidate wins, so the usual cost is a handful of
-          # API reads.
+          # DEPLOY-newest-tested-at-execution (21 Dec 2026): ask CI which main commit it last passed, instead
+          # of walking back from the tip. The walk stopped at 60 commits, and merges arrive faster than CI
+          # finishes, so the newest green commit sat deeper than that: the walk found nothing, fell back to
+          # this run's own sha, and the release gate then spent its whole 45 minutes waiting on a CI run that
+          # never started (run 50705848703, target 0de747971, its CI run 50705064284 queued for 2705 s).
+          # The guarantee is unchanged — the commit deployed is one whose own CI concluded green — and this
+          # costs one API read instead of one per candidate. The anchor is still the live tip of main.
           start=$(git rev-parse origin/main)
-          target=""
-          for candidate in $(git rev-list --first-parent -n 60 "$start"); do
-            verdict=$(curl -sS --max-time 20 \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$candidate/check-runs?per_page=100" \
-              | REQUIRED_CHECKS="$required" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
-            echo "candidate $candidate: $verdict"
-            if [ "$verdict" = "green" ]; then target=$candidate; break; fi
-          done
+          target=$(curl -sS --max-time 20 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=(JSON.parse(s).workflow_runs||[])[0];process.stdout.write(r?String(r.head_sha):"")}catch{process.stdout.write("")}})')
           if [ -z "$target" ]; then
-            echo "::warning::no commit among the newest 60 on main has green CI yet; falling back to this run's commit"
+            echo "::warning::CI reports no successful run on main yet; falling back to this run's commit"
             target=$HEAD_SHA
           fi
           echo "deploy target: $target"
@@ -197,7 +169,7 @@ jobs:
           fi
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
-  # passed on this exact commit. Every job needs this one, directly or through
+  # passed on the commit being released. Every job needs this one, directly or through
   # migrate-db; it waits for CI and refuses on red, cancelled, skipped, missing,
   # still running at the timeout, a GitHub error, or a commit production has
   # already moved past. Manual recovery: dispatch this workflow on main once
@@ -216,7 +188,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # DEPLOY-newest-tested: the gate judges the commit this run will actually ship.
-          GITHUB_SHA: ${{ needs.resolve-target.outputs.target }}
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api
 
   reviewer-reset-preflight:
@@ -248,6 +220,8 @@ jobs:
       contents: read
     outputs:
       mode: ${{ steps.retirement.outputs.mode }}
+      # DEPLOY-gate-target-sha: publish the resolved target for migrate-db, which already needs this job.
+      target: ${{ steps.before.outputs.target }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -262,6 +236,7 @@ jobs:
           HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
         run: |
           set -euo pipefail
+          echo "target=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           if printf '%s' "$PUSH_BEFORE" | grep -Eq '^[a-f0-9]{40}$'; then
             echo "BEFORE_SHA=$PUSH_BEFORE" >> "$GITHUB_ENV"
           else
@@ -296,6 +271,8 @@ jobs:
       - name: Re-check green CI before migrating
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # DEPLOY-gate-target-sha: source-retirement already needs resolve-target and publishes its target.
+          RELEASE_TARGET_SHA: ${{ needs.source-retirement.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
       - name: Re-check reviewer reset before migrating
         env:
@@ -376,6 +353,7 @@ jobs:
         if: steps.changes.outputs.classification == 'runtime'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
 
       - name: Re-check reviewer reset before deploying

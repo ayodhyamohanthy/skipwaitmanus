@@ -46,7 +46,7 @@ describe("llms.txt (D-443)", () => {
 
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
-    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/company-bonuses", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
       expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
@@ -348,6 +348,19 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
   });
 
+  // AGENT-READ-company-bonus (D-443, D-374): the public company-bonus reads and the plain-HTML fact are documented.
+  it("documents the public company-bonus reads and the plain-HTML bonus fact (D-443, D-374)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/company-bonuses") && entry.includes("GET /api/company-bonuses/<slug>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("public, max-age=300");
+    expect(line).toContain("404");
+    expect(line).toContain("plain HTML");
+    expect(line).toContain("referral-programme fact");
+    expect(crawlerMayRead("/api/company-bonuses")).toBe(true);
+    expect(crawlerMayRead("/api/company-bonuses/google")).toBe(true);
+  });
+
   it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
     for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
       expect(crawlerMayRead(target), target).toBe(true);
@@ -418,6 +431,17 @@ describe("llms.txt (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("listing and uploading that person's own resumes through the grant surface");
+  });
+
+  it("documents the agent resume clear route and the truthful acting sentence (D-443, D-995)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`DELETE /api/agent/v1/resumes` needs the `send` scope");
+    expect(line).toContain("clears the grant owner's own unattached resume uploads and upload sessions exactly like `/start`'s **Clear and start new** (the saved profile resume stays)");
+    expect(line).toContain("is safe to replay and answers `{ cleared }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
   });
 
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
@@ -560,6 +584,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
 
+  it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reporting a wrong company referral-bonus figure through the grant surface");
+    expect(acting).toContain("Safety reports stay in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-bonuses/<slug>/reports"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-bonuses/<slug>/reports`");
+    expect(line).toContain("`POST /api/agent/v1/company-bonuses/<slug>/reports` needs the `send` scope");
+    expect(line).toContain("takes `{ reason, note, suggestedSourceUrl }` (`note` and `suggestedSourceUrl` nullable) with the same four reasons, 280-character note and https source link as the person's own report form");
+    expect(line).toContain("enforces the same five-a-day cap and neutral limit sentence");
+    expect(line).toContain("answers `201 { ok: true }`");
+    expect(line).toContain("returns 404 when bonus pages are off or the company is unknown or hidden");
+    expect(line).toContain("never records the note or the suggested source link in the activity log");
+  });
+
   it("documents the agent invite-link routes and the truthful acting sentence (D-443, D-895)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -643,5 +684,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same validation, plan gate and terms rules as the person's own `/developer-console` route");
     expect(line).toContain("the audit log records only the app id, never the app's name, description, website, redirect URLs, webhook URL or client id");
     expect(line).toContain("never a client secret");
+  });
+
+  it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("sending that person's own product feedback through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/feedback/screenshot"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/feedback`");
+    expect(line).toContain("`/feedback/screenshot`");
+    expect(line).toContain("`POST /api/agent/v1/feedback` needs the `send` scope");
+    expect(line).toContain("same strict body as the person's Give Feedback modal");
+    expect(line).toContain("same 20-per-day cap, verified-account attribution vs anonymous choice and idempotent `clientRequestId` replay");
+    expect(line).toContain("answers `201 { ok: true, publicRef }` and returns 409 for changed content under the same id");
+    expect(line).toContain("`POST /api/agent/v1/feedback/screenshot` needs the `send` scope");
+    expect(line).toContain("raw PNG, JPEG or WebP bytes up to 5 MB with `X-Feedback-Request-Id` and `X-Feedback-Send-As-User`");
+    expect(line).toContain("answers `201 { uploadId }`");
+    expect(line).toContain("the audit log records only the public reference, never the description, steps, diagnostics, contact email or screenshot");
   });
 });

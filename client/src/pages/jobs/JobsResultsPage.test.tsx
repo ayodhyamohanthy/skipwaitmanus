@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { jobsResultsQuerySchema, splitLeadingRemoteQuery } from "@shared/jobsResults";
 import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
@@ -666,6 +667,33 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
   });
 });
 
+describe("SEARCH-for-connector-query (D-964): a remote job query does not turn the connector for into a role", () => {
+  it.each([
+    ["remote jobs for software engineer", "software engineer"],
+    ["remote work for data analyst", "data analyst"],
+  ] as const)("%j applies the remote split as %j", async (typed, words) => {
+    window.history.replaceState(null, "", `/jobs?${new URLSearchParams({ q: typed }).toString()}`);
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: typed }));
+    expect(split.splitWorkMode).toBe("remote");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === typed
+        ? resultPage({ splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode, total: 475 })
+        : resultPage({ total: 475 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe(words);
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe(words);
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(`/api/jobs/results?${new URLSearchParams({ q: words, workMode: "remote", offset: "0" }).toString()}`);
+  });
+});
+
 describe("SEARCH-jobs-word-place-query (D-845): the job word stripped before the place or remote split", () => {
   it("applies the trailing place split as the Location filter, query box and URL", async () => {
     window.history.replaceState(null, "", "/jobs?q=software+engineer+remote+jobs");
@@ -883,6 +911,27 @@ describe("SEARCH-role-remote-place-query (D-957): a role-before-remote answer ap
     expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
     expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
     expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("india");
+  });
+});
+
+describe("SEARCH-state-code-place-query (D-963): a bare USPS state code split applies Location and the role words", () => {
+  it("applies splitLocation and splitQuery to the Location box, query box and URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer+in+tx");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "engineer in tx"
+        ? resultPage({ splitQuery: "engineer", splitLocation: "tx", total: 834 })
+        : resultPage({ total: 834 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("location")).toBe("tx");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("tx");
   });
 });
 

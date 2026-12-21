@@ -113,9 +113,10 @@ export function memoIo(io: BoardIo): BoardIo {
 
 // A byte cap or host refusal leaves the page unread, never proof that no careers page exists.
 // D-500/D-834: a redirect to another domain is nothing to read here (matching nothingToReadHere), not a failed read.
+// D-991: a 403 refusal is nothing to read here too (D-452 (4), matching nothingToReadHere), not a failed read.
 const transientRead = (result: GuardedFetchFailure) =>
   result.reason === "network_error" || result.reason === "over_cap"
-  || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429 || result.status === 403));
+  || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429));
 const unique = (urls: string[]) => Array.from(new Set(urls));
 function mergeDetections(found: AtsDetection[]): AtsDetection[] {
   const merged = new Map<string, AtsDetection>();
