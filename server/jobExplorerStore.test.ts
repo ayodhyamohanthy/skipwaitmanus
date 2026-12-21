@@ -420,6 +420,16 @@ describe("job explorer SQL plan", () => {
 });
 
 describe("job explorer store", () => {
+  // BACKEND-39: a cached aggregate can be smaller than the offset a seeker is on once rows expire. That
+  // used to throw "Invalid job search page" and become a 500 on the seeker's main path.
+  it("answers an empty page when the offset is past a total that moved, instead of throwing", async () => {
+    const test = fixture({ total: 10, rows: [row()] });
+    const result = await test.store.results(query({ offset: 50 }));
+    expect(result.jobs).toEqual([]);
+    expect(result.total).toBe(10);
+    expect(result.nextOffset).toBeNull();
+  });
+
   it("parses full totals/facets, deduplicates locations, strips internal IDs and loads page-only presence", async () => {
     const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
     const result = await test.store.results(query());
