@@ -1,0 +1,82 @@
+# JOBS-official-feeds-wire: the built Sweden JobTech official feed never runs
+
+| Field | Value |
+|---|---|
+| Task / tier | `JOBS-official-feeds-wire` / Tier 2 |
+| Lane / branch | `jobs-official-feeds-wire` / `agent/queue/jobs-official-feeds-wire` |
+| Packet | `docs/plans/JOBS-official-feeds-wire.md` |
+| Checked | main `6d2f2a349`, D-997 |
+| Depends on | none (`JOBS-sources-official-feeds` is done) |
+
+## Why
+
+`JOBS-sources-official-feeds` (D-609, PR #3421 merged 2026-12-19) built the Sweden JobTech
+JobSearch reader — the only official public-sector feed the D-452 (4) review cleared (CC0,
+documented public API, no robots.txt) — and its row is `done`. The wiring that makes the feed run
+was left outside that row's `owns`, and no row or pull request has picked it up:
+
+- **Nothing calls the reader.** `server/jobSources/officialFeeds.ts:13` exports
+  `OFFICIAL_FEED_PROVIDERS = ["jobtech"]`, `:66` `jobTechCatalogJob` and `:103` `fetchJobTechJobs`,
+  but `grep -rn "fetchJobTechJobs|jobTechCatalogJob"` matches only the module and its test. The
+  catalog sync's provider dispatch `fetchJobBoard` (`server/jobSources/greenhouse.ts:159-181`)
+  handles only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee.
+- **The provider is not in the catalog contract.** `shared/jobCatalog.ts:27-35`
+  `jobCatalogProviderSchema` lists only those seven providers; `jobtech` is not a catalog provider.
+- **The admission registry still refuses it.** `server/jobSources/sourceAdmission.ts:54` keeps
+  `public_sector_feeds` as `not_cleared` ("per-feed proof missing: UK catalogue discontinued, France
+  route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban
+  inferred"), although the D-452 (4) review of 19 Dec 2026 recorded in `docs/plans/JOBS-engine.md`
+  §3.17 cleared Sweden's JobTech JobSearch API and only USAJOBS, India's NCS and EU EURES stay
+  uncleared. `isSourceAdmitted` therefore denies `jobtech` before any provider I/O.
+- **The company door is not wired.** The packet §3.17 requires "no referral request is offered where
+  no referrer can exist" for a public-sector employer; the feed never creates the company or its
+  jobs, so that door is not reached.
+
+The row's own status line says so: `docs/plans/JOBS-engine.md:302` — "(3) wiring the feed to
+`shared/jobCatalog.ts`, the source admission registry (`public_sector_feeds`) and the company
+door's 'no referral request where no referrer can exist' are outside this row's owns". No open row
+or pull request covers it: `JOBS-sources-official-feeds` is done, `JOBS-sources-new-providers`
+(PR #3408) is the separate Breezy/Pinpoint row, and open PRs checked 21 Dec 2026 have no JobTech
+wiring.
+
+## What to build (`owns`)
+
+- **`shared/jobCatalog.ts`**: add `"jobtech"` to `jobCatalogProviderSchema` (and any provider
+  label/display map it feeds).
+- **`server/jobSources/sourceAdmission.ts`**: admit `jobtech` (the D-452 (4) cleared Sweden
+  JobTech interface) — add it to `EXISTING_SUPPORTED_SOURCES` or an admitted entry with the
+  D-452 (4) decision, and update the `public_sector_feeds` disposition so it names JobTech as
+  cleared while USAJOBS/NCS/EURES stay not cleared. Keep every other disposition unchanged.
+- **`server/jobSources/greenhouse.ts`**: dispatch `jobtech` in `fetchJobBoard` to
+  `fetchJobTechJobs` (the reader takes an employer name; the sync's source row carries the
+  employer as its board token/evidence — map it without inventing a board token).
+- **`server/jobSources/sync.ts`** (and its test): read a `jobtech` source through the existing
+  lane/gap/back-off path, writing the normalized jobs under the employing agency's company.
+- **The company door**: a public-sector employer's company page offers no referral request where
+  no referrer can exist (the packet §3.17 rule); reuse the existing no-referrer company state.
+- **Red-first tests**: `shared/jobCatalog.test.ts` (jobtech is a provider),
+  `server/jobSources/sourceAdmission.test.ts` (jobtech admitted; USAJOBS/NCS/EURES still denied),
+  `server/jobSources/officialFeeds.test.ts` / `sync.test.ts` (a jobtech source syncs through
+  `fetchJobBoard` and the catalog row is written), and the company-door test.
+- **Docs**: update `docs/plans/JOBS-engine.md` §3.17 Status (wiring done) and this packet's Status.
+- **Proof**: focused Vitest files, `pnpm check`, design-token audit, migration lint, deploy-trigger
+  check, `pnpm build`, and a live readback after deploy (a JobTech employer's jobs in
+  `/api/jobs/results` and the company page with no referral request).
+
+## Never
+
+- Read USAJOBS, India's NCS or EU EURES (not cleared; USAJOBS robots.txt refuses every crawler).
+- Change the D-452 (4) review, the JobTech pacing/guard, the catalog schema, or any other
+  provider's admission.
+- Add a schema, migration, switch, environment key, dependency, price, money, login, identity,
+  privacy, legal or ranking-order change.
+
+Shares `shared/jobCatalog.ts`, `server/jobSources/sourceAdmission.ts`,
+`server/jobSources/greenhouse.ts` and `server/jobSources/sync.ts` with the open
+`JOBS-sources-new-providers` and `JOBS-sync-busy-first` rows; whoever lands second merges current
+main and keeps both changes.
+
+## Status
+
+- `JOBS-official-feeds-wire`: registered by CEO review D-997 on 21 Dec 2026 (main `6d2f2a349`);
+  build not started.
