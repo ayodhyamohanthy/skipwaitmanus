@@ -386,6 +386,12 @@ describe("job place resolution", () => {
     expect(places.matcher("India")(["Bengaluru, IN"])).toBe(true);
     expect(places.matcher("India")(["Indianapolis, IN"])).toBe(false);
     expect(places.matcher("United States")(["Bengaluru, IN"])).toBe(false);
+    // D-1036: the filter offers both names, labelled, and never the bare code.
+    const offered = places.options?.("IN") ?? [];
+    expect(offered.map(option => option.label)).toEqual(["India", "Indiana, United States"]);
+    expect(offered.every(option => option.label !== "IN")).toBe(true);
+    expect(places.options?.("IN")?.length).toBe(2);
+    expect(places.options?.("India")?.map(option => option.label)).toEqual(["India"]);
   });
 
   it("keeps country ancestry when a city has no region and rejects empty inputs", () => {

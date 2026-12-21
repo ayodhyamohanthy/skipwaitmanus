@@ -32,6 +32,9 @@ export interface JobPlaceResolver {
   matcher(query: string): (locations: readonly string[], workMode?: string) => boolean;
   compile(query: string): CompiledPlaceQuery;
   option(location: string): JobPlaceOption | null;
+  /** D-1036: the filter options a source location belongs to. One, except a bare code with two meanings ("IN" is
+   *  India and Indiana), which is offered as two labelled places and never as one unlabelled option. */
+  options?(location: string): JobPlaceOption[];
 }
 
 type Place = Readonly<GazetteerPlace>;
@@ -409,7 +412,20 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     return { label: location.trim().replace(/\s+/g, " "), kind: "text", name: null, city: false };
   };
 
-  return Object.freeze({ resolve, matcher, compile, option });
+  const options = (location: string): JobPlaceOption[] => {
+    const one = option(location);
+    const { parts } = parseLocation(location);
+    if (parts.length !== 1) return one ? [one] : [];
+    const state = stateRegionFor(parts[0] ?? "");
+    const country = state ? countryForBareCode(parts[0] ?? "") : undefined;
+    if (!state || !country) return one ? [one] : [];
+    // The seeker sees which is which instead of one bare code that silently means one of them.
+    return [country, state]
+      .sort((a, b) => b.population - a.population)
+      .map(place => ({ label: labelOf(place), kind: "place" as const, name: fold(place.name), city: place.kind === "city" }));
+  };
+
+  return Object.freeze({ resolve, matcher, compile, option, options });
 }
 
 let bundledResolver: Promise<JobPlaceResolver> | undefined;
