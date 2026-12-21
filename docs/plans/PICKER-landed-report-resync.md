@@ -134,3 +134,4 @@ picker and registry truth.
 
 Registered by CEO review (D-972, 21 Dec 2026) on main `d9d5eb90d`; status `todo`, not built.
 - PICKER-landed-report-resync: in progress — Kimi k3.1 pro · 4000 — 2026-12-21 — branch agent/queue/picker-landed-report-resync — takeover: bug-issue exemption, landed-report re-sync pick, reconcile the three rows, red-first tests.
+- PICKER-landed-report-resync: done — Kimi k3.1 pro · 4000 — 2026-12-21 — branch agent/queue/picker-landed-report-resync — bug-issue tasks are done through a landed report with reportGap null (BUG-3632), a non-bug latest-landed row that is not done is handed as a re-sync pick that sets the row done and never a build, and REFER-setup-gate, PERF-phone-budget-2500 and REFER-door-entries are reconciled to done.
