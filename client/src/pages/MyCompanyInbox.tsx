@@ -135,6 +135,7 @@ export default function MyCompanyInbox() {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [openingCapacity, setOpeningCapacity] = useState(false);
   const [routingState, setRoutingState] = useState<RoutingState | null>(null);
+  const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
   const { showSkeleton, isSlow } = useSlowLoad(loading);
 
@@ -148,6 +149,23 @@ export default function MyCompanyInbox() {
     return payload;
   };
 
+  const applyRouting = (home: ReferrerHomePayload | null) => {
+    const state = home?.home?.routing?.state;
+    setRoutingState(state === "paused" || state === "active" || state === "at_capacity" ? state : null);
+  };
+
+  const retryRouting = async () => {
+    if (routingRetrying) return;
+    setRoutingRetrying(true);
+    try {
+      applyRouting(await companyFetch<ReferrerHomePayload>("/api/referrer/home"));
+    } catch {
+      applyRouting(null);
+    } finally {
+      setRoutingRetrying(false);
+    }
+  };
+
   const loadInbox = async () => {
     if (!isSignedIn) return;
     setLoading(true); setError(""); setLoadFailed(false);
@@ -158,8 +176,7 @@ export default function MyCompanyInbox() {
         companyFetch<ReferrerHomePayload>("/api/referrer/home").catch(() => null),
         companyFetch<ReferrerPrefsPayload>("/api/referrer-preferences").catch(() => null),
       ]);
-      const state = home?.home?.routing?.state;
-      setRoutingState(state === "paused" || state === "active" || state === "at_capacity" ? state : null);
+      applyRouting(home);
       setNotifyNewAsk(typeof prefs?.preferences?.notifyNewAsk === "boolean" ? prefs.preferences.notifyNewAsk : null);
       const withFunction = (row: QueueItem): QueueItem => ({ ...row, jobFunction: parseJobFunction(row.jobFunction) });
       const freshRows = (fresh.requests || []).map(withFunction);
@@ -353,11 +370,17 @@ export default function MyCompanyInbox() {
     />
   ) : routingState === "active" ? (
     <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
-  ) : (
+  ) : routingState === "at_capacity" ? (
     <GoalEmptyState
       title="Ready to help?"
       body="Open one real referral slot. Only the next private request for your company is notified."
       action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
+    />
+  ) : (
+    <GoalErrorState
+      title="We couldn't check your referral capacity"
+      body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
+      retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
     />
   );
   else body = (
