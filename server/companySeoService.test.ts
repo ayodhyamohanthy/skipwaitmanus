@@ -88,6 +88,7 @@ function harness(options: {
   discover?: (query: string) => { companies: { name: string; domain: string }[]; degraded: boolean };
   board?: (nowMs: number) => HeldBoard; candidates?: () => Promise<Array<Record<string, unknown>>>; demandPeople?: number | Error;
   memory?: ReturnType<typeof memoryStore>; answerWaitMs?: number;
+  record?: (event: CompanySeoServiceDeps["record"] extends ((event: infer E) => void) | undefined ? E : never) => void;
 } = {}) {
   let clock = T0;
   const memory = options.memory ?? memoryStore();
@@ -111,6 +112,7 @@ function harness(options: {
     }, true),
     now: () => clock,
     answerWaitMs: options.answerWaitMs ?? 2_000,
+    ...(options.record ? { record: options.record } : {}),
   };
   const service = createCompanySeoService(deps);
   return { service, memory, catalog, discover, lookupBoard, deps, setClock: (ms: number) => { clock = ms; }, at: () => clock };
@@ -298,12 +300,12 @@ describe("worldwide company documents", () => {
     expect(h.memory.rows.size).toBe(0);
   });
 
-  it("degraded discovery or a degraded board is 503 unavailable, never 'none'", async () => {
+  it("degraded discovery or a degraded board is an unavailable page (200), never 'none'", async () => {
     const identity = harness({ discover: () => ({ companies: [], degraded: true }) });
-    expect(await identity.service.lookup(world("northwind.com"))).toMatchObject({ status: 503, document: { state: "unavailable", name: "northwind.com" } });
+    expect(await identity.service.lookup(world("northwind.com"))).toMatchObject({ status: 200, document: { state: "unavailable", name: "northwind.com" } });
     expect(identity.memory.rows.size).toBe(0);
     const board = harness({ board: nowMs => heldBoard(nowMs, [], "degraded") });
-    expect(await board.service.lookup(world("northwind.com"))).toMatchObject({ status: 503, document: { state: "unavailable", name: "Northwind Robotics" } });
+    expect(await board.service.lookup(world("northwind.com"))).toMatchObject({ status: 200, document: { state: "unavailable", name: "Northwind Robotics" } });
   });
 
   it("a company with no board is a healthy empty page; a removed board empties the next copy", async () => {
@@ -328,7 +330,7 @@ describe("worldwide company documents", () => {
 
   it("a never-supported provider (JobPosting pages, BambooHR) fails closed", async () => {
     const h = harness({ board: nowMs => ({ ...heldBoard(nowMs, [discoveredJob("1", { applyUrl: "https://northwind.com/jobs/1" })]), source: { provider: "schema", boardUrl: "https://northwind.com/careers" } }) });
-    expect(await h.service.lookup(world("northwind.com"))).toMatchObject({ status: 503 });
+    expect(await h.service.lookup(world("northwind.com"))).toMatchObject({ status: 200 });
   });
 
   it("a worldwide domain the directory owns redirects to its stored slug", async () => {
@@ -348,11 +350,24 @@ describe("worldwide company documents", () => {
     expect(await admitted.service.lookup(world("northwind.com"))).toEqual({ kind: "redirect", location: "/explore/northwind" });
   });
 
+  it("alerts once a domain's build has failed to converge three times in a row, never before", async () => {
+    const events: { event: string; outcome: string }[] = [];
+    const h = harness({ board: nowMs => heldBoard(nowMs, [], "degraded"), answerWaitMs: 20, record: event => events.push(event) });
+    const refreshes = () => events.filter(event => event.event === "refresh" && event.outcome === "error").length;
+    await h.service.lookup(world("northwind.com")); await settle();
+    await h.service.lookup(world("northwind.com")); await settle();
+    expect(refreshes()).toBe(0);
+    await h.service.lookup(world("northwind.com")); await settle();
+    expect(refreshes()).toBe(1);
+    await h.service.lookup(world("northwind.com")); await settle();
+    expect(refreshes()).toBe(1);
+  });
+
   it("caps cold identity checks per minute across all visitors", async () => {
     const h = harness();
     const service = createCompanySeoService({ ...h.deps, coldWorldwidePerMinute: 1 });
     expect(await service.lookup(world("northwind.com"))).toMatchObject({ status: 200 });
-    expect(await service.lookup(world("acme-widgets.com"))).toMatchObject({ status: 503 });
+    expect(await service.lookup(world("acme-widgets.com"))).toMatchObject({ status: 200 });
     expect(h.discover).toHaveBeenCalledTimes(1);
   });
 });

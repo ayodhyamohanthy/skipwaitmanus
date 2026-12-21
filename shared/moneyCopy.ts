@@ -159,7 +159,7 @@ export type AskCostLine = { line: string; detail: string; blockedReason: string 
  * behind its flags, so when it ships this function alone changes and every
  * surface that quotes a cost follows (D-048-p3-live-review item 3).
  */
-export function askCostLine(input: { open: boolean | null; balance: number | null; /** Credits this ask costs; null when unpriced/pending quote, 1 by default (D-132). */ cost?: number | null }): AskCostLine {
+export function askCostLine(input: { open: boolean | null; balance: number | null; /** Credits this ask costs; null when unpriced/pending quote, 1 by default (D-132). */ cost?: number | null; /** True only when a server quote came back without a balance, so the line says so instead of reading as zero. */ balanceUnavailable?: boolean }): AskCostLine {
   const cost = Math.max(1, Math.round(input.cost ?? 1));
   if (input.open === false) {
     // A known-uncovered ask waits free. The deferred charge is named only when
@@ -181,7 +181,7 @@ export function askCostLine(input: { open: boolean | null; balance: number | nul
     ? `The charge is refunded if you withdraw before any verified employee picks it up or passes, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass — unless they step back or don’t confirm the referral in time, when it reopens to other verified employees and you can withdraw it for a refund.`
     : `The charge is refunded if you withdraw before anyone picks it up, or if nobody picks it up within ${ASK_TTL_DAYS} days, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass.`;
   if (input.open === null) return { line: `Uses ${cost} from your balance when a verified employee can see it`, detail, blockedReason: null };
-  if (input.balance === null) return { line: `Uses ${cost} from your balance`, detail, blockedReason: null };
+  if (input.balance === null) return { line: `Uses ${cost} from your balance`, detail: input.balanceUnavailable ? `${detail} We could not load your balance just now.` : detail, blockedReason: null };
   if (cost > 1 && input.balance < cost) {
     const short = `This referral request uses ${cost} from your balance. You have ${input.balance}. Add ${cost - input.balance} more.`;
     return { line: short, detail: "Top up in Plans to send this referral request now.", blockedReason: short };
