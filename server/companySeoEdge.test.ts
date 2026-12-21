@@ -266,6 +266,9 @@ describe("directory company door with the feature on", () => {
     expect(templateRequest.method).toBe("GET");
     expect(templateRequest.headers.get("cookie")).toBeNull();
     expect(templateRequest.headers.get("authorization")).toBeNull();
+    // D-925: the edge rewrites the company door itself, so its template read asks Pages for the
+    // pristine shell only instead of waiting for a full company render.
+    expect(templateRequest.headers.get("x-skipwait-company-shell")).toBe("1");
 
     const html = await response.text();
     const dom = parse(html);
