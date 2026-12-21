@@ -6,7 +6,7 @@
 | Lane / branch | `picker-bug-post-fix-evidence` / `agent/queue/picker-bug-post-fix-evidence` |
 | Depends on | none |
 | Tracked issues | #2665, #3632, #3633 (all open, `bug`, `automated`) |
-| Checked | main `eac9ceaab`, D-968 |
+| Checked | main `eac9ceaab`, D-979 |
 
 ## Why
 
@@ -159,4 +159,4 @@ second merges current main and keeps both changes.
 
 ## Status
 
-- PICKER-bug-post-fix-evidence: todo — registered by CEO review (D-968), 2026-12-20.
+- PICKER-bug-post-fix-evidence: todo — registered by CEO review (D-979), 2026-12-20.
