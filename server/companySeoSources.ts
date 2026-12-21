@@ -81,6 +81,10 @@ export const officialWebsiteOf = (domain: string) => `https://${domain}`;
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 /** Every public board path a provider serves this token on, the first one canonical. */
 export function boardUrlsFor(provider: JobCatalogProvider, token: string, evidenceUrl?: string | null): string[] {
+  // JobTech is an official feed keyed by employer name, not a hosted board. Its hits link to the public
+  // Platsbanken annonser path, and employer names may contain spaces or Unicode, so this case precedes the
+  // host-token check. The public path, not the API host, is the checked board for the company's job links.
+  if (provider === "jobtech") return ["https://arbetsformedlingen.se/platsbanken/annonser"];
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
   switch (provider) {

@@ -24,7 +24,7 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobSourceSchema.parse({ ...base, unexpected: true })).toThrow();
   });
 
-  it("companyJobSourceSchema accepts the seven catalog providers and refuses others", () => {
+  it("companyJobSourceSchema accepts the eight catalog providers and refuses others", () => {
     const base = {
       companyId: 1,
       boardToken: "test",
@@ -34,7 +34,7 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "greenhouse" }).success).toBe(true);
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "ashby" }).success).toBe(true);
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "lever" }).success).toBe(true);
-    for (const provider of ["workable", "personio", "teamtailor", "recruitee"]) {
+    for (const provider of ["workable", "personio", "teamtailor", "recruitee", "jobtech"]) {
       expect(companyJobSourceSchema.safeParse({ ...base, provider }).success).toBe(true);
     }
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(false);

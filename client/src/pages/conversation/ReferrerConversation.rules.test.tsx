@@ -107,4 +107,21 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     expect(screen.queryByTestId("post-rules-decline")).toBeNull();
     expect(screen.getAllByRole("radio")).toHaveLength(7);
   });
+
+  it("a digit typed in the pre-accept question textarea is not swallowed and preselects no pass reason", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "can_ask", claimEventId: 500, replyDeadlineAt: "2027-01-01T00:00:00.000Z" }) };
+      return { ok: false, status: 404, json: async () => ({ error: "not found" }) };
+    }));
+    render(<ReferrerConversation {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask one anonymous question" }));
+    const textarea = screen.getByLabelText("Your question");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const radios = await screen.findAllByRole("radio");
+    expect(radios).toHaveLength(7);
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
 });

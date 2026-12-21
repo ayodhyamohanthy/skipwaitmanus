@@ -16,7 +16,10 @@ vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
   get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
 }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, openSignIn }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
@@ -86,6 +89,26 @@ describe("catalog jobs goal page", () => {
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
+  });
+
+  it("shows the employee invitation and the no-referrer share prompt on a job detail", async () => {
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    const invitation = screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." });
+    expect(invitation.getAttribute("href")).toBe("/refer");
+    expect(screen.getByText("Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.")).toBeTruthy();
+    expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy job link" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
+  });
+
+  it("keeps the employee invitation but drops the share prompt when the company has referrers", async () => {
+    window.history.replaceState(null, "", "/jobs?job=2");
+    respond(); mount();
+    await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
+    expect(screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy job link" })).toBeNull();
   });
 
   it("shows server disjunctive counts and preserves a selected zero-count location without inventing a suggestion count", async () => {
@@ -680,6 +703,46 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
     await new Promise(resolve => setTimeout(resolve, 60));
     expect(resultCalls()).toBe(2);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=data&offset=0");
+  });
+});
+
+describe("SEARCH-bare-jobs-query (D-955): a bare job-search phrase shows the unfiltered jobs list", () => {
+  it("clears the query box and URL to the unfiltered list once and refetches it", async () => {
+    window.history.replaceState(null, "", "/jobs?q=jobs");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "jobs"
+        ? resultPage({ splitBareJobQuery: true, total: 38443 })
+        : resultPage({ total: 38443 }));
+    });
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBeNull());
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?offset=0");
+  });
+
+  it("keeps the chosen filters and page on the unfiltered list", async () => {
+    window.history.replaceState(null, "", "/jobs?q=vacancies&location=India&workMode=remote&page=2");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "vacancies"
+        ? resultPage({ splitBareJobQuery: true, total: 4706 })
+        : resultPage({ total: 4706 }));
+    }));
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("location")).toBe("India");
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("page")).toBe("2");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
   });
 });
 

@@ -97,6 +97,28 @@ describe("decideVerifyCatchUp", () => {
     }
   });
 
+  it("D-951: verifies while a deploy is queued or running when the live web and API equal the expected heads", () => {
+    for (const status of ["queued", "pending", "waiting", "requested", "in_progress"]) {
+      const activeDeploy = { id: 12, name: DEPLOY_WEB_WORKFLOW, status };
+      expect(decideVerifyCatchUp({ ...base, webVerified: null, activeDeploy, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: true, notice: false, sha: WEB });
+    }
+    const activeApi = { id: 13, name: DEPLOY_API_WORKFLOW, status: "in_progress" };
+    expect(decideVerifyCatchUp({ ...base, apiVerified: null, activeDeploy: activeApi, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: true, sha: API });
+  });
+
+  it("D-951: keeps waiting when the live SHAs are ahead of or behind the expected heads", () => {
+    const activeDeploy = { id: 12, name: DEPLOY_WEB_WORKFLOW, status: "in_progress" };
+    for (const live of [{ liveWebSha: OLD, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: OLD }, { liveWebSha: null, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: null }]) {
+      expect(decideVerifyCatchUp({ ...base, webVerified: null, activeDeploy, ...live })).toMatchObject({ verify: false, notice: false, sha: null, reason: expect.stringMatching(/waiting for deploys to settle/) });
+    }
+  });
+
+  it("D-951: a settled live release still waits for an active verification and skips when already green", () => {
+    const activeDeploy = { id: 12, name: DEPLOY_WEB_WORKFLOW, status: "in_progress" };
+    expect(decideVerifyCatchUp({ ...base, webVerified: null, activeDeploy, activeVerify: { id: 3, status: "in_progress" }, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: false, reason: expect.stringMatching(/Release verify run 3/) });
+    expect(decideVerifyCatchUp({ ...base, activeDeploy, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ verify: false, reason: expect.stringMatching(/already has green release\/verified/) });
+  });
+
   it("skips while a release-verify run is already queued or running (one verification at a time)", () => {
     expect(decideVerifyCatchUp({ ...base, webVerified: null, activeVerify: { id: 3, status: "in_progress" } })).toMatchObject({ verify: false, notice: false, sha: null, reason: expect.stringMatching(/Release verify run 3 is in_progress/) });
   });

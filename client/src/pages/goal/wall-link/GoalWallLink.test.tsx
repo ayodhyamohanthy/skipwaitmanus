@@ -102,3 +102,48 @@ describe("GoalWallLink access gate (D-935)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("GoalWallLink copy failure feedback (D-019, D-437)", () => {
+  const enabledLink = { enabled: true, url: "https://skipwait.me/w/abc123", shareLine: "I refer at Acme", showFirstName: false, companyName: "Acme" };
+  const verifiedAccess = { status: "verified", access: { verified: true, verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } } as unknown as ReferrerAccessState;
+
+  const mountEnabled = async () => {
+    state.access = verifiedAccess;
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => enabledLink })));
+    renderWallLink();
+    await screen.findByRole("button", { name: "Copy link" });
+  };
+
+  it("says plainly when the clipboard rejects for the link and the share line", async () => {
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    await mountEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy share line" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the line and copy it.")).toBeTruthy();
+    expect(screen.queryByText("Link copied.")).toBeNull();
+    expect(screen.queryByText("Line copied.")).toBeNull();
+  });
+
+  it("says plainly when the browser has no clipboard at all", async () => {
+    vi.stubGlobal("navigator", {});
+    await mountEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeTruthy();
+  });
+
+  it("keeps the copied confirmation when the clipboard resolves and clears the failure message", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await mountEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Link copied.")).toBeTruthy();
+    expect(screen.queryByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Copy share line" }));
+    expect(await screen.findByText("Line copied.")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith("https://skipwait.me/w/abc123");
+    expect(writeText).toHaveBeenCalledWith("I refer at Acme");
+  });
+});

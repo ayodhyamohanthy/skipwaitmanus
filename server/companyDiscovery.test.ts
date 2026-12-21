@@ -688,3 +688,38 @@ describe("company discovery second route: Wikipedia when Wikidata fails or throt
     expect(outcome).toMatchObject({ companies: [], degraded: true, reason: "upstream" });
   });
 });
+
+// SEARCH-discovery-novalue-snak (D-500): live 21 Dec 2026, "nvidia" answered 0 jobs and a degraded
+// discovery because Wikidata entity Q182477 (Nvidia) carries a P749 parent-organization claim with
+// snaktype "novalue" and no datavalue. The fixtures below are trimmed real answers.
+describe("SEARCH-discovery-novalue-snak (D-500): a novalue claim never degrades company discovery", () => {
+  const novalue = { snaktype: "novalue" };
+  const somevalue = { snaktype: "somevalue" };
+  const NVIDIA_ENTITIES = {
+    entities: {
+      Q182477: item("Nvidia", "American multinational technology company", {
+        P31: typed("Q891723", "Q4830453"),
+        P749: [{ rank: "normal", mainsnak: novalue }],
+        P137: [{ rank: "normal", mainsnak: somevalue }],
+        P856: [...website("https://www.nvidia.com/"), { rank: "normal", mainsnak: novalue }],
+        P154: [{ rank: "normal", mainsnak: somevalue }],
+      }),
+    },
+  };
+
+  it("returns the company and its domain, not a degraded read, when its entity has a novalue claim", async () => {
+    const fetchImpl = fakeFetch({ search: () => ({ search: ids("Q182477") }), entities: NVIDIA_ENTITIES });
+    const outcome = await discoverCompanies(`nvidia-${Date.now()}`, { fetchImpl });
+    expect(outcome).toEqual({ companies: [{ name: "Nvidia", domain: "nvidia.com", source: "wikidata" }], degraded: false });
+  });
+
+  it("keeps the valid companies in the same batch when one entity carries a novalue claim", async () => {
+    const fetchImpl = fakeFetch({
+      search: () => ({ search: ids("Q182477", "Q95") }),
+      entities: { entities: { ...NVIDIA_ENTITIES.entities, ...ENTITIES_GOOGLE.entities } },
+    });
+    const outcome = await discoverCompanies(`nvidia-batch-${Date.now()}`, { fetchImpl });
+    expect(outcome.degraded).toBe(false);
+    expect(outcome.companies.map(candidate => candidate.domain)).toEqual(expect.arrayContaining(["nvidia.com", "google.com"]));
+  });
+});
