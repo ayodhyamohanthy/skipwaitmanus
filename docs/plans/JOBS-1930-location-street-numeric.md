@@ -129,4 +129,4 @@ matching, ranking, filter or API-shape change.
 
 ## Status
 
-- JOBS-1930-location-street-numeric: todo — registered by CEO review (D-883), 2026-12-20.
+- JOBS-1930-location-street-numeric: done — a80012f9a — DeepSeek V4.1 Flash 1214 · be3f — 2026-12-21. `parseGreenhouseLocation` drops bare numbers, street addresses, `z-Test & Templates Only` and region phrases, and strips a trailing numeric suffix only from known city labels (`Tel Aviv 1` → `Tel Aviv`), keeping real places (`Central, Singapore`, `West Coast, New Zealand`, `Central Visayas, Philippines`, `Fictional Harbor 1`, `US East Coast`); 321 greenhouse tests and 1,635 focused job/search tests pass, plus `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build`. Live facet readback after deploy remains.
