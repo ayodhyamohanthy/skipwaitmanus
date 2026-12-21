@@ -49,7 +49,15 @@ export const REFRESH_BEHIND = 20;
 export const RECLAIM_MS = 90 * 60 * 1000;
 export const STATUSES = ["todo", "in-review", "done", "architect", "owner"];
 // D-509 (3): `priority` (P0 to P3) is an override and needs `priorityBy`, the decision that set it.
-const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy"];
+const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy", "verification"];
+/**
+ * D-1031 (owner, 21 Dec 2026): a row records what proves it, of what kind, and when, so "is it done" stops being an
+ * argument. `kind` is the sort of evidence a person can go and check: a live read of the running product, a named
+ * test, a measured number, or a screenshot. An absent field means **unknown**, never "unverified by inference" and
+ * never backfilled: rows that closed before this field existed stay unknown on purpose.
+ */
+export const VERIFICATION_KINDS = ["live-read", "test", "measurement", "screenshot"];
+export const VERIFICATION_MAX_PROOF = 500;
 
 /** D-134 / PICKER-owns-scope: a task may declare the files it will touch, so two lanes cannot edit the same file unseen. */
 const SWITCH_ONLY_SUFFIX = " (switch only)";
@@ -963,6 +971,16 @@ export function validateAssignments(doc, packetExists, register = null) {
       errors.push(`${at}: packet ${t.packet} does not exist under docs/plans/`);
     }
     if (!Array.isArray(t.dependsOn)) errors.push(`${at}: dependsOn must be an array`);
+    if (t.verification !== undefined && t.verification !== null) {
+      const v = t.verification;
+      if (typeof v !== "object" || Array.isArray(v)) errors.push(`${at}: verification must be an object`);
+      else {
+        if (typeof v.proof !== "string" || !v.proof.trim()) errors.push(`${at}: verification.proof must be text`);
+        else if (v.proof.length > VERIFICATION_MAX_PROOF) errors.push(`${at}: verification.proof must be at most ${VERIFICATION_MAX_PROOF} characters`);
+        if (!VERIFICATION_KINDS.includes(v.kind)) errors.push(`${at}: verification.kind must be one of ${VERIFICATION_KINDS.join(", ")}`);
+        if (typeof v.at !== "string" || !/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(v.at)) errors.push(`${at}: verification.at must be an ISO date`);
+      }
+    }
     if (t.note !== undefined && typeof t.note !== "string") errors.push(`${at}: note must be text`);
     if (t.epic !== undefined && (typeof t.epic !== "string" || !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(t.epic))) errors.push(`${at}: epic must be a non-empty identifier (letters, digits, dots or dashes)`);
     if (t.owns !== undefined) {
@@ -2365,4 +2383,25 @@ export function pickNextTask(input) {
   }
   // Nothing to hand out: the honest answer over the whole queue (a wait, a stop, the CEO review or nothing to pick).
   return withPriority(pickWithin(ordered), levels);
+}
+
+/**
+ * D-1031: what proves a row, or `unknown` when the row predates the field. Nothing here infers a proof from a status,
+ * a merge or a note - a row without the field is unknown until someone records what they ran.
+ */
+export function verificationOf(task) {
+  const v = task?.verification;
+  if (!v || typeof v !== "object" || typeof v.proof !== "string" || !v.proof.trim()) return { status: "unknown" };
+  return { status: "verified", proof: v.proof, kind: v.kind, at: v.at };
+}
+
+/** How many rows are verified, and how many are unknown, split by kind for the verified ones. */
+export function verificationCounts(tasks) {
+  const counts = { verified: 0, unknown: 0, kinds: Object.fromEntries(VERIFICATION_KINDS.map(k => [k, 0])) };
+  for (const task of tasks ?? []) {
+    const v = verificationOf(task);
+    if (v.status === "verified") { counts.verified += 1; counts.kinds[v.kind] = (counts.kinds[v.kind] ?? 0) + 1; }
+    else counts.unknown += 1;
+  }
+  return counts;
 }
