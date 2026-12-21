@@ -106,10 +106,10 @@ describe("shared immutable checkout boundary", () => {
 describe("documented support boundary", () => {
   const recurring: ProviderComponent = { ...component, purpose: "plan", kind: "recurring", itemPriceId: "skipwait_mid_to_senior_monthly-INR" };
   it.each<{ components: ProviderComponent[] }>([
-    { components: [recurring] }, { components: [{ ...recurring, quantity: 2 }] },
-    { components: [recurring, { ...second, purpose: "plan", kind: "recurring" }] },
-    { components: [recurring, second] }, { components: [{ ...component, purpose: "plan" }] },
-  ])("refuses recurring seats, mixed bands, additions and disguised one-time plans (%j)", async ({ components }) => {
+    { components: [{ ...component, purpose: "plan" }] },
+    { components: [{ ...recurring, kind: "one_time" }] },
+    { components: [{ ...component, purpose: "referrals", kind: "recurring" }] },
+  ])("refuses a disguised one-time plan or recurring referrals component (%j)", async ({ components }) => {
     const input = { ...order, components };
     const seen = stubProvider();
     expect(() => planGroupCheckout(input, credentials.site)).toThrowError(expect.objectContaining({ code: "unsupported_composition" }));
@@ -118,28 +118,58 @@ describe("documented support boundary", () => {
     await expect(createGroupCheckoutPages(credentials, input)).rejects.toMatchObject({ code: "unsupported_composition" });
     expect(seen).toHaveLength(0);
   });
+
+  it("supports the real composition: one subscription page per recurring plan component and one one-time page per referrals component (GROUP-qa gap 2)", async () => {
+    const input = { ...order, discountAmount: 0, components: [recurring, second] };
+    const plan = planGroupCheckout(input, credentials.site);
+    expect(plan.pages.map(page => [page.kind, page.components.map(entry => entry.id)])).toEqual([
+      ["subscription", [recurring.id]], ["one_time", [second.id]],
+    ]);
+    expect(plan.requiresSeparatePages).toBe(false);
+    expect(plan.pages[0]!.idempotencyKey).not.toBe(plan.pages[1]!.idempotencyKey);
+  });
 });
 
 describe("one supported one-time page", () => {
   it("pins every documented form field, applies one discount, and returns expected receipt bindings, not payment proof", async () => {
     const seen = stubProvider(), timeout = vi.spyOn(AbortSignal, "timeout");
-    const input = { ...order, components: [component, second] };
+    const input = { ...order, components: [component] };
     const plan = planGroupCheckout(input, credentials.site);
     expect(plan.pages).toHaveLength(1);
+    expect(plan.pages[0]!.kind).toBe("one_time");
     expect(plan.requiresSeparatePages).toBe(false);
     const pages = await createGroupCheckoutPages(credentials, input);
     expect(pages).toEqual([{ kind: "one_time", hostedPageId: hosted.id, checkoutUrl: hosted.url,
       site: credentials.site, environment: "test", orderId, expectedProviderCustomerId: "buyer_1",
-      componentIds: [component.id, second.id], idempotencyKey: groupIdempotencyKey(input, credentials.site) }]);
+      componentIds: [component.id], idempotencyKey: groupIdempotencyKey(input, credentials.site) }]);
     expect(seen).toHaveLength(1);
     expect(seen[0].url).toBe("https://fixture-test.chargebee.com/api/v2/hosted_pages/checkout_one_time_for_items");
-    expect(seen[0].headers.get("chargebee-idempotency-key")).toBe(plan.pages[0].idempotencyKey);
+    expect(seen[0].headers.get("chargebee-idempotency-key")).toBe(plan.pages[0]!.idempotencyKey);
     expect(timeout).toHaveBeenCalledWith(25_000);
     expect(seen[0].signal).toBeInstanceOf(AbortSignal);
     expect([...seen[0].form]).toEqual([
       ["item_prices[item_price_id][0]", component.itemPriceId], ["item_prices[quantity][0]", "2"],
-      ["item_prices[item_price_id][1]", second.itemPriceId], ["item_prices[quantity][1]", "2"],
       ["currency_code", "INR"], ["discounts[apply_on][0]", "invoice_amount"], ["discounts[amount][0]", "100"],
+      ["customer[id]", "buyer_1"], ["customer[email]", "buyer@example.com"], ["customer[first_name]", "Fixture"],
+      ["customer[last_name]", "Buyer"], ["billing_address[country]", "IN"],
+      ["redirect_url", order.redirectUrl], ["cancel_url", order.cancelUrl], ["pass_thru_content", order.checkoutIntentId],
+    ]);
+  });
+  it("opens a subscription checkout for a recurring plan component with its own discount share (GROUP-qa gap 2)", async () => {
+    const recurring: ProviderComponent = { ...component, purpose: "plan", kind: "recurring", itemPriceId: "skipwait_mid_to_senior_monthly-INR", quantity: 2, amount: 179800 };
+    const input: GroupCheckoutRequest = {
+      ...order, discountAmount: 100, componentDiscounts: { [recurring.id]: 100 }, components: [recurring],
+    };
+    const seen = stubProvider();
+    const pages = await createGroupCheckoutPages(credentials, input);
+    expect(pages).toEqual([{ kind: "subscription", hostedPageId: hosted.id, checkoutUrl: hosted.url,
+      site: credentials.site, environment: "test", orderId, expectedProviderCustomerId: "buyer_1",
+      componentIds: [recurring.id], idempotencyKey: planGroupCheckout(input, credentials.site).pages[0]!.idempotencyKey }]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe("https://fixture-test.chargebee.com/api/v2/hosted_pages/checkout_new_for_items");
+    expect([...seen[0].form]).toEqual([
+      ["subscription_items[item_price_id][0]", recurring.itemPriceId], ["subscription_items[quantity][0]", "2"],
+      ["discounts[apply_on][0]", "invoice_amount"], ["discounts[amount][0]", "100"], ["discounts[duration_type][0]", "one_time"],
       ["customer[id]", "buyer_1"], ["customer[email]", "buyer@example.com"], ["customer[first_name]", "Fixture"],
       ["customer[last_name]", "Buyer"], ["billing_address[country]", "IN"],
       ["redirect_url", order.redirectUrl], ["cancel_url", order.cancelUrl], ["pass_thru_content", order.checkoutIntentId],
@@ -320,6 +350,22 @@ describe("provider progress and recovery readers", () => {
     expect(JSON.stringify(result)).not.toContain("private@example.com");
   });
 
+  it("recovers a succeeded subscription page (checkout_new) and its invoice facts (GROUP-qa gap 2)", async () => {
+    const seen = routeProvider({
+      [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage({
+        type: "checkout_new",
+        content: { customer: { id: "buyer_1" }, invoice: { id: invoiceId }, subscription: { id: "sub_fixture_1" } },
+      }))),
+      [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(invoiceFixture({ subscription_id: "sub_fixture_1" }))),
+    });
+    const result = await retrieveGroupCheckoutPage(credentials, binding, new Date("2026-11-27T00:00:00.000Z"));
+    expect(result).toMatchObject({
+      pageType: "checkout_new", state: "succeeded", providerCustomerId: "buyer_1",
+      invoice: { invoiceId, subscriptionId: "sub_fixture_1" },
+    });
+    expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`, `/invoices/${invoiceId}`]);
+  });
+
   it("reopens an unexpired page, stops offering it on expiry/cancel and does not invent an invoice", async () => {
     let seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage({ state: "created", content: {} }))) });
     expect(await retrieveGroupCheckoutPage(credentials, binding, new Date(1_700_010_799 * 1000))).toMatchObject({
@@ -357,7 +403,7 @@ describe("provider progress and recovery readers", () => {
 
   it.each([
     { label: "another page id", body: hostedPage({ id: "hp_other" }) },
-    { label: "another hosted page type", body: hostedPage({ type: "checkout_new" }) },
+    { label: "another hosted page type", body: hostedPage({ type: "checkout_existing" }) },
     { label: "an undocumented page state", body: hostedPage({ state: "paid" }) },
     { label: "a wrong-origin page URL", body: hostedPage({ url: "https://other.chargebee.com/pages/v4/hp_fixture/checkout" }) },
     { label: "an insecure page URL", body: hostedPage({ url: "http://fixture-test.chargebee.com/pages/checkout" }) },

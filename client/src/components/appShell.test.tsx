@@ -84,7 +84,7 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.queryByText(/0 credits/)).toBeNull();
   });
 
-  it.each(["/referrer-home", "/queue", "/referrer/impact"])("hides the seeker allowance on %s for every verification state", path => {
+  it.each(["/referrer-home", "/queue", "/referrer/impact", "/drives/new", "/verified-history"])("hides the seeker allowance on %s for every verification state", path => {
     for (const referrer of ["verified", "code_required", "checking", "unverified"] as const) {
       state.path = path; state.referrer = referrer;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
@@ -102,7 +102,7 @@ describe("AppShell on GoalShell (W0)", () => {
   });
 
   it("hides the count on referrer setup routes and preserves it on a seeker route (D-467)", () => {
-    for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"]) {
+    for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
@@ -125,7 +125,7 @@ describe("AppShell on GoalShell (W0)", () => {
 
   it("signed out, referrer routes link Sign in to the work-email sign-in and seeker routes keep /sign-in (D-030, D-721)", () => {
     state.signedIn = false;
-    for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity"]) {
+    for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       const links = screen.getAllByRole("link", { name: "Sign in" });
@@ -193,7 +193,7 @@ describe("AppShell on GoalShell (W0)", () => {
 // D-467: allowance is a seeker-surface fact, not referrer capacity. The same
 // account keeps truthful ready/loading/error states while acting as a seeker.
 describe("D-467: the person's allowance follows the surface", () => {
-  const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"];
+  const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"];
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
   it("on every referrer route the allowance and its purchase affordance are absent", () => {
     state.referrer = "verified";

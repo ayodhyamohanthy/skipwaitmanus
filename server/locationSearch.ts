@@ -35,14 +35,15 @@ function isCountryAlias(places: GazetteerIndex, folded: string): boolean {
   return countryAliases(places).some(({ terms }) => terms.includes(folded));
 }
 
-/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. D-897: a shared alias group ("bay area" -> San Francisco) is a known place too. */
+/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. D-897: a shared alias group ("bay area" -> San Francisco) is a known place too. D-967: a space-qualified place ("austin tx", "new york ny", "london uk") resolves through the D-856 rewrite. */
 export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): Promise<boolean> {
   const trimmed = phrase.trim();
   if (!trimmed) return false;
   const places = index ?? await loadGazetteer();
   const folded = foldLocation(trimmed);
   if (!folded) return false;
-  return isCountryAlias(places, folded) || locationTerms(folded).length > 1 || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
+  return isCountryAlias(places, folded) || locationTerms(folded).length > 1 || places.search(trimmed, { exact: true, limit: 1 }).length > 0
+    || (!trimmed.includes(",") && spaceQualifierQueries(places, trimmed).some(rewritten => places.search(rewritten, { exact: true, limit: 1 }).length > 0));
 }
 
 /**
@@ -302,7 +303,9 @@ const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "
 // aliases (qa -> Qatar, ai -> Anguilla, hr -> Croatia, bi -> Burundi, pr -> Puerto Rico, pm -> Saint
 // Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing place, so
 // "qa engineer" and "ai engineer" stay title searches.
-const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde"]);
+// SEARCH-abbreviation-place-alias-more (D-906): sr -> Suriname and ba -> Bosnia and Herzegovina are
+// job-title abbreviations too, so "sr engineer" and "ba analyst" stay title searches.
+const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde", "sr", "ba"]);
 // SEARCH-tech-word-place-alias (D-931): tech-skill and role words that are exact gazetteer aliases
 // (rust -> El Cerrito, spring -> Spring, unity -> Unity, sap -> San Pedro Sula, sql -> San Carlos,
 // git -> Geita, seo -> Séguéla, crm -> Catarman, sre -> Sucre, dba -> Duba, mba -> Mombasa, ...) are
@@ -411,7 +414,8 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     // Strip trailing commas without a regex on the typed query (CodeQL polynomial-regex guard).
     while (query.endsWith(",")) query = query.slice(0, -1);
     if (!query || !queryHasJobTitleWords(query)) continue;
-    const found = isCountryAlias(places, location) || locationTerms(location).length > 1 || places.search(head, { exact: true, limit: 1 }).length > 0;
+    const found = isCountryAlias(places, location) || locationTerms(location).length > 1 || places.search(head, { exact: true, limit: 1 }).length > 0
+      || (!head.includes(",") && spaceQualifierQueries(places, head).some(rewritten => places.search(rewritten, { exact: true, limit: 1 }).length > 0));
     if (found) return { query, location };
   }
   return null;
