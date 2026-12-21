@@ -146,6 +146,34 @@ describe("Chargebee webhook route", () => {
     expect(alertUnmatchedPayment).toHaveBeenCalledWith(expect.objectContaining({ reason: "unpriced_amount" }));
   });
 
+  // PAY-event-log (owner, 22 Dec 2026): a subscription changing state must leave a trace in the activity log, not
+  // only in the current state - if a customer disputes a cancellation, the moment it changed is the evidence.
+  it("records one activity row per subscription event, applied or parked, with the provider's event id", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "log-secret");
+    const app = express(); app.use(express.json());
+    const activity: Array<{ action: string; outcome?: string; resourceId?: string | number; metadata?: Record<string, unknown> }> = [];
+    const answers = [{ status: "applied" }, { status: "ignored", reason: "unknown_subscription" }];
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      recordActivity: async input => { activity.push(input); },
+      applySubscriptionEvent: async () => answers.shift() ?? { status: "applied" },
+    });
+    const cancelled = { id: "ev_16CYkqVeOCgPKBMoy", event_type: "subscription_cancelled", content: { subscription: { id: "AzqPtjVeO6DFEBGsi", status: "cancelled" } } };
+    const unlinked = { id: "ev_never_seen", event_type: "subscription_cancelled", content: { subscription: { id: "sub_never_seen", status: "cancelled" } } };
+    await request(app).post("/api/chargebee/webhook").set("Authorization", auth("log-secret")).send(cancelled);
+    await request(app).post("/api/chargebee/webhook").set("Authorization", auth("log-secret")).send(unlinked);
+    expect(activity).toContainEqual(expect.objectContaining({
+      action: "billing.subscription_event", outcome: "success", resourceId: "AzqPtjVeO6DFEBGsi",
+      metadata: expect.objectContaining({ eventId: "ev_16CYkqVeOCgPKBMoy", eventType: "subscription_cancelled", status: "applied" }),
+    }));
+    expect(activity).toContainEqual(expect.objectContaining({
+      action: "billing.subscription_event", outcome: "failure", resourceId: "sub_never_seen",
+      metadata: expect.objectContaining({ eventId: "ev_never_seen", status: "ignored", reason: "unknown_subscription" }),
+    }));
+    vi.unstubAllEnvs();
+  });
+
   it("keeps a credit-pack payment on the pack path and never on the plan arm", async () => {
     vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
     const app = express(); app.use(express.json());
