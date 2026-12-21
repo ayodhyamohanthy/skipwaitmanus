@@ -1374,7 +1374,13 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     // D-759: the words the server actually searched when it split an inline place from the query.
     ...(inline ? { query: searchText } : {}),
   } : undefined;
-  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
+  // SEARCH-job-title-word-company (D-802): a directory suggestion that only starts with or contains
+  // a job-title word ("Salesloft" for "sales") must not flip the answer to company-name. Only an exact
+  // name/alias directory match does; a non-job-title query still counts any directory match.
+  const exactDirectoryMatches = queryHasJobTitleWords(searchText)
+    ? matched.filter(company => isExactCompanyName(searchText, company.name, COMPANY_NAME_ALIASES[company.slug])).length
+    : companies.length;
+  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered, exactDirectoryMatches);
   const updatedAt = (offsetRequested ? pageUpdatedAt : undefined) ?? latestUpdatedAt(rankedJobs);
   return searchResponseSchema.parse({
     kind,
