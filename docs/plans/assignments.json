@@ -211,7 +211,7 @@
       "tier": 2,
       "lane": "search-for-connector-query",
       "branch": "agent/queue/search-for-connector-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-964",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33866,7 +33866,7 @@
       "tier": 2,
       "lane": "refer-claimed-review-ethics",
       "branch": "agent/queue/refer-claimed-review-ethics",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-970",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33881,7 +33881,7 @@
         "docs/plans/tasks/1297-REFER-claimed-review-ethics.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-970 CEO review (D-515 stand-in, referrer journey review/accept; D-511, D-480, D-019(e), D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): client/src/components/referrer/ClaimedReview.tsx:55-100 renders the vouch choice and the Approve referral button but no official-process checkbox; client/src/pages/goal/referrer/GoalReferrer.tsx:399 posts { decision, message, vouchBasis } to /api/company-referrals/:id/review with no ethicsConfirmed; server/privateReferralRoutes.ts:1782-1796 /review accepts an approve with only vouchBasis and no ethicsConfirmed check, while server/privateReferralRoutes.ts:1798-1805 /one-click-review refuses an approve without ethicsConfirmed === true; the queue (MyCompanyInbox.tsx:219,527-531), conversation (ReferrerConversation.tsx:279-290, threadApi.ts:264-271) and email review (GoalEmailReviewAction.tsx:405-430) all show the checkbox and send ethicsConfirmed: true. Live 21 Dec 2026 (API 0b9d70002): /referrer?request=501 with a mocked signed-in verified referrer renders Approve referral with no official-process checkbox. Fix per packet docs/plans/REFER-claimed-review-ethics.md: add the official-process checkbox to ClaimedReview (unchecked by default, Approve referral disabled until vouch and tick, same copy as the other accept steps), send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without ethicsConfirmed === true with the same 400 message as one-click-review; decline stays one step; keep the vouch choice, D-585 phone order, D-019(e) privacy and D-511 vouch rules unchanged; red-first tests in client/src/components/referrer/claimedReview.test.tsx and server/privateReferralRoutes.review.test.ts. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-ethics.md."
+      "note": "D-970 CEO review (D-515 stand-in, referrer journey review/accept; D-511, D-480, D-019(e), D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): client/src/components/referrer/ClaimedReview.tsx:55-100 renders the vouch choice and the Approve referral button but no official-process checkbox; client/src/pages/goal/referrer/GoalReferrer.tsx:399 posts { decision, message, vouchBasis } to /api/company-referrals/:id/review with no ethicsConfirmed; server/privateReferralRoutes.ts:1782-1796 /review accepts an approve with only vouchBasis and no ethicsConfirmed check, while server/privateReferralRoutes.ts:1798-1805 /one-click-review refuses an approve without ethicsConfirmed === true; the queue (MyCompanyInbox.tsx:219,527-531), conversation (ReferrerConversation.tsx:279-290, threadApi.ts:264-271) and email review (GoalEmailReviewAction.tsx:405-430) all show the checkbox and send ethicsConfirmed: true. Live 21 Dec 2026 (API 0b9d70002): /referrer?request=501 with a mocked signed-in verified referrer renders Approve referral with no official-process checkbox. Fix per packet docs/plans/REFER-claimed-review-ethics.md: add the official-process checkbox to ClaimedReview (unchecked by default, Approve referral disabled until vouch and tick, same copy as the other accept steps), send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without ethicsConfirmed === true with the same 400 message as one-click-review; decline stays one step; keep the vouch choice, D-585 phone order, D-019(e) privacy and D-511 vouch rules unchanged; red-first tests in client/src/components/referrer/claimedReview.test.tsx and server/privateReferralRoutes.review.test.ts. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-ethics.md. | Landed: PR pending merge; built 79399b43d — official-process checkbox on ClaimedReview, ethicsConfirmed sent by GoalReferrer.tsx, /review refuses an approve without it (400, same message as one-click); focused suites 43 files 552/552, pnpm check/build OK, captures 1280/390."
     },
     {
       "id": "SEARCH-company-remote-role-query",
@@ -34252,6 +34252,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey copy; D-019, D-437, D-153, D-434, D-200, D-085): code read 21 Dec 2026 (main 8b7e3208d): client/src/pages/goal/wall-link/GoalWallLink.tsx:75-77 catches navigator.clipboard.writeText failure and sets copied to null, so the Copy link (:108) and Copy share line (:119) buttons show no message at all; client/src/pages/goal/drives/GoalCreateDrive.tsx:190-199 catches and sets copied false, so the Copy drive link button (:241) stays Copy drive link with no message; the sibling GoalReferralLinkPanel.tsx:124 already shows Copy is unavailable in this browser. Select the link above and copy it. Fix per packet docs/plans/REFER-copy-failure-message.md: in GoalWallLink.tsx add a copyError state (link | line | null), clear it before each attempt, set copied(kind) on success and on failure set copied(null) and copyError(kind), and render Copy is unavailable in this browser. Select the link and copy it. / Select the line and copy it. beside the buttons; in GoalCreateDrive.tsx add a copyFailed state, set it on failure and render Copy is unavailable in this browser. Select the drive link and copy it. beside Copy drive link; red-first tests in GoalWallLink.test.tsx and referralDrives.test.tsx (clipboard rejects -> plain message; clipboard resolves -> existing copied confirmation). Registered without a new decision row because the register parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo is D-998. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-copy-failure-message.md."
+    },
+    {
+      "id": "SEARCH-discovery-novalue-snak",
+      "title": "Company discovery fails for any Wikidata entity with a novalue/somevalue claim (Nvidia returns 0 jobs and no company): make the discovery entity schema tolerate claims without a datavalue (D-500, D-174, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-discovery-novalue-snak.md",
+      "tier": 2,
+      "lane": "search-discovery-novalue-snak",
+      "branch": "agent/queue/search-discovery-novalue-snak",
+      "status": "todo",
+      "syncedTo": "D-999",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companyDiscoverySources.ts",
+        "server/companyDiscoverySources.test.ts",
+        "server/companyDiscovery.test.ts",
+        "docs/plans/SEARCH-discovery-novalue-snak.md",
+        "docs/plans/tasks/1338-SEARCH-discovery-novalue-snak.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search; D-500, D-174, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 551a1bebf, main da1f38fef): GET https://skipwait.me/api/companies/search?q=nvidia answers {\"companies\":[],\"discovered\":[],\"discoveryState\":\"degraded\",\"discoveryDegradedReason\":\"unavailable\"} and GET https://skipwait.me/api/search?q=nvidia&offset=0 answers kind job-title, total 0, companies [], discovered [], discoveryState degraded, while google/amazon/microsoft/meta/intel/ey/ola/stripe/openai/tesla/netflix/apple answer discoveryState ok. Reproduced locally on main da1f38fef with discoverCompanies(\"nvidia\"): { degraded: true, reason: \"upstream\", companies: [] } after every upstream fetch answered 200; the strict entity schema in server/companyDiscoverySources.ts:13,16 requires datavalue on itemMainsnak and textMainsnak, but Wikidata entity Q182477 (Nvidia) has a P749 parent-organization claim with snaktype novalue and no datavalue, so entitiesSchema.parse throws Invalid input: expected object, received undefined at mainsnak.datavalue, readDiscoveryEntities (:58-66) throws, the Wikipedia fallback returns nothing and discoverCompanies answers degraded upstream; the consumers in server/companyDiscoveryRanking.ts:42-61,132-137 already read claim.mainsnak.datavalue?.value with optional chaining, so only the schema is wrong. With datavalue optional in both mainsnak schemas, discoverCompanies(\"nvidia\") answers { degraded: false, companies: [{ name: \"Nvidia\", domain: \"nvidia.com\" }] }. Fix per packet docs/plans/SEARCH-discovery-novalue-snak.md: make datavalue optional in itemMainsnak and textMainsnak so a novalue/somevalue snak on P31/P749/P137/P856/P154 is skipped instead of failing the whole entity batch, keeping every other schema rule, the 4 s timeout, cache, breaker and degraded answers unchanged; red-first tests in server/companyDiscoverySources.test.ts and server/companyDiscovery.test.ts; live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-discovery-novalue-snak.md."
     },
     {
       "row": "ROADMAP",
