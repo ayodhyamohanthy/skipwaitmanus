@@ -11,13 +11,22 @@
 #
 name: "CodeQL Advanced"
 
+# CODEQL-no-push (owner, 21 Dec 2026): a push to main does NOT trigger a scan. The default-setup workflow
+# scanned every push with three analyses, and on 21 Dec 2026 those held most of the runner pool while CI, the
+# deploys and e2e queued behind them - production sat still for six and a half hours. A pull request is scanned
+# before it can merge, which is the point; a commit already on main was scanned as a pull request.
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   schedule:
     - cron: '41 1 * * 0'
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the older scan instead of holding a runner slot for a superseded
+# commit. Scoped by ref, so two pull requests never cancel each other.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   analyze:
