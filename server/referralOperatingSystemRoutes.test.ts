@@ -41,7 +41,7 @@ describe("referral operating-system routes", () => {
     const saved = await request(app).post("/api/company-referrals/18/save").set("x-test-user", "employee").send({ saved: true });
     expect(saved.status).toBe(200); expect(savedRequests).toEqual([{ requestId: 18, saved: true }]);
 
-    const reviewed = await request(app).post("/api/company-referrals/18/review").set("x-test-user", "employee").send({ decision: "approved", message: "I can help.", vouchBasis: "known_work" });
+    const reviewed = await request(app).post("/api/company-referrals/18/review").set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true, message: "I can help.", vouchBasis: "known_work" });
     expect(reviewed.status).toBe(200); expect(reviews).toEqual([{ userId: 2, requestId: 18, decision: "approved", message: "I can help.", vouchBasis: "known_work" }]);
     expect((await request(app).post("/api/company-referrals/18/review").set("x-test-user", "employee").send({ decision: "maybe" })).status).toBe(400);
 

@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { ReceiptText } from "lucide-react";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
-import { CREDIT_RULE } from "@shared/moneyCopy";
+import { CREDIT_RULE, PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
 
 /**
  * /refunds — Refunds & cancellation.
@@ -39,14 +39,14 @@ export default function RefundPolicy() {
 
     <PolicySection number="03" title="Paid plans">
       <ul>
-        <li>If you have an active paid plan, it renews at the end of the term you chose until cancelled. You can <strong>cancel renewal at any time from Plans</strong>; paid access and the plan allowance stay active <strong>until the end of the current billing cycle</strong>, and no further charges are made. New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire.</li>
+        <li>If you have an active paid plan, it renews at the end of the term you chose until cancelled. You can <strong>cancel renewal at any time from Plans</strong>; paid access and the plan allowance stay active <strong>until the end of the current billing cycle</strong>, and no further charges are made. {PLANS_ON_SALE_LINE} Extra referrals come with the plan that covers their level, not as one-off packs.</li>
         <li>We do not pro-rate partially used months. If you were charged after cancelling, or charged twice, tell us and the duplicate charge is refunded in full.</li>
         <li>Prices are shown before checkout in INR (Razorpay) or USD (PayPal) via Chargebee, including applicable taxes where the provider collects them.</li>
       </ul>
     </PolicySection>
 
     <PolicySection number="04" title="Failed or unconfirmed payments">
-      <p>If your bank shows a charge but credits did not appear, the payment is held for administrator review rather than lost. When you return from checkout, <Link href="/premium" className="font-semibold text-black">Buy credits</Link> re-checks the payment with the provider automatically and tells you whether it was credited or needs review. If it stays unresolved, email us with the payment reference. Duplicate or unfulfillable charges are refunded to the original payment method.</p>
+      <p>If your bank shows a charge but credits did not appear, the payment is held for administrator review rather than lost. When you return from checkout, <Link href="/plans" className="font-semibold text-black">Plans</Link> shows whether it was credited or needs review. If it stays unresolved, email us with the payment reference. Duplicate or unfulfillable charges are refunded to the original payment method.</p>
     </PolicySection>
 
     <PolicySection number="05" title="How refunds are processed">

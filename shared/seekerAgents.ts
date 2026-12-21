@@ -537,6 +537,12 @@ export const agentResumeUploadResponseSchema = z.strictObject({
   }),
 });
 export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
+/**
+ * D-443 (2), D-995 (AGENT-ACT-resume-clear): clearing the grant owner's own saved draft resumes
+ * answers only the count of cleared unattached uploads — never a file name, file key or path.
+ */
+export const agentResumeClearResponseSchema = z.strictObject({ cleared: z.number().int().min(0).max(10_000) });
+export type AgentResumeClearResponse = z.infer<typeof agentResumeClearResponseSchema>;
 
 /**
  * D-443 (2), D-863 (AGENT-ACT-ats-consent): the grant owner's own ATS submission consent view,
@@ -620,6 +626,14 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
   jobFunction: jobFunctionSchema.nullish(),
 });
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
+
+/**
+ * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
+ * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
+ * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
+ */
+export const agentCompanyBonusReportResponseSchema = z.strictObject({ ok: z.literal(true) });
+export type AgentCompanyBonusReportResponse = z.infer<typeof agentCompanyBonusReportResponseSchema>;
 
 /**
  * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker credit summary as the
@@ -715,6 +729,10 @@ export const AGENT_ERROR = {
   dataExportScope: "This agent cannot request or download your data export",
   /** D-443 (2), D-846 (AGENT-ACT-resume-upload): uploading a resume needs the `send` scope. */
   resumeScope: "This agent cannot upload a resume",
+  /** D-443 (2), D-995 (AGENT-ACT-resume-clear): clearing the person's saved draft resumes needs the `send` scope. */
+  resumeClearScope: "This agent cannot clear saved resumes",
+  /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
+  resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -731,6 +749,8 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-978 (AGENT-ACT-company-bonus-report): reporting a wrong company referral-bonus figure needs the `send` scope. */
+  companyBonusReportScope: "This agent cannot report company bonus figures",
   /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
   landedJourneyScope: "This agent cannot send your thank-you",
   /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */
@@ -743,4 +763,6 @@ export const AGENT_ERROR = {
   openReferralsScope: "This agent cannot change your Open to referrals consent",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
+  /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
+  feedbackScope: "This agent cannot send feedback",
 } as const;
