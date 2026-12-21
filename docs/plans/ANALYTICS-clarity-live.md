@@ -118,3 +118,7 @@ D-490 A5, D-481, D-865, D-881, D-962, D-373 (6), D-434 (3), D-153, D-437, D-085;
 `docs/plans/FINAL-open-all.md` §5.10-§5.11; `.github/workflows/deploy-pages.yml:113`;
 `client/src/lib/clarityConfig.ts:10-21`; `client/src/lib/clarity.ts:73-76`;
 `client/src/components/CookieConsent.tsx:142`.
+
+## Status
+
+- ANALYTICS-clarity-live: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/analytics-clarity-live — build-ahead of the owner hold (D-399): wrote `docs/qa/clarity-live.md` with the current unverified state (22 Dec 2026: no `VITE_CLARITY_PROJECT_ID` secret; live web `5851a809`, bundle `assets/index-By9cAKA7.js` 665,144 bytes, Clarity reader inlines `""` beside the `clarity.ms/tag/` loader; Mixpanel token configured so the live banner offers Accept all), the owner step (add the public project id as the repository secret), the exact 1280/390 proof procedure (bundle embeds the id; no Clarity load/request before a choice or after Essential only; Clarity requests 2xx with no CSP report after Accept all; sensitive paths excluded; record SHAs, UTC times, statuses, hosts, no PII), rollback and honest limits. No code, workflow, `.env.example`, config pin, schema, migration, switch, API, dependency, price, money, login, identity, privacy-text, legal-text or ranking-order change; the row stays at `owner` and this draft PR must never land until the owner adds the secret and the live proof is recorded.
