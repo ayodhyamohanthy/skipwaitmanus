@@ -157,4 +157,4 @@ legal-text or ranking-order change.
 
 ## Status
 
-- SEARCH-saved-location-phrases: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- SEARCH-saved-location-phrases: todo — registered by CEO review (D-1057), 2026-12-22.
