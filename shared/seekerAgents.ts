@@ -11,6 +11,7 @@ import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferra
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { seekerSignalResultSchema } from "./twoSidedScoring";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -663,6 +664,17 @@ export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
 export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
+/**
+ * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score block as the agent
+ * route answers it — the same `seekerSignalResultSchema` the person's own `/api/trust/score-summary`
+ * carries, with `enabled`; never the referrer block.
+ */
+export const agentTrustScoreResponseSchema = z.strictObject({
+  enabled: z.boolean(),
+  seeker: seekerSignalResultSchema.nullable(),
+});
+export type AgentTrustScoreResponse = z.infer<typeof agentTrustScoreResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -765,4 +777,8 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-trust-score: the grant owner has no private score summary to read. */
+  trustScoreNotAvailable: "Your private referral score is not available.",
+  /** D-443 (2), AGENT-ACT-trust-score: the scoring store is unavailable right now. */
+  trustScoreUnavailable: "Your private referral score is unavailable right now. Try again in a minute.",
 } as const;
