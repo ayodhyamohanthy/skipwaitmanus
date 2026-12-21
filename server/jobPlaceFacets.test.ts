@@ -29,6 +29,13 @@ function resolver() {
       region(10, "Leinster", "IE.L", "IE"), region(11, "California", "US.CA", "US"), region(12, "Karnataka", "IN.19", "IN"),
       city(100, "Dublin", "IE", "IE.L", 1_024_027), city(101, "Dublin", "US", "US.CA", 57_721),
       city(102, "Bengaluru", "IN", "IN.19", 8_495_492), city(103, "San Jose", "US", "US.CA", 1_000_000),
+      // JOBS-1930-location-state-codes: country aliases and same-named cities that collide with USPS state codes.
+      country(20, "Gabon", "GA"), country(21, "Azerbaijan", "AZ"), country(22, "Burkina Faso", "BF"),
+      country(23, "Ghana", "GH"), country(24, "Canada", "CA"), country(25, "Germany", "DE"),
+      region(30, "Georgia", "US.GA", "US"), region(31, "Pennsylvania", "US.PA", "US"), region(32, "Arizona", "US.AZ", "US"),
+      region(33, "Washington", "US.WA", "US"), region(34, "Texas", "US.TX", "US"), region(35, "Florida", "US.FL", "US"),
+      region(36, "Boucle du Mouhoun", "BF.01", "BF"), region(37, "Upper West", "GH.11", "GH"),
+      city(200, "Pa", "BF", "BF.01", 10_000), city(201, "Wa", "GH", "GH.11", 10_000),
     ],
   })));
 }
@@ -80,5 +87,33 @@ describe("location filter options (FIRSTVISIT-location-facets)", () => {
   it("returns nothing for no jobs and leaves out labels the response cannot carry", () => {
     expect(jobPlaceFacets([], resolver())).toEqual({});
     expect(jobPlaceFacets([entry(["x".repeat(121)], 1)], resolver())).toEqual({});
+  });
+
+  // JOBS-1930-location-state-codes (D-628): bare USPS state codes count under their US state, never a
+  // country ISO alias (Gabon, Azerbaijan, Canada) or a same-named foreign city (Pa, Wa).
+  it("counts state-code jobs under the US state, not a foreign country or city", () => {
+    const entries = [
+      entry(["AZ", "FL", "GA", "PA", "TX"], 15),
+      entry(["Fulton County, GA"], 4),
+      entry(["San Francisco Bay Area, CA"], 6),
+      entry(["WA"], 3),
+      entry(["Libreville, Gabon"], 2),
+      entry(["Baku, Azerbaijan"], 1),
+      entry(["Toronto, Canada"], 5),
+    ];
+    const facets = jobPlaceFacets(entries, resolver());
+    expect(facets["Georgia, United States"]).toBe(19);
+    expect(facets["Pennsylvania, United States"]).toBe(15);
+    expect(facets["Arizona, United States"]).toBe(15);
+    expect(facets["Texas, United States"]).toBe(15);
+    expect(facets["Florida, United States"]).toBe(15);
+    expect(facets["California, United States"]).toBe(6);
+    expect(facets["Washington, United States"]).toBe(3);
+    expect(facets["Gabon"]).toBe(2);
+    expect(facets["Azerbaijan"]).toBe(1);
+    expect(facets["Canada"]).toBe(5);
+    expect(facets["Pa, Boucle du Mouhoun, Burkina Faso"]).toBeUndefined();
+    expect(facets["Wa, Upper West, Ghana"]).toBeUndefined();
+    expect(facets).toEqual(bruteForce(entries, Object.keys(facets)));
   });
 });

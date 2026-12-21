@@ -6,10 +6,21 @@ const WT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 const FC = process.env.DISCOVERY_DIR ?? `${WT}/.discovery`;
 const { EnvHttpProxyAgent, fetch: uf } = await import(`${WT}/node_modules/undici/index.js`);
 const agent = new EnvHttpProxyAgent();
+const PACE_MS = Number(process.env.PACE_MS ?? 0);
+let nextAt = 0;
+const pace = async () => {
+  if (!(PACE_MS > 0)) return;
+  const now = Date.now();
+  const slot = Math.max(now, nextAt);
+  nextAt = slot + PACE_MS;
+  if (slot > now) await new Promise<void>(res => setTimeout(res, slot - now));
+};
+const UA = "skipwait.me job catalog (+https://skipwait.me/contact)";
 const get = async (url: string, host: string) => {
   if (new URL(url).hostname !== host) return { ok: false, reason: "refused_host" } as const;
+  await pace();
   try {
-    const r = await uf(url, { dispatcher: agent, redirect: "manual", headers: { accept: "application/json, text/html" } });
+    const r = await uf(url, { dispatcher: agent, redirect: "manual", headers: { accept: "application/json, text/html", "user-agent": UA } });
     if (!r.ok) return { ok: false, reason: "http_error", status: r.status } as const;
     const text = await r.text();
     return { ok: true, text, bytes: text.length } as const;
@@ -24,8 +35,8 @@ const { readDiscoveryBoard } = await import(`${WT}/server/boardDiscoveryProvider
 const { createBoardProof } = await import(`${WT}/server/jobsIndex.ts`);
 const { registrableDomain } = await import(`${WT}/server/discoveredCompanyJobs.ts`);
 const ATS = /(greenhouse\.io|ashbyhq\.com|lever\.co|workable\.com|myworkdayjobs\.com|smartrecruiters\.com|icims\.com|bamboohr\.com|recruitee\.com|personio\.(de|com)|teamtailor\.com|rippling\.com|linkedin\.com|indeed\.com)$/;
-const hostMap: Record<string, string> = { "greenhouse.io": "job-boards.greenhouse.io", "ashbyhq.com": "jobs.ashbyhq.com", "lever.co": "jobs.lever.co" };
-const prov: Record<string, "greenhouse" | "ashby" | "lever"> = { "greenhouse.io": "greenhouse", "ashbyhq.com": "ashby", "lever.co": "lever" };
+const hostMap: Record<string, string> = { "greenhouse.io": "job-boards.greenhouse.io", "ashbyhq.com": "jobs.ashbyhq.com", "lever.co": "jobs.lever.co", "eu.lever.co": "jobs.eu.lever.co" };
+const prov: Record<string, "greenhouse" | "ashby" | "lever"> = { "greenhouse.io": "greenhouse", "ashbyhq.com": "ashby", "lever.co": "lever", "eu.lever.co": "lever" };
 const boards = new Set<string>();
 for (const line of readFileSync(`${FC}/exa-results.jsonl`, "utf8").split("\n")) {
   if (!line) continue;

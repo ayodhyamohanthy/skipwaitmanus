@@ -28,6 +28,8 @@ const profileSchema = z.object({ profile: z.object({ workEmailVerifiedAt: timest
 const impactSchema = z.object({ summary: z.object({ reviewed: count, approved: count, introductions: count, interviews: count, offers: count, repliedWithin3DaysPct: z.number().min(0).max(100).nullish() }) });
 const inboxRowSchema = z.object({
   id: z.number().int().positive(),
+  // D-879: the server's HMAC public ref (R-XXXXX) the queue shows; an older server may omit it.
+  publicRef: z.string().regex(/^R-[0-9A-HJKMNP-TV-Z]{5}$/).optional().catch(undefined),
   companyDomain: z.string().min(1),
   jobFunction: jobFunctionFieldSchema,
   status: z.enum(referralStatuses),
@@ -238,6 +240,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       const a = bundle.access;
       return {
         verified: isVerifiedReferrer(a), domain: a.workEmailDomain ?? "", companyName: a.companyName, companyInitials: a.companyInitials,
+        ...(a.codeRequired ? { codeRequired: true } : {}),
         ...(a.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: a.openReferralsAvailable }),
         ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
       };
@@ -266,7 +269,9 @@ export async function fetchReferrerHome(getToken: TokenSource): Promise<Referrer
 
 async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<ReferrerHomeData> {
   const access = await fetchCompanyAccess(getToken, { openReferrals: true, referrerSearch: true });
-  if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
+  // D-057 (D-901): a personal-login session must confirm the work email in place before the gated inbox reads;
+  // return the verdict instead of rejecting so the home page shows the step-up, never a dead load error.
+  if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
     fetchReferrerPreferences(getToken),
     getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),

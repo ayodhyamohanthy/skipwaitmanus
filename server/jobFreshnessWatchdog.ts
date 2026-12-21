@@ -62,6 +62,12 @@ export type JobFreshnessWatchdogStore = {
   listFailingSources(): Promise<FailingJobSource[]>;
   readLastState(): Promise<WatchdogStateRecord | null>;
   recordState(state: WatchdogStreakState, now: Date): Promise<void>;
+  /**
+   * When any source last completed a successful read (the newest `lastFetchedAt`). Read-only, and optional so a
+   * harness without it still alerts. It exists so the email can say whether ingestion is alive, which is the one
+   * thing a posting-age alert cannot answer on its own.
+   */
+  latestSourceSyncAt?(): Promise<Date | null>;
   /** Conditions that already sent an alert since this UTC day's start. */
   listAlertedToday(dayStart: Date, conditions: readonly JobFreshnessCondition[]): Promise<Set<JobFreshnessCondition>>;
   recordAlert(condition: JobFreshnessCondition, sent: boolean, now: Date, note: JobFreshnessAlertNote): Promise<void>;
@@ -110,6 +116,8 @@ export function formatJobFreshnessAlert(input: {
   newestPostedAt: Date | null;
   nowMs: number;
   failing: readonly FailingJobSourceWithStreak[];
+  /** The newest successful source read, when the store can answer; null or absent prints "unknown". */
+  lastSuccessfulSyncAt?: Date | null;
 }): { subject: string; text: string } {
   const { conditions, newestPostedAt, nowMs, failing } = input;
   const broken = failing.filter(source => source.failedSyncs >= JOB_FRESHNESS_FAILED_SYNCS);
@@ -118,6 +126,19 @@ export function formatJobFreshnessAlert(input: {
   if (conditions.includes("failing_sources")) parts.push(`${broken.length} source${broken.length === 1 ? "" : "s"} failing`);
   const subject = `skipwait.me jobs freshness watchdog · ${parts.join(", ")}`;
   const lines: string[] = ["The hourly jobs freshness watchdog found a problem.", ""];
+  // Which condition fired, in words, so a posting-age alert is never read as a broken pipeline (19 Dec 2026: a
+  // 3.9-hour posting age on a quiet Saturday evening looked like a stalled ingestion until the sources were read).
+  const fired = [
+    ...(conditions.includes("stale_catalog") ? ["catalog freshness: no board has posted in over 3 hours"] : []),
+    ...(conditions.includes("failing_sources") ? [`${broken.length} source${broken.length === 1 ? "" : "s"} failing 3 syncs in a row`] : []),
+  ];
+  lines.push(`Condition that fired: ${fired.join("; ")}.`);
+  lines.push("A posting-age alert means boards have not published; it does not by itself mean ingestion stopped.");
+  const lastSync = input.lastSuccessfulSyncAt ?? null;
+  lines.push(lastSync === null
+    ? "Last successful source sync: unknown."
+    : `Last successful source sync: ${lastSync.toISOString()}, ${(Math.max(0, nowMs - lastSync.getTime()) / 3_600_000).toFixed(1)} hours before this check.`);
+  lines.push("");
   if (conditions.includes("stale_catalog")) {
     lines.push("Catalog freshness:");
     if (newestPostedAt === null) {
@@ -155,10 +176,11 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
     try {
       const store = await storeOf();
       const now = new Date(nowMs);
-      const [newestPostedAt, sources, previous] = await Promise.all([
+      const [newestPostedAt, sources, previous, lastSuccessfulSyncAt] = await Promise.all([
         store.newestOpenJobPostedAt(),
         store.listFailingSources(),
         store.readLastState(),
+        store.latestSourceSyncAt ? store.latestSourceSyncAt() : Promise.resolve(null),
       ]);
       const streaks = nextFailingStreaks(previous, sources, nowMs);
       const failing = sources.map(source => ({ ...source, failedSyncs: streaks[String(source.id)] ?? 1 }));
@@ -174,7 +196,8 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
         const alreadyAlerted = await store.listAlertedToday(utcDayStart(nowMs), triggered);
         const due = triggered.filter(condition => !alreadyAlerted.has(condition));
         if (due.length > 0) {
-          const message = formatJobFreshnessAlert({ conditions: due, newestPostedAt, nowMs, failing });
+          const message = formatJobFreshnessAlert({
+          lastSuccessfulSyncAt, conditions: due, newestPostedAt, nowMs, failing });
           let sent = false;
           try {
             sent = (await sendAlert(message)).sent === true;
@@ -232,6 +255,11 @@ export async function createDrizzleJobFreshnessWatchdogStore(resolveDb: () => Pr
       const db = await requireDb();
       const [row] = await db.select({ newest: sql<Date | string | null>`MAX(${catalogJobs.publishedAt})` })
         .from(catalogJobs).where(isNull(catalogJobs.closedAt));
+      return toDate(row?.newest);
+    },
+    async latestSourceSyncAt() {
+      const db = await requireDb();
+      const [row] = await db.select({ newest: sql<Date | string | null>`MAX(${companyJobSources.lastFetchedAt})` }).from(companyJobSources);
       return toDate(row?.newest);
     },
     async listFailingSources() {

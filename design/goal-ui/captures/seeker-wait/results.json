@@ -1,6 +1,6 @@
 {
-  "note": "Fictional local fixtures with the switch forced on in a scratch build; not production data, not live acceptance.",
-  "generatedAt": "2026-12-09T11:37:55.561Z",
+  "note": "Fictional local fixtures with the release switch on in the branch build; not production data, not live acceptance.",
+  "generatedAt": "2026-12-18T21:21:11.769Z",
   "states": [
     {
       "state": "ask-shown",
@@ -14,8 +14,12 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
         "POST /api/account/signup-language",
         "POST /api/job-link/preview"
@@ -33,10 +37,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -51,8 +60,12 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
         "POST /api/account/signup-language",
         "POST /api/job-link/preview"
@@ -70,8 +83,12 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
         "POST /api/account/signup-language",
         "POST /api/job-link/preview"
@@ -89,10 +106,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -107,10 +129,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -125,8 +152,12 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
         "POST /api/account/signup-language",
         "POST /api/job-link/preview"
@@ -144,10 +175,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -162,10 +198,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -180,10 +221,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -198,8 +244,12 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
         "POST /api/account/signup-language",
         "POST /api/job-link/preview"
@@ -217,10 +267,15 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "GET /api/work-items",
-        "POST /api/account/signup-language"
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
       ]
     },
     {
@@ -232,7 +287,9 @@
       "clippedAnswerTimeBlocks": 0,
       "seriousAccessibility": [],
       "pageErrors": [],
-      "unmockedApi": []
+      "unmockedApi": [
+        "POST /api/job-link/preview"
+      ]
     },
     {
       "state": "ask-signed-out",
@@ -243,7 +300,9 @@
       "clippedAnswerTimeBlocks": 0,
       "seriousAccessibility": [],
       "pageErrors": [],
-      "unmockedApi": []
+      "unmockedApi": [
+        "POST /api/job-link/preview"
+      ]
     },
     {
       "state": "ask-signed-out",
@@ -254,12 +313,35 @@
       "clippedAnswerTimeBlocks": 0,
       "seriousAccessibility": [],
       "pageErrors": [],
-      "unmockedApi": []
+      "unmockedApi": [
+        "POST /api/job-link/preview"
+      ]
     },
     {
       "state": "requests",
       "width": 1280,
       "file": "requests-1280.png",
+      "answerTimeReads": [
+        "/api/company-response-time?requestId=42"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/open-referrals/seeker/interests",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "state": "requests",
+      "width": 390,
+      "file": "requests-390.png",
       "answerTimeReads": [
         "/api/company-response-time?requestId=42",
         "/api/company-response-time?requestId=43"
@@ -269,25 +351,12 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
-        "POST /api/account/signup-language"
-      ]
-    },
-    {
-      "state": "requests",
-      "width": 390,
-      "file": "requests-390.png",
-      "answerTimeReads": [
-        "/api/company-response-time?requestId=42"
-      ],
-      "sidewaysOverflowPx": 0,
-      "clippedAnswerTimeBlocks": 0,
-      "seriousAccessibility": [],
-      "pageErrors": [],
-      "unmockedApi": [
-        "GET /api/company-referrals/access",
-        "GET /api/notifications",
+        "GET /api/open-referrals/seeker/interests",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "POST /api/account/signup-language"
       ]
     },
@@ -301,13 +370,15 @@
       ],
       "sidewaysOverflowPx": 0,
       "clippedAnswerTimeBlocks": 0,
-      "seriousAccessibility": [
-        "target-size: .bg-g-primary | button[aria-controls=\"status-help-44\"]"
-      ],
+      "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
         "GET /api/company-referrals/access",
         "GET /api/notifications",
+        "GET /api/open-referrals/seeker/interests",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
         "POST /api/account/signup-language"
       ]
     },
@@ -323,6 +394,7 @@
       "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/admin/companies/unmatched-domains",
         "POST /api/account/signup-language"
       ]
     },
@@ -335,11 +407,10 @@
       ],
       "sidewaysOverflowPx": 0,
       "clippedAnswerTimeBlocks": 0,
-      "seriousAccessibility": [
-        "scrollable-region-focusable: .overflow-x-auto"
-      ],
+      "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/admin/companies/unmatched-domains",
         "POST /api/account/signup-language"
       ]
     },
@@ -352,11 +423,10 @@
       ],
       "sidewaysOverflowPx": 0,
       "clippedAnswerTimeBlocks": 0,
-      "seriousAccessibility": [
-        "scrollable-region-focusable: .overflow-x-auto"
-      ],
+      "seriousAccessibility": [],
       "pageErrors": [],
       "unmockedApi": [
+        "GET /api/admin/companies/unmatched-domains",
         "POST /api/account/signup-language"
       ]
     }

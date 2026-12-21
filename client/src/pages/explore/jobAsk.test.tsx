@@ -10,6 +10,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { CatalogJob } from "@shared/jobCatalog";
 import type { BandedAskQuote } from "@shared/acceptedAskCost";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
+import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import ExploreCompany from "../ExploreCompany";
 
 const { catalogJob, authState, routeState, trackEvent } = vi.hoisted(() => ({
@@ -28,6 +29,11 @@ const { catalogJob, authState, routeState, trackEvent } = vi.hoisted(() => ({
 vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof import("@shared/companySeo")>(),
   COMPANY_SEO_ENABLED: false,
+}));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep their composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
 }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken: async () => "test-token" }),
@@ -162,7 +168,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(trackEvent).toHaveBeenCalledWith("journey_request_sent_delivered");
   });
 
-  it("closing the drawer and opening the hero clears the catalog job before send", async () => {
+  it("closing the drawer and opening the hero clears the catalog job and quotes the link ask (BUG-3729)", async () => {
     const fetchMock = stub();
     renderDoor();
     const drawer = await pickJob();
@@ -172,11 +178,14 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
+    await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
+    await new Promise(resolve => setTimeout(resolve, 20));
     await sendFrom(heroDrawer);
     expect(sentBody(fetchMock)).toHaveProperty("targetRoleUrl", "https://careers.wipro.com/jobs/custom-role");
     expect(sentBody(fetchMock)).not.toHaveProperty("catalogJobId");
-    expect(sentBody(fetchMock)).not.toHaveProperty("expectedCost");
-    expect(quotes(fetchMock)).toHaveLength(1);
+    expect(sentBody(fetchMock)).toHaveProperty("expectedCost", acceptedCost);
+    expect(quotes(fetchMock)).toHaveLength(2);
+    expect(new URL(String(quotes(fetchMock)[1][0]), "https://skipwait.me").searchParams.get("catalogJobId")).toBeNull();
   });
 
   it("Change job clears the locked selection and returns an editable link", async () => {
@@ -227,17 +236,63 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(drawer.textContent).not.toContain("701 Product Designer");
   });
 
+  it("shows Location not stated in the drawer when the job's rawLocation is a placeholder", async () => {
+    stub();
+    const original = { rawLocation: catalogJob.rawLocation, locations: catalogJob.locations };
+    catalogJob.rawLocation = "N/A";
+    catalogJob.locations = [];
+    try {
+      renderDoor();
+      const drawer = await pickJob();
+      expect(within(drawer).getByText("Location not stated")).toBeTruthy();
+      expect(within(drawer).queryByText("N/A")).toBeNull();
+    } finally {
+      catalogJob.rawLocation = original.rawLocation;
+      catalogJob.locations = original.locations;
+    }
+  });
+
   it.each(["pending", "error", "invalid-cost"] as const)("blocks a job send while its quote is %s", async mode => {
     const fetchMock = stub({ quote: mode });
     renderDoor();
     const drawer = await pickJob();
     await waitFor(() => expect(quotes(fetchMock).length).toBeGreaterThan(0));
     // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this ask…" : "We could not price this ask"), { timeout: 5_000 });
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this referral request…" : "We could not price this referral request"), { timeout: 5_000 });
     fillReasons(drawer);
     fireEvent.keyDown(within(drawer).getByPlaceholderText(/One result/), { key: "Enter", metaKey: true });
     expect(posts(fetchMock)).toHaveLength(0);
     expect(within(drawer).getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  // D-781: the company-less reasons hand-off from /ask restores in the company
+  // door's drawer; the unreadable link does not travel, and picking a role still sends.
+  it("restores the reasons typed for an unreadable link and picks a catalog role without the link", async () => {
+    const fetchMock = stub();
+    const note = "Led a checkout redesign that cut drop-off by eighteen percent.\nShipped a design system used by forty product teams.\nBuilt the onboarding flow end to end.";
+    sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "", note, savedAt: Date.now() }));
+    renderDoor();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    const drawer = await screen.findByTestId("goal-drawer");
+    await waitFor(() => expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off by eighteen percent."));
+    expect((within(drawer).getByPlaceholderText(/Another result/) as HTMLTextAreaElement).value).toBe("Shipped a design system used by forty product teams.");
+    expect((within(drawer).getByPlaceholderText(/A third reason/) as HTMLTextAreaElement).value).toBe("Built the onboarding flow end to end.");
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Pick catalog job" }));
+    await waitFor(() => expect(quotes(fetchMock).some(([path]) => new URL(String(path), "https://skipwait.me").searchParams.get("catalogJobId") === "701")).toBe(true));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    await within(drawer).findByText("ada-resume.pdf");
+    expect(within(drawer).queryByLabelText("Job link")).toBeNull();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    await screen.findByText("Referral request sent to Wipro.");
+    expect(sentBody(fetchMock)).toEqual({
+      catalogJobId: 701,
+      expectedCost: acceptedCost,
+      attachmentIds: [77],
+      candidateMessage: note,
+      companySlug: "wipro",
+    });
+    expect(sentBody(fetchMock)).not.toHaveProperty("targetRoleUrl");
   });
 
   // BUG-2030 (#2030): one failed price check left Send disabled for good, and a picked job has no link to edit.
@@ -246,7 +301,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const fetchMock = stub(options);
     renderDoor();
     const drawer = await pickJob();
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"), { timeout: 5_000 });
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("We could not price this referral request"), { timeout: 5_000 });
     expect(quotes(fetchMock)).toHaveLength(3);
     expect(drawer.textContent).not.toContain("Edit the job link");
     // The price failed; nothing says the balance is short.

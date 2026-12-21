@@ -123,3 +123,6 @@ commit-sha.txt
 
 # kit screen fidelity harness output
 .kit-screens/
+
+# Job-board discovery working files (scripts/jobs-discovery, D-570: raw lists never enter the repository)
+/.discovery/

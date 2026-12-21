@@ -17,13 +17,14 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // row; the only writes are the job's own run record (the runner) and one
 // operational-activity row when an alert email goes out. The email carries
 // ids, amounts, currencies and reasons — never names, emails, or request content.
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions } from "../drizzle/schema";
+import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerPaymentFulfillments, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
+import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER } from "./demoTestBilling";
 import { currentChargebeeSite, type ChargebeeSite } from "./chargebeeApi";
 import { listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
 import { PAID_EVIDENCE_ACTION } from "./paymentRefundEvents";
@@ -95,7 +96,7 @@ type ProviderReceiptRead = {
   subscriptionPaidEvents: number;
 };
 
-export type WalletAuditResult = { checkedWallets: number; mismatches: Array<Record<string, unknown>>; integrity: Array<Record<string, unknown>> };
+export type WalletAuditResult = { checkedWallets: number; skippedSandboxWallets?: number; mismatches: Array<Record<string, unknown>>; integrity: Array<Record<string, unknown>> };
 export type CreditedPaymentRow = { id: number; userId: number; role: string; tokenCount: number };
 export type PaymentCreditCount = { paymentId: number; creditRows: number; creditedTokens: number };
 export type ParkedPaymentRow = { id: number; amount: number; currency: string; reconciliationReason: string | null; createdAt: Date };
@@ -115,6 +116,8 @@ export type DoublyReversedSpendRow = { reversesTransactionId: number; reversalRo
 export type RefundAfterPickupRow = { transactionId: number; requestId: number; kind: string; createdAt: Date | null };
 /** D-038-B: an approved ask still holding a referrer more than a day past its Referred deadline. */
 export type ReferredDeadlineStuckRow = { id: number; referrerId: number; dueAt: Date };
+/** QA-demo-test-billing-parts (D-393 (4)): a TEST-marked ledger row with its account email. */
+export type DemoTestLedgerRow = { id: number; userId: number; kind: string; referenceId: string | null; email: string | null };
 
 export type DailyMoneyCheckDeps = {
   auditWallets: () => Promise<WalletAuditResult>;
@@ -145,6 +148,10 @@ export type DailyMoneyCheckDeps = {
   recordActivity: typeof recordOperationalActivity;
   /** BANDED-grants: compare per-level balances, lot grants, debits/reversals/revocations, founding counts and intents. */
   listBandedFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** GROUP-recovery (D-413, §6.7): reconcile Group Plan orders, allocations, components, grant receipts, founding counts and review obligations. */
+  listGroupPlanFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** D-393 (4): ledger rows carrying the TEST marker, so a TEST row on a non-demo account is an incident. */
+  listDemoTestLedgerRows?: (limit: number) => Promise<DemoTestLedgerRow[]>;
 };
 
 async function listCreditedPayments(afterId: number, limit: number): Promise<CreditedPaymentRow[]> {
@@ -172,20 +179,33 @@ export async function listParkedPayments(limit: number): Promise<ParkedPaymentRo
     .orderBy(asc(paymentFulfillments.id)).limit(limit);
 }
 
-async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
+export async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
   // A refund the webhook could not match to a payment never reaches Admin >
   // Payments requiring review, so it only exists as this log row; metadata
   // paymentId null is the unmatched marker (server/chargebeeRoutes.ts).
-  const rows = await db.select({ id: operationalActivityLogs.id, resourceId: operationalActivityLogs.resourceId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
-    .from(operationalActivityLogs).where(eq(operationalActivityLogs.action, "billing.refund_needs_review"))
-    .orderBy(asc(operationalActivityLogs.id)).limit(500);
+  // Matched refunds parked for review are written as payment_fulfillment rows
+  // (resourceId = payment id, no metadata.paymentId) and already appear as
+  // parked payments, so they are never unmatched refunds (D-803). Page through
+  // every row by id so a new unmatched refund after the first 500 is still seen.
   const unmatched: UnmatchedRefundRow[] = [];
-  for (const row of rows) {
-    let paymentId: unknown;
-    try { paymentId = row.metadata ? (JSON.parse(row.metadata) as { paymentId?: unknown }).paymentId : null; } catch { paymentId = null; }
-    if (paymentId === null || paymentId === undefined) unmatched.push({ logId: row.id, resourceId: row.resourceId ?? null, createdAt: row.createdAt });
-    if (unmatched.length >= limit) break;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: operationalActivityLogs.id, resourceType: operationalActivityLogs.resourceType, resourceId: operationalActivityLogs.resourceId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
+      .from(operationalActivityLogs)
+      .where(and(eq(operationalActivityLogs.action, "billing.refund_needs_review"), gt(operationalActivityLogs.id, afterId)))
+      .orderBy(asc(operationalActivityLogs.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      if (row.resourceType === "payment_fulfillment") continue;
+      let paymentId: unknown;
+      try { paymentId = row.metadata ? (JSON.parse(row.metadata) as { paymentId?: unknown }).paymentId : null; } catch { paymentId = null; }
+      const positivePaymentId = typeof paymentId === "number" && Number.isFinite(paymentId) && paymentId > 0;
+      if (!positivePaymentId) unmatched.push({ logId: row.id, resourceId: row.resourceId ?? null, createdAt: row.createdAt });
+      if (unmatched.length >= limit) return unmatched;
+    }
+    afterId = rows[rows.length - 1]!.id;
+    if (rows.length < MONEY_CHECK_BATCH) break;
   }
   return unmatched;
 }
@@ -860,6 +880,135 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   return findings.slice(0, limit);
 }
 
+/**
+ * GROUP-recovery (D-413, §6.7, D-042): read-only reconciliation of Group Plan money.
+ * Order totals against payment components and allocation shares, seat counts, paid-order
+ * completeness, purchased grant receipts against their ledger spends and revocation rows,
+ * founding reserved counts, and durable review obligations older than a day. Never writes.
+ */
+export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const findings: string[] = [];
+  const orders = await db.select().from(groupPlanOrders)
+    .orderBy(asc(groupPlanOrders.updatedAt), asc(groupPlanOrders.id)).limit(MONEY_CHECK_BATCH * 2);
+  for (const order of orders) {
+    const allocations = await db.select().from(groupPlanAllocations)
+      .where(eq(groupPlanAllocations.orderId, order.id)).orderBy(asc(groupPlanAllocations.id));
+    const components = await db.select().from(groupPlanPaymentComponents)
+      .where(eq(groupPlanPaymentComponents.orderId, order.id)).orderBy(asc(groupPlanPaymentComponents.id));
+    if (components.length > 0) {
+      const componentTotal = components.reduce((sum, component) => sum + component.amount, BigInt(0));
+      if (componentTotal !== order.total) {
+        findings.push(`group_plan_component_total_mismatch: order ${order.id} total is ${order.total} but its ${components.length} payment component(s) sum to ${componentTotal}`);
+      }
+    }
+    // A draft has no allocations by construction: insertAllocations only accepts an order in state
+    // "quoted" (server/groupPlanStore.ts). Comparing them flagged every abandoned draft forever - the
+    // 20 Dec money check reported the QA draft order 8ac4c281 this way - so a draft is not compared
+    // here. Everything from "quoted" onward still must have one allocation per recipient.
+    if (order.state !== "draft" && allocations.length !== order.recipientCount) {
+      findings.push(`group_plan_seat_count_mismatch: order ${order.id} has recipientCount ${order.recipientCount} but ${allocations.length} allocation row(s)`);
+    }
+    if (order.normalizedRecipients.length !== order.recipientCount) {
+      findings.push(`group_plan_seat_count_mismatch: order ${order.id} has recipientCount ${order.recipientCount} but ${order.normalizedRecipients.length} normalized recipient(s)`);
+    }
+    const indexes = allocations.map(allocation => allocation.recipientIndex).sort((left, right) => left - right);
+    if (indexes.some((value, index) => value !== index)) {
+      findings.push(`group_plan_seat_index_mismatch: order ${order.id} allocation recipient indexes are ${indexes.join(",")}`);
+    }
+    if (allocations.length > 0) {
+      let subtotal = BigInt(0), discount = BigInt(0), total = BigInt(0);
+      for (const allocation of allocations) {
+        subtotal += allocation.subtotal; discount += allocation.discount; total += allocation.total;
+      }
+      if (subtotal !== order.subtotal || discount !== order.discount || total !== order.total) {
+        findings.push(`group_plan_allocation_share_mismatch: order ${order.id} totals (${order.subtotal}/${order.discount}/${order.total}) differ from allocation shares (${subtotal}/${discount}/${total})`);
+      }
+    }
+    if (["paid", "activating", "complete"].includes(order.state)) {
+      for (const allocation of allocations) {
+        if (["awaiting_payment", "requires_review", "cancelled"].includes(allocation.state)) {
+          findings.push(`group_plan_paid_order_unpaid_allocation: order ${order.id} is ${order.state} but allocation ${allocation.id} is ${allocation.state}`);
+        }
+      }
+      for (const component of components) {
+        if (["pending", "creating_checkout", "pending_payment", "cancelled"].includes(component.state)) {
+          findings.push(`group_plan_paid_order_unpaid_component: order ${order.id} is ${order.state} but component ${component.id} is ${component.state}`);
+        }
+      }
+    }
+  }
+  const receipts = await db.select().from(groupPlanGrantReceipts)
+    .orderBy(asc(groupPlanGrantReceipts.id)).limit(MONEY_CHECK_BATCH * 2);
+  for (const receipt of receipts) {
+    const granted = Number(receipt.grantedUnits), revoked = Number(receipt.revokedUnits), remaining = Number(receipt.remainingUnits);
+    if (revoked + remaining > granted) {
+      findings.push(`group_plan_grant_receipt_mismatch: receipt #${receipt.id} has ${revoked} revoked + ${remaining} remaining above ${granted} granted`);
+      continue;
+    }
+    if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
+      const spends = await db.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
+        .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
+      const spent = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+      const expectedRemaining = Math.max(0, granted - revoked - spent);
+      if (remaining !== expectedRemaining) {
+        findings.push(`group_plan_grant_receipt_mismatch: purchased receipt #${receipt.id} has ${remaining} remaining but ${granted} granted - ${revoked} revoked - ${spent} spent = ${expectedRemaining}`);
+      }
+    }
+    if (revoked > 0) {
+      const reversals = await db.select({ id: tokenTransactions.id }).from(tokenTransactions)
+        .where(and(
+          inArray(tokenTransactions.referenceType, ["group_plan_refund", "group_plan_cancellation"]),
+          eq(tokenTransactions.referenceId, `${receipt.allocationId}:${receipt.level}`),
+          inArray(tokenTransactions.kind, ["withdrawal_refund", "plan_credit_expiry"]),
+        )).limit(1);
+      if (reversals.length === 0) {
+        findings.push(`group_plan_revocation_ledger_missing: receipt #${receipt.id} (allocation ${receipt.allocationId}, level ${receipt.level}) is revoked ${revoked} with no ledger reversal row`);
+      }
+    }
+  }
+  const counters = await db.select().from(bandedFoundingCounters);
+  for (const counter of counters) {
+    const reserved = await db.select({ id: bandedFoundingMemberships.id }).from(bandedFoundingMemberships)
+      .where(and(eq(bandedFoundingMemberships.site, counter.site), eq(bandedFoundingMemberships.planId, counter.planId),
+        eq(bandedFoundingMemberships.status, "reserved")));
+    if (reserved.length !== counter.reservedCount) {
+      findings.push(`group_plan_founding_reserved_count_mismatch: ${counter.site}/${counter.planId} counter has ${counter.reservedCount} reserved but memberships table has ${reserved.length}`);
+    }
+  }
+  const reviewCutoff = new Date(nowMs - DAY_MS);
+  const reviewAllocations = await db.select({
+    id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
+  }).from(groupPlanAllocations)
+    .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff)))
+    .orderBy(asc(groupPlanAllocations.updatedAt), asc(groupPlanAllocations.id)).limit(limit);
+  for (const allocation of reviewAllocations) {
+    findings.push(`group_plan_review_required: allocation ${allocation.id} (order ${allocation.orderId}) has been in requires_review since ${allocation.updatedAt.toISOString()}`);
+  }
+  const reviewEmails = await db.select({
+    id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
+    failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
+  }).from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.providerState, "review"))
+    .orderBy(asc(groupPlanEmailOutbox.updatedAt), asc(groupPlanEmailOutbox.id)).limit(limit);
+  for (const email of reviewEmails) {
+    findings.push(`group_plan_email_review: activation email outbox #${email.id} (allocation ${email.allocationId}) is in review (${email.failureCode ?? "no reason"}) since ${email.updatedAt.toISOString()}`);
+  }
+  return findings.slice(0, limit);
+}
+
+/** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
+async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  return db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
+    .from(tokenTransactions)
+    .leftJoin(users, eq(users.id, tokenTransactions.userId))
+    .where(like(tokenTransactions.referenceId, `${DEMO_TEST_MARKER}:%`))
+    .orderBy(asc(tokenTransactions.id))
+    .limit(limit);
+}
+
 const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   auditWallets: getFullCreditLedgerAudit,
   listCreditedPayments,
@@ -877,6 +1026,8 @@ const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listReferredPastDeadline,
   countWebhookUnauthorizedSince,
   listBandedFindings: listBandedMoneyCheckFindings,
+  listGroupPlanFindings: listGroupPlanMoneyCheckFindings,
+  listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
   readProviderReceiptsSince: listReceiptsPaidSince,
@@ -888,10 +1039,22 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
   const providerReconEnabled = options.providerReconEnabled ?? PROVIDER_RECON_ENABLED;
   return async ({ nowMs }: JobRunContext): Promise<JobRunOutput> => {
     const findings: string[] = [];
+    // D-707: coverage lines say what the provider comparison could see, not what is wrong. A
+    // clean coverage line rides in `notes` and never emails on its own; a real gap stays a finding.
+    const coverage: string[] = [];
 
     const audit = await deps.auditWallets();
     for (const mismatch of audit.mismatches) findings.push(`wallet mismatch: ${JSON.stringify(mismatch)}`);
     for (const item of audit.integrity) findings.push(`wallet integrity: ${JSON.stringify(item)}`);
+
+    // QA-demo-test-billing-parts (D-393 (4)): the fixed demo seeker's TEST-site money is expected and
+    // stays out of real findings; a TEST-marked ledger row on any other account is an incident.
+    const demoTestRows = deps.listDemoTestLedgerRows ? await deps.listDemoTestLedgerRows(FINDINGS_PREVIEW_LIMIT) : [];
+    for (const row of demoTestRows) {
+      const email = (row.email ?? "").trim().toLowerCase();
+      if (email === DEMO_TEST_BILLING_EMAIL) continue;
+      findings.push(`demo_test_ledger_on_non_demo_account: ledger row #${row.id} (user #${row.userId}, ${row.kind}) carries a TEST marker on a non-demo account`);
+    }
 
     // One purchase credit per payment: a credited payment holds exactly one
     // purchase ledger row for its token count (unique idempotency keys refuse
@@ -988,6 +1151,12 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
       findings.push(...banded);
     }
 
+    // GROUP-recovery (D-413, §6.7): reconcile paid totals, allocation shares, grants/debits/revocations, seat and founding counts.
+    if (deps.listGroupPlanFindings) {
+      const group = await deps.listGroupPlanFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...group);
+    }
+
     // D-100.provider-recon: read Chargebee's recent payments and compare them with our
     // receipts. Nothing is written; an unreachable provider is a visible finding, never a
     // silent pass, because a missed comparison is exactly what this check exists to catch.
@@ -1006,7 +1175,10 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
           const scoped = scopedProviderPayments(providerPayments, read, nowMs);
           const siteLabel = providerSite ? `reading Chargebee ${providerSite.environment} site ${providerSite.site}; ` : "";
           const siteMismatchCount = (read.siteMismatches ?? []).length;
-          findings.push(`provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified`);
+          const coverageLine = `provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified`;
+          const coverageGaps = scoped.skippedPayments + scoped.unknownInvoices + scoped.unusableInvoices + read.unverifiablePacks + (read.unverifiableBanded ?? 0) + siteMismatchCount;
+          // D-707: a clean coverage line is informational and never counted; a real gap is a finding the owner must see.
+          (coverageGaps > 0 ? findings : coverage).push(coverageLine);
           for (const mismatch of read.siteMismatches ?? []) {
             findings.push(`provider_recon_site_mismatch: banded ${mismatch.kind} checkout intent #${mismatch.id} (${mismatch.checkoutIntentId}) is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared`);
           }
@@ -1028,7 +1200,7 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
       }
     }
 
-    const output: JobRunOutput = { processed: audit.checkedWallets + checkedPayments, failed: 0 };
+    const output: JobRunOutput = { processed: audit.checkedWallets + checkedPayments, failed: 0, ...(coverage.length > 0 ? { notes: coverage } : {}) };
     if (findings.length === 0) return output;
 
     const subject = `skipwait.me daily money check · ${findings.length} finding${findings.length === 1 ? "" : "s"}`;
@@ -1040,6 +1212,7 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
       "",
       ...shown,
       ...(findings.length > shown.length ? [`...and ${findings.length - shown.length} more finding(s) not shown here.`] : []),
+      ...(coverage.length > 0 ? ["", "Coverage (informational, not counted as findings):", ...coverage] : []),
       "",
       "Only ids, amounts, currencies and reasons are listed — no names, emails, or request content.",
     ].join("\n");

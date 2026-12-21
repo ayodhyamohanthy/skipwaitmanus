@@ -3,10 +3,17 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type * as ReferralCirclesContract from "@shared/referralCircles";
 import { AccountMenu } from "./AccountMenu";
 
 const signOut = vi.fn().mockResolvedValue(undefined);
 const getToken = vi.fn().mockResolvedValue("t");
+// CIRCLE-release (D-565): the Circles entry follows the shared switch, so a rollback leaves no dead link.
+const circles = vi.hoisted(() => ({ on: true }));
+vi.mock("@shared/referralCircles", async importOriginal => ({
+  ...await importOriginal<typeof ReferralCirclesContract>(),
+  get REFERRAL_CIRCLES_ENABLED() { return circles.on; },
+}));
 // workEmailOnSession: the sign-in account itself carries a company address. It never decides the referrer links.
 const authUser = vi.hoisted(() => ({ imageUrl: "https://images.example.test/avery.png" as string | null, workEmailOnSession: false }));
 vi.mock("@/_core/auth", () => ({
@@ -51,8 +58,8 @@ async function openMenuAndSettle() {
 }
 
 describe("AccountMenu", () => {
-  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; employerReply = { status: 200, body: { account: null } }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; window.history.replaceState({}, "", "/"); });
+  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; employerReply = { status: 200, body: { account: null } }; circles.on = true; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; circles.on = true; window.history.replaceState({}, "", "/"); });
 
   it("uses the signed-in profile image as the compact menu trigger", () => {
     renderMenu();
@@ -75,11 +82,64 @@ describe("AccountMenu", () => {
     expect(window.location.pathname).toBe("/settings");
   });
 
+  it("shows Groups only while VITE_GROUP_PLAN is on and opens /groups", async () => {
+    renderMenu();
+    openMenu();
+    await screen.findByRole("menuitem", { name: "Settings" });
+    expect(screen.queryByRole("menuitem", { name: "Groups" })).toBeNull();
+    cleanup();
+    vi.stubEnv("VITE_GROUP_PLAN", "true");
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Groups" }));
+    expect(window.location.pathname).toBe("/groups");
+  });
+
   it("routes My requests from the profile menu", async () => {
     renderMenu();
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "My requests" }));
     expect(window.location.pathname).toBe("/requests");
+  });
+
+  it("shows Referral proofs and Verified work history for a signed-in person and routes to their pages", async () => {
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Referral proofs" }));
+    expect(window.location.pathname).toBe("/referral-proof");
+    cleanup();
+    window.history.replaceState({}, "", "/");
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Verified work history" }));
+    expect(window.location.pathname).toBe("/verified-history");
+  });
+
+  it("shows Circles for a signed-in person and routes to /circles", async () => {
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Circles" }));
+    expect(window.location.pathname).toBe("/circles");
+  });
+
+  it("keeps Circles out of the menu when the circles switch is off (D-153 zero dead links)", async () => {
+    circles.on = false;
+    renderMenu();
+    openMenu();
+    await screen.findByRole("menuitem", { name: "Settings" });
+    expect(screen.queryByRole("menuitem", { name: "Circles" })).toBeNull();
+  });
+
+  it("shows Share a referral drive only for a server-verified referrer and opens /drives/new", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Share a referral drive" })).toBeNull();
+    cleanup();
+    accessReply = VERIFIED;
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Share a referral drive" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/drives/new"));
   });
 
   it("routes Internal openings to the employee-shared wall for a server-verified referrer", async () => {
@@ -122,6 +182,25 @@ describe("AccountMenu", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
   });
 
+  it("shows Referrer home only for a server-verified referrer and opens /referrer-home (D-894)", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Referrer home" })).toBeNull();
+    cleanup();
+    accessReply = VERIFIED;
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Referrer home" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/referrer-home"));
+  });
+
+  it("keeps Referrer home hidden when the verification check fails (D-894)", async () => {
+    accessReply = { status: 500, body: { error: "We could not check your company-email access" } };
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Referrer home" })).toBeNull();
+  });
+
   it("does not trust a company address on the sign-in account when the server says not verified", async () => {
     authUser.workEmailOnSession = true;
     renderMenu();
@@ -162,7 +241,8 @@ describe("AccountMenu", () => {
   it("checks the verdict only when the menu opens, not on every page that shows the menu", async () => {
     accessReply = VERIFIED;
     renderMenu();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    // PERF-jobs-cold: the bell's read follows first paint (idle callback, 1.2 s fallback).
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
     expect(accessCalls()).toBe(0);
     openMenu();
     expect(await screen.findByRole("menuitem", { name: "My impact" })).toBeTruthy();

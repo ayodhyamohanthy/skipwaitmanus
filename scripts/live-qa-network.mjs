@@ -45,6 +45,26 @@ async function releaseOf(fetchText) {
   } catch { /* Missing release identity fails the run. */ }
   return { api: null, web: null };
 }
+/** BUG-3629 (Refs #3629): a rolling deploy can leave the ready release unreadable or move it mid-run (issue #2882,
+ * run 50062405100); retry the whole run on one stable release, mirroring a11y #3139 and seeker-journey #2888. */
+export const NETWORK_RELEASE_ATTEMPTS = 3;
+export const NETWORK_RETRY_WAIT_MS = 20_000;
+export const RELEASE_UNSTABLE = "Exact ready releases were missing or changed during QA";
+export function releaseStable(start, after) {
+  return Boolean(start?.api && start?.web && after?.api === start.api && after?.web === start.web);
+}
+/** Retry when the ready release was missing or moved, the attempt cleaned up and attempts remain; never stack an unclean teardown. */
+export function shouldRetryNetwork({ start, after, cleanedUp, attempt } = {}) {
+  if (releaseStable(start, after)) return false;
+  if (cleanedUp !== true) return false;
+  return Number.isSafeInteger(attempt) && attempt < NETWORK_RELEASE_ATTEMPTS;
+}
+/** False only when the attempt made its own sandbox request and could not confirm it was withdrawn. */
+export function networkAttemptClean(summary) {
+  const offline = (summary?.roles ?? []).flatMap(role => role.routes ?? []).find(entry => entry.route === "/offline");
+  return offline?.cleanedUp !== false;
+}
+
 async function capture(page, entry, name) {
   const file = `${name}-390.png`;
   try { await page.screenshot({ path: path.join(ROOT, file), fullPage: true }); entry.capture = file; }
@@ -208,9 +228,10 @@ async function coldStart(browser) {
   return entry;
 }
 
-export async function runNetwork({ password = "", launch, fetchText, persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {} }) {
+async function measureNetwork({ password = "", launch, fetchText, persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {}, release }) {
   const redact = redactor([password]);
-  const summary = { origin: ORIGIN, release: await releaseOf(fetchText), roles: [] };
+  const summary = { origin: ORIGIN, release, roles: [] };
+  const releaseUnavailable = !summary.release.api || !summary.release.web;
   const publicRole = { role: "network-public", signIn: { ok: true }, routes: [] };
   const seeker = { role: "network-seeker", signIn: { ok: false, status: null, message: "Demo sign-in was not verified" }, routes: [] };
   summary.roles.push(publicRole, seeker);
@@ -237,10 +258,29 @@ export async function runNetwork({ password = "", launch, fetchText, persist = w
     if (context) await context.close().catch(() => {});
     if (browser) await browser.close().catch(() => {});
   }
-  const finalRelease = await releaseOf(fetchText);
-  if (!summary.release.api || !summary.release.web || finalRelease.api !== summary.release.api || finalRelease.web !== summary.release.web) publicRole.routes.push({ ...entryOf("/release"), fails: ["Exact ready releases were missing or changed during QA"] });
-  const expected = [[publicRole, [...PAGES.slice(0, -1).map(item => item[0]), "/offline"]], [seeker, ["/requests", "/ask"]]];
-  for (const [role, routes] of expected) for (const route of routes) if (!role.routes.some(entry => entry.route === route)) role.routes.push({ ...entryOf(route), fails: ["Required network check did not run"] });
+  // BUG-3632 (Refs #3632): an unreadable release aborts before any route is measured; do not fabricate a per-route
+  // "Required network check did not run" cascade (one bug per route) and mark the role incomplete so the filer
+  // never closes its open route issues as passed. A run that measured still flags any expected route it missed.
+  if (releaseUnavailable) publicRole.complete = false;
+  else {
+    const expected = [[publicRole, [...PAGES.slice(0, -1).map(item => item[0]), "/offline"]], [seeker, ["/requests", "/ask"]]];
+    for (const [role, routes] of expected) for (const route of routes) if (!role.routes.some(entry => entry.route === route)) role.routes.push({ ...entryOf(route), fails: ["Required network check did not run"] });
+  }
+  return summary;
+}
+
+export async function runNetwork({ password = "", launch, fetchText, persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), retryWaitMs = NETWORK_RETRY_WAIT_MS } = {}) {
+  const redact = redactor([password]);
+  let summary, start = null, after = null;
+  for (let attempt = 1; attempt <= NETWORK_RELEASE_ATTEMPTS; attempt += 1) {
+    start = await releaseOf(fetchText);
+    summary = await measureNetwork({ password, launch, fetchText, persist, makeDir, appendSummary, setOutput, release: start });
+    after = await releaseOf(fetchText);
+    if (releaseStable(start, after)) break;
+    if (!shouldRetryNetwork({ start, after, cleanedUp: networkAttemptClean(summary), attempt })) break;
+    await wait(retryWaitMs);
+  }
+  if (!releaseStable(start, after)) summary.roles[0].routes.push({ ...entryOf("/release"), fails: [RELEASE_UNSTABLE] });
   await makeDir(ROOT, { recursive: true });
   await persist(path.join(ROOT, "summary.json"), redact(`${JSON.stringify(summary, null, 2)}\n`));
   const lines = ["## Live network QA · 390px", "", `API ${summary.release.api ?? "unknown"} · web ${summary.release.web ?? "unknown"}`, ""];

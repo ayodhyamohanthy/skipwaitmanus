@@ -118,6 +118,18 @@ export const groupPlanQuoteFingerprintInputSchema = z.strictObject({
   total: groupPlanMinorSchema,
   issuedAt: groupPlanInstantSchema,
   expiresAt: groupPlanInstantSchema,
+  /**
+   * GROUP-quote-pooling (owner, 20 Dec): present only when the quote was priced without a decided
+   * pooling basis, because the order costs the same under both open readings. It carries both computed
+   * totals and says plainly that the basis is still open, so a later reader cannot mistake a derived
+   * price for one the owner approved.
+   */
+  volumePoolingBasisOpen: z.strictObject({
+    status: z.literal("not_decided_priced_identically_either_way"),
+    orderTotal: groupPlanMinorSchema,
+    perSeatTotal: groupPlanMinorSchema,
+    note: z.string().min(1).max(400),
+  }).readonly().optional(),
 }).superRefine((snapshot, context) => {
   if (Date.parse(snapshot.expiresAt) <= Date.parse(snapshot.issuedAt)) {
     context.addIssue({ code: "custom", path: ["expiresAt"], message: "Quote must expire after issue" });

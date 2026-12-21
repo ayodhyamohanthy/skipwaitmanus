@@ -17,6 +17,7 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import Ask from "./Ask";
+import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
@@ -55,11 +56,12 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 const setup = { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume: { id: 77, fileName: "ada-resume.pdf" } };
 const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "visible", fastTrack: false, slots: { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null } };
 
-function stub(options: { send?: () => { status: number; body: unknown } } = {}) {
+function stub(options: { send?: () => { status: number; body: unknown }; company?: PublicCompany } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, ALL_OPEN);
+    if (path.startsWith("/api/companies/")) return json(200, { company: options.company ?? company("wipro") });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
@@ -151,6 +153,62 @@ describe("Ask composer page (goal, W2)", () => {
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
   });
 
+  // D-781: LinkedIn, Indeed and Workday links are never fetched, so selecting a
+  // company cannot make them match; the field and Send say what does work instead.
+  it("blocks Send for an unreadable link and says honestly why, with no company-selection instruction", async () => {
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const link = fillLink("https://www.linkedin.com/jobs/view/1234567890/");
+    expect(link.getAttribute("aria-invalid")).toBe("true");
+    const field = link.closest("[data-testid='goal-field']") as HTMLElement;
+    expect(within(field).getByTestId("goal-field-error").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
+    expect(screen.queryByText(/You can still send it; we check the company when you send/)).toBeNull();
+  });
+
+  it("keeps typed reasons when choosing a company and role for an unreadable link, before sign-in", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink("https://www.linkedin.com/jobs/view/1234567890/");
+    fillReasons();
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Sign in and send" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
+    expect(go).toHaveBeenCalledWith("/explore");
+    expect(signIn).not.toHaveBeenCalled();
+    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null") as Record<string, unknown>;
+    expect(saved).toMatchObject({
+      companySlug: null,
+      targetRoleUrl: "",
+      note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
+    });
+    expect(saved).not.toHaveProperty("discoveredCompany");
+    expect(saved).not.toHaveProperty("opportunityId");
+  });
+
+  it("says so and stays on /ask when it cannot keep the reasons while choosing a company", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink("https://www.linkedin.com/jobs/view/1234567890/");
+    fillReasons();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("storage blocked"); });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
+      expect((await screen.findByRole("alert")).textContent).toBe("We could not keep your reasons on this device. Allow tab storage and try again.");
+      expect(go).not.toHaveBeenCalled();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it("keeps composing behind sign-in and hands the draft to sign-in on send", async () => {
     authState.isSignedIn = false;
     stub();
@@ -164,6 +222,22 @@ describe("Ask composer page (goal, W2)", () => {
     const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
     expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
     expect(posts(vi.mocked(globalThis.fetch as never) as never)).toEqual([]);
+  });
+
+  it("shows the signed-out evidence line on /ask instead of an endless loading line", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const group = screen.getByRole("group", { name: "Evidence for referrers" });
+    expect(group.textContent).toContain("Sign in to add verified past employers and share them with a request.");
+    expect(group.textContent).not.toContain("Loading your verified employers…");
+    expect(group.textContent).not.toContain("No verified past employers yet");
+    fillLink();
+    fireEvent.click(within(group).getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask"));
+    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
+    expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
   it("picks up the sign-in handoff prefill for its company and clears it once sent", async () => {
@@ -184,7 +258,7 @@ describe("Ask composer page (goal, W2)", () => {
     window.history.replaceState(null, "", "/ask?post=91&job=https%3A%2F%2Fcareers.wipro.com%2Fjobs%2F1234567-product-designer");
     renderPage();
     await waitFor(() => expect((screen.getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer"));
-    expect(screen.getByText("The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.")).toBeTruthy();
+    expect(screen.getByText("The employee who posted this role sees your referral request first, for 48 hours. After that, other verified referrers at the company can pick it up.")).toBeTruthy();
     fillReasons();
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     await screen.findByRole("status");
@@ -192,7 +266,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(JSON.parse(call[1].body)).toMatchObject({ opportunityId: 91, companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
-  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my asks", async () => {
+  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my referrals", async () => {
     const fetchMock = stub();
     renderPage();
     fillLink();
@@ -200,10 +274,10 @@ describe("Ask composer page (goal, W2)", () => {
     await screen.findByTestId("goal-verified-mark");
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     const status = await screen.findByRole("status");
-    expect(within(status).getByRole("heading", { name: "Ask sent to Wipro." })).toBeTruthy();
+    expect(within(status).getByRole("heading", { name: "Referral request sent to Wipro." })).toBeTruthy();
     expect(within(status).getByTestId("goal-status").textContent).toContain("Waiting");
     expect(within(status).getByText(/It reached verified wipro\.com employees\./)).toBeTruthy();
-    expect(within(status).getByRole("link", { name: "See my asks" }).getAttribute("href")).toBe("/requests");
+    expect(within(status).getByRole("link", { name: "See my referrals" }).getAttribute("href")).toBe("/requests");
     expect(within(status).getByRole("link", { name: "Ask another company" }).getAttribute("href")).toBe("/explore");
     const call = posts(fetchMock as never)[0] as unknown as [string, { headers: Record<string, string>; body: string }];
     expect(call[1].headers["Idempotency-Key"]).toMatch(/^[\x21-\x7E]{16,64}$/);
@@ -365,5 +439,56 @@ describe("Ask page answer-time context (D-438, switch off)", () => {
       companySlug: "wipro",
     });
     expect(init.headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+});
+
+describe("Ask composer presence (D-832)", () => {
+  it("shows the as-they-join line and explainer when the company has no verified referrer yet", async () => {
+    stub({ company: { ...company("wipro"), referrerPresence: "none" } });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    expect(screen.getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(await screen.findByText("Request now · goes to Wipro employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("ask-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.");
+  });
+
+  it("keeps the mark only when referrers are present", async () => {
+    stub({ company: { ...company("wipro"), referrerPresence: "present" } });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
+    expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the mark only while the company detail is loading", async () => {
+    const fetchMock = stub();
+    const rest = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input).startsWith("/api/companies/")) return new Promise<ReturnType<typeof json>>(() => undefined);
+      return rest(input, init);
+    });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the mark only when the company detail read fails", async () => {
+    const fetchMock = stub();
+    const rest = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input).startsWith("/api/companies/")) return json(503, { error: "unavailable" });
+      return rest(input, init);
+    });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
+    expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
   });
 });

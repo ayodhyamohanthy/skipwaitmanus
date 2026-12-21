@@ -377,6 +377,139 @@ candidate-facing job-board apply (it is the candidate's own application, not the
    send)?
 4. Any future verification/money coupling is out of scope and would need a new decision; D-179's label rules stay.
 
+## 11. Build notes for ATS-EMPLOYER-submit (build-ahead, 2026-12-18)
+
+Written while the row is ahead of its dependencies (D-315). The service and routes cannot compile until
+`ATS-EMPLOYER-contracts` (`shared/atsEmployerSubmit.ts`), `ATS-EMPLOYER-store` (`server/atsEmployerStore.ts`) and
+the two adapters (`server/atsGreenhouse.ts`, `server/atsAshby.ts`) land on main. This section fixes the boundary the
+service expects so the dependency rows and the next session agree; it adds no code.
+
+### Expected dependency surface
+
+- **Contracts (`@shared/atsEmployerSubmit`):** `ATS_EMPLOYER_SUBMIT_ENABLED` (false), `atsEmployerConnectionSchema`,
+  `atsEmployerSubmissionConsentSchema`, `atsEmployerSubmissionReceiptSchema`, `atsEmployerTruthLabelSchema`,
+  `atsEmployerSubmitErrorCodeSchema`, `atsEmployerConsentIsActive`, `atsEmployerSupportsAttributedReferral`,
+  `ATS_EMPLOYER_CAPABILITIES`, `ATS_EMPLOYER_CONSENT_FIELDS`.
+- **Store (`server/atsEmployerStore.ts`):** company-scoped connection read/upsert/disconnect (status, scopes, consent,
+  credentialRef, lastVerifiedAt); submission row keyed by the unique idempotency key hash with state, closed error
+  code, attempt count, provider ids and timestamps; per-connection lease for serialization; consent record
+  (approved fields, fields digest, seeker approved/withdrawn timestamps); erasure removes the person's submissions and
+  consent. No credential plaintext, resume or form payload in the row.
+- **Adapters (`server/atsGreenhouse.ts`, `server/atsAshby.ts`):** narrow-scope client; verified work email → single
+  provider referrer/user id (ambiguous or missing → `referrer_not_matched`); job lookup inside the connected
+  workspace (`job_not_found` / `job_closed` / `job_company_mismatch`); attributed create (Greenhouse
+  `referrer_id` + `source_id`; Ashby `referral.create` with `creditedToUserId`); read-back reconcile; closed error
+  codes only. Lever and Workable are never written (`provider_unsupported`).
+
+### Routes (session-gated; mounted only in `server/_core/index.ts`; 404 before body parsing/identity while off)
+
+- **Employer representative (verified work email at the company domain, employer/admin role):**
+  `GET /api/employer/ats/connections`, `POST /api/employer/ats/connections` (connect/reconnect with scopes and
+  consent), `POST /api/employer/ats/connections/:connectionId/disconnect`. Company scope comes from the server
+  identity, never the body; a SkipWait referrer cannot connect for their employer.
+- **Seeker (request owner):** `GET /api/company-referrals/:requestId/ats-consent`,
+  `POST /api/company-referrals/:requestId/ats-consent` (approve the exact fields), `POST .../ats-consent/withdraw`.
+- **Referrer (accepted request's referrer):** `GET /api/company-referrals/:requestId/ats-submit` (truth label and
+  receipt), `POST /api/company-referrals/:requestId/ats-submit` (send). The route re-checks the accepted request,
+  active claim, both canonical participants, two-way blocks, own-employer exclusion and the referrer's verified work
+  email before any provider call.
+
+### Pre-flight order and closed errors
+
+1. Switch on; connection exists and is `active` with every required scope (`connection_not_active`,
+   `scope_missing`, `auth_expired`).
+2. Provider supports attributed referral (`provider_unsupported` for Lever/Workable).
+3. Request is accepted and not withdrawn (`request_not_accepted`).
+4. Seeker consent present, active and matching the fields digest (`seeker_consent_missing`).
+5. Job belongs to the connected company and is open (`job_company_mismatch`, `job_not_found`, `job_closed`).
+6. Referrer's verified work email maps to exactly one provider user/referrer (`referrer_not_matched`).
+7. Create; a timeout/5xx leaves `reconcile_pending` and reads back before any second create
+   (`duplicate_application` is treated as already sent); 401 → `needs_reauth`, 403 → `scope_missing`,
+   429 honours `Retry-After`, 400/422 → `form_field_missing`/`validation_failed`.
+
+### Idempotency, isolation and money
+
+- One submission row per request; idempotency key hash = sha256 of
+  `requestId|provider|connectionId|atsJobId`; a replay returns the stored receipt and never re-POSTs. At most one
+  in-flight submission per connection (lease).
+- Every route is company- or request-scoped from the server identity; tests cover forged request/connection ids
+  across users and companies.
+- No credit, refund, plan, reward or legal change; the self-report "Reported — not ATS-confirmed" label stays
+  available on every failure path.
+
+## 12. Build notes for ATS-EMPLOYER-ui (build-ahead, 2026-12-18)
+
+Dependencies are merged on main: `ATS-EMPLOYER-contracts` (`shared/atsEmployerSubmit.ts`) and
+`ATS-EMPLOYER-submit` (`server/atsEmployerSubmit.ts`, `server/atsEmployerRoutes.ts`). This section fixes the
+component boundary and the states the UI must cover.
+
+### Components and mount points
+
+- **`client/src/components/referrer-review/AtsSubmitCard.tsx`** (referrer, after acceptance): reads
+  `GET /api/company-referrals/:requestId/ats-submit` and renders the truth label from `atsEmployerTruthLabels`
+  (`not_connected`, `unsupported_provider`, `referrer_not_matched`, `awaiting_seeker_consent`, `ready_to_send`,
+  `sending`, `sent_to_ats`, `failed`, `reconcile_pending`, `reported_by_referrer`). For `ready_to_send` it shows the
+  exact fields preview (full name, email, phone only if provided, resume file name, note) and the one action
+  **Send referral to <Provider>** (`POST .../ats-submit`); while sending the button is disabled with
+  "Sending to <Provider>…". The self-report fallback ("Mark as referred", labeled "Reported by you — not confirmed by
+  <Company>'s system") stays available in every failure state. Renders nothing and fetches nothing while
+  `ATS_EMPLOYER_SUBMIT_ENABLED` is false.
+- **`client/src/components/requests/AtsSubmitStatus.tsx`** (seeker, request status and conversation): reads
+  `GET /api/company-referrals/:requestId/ats-consent`; before sending shows the exact field list with **Allow sending
+  my application** (`POST .../ats-consent`) and **Not now**; after approval shows the sent-to-ATS status or the
+  withdraw action (`POST .../ats-consent/withdraw`); after a send shows "Your referrer sent your application to
+  <Company>'s <Provider> as their referral" with the job link and never the referrer's ATS account or email. Keeps
+  the reported-not-confirmed line distinct. Renders nothing and fetches nothing while the switch is false.
+- **Mount points:** `client/src/pages/conversation/ReferrerConversation.tsx` and
+  `client/src/pages/conversation/SeekerConversation.tsx`, beside the existing `AtsProofBadge` after acceptance.
+- **Coverage:** add one `docs/plans/GOAL_UI_COVERAGE.md` line per new component (goal tokens only, no primary commit
+  added to the page, no goal-primitive change).
+
+### States and copy rules
+
+- Loading skeleton, not-connected/unsupported/not-matched empty states, awaiting consent, ready, sending, sent,
+  failed with the closed error copy from `atsEmployerTruthLabels`, reconcile-pending, offline line and a retryable
+  error state; no dead ends (D-019, D-153).
+- Never "offer", never "the company accepted", never "ATS-confirmed completion"; "Sent to <Company>'s <Provider> as
+  your referral" appears only after the provider acknowledged the attributed referral (D-179, D-323).
+- 1280 and 390 captures of every state under `design/goal-ui/captures/ats-employer-submit/` once the dependency lands.
+
+## 13. Build notes for ATS-EMPLOYER-release (build-ahead, 2026-12-18)
+
+Written while the row is ahead of its dependency (D-315). Nothing here can run until `ATS-EMPLOYER-contracts`,
+`-store`, `-greenhouse`, `-ashby`, `-submit` and `-ui` land on main and the owner-reserved employer agreements and
+sandbox access exist (D-434 (3)). This section is the release checklist; it adds no code and flips no switch.
+
+### Prerequisites (all must be true before the flip)
+
+1. `shared/atsEmployerSubmit.ts` and its test are on main with `ATS_EMPLOYER_SUBMIT_ENABLED = false`; the store,
+   adapters, submit routes and UI rows are done and green on main.
+2. An employer-consented **Greenhouse** sandbox connection and an employer-consented **Ashby** sandbox connection
+   exist for the proof (owner agreement; no live employer call, outreach, credential or spend happens in a session).
+3. The composed sandbox proof passes for both providers: connect → seeker consent → referrer send → truthful
+   `sent_to_ats` receipt with the provider reference → read-back reconcile; failure paths (auth_expired,
+   scope_missing, job_closed, referrer_not_matched, seeker_consent_missing, rate_limited, provider_unavailable,
+   duplicate_application) show the closed copy and keep the self-report fallback.
+4. 1280 and 390 captures of every state exist under `design/goal-ui/captures/ats-employer-release/` (referrer card,
+   seeker consent/status, employer connection states, failure and reconcile states).
+5. Exact-head required CI is green on the flip commit and the live release is healthy.
+
+### Flip and rollback
+
+- Flip `ATS_EMPLOYER_SUBMIT_ENABLED = true` in `shared/atsEmployerSubmit.ts` and pin it in
+  `shared/atsEmployerSubmit.test.ts`; no other runtime change in the release PR.
+- Rollback is the one-line switch back to `false`: the routes answer 404 and both UI components render nothing;
+  existing provider records stay with the employer, and SkipWait's receipts remain readable only through the
+  ordinary request pages.
+- After the flip: live readback on the canonical origin (switch on, routes answer, signed-out 401, dark states gone),
+  then the 24 h Sentry watch as monitoring only (D-497); it keeps nothing open.
+- No money, credit, reward, login or legal change; employer agreements and any provider/partnership fees stay with
+  the owner (D-434 (3)).
+
+### Release record (December 19, 2026)
+
+- `ATS-EMPLOYER-release`: done — ZCode · 6694 — 2026-12-19 — branch `agent/queue/ats-employer-release`, PR #3255 — all six dependency PRs are merged on main (#3190, #3264, #3256, #3262, #3252, #3253); flipped `ATS_EMPLOYER_SUBMIT_ENABLED = true` in `shared/atsEmployerSubmit.ts` and its test pin (false is the one-line rollback). Proof `design/goal-ui/captures/ats-employer-release/PROOF.md`: `proof.mjs` 86 checks on the real built server + real MySQL 8 (`skipwait_atsrelease_proof`, schema cloned from the prepared e2e schema) + the real store/vault/adapters, with only the Greenhouse OAuth/Harvest v3 and Ashby HTTP endpoints answered by a local simulator implementing the documented shapes: employer connect (minimum scopes, consent record, sealed credential, cross-company denial), Greenhouse and Ashby seeker consent → referrer send → truthful `sent_to_ats` receipt with provider reference → replay without a second create, every closed failure path (auth_expired, scope_missing, job_closed, referrer_not_matched, seeker_consent_missing, rate_limited, provider_unavailable, duplicate_application, form_field_missing, job_company_mismatch, request_not_accepted, withdrawal, changed values, revoked connection), and Ashby read-back reconcile through `referral.list`. `capture.mjs`: 34 real-page captures (17 states × 1280/390) in `design/goal-ui/captures/ats-employer-release/`, 0 overflow, 0 axe WCAG 2.2 AA findings, 0 console errors, 56 unrelated expected 404 probes audited by path (`results.json`). Found defect (recorded, follow-up row `ATS-EMPLOYER-429-retry`; outside this row's owns): a Greenhouse 429 before any write leaves `reconcile_pending/rate_limited`, but the retry claims the row (clearing `errorCode`) and answers `reconcile_pending/provider_unavailable` instead of retrying the create; no duplicate create ever happens. The provider boundary was locally simulated — no live provider call, real employer credential, signed employer agreement, real person, payment or spend occurred; the owner-reserved real employer agreement and live Greenhouse/Ashby sandbox workspace remain owner-coordinated (D-434 (3)), and there is no employer-connection UI in this feature (connection states are API-only and proven in `proof.mjs`). No money, credit, reward, login, price, legal, schema, migration, dependency or env-key change.
+
 ## 10. Sources (read 2026-12-18)
 
 - Greenhouse Harvest v3: <https://harvestdocs.greenhouse.io/> (index <https://harvestdocs.greenhouse.io/llms.txt>),
@@ -405,6 +538,13 @@ candidate-facing job-board apply (it is the candidate's own application, not the
 
 ## Status
 
-- ATS-EMPLOYER-contracts: built — 047ecb7e4 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — [PR #3190](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3190), branch agent/queue/ats-employer-contracts — `shared/atsEmployerSubmit.ts` + 20 red-first tests: capability matrix (Greenhouse/Ashby attributed referral; Lever/Workable source_tag_only, never labeled), minimum scopes, employer connection/consent, two-sided consent with field allowlist/digest/withdrawal, receipt and closed error codes, truth-label schemas/copy, `ATS_EMPLOYER_SUBMIT_ENABLED = false`. Evidence: check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest 23,080 passed / 59 skipped with 3 macOS-host script failures outside this diff; required CI, release recovery and landing remain pending.
+- ATS-EMPLOYER-contracts: built — 047ecb7e4 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — [PR #3190](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3190), branch agent/queue/ats-employer-contracts — `shared/atsEmployerSubmit.ts` + 20 red-first tests: capability matrix (Greenhouse/Ashby attributed referral; Lever/Workable source_tag_only, never labeled), minimum scopes, employer connection/consent, two-sided consent with field allowlist/digest/withdrawal, receipt and closed error codes, truth-label schemas/copy, `ATS_EMPLOYER_SUBMIT_ENABLED = false`. Evidence: check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest 23,080 passed / 59 skipped with 3 macOS-host script failures outside this diff; required CI, release recovery and landing remain pending. **Merged to main as PR #3190 (12:14Z, 18 Dec).**
 - ATS-EMPLOYER-store: done — 182e32d24 — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 397e — 2026-12-18 — branch agent/queue/ats-employer-store, [PR #3264](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3264) — migration 0174_ats_employer_submit.sql (guarded two tables, real-MySQL apply-twice/drift 5/5), Drizzle/reconcile models, AES-256-GCM vault on ATS_CREDENTIALS_KEY (.env.example + src/worker.ts + config contract), org-scoped connection/credential/consent/receipt/lease store and privacy erasure; dependency ATS-EMPLOYER-contracts merged (PR #3190), adapted with shared-contract compatibility test; 249+ focused tests + migration e2e 5/5 green; check/build/audits OK; exact-head required CI and live check pending.
 - ATS-EMPLOYER-ashby: built — f34cfef93 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — branch agent/queue/ats-employer-ashby — [PR #3256](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3256): `server/atsAshby.ts` + 18 fixture tests (Basic auth allowlist, referralForm.info field paths, user.list exact verified-email match, referral.create attribution/closed errors, referral.list reconciliation and referralCreate webhook parsing); latest main merged (ATS-EMPLOYER-contracts PR #3190 and ATS-EMPLOYER-store PR #3264 landed) with the packet status conflict resolved; required exact-head CI and live proof pending; no live call, credential or switch change.
+- ATS-EMPLOYER-greenhouse: built, main merged for landing — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · a8bf (conflict resolution: CEO review D-623) — 2026-12-19 — branch agent/queue/ats-employer-greenhouse, [PR #3262](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3262) — `server/atsGreenhouse.ts`: Harvest v3 token client (client credentials + optional sub), 7-scope check with optional `harvest:referrers:create`, exact verified-work-email → active user → single referrer_id (never guesses or creates an outside referrer), open-job lookup, visible SkipWait source lookup across paginated lists, `POST /v3/candidates` or stored-candidate `POST /v3/applications` with `referrer_id`/`source_id` and success only when the provider echoes the referrer, closed error mapping (401/403/404/409/422/429/5xx/timeout, Retry-After, field name only), and `GET /v3/applications` reconcile read-back; 27 fixture tests pass (no live call), `pnpm check`, token audit, migration lint, deploy triggers and build pass; full vitest 23,494 passed/59 skipped with the 3 known macOS script flakes and 5 parallel flakes passing alone (159/159). Its only main conflict was this shared status list; the code merged clean, every error-code string it uses is in `shared/atsEmployerSubmit.ts`'s closed set, and the submit service maps them exactly as it does the landed Ashby adapter's. Required exact-head CI on the merged head and the landing follow; no switch, live call, credential or external-referrer-by-name change.
+- ATS-EMPLOYER-submit: in progress — takeover — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch `agent/queue/ats-employer-submit-service`, [PR #3252](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3252) — build-ahead (D-407 (4)): current `origin/main` `2169800c8` merged into the draft cleanly and the §11 service boundary/route plan kept; `ATS-EMPLOYER-contracts`, `ATS-EMPLOYER-store` and `ATS-EMPLOYER-ashby` are merged on main while `ATS-EMPLOYER-greenhouse` is still a draft, so the service and routes still cannot compile on main; no code added in this takeover; draft only, never landed or marked done until the dependencies land.
+- ATS-EMPLOYER-submit: done — 1265fc1bb — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 2655 — 2026-12-19 — branch agent/queue/ats-employer-submit-service, [PR #3252](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3252) — §11 built on merged main: server/atsEmployerSubmit.ts (employer representative company derived from the verified work email and directory; connect/reconnect/disconnect with capability scopes and consent; seeker exact-field consent digest and withdrawal on the single submission row; referrer truth label/preview and idempotent send with pre-flight company/workspace/block/own-employer/referrer-work-email checks; Greenhouse + Ashby dispatch through the sole-provider adapters with closed failure mapping, per-connection lease and reconcile-before-retry) and server/atsEmployerRoutes.ts (8 session-gated routes, early 404 gate before body parsing/identity while ATS_EMPLOYER_SUBMIT_ENABLED=false, private no-store, mounted only in server/_core/index.ts). 32 new tests: server/atsEmployerSubmit.test.ts (23) + server/atsEmployerRoutes.test.ts (9); all 109 ATS-suite tests pass; `pnpm check` 0. No schema, migration, dependency, env, price, money, login, identity, privacy or legal-text change; switch stays false. Exact-head CI, landing and live check follow.
+- ATS-EMPLOYER-ui: done — f890323d8 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0896 — 2026-12-19 — branch `agent/queue/ats-employer-ui`, [PR #3253](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3253) — built on merged main: `client/src/components/referrer-review/AtsSubmitCard.tsx` (truth label from `atsEmployerTruthLabels`, exact-fields preview, one idempotent send, closed failure copy, reported-by-you fallback) and `client/src/components/requests/AtsSubmitStatus.tsx` (exact available fields, Allow / Not now, withdraw, truthful sent/failed/reconcile states, job link), mounted after acceptance in `ReferrerConversation.tsx` and `SeekerConversation.tsx` beside `AtsProofBadge`; both render nothing and fetch nothing while `ATS_EMPLOYER_SUBMIT_ENABLED` stays false. 20 component tests + boundary 82/82 + conversation suites 52/52 + `pnpm check` 0; 32 captures (16 states × 1280/390) in `design/goal-ui/captures/ats-employer-submit/` with `PROOF.md` and `results.json` (overflow 0, console errors 0); coverage lines in `GOAL_UI_COVERAGE.md`. The `ready_to_send` caption says `<Company>’s employee referral rules apply` instead of promising a bonus (D-153/D-040). No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; exact-head CI, landing and live employer-consented send proof belong to landing/`ATS-EMPLOYER-release`.
+- ATS-EMPLOYER-release: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch `agent/queue/ats-employer-release` — build-ahead (D-315): dependency `ATS-EMPLOYER-ui` is not done and `ATS-EMPLOYER-contracts`/`-store`/`-greenhouse`/`-ashby`/`-submit` are not on main, so the switch flip, sandbox proof, captures and live readback cannot run yet; draft only, never landed or marked done until the dependencies land and the owner-reserved employer agreements/sandbox access exist.
+- ATS-EMPLOYER-release: done — ZCode · 6694 — 2026-12-19 — branch `agent/queue/ats-employer-release`, PR #3255 — flipped `ATS_EMPLOYER_SUBMIT_ENABLED = true` in `shared/atsEmployerSubmit.ts` (test pin updated; false is the one-line rollback) after the composed proof and 34 captures: see `design/goal-ui/captures/ats-employer-release/PROOF.md` (86 checks, 0 overflow/a11y/console errors). Found defect recorded as follow-up row `ATS-EMPLOYER-429-retry` (Greenhouse 429 retry wedges at reconcile_pending; no duplicate create). No money, credit, reward, login, price, legal, schema, migration, dependency or env-key change; exact-head CI, landing and live readback follow.
+- ATS-EMPLOYER-429-retry: done — 01391dc50 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0896 — 2026-12-19 — branch `agent/queue/ats-employer-429-retry` — `sendReferral` now carries the pre-claim `errorCode` into `dispatchGreenhouse` so a Greenhouse 429 before any write retries the create afresh instead of wedging at `reconcile_pending/provider_unavailable`; the ambiguous 5xx path still keeps `reconcile_pending` and never duplicates. Red-first `server/atsEmployerSubmit.test.ts`: the new 429 → retry test failed with `reconcile_pending/provider_unavailable`, then passed; focused ATS suites 78/78; `pnpm check` 0. Release proof re-run on the built server + real MySQL 8 (`proof.mjs`): 89/89 checks, 0 defects; 429 retry now posts exactly one candidate create, makes no reconcile read, settles `sent`/`sent_to_ats` with its provider reference and replays without a second create; PROOF.md defect note updated. No schema, migration, route, price, money, login, identity, privacy or legal-text change.

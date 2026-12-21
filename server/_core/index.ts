@@ -2,6 +2,7 @@ import { registerCompanyClaimRoutes } from "../companyClaimRoutes";
 import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
+import { createJobLinkCatalogLookup } from "../jobLinkCatalogLookup";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { createReasonsCoachService } from "../reasonsCoachProvider";
 import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
@@ -74,6 +75,7 @@ import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes
 import { registerPublicProofRoutes } from "../publicProofRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
+import { createGroupPlanWebhookSettler, registerGroupPlanRoutes } from "../groupPlanRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -81,6 +83,7 @@ import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerBestBetsRoutes } from "../bestBetsRoutes";
 import { registerAtsReferralProofRoutes } from "../atsReferralProof";
+import { atsEmployerSubmitFeatureGateMiddleware, registerAtsEmployerRoutes } from "../atsEmployerRoutes";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
@@ -140,6 +143,7 @@ import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
 import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
+import { pendingHostedPageIdsForPayment } from "../chargebeePendingHostedPages";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
 import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
 import { httpErrorCaptureMiddleware, markErrorReported, isClientTrpcCode } from "../httpErrorCapture";
@@ -255,7 +259,7 @@ async function startServer() {
     if (!identity) return undefined;
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
-  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
+  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl, lookupCatalogJob: createJobLinkCatalogLookup() });
   // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
   registerReasonsCoachRoutes(app, {
     resolveIdentity,
@@ -289,6 +293,9 @@ async function startServer() {
   // SEEKER-wait-backend (D-438) off answers 404 before body parsers, session renewal or identity work,
   // and every answer is private, no-store.
   app.use(companyResponseTimeFeatureGateMiddleware);
+  // ATS-EMPLOYER-submit (D-179/D-553) off answers 404 before body parsers, session renewal or identity work,
+  // and every answer is private, no-store.
+  app.use(atsEmployerSubmitFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -333,6 +340,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerBestBetsRoutes(app, { resolveIdentity });
   // ATS-CONFIRM-backend-ui (D-179/D-475): private receipt status/upload; 404 before identity while the switch is off.
   registerAtsReferralProofRoutes(app, { resolveIdentity });
+  // ATS-EMPLOYER-submit (D-179/D-553): employer ATS connection, seeker consent and referrer send; session-gated,
+  // 404 while ATS_EMPLOYER_SUBMIT_ENABLED is off, private no-store.
+  registerAtsEmployerRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
   // WALL-refer-from-careers (D-568): a verified referrer ticks open jobs from their own verified employer's catalog.
@@ -395,6 +405,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
+  // GROUP-api (D-413, §6.9): buyer orders/quotes/checkout, candidate claim/delegation/send and
+  // recovery routes mount with real storage/provider/identity adapters. Both switches stay off
+  // by default; recovery routes keep working while new creation is off (D-042).
+  registerGroupPlanRoutes(app, { resolveIdentity });
   // REFERRAL-proof-link (D-556, D-558, D-569): participant list/create/consent/revoke and the
   // token-only public proof read; the token is never proof and every read re-checks eligibility.
   registerReferralProofRoutes(app, { resolveIdentity });
@@ -640,9 +654,17 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     createCardValidationPage: createCardValidationPageForUser,
     alertCardValidationPageError: async () => createCardValidationAlerter()({ reason: "hosted_page_creation_failed" }),
     resolveHostedPage: async input => {
-      const pending = await db.listPendingChargebeePaymentIntents();
-      return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds: pending.flatMap(row => row.hostedPageId ? [row.hostedPageId] : []) });
+      // A plan checkout and a credit-pack checkout live in different intent tables. Search both,
+      // or a paid plan invoice can never find the hosted page that started it.
+      const pendingHostedPageIds = await pendingHostedPageIdsForPayment({
+        paymentIntents: () => db.listPendingChargebeePaymentIntents(),
+        subscriptionIntents: () => db.listPendingChargebeeSubscriptionIntents(),
+      });
+      return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds });
     },
+    // GROUP-payments (D-413, §6.5): a durably bound group event is owned here and never falls
+    // through to legacy buyer crediting; unbound events keep the existing consumer obligations.
+    settleGroupPayment: createGroupPlanWebhookSettler(),
   });
   // tRPC API — tRPC handles errors internally and never calls Express
   // error middleware, so report them to Sentry here explicitly.

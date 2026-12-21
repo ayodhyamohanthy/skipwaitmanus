@@ -644,6 +644,15 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(toUpsert(verified, { ...short, rawLocation: null, department: null })).toMatchObject({ rawLocation: null, department: null });
   });
 
+  it("D-761: clamps a job's places to the 20-location contract maximum and keys dedupe on the clamped list", () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const row = toUpsert(verified, { ...short, locations: places });
+    expect(row.locations).toEqual(places.slice(0, 20));
+    expect(row.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: verified.companyId, title: row.title, locations: places.slice(0, 20), rawLocation: row.rawLocation, applyUrl: row.applyUrl,
+    }));
+  });
+
   it("never cuts inside a surrogate pair, and cuts an unbroken run at the limit", () => {
     const fitted = toUpsert(verified, { ...short, title: ASTRAL.repeat(301) }).title;
     expect(fitted === `${ASTRAL.repeat(299)}…`, "301 astral characters become 299 and an ellipsis").toBe(true);

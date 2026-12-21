@@ -86,9 +86,42 @@ describe("D-610 verified referrer rule", () => {
     ];
     expect(computeCoverageGaps(referrers, requests, operator)).toEqual([
       { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
-      { companyDomain: "reviewer.skipwait.me", waitingRequests: 1, verifiedCoverage: 0 },
       { companyDomain: "unverified.example", waitingRequests: 1, verifiedCoverage: 0 },
     ]);
+  });
+
+  it("D-710: ignores waiting asks from admin and suspended seekers in coverage gaps", () => {
+    const requests = [
+      { companyDomain: "admin.example", status: "pending", referrerId: null, role: "admin", userSuspended: false, personSuspended: false },
+      { companyDomain: "suspended-user.example", status: "pending", referrerId: null, role: "user", userSuspended: true, personSuspended: false },
+      { companyDomain: "suspended-person.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: true },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false },
+    ];
+    expect(computeCoverageGaps([], requests, [])).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 1, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("excludes operator-domain waiting requests from coverage gaps (D-704)", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const referrers: CoverageReferrerCandidate[] = [referrer(1, "covered.example"), referrer(2, "skipwait.me"), referrer(3, "reviewer.skipwait.me")];
+    const requests = [
+      { companyDomain: "skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "reviewer.skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "covered.example", status: "pending", referrerId: null },
+    ];
+    expect(computeCoverageGaps(referrers, requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+    // Largest-first and limit stay unchanged for external companies.
+    const many = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
+      .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));
+    const gaps = computeCoverageGaps([], [...many, { companyDomain: "skipwait.me", status: "pending", referrerId: null }], operator);
+    expect(gaps).toHaveLength(12);
+    expect(gaps[0]).toEqual({ companyDomain: "company0.example", waitingRequests: 14, verifiedCoverage: 0 });
+    expect(gaps.map(gap => gap.companyDomain)).not.toContain("skipwait.me");
   });
 
   it("keeps the largest 12 gaps by waiting asks", () => {
@@ -135,12 +168,17 @@ describe("D-610 verified referrer rule", () => {
     expect(baseline.coverage.map(row => [row.companyDomain, row.verifiedReferrers]).sort()).toEqual([["acme.com", 2], ["beta.com", 1]]);
 
     // Both readings name the same gaps and never count the demo, operator, unverified or suspended profiles.
-    const gapDomains = ["gap-no-profile.example", "operator-mail.example", "reviewer.skipwait.me", "skipwait.me", "suspended-person.example", "suspended-user.example", "unverified.example"];
+    const gapDomains = ["gap-no-profile.example", "suspended-person.example", "suspended-user.example", "unverified.example"];
     expect(gaps.map(gap => gap.companyDomain).sort()).toEqual(gapDomains);
     expect(gaps.every(gap => gap.verifiedCoverage === 0 && gap.waitingRequests === 1)).toBe(true);
     for (const domain of gapDomains) {
       expect(baseline.coverage.find(row => row.companyDomain === domain)).toBeUndefined();
       expect(baseline.demand.find(row => row.companyDomain === domain)?.verifiedReferrers).toBe(0);
+    }
+    // Operator domains are neither coverage gaps nor external waiting demand (D-704).
+    for (const domain of ["operator-mail.example", "reviewer.skipwait.me", "skipwait.me"]) {
+      expect(gaps.map(gap => gap.companyDomain)).not.toContain(domain);
+      expect(baseline.demand.find(row => row.companyDomain === domain)).toBeUndefined();
     }
 
     // Covered companies are not gaps, and the baseline agrees they are covered.
@@ -149,9 +187,64 @@ describe("D-610 verified referrer rule", () => {
     expect(baseline.demand.find(row => row.companyDomain === "acme.com")?.verifiedReferrers).toBe(2);
     expect(baseline.demand.find(row => row.companyDomain === "beta.com")?.verifiedReferrers).toBe(1);
 
-    // The weekly uncovered count uses the same verified coverage: 7 of the 9 asks have no verified referrer.
+    // D-800: the weekly uncovered count uses the same real-ask scope and verified coverage:
+    // 6 real asks (the 3 operator-domain asks excluded), 4 with no verified referrer.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(9);
-    expect(current.uncovered).toBe(7);
+    expect(current.asks).toBe(6);
+    expect(current.uncovered).toBe(4);
+  });
+});
+
+describe("D-828 coverage gaps across a listed company's domain family", () => {
+  const neutrinosDomains = [
+    { companyId: 3, domain: "neutrinos.com", isPrimary: true },
+    { companyId: 3, domain: "goneutrinos.com", isPrimary: false },
+  ];
+
+  it("returns no gap for an alias-domain ask when the company's referrer is verified on its primary domain", () => {
+    const referrers = [referrer(1, "neutrinos.com")];
+    const requests = [waiting(1, "goneutrinos.com"), waiting(2, "goneutrinos.com"), waiting(3, "neutrinos.com")];
+    expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
+    // Without the family rows the three-argument call keeps today's exact-domain result.
+    expect(computeCoverageGaps(referrers, requests, [])).toEqual([
+      { companyDomain: "goneutrinos.com", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("keys a real family gap by the primary domain and sums waiting requests across the family", () => {
+    const family = [
+      { companyId: 7, domain: "acme.example", isPrimary: true },
+      { companyId: 7, domain: "acme-old.example", isPrimary: false },
+    ];
+    const requests = [waiting(1, "acme-old.example"), waiting(2, "acme-old.example"), waiting(3, "acme.example")];
+    expect(computeCoverageGaps([], requests, [], 12, family)).toEqual([
+      { companyDomain: "acme.example", waitingRequests: 3, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("still excludes operator domains when a listed family covers them", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const family = [
+      { companyId: 1, domain: "skipwait.me", isPrimary: true },
+      { companyId: 2, domain: "acme.example", isPrimary: true },
+      { companyId: 2, domain: "acme-old.example", isPrimary: false },
+    ];
+    const requests = [waiting(1, "skipwait.me"), waiting(2, "acme.example"), waiting(3, "acme-old.example")];
+    expect(computeCoverageGaps([], requests, operator, 12, family)).toEqual([
+      { companyDomain: "acme.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("agrees with buildFlowBaseline on the Neutrinos fixture", async () => {
+    const referrers = [referrer(1, "neutrinos.com")];
+    const requests = [waiting(1, "goneutrinos.com"), waiting(2, "goneutrinos.com"), waiting(3, "neutrinos.com")];
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => requests,
+      loadReferrerProfiles: async () => referrers,
+      loadCompanyDomains: async () => neutrinosDomains,
+    }), { nowMs: NOW, operatorDomains: [] });
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 0, verifiedReferrers: 1 }]);
+    expect(baseline.coverageSummary?.totalCompanies).toBe(1);
+    expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
   });
 });
