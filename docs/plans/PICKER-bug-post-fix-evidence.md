@@ -159,4 +159,4 @@ second merges current main and keeps both changes.
 
 ## Status
 
-- PICKER-bug-post-fix-evidence: todo — registered by CEO review (D-993), 2026-12-20.
+- PICKER-bug-post-fix-evidence: in progress — DeepSeek V4.1 Flash · c5f8 — 2026-12-21 — branch agent/queue/picker-bug-post-fix-evidence
