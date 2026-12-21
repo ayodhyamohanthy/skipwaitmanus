@@ -34407,6 +34407,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-055, D-030, D-049, D-057, D-494, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8cbd28744): a seeker with a waiting referral request at a company with no referrer sends one colleague link /referrer?company=<domain>&invite=<code> (ReferralRequest.tsx:291-299; CoverageInviteBanner.tsx:8-13), and /api/company-referrals/verify-work-email fulfils the invitation and rewards the inviter only when the body carries inviteCode (server/privateReferralRoutes.ts:962-978, fulfillCompanyCoverageInvitation at :974); GoalReferrer.tsx:340 parses inviteCode from the URL but passes it only to GoalSignInDialog (:481), which renders only when !isSignedIn (:481); a signed-in unverified colleague (access.status === \"unverified\", :458) gets GoalVerifyGate (:83-91), which links to /verify with no company or invite code; GoalVerify.tsx:239 calls enrollWorkEmail(email.trim(), proof, fetchToken) and verifyApi.ts:69-70 posts { email, receipt } with no inviteCode; GoalVerify.tsx:34,142,163 also preselects Wipro and ignores any company query param. Fix per packet docs/plans/REFER-coverage-invite-signed-in.md: show the existing ReferralCoverageInviteBanner and carry the invite code and company into the signed-in unverified path (the existing skipwait:company-coverage-invite session key and a safe company query param to /verify); in GoalVerify.tsx/verifyApi.ts read the invite code and company, preselect the matching listed company, include inviteCode in the verify-work-email body once and remove the invite key after a successful enrollment; a link without invite stores no invite code and pays no reward; keep the OTP/password/passkey flows, the D-030/D-049/D-057/D-494 sign-in rule, the server domain-family/idempotency rules and D-997's no-default-company behavior unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx and client/src/pages/goal/verify/verifyGoal.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-coverage-invite-signed-in.md."
+    },
+    {
+      "id": "REFER-invite-claim-next-step",
+      "title": "The /r/:token invite page dead-ends after a referrer claims the request: the claim outcome and claimed_by_you states show no link to the inbox or queue (D-153, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-invite-claim-next-step.md",
+      "tier": 2,
+      "lane": "refer-invite-claim-next-step",
+      "branch": "agent/queue/refer-invite-claim-next-step",
+      "status": "todo",
+      "syncedTo": "D-1010",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/AskInviteLink.test.tsx",
+        "docs/plans/REFER-invite-claim-next-step.md",
+        "docs/plans/tasks/1339-REFER-invite-claim-next-step.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1010 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-090, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main a18e50931): AskInviteLink.tsx:223-225 renders the claimOutcome view as You have a next step. plus claimOutcomeCopy (:68-72: delivered It is now in your company inbox.; held No credit was available...; reserved will be delivered when you have room.) with no link or button except the brand lockup; on revisit invite.state === claimed_by_you (:227,241,246) shows You have this referral request. Finish it when you are ready. (shared/askInvites.ts:86) and renders the claim block only for invite.state === open (:246), so there is no action. The referrer's next step exists: /inbox (referrer inbox, next step opens the request) and /queue (referral queue, at-capacity empty state offers Open referral capacity); the sibling /request-share/:token page already gives the referrer a next step on its outcome (Open your inbox -> /inbox, RequestShare.tsx:165). Tests pin the copy and without offering another claim (AskInviteLink.test.tsx:123-130,162-170) but never a next-step link. Fix per packet docs/plans/REFER-invite-claim-next-step.md: add a primary next-step link on the claimOutcome view (/inbox Open your inbox for delivered and held; /queue Open your referral queue for reserved) and on the claimed_by_you state (/inbox Open your inbox; /queue acceptable), keeping the copy, role=status line, terminal states, open state and no-claim-button rule unchanged; red-first tests in client/src/pages/AskInviteLink.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-invite-claim-next-step.md."
     }
   ]
 }
