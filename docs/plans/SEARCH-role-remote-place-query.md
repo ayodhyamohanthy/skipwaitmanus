@@ -147,4 +147,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-remote-place-query: todo — registered by CEO review (D-957), 2026-12-20.
+- SEARCH-role-remote-place-query: in progress — DeepSeek V4.1 Flash · a9d5 — 2026-12-21 — branch agent/queue/search-role-remote-place-query
