@@ -154,9 +154,10 @@ describe("Goal /referrer workspace", () => {
   });
 
   it("shows the in-session work-email step-up in the setup dialog for a code_required session", async () => {
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const path = String(url);
       if (path.endsWith("/access")) return ok(CODE_REQUIRED);
+      if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok(PREFS);
       if (path.endsWith("/referrer-preferences")) return ok(PREFS);
       return ok({});
     });
@@ -192,7 +193,7 @@ describe("Goal /referrer workspace", () => {
   });
 
   it("shows a retryable access error inside the setup dialog and never fetches settings", async () => {
-    const fetchMock = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+    const fetchMock = vi.fn(async (_url: string) => { throw new TypeError("Failed to fetch"); });
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Referrer />);
     expect(await screen.findByText("We could not check your verification.")).toBeTruthy();
