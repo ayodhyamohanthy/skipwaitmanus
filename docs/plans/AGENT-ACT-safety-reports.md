@@ -37,7 +37,7 @@ grant Bearer:
 | `GET https://skipwait.me/api/agent/v1/safety-report-reasons` | `404 {"error":"Not found"}` |
 | `GET https://skipwait.me/api/agent/v1/requests` (control) | `401 {"error":"This agent key is not valid"}` |
 
-The person routes (`server/safetyRoutes.ts:32-66`): `POST /api/safety-reports` checks
+The person routes (`server/safetyRoutes.ts:32-60`): `POST /api/safety-reports` checks
 `deps.resolveIdentity(req)` only (`:35` → `401 {"error":"Sign in to file a report"}`), calls
 `deps.createSafetyReport` (`createSafetyReport`, `server/db.ts:1279`) with
 `{ reason, details, referralRequestId, reportedUserId, messageId, urgent }` and answers
