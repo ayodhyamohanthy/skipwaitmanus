@@ -617,6 +617,25 @@
       "epic": "P0-email-code"
     },
     {
+      "id": "QA-verify-fixed-ai-tester-bugs",
+      "title": "Verify and close the open bug/ai-tester issues already fixed in code on current main and live: #3148, #3150, #3152, #3164 (reopen a fix row for any that still reproduces)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-fixed-ai-tester-bugs.md",
+      "tier": 2,
+      "lane": "qa-verify-fixed-ai-tester-bugs",
+      "branch": "agent/queue/qa-verify-fixed-ai-tester-bugs",
+      "status": "todo",
+      "syncedTo": "D-953",
+      "dependsOn": [],
+      "owns": [
+        "docs/qa/fixed-ai-tester-bugs-verification.md",
+        "docs/plans/QA-verify-fixed-ai-tester-bugs.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-953 CEO review (open bug list, D-409/D-591/D-633): four open bug/ai-tester issues are already fixed in code and tests with no comments, PR or queue row, and outside D-633 QA-verify-fixed-bug-issues. #3148 fixed in client/src/components/auth/DeviceAutoPrompt.tsx with deviceAutoPrompt.test.tsx:196,210; #3150 fixed in scripts/autoLand.mjs:173 (BUG-3150 mergeability re-read) with autoLand.test.ts:182-184; #3152 fixed in client/src/components/push/WebPushControls.tsx:108-119 (same-render quiet fields) with webPushControls.test.tsx:202; #3164 fixed in scripts/nextTaskCore.mjs PICKER-empty-landing with nextTaskEmptyPull.test.ts:49. Verify each on current main and live with exact command/URL, response or measurement, release SHA and date in docs/qa/fixed-ai-tester-bugs-verification.md; close verified-fixed issues with an evidence comment; leave any still reproducing open and report blocked so a fix row can be registered. Docs-only; no code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-email-code-server",
       "title": "P0: finish actual inbox and production send proof for the merged sign-in-code repair",
       "row": "ROADMAP",
@@ -33723,7 +33742,7 @@
       "tier": 2,
       "lane": "agent-read-company-bonus",
       "branch": "agent/queue/agent-read-company-bonus",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-978",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33977,6 +33996,31 @@
       "note": "D-982 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-890, D-388, D-827, D-212, D-520, D-200, D-085): live 21 Dec 2026 (main 429a4cd37, 02:18Z): https://skipwait.me/ serves git-commit 1bec87b3a (last successful Deploy Web run 2026-12-20T21:48:25Z) while main is 429a4cd37 and 78 web-path files changed between them; https://skipwait.me/api/health serves d9d5eb90d; Deploy Web runs since 1bec87b3a are cancelled/failed/in_progress/pending (run 50708653927, head 517447baa, 01:37Z, stuck in release-gate waiting for CI on 517447baa, queued since 01:37Z; run 50712968122, head 2b3f3afde, pending); incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages), opened 2026-12-20T23:30:25Z for the cancelled run on 0e26cfb76) is open and holds light 7 red. Code read 21 Dec 2026: scripts/deployReconcile.mjs:19,25,60-100 reads the live commit from /api/health and dispatches only deploy-api.yml (DEPLOY_WORKFLOW); .github/workflows/deploy-reconcile.yml:55-62 runs it on CI completion and a */10 clock; the web's only catch-up is event-only (scripts/deployWebCatchUp.mjs:46-57 requires ciConclusion === success and ciHead === mainTip; .github/workflows/deploy-web-catch-up.yml:12-16 fires only on workflow_run: CI completed); .github/workflows/deploy-pages.yml:26-28 has concurrency: group: deploy-pages, cancel-in-progress: false so each push replaces the pending run; :198-235 closes a Deploy failed incident only on a success run. Fix per packet docs/plans/QUEUE-deploy-web-reconcile.md: extend the clock reconcile to the web (read the live web commit from the git-commit meta tag, find the newest green main commit with web-path changes since live, dispatch deploy-pages.yml when behind and no Deploy Web run for that commit is queued/running; keep every Deploy Web gate unchanged), and close a Deploy failed: Deploy Web incident when the live web is healthy and carries a commit newer than the incident's commit (superseded), not only on a success run; red-first tests in scripts/deployReconcile.test.ts and scripts/deployWebCatchUp.test.ts. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUEUE-deploy-web-reconcile.md."
     },
     {
+      "id": "AGENT-ACT-resume-clear",
+      "title": "An agent acting for a seeker cannot clear the person's saved draft resume: DELETE /api/documents/draft is session-only and the agent API has no resume clear route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-clear.md",
+      "tier": 2,
+      "lane": "agent-act-resume-clear",
+      "branch": "agent/queue/agent-act-resume-clear",
+      "status": "todo",
+      "syncedTo": "D-995",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentResumesClear.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-clear.md",
+        "docs/plans/tasks/1333-AGENT-ACT-resume-clear.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
+    },
+    {
       "id": "AUTH-email-link-return",
       "title": "Sign-in email one-click link drops the return destination: a seeker from /ask, a company door, a plan claim or an alert save — and a referrer returning to a shared request — lands on /explore or /referrer-setup instead of the page that asked (D-406)",
       "row": "ROADMAP",
@@ -33985,7 +34029,7 @@
       "lane": "auth-email-link-return",
       "branch": "agent/queue/auth-email-link-return",
       "status": "todo",
-      "syncedTo": "D-994",
+      "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -34006,7 +34050,7 @@
         "docs/plans/tasks/1332-AUTH-email-link-return.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-994 CEO review (seeker journey sign-in return; D-406, D-030, D-049, D-095, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 5285552060e2): shared/emailSignIn.ts:29-34 builds the emailed link as <origin>/sign-in#email-link&e=<email>&c=<code>&p=<plane> with no return destination; GoalSignInPage.tsx:68-80,99-103 reads returnTo only from searchParam on the page URL; send forms post only { email } (GoalSeekerEmailCode.tsx:57,68; GoalReferrerCodeForm.tsx:51,64; GoalSeekerSignIn.tsx:36) and both send routes read only req.body.email (server/_core/seekerEmailCode.ts:64,68,73; server/_core/otpLogin.ts:99,101,111) before server/workEmailOtp.ts:314 builds the link; GoalEmailLinkConfirm.tsx:34-37 navigates to the returnTo prop (defaults /explore seeker, /referrer-setup referrer); emailLinkSignIn.test.tsx:65-77 pins assign(/explore) for a link with no query and :188-196 preserves a query only when the link opens over an existing /sign-in?returnTo= URL, not the email link. Live 21 Dec 2026 (API 29749e918, web 1bec87b3a): GET /sign-in?returnTo=%2Fask 200; opening /sign-in#email-link&e=asha%40example.com&c=123456&p=s clears to bare /sign-in and shows Sign in as asha@example.com with no destination. So a seeker from /ask (saved job link and reasons), /explore/:slug?open=1, /plans?claim=early_to_mid, an alert save or bonus report, or a referrer returning to /request-share/<token>, who clicks the emailed one-click link lands on the default instead of the page that asked, while the code typed in the same tab keeps its destination (GoalSeekerEmailCode.tsx:95); PLANS-claim-signin-return (D-776) and ALERTS-save-signin-return (D-922) only preserve via the sign-in URL; REFER-coverage-invite-goal-otp (D-990) is the invite code in the goal form. Fix per packet docs/plans/AUTH-email-link-return.md: optional returnTo in shared/emailSignIn EmailSignInLink/linkSchema as fragment r, embedded by emailSignInLink only when safeSignInReturnTo(returnTo, origin) yields a same-site non-auth path different from the plane default and link stays <=2048 chars, read by parseEmailSignInHash (unsafe values dropped, send never fails); GoalSignInPage falls back to the link returnTo when the query lacks one; GoalSeekerEmailCode, GoalSeekerSignIn and GoalReferrerCodeForm (new optional returnTo prop) send the current destination when non-default; seekerEmailCode.ts and otpLogin.ts accept optional bounded returnTo and thread it through workEmailOtp.sendCode to signInEmailMessage -> emailSignInLink; step-up/confirm messages unchanged. Red-first tests in shared/emailSignIn.test.ts, server/workEmailOtp.test.ts, server/_core/seekerEmailCode.test.ts, server/_core/otpLogin.test.ts and client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx; focused suites, pnpm check/build, exact-head required CI and live readback through the protected sandbox Testmail path (D-516) where available. No login method, identity, session, schema, migration, switch, environment key, dependency, price, money, legal, privacy or ranking change. Packet docs/plans/AUTH-email-link-return.md."
+      "note": "D-998 CEO review (seeker journey sign-in return; D-406, D-030, D-049, D-095, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 5285552060e2): shared/emailSignIn.ts:29-34 builds the emailed link as <origin>/sign-in#email-link&e=<email>&c=<code>&p=<plane> with no return destination; GoalSignInPage.tsx:68-80,99-103 reads returnTo only from searchParam on the page URL; send forms post only { email } (GoalSeekerEmailCode.tsx:57,68; GoalReferrerCodeForm.tsx:51,64; GoalSeekerSignIn.tsx:36) and both send routes read only req.body.email (server/_core/seekerEmailCode.ts:64,68,73; server/_core/otpLogin.ts:99,101,111) before server/workEmailOtp.ts:314 builds the link; GoalEmailLinkConfirm.tsx:34-37 navigates to the returnTo prop (defaults /explore seeker, /referrer-setup referrer); emailLinkSignIn.test.tsx:65-77 pins assign(/explore) for a link with no query and :188-196 preserves a query only when the link opens over an existing /sign-in?returnTo= URL, not the email link. Live 21 Dec 2026 (API 29749e918, web 1bec87b3a): GET /sign-in?returnTo=%2Fask 200; opening /sign-in#email-link&e=asha%40example.com&c=123456&p=s clears to bare /sign-in and shows Sign in as asha@example.com with no destination. So a seeker from /ask (saved job link and reasons), /explore/:slug?open=1, /plans?claim=early_to_mid, an alert save or bonus report, or a referrer returning to /request-share/<token>, who clicks the emailed one-click link lands on the default instead of the page that asked, while the code typed in the same tab keeps its destination (GoalSeekerEmailCode.tsx:95); PLANS-claim-signin-return (D-776) and ALERTS-save-signin-return (D-922) only preserve via the sign-in URL; REFER-coverage-invite-goal-otp (D-990) is the invite code in the goal form. Fix per packet docs/plans/AUTH-email-link-return.md: optional returnTo in shared/emailSignIn EmailSignInLink/linkSchema as fragment r, embedded by emailSignInLink only when safeSignInReturnTo(returnTo, origin) yields a same-site non-auth path different from the plane default and link stays <=2048 chars, read by parseEmailSignInHash (unsafe values dropped, send never fails); GoalSignInPage falls back to the link returnTo when the query lacks one; GoalSeekerEmailCode, GoalSeekerSignIn and GoalReferrerCodeForm (new optional returnTo prop) send the current destination when non-default; seekerEmailCode.ts and otpLogin.ts accept optional bounded returnTo and thread it through workEmailOtp.sendCode to signInEmailMessage -> emailSignInLink; step-up/confirm messages unchanged. Red-first tests in shared/emailSignIn.test.ts, server/workEmailOtp.test.ts, server/_core/seekerEmailCode.test.ts, server/_core/otpLogin.test.ts and client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx; focused suites, pnpm check/build, exact-head required CI and live readback through the protected sandbox Testmail path (D-516) where available. No login method, identity, session, schema, migration, switch, environment key, dependency, price, money, legal, privacy or ranking change. Packet docs/plans/AUTH-email-link-return.md."
     }
   ]
 }

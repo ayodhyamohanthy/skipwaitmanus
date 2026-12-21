@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AUTH-email-link-return.md` |
 | Depends on | none |
 | Tracked issue | none open (filed with this packet) |
-| Checked | main `5285552060e2`, D-994 |
+| Checked | main `5285552060e2`, D-998 |
 
 ## Why
 
@@ -130,5 +130,5 @@ covers the emailed link's missing return destination (assignments and open PRs c
 
 ## Status
 
-- `AUTH-email-link-return`: registered by CEO review D-994 on 21 Dec 2026 (main `5285552060e2`);
+- `AUTH-email-link-return`: registered by CEO review D-998 on 21 Dec 2026 (main `5285552060e2`);
   build not started.
