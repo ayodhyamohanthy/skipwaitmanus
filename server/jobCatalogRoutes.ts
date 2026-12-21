@@ -18,6 +18,7 @@ import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } f
 import { captureServerError } from "./sentry";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
+import { readOneSource } from "./jobSources/sync";
 
 export type StoredCatalogJob = {
   id: number;
@@ -53,7 +54,7 @@ export type JobCatalogStore = {
   findCompanyBySlug(slug: string): Promise<{ id: number; slug: string } | null>;
   getSourceForCompany(companyId: number): Promise<StoredJobSource | null>;
   listCatalogJobs(companyId: number): Promise<StoredCatalogJob[]>;
-  createJobSource(input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string }): Promise<{ id: number; status: "unverified" }>;
+  createJobSource(input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified"; lastCount?: number; lastFetchedAt?: Date }): Promise<{ id: number; status: "verified" | "unverified" }>;
 };
 
 export type JobCatalogRouteDeps = {
@@ -63,7 +64,25 @@ export type JobCatalogRouteDeps = {
   store: JobCatalogStore;
   maybeRefresh: (source: CatalogSourceRow) => void;
   now?: () => Date;
+  /** Reads the board once before a source is created, the same reader the catalog sync uses. */
+  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
 };
+
+/**
+ * JOBS-sources-review (D-573 follow-up, owner, Dec 21 2026): an admin attaches a board only after it answers as
+ * that provider's own board. The create route used to leave every source "unverified", the catalog sync reads
+ * only "verified" and "failing", and no route could verify one, so an attached board was never fetched. Reading
+ * the board here keeps the evidence requirement instead of trusting the admin: a wrong token fails at the door.
+ */
+async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+  const read = await readOneSource({
+    id: 0, companyId: 0, provider: input.provider, boardToken: input.boardToken, evidenceUrl: input.evidenceUrl,
+    status: "unverified", lastFetchedAt: null, etag: null, lastCount: null,
+  } as CatalogSourceRow);
+  const result = read.result;
+  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer" };
+  return { ok: true, jobs: result.notModified ? 0 : result.jobs.length };
+}
 
 const STALE_AFTER_MS = 60 * 60 * 1000; // fetch on open when older than 1 hour
 const REFRESH_CACHE_MS = 60 * 1000; // at most one refresh trigger per minute
@@ -201,9 +220,24 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!parsed.success) return res.status(400).json({ error: "Invalid job source" });
     const company = await deps.store.findCompanyBySlug(parsed.data.companySlug);
     if (!company) return res.status(404).json({ error: "Unknown company" });
-    const source = await deps.store.createJobSource({ companyId: company.id, provider: parsed.data.provider, boardToken: parsed.data.boardToken, evidenceUrl: parsed.data.evidenceUrl });
+    const read = await (deps.readBoard ?? readBoardOnce)({
+      provider: parsed.data.provider, boardToken: parsed.data.boardToken, evidenceUrl: parsed.data.evidenceUrl,
+    });
+    if (!read.ok) {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.create_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
+      return res.status(422).json({
+        error: `The board did not answer as a ${parsed.data.provider} board for this token: ${read.reason ?? "no jobs returned"}`,
+        code: "board_unproven",
+      });
+    }
+    // The count the read just produced is recorded with the source, so a board that answered once and never again
+    // can be told apart from one that is genuinely empty: lastCount says what it held, lastFetchedAt says when.
+    const source = await deps.store.createJobSource({
+      companyId: company.id, provider: parsed.data.provider, boardToken: parsed.data.boardToken, evidenceUrl: parsed.data.evidenceUrl,
+      status: "verified", lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))(),
+    });
     void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.created", outcome: "success", resourceType: "company_job_source", resourceId: source.id }).catch(() => undefined);
-    res.status(201).json({ source });
+    res.status(201).json({ source: { ...source, jobs: read.jobs } });
   });
 }
 
@@ -243,9 +277,9 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       }));
     },
     async createJobSource(input) {
-      const result = await db.insert(companyJobSources).values({ ...input, status: "unverified" });
+      const result = await db.insert(companyJobSources).values({ ...input, status: input.status ?? "unverified" });
       const id = Number((result as Array<{ insertId?: number }>)[0]?.insertId ?? 0);
-      return { id, status: "unverified" };
+      return { id, status: input.status ?? "unverified" };
     },
   };
 }
