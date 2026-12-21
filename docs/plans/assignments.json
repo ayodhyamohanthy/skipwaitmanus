@@ -33977,6 +33977,31 @@
       "note": "D-982 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-890, D-388, D-827, D-212, D-520, D-200, D-085): live 21 Dec 2026 (main 429a4cd37, 02:18Z): https://skipwait.me/ serves git-commit 1bec87b3a (last successful Deploy Web run 2026-12-20T21:48:25Z) while main is 429a4cd37 and 78 web-path files changed between them; https://skipwait.me/api/health serves d9d5eb90d; Deploy Web runs since 1bec87b3a are cancelled/failed/in_progress/pending (run 50708653927, head 517447baa, 01:37Z, stuck in release-gate waiting for CI on 517447baa, queued since 01:37Z; run 50712968122, head 2b3f3afde, pending); incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages), opened 2026-12-20T23:30:25Z for the cancelled run on 0e26cfb76) is open and holds light 7 red. Code read 21 Dec 2026: scripts/deployReconcile.mjs:19,25,60-100 reads the live commit from /api/health and dispatches only deploy-api.yml (DEPLOY_WORKFLOW); .github/workflows/deploy-reconcile.yml:55-62 runs it on CI completion and a */10 clock; the web's only catch-up is event-only (scripts/deployWebCatchUp.mjs:46-57 requires ciConclusion === success and ciHead === mainTip; .github/workflows/deploy-web-catch-up.yml:12-16 fires only on workflow_run: CI completed); .github/workflows/deploy-pages.yml:26-28 has concurrency: group: deploy-pages, cancel-in-progress: false so each push replaces the pending run; :198-235 closes a Deploy failed incident only on a success run. Fix per packet docs/plans/QUEUE-deploy-web-reconcile.md: extend the clock reconcile to the web (read the live web commit from the git-commit meta tag, find the newest green main commit with web-path changes since live, dispatch deploy-pages.yml when behind and no Deploy Web run for that commit is queued/running; keep every Deploy Web gate unchanged), and close a Deploy failed: Deploy Web incident when the live web is healthy and carries a commit newer than the incident's commit (superseded), not only on a success run; red-first tests in scripts/deployReconcile.test.ts and scripts/deployWebCatchUp.test.ts. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUEUE-deploy-web-reconcile.md."
     },
     {
+      "id": "AGENT-ACT-resume-clear",
+      "title": "An agent acting for a seeker cannot clear the person's saved draft resume: DELETE /api/documents/draft is session-only and the agent API has no resume clear route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-clear.md",
+      "tier": 2,
+      "lane": "agent-act-resume-clear",
+      "branch": "agent/queue/agent-act-resume-clear",
+      "status": "todo",
+      "syncedTo": "D-995",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentResumesClear.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-clear.md",
+        "docs/plans/tasks/1333-AGENT-ACT-resume-clear.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
+    },
+    {
       "id": "PICKER-merged-pr-resync",
       "title": "SEARCH-api-paging is still todo while its own branch PR #3638 merged and no landed report exists: consult a task row's own branch PR after D-926 and D-972 and hand a verification re-sync, not a build (D-986)",
       "row": "ROADMAP",
