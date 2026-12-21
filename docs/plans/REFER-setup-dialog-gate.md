@@ -111,4 +111,4 @@ login, identity, privacy, legal-text or ranking-order change. The server session
 
 ## Status
 
-- REFER-setup-dialog-gate: registered — CEO review D-969 — 2026-12-21 — branch agent/queue/refer-setup-dialog-gate.
+- REFER-setup-dialog-gate: done — 8aeb71121 — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — branch agent/queue/refer-setup-dialog-gate. `GoalSetupDialog` gates on the page's `useReferrerAccess` verdict (`checking` `GoalSkeletonRows`, `error` retryable `GoalErrorState` with `access.retry`, `code_required` `GoalWorkEmailStepUp`, `unverified`/`verified` keep the existing steps; `fetchCapacitySettings` enabled only for `unverified`/`verified`); red-first `referrerGoal.test.tsx` 4 failed then 27 pass; affected referrer suites 123 pass; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` green on main `9110c138a`; full vitest 28,432 passed with the 3 known macOS temp-path script failures and 2 load flakes that pass alone; PR #4187.
