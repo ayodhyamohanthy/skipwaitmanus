@@ -33975,6 +33975,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-982 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-890, D-388, D-827, D-212, D-520, D-200, D-085): live 21 Dec 2026 (main 429a4cd37, 02:18Z): https://skipwait.me/ serves git-commit 1bec87b3a (last successful Deploy Web run 2026-12-20T21:48:25Z) while main is 429a4cd37 and 78 web-path files changed between them; https://skipwait.me/api/health serves d9d5eb90d; Deploy Web runs since 1bec87b3a are cancelled/failed/in_progress/pending (run 50708653927, head 517447baa, 01:37Z, stuck in release-gate waiting for CI on 517447baa, queued since 01:37Z; run 50712968122, head 2b3f3afde, pending); incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages), opened 2026-12-20T23:30:25Z for the cancelled run on 0e26cfb76) is open and holds light 7 red. Code read 21 Dec 2026: scripts/deployReconcile.mjs:19,25,60-100 reads the live commit from /api/health and dispatches only deploy-api.yml (DEPLOY_WORKFLOW); .github/workflows/deploy-reconcile.yml:55-62 runs it on CI completion and a */10 clock; the web's only catch-up is event-only (scripts/deployWebCatchUp.mjs:46-57 requires ciConclusion === success and ciHead === mainTip; .github/workflows/deploy-web-catch-up.yml:12-16 fires only on workflow_run: CI completed); .github/workflows/deploy-pages.yml:26-28 has concurrency: group: deploy-pages, cancel-in-progress: false so each push replaces the pending run; :198-235 closes a Deploy failed incident only on a success run. Fix per packet docs/plans/QUEUE-deploy-web-reconcile.md: extend the clock reconcile to the web (read the live web commit from the git-commit meta tag, find the newest green main commit with web-path changes since live, dispatch deploy-pages.yml when behind and no Deploy Web run for that commit is queued/running; keep every Deploy Web gate unchanged), and close a Deploy failed: Deploy Web incident when the live web is healthy and carries a commit newer than the incident's commit (superseded), not only on a success run; red-first tests in scripts/deployReconcile.test.ts and scripts/deployWebCatchUp.test.ts. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUEUE-deploy-web-reconcile.md."
+    },
+    {
+      "id": "REFER-queue-routing-unknown",
+      "title": "The /queue empty state treats a failed routing read as at-capacity: a paused or active referrer sees \"Ready to help?\" and an Open referral capacity button when /api/referrer/home fails (D-055, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-routing-unknown.md",
+      "tier": 2,
+      "lane": "refer-queue-routing-unknown",
+      "branch": "agent/queue/refer-queue-routing-unknown",
+      "status": "todo",
+      "syncedTo": "D-996",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-routing-unknown.md",
+        "docs/plans/tasks/1335-REFER-queue-routing-unknown.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-996 CEO review (referrer journey review/accept; D-055, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 528555206): MyCompanyInbox.tsx:151-168 fetches /api/referrer/home and /api/referrer-preferences with .catch(() => null) (:158-159) and sets routingState to null for any failed, malformed or missing answer (:162); the empty-queue branch (:348-361) shows New requests are paused only for paused, No requests right now. only for active, and falls through to Ready to help? with Open referral capacity for everything else including null, which POSTs /api/company-referrals/availability/open with slotCount 1 (:240-247). A paused or active referrer whose /api/referrer/home read fails transiently sees a nudge and a button that allocates a referral slot, contradicting their pause, with no error or retry for the failed routing read. Tests pin paused/active/at_capacity (myCompanyInbox.pendingStates.test.tsx:156-204) but not the failed read. Fix per packet docs/plans/REFER-queue-routing-unknown.md: track the routing read separately from the queue read and, when the queue is empty and the routing state is unknown, show an honest retryable We couldn't check your referral capacity state with a retry that re-reads /api/referrer/home, never Ready to help? or Open referral capacity; keep paused, active (email on/off/unknown) and at_capacity unchanged; red-first tests in client/src/pages/myCompanyInbox.pendingStates.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-routing-unknown.md."
     }
   ]
 }
