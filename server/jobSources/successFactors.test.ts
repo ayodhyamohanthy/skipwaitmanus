@@ -104,6 +104,25 @@ describe("SuccessFactors admission is per tenant (D-1033)", () => {
     expect(result).toEqual({ ok: false, reason: "invalid_input" });
   });
 
+  it("stops on the portal's own total, not on a page cap (page-cap row, 22 Dec 2026)", async () => {
+    const total = 2487;
+    const rowsFor = (start: number) => Array.from({ length: 25 }, (_, i) => `<tr class="data-row"><td class="colTitle"><span class="jobTitle hidden-phone"><a href="/job/Role-${start + i}/9000${start + i}/" class="jobTitle-link">Role ${start + i}</a></span></td><td class="colLocation"><span class="jobLocation">Bengaluru, IN</span></td><td class="colDate"><span class="jobDate">Dec 21, 2026</span></td></tr>`).join("");
+    const seen: number[] = [];
+    const fetchImpl = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      seen.push(start);
+      const body = `<html><body><table><tbody>${rowsFor(start)}</tbody></table><span class="paginationLabel">Results <b>${start + 1} – ${start + 25}</b> of <b>${total}</b></span></body></html>`;
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const result = await fetchSuccessFactorsJobBoard({ provider: "successfactors", boardToken: "southasiacareers.deloitte.com" }, { fetchImpl });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The portal says 2,487, so the read walks 100 pages of 25 and stops; the old 60-page cap returned 1,500.
+    expect(result.jobs).toHaveLength(2500);
+    expect(seen).toHaveLength(Math.ceil(total / 25));
+    expect(new Set(result.jobs.map(job => job.externalId)).size).toBe(2500);
+  });
+
   it("walks pages by startrow until a page adds nothing new", async () => {
     const seen: string[] = [];
     const fetchImpl = (async (url: string) => {

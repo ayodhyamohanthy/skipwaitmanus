@@ -63,6 +63,11 @@ export function decisionIdViolations({ head = "", main = "", base = "", headMigr
     if (count > 1) violations.push(`${id} appears ${count} times in ${DECISIONS} on this head. Renumber the newer row to the next free ID, ${nextId} (highest on origin/main + 1).`);
   }
 
+  // PROCESS-id-assign (owner, 22 Dec 2026): an id is assigned where the row lands, so a register that
+  // still reads D-PENDING has skipped the assigner - the placeholder is never a decision id.
+  const pendingOnMain = String(main ?? "").split("\n").filter(line => /^\| D-PENDING \|/.test(line)).length;
+  if (pendingOnMain > 0) violations.push(`${DECISIONS} on origin/main carries ${pendingOnMain} row(s) reading D-PENDING. Run node scripts/decision-id-assign.mjs and land the ids.`);
+
   const mainById = new Map(mainRows.map(r => [r.id, r]));
   const added = new Set();
   for (const r of headRows) {
