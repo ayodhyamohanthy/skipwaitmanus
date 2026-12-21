@@ -70,7 +70,10 @@ export async function applyCompanyImportPlan(plan: CompanyImportPlan, rows: read
   if (plan.planHash !== planHashOf(rows)) throw new Error("The list changed since it was previewed");
   const created: number[] = [];
   const skipped: string[] = [];
-  for (const [index, planRow] of plan.rows.entries()) {
+  // A plain index loop, not `plan.rows.entries()`: the project's target does not downlevel an ArrayIterator,
+  // so `for...of` over it fails typecheck (TS2802) and the whole import would never compile.
+  for (let index = 0; index < plan.rows.length; index += 1) {
+    const planRow = plan.rows[index]!;
     if (planRow.decision !== "add") continue;
     const row = rows[index];
     if (!row) continue;
