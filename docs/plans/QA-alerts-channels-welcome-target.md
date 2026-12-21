@@ -85,4 +85,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- QA-alerts-channels-welcome-target: done — 69cc6f8f5 — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/qa-alerts-channels-welcome-target; takeover new-provider-18/deepseekv4.1-flash-1214 · c24c merged latest main to clear the shared-file-drift queue gate.
+- QA-alerts-channels-welcome-target: done — 69cc6f8f5 — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/qa-alerts-channels-welcome-target; takeover new-provider-18/deepseekv4.1-flash-1214 · c24c merged latest main to clear the shared-file-drift queue gate; fixed the unawaited `expect(...).toBeVisible()` on the Channel group after Disconnect (it raced the 15 s poll and failed the 390 journey in CI run 50734755277) to `await expect(...)`.
