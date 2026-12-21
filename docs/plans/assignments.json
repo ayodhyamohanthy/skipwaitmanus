@@ -10325,7 +10325,7 @@
       "tier": 2,
       "lane": "qa-alerts-channels-welcome-target",
       "branch": "agent/queue/qa-alerts-channels-welcome-target",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-880",
       "dependsOn": [],
       "owns": [
@@ -31737,6 +31737,30 @@
       "note": "D-856 CEO review (seeker journey, search and location typeahead; D-850, D-816, D-793, D-804, D-837, D-628, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 23489aaf5, API f3d46a346, web aa70aba2f): GET /api/locations?q=london%20uk answers [] while ?q=london,%20uk answers London, England, United Kingdom; austin%20tx [] vs austin,%20tx Austin, Texas, United States; new%20york%20ny [] vs new%20york,%20ny New York City, New York, United States; san%20francisco%20ca [] vs san%20francisco,%20ca San Francisco, California, United States; bengaluru%20india [] vs bengaluru,%20india Bengaluru, Karnataka, India; GET /api/jobs/results?q=engineer%20in%20london%20uk answers total 2 with no splitQuery/splitLocation while engineer%20in%20london answers 488 with splitQuery engineer, splitLocation london; austin%20tx 4 vs 201; new%20york%20ny 1 vs 1059; san%20francisco%20ca 3 vs 1804; toronto%20on 16 vs 233; sydney%20nsw 0 vs 68; bengaluru%20india 1 with splitQuery engineer in bengaluru, splitLocation india vs 334; GET /api/search?q=engineer%20in%20london%20uk&locationDetails=1 answers kind job-title, jobs [], no locationResult while engineer%20in%20london answers 20 jobs with locationResult matched. Cause: server/locationSearch.ts:226-251 splitTrailingLocation accepts a tail only as an exact gazetteer place or country alias (:245-247) and skips a one-word tail of two characters or fewer unless it follows in (:241); server/locationSearch.ts:63-69 withCountryQualifiers and :96-111 withRegionQualifiers split on commas (query.split(\",\")), so the qualifier rewriting only runs on a comma-qualified tail; server/jobPlaces.ts:81-101 already holds the country names and US/CA/AU postal codes. Fix: in server/locationSearch.ts, when the query or tail has no comma and no direct match, try the last word as a qualifier (country alias or region postal code from the same tables), rewrite as <head>, <qualifier> and run the existing comma-qualifier path; findLocationSuggestions returns the resolved place; splitTrailingLocation tries the same rewrite before deciding the tail is not a place so the longest tail wins (engineer in london uk -> engineer + london uk 488; austin tx 201; new york ny 1059; san francisco ca 1804; toronto on 233; sydney nsw 68; bengaluru india -> engineer + bengaluru india 334 instead of india alone); keep D-793/D-804/D-816/D-837/D-829/D-789 rules, the comma-qualified path (D-850), the typeahead, the filter and every existing fixture unchanged; a tail that resolves to no place stays unsplit; a qualifier word that is a job-title, employment-type, career-stage or common-word place alias is never read as a qualifier; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-place-space-qualifier.md."
     },
     {
+      "id": "SEARCH-place-typo-query",
+      "title": "A misspelled place in a search query answers 0 jobs with no correction: \"engineer in banglore\" 0 (not 333), \"engineer in hyderbad\" 0 (not 24), \"engineer in berln\" 0 (not 136, and suggests a company correction instead), \"engineer in singapre\" 0 (not 214), \"engineer in tornto\" 0 (not 233), and the location typeahead suggests nothing for \"banglore\" and Thornton for \"tornto\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-place-typo-query.md",
+      "tier": 2,
+      "lane": "search-place-typo-query",
+      "branch": "agent/queue/search-place-typo-query",
+      "status": "todo",
+      "syncedTo": "D-960",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "server/locationRoutes.test.ts",
+        "docs/plans/SEARCH-place-typo-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-960 CEO review (seeker journey, search; D-498, D-835, D-862, D-804, D-815, D-837, D-795, D-770, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 583ae51dd, API de39dc424, web aa70aba2f): GET /api/jobs/results?q=engineer%20in%20banglore&offset=0 answers total 0 with no split while q=engineer%20in%20bengaluru answers 333 (splitQuery engineer, splitLocation bengaluru); hyderbad 0 vs 24, mumbia 0 vs 14, delhy 0 vs 8, berln 0 vs 136, singapre 0 vs 214, tornto 0 vs 233, chicaog 0 vs 84; londn 269 (splitLocation londn) vs 485 and sydny 39 vs 68 only from accidental gazetteer aliases Londn/Sydny; GET /api/locations?q=banglore, hyderbad, berln, singapre, chicaog -> suggestions []; q=tornto -> Thornton, Colorado; GET /api/search?q=engineer%20in%20banglore&locationDetails=1&typos=1&offset=0 -> total 0, kind job-title, no locationResult; q=engineer%20in%20berln -> total 0, correctedQuery IBM engineer; /jobs?q=engineer%20in%20banglore renders 0 jobs match this search.; /explore?q=engineer%20in%20banglore renders No matching companies yet. Code on main 583ae51dd: server/locationSearch.ts:140-159 mergedMatches exact/prefix only, :161-234 findLocationSuggestions, :236-253 guards, :256-288 splitTrailingLocation exact only, :294-315 splitLeadingLocation exact only; server/jobExplorerStore.ts:541-551 typedSplitPlace falls back to folded, :817-819,:857 apply split; server/search.ts:511-524 typedPlace, :829-838 split, :1140-1179 company-only typo block; server/locationRoutes.ts:18-40 /api/locations; server/data/gazetteer.json (Bengaluru alias Bangalore, London alias Londn, Sydney alias Sydny). Task: add correctPlaceName(phrase, index?) in server/locationSearch.ts using Damerau-Levenshtein distance 1 over folded gazetteer names/asciiNames/aliases and everyday country names for unknown single-word candidates of 4+ letters, skipping job-search/employment-type/career-stage/title/common-word aliases, preferring canonical name/asciiName matches and highest population (banglore->bengaluru, hyderbad->hyderabad, mumbia->mumbai, delhy->delhi, berln->berlin, singapre->singapore, tornto->toronto, chicaog->chicago, sydny->sydney, londn->london); use it in splitTrailingLocation and splitLeadingLocation only after the exact match fails for an eligible single-word tail/head, returning the corrected folded place so /jobs and /api/search apply the corrected Location filter with no caller change; offer the corrected place first in findLocationSuggestions when a single-word query has no exact gazetteer match (banglore -> Bengaluru, tornto -> Toronto, not Thornton); keep the split before the company-typo block so engineer in berln&typos=1 answers Berlin jobs with locationResult {location: berlin, state: matched, query: engineer} and no correctedQuery IBM engineer; keep every exact place, alias, country name, listed company and control (engineer in bengaluru, engineer in bangalore, engineer in san francisco, london engineer, remote in india, new grad, social media, data center, part time, full time, engineer in jobs, remote roles, short words, unknown gibberish) unchanged; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.test.ts, server/locationRoutes.test.ts. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.test.ts and server/locationRoutes.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, client, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-place-typo-query.md."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-from-home-in-place-query.md",
       "syncedTo": "D-861",
@@ -33557,7 +33581,7 @@
       "tier": 2,
       "lane": "refer-setup-dialog-gate",
       "branch": "agent/queue/refer-setup-dialog-gate",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-969",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33696,7 +33720,7 @@
       "tier": 2,
       "lane": "search-careers-refusal-none",
       "branch": "agent/queue/search-careers-refusal-none",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-991",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33847,7 +33871,7 @@
       "tier": 2,
       "lane": "deploy-incident-4166",
       "branch": "agent/queue/deploy-incident-4166",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-977",
       "dependsOn": [],
       "epic": "QUEUE",
@@ -34019,6 +34043,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
+    },
+    {
+      "id": "REFER-verify-company-default",
+      "title": "/verify preselects Wipro for every referrer: start with no company selected, disable Continue until the referrer picks one, and update the tests (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-company-default.md",
+      "tier": 2,
+      "lane": "refer-verify-company-default",
+      "branch": "agent/queue/refer-verify-company-default",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/REFER-verify-company-default.md",
+        "docs/plans/tasks/1334-REFER-verify-company-default.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-997 CEO review (D-515 stand-in, referrer journey verify; D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 64fe17ae8): client/src/pages/goal/verify/GoalVerify.tsx:34 defines DEFAULT_COMPANY = \"wipro\" and :163 sets selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0], so the company step (Pick the company you can open a work email at today., :288) opens with Wipro checked (:308-311) and Continue enabled (:328); after Continue the email step says Your Wipro email with placeholder you@wipro.com (:174-176), and a referrer from any other company who types their real email is told This doesn't match Wipro. Wipro emails end in @wipro.com. and has to go Back and pick their company; client/src/pages/verifyGoal.test.tsx:123-130 pins the Wipro default. Fix per packet docs/plans/REFER-verify-company-default.md: in GoalVerify.tsx remove DEFAULT_COMPANY, start const [company, setCompany] = useState(\"\"), derive const selected = companies.find(item => item.slug === company), and disable Continue until a company is picked (disabledReason={selected ? undefined : companies.length ? \"Pick your company first\" : \"No company is open for verification yet\"}); red-first tests in client/src/pages/verifyGoal.test.tsx (no company checked on arrival and Continue disabled with Pick your company first; picking Wipro then Continue still shows Your Wipro email and you@wipro.com; picking another company such as TCS shows Your TCS email and you@tcs.com). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-company-default.md."
     }
   ]
 }

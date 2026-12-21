@@ -58,6 +58,9 @@ MOVED_SURFACES.add("components/requests/CompanyResponseTime.tsx");
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
 MOVED_SURFACES.add("components/referrer-home/ColleagueInviteCard.tsx");
+// JOBS-index-seed-boards / company import (D-607 lane): the admin import page is new and goal-native, mounted only
+// by the admin route, and it reads the plan from the import API rather than any kit surface.
+MOVED_SURFACES.add("pages/AdminCompanyImport.tsx");
 // OPEN-referrer-cards (D-425/D-471): the anonymous cards and role-tied interest step, new and goal-native,
 // mounted only by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on; off on main.
 MOVED_SURFACES.add("components/referrer-home/OpenCandidates.tsx");
