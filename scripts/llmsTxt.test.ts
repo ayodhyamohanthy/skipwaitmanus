@@ -701,4 +701,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the app id, never the app's name, description, website, redirect URLs, webhook URL or client id");
     expect(line).toContain("never a client secret");
   });
+
+  it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("sending that person's own product feedback through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/feedback/screenshot"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/feedback`");
+    expect(line).toContain("`/feedback/screenshot`");
+    expect(line).toContain("`POST /api/agent/v1/feedback` needs the `send` scope");
+    expect(line).toContain("same strict body as the person's Give Feedback modal");
+    expect(line).toContain("same 20-per-day cap, verified-account attribution vs anonymous choice and idempotent `clientRequestId` replay");
+    expect(line).toContain("answers `201 { ok: true, publicRef }` and returns 409 for changed content under the same id");
+    expect(line).toContain("`POST /api/agent/v1/feedback/screenshot` needs the `send` scope");
+    expect(line).toContain("raw PNG, JPEG or WebP bytes up to 5 MB with `X-Feedback-Request-Id` and `X-Feedback-Send-As-User`");
+    expect(line).toContain("answers `201 { uploadId }`");
+    expect(line).toContain("the audit log records only the public reference, never the description, steps, diagnostics, contact email or screenshot");
+  });
 });

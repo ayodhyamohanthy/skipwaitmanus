@@ -190,6 +190,15 @@ import type { PublicCompany } from "../shared/companies";
 import { COMPANY_SLUG_PATTERN } from "../shared/companies";
 import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
+import {
+  GIVE_FEEDBACK_ENABLED, feedbackScreenshotUploadRequestSchema, feedbackScreenshotUploadResultSchema,
+  feedbackSubmissionResultSchema, feedbackSubmissionSchema, validateFeedbackScreenshot,
+  type FeedbackSubmission, type FeedbackSubmissionResult,
+} from "../shared/feedback";
+import { FeedbackSessionError } from "./feedbackSession";
+import { agentFeedbackActor } from "./feedbackIdentity";
+import { FeedbackStoreError, type FeedbackActor } from "./feedbackStoreTypes";
+import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
@@ -664,6 +673,20 @@ export type SeekerAgentRouteDeps = {
   companyBonusReports?: {
     enabled?: () => boolean;
     report: (userId: number, slug: string, input: BonusReportInput) => Promise<"created" | "limited" | "not_found">;
+  };
+  /**
+   * D-443 (2), D-981 (AGENT-ACT-feedback): the person's own product feedback
+   * (`createFeedbackStore().submit` and the screenshot service), always on the
+   * grant owner's own account row; the strict submission schema, 20-per-day cap,
+   * verified-account vs anonymous choice and idempotent clientRequestId replay
+   * stay single-sourced. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to GIVE_FEEDBACK_ENABLED.
+   */
+  feedback?: {
+    enabled?: () => boolean;
+    account: (userId: number) => Promise<{ userId: number; canonicalPersonId: number | null; verifiedEmail: string | null } | null>;
+    submit: (input: FeedbackSubmission, actor: FeedbackActor, now: Date) => Promise<FeedbackSubmissionResult>;
+    screenshots?: FeedbackScreenshotService | null;
   };
   /**
    * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker referral balance and
@@ -4284,6 +4307,145 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
+    }
+  });
+
+  // ---- AGENT-ACT-feedback (D-443 (2), D-981): the grant owner's own product feedback ----
+  // Same feedback store, strict submission schema, 20-per-day cap, verified-account vs anonymous
+  // choice and idempotent clientRequestId replay as the person's own Give Feedback modal. Sending
+  // needs the existing `send` scope. The audit detail names only the public reference (submit) and
+  // never the description, steps, diagnostics, contact email or screenshot.
+  const feedbackLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const feedbackOn = () => (deps.feedback?.enabled ? deps.feedback.enabled() : GIVE_FEEDBACK_ENABLED);
+  const FEEDBACK_STORE_STATUS: Readonly<Record<string, number>> = {
+    invalid_submission: 400, identity_required: 401, account_unavailable: 403,
+    conflict: 409, rate_limited: 429, invalid_screenshot: 400, storage_unavailable: 503,
+  };
+  const FEEDBACK_STORE_ERROR: Readonly<Record<string, string>> = {
+    invalid_submission: "Check your feedback and try again.",
+    identity_required: "Sign in with a verified email to send feedback as your account, or untick that option.",
+    account_unavailable: "Your account is not available for feedback right now.",
+    conflict: "That feedback request was already used for different content. Start a new submission.",
+    rate_limited: "You have sent a lot of feedback today. Try again later.",
+    invalid_screenshot: "That screenshot could not be used. Remove it and submit again.",
+    storage_unavailable: "Feedback is unavailable right now. Please try again.",
+  };
+  const FEEDBACK_UNAVAILABLE = "Feedback is unavailable right now. Please try again.";
+  const FEEDBACK_SCREENSHOT_UNAVAILABLE = "Screenshot upload is temporarily unavailable. Remove the screenshot to submit now, or try again later.";
+  const FEEDBACK_SCREENSHOT_BAD = "That screenshot could not be verified as a PNG, JPEG, or WebP image.";
+  const FEEDBACK_SCREENSHOT_SIZE = "Upload a PNG, JPEG or WebP screenshot up to 5 MB.";
+  const FEEDBACK_SCREENSHOT_NO_REQUEST = "Start a feedback submission before uploading a screenshot.";
+  const FEEDBACK_SCREENSHOT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+  const FEEDBACK_SCREENSHOT_MAX_BYTES = 5_242_880;
+  const feedbackStoreFailure = (res: Response, error: unknown, action: string, grant: GrantRow): void => {
+    if (error instanceof FeedbackStoreError) {
+      if (error.code === "rate_limited") setRetryAfter(res, 60);
+      const status = FEEDBACK_STORE_STATUS[error.code] ?? 503;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: status < 500 ? "denied" : "failure", detail: error.code });
+      noStore(res).status(status).json({ error: FEEDBACK_STORE_ERROR[error.code] ?? FEEDBACK_UNAVAILABLE });
+      return;
+    }
+    if (error instanceof FeedbackSessionError) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: error.code });
+      noStore(res).status(error.status).json({ error: FEEDBACK_UNAVAILABLE });
+      return;
+    }
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+    noStore(res).status(503).json({ error: FEEDBACK_UNAVAILABLE });
+  };
+
+  app.post("/api/agent/v1/feedback", feedbackLimit, async (req, res) => {
+    const action = "agent.feedback_submit";
+    if (!deps.enabled() || !feedbackOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
+    }
+    const parsed = feedbackSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your feedback and try again." });
+    }
+    if (parsed.data.contactEmail != null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Account contact comes from the verified session" });
+    }
+    if (!deps.feedback) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: FEEDBACK_UNAVAILABLE });
+    }
+    try {
+      const account = await deps.feedback.account(grant.userId);
+      const actor = agentFeedbackActor(grant.id, parsed.data.clientRequestId, account);
+      const result = await deps.feedback.submit(parsed.data, actor, new Date(nowMs()));
+      const view = feedbackSubmissionResultSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `feedback ${view.publicRef}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      feedbackStoreFailure(res, error, action, grant);
+    }
+  });
+
+  const feedbackScreenshotGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled() || !feedbackOn()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  app.post("/api/agent/v1/feedback/screenshot", feedbackScreenshotGate, feedbackLimit, express.raw({ type: () => true, limit: FEEDBACK_SCREENSHOT_MAX_BYTES }), (error: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (error) { noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE }); return; }
+    next();
+  }, async (req: Request, res: Response) => {
+    const action = "agent.feedback_screenshot";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
+    }
+    const rawRequestId = req.headers["x-feedback-request-id"];
+    const rawSendAsUser = req.headers["x-feedback-send-as-user"];
+    const requestId = feedbackScreenshotUploadRequestSchema.shape.clientRequestId.safeParse(typeof rawRequestId === "string" ? rawRequestId : "");
+    const sendAsUser = (typeof rawSendAsUser === "string" ? rawSendAsUser : "") === "true";
+    if (!requestId.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_NO_REQUEST });
+    }
+    const metaParsed = feedbackScreenshotUploadRequestSchema.safeParse({ clientRequestId: requestId.data, sendAsUser });
+    if (!metaParsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the screenshot upload details and try again." });
+    }
+    const rawContentType = req.headers["content-type"];
+    const contentType = (typeof rawContentType === "string" ? rawContentType : "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const rawBody = req.body;
+    if (!FEEDBACK_SCREENSHOT_TYPES.has(contentType) || Array.isArray(rawBody) || typeof rawBody === "string" || !Buffer.isBuffer(rawBody) || rawBody.length === 0 || rawBody.length > FEEDBACK_SCREENSHOT_MAX_BYTES) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
+      return noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE });
+    }
+    const bytes = new Uint8Array(rawBody);
+    const validation = validateFeedbackScreenshot(bytes, contentType);
+    if (!validation.ok) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
+      return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_BAD });
+    }
+    if (!deps.feedback?.screenshots) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: FEEDBACK_SCREENSHOT_UNAVAILABLE });
+    }
+    try {
+      const account = await deps.feedback.account(grant.userId);
+      const actor = agentFeedbackActor(grant.id, metaParsed.data.clientRequestId, account);
+      const result = await deps.feedback.screenshots.upload(metaParsed.data, bytes, contentType, actor, new Date(nowMs()));
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: result.status < 500 ? "denied" : "failure", detail: `upload ${result.status}` });
+        return noStore(res).status(result.status).json({ error: result.error });
+      }
+      const view = feedbackScreenshotUploadResultSchema.parse({ uploadId: result.uploadId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      feedbackStoreFailure(res, error, action, grant);
     }
   });
 
