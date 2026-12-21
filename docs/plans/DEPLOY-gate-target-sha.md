@@ -97,4 +97,9 @@ change.
 
 ## Status
 
-- DEPLOY-gate-target-sha: in progress — DeepSeek V4.1 Flash · 91f3 — 2026-12-21 — branch agent/queue/deploy-gate-target-sha — red-first tests next.
+- DEPLOY-gate-target-sha: done — d191a24c7 — DeepSeek V4.1 Flash · 91f3 — 2026-12-21 — branch agent/queue/deploy-gate-target-sha. The release gate now judges RELEASE_TARGET_SHA when it is a full 40-hex commit, and all three API gate steps pass the resolved target; migrate-db reads it through source-retirement, keeping its pinned needs unchanged.
+- Evidence — DEPLOY-gate-target-sha — DeepSeek V4.1 Flash · 91f3 — 2026-12-21
+  Branch agent/queue/deploy-gate-target-sha @ d191a24c7, merged with origin/main aa0b2ec73.
+  Red first: new release-target and workflow-shape tests failed before the script/workflow fixes.
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 1,640 files passed / 28,936 tests passed / 70 skipped / 6 failed (3 known macOS script-harness failures branchHygiene, syncClone, syncTidy; 3 server flakes workosAuth, chatMoneyGuardRoutes, skippieAdmin all passed focused) · build 0.
+  Live: pending deploy (incident #4262 open). Left out / follow-ups: none.

@@ -34192,7 +34192,7 @@
       "tier": 2,
       "lane": "deploy-gate-target-sha",
       "branch": "agent/queue/deploy-gate-target-sha",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
