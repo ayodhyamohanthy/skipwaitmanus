@@ -1786,6 +1786,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 3000) : undefined;
       if (!identity) return res.status(401).json({ error: "Sign in to review a private request" });
       if (!Number.isInteger(requestId) || requestId <= 0 || (decision !== "approved" && decision !== "declined")) return res.status(400).json({ error: "Choose approve or decline for this referral request" });
+      // D-970 (D-480, D-511, D-019(e)): an accept reveals names both ways and the resume, so it needs the
+      // same explicit official-process confirmation as one-click and email review, refused before any state change.
+      if (decision === "approved" && req.body?.ethicsConfirmed !== true) return res.status(400).json({ error: "Confirm you will refer only through the company's official process before accepting" });
       const vouchBasis = decision === "approved" ? parseVouchBasis(req.body?.vouchBasis) : null;
       if (decision === "approved" && !vouchBasis) return res.status(400).json({ error: VOUCH_REQUIRED_ERROR });
       if (await isRequestBlocked(identity.account.id, requestId)) return blockedThreadDeny(identity.account.id, requestId, res);
