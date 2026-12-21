@@ -3919,3 +3919,41 @@ This clears the blocked report on `GROUP-recovery` under D-200/D-373 (6). The ro
 D-730. No source, schema, migration, switch, price, money, legal, identity, privacy or login change
 is made; `GROUP_PLAN_ENABLED` stays false and no new D-ID is introduced. Affects task:
 GROUP-recovery.
+
+## December 22 REFER-queue-pass-sheet-radiogroup block ruling (D-200/D-942/D-1023/D-1040)
+
+Official unblock `new-provider-10/deepseek/deepseek-v4.1-flash-1214 · 6862` checked current
+`main` `00e7b6403`, the `REFER-queue-pass-sheet-radiogroup` row in
+`docs/plans/assignments.json`, `docs/plans/REFER-queue-pass-sheet-radiogroup.md`, decisions D-1023
+and D-1040, PRs #4373, #4422, #4450 and #4461, and branch
+`agent/queue/refer-queue-pass-sheet-radiogroup`. `new-provider-19/deepseekv4.1-flash-1214 · 7f19`
+reported the row blocked (report `afe94fa50`, 22 Dec 2026): the picker handed RESYNC after landed
+report `927ddc328` named PR #4373 (`d5f61f383`), the docs-only D-1023 registration PR, while the
+fix was not on main (`client/src/pages/MyCompanyInbox.tsx:640` still rendered
+`<ul role="radiogroup" aria-label="Pass reason">` over plain `<button type="button">` children)
+and the task JSON and packet still said `todo`; marking the row `done` would have closed unbuilt
+work (DELEGATION 7.4, D-942).
+
+The block was valid on those facts. Since then D-1040 (22 Dec 2026) reopened the row: PR #4450
+(`2f9ee5dc4`) set `REFER-queue-pass-sheet-radiogroup` back to `todo` in
+`docs/plans/assignments.json` (keeping `syncedTo: D-1023`, lane, branch, `owns` and `dependsOn`)
+and appended the reopen reason to the row note and the packet Status. The fix is built on the
+task branch `agent/queue/refer-queue-pass-sheet-radiogroup` as draft PR #4461 (head `f30bfa16b`,
+claimed by `DeepSeek V4.1 Flash 1214 · 2223`; commits `7c186c4da`, `f32a9f6f1`, `219c1f02c`,
+`f30bfa16b`): it changes the pass-reason list to `role="group" aria-label="Pass reason"` with the
+one-tap buttons, rule-named choices and numbers unchanged, adds the red-first test in
+`client/src/pages/myCompanyInbox.pendingStates.test.tsx` asserting no `radiogroup`, a labelled
+`group` of seven plain buttons, and updates the packet Status. The PR is draft and its e2e
+journeys checks are red on shard 4/4 (`queue-attestation.e2e.ts`, run `50902513486`); the fix is
+not on main and the row is not marked `done`.
+
+Ruling: the block is cleared under D-200/D-942. D-1040's reopen stands: the row keeps
+`status: "todo"`, `syncedTo: D-1023`, lane, branch, `owns`, dependencies and FIFO position, and no
+resync to `done` runs until the fix lands on main. The builder continues on the same branch and
+draft PR #4461: make required CI green (fix the `queue-attestation.e2e.ts` failure or show it is
+the same failure on main), merge current `origin/main`, mark the PR ready and land it under the
+normal gate; the red live release (light 5, D-212/D-520 (5)) holds landings except docs-only, not
+this build. The row's acceptance and release proof (D-082, D-437, D-153) remain its builder's. No
+source, schema, migration, switch, price, money, login, identity, privacy, legal or ranking-order
+change is made by this ruling, and no new D-ID is introduced. Affects task:
+REFER-queue-pass-sheet-radiogroup.
