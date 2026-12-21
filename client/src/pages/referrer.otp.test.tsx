@@ -303,6 +303,57 @@ describe("Referrer work-email OTP verification", () => {
   });
 });
 
+// D-064 / D-1002: a signed-in colleague who opens a coverage invite link keeps the invite context.
+// The unverified gate shows the existing banner, the /verify link carries the company, and the
+// invite code waits in the existing session key for /verify to send once on enrollment.
+describe("REFER-coverage-invite-signed-in: the signed-in unverified gate keeps the coverage invite", () => {
+  const unverifiedAccess = { verifiedCompanyAccess: false, workEmailDomain: null };
+
+  function stubUnverifiedAccess() {
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/access")) return { ok: true, json: async () => unverifiedAccess };
+      return { ok: true, json: async () => ({}) };
+    }));
+  }
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.pushState({}, "", "/"); });
+
+  it("shows the invite banner and carries the company and invite code to /verify for a signed-in unverified colleague", async () => {
+    resetReferrerState();
+    authState.isSignedIn = true;
+    window.history.pushState({}, "", "/referrer?company=tcs.com&invite=cov-tcs-1");
+    stubUnverifiedAccess();
+    renderWithQuery(<Referrer />);
+    const banner = await screen.findByRole("region", { name: "Strengthen private coverage at tcs.com" });
+    expect(banner.textContent).toContain("A colleague at tcs.com invited you to verify your work email and choose whether to help.");
+    expect(screen.getByRole("link", { name: /Verify your work email/ }).getAttribute("href")).toBe("/verify?company=tcs.com");
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBe("cov-tcs-1");
+  });
+
+  it("stores no invite code when the signed-in link has no invite", async () => {
+    resetReferrerState();
+    authState.isSignedIn = true;
+    window.history.pushState({}, "", "/referrer?company=tcs.com");
+    stubUnverifiedAccess();
+    renderWithQuery(<Referrer />);
+    await screen.findByRole("region", { name: "Strengthen private coverage at tcs.com" });
+    expect(screen.getByRole("link", { name: /Verify your work email/ }).getAttribute("href")).toBe("/verify?company=tcs.com");
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
+  });
+
+  it("ignores an unsafe company param and keeps the plain /verify link", async () => {
+    resetReferrerState();
+    authState.isSignedIn = true;
+    window.history.pushState({}, "", "/referrer?company=not%20a%20domain&invite=cov-tcs-1");
+    stubUnverifiedAccess();
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByRole("link", { name: /Verify your work email/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Verify your work email/ }).getAttribute("href")).toBe("/verify");
+    expect(screen.queryByRole("region", { name: /Strengthen private coverage/ })).toBeNull();
+  });
+});
+
 describe("Referrer compat OTP session (no legacy sessionStorage enrollment key)", () => {
   beforeEach(() => {
     resetReferrerState();

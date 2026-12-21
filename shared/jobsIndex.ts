@@ -76,6 +76,7 @@ export const JOBS_INDEX_BOARD_HOSTS: Readonly<Record<JobsIndexProvider, readonly
   personio: ["jobs.personio.de", "jobs.personio.com"],
   teamtailor: ["teamtailor.com"],
   recruitee: ["recruitee.com"],
+
 };
 
 /** A board slug, never a URL (the same shape server/discoveredJobBoards.ts reads). */
