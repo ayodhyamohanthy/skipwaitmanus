@@ -35003,7 +35003,7 @@
       "tier": 2,
       "lane": "deploy-assert-target-script",
       "branch": "agent/queue/deploy-assert-target-script",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1030",
       "dependsOn": [],
       "epic": "ROADMAP",
