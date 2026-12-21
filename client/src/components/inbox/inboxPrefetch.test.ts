@@ -54,9 +54,12 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
     expect(started.__swHomeBundle).toBeUndefined();
   });
 
-  it("starts nothing on /inbox on a device where nobody signed in, so a signed-out visitor sends no request", () => {
+  it("starts nothing session-bearing on /inbox on a device where nobody signed in", () => {
+    // PERF-first-api-cold-start (D-1024): a route with no prefetch of its own now starts the API container with one
+    // session-free read, so "nothing" became "nothing but the warm ping". The invariant this test protects is that a
+    // signed-out visitor sends no session-bearing request: no cookie, no bundle holder.
     const { calls, started } = boot("https://skipwait.me/inbox");
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([{ url: "/api/health", credentials: "omit" }]);
     expect(started.__swInboxBundle).toBeUndefined();
   });
 
@@ -86,13 +89,15 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
     expect(started.__swInboxBundle).toBeUndefined();
   });
 
-  it("starts nothing on any other page", () => {
+  it("starts nothing session-bearing on any other page", () => {
     // /requests starts its own three reads (PERF-requests-usable, Refs #2665); /explore starts its own
     // directory and default-location reads (PERF-phone-budget-2500, issue 2239); /referrer-home stays idle.
+    // PERF-first-api-cold-start (D-1024): a page with no prefetch of its own starts the API container with one
+    // session-free read, which is why the idle cases below expect the ping and nothing else.
     const explore = boot("https://skipwait.me/explore", { hint: true, signedIn: true });
     expect(explore.calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
     expect(explore.started.__swInboxBundle).toBeUndefined();
-    expect(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls).toEqual([]);
+    expect(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls).toEqual([{ url: "/api/health", credentials: "omit" }]);
   });
 });
 
