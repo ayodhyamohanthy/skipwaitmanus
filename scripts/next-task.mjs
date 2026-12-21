@@ -639,10 +639,14 @@ export function argsOf(argv) {
  */
 export function renderIneligible(pick, who) {
   const id = pick.task?.id ?? pick.id ?? "that task";
+  const level = pick.priority?.level ? ` (${pick.priority.level})` : "";
+  const take = pick.takeInstead
+    ? `Take ${pick.takeInstead.id} instead: it is ${pick.takeInstead.level} work and claimable now. Run \`node scripts/next-task.mjs --claim "${who}" --task ${pick.takeInstead.id}\`, or drop --task to be handed it.`
+    : `Nothing was claimed. Run \`node scripts/next-task.mjs --claim "${who}"\` without --task to be handed the next eligible task, or ask again with --task once this changes.`;
   return [
-    `NEXT: NOT ELIGIBLE — ${id}${pick.task?.title ? ` — ${pick.task.title}` : ""}`,
+    `NEXT: NOT ELIGIBLE — ${id}${level}${pick.task?.title ? ` — ${pick.task.title}` : ""}`,
     `${pick.reason}.`,
-    `Nothing was claimed. Run \`node scripts/next-task.mjs --claim "${who}"\` without --task to be handed the next eligible task, or ask again with --task once this changes.`,
+    take,
     "",
   ].join("\n");
 }
