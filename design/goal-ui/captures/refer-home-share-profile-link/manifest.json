@@ -1,0 +1,114 @@
+{
+  "kind": "synthetic-referrer-home-share-profile-link-fixture",
+  "generatedAt": "2026-12-21T05:31:19.217Z",
+  "captures": [
+    {
+      "scenario": "handle-known",
+      "width": 1280,
+      "path": "/referrer-home",
+      "facts": {
+        "title": true,
+        "body": true,
+        "linkInEmptyState": true,
+        "linkText": "Share my profile",
+        "href": "/p/meera-iyer",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "documentHeight": 3519
+      },
+      "requests": {
+        "bundle": 1,
+        "profileMe": 0
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "screenshot": "handle-known-1280.png"
+    },
+    {
+      "scenario": "handle-unset",
+      "width": 1280,
+      "path": "/referrer-home",
+      "facts": {
+        "title": true,
+        "body": true,
+        "linkInEmptyState": true,
+        "linkText": "Share my profile",
+        "href": "/profile?focus=handle",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280,
+        "documentHeight": 3519
+      },
+      "requests": {
+        "bundle": 1,
+        "profileMe": 0
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "screenshot": "handle-unset-1280.png"
+    },
+    {
+      "scenario": "handle-known",
+      "width": 390,
+      "path": "/referrer-home",
+      "facts": {
+        "title": true,
+        "body": true,
+        "linkInEmptyState": true,
+        "linkText": "Share my profile",
+        "href": "/p/meera-iyer",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "documentHeight": 4052
+      },
+      "requests": {
+        "bundle": 1,
+        "profileMe": 0
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "screenshot": "handle-known-390.png"
+    },
+    {
+      "scenario": "handle-unset",
+      "width": 390,
+      "path": "/referrer-home",
+      "facts": {
+        "title": true,
+        "body": true,
+        "linkInEmptyState": true,
+        "linkText": "Share my profile",
+        "href": "/profile?focus=handle",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390,
+        "documentHeight": 4052
+      },
+      "requests": {
+        "bundle": 1,
+        "profileMe": 0
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "consoleNotices": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "screenshot": "handle-unset-390.png"
+    }
+  ]
+}

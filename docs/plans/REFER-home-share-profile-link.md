@@ -94,4 +94,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-home-share-profile-link: todo — registered by CEO review (D-992), 2026-12-20.
+- REFER-home-share-profile-link: in progress — DeepSeek V4.1 Flash · a41f — 2026-12-21 — branch agent/queue/refer-home-share-profile-link.
