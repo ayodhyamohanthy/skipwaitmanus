@@ -12,8 +12,11 @@ import {
   bugIssueTaskFromBranch,
   bugIssueTasks,
   collectIssueComments,
+  hasDeployedPath,
+  isDeployedPath,
   parseBugIssueBranch,
   pickNextTask,
+  postFixFailureOnRelease,
   postFixFailureProven,
   qaStillFailingRelease,
 } from "./nextTaskCore.mjs";
@@ -222,5 +225,41 @@ describe("PICKER-bug-fix-lookup: the issue's own branch pull request is looked u
     expect(bugIssueOwnBranchPull({ branch: base, loaded: [mention], lookup: [] })).toEqual({ pull: null, unreadable: false });
     // GitHub's head filter may return a prefix match; only the exact branch counts.
     expect(bugIssueOwnBranchPull({ branch: base, lookup: [pull(3271, `${base}-2`)] })).toEqual({ pull: null, unreadable: false });
+  });
+});
+
+// PICKER-bug-post-fix-evidence (D-993): a merged PR is fix evidence only when it changed a deployed path, and a
+// non-deployed own-branch merge still re-offers the fresh round branch when the newest QA comment proves a post-fix failure.
+describe("PICKER-bug-post-fix-evidence: only a deployed path is fix evidence (D-993)", () => {
+  it("tells deployed web and API paths from docs, scripts and workflow files", () => {
+    for (const path of ["client/src/pages/Requests.tsx", "shared/jobsResults.ts", "server/db.ts", "functions/jobs/[id].ts"]) {
+      expect(isDeployedPath(path), path).toBe(true);
+      expect(hasDeployedPath(["docs/plans/PICKER-bug-post-fix-evidence.md", path]), path).toBe(true);
+    }
+    for (const path of ["docs/plans/PICKER-bug-post-fix-evidence.md", "scripts/live-qa-network.mjs", ".github/workflows/ci.yml", "README.md", ""]) {
+      expect(isDeployedPath(path), path).toBe(false);
+    }
+    expect(hasDeployedPath(["scripts/a.mjs", "docs/b.md"])).toBe(false);
+    expect(hasDeployedPath([])).toBe(false);
+    expect(hasDeployedPath(null)).toBe(false);
+  });
+
+  it("proves a post-fix failure only when both release SHAs descend from the merge", () => {
+    const mergeSha = "d".repeat(40);
+    const comments = [comment(QA_FILER, stillFailing("de49a69c", "07a59a07"))];
+    expect(postFixFailureOnRelease({ comments, mergeSha, descends: release => release === "de49a69c" || release === "07a59a07" })).toBe(true);
+    // A release built before the merge (one side does not descend) is pre-fix: keep today's state.
+    expect(postFixFailureOnRelease({ comments, mergeSha, descends: release => release === "de49a69c" })).toBe(false);
+    expect(postFixFailureOnRelease({ comments, mergeSha, descends: () => false })).toBe(false);
+  });
+
+  it("keeps today's state for pending, passing, unreadable or ambiguous QA comments", () => {
+    const mergeSha = "d".repeat(40);
+    const descends = () => true;
+    expect(postFixFailureOnRelease({ comments: [], mergeSha, descends })).toBe(false);
+    expect(postFixFailureOnRelease({ comments: null, mergeSha, descends })).toBe(false);
+    expect(postFixFailureOnRelease({ comments: [comment(QA_FILER, "Passed in https://example.test; closing (D-409).")], mergeSha, descends })).toBe(false);
+    expect(postFixFailureOnRelease({ comments: [comment(QA_FILER, stillFailing("de49a69c"))], mergeSha: "not-a-sha", descends })).toBe(false);
+    expect(postFixFailureOnRelease({ comments: [comment("someone", stillFailing("de49a69c"))], mergeSha, descends })).toBe(false);
   });
 });
