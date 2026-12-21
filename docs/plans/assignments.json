@@ -34383,6 +34383,55 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-573, D-503, D-153, D-437, D-434, D-200, D-085): the built company-registry lookup never runs — code read 21 Dec 2026 (main 8cbd28744): server/companyRegistries.ts:24 exports REGISTRY_SOURCES = [gleif, sec-edgar, companies-house], :286 rankRegistryCompanies and :329 lookupCompanyRegistries, but grep for lookupCompanyRegistries|rankRegistryCompanies|companyRegistries matches only the module and server/companyRegistries.test.ts; no directory, discovery, admin import or sync path calls it; the packet docs/plans/JOBS-engine.md §3.18 names the runtime secret COMPANIES_HOUSE_API_KEY ('declared and forwarded like USAJOBS_API_KEY') but .env.example, src/worker.ts and server/configContract.test.ts do not mention COMPANIES_HOUSE_API_KEY (nor USAJOBS_API_KEY), so the owner's key on the cloud environment cannot reach the container; docs/plans/JOBS-engine.md:321 reports the module, tests and a live probe only; the JOBS-company-registries row is done (PR merged 2026-12-19) and no open row or PR covers the wiring (JOBS-official-feeds-wire D-999 is the separate JobTech feed wiring; COMPANY-directory-create-path D-573 is the admin bulk import; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-company-registries-wire.md: wire lookupCompanyRegistries/rankRegistryCompanies into the directory/discovery caller (admin company import or discovery read) showing the registry match (legal name, country, official domain, status, record URL) beside the typed name/domain, never auto-creating a company from a registry answer alone; declare COMPANIES_HOUSE_API_KEY (blank, secret, server-only) in .env.example, forward it in src/worker.ts and pin it in server/configContract.test.ts; keep the 5-second timeout, Zod validation, per-source failure isolation and no_key behaviour; red-first tests in server/companyRegistries.test.ts, the caller test and server/configContract.test.ts; update JOBS-engine.md §3.18 Status; live readback after deploy. Never read a job board from a registry. No schema, migration, switch, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-company-registries-wire.md."
+    },
+    {
+      "id": "REFER-coverage-invite-signed-in",
+      "title": "A signed-in colleague who opens a coverage invite link loses the invite code and company context: /verify enrollment never sends inviteCode, so the invitation is never fulfilled (D-064, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-coverage-invite-signed-in.md",
+      "tier": 2,
+      "lane": "refer-coverage-invite-signed-in",
+      "branch": "agent/queue/refer-coverage-invite-signed-in",
+      "status": "todo",
+      "syncedTo": "D-1002",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/components/verify/verifyApi.ts",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/pages/goal/verify/verifyGoal.test.tsx",
+        "docs/plans/REFER-coverage-invite-signed-in.md",
+        "docs/plans/tasks/1340-REFER-coverage-invite-signed-in.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-055, D-030, D-049, D-057, D-494, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8cbd28744): a seeker with a waiting referral request at a company with no referrer sends one colleague link /referrer?company=<domain>&invite=<code> (ReferralRequest.tsx:291-299; CoverageInviteBanner.tsx:8-13), and /api/company-referrals/verify-work-email fulfils the invitation and rewards the inviter only when the body carries inviteCode (server/privateReferralRoutes.ts:962-978, fulfillCompanyCoverageInvitation at :974); GoalReferrer.tsx:340 parses inviteCode from the URL but passes it only to GoalSignInDialog (:481), which renders only when !isSignedIn (:481); a signed-in unverified colleague (access.status === \"unverified\", :458) gets GoalVerifyGate (:83-91), which links to /verify with no company or invite code; GoalVerify.tsx:239 calls enrollWorkEmail(email.trim(), proof, fetchToken) and verifyApi.ts:69-70 posts { email, receipt } with no inviteCode; GoalVerify.tsx:34,142,163 also preselects Wipro and ignores any company query param. Fix per packet docs/plans/REFER-coverage-invite-signed-in.md: show the existing ReferralCoverageInviteBanner and carry the invite code and company into the signed-in unverified path (the existing skipwait:company-coverage-invite session key and a safe company query param to /verify); in GoalVerify.tsx/verifyApi.ts read the invite code and company, preselect the matching listed company, include inviteCode in the verify-work-email body once and remove the invite key after a successful enrollment; a link without invite stores no invite code and pays no reward; keep the OTP/password/passkey flows, the D-030/D-049/D-057/D-494 sign-in rule, the server domain-family/idempotency rules and D-997's no-default-company behavior unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx and client/src/pages/goal/verify/verifyGoal.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-coverage-invite-signed-in.md."
+    },
+    {
+      "id": "AGENT-ACT-best-bets",
+      "title": "An agent acting for a seeker cannot read the person's best bets: the /api/best-bets route is session-only and the agent API has no best-bets route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-best-bets.md",
+      "tier": 2,
+      "lane": "agent-act-best-bets",
+      "branch": "agent/queue/agent-act-best-bets",
+      "status": "todo",
+      "syncedTo": "D-1007",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentBestBets.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-best-bets.md",
+        "docs/plans/tasks/1341-AGENT-ACT-best-bets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-456, D-475, D-539, D-497, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: GET https://skipwait.me/api/best-bets answers 401 Sign in to see your best bets. (session-only); GET /api/agent/v1/best-bets and /api/agent/v1/best-bets/1 answer 404 Not found; control GET /api/agent/v1/credits answers 401 This agent key is not valid; GET /explore answers 200. Code on main 783c70885: shared/bestBets.ts:11 BEST_BETS_ENABLED=true, :12 BEST_BETS_PATH=/api/best-bets, :14 at most 10 bets, :74-91 strict bestBetSchema (canReferNow, reason) and bestBetsResponseSchema ({ profilePrompt, bets }), :94 bestBetsQuerySchema takes no filters; server/bestBets.ts:23 getBestBets(userId) deterministic ranking from the saved profile; server/bestBetsRoutes.ts:15-33 session-only GET /api/best-bets (404 off before identity/read, 401 Sign in to see your best bets., 400 Best bets takes no filters., 200 strict schema no-store, 503 We could not load your best bets. Try again.) registered at server/_core/index.ts:340; client/src/components/home/BestBets.tsx:29-51 fetches it with the session token and renders Your best bets on /explore (client/src/pages/Explore.tsx:400); the grant surface (server/seekerAgentRoutes.ts, 101 /api/agent/v1/* routes) has no best-bets route; shared/seekerAgents.ts:666-768 has no best-bets error; server/seekerAgentDeps.ts:252 has no best-bets dep; client/public/llms.txt:51,66 do not mention it. No open row or PR covers it; MATCH-best-bets (D-456, D-539) and MATCH-best-bets-release (D-497) built/released the person route; no decision keeps best bets person-only. Fix per packet docs/plans/AGENT-ACT-best-bets.md: add GET /api/agent/v1/best-bets behind deps.enabled() and BEST_BETS_ENABLED (404 off before identity/read), agentGuard(req, res, agent.best_bets_read) and a 30/min limiter, any live grant (read-only, no scope), 400 AGENT_ERROR.bestBetsQuery on any query filter before store work, deps.bestBets.load(grant.userId) wired to getBestBets, 200 no-store through bestBetsResponseSchema, 503 AGENT_ERROR.bestBetsUnavailable on missing dep/store failure, and an audit event with outcome and at most the bet count only, never a title, company, location, URL, reason or profile field; add bestBetsQuery and bestBetsUnavailable to AGENT_ERROR; red-first server/seekerAgentBestBets.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No new scope, switch, environment key, MCP tool, schema, migration, dependency, price, money, login, identity, privacy or legal-text change; /api/best-bets, getBestBets and BestBets stay unchanged. Packet docs/plans/AGENT-ACT-best-bets.md."
     }
   ]
 }
