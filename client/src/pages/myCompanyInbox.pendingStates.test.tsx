@@ -126,6 +126,26 @@ describe("My Company Inbox pending states", () => {
     expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
   });
 
+  it("surfaces the pass-race copy with no money term when a decline is refused", async () => {
+    stubFetch((url, init) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/one-click-review") && init?.method === "POST") return { __status: 409, error: "This referral request is no longer available" };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Not my team or function/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Pass failed");
+    expect(alert.textContent).not.toContain("Accept failed");
+    expect(alert.textContent).not.toMatch(/charged/i);
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing changed for you.");
+    expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
+  });
+
   it("shows the mono ask countdown on the row and the detail", async () => {
     stubFetch((url) => {
       if (url.includes("/preview")) return previewPayload;

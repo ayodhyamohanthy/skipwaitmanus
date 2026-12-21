@@ -17,6 +17,9 @@ import { capture } from "./mobileV2Capture";
 
 async function searchFromLanding(page: Page, words: string): Promise<void> {
   await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
+  // The prerendered crawler snapshot carries a plain input; React's first commit replaces it and drops
+  // anything typed into the snapshot. Wait for the snapshot to be gone before typing (CI flake 21 Dec).
+  await expect(page.locator("[data-skipwait-snapshot]")).toHaveCount(0);
   const field = page.getByRole("textbox", { name: "Job title or job link", exact: true });
   await field.fill(words);
   await field.press("Enter");
@@ -151,6 +154,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
     } }));
     const openCompany = async () => {
+      // MOBILE-E2E-fast-fail: wait for the search screen itself before filling it. A navigation that did not happen
+      // used to surface as a three-minute fill timeout with no clue where the page actually was; this fails in 20s
+      // on the assertion that says so, and the screenshot on failure shows the screen the run really reached.
+      await expect(page.getByTestId("goal-search-input")).toBeVisible({ timeout: 20_000 });
       await page.getByLabel("Search companies", { exact: true }).fill(companyName);
       const find = page.getByRole("button", { name: "Find your company", exact: true });
       await expect(find).not.toHaveAttribute("aria-disabled", "true");

@@ -121,7 +121,7 @@ The script reads the shared order from `docs/plans/assignments.json` on `origin/
 
 Exit codes: 0 work to do (claimed, continue, or the CEO review), 2 STOP (GitHub unreadable: main's CI, the pull-request list or a task pull request's CI), 3 SYNC FIRST (your own work is not on origin), 4 WAIT, 5 NOTHING TO PICK, 6 requested task NOT ELIGIBLE (nothing claimed).
 
-`node scripts/next-task.mjs --claim "<session name>" --task <id>` restricts the normal pick to that task (D-353 (2)). Red-main, dependency, lane, ownership, avoidance, decision-sync and review/provenance checks still apply. An ineligible request prints its reason and claims nothing; a lost claim race rechecks that same task. Without `--claim`, `--as "<session name>" --task <id>` is a read-only preview.
+`node scripts/next-task.mjs --claim "<session name>" --task <id>` restricts the normal pick to that task (D-353 (2)). Red-main, dependency, lane, ownership, avoidance, decision-sync and review/provenance checks still apply. An ineligible request prints its reason and claims nothing. A lost claim race drops the named row and takes the next eligible row, and says so: **the named row is a preference, not a promise**. A session that lost the race has work available and should be handed it, not sent back to ask again (PICKER-no-clone-lock, owner, 21 Dec 2026). Without `--claim`, `--as "<session name>" --task <id>` is a read-only preview.
 
 A claim is the task's branch on `origin`, an empty marker commit: the first push wins and a second agent's push is refused. Without `--claim` the script only shows the pick.
 

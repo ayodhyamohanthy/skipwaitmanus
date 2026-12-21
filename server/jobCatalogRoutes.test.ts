@@ -48,7 +48,7 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
         ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified" as const, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }
         : null),
     listCatalogJobs: vi.fn(async (companyId: number) => rows.filter((r) => r.companyId === companyId)),
-    createJobSource: vi.fn(async (input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string }) => ({ id: 9, status: "unverified" as const, ...input })),
+    createJobSource: vi.fn(async (input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified" }) => ({ id: 9, status: input.status ?? ("unverified" as const), ...input })),
   };
   const app = express();
   app.use(express.json());
@@ -59,11 +59,79 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
     store: store as never,
     maybeRefresh,
     now: () => new Date("2026-10-25T11:30:00Z"),
+    readBoard: vi.fn(async () => ({ ok: true, jobs: 3 })),
     ...over,
   };
   registerJobCatalogRoutes(app, deps);
   return { app, store, maybeRefresh };
 }
+
+describe("POST /api/admin/job-sources reads the board before it is created (D-573 follow-up)", () => {
+  const body = { companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" };
+
+  it("verifies and creates a source when the board answers as that provider's board", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(201);
+    expect(store.createJobSource).toHaveBeenCalledWith({
+      companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
+      status: "verified", lastCount: 24, lastFetchedAt: new Date("2026-10-25T11:30:00Z"),
+    });
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.source.jobs).toBe(24);
+  });
+
+  it("refuses a board that answers but is not this provider's board, and creates nothing", async () => {
+    const readBoard = vi.fn(async () => ({ ok: false, jobs: 0, reason: "the board belongs to another company" }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("greenhouse");
+    expect(res.body.error).toContain("the board belongs to another company");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("refuses a board that does not answer and says what happened", async () => {
+    const readBoard = vi.fn(async () => ({ ok: false, jobs: 0, reason: "http_404" }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.error).toContain("http_404");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("answers instead of hanging when the board read never comes back", async () => {
+    // Owner, 21 Dec 2026: Razorpay's board left this request open for five minutes and then killed the Worker, so
+    // the admin could not tell whether the row had been written. The read is bounded and its timeout is a refusal.
+    const readBoard = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ readBoard, boardReadTimeoutMs: 20 });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("did not answer within");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("answers with JSON, not a worker exception, when the board read throws", async () => {
+    const readBoard = vi.fn(async () => { throw new Error("fetch failed"); });
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe("create_failed");
+    expect(res.body.error).toContain("Nothing was written");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a non-admin before it reads any board", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 1 }));
+    const { app } = appWith({ readBoard, resolveIdentity: async () => member });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(403);
+    expect(readBoard).not.toHaveBeenCalled();
+  });
+});
 
 describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
   it("passes the stored validator/count and EU evidence to page-open sync without exposing metadata publicly", async () => {
@@ -332,12 +400,17 @@ describe("POST /api/admin/job-sources (D-174-job-catalog)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("registers a source as unverified - verification is a human step", async () => {
+  it("registers a source as verified only because the board answered, and records what it held", async () => {
+    // JOBS-sources-review: this used to assert "unverified - verification is a human step". The sync reads only
+    // verified and failing sources and no route could verify one, so a source attached here was never fetched at all.
     const { app, store } = appWith();
     const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
     expect(res.status).toBe(201);
-    expect(res.body.source.status).toBe("unverified");
-    expect(store.createJobSource).toHaveBeenCalledWith({ companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.body.source.status).toBe("verified");
+    expect(store.createJobSource).toHaveBeenCalledWith({
+      companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
+      status: "verified", lastCount: 3, lastFetchedAt: new Date("2026-10-25T11:30:00Z"),
+    });
   });
 
   it("rejects an unknown field in the body", async () => {
