@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-19",
+  "updated": "2026-12-21",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -35093,7 +35093,7 @@
       "lane": "agent-act-supply-rewards",
       "branch": "agent/queue/agent-act-supply-rewards",
       "status": "todo",
-      "syncedTo": "D-1039",
+      "syncedTo": "D-1051",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35204,7 +35204,7 @@
       "lane": "ask-drawer-waiting-heading",
       "branch": "agent/queue/ask-drawer-waiting-heading",
       "status": "todo",
-      "syncedTo": "D-1040",
+      "syncedTo": "D-1052",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35215,6 +35215,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-439, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web 5851a8095, API 709cceb70): GET https://skipwait.me/api/search?q=wipro answers referrerPresence \"none\"; GET https://skipwait.me/explore/wipro 200 has data-company-seo-primary href=\"/explore/wipro?open=1\" (shared/companySeoHtml.ts:126 companySeoRedirectPath(identity, { open: \"1\" })); ExploreCompany.tsx:124 reads params.has(\"open\") and :193 mounts CompanyAskDrawer, which renders AskDrawer; AskDrawer.tsx:226 sets title \"Referral request sent\" and :229 renders \"Referral request sent to {sent.company}.\" unconditionally while the detail line says \"It's waiting in {company}'s pool for verified employees who join, so nothing was spent.\" (useAskComposer.tsx:217-220); the /ask page for the same waiting state says \"Referral request saved for {company}.\" (Ask.tsx:132); live chunk assets/useAskComposer-B37e3WlA.js carries the unconditional \"Referral request sent to \" string; askDrawer.invite.test.tsx:76 pins the wrong copy for waitingForCoverage: true. Fix per packet docs/plans/ASK-drawer-waiting-heading.md: in client/src/pages/explore/AskDrawer.tsx use the waiting wording (title \"Referral request saved\", heading \"Referral request saved for {sent.company}.\") when sent.waitingForCoverage is true and keep the sent wording for a delivered request; red-first client/src/pages/explore/askDrawer.invite.test.tsx; keep SentInviteOffer, RequestShareSheet, Track this request and every other state unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-drawer-waiting-heading.md."
+    },
+    {
+      "id": "REFER-coverage-invite-sender",
+      "title": "The Share Hub promises 3 extra referral requests for bringing a verified employee, but no live seeker flow can send the company-coverage invitation; the only sender is the unrouted ReferralRequest page (D-064, D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-coverage-invite-sender.md",
+      "tier": 2,
+      "lane": "refer-coverage-invite-sender",
+      "branch": "agent/queue/refer-coverage-invite-sender",
+      "status": "todo",
+      "syncedTo": "D-1004",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/_core/index.ts",
+        "server/coverageInviteMine.test.ts",
+        "client/src/components/requests/requestsApi.ts",
+        "client/src/components/requests/CoverageInviteSheet.tsx",
+        "client/src/components/requests/coverageInviteSheet.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.invite.test.tsx",
+        "docs/plans/REFER-coverage-invite-sender.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-473, D-055, D-153, D-437, D-434, D-200, D-085, D-990, D-1002): no live sender exists for the company-coverage invitation — code read 21 Dec 2026 (main cb046f186): the Share Hub (client/src/pages/goal/seeker-small/GoalShareHub.tsx:122-126; SUPPLY_REWARD_V2_ENABLED true at shared/supplyReward.ts:6) promises 3 extra referral requests for bringing a verified employee and links to /requests, but /requests waiting rows offer only AskInviteSheet (client/src/pages/MyRequests.tsx:12,120,139-140), whose /r/:token ask invite never creates or completes a companyCoverageInvitations row; the only client reading coverageInviteCode or adding &invite= is the unrouted ReferralRequest page (client/src/pages/ReferralRequest.tsx:16,279,291-292), because /request redirects to /ask (client/src/App.tsx:198-200) and no module imports it; the server creates the waiting request's coverage invitation and returns coverageInviteCode (server/db.ts:3349,3352; unused createCompanyCoverageInvitation at :2219), but GET /api/company-referrals/mine (server/privateReferralRoutes.ts:1561-1606) and listJobSeekerCompanyReferrals (server/db.ts:4214-4216) never return it, and /ask parsing drops it (client/src/components/ask/askApi.ts:9-17,32-36; AskDrawer.tsx:46-54; SentInviteOffer.tsx:13-30); the D-473 pending grant is created only in completeWorkEmailOtpEnrollment (server/db.ts:2259) and fulfillCompanyCoverageInvitation (:6094), both requiring the coverage invitation code, so a seeker who follows the Share Hub and invites with the ask link brings an employee but never starts the promised grant; Skippy drops the code and links to /requests (server/skippieSeeker.ts:41,451-456; client/src/pages/goal/skippy/GoalSkippy.tsx:568-576) and warm paths omit it (warmPathsData.ts:56-58); D-990/D-1002/D-956/D-855 fix landing for an incoming invite, not the sender, and no other row or PR covers a sender (checked 21 Dec 2026: #4230, #4302, #4303 (now merged as the D-1002 registration), #4274, #4301, #4235, #4306). Fix per packet docs/plans/REFER-coverage-invite-sender.md: in GET /api/company-referrals/mine attach the caller's own active companyCoverageInvitations.inviteCode for a pending, waitingForCoverage, referrerId-null request through an owner-scoped lookup, without creating an invitation or exposing another user's/covered/non-waiting code; carry an optional field in client/src/components/requests/requestsApi.ts; add a separate CoverageInviteSheet action on /requests that copies/shares /referrer?company=<encoded>&source=coverage&invite=<encoded> with the exact D-473 terms already on GoalShareHub (3 extra referral requests after the colleague's first decision, once per company, up to 3 companies a month, valid 90 days, non-refundable, no cash value, employees decide and are never paid), no 'credit' wording and no 'you and I each receive' copy; keep AskInviteSheet and RequestShareSheet working. Red-first tests: server/coverageInviteMine.test.ts (owner waiting code only, covered/non-waiting/other-user absent, no mint/status change), client/src/pages/myRequests.invite.test.tsx and client/src/components/requests/coverageInviteSheet.test.tsx. Never revive ReferralRequest, its false reward copy, duplicate invitations or widen D-473/D-055. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change; only one optional additive API field on the existing mine response. Packet docs/plans/REFER-coverage-invite-sender.md."
     },
     {
       "id": "REFER-otp-landing-repeat",
