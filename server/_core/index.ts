@@ -1,4 +1,5 @@
 import { registerCompanyClaimRoutes } from "../companyClaimRoutes";
+import { enqueueBillingReview } from "../billingReviewOutbox";
 import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
@@ -660,6 +661,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     applyPaymentRefund: db.applyChargebeePaymentRefund,
     alertPaymentRefund: createPaymentRefundAlerter(),
     alertUnmatchedPayment: createUnmatchedPaymentAlerter(),
+    // PAY-invoice-queued: the same durable queue the subscription parks use, so an unmatched invoice can be resolved later.
+    enqueueBillingReview: input => enqueueBillingReview(input),
     alertRetiredPlanEvent: createRetiredPlanAlerter(),
     applyCardValidationEvent: db.applyCardValidationEvent,
     alertCardValidationEvent: createCardValidationAlerter(),

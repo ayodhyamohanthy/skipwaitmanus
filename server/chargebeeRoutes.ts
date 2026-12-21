@@ -49,6 +49,12 @@ type Deps = {
   applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: "test" | "live" }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
   alertPaymentRefund?: (input: { eventId: string; invoiceId?: string; paymentId?: number; reason: string; refundAmount?: number; currency?: string }) => Promise<unknown>;
   alertUnmatchedPayment?: (input: { eventId: string; invoiceId?: string; hostedPageId?: string; reason: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
+  /**
+   * PAY-invoice-queued (owner, 22 Dec 2026): a paid invoice we cannot tie to anything becomes a durable queue entry,
+   * not only an activity line. Invoice #1 was parked as billing.payment_unmatched at 23:21:05Z and the plan was
+   * granted at 00:00:22Z, and because the park was only a log line nothing could ever go back and resolve it.
+   */
+  enqueueBillingReview?: (input: { eventId: string; eventType?: string; subscriptionId?: string; reason: "unapplied_event" | "unknown_subscription"; detail?: string }) => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
   recordGiftEvent?: (input: { eventId: string; eventType: string; giftId: string; status: string; receiverEmail?: string; receiverCustomerId?: string; subscriptionId?: string; buyerUserId?: number }) => Promise<{ giftId: string; fulfillmentStatus: string; parked: boolean }>;
   listBuyerGifts?: (buyerUserId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; receiverEmail: string | null; providerStatus: string | null; fulfillmentStatus: string; subscriptionId: string | null; creditedAt: Date | null; createdAt: Date }>>;
@@ -510,6 +516,23 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         console.error("[Chargebee] subscription entitlement error", error);
         return res.status(500).json({ error: "Subscription synchronization retry required" });
       }
+      // PAY-event-log (owner, 22 Dec 2026): a subscription changing state leaves a trace in the activity log, not only
+      // in the current state. If a customer disputes a cancellation, the moment it changed is the evidence, and until
+      // this row existed the only thing we held was what the wallet says now. One row per event, applied, parked or
+      // dropped, carrying the provider's event id and the outcome so a support read can follow the thread.
+      const eventOutcome = obligations.subscription as { status?: string; reason?: string } | undefined;
+      record({
+        action: "billing.subscription_event",
+        outcome: eventOutcome?.status === "applied" ? "success" : "failure",
+        resourceType: "chargebee_subscription",
+        resourceId: subscription.subscriptionId,
+        metadata: {
+          eventId: subscription.eventId,
+          eventType: subscription.eventType,
+          status: eventOutcome?.status ?? "unknown",
+          reason: eventOutcome?.reason ?? null,
+        },
+      });
       // D-067: an event that was recorded and granted nothing because of its plan reaches a human.
       // A retired Pro/Max item price, or a wallet/intent still stored as Pro/Max (plan_retired), is
       // cancelled and refunded in Chargebee. Any other price skipwait.me cannot place (unsupported_plan,
@@ -677,6 +700,15 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       obligations.payment = { status: "requires_review", reason };
       console.error("[Chargebee] unmatched paid invoice needs review", { eventId: payment.eventId, invoiceId: payment.invoiceId, reason });
       record({ action: "billing.payment_unmatched", outcome: "failure", resourceType: "chargebee_invoice", resourceId: payment.invoiceId ?? payment.eventId, metadata: { eventId: payment.eventId, hostedPageId: payment.hostedPageId, reason, amount: payment.amount, currency: payment.currency } });
+      // The queue row is the durable half and the alert is the immediate half: he asked for failures to reach him at
+      // once, and a row nobody reads is slower than an email, so both fire.
+      void deps.enqueueBillingReview?.({
+        eventId: payment.eventId,
+        eventType: "payment_succeeded",
+        subscriptionId: payment.subscriptionId,
+        reason: "unapplied_event",
+        detail: `unmatched_invoice invoice=${(payment.invoiceId ?? "unknown").slice(0, 24)} amount=${payment.amount} ${payment.currency} reason=${reason}`.slice(0, 80),
+      })?.catch(() => undefined);
       void deps.alertUnmatchedPayment?.({ eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: payment.hostedPageId, reason, paidAmount: payment.amount, paidCurrency: payment.currency });
     }
 
