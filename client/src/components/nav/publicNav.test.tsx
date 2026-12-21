@@ -104,3 +104,19 @@ describe("the app shell on a phone can reach the price", () => {
     expect(screen.getByRole("menuitem", { name: "Plans" }).getAttribute("href")).toBe("/plans");
   });
 });
+
+describe("the phone Menu panel cannot hang off a narrow screen", () => {
+  it("anchors the panel to the viewport with an inset on both sides", () => {
+    // SCORECARD-phone-menu-360 (owner, 21 Dec 2026): anchored to the trigger, the panel's left edge fell outside a
+    // 360-wide screen and its rows were cut. A viewport anchor with inset-x holds at 320, 360 and 390 alike, so the
+    // guard is on the class the panel carries rather than on a measured pixel.
+    const { container } = render(<PublicHeader current="/what-is-skipwait" />);
+    const details = container.querySelector("details");
+    expect(details).not.toBeNull();
+    const panel = Array.from(details!.querySelectorAll("div")).find(node => node.className.includes("max-h-[70vh]"));
+    expect(panel).toBeDefined();
+    expect(panel!.className).toContain("fixed");
+    expect(panel!.className).toContain("inset-x-4");
+    expect(panel!.className).not.toContain("absolute right-0");
+  });
+});
