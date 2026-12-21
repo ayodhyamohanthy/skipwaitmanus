@@ -10,17 +10,15 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import EmailReviewAction from "../../EmailReviewAction";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
-const { authState, go, surfaces, routeToken, sentryMock } = vi.hoisted(() => ({
+const { authState, go, routeToken, sentryMock } = vi.hoisted(() => ({
   authState: { isSignedIn: true, isLoaded: true },
   go: vi.fn(),
-  surfaces: { on: new Set<string>() },
   routeToken: { value: "tok-1" },
   sentryMock: { captureClientError: vi.fn() },
 }));
 
 const getToken = vi.fn().mockResolvedValue("test-token");
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: authState.isSignedIn, isLoaded: authState.isLoaded, getToken }) }));
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => surfaces.on.has(id) }));
 vi.mock("@/lib/sentry", async () => {
   const actual = await vi.importActual<typeof import("@/lib/sentry")>("@/lib/sentry");
   return {
@@ -38,7 +36,6 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 
 beforeEach(() => {
-  surfaces.on = new Set(["email-review"]);
   routeToken.value = "tok-1";
   sentryMock.captureClientError.mockClear();
 });
@@ -53,8 +50,7 @@ afterEach(() => {
 });
 
 describe("Goal /email-review entry retirement", () => {
-  it("renders the goal page directly, regardless of the local surface override", async () => {
-    surfaces.on = new Set();
+  it("renders the goal page directly", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true } })));
     const { container } = render(<EmailReviewAction />);
     expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
@@ -76,7 +72,8 @@ describe("Goal /email-review signed-out safety", () => {
     render(<EmailReviewAction />);
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
     expect(signIn.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 });
 
@@ -97,7 +94,8 @@ describe("Goal /email-review states", () => {
     expect(await screen.findByText("Use your company email.")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 
   it("passes the Goal page contract with exactly one h1 and one black commit", async () => {

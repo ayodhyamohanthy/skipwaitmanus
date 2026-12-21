@@ -44,7 +44,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 20
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,9 +74,16 @@ jobs:
           for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
+      # QA-deploy-settle (D-240, D-409, issue #3278): a Pages rollout replaces the HTML and hashed assets; a run
+      # that overlaps it sees 404 chunks and an unmounted app shell. Wait for active deploy runs on main first.
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Sign in and capture
         id: qa
-        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ steps.settle.outputs.settled == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -103,8 +111,10 @@ jobs:
         run: node scripts/live-qa-passkey.mjs
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
+      # Issue #3372: when the settle bound cleanly skipped capture (settled=false), there is no summary by design —
+      # never file the misleading run:no-summary bug for a skipped run; a real crash or timeout keeps filing it.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -139,7 +149,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 25
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -167,14 +178,20 @@ jobs:
         run: |
           if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
           if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Scan accessibility and walk with the keyboard
         id: a11y
+        if: ${{ steps.settle.outputs.settled == 'true' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         run: node scripts/live-qa-a11y.mjs
       - name: File accessibility bugs
-        if: ${{ always() }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -407,7 +424,8 @@ jobs:
           retention-days: 14
 
   # QA-test-inbox (D-482, packet §4.2): read the D-393 sandbox seeker's real emails through testmail.app.
-  # Manual dispatch only. The secrets are masked, a run tag keeps this run's mail apart, and only a redacted
+  # Manual dispatch only. The secrets are masked; the D-516 sandbox email transport delivers the fixed demo
+  # seeker to its deterministic qa-seeker tag (FIRSTVISIT-email-steps-release, D-619); only a redacted
   # summary is uploaded: no email body, link, code or address reaches a log or an artifact (D-060).
   inbox:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox'
@@ -440,7 +458,7 @@ jobs:
         env:
           TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
           TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
-          LIVE_QA_INBOX_TAG: qa-inbox-${{ github.run_id }}
+          LIVE_QA_INBOX_TAG: qa-seeker
         run: node scripts/liveQaInbox.mjs
       - name: Upload redacted inbox evidence
         if: ${{ always() && hashFiles('live-qa/inbox/summary.json') != '' }}
@@ -606,7 +624,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 20
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -630,13 +649,22 @@ jobs:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
         run: |
           if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      # QA-deploy-settle (D-240, D-409, issue #3278, BUG-3629): the scheduled 12:17 UTC run measured while Deploy
+      # API/Web runs were rolling, /api/health/ready was not ready, so it read no release identity and filed /run,
+      # /release and every "did not run" bug. Wait for active deploy runs on main first, like the other QA jobs.
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Measure slow-network and offline journeys
         id: network
+        if: ${{ steps.settle.outputs.settled == 'true' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
         run: node scripts/live-qa-network.mjs
       - name: File network bugs
-        if: ${{ always() }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -26,14 +26,20 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
 import { ReferralPacket } from "@/components/referrer/ReferralPacket";
+import { InsiderPrepNoteCard } from "@/components/referrer/InsiderPrepNoteCard";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
+import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -109,6 +115,8 @@ export type ReferrerConversationProps = {
   /** REFER-honest-vouch: the referrer's explicit answer to "How do you know this person?" (D-511). */
   onAccept: (vouchBasis: VouchBasis) => Promise<void>;
   onPass: (reason: string, passReason: string) => Promise<void>;
+  /** D-517 (4): decline naming the rule the seeker did not follow; null is "Not a fit for this role". */
+  onDeclineRule?: (index: number | null) => Promise<void>;
   onMarkReferred: (referenceId?: string) => Promise<void>;
   onExtendReferredDeadline: () => Promise<void>;
   onStepBack: () => Promise<void>;
@@ -218,6 +226,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </p>
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
         <AtsProofBadge requestId={request.id} viewer="referrer" reported={accepted && ["intro_made", "interview", "offer", "closed"].includes(request.status)} />
+        {accepted && request.status !== "closed" ? <AtsSubmitCard requestId={request.id} /> : null}
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
@@ -231,6 +240,11 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
             ) : null}
+            {deciding ? (
+              <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
+            ) : null}
+            {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
+            {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
@@ -298,6 +312,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           </GoalNextStep>
           {deciding && phone ? (
             <GoalSheet open={confirm === "pass"} onOpenChange={next => { if (!next) close(); }} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={busy} onDecline={index => { void run(() => props.onDeclineRule?.(index) ?? Promise.resolve(), "We could not record your decision"); }} />
               <div role="radiogroup" aria-label="Pass reason" className="mt-3">
                 {PASS_REASON_OPTIONS.map(option => (
                   <button
@@ -342,11 +357,14 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 const picked = PASS_REASONS.find(option => option.code === code);
                 if (picked) void run(() => props.onPass(picked.value, picked.code), "We could not record your decision");
               }}
-            />
+            >
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={busy} onDecline={index => { void run(() => props.onDeclineRule?.(index) ?? Promise.resolve(), "We could not record your decision"); }} />
+            </GoalPassReasons>
           ) : null}
         </div>
 
         {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
+        {accepted ? <InsiderPrepNoteCard key={`prep-${request.id}`} requestId={request.id} /> : null}
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>
@@ -384,21 +402,24 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               })}
             </ul>
             {props.canMessage ? (
-              <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
-                <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
-                  <input
-                    value={props.draft}
-                    onChange={event => props.setDraft(event.target.value)}
-                    placeholder="Write a message…"
-                    aria-label="Message"
-                    maxLength={3000}
-                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
-                  />
-                  <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
-                </div>
-                {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
-                <ChatMoneyReminder draft={props.draft} />
-              </form>
+              <>
+                {VOUCH_EVIDENCE_ENABLED ? <IntroCallDraftButton className="mb-3" onFill={draft => props.setDraft(draft.message)} /> : null}
+                <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
+                  <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
+                    <input
+                      value={props.draft}
+                      onChange={event => props.setDraft(event.target.value)}
+                      placeholder="Write a message…"
+                      aria-label="Message"
+                      maxLength={3000}
+                      className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                    />
+                    <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
+                  </div>
+                  {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
+                  <ChatMoneyReminder draft={props.draft} />
+                </form>
+              </>
             ) : null}
           </section>
         ) : null}
@@ -410,6 +431,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
         <p className="mt-4 text-pretty text-g-meta text-g-ink-3">
           {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href="/report" className="underline underline-offset-2">Report or block</Link>
+          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2">Share proof</Link></> : null}
         </p>
       </div>
     </GoalAppShell>

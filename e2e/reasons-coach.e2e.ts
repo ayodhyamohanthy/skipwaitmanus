@@ -124,6 +124,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/locations/default") return json(404, { error: "unavailable" });
     if (url.pathname === "/api/job-link/preview" && method === "POST") return json(404, { error: "preview unavailable" });
     if (url.pathname === "/api/work-items") return json(200, { items: [] });
+    // VOUCH-evidence (D-572) released: the composer reads saved verified employers; none here.
+    if (url.pathname === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (url.pathname === "/api/account/signup-language" && method === "POST") return route.fulfill({ status: 204, body: "" });
     if (url.pathname.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     // OFFER-early-bird-release (D-474): the released Claim offer check reads the banded offer; off here.
@@ -158,7 +160,7 @@ async function fillAsk(page: Page) {
 }
 
 async function waitForSend(page: Page) {
-  await expect(page.getByRole("heading", { name: "Ask sent to Wipro." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Referral request sent to Wipro." })).toBeVisible();
 }
 
 function expectSendBody(body: Record<string, unknown>, reasons = REASONS) {

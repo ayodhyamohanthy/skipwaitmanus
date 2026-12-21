@@ -18,6 +18,11 @@ vi.mock("@shared/reasonsCoach", async importOriginal => ({
   get REASONS_COACH_ENABLED() { return feature.enabled; },
 }));
 vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep the composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -144,7 +149,7 @@ describe("/ask reasons coaching (D-094)", () => {
     expect(send.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(send);
     const status = await screen.findByRole("status");
-    expect(within(status).getByRole("heading", { name: "Ask sent to Wipro." })).toBeTruthy();
+    expect(within(status).getByRole("heading", { name: "Referral request sent to Wipro." })).toBeTruthy();
     const sendCall = posts(fetchMock)[0] as unknown as [string, { headers: Record<string, string>; body: string }];
     expect(JSON.parse(sendCall[1].body)).toMatchObject({
       companySlug: "wipro",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  INSIDER_PREP_NOTE_ENABLED,
   insiderPrepNoteParamsSchema, insiderPrepNoteReadSchema, insiderPrepNoteRequestSchema,
   insiderPrepNoteSendSchema, renderInsiderPrepNote,
 } from "./insiderPrepNote";
@@ -54,5 +55,9 @@ describe("insider prep note contract", () => {
     const note = { messageId: 5, body: "Private guidance" };
     expect(insiderPrepNoteSendSchema.parse({ note, replayed: true })).toEqual({ note, replayed: true });
     expect(insiderPrepNoteSendSchema.safeParse({ note: { ...note, seekerId: 7 }, replayed: false }).success).toBe(false);
+  });
+
+  it("ships INSIDER_PREP_NOTE_ENABLED on after release (rollback: false)", () => {
+    expect(INSIDER_PREP_NOTE_ENABLED).toBe(true);
   });
 });

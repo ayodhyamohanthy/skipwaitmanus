@@ -1,0 +1,314 @@
+// SEARCH-job-pages-pages (D-545): the Pages Function serves a role's real facts, canonical path,
+// JobPosting data and a request link to plain fetches, and falls back to today's response on failure.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { onRequest } from "../functions/jobs/[id]";
+import { jobsResultsJobSchema } from "../shared/jobsResults";
+
+const SHELL = `<!doctype html><html><head><title>Generic</title><meta name="description" content="generic" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/jobs" /><meta property="og:title" content="generic" /><meta property="og:description" content="generic" /><meta property="og:url" content="https://skipwait.me/jobs" /><meta name="twitter:title" content="generic" /><meta name="twitter:description" content="generic" /></head><body><div id="root"></div></body></html>`;
+const LANDING = `<!doctype html><html><head><title>landing</title></head><body><div id="root"><main>landing</main></div></body></html>`;
+const JOB = jobsResultsJobSchema.parse({
+  id: 91, companySlug: "acme", companyName: "Acme", title: "Senior Software Engineer",
+  locations: ["Bengaluru", "Remote"], workMode: "hybrid", department: "Engineering", jobFunction: "Engineering",
+  level: 4, applyUrl: "https://careers.example.test/jobs/91", snippet: "Build reliable systems </script><script>alert(1)</script>",
+  publishedAt: "2026-12-10T08:00:00.000Z", referrerPresence: "none", employmentType: "full_time",
+  postedSalary: { min: 1000, max: 2000, currency: "USD", period: "month" },
+});
+const OTHER_JOB = { ...JOB, id: 92, title: "Product Designer", snippet: "Design clear flows." };
+
+type Answer = Response | "throw" | Error;
+const HOME_LANDING = `<!doctype html><html><head><title>Get referred by a verified employee — skipwait.me</title><meta name="description" content="home" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /></head><body><div id="root"><main>home</main></div></body></html>`;
+
+function context(segment: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[]; landing?: string } = {}) {
+  const next = vi.fn(async () => new Response(options.landing ?? LANDING, { status: 200, headers: { "content-type": "text/html" } }));
+  const assets = vi.fn(async () => {
+    if (options.shell === "throw") throw new Error("no assets");
+    return options.shell ?? new Response(SHELL, { status: 200 });
+  });
+  let call = 0;
+  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
+    const index = call;
+    call += 1;
+    const answer = Array.isArray(options.api) ? options.api[index] : options.api ?? new Response(JSON.stringify({ job: JOB }), { status: 200 });
+    if (answer === "throw") throw new Error("network");
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const ctx = {
+    params: { id: segment }, request: new Request(`https://skipwait.me/jobs/${segment}`, { method: options.method ?? "GET" }),
+    env: { ASSETS: { fetch: assets } }, next,
+  };
+  return { ctx, next, assets, fetchMock };
+}
+const run = async (ctx: unknown) => onRequest(ctx as never);
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("functions/jobs/[id]", () => {
+  it("answers a canonical role path with server-rendered facts, self-canonical and JobPosting data", async () => {
+    const { ctx, next, assets } = context("91-senior-software-engineer");
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
+    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/app-shell");
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain("<title>Senior Software Engineer at Acme — skipwait.me</title>");
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs/91-senior-software-engineer" />');
+    expect(html).toContain('<meta property="og:url" content="https://skipwait.me/jobs/91-senior-software-engineer" />');
+    expect(html).toContain("<h1>Senior Software Engineer</h1>");
+    expect(html).toContain('<a href="/explore/acme">Acme</a>');
+    expect(html).toContain("Bengaluru · Remote");
+    expect(html).toContain("Hybrid");
+    expect(html).toContain("Full-time");
+    expect(html).toContain('<time datetime="2026-12-10">2026-12-10</time>');
+    expect(html).toContain("/ask?jobUrl=https%3A%2F%2Fcareers.example.test%2Fjobs%2F91");
+    expect(html).toContain("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).not.toContain("<script>alert(1)</script>");
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    expect(ld).not.toBeNull();
+    expect(ld?.[1]).not.toContain("<");
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    expect(posting["@type"]).toBe("JobPosting");
+    expect(posting.title).toBe("Senior Software Engineer");
+    expect(posting.description).toBe("Build reliable systems </script><script>alert(1)</script> Read the full description on Acme’s careers site.");
+    expect(posting.datePosted).toBe("2026-12-10");
+    expect(posting.employmentType).toBe("FULL_TIME");
+    expect(posting.directApply).toBe(false);
+    expect(posting.hiringOrganization).toMatchObject({ "@type": "Organization", name: "Acme", url: "https://skipwait.me/explore/acme" });
+    expect(posting.jobLocation).toEqual([
+      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Bengaluru", addressCountry: "IN" } },
+    ]);
+    expect(posting.jobLocationType).toBeUndefined();
+    expect(posting.applicantLocationRequirements).toBeUndefined();
+    expect(posting.baseSalary).toMatchObject({ "@type": "MonetaryAmount", currency: "USD", value: { minValue: 1000, maxValue: 2000, unitText: "MONTH" } });
+  });
+
+  it("emits a country address and an applicant country for each label of a remote role", async () => {
+    const remote = jobsResultsJobSchema.parse({
+      ...JOB, id: 93, title: "Staff Engineer", locations: ["United States", "United Kingdom", "Canada"], workMode: "remote",
+    });
+    const { ctx } = context("93-staff-engineer", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    expect(posting.jobLocation).toEqual([
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "US" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "GB" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "CA" } },
+    ]);
+    expect(posting.jobLocationType).toBe("TELECOMMUTE");
+    expect(posting.applicantLocationRequirements).toEqual([
+      { "@type": "Country", name: "United States" },
+      { "@type": "Country", name: "United Kingdom" },
+      { "@type": "Country", name: "Canada" },
+    ]);
+    expect(posting.directApply).toBe(false);
+  });
+
+  it("emits no JobPosting block and no TELECOMMUTE claim when a remote role resolves no country", async () => {
+    const remote = jobsResultsJobSchema.parse({ ...JOB, id: 94, title: "Remote Role", locations: ["Remote"], workMode: "remote" });
+    const { ctx } = context("94-remote-role", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    expect(html).toContain("<h1>Remote Role</h1>");
+    expect(html).toContain("Remote");
+    expect(html).not.toContain('data-skipwait-jsonld="job-posting"');
+    expect(html).not.toContain("TELECOMMUTE");
+  });
+
+  it("emits no JobPosting block for a remote role with no location", async () => {
+    const remote = jobsResultsJobSchema.parse({ ...JOB, id: 95, title: "Anywhere Role", locations: [], workMode: "remote" });
+    const { ctx } = context("95-anywhere-role", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    expect(html).toContain("<h1>Anywhere Role</h1>");
+    expect(html).not.toContain('data-skipwait-jsonld="job-posting"');
+    expect(html).not.toContain("TELECOMMUTE");
+  });
+
+  it("cuts a 400-character snippet on a word boundary in both the page and the markup", async () => {
+    const midWord = ("Build reliable systems. ".repeat(14) + "Build " + "You will own how these agents are built, evaluated, and mon").slice(0, 400);
+    expect(midWord).toHaveLength(400);
+    expect(midWord.endsWith("mo")).toBe(true);
+    const job = jobsResultsJobSchema.parse({ ...JOB, id: 96, title: "Snippet Role", snippet: midWord });
+    const { ctx } = context("96-snippet-role", { api: new Response(JSON.stringify({ job })) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    const expected = `${midWord.slice(0, midWord.lastIndexOf(" "))} Read the full description on Acme’s careers site.`;
+    expect(posting.description).toBe(expected);
+    expect(String(posting.description).endsWith("Read the full description on Acme’s careers site.")).toBe(true);
+    expect(String(posting.description)).not.toContain("mon");
+    expect(html).toContain(expected);
+  });
+
+  it("gives two roles their own title, description and canonical", async () => {
+    const first = await (await run(context("91-senior-software-engineer").ctx)).text();
+    vi.unstubAllGlobals();
+    const { ctx } = context("92-product-designer", { api: new Response(JSON.stringify({ job: OTHER_JOB })) });
+    const second = await (await run(ctx)).text();
+    expect(first).toContain("<title>Senior Software Engineer at Acme — skipwait.me</title>");
+    expect(second).toContain("<title>Product Designer at Acme — skipwait.me</title>");
+    expect(first).not.toBe(second);
+    expect(second).toContain('rel="canonical" href="https://skipwait.me/jobs/92-product-designer"');
+  });
+
+  it("301s a stale or missing slug to the canonical path and keeps unrelated query parameters", async () => {
+    for (const segment of ["91-old-title", "91"]) {
+      vi.unstubAllGlobals();
+      const { ctx, next } = context(segment);
+      const response = await run(ctx);
+      expect(response.status).toBe(301);
+      expect(response.headers.get("location")).toBe("/jobs/91-senior-software-engineer");
+      expect(next).not.toHaveBeenCalled();
+    }
+    vi.unstubAllGlobals();
+    const original = context("91-old-title");
+    original.ctx.request = new Request("https://skipwait.me/jobs/91-old-title?utm_source=x", { method: "GET" });
+    const response = await run(original.ctx);
+    expect(response.headers.get("location")).toBe("/jobs/91-senior-software-engineer?utm_source=x");
+  });
+
+  it("404s an unknown or closed role without inventing one, and a malformed segment before any API read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const missing = context("404-role", { api: new Response(JSON.stringify({ error: "Unknown job" }), { status: 404 }) });
+    const response = await run(missing.ctx);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    const html = await response.text();
+    expect(html).toContain("Job not found");
+    expect(html).not.toContain('rel="canonical"');
+    expect(missing.next).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    const malformed = context("not-a-job");
+    const bad = await run(malformed.ctx);
+    expect(bad.status).toBe(404);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("falls back to today's page unchanged on an API failure, a wrong job, a broken shell or a non-GET request", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cases: Array<[() => { ctx: unknown; next: ReturnType<typeof vi.fn> }, { api?: string }?]> = [
+      [() => context("91-senior-software-engineer", { api: new Response("{}", { status: 503 }) })],
+      [() => context("91-senior-software-engineer", { api: "throw" })],
+      [() => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { id: 91 } })) })],
+      [() => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { ...JOB, id: 92 } })) })],
+      [() => context("91-senior-software-engineer", { shell: new Response(LANDING) })],
+      [() => context("91-senior-software-engineer", { shell: "throw" })],
+    ];
+    for (const [arrange] of cases) {
+      vi.unstubAllGlobals();
+      const { ctx, next } = arrange();
+      const response = await run(ctx);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(LANDING);
+    }
+    vi.unstubAllGlobals();
+    const post = context("91-senior-software-engineer", { method: "POST" });
+    await run(post.ctx);
+    expect(post.next).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
+    const globalFetch = vi.fn(async () => new Response("not found", { status: 404 }));
+    vi.stubGlobal("fetch", globalFetch);
+    const binding = vi.fn(async () => new Response(JSON.stringify({ job: JOB }), { status: 200 }));
+    const { ctx } = context("91-senior-software-engineer");
+    const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
+    expect(response.status).toBe(200);
+    expect(binding.mock.calls.map(call => String(call[0]))).toEqual(["https://skipwait.me/api/jobs/91"]);
+    expect(globalFetch).not.toHaveBeenCalled();
+  });
+
+  it("retries a timed-out first read once with a longer bound and answers the role from the retry", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { ctx, next, fetchMock } = context("91-senior-software-engineer", {
+      api: [Object.assign(new Error("timeout"), { name: "TimeoutError" }), new Response(JSON.stringify({ job: JOB }), { status: 200 })],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
+    expect(html).toContain("<title>Senior Software Engineer at Acme — skipwait.me</title>");
+    expect(html).toContain('rel="canonical" href="https://skipwait.me/jobs/91-senior-software-engineer"');
+  });
+
+  it("retries a 503 first answer once and answers the role from the 200", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { ctx, next, fetchMock } = context("91-senior-software-engineer", {
+      api: [new Response("busy", { status: 503 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
+    expect(html).toContain("<h1>Senior Software Engineer</h1>");
+  });
+
+  it("never retries a real 404: one read and the job-not-found page", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const missing = context("404-role", {
+      api: [new Response(JSON.stringify({ error: "Unknown job" }), { status: 404 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })],
+    });
+    const response = await run(missing.ctx);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    expect(missing.next).not.toHaveBeenCalled();
+    expect(missing.fetchMock).toHaveBeenCalledTimes(1);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500]);
+    expect(await response.text()).toContain("Job not found");
+  });
+
+  it("never retries a schema-invalid 200: one read and a marked fallback", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx, next, fetchMock } = context("91-senior-software-engineer", {
+      api: [new Response(JSON.stringify({ job: { id: 91 } }), { status: 200 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })],
+      landing: HOME_LANDING,
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(html).not.toContain('rel="canonical" href="https://skipwait.me/"');
+  });
+
+  it("marks a real fallback with no-store and never leaves the home canonical on a job URL", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cases: Array<[string, Partial<Parameters<typeof context>[1]>]> = [
+      ["a 503 twice", { api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })] }],
+      ["a network failure twice", { api: ["throw", "throw"] }],
+      ["a wrong job id", { api: [new Response(JSON.stringify({ job: { ...JOB, id: 92 } }), { status: 200 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })] }],
+      ["a 400 answer", { api: [new Response("bad", { status: 400 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })] }],
+      ["an unreadable shell", { api: [new Response(JSON.stringify({ job: JOB }), { status: 200 })], shell: new Response(LANDING) }],
+      ["a shell fetch failure", { api: [new Response(JSON.stringify({ job: JOB }), { status: 200 })], shell: "throw" }],
+    ];
+    for (const [label, options] of cases) {
+      vi.restoreAllMocks();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { ctx, next } = context("91-senior-software-engineer", { ...options, landing: HOME_LANDING });
+      const response = await run(ctx);
+      const html = await response.text();
+      expect(response.status, label).toBe(200);
+      expect(response.headers.get("x-skipwait-snapshot-fallback"), label).toBe("1");
+      expect(response.headers.get("x-skipwait-snapshot"), label).toBeNull();
+      expect(response.headers.get("cache-control"), label).toBe("no-store");
+      expect(next, label).toHaveBeenCalledTimes(1);
+      expect(html, label).not.toContain('rel="canonical" href="https://skipwait.me/"');
+      expect(html, label).toContain("home");
+    }
+  });
+});

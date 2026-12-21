@@ -1,0 +1,754 @@
+{
+  "kind": "synthetic-group-buyer-ui-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T13:08:05.139Z",
+  "sourceCommit": "674b54762155835f1660e521b83a41dc34448ac5",
+  "component": "client/src/pages/goal/groups/buyer/GoalGroups.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "signed-out",
+      "status": "passed",
+      "states": [
+        {
+          "state": "signed-out",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "recipients-empty",
+      "status": "passed",
+      "states": [
+        {
+          "state": "recipients-empty",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "recipients-validation",
+      "status": "passed",
+      "states": [
+        {
+          "state": "recipients-validation",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "plans",
+      "status": "passed",
+      "states": [
+        {
+          "state": "plans",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "quote",
+      "status": "passed",
+      "states": [
+        {
+          "state": "quote",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "quote-expired",
+      "status": "passed",
+      "states": [
+        {
+          "state": "quote-expired",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "checkout-refused",
+      "status": "passed",
+      "states": [
+        {
+          "state": "checkout-refused",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 4,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "checkout-pending",
+      "status": "passed",
+      "states": [
+        {
+          "state": "checkout-pending",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 4,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "progress-partial",
+      "status": "passed",
+      "states": [
+        {
+          "state": "progress-partial",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 2,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "progress-active",
+      "status": "passed",
+      "states": [
+        {
+          "state": "progress-active",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 2,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "offline",
+      "status": "passed",
+      "states": [
+        {
+          "state": "offline",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "error",
+      "status": "passed",
+      "states": [
+        {
+          "state": "error",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "signed-out",
+      "status": "passed",
+      "states": [
+        {
+          "state": "signed-out",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "recipients-empty",
+      "status": "passed",
+      "states": [
+        {
+          "state": "recipients-empty",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "recipients-validation",
+      "status": "passed",
+      "states": [
+        {
+          "state": "recipients-validation",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "plans",
+      "status": "passed",
+      "states": [
+        {
+          "state": "plans",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "quote",
+      "status": "passed",
+      "states": [
+        {
+          "state": "quote",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "quote-expired",
+      "status": "passed",
+      "states": [
+        {
+          "state": "quote-expired",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "checkout-refused",
+      "status": "passed",
+      "states": [
+        {
+          "state": "checkout-refused",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 4,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "checkout-pending",
+      "status": "passed",
+      "states": [
+        {
+          "state": "checkout-pending",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 4,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "progress-partial",
+      "status": "passed",
+      "states": [
+        {
+          "state": "progress-partial",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 2,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "progress-active",
+      "status": "passed",
+      "states": [
+        {
+          "state": "progress-active",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 2,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "offline",
+      "status": "passed",
+      "states": [
+        {
+          "state": "offline",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 0,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "error",
+      "status": "passed",
+      "states": [
+        {
+          "state": "error",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 0,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/groups/buyer/signed-out-1280.png",
+    "design/goal-ui/captures/groups/buyer/recipients-empty-1280.png",
+    "design/goal-ui/captures/groups/buyer/recipients-validation-1280.png",
+    "design/goal-ui/captures/groups/buyer/plans-1280.png",
+    "design/goal-ui/captures/groups/buyer/quote-1280.png",
+    "design/goal-ui/captures/groups/buyer/quote-expired-1280.png",
+    "design/goal-ui/captures/groups/buyer/checkout-refused-1280.png",
+    "design/goal-ui/captures/groups/buyer/checkout-pending-1280.png",
+    "design/goal-ui/captures/groups/buyer/progress-partial-1280.png",
+    "design/goal-ui/captures/groups/buyer/progress-active-1280.png",
+    "design/goal-ui/captures/groups/buyer/offline-1280.png",
+    "design/goal-ui/captures/groups/buyer/error-1280.png",
+    "design/goal-ui/captures/groups/buyer/signed-out-390.png",
+    "design/goal-ui/captures/groups/buyer/recipients-empty-390.png",
+    "design/goal-ui/captures/groups/buyer/recipients-validation-390.png",
+    "design/goal-ui/captures/groups/buyer/plans-390.png",
+    "design/goal-ui/captures/groups/buyer/quote-390.png",
+    "design/goal-ui/captures/groups/buyer/quote-expired-390.png",
+    "design/goal-ui/captures/groups/buyer/checkout-refused-390.png",
+    "design/goal-ui/captures/groups/buyer/checkout-pending-390.png",
+    "design/goal-ui/captures/groups/buyer/progress-partial-390.png",
+    "design/goal-ui/captures/groups/buyer/progress-active-390.png",
+    "design/goal-ui/captures/groups/buyer/offline-390.png",
+    "design/goal-ui/captures/groups/buyer/error-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/storage/provider/email/payment",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T13:08:28.322Z"
+}

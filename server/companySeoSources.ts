@@ -222,11 +222,26 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
       const source = await deps.catalog.getSource(company.id);
       // No proven board for this company: the check succeeded and there is nothing to list.
       if (!source || source.status === "unverified") return noBoard(company.primaryDomain, company.name, nowMs);
-      if (source.status === "failing") return { status: "unavailable", reason: "source_failing" };
       const provider = jobCatalogProviderSchema.safeParse(source.provider);
       if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
       const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
       if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source" };
+      // One guarded on-open read with no conditional validator; a failed read still fails closed.
+      const readFreshOnce = async (): Promise<NormalizedCatalogJob[] | null> => {
+        try {
+          return await deps.catalog.readFresh(source);
+        } catch {
+          return null;
+        }
+      };
+      if (source.status === "failing") {
+        // Issue #2912: the sync marked this board failing and only retries it hours later, so a page open
+        // heals it with the same single guarded read the stale-copy path uses. A failed read stays unavailable.
+        const fresh = await readFreshOnce();
+        if (!fresh) return { status: "unavailable", reason: "source_failing" };
+        const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
+        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+      }
       if (provider.data === "ashby") {
         const fresh = await deps.catalog.readFresh(source);
         if (!fresh) return { status: "unavailable", reason: "read_failed" };
@@ -234,8 +249,17 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
       }
       const fetchedAt = source.lastFetchedAt?.getTime();
-      if (fetchedAt === undefined || !Number.isFinite(fetchedAt) || fetchedAt > nowMs || nowMs - fetchedAt > COMPANY_SEO_MAX_AGE_MS - COMPANY_SEO_MIN_REMAINING_MS)
-        return { status: "unavailable", reason: "stale_source" };
+      const publishable = fetchedAt !== undefined && Number.isFinite(fetchedAt) && fetchedAt <= nowMs
+        && nowMs - fetchedAt <= COMPANY_SEO_MAX_AGE_MS - COMPANY_SEO_MIN_REMAINING_MS;
+      if (!publishable) {
+        // D-452 (8): a page open re-reads that one board when the stored copy is too old to publish, so a sync
+        // rotation running behind the six-hour ceiling never turns a real company page into a 503. One guarded
+        // read with no conditional validator; a failed read still fails closed.
+        const fresh = await readFreshOnce();
+        if (!fresh) return { status: "unavailable", reason: "stale_source" };
+        const freshEvidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
+        return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source" };
+      }
       const jobs = (await deps.catalog.listJobs(company.id)).filter(job => job.sourceId === source.id && job.companyId === company.id && !job.closedAt);
       const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: fetchedAt, jobs: jobs.map(fromCatalog) });
       return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };

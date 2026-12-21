@@ -58,10 +58,12 @@ const CANCEL_PATH = "/api/chargebee/subscription-cancel";
 const stubBilling = (options: {
   summary?: unknown;
   receipts?: unknown[];
+  ledger?: unknown[];
   summaryStatus?: number;
   summaryError?: string;
   receiptsStatus?: number;
   receiptsError?: string;
+  ledgerStatus?: number;
   cancel?: "fail" | Promise<ReturnType<typeof ok>>;
 } = {}) => {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -73,6 +75,10 @@ const stubBilling = (options: {
     if (path.includes("/credits/summary")) {
       if (options.summaryStatus) return fail(options.summaryStatus, { error: options.summaryError ?? "boom" });
       return ok({ summary: options.summary ?? freeSummary });
+    }
+    if (path.includes("/credits/ledger")) {
+      if (options.ledgerStatus) return fail(options.ledgerStatus, { error: "boom" });
+      return ok({ entries: options.ledger ?? [] });
     }
     if (path === CANCEL_PATH) {
       if (init?.method !== "POST") return fail(405, { error: "Expected POST to cancel renewal" });
@@ -251,6 +257,38 @@ describe("Goal /billing plan and cancel states", () => {
   });
 });
 
+describe("Goal /billing referral request history", () => {
+  const entry = (id: number, kind: string, credits: number, reference: unknown = null, createdAt = "2026-12-01T10:00:00.000Z") => ({ id, kind, credits, bucket: null, reference, createdAt });
+  it("lists the per-request ledger lines under the plan and usage facts, in referral words", async () => {
+    stubBilling({ summary: { ...startSummary, slots: slots("start", "Start", 8), ledger: ledger(3, 9) }, ledger: [entry(11, "credit_spend", -1, { type: "referral_request", id: "912" }, "2026-12-02T09:00:00.000Z"), entry(10, "plan_grant", 3, null, "2026-12-01T00:00:00.000Z")] });
+    render(<Billing />);
+    await screen.findByTestId("goal-billing-plan");
+    expect(within(screen.getByTestId("goal-billing-plan")).getByText(/referral requests each month/).textContent).toBe("3 referral requests each month");
+    expect(screen.getByText("Used this cycle")).toBeTruthy();
+    const history = within(screen.getByTestId("goal-billing-history"));
+    expect(history.getByText("Referral request history")).toBeTruthy();
+    const items = within(history.getByRole("list", { name: "Referral request history" })).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain("2 Dec 2026");
+    expect(items[0].textContent).toContain("Used for a referral request");
+    expect(items[0].textContent).toContain("Referral request #912");
+    expect(items[0].textContent).toContain("-1");
+    expect(items[1].textContent).toContain("From your plan");
+    expect(items[1].textContent).toContain("+3");
+    expectNoRetiredNouns();
+  });
+
+  it("reads only the caller's own ledger for this role and keeps the page when history does not load", async () => {
+    const fetchMock = stubBilling({ ledgerStatus: 500 });
+    render(<Billing />);
+    expect(await screen.findByText("Referral requests left")).toBeTruthy();
+    expect(screen.getByText("We could not load your referral request history.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith("/api/credits/ledger?role=job_seeker&limit=25", expect.objectContaining({ credentials: "include" }));
+    expect(screen.getByRole("link", { name: "See plans and prices" }).getAttribute("href")).toBe("/plans");
+    expectNoRetiredNouns();
+  });
+});
+
 describe("Goal /billing receipts", () => {
   it("lists settled payments with provider facts and a refund as dot + text", async () => {
     stubBilling({ receipts: [settled, refunded] });
@@ -383,9 +421,11 @@ describe("Goal /billing: the reads it makes", () => {
     const calls = fetchMock.mock.calls.map(([url, init]) => ({ url: String(url), init: init as RequestInit }));
     const summary = calls.find(call => call.url.includes("/credits/summary"));
     const receipts = calls.find(call => call.url.includes("/billing/receipts"));
+    const ledgerCall = calls.find(call => call.url.includes("/credits/ledger"));
     expect(summary?.url).toBe("/api/credits/summary?role=job_seeker");
     expect(receipts?.url).toBe("/api/billing/receipts?role=job_seeker");
-    for (const call of [summary, receipts]) {
+    expect(ledgerCall?.url).toBe("/api/credits/ledger?role=job_seeker&limit=25");
+    for (const call of [summary, receipts, ledgerCall]) {
       expect(call?.init.credentials).toBe("include");
       expect((call?.init.headers as Record<string, string>).Authorization).toBe("Bearer test-token");
     }
@@ -397,7 +437,7 @@ describe("Goal /billing: the reads it makes", () => {
     render(<Billing />);
     expect(await screen.findByText("Referral requests left")).toBeTruthy();
     const headers = fetchMock.mock.calls.map(([, init]) => (init as RequestInit).headers as Record<string, string>);
-    expect(headers.length).toBe(2);
+    expect(headers.length).toBe(3);
     expect(headers.every(entry => !("Authorization" in entry))).toBe(true);
   });
 

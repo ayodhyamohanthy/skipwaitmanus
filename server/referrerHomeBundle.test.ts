@@ -19,6 +19,7 @@ function appFor(overrides: Record<string, unknown> = {}, blocked = new Set<numbe
     getPrivateReferrerImpactSummary: async () => ({ reviewed: 1, approved: 1, introductions: 0, interviews: 0, offers: 0 }),
     listReferrerThankYous: thankYous,
     getReferrerHome: async () => ({ capacity: { total: 3, usedThisMonth: 28, left: 0 }, routing: { state: "at_capacity" }, waiting: 2, expiringSoon: 0 }),
+    referrerSearchViewerAvailable: async () => true,
     recordActivity: async () => undefined,
     ...overrides,
   } as unknown as PrivateReferralRouteDeps);
@@ -171,6 +172,46 @@ describe("GET /api/referrer/home-bundle", () => {
     expect(available).toHaveBeenCalledTimes(1);
     const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, openReferralsViewerAvailable: available }).app).get("/api/company-referrals/access?openReferrals=1").set("x-test-user", "u");
     expect(unverified.body).not.toHaveProperty("openReferralsAvailable");
+    expect(available).toHaveBeenCalledTimes(1);
+  });
+
+  // BUG-3347 (live QA): the demo/sandbox referrer is verified but candidate search refuses it with 403; the home
+  // must learn the viewer verdict in its one bundle call and never mount the entry or request aggregate.
+  it("carries the candidate-search verdict and skips the check for unverified accounts and inbox-only reads (BUG-3347)", async () => {
+    const available = vi.fn(async () => true);
+    const res = await request(appFor({ referrerSearchViewerAvailable: available }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.access.referrerSearchAvailable).toBe(true);
+    expect(available).toHaveBeenCalledWith(7);
+    available.mockClear();
+    const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, referrerSearchViewerAvailable: available }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(unverified.body.access.referrerSearchAvailable).toBeUndefined();
+    const inboxOnly = await request(appFor({ referrerSearchViewerAvailable: available }).app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(inboxOnly.body.access.referrerSearchAvailable).toBeUndefined();
+    expect(available).not.toHaveBeenCalled();
+  });
+
+  it("answers false for a sandbox/operator referrer the search routes refuse and fails closed when the check throws", async () => {
+    const denied = await request(appFor({ referrerSearchViewerAvailable: async () => false }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(denied.status).toBe(200);
+    expect(denied.body.access.referrerSearchAvailable).toBe(false);
+    const broken = await request(appFor({ referrerSearchViewerAvailable: async () => { throw new Error("down"); } }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(broken.status).toBe(200);
+    expect(broken.body.access.referrerSearchAvailable).toBe(false);
+    expect(broken.body.failed).toEqual([]);
+  });
+
+  it("adds the candidate-search verdict to the access fallback only when asked (BUG-3347)", async () => {
+    const available = vi.fn(async () => true);
+    const { app } = appFor({ referrerSearchViewerAvailable: available });
+    const asked = await request(app).get("/api/company-referrals/access?referrerSearch=1").set("x-test-user", "u");
+    expect(asked.body).toMatchObject({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", referrerSearchAvailable: true });
+    expect(available).toHaveBeenCalledWith(7);
+    const plain = await request(app).get("/api/company-referrals/access").set("x-test-user", "u");
+    expect(plain.body).not.toHaveProperty("referrerSearchAvailable");
+    expect(available).toHaveBeenCalledTimes(1);
+    const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, referrerSearchViewerAvailable: available }).app).get("/api/company-referrals/access?referrerSearch=1").set("x-test-user", "u");
+    expect(unverified.body).not.toHaveProperty("referrerSearchAvailable");
     expect(available).toHaveBeenCalledTimes(1);
   });
 });

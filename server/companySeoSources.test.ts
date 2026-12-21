@@ -1,6 +1,8 @@
 // SEO-company-backend: the public evidence rules for one checked board (bounds, links, sources, names).
 import { describe, expect, it } from "vitest";
-import { COMPANY_SEO_JOB_LIMIT, boardUrlsFor, discoveryQueryOf, evidenceFromBoard } from "./companySeoSources";
+import { COMPANY_SEO_JOB_LIMIT, boardUrlsFor, createCompanySeoSources, discoveryQueryOf, evidenceFromBoard } from "./companySeoSources";
+import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
+import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
 
 const T0 = Date.parse("2026-12-17T08:00:00.000Z");
 const raw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) => ({
@@ -64,5 +66,138 @@ describe("company SEO source evidence", () => {
   it("asks discovery the registrable domain's first label", () => {
     expect(discoveryQueryOf("northwind.com")).toBe("northwind");
     expect(discoveryQueryOf("acme-widgets.co.uk")).toBe("acme widgets");
+  });
+});
+
+const NORMALIZED = (index: number, over: Partial<NormalizedCatalogJob> = {}): NormalizedCatalogJob => ({
+  externalId: `PROVIDER-ID-${index}`, title: `Role ${index}`, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
+  department: "Engineering", applyUrl: `https://job-boards.greenhouse.io/cedarlabs/jobs/${index}`, snippet: "",
+  publishedAt: new Date(T0 - index * 60_000).toISOString(), ...over,
+});
+const storedSource = (over: Partial<StoredJobSource> = {}): StoredJobSource => ({
+  id: 7, companyId: 3, provider: "greenhouse", boardToken: "cedarlabs", evidenceUrl: "",
+  status: "verified", lastFetchedAt: new Date(T0 - 7 * 60 * 60_000), etag: "e1", lastCount: 2, ...over,
+});
+const directoryCompany = { id: 3, name: "Cedar Labs", primaryDomain: "cedar-labs.com" };
+
+function sourcesWith(over: {
+  source?: StoredJobSource | null;
+  readFresh?: () => Promise<NormalizedCatalogJob[] | null>;
+  storedJobs?: StoredCatalogJob[];
+} = {}) {
+  const calls = { readFresh: 0, listJobs: 0 };
+  const sources = createCompanySeoSources({
+    catalog: {
+      getSource: async () => (over.source === undefined ? storedSource() : over.source),
+      listJobs: async () => { calls.listJobs += 1; return over.storedJobs ?? []; },
+      readFresh: async () => { calls.readFresh += 1; return over.readFresh ? await over.readFresh() : null; },
+    },
+    discover: async () => ({ companies: [], degraded: false }),
+    lookupBoard: async () => { throw new Error("readDirectory never calls lookupBoard"); },
+  });
+  return { sources, calls };
+}
+
+describe("company SEO directory read when the stored copy is too old to publish", () => {
+  it("re-reads that one board on the page open and answers with the fresh list (D-452 (8))", async () => {
+    const { sources, calls } = sourcesWith({ readFresh: async () => [NORMALIZED(1), NORMALIZED(2)] });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({ state: "ready", total: 2, checkedAtMs: T0 });
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toHaveLength(2);
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("re-reads a board that was never fetched and answers healthy empty when the fresh list is empty", async () => {
+    const { sources, calls } = sourcesWith({ source: storedSource({ lastFetchedAt: null }), readFresh: async () => [] });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome).toMatchObject({ status: "healthy", evidence: { state: "empty", jobs: [], total: 0, checkedAtMs: T0 } });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("still fails closed with stale_source when that one read returns null", async () => {
+    const { sources, calls } = sourcesWith({ readFresh: async () => null });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("still fails closed with stale_source when that one read throws", async () => {
+    const { sources, calls } = sourcesWith({ readFresh: async () => { throw new Error("provider timeout"); } });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("never re-reads a board whose stored copy is still publishable", async () => {
+    const { sources, calls } = sourcesWith({ source: storedSource({ lastFetchedAt: new Date(T0 - 60 * 60_000) }) });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome).toMatchObject({ status: "healthy", evidence: { state: "empty" } });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+  });
+
+  it("keeps the Ashby open-read path unchanged: a fresh read lists jobs and a failed read is read_failed", async () => {
+    const ashbyJob = NORMALIZED(1, { applyUrl: "https://jobs.ashbyhq.com/cedarlabs/PROVIDER-ID-1" });
+    const ok = sourcesWith({ source: storedSource({ provider: "ashby", boardToken: "cedarlabs", lastFetchedAt: new Date(T0 - 60_000) }), readFresh: async () => [ashbyJob] });
+    expect(await ok.sources.readDirectory(directoryCompany, T0)).toMatchObject({ status: "healthy", evidence: { state: "ready", total: 1, checkedAtMs: T0 } });
+    expect(ok.calls).toEqual({ readFresh: 1, listJobs: 0 });
+    const failed = sourcesWith({ source: storedSource({ provider: "ashby", boardToken: "cedarlabs" }), readFresh: async () => null });
+    expect(await failed.sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "read_failed" });
+  });
+
+  it("keeps an unsupported provider unsupported without a re-read", async () => {
+    const { sources, calls } = sourcesWith({ source: storedSource({ provider: "workday" }) });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+});
+
+describe("company SEO directory read when the selected source is failing (issue #2912)", () => {
+  const failing = (over: Partial<StoredJobSource> = {}) => storedSource({ status: "failing", ...over });
+
+  it("re-reads that one board on the page open and answers with the fresh jobs", async () => {
+    const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => [NORMALIZED(1), NORMALIZED(2)] });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({ state: "ready", total: 2, checkedAtMs: T0 });
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toHaveLength(2);
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("answers healthy empty when that one fresh read lists no jobs", async () => {
+    const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => [] });
+    expect(await sources.readDirectory(directoryCompany, T0)).toMatchObject({ status: "healthy", evidence: { state: "empty", jobs: [], total: 0, checkedAtMs: T0 } });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("keeps source_failing when that one read returns null", async () => {
+    const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => null });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing" });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("keeps source_failing when that one read throws", async () => {
+    const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => { throw new Error("provider timeout"); } });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing" });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("drops fresh jobs whose links stay off the company's board, like the stale-copy path", async () => {
+    const { sources, calls } = sourcesWith({
+      source: failing(),
+      readFresh: async () => [NORMALIZED(1, { applyUrl: "https://job-boards.greenhouse.io/othercorp/jobs/1" })],
+    });
+    expect(await sources.readDirectory(directoryCompany, T0)).toMatchObject({ status: "healthy", evidence: { state: "empty", jobs: [], total: 0, checkedAtMs: T0 } });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("stays healthy empty with no re-read for an unverified source", async () => {
+    const { sources, calls } = sourcesWith({ source: storedSource({ status: "unverified" }) });
+    expect(await sources.readDirectory(directoryCompany, T0)).toMatchObject({ status: "healthy", evidence: { state: "empty" } });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+
+  it("keeps an unsupported failing provider unsupported without a re-read", async () => {
+    const { sources, calls } = sourcesWith({ source: failing({ provider: "workday" }) });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 });

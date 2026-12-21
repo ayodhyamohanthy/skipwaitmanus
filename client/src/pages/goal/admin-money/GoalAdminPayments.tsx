@@ -16,6 +16,7 @@ import type { ReviewQueuePayment, ReviewSubmitResult } from "./GoalPaymentReview
 import { AdminMoneyGoalFrame, AdminMoneyHeading } from "./AdminMoneyGoalFrame";
 import { MONEY_GOAL_LINE } from "./adminMoneyCopy";
 import GoalPaymentReviewRow from "./GoalPaymentReviewRow";
+import GroupPlanReview from "@/components/admin/GroupPlanReview";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: MONEY_GOAL_LINE } as const;
@@ -162,6 +163,7 @@ export default function GoalAdminPayments() {
         ) : null}
         {queueLoaded && !loading && !error && !recent.length ? <GoalEmptyState title="No completed payments yet." body="Credited credit-pack payments appear here. Money is refunded in the Chargebee dashboard, never on this page." /> : null}
       </section>
+      {queueLoaded && !error ? <GroupPlanReview /> : null}
       {refundTarget ? (
         <div role="dialog" aria-modal="true" aria-label="Confirm credit revocation" className="fixed inset-0 z-50 grid place-items-center bg-g-canvas/80 p-4">
           <section className="w-full max-w-md border border-g-hairline bg-g-surface p-6">

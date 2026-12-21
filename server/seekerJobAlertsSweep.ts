@@ -22,6 +22,9 @@ import {
 } from "../shared/seekerJobAlerts";
 import { rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
 import { configuredPublicOrigin } from "./_core/authPostGuard";
+import {
+  createAlertChannelDelivery, type AlertChannelDeliveryDeps,
+} from "./alertChannelsDelivery";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { sendTransactionalEmail, type TransactionalEmailResult } from "./emailDelivery";
@@ -47,6 +50,15 @@ export type DigestEmailInput = DigestEmailMessage & {
 };
 export type PlaceMatcherFactory = (location: string) => Promise<(locations: readonly string[], workMode?: string) => boolean>;
 
+export type ChannelDigestDeliveryInput = {
+  db: Db;
+  canonicalPersonId: number;
+  utcDay: string;
+  companyItems: readonly DigestCompanyItem[];
+  jobItems: readonly DigestJobItem[];
+  nowMs: number;
+};
+
 export type SeekerAlertsDigestDeps = {
   enabled?: () => boolean;
   now?: () => number;
@@ -56,6 +68,9 @@ export type SeekerAlertsDigestDeps = {
   secret?: () => string;
   origin?: () => string;
   placeMatcher?: PlaceMatcherFactory;
+  /** ALERTS-channels (D-571): best-effort non-email delivery after a successful email step. */
+  deliverChannel?: (input: ChannelDigestDeliveryInput) => Promise<unknown>;
+  channelDeliveryDeps?: AlertChannelDeliveryDeps;
 };
 
 type AlertCandidate = {
@@ -458,6 +473,11 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
   const secretOf = deps.secret ?? (() => process.env.JWT_SECRET ?? "");
   const originOf = deps.origin ?? (() => configuredPublicOrigin() ?? DEFAULT_ORIGIN);
   const placeMatcher: PlaceMatcherFactory = deps.placeMatcher ?? (async location => (await loadJobPlaceResolver()).matcher(location));
+  const channelDelivery = deps.deliverChannel ?? ((input: ChannelDigestDeliveryInput) =>
+    createAlertChannelDelivery(deps.channelDeliveryDeps ?? {})({
+      db: input.db, canonicalPersonId: input.canonicalPersonId, utcDay: input.utcDay,
+      companyItems: input.companyItems, jobItems: input.jobItems, nowMs: input.nowMs,
+    }));
 
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "alerts digest disabled" };
@@ -511,6 +531,13 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
             companyWatchIds: companyItems.map(item => item.watchId),
           });
           processed += 1;
+          // ALERTS-channels (D-571): best-effort channel delivery runs after the authoritative
+          // email step; a failed or uncertain channel never changes the email result or other people.
+          try {
+            await channelDelivery({ db: db as unknown as Db, canonicalPersonId: personId, utcDay, companyItems, jobItems, nowMs });
+          } catch {
+            // Isolated by design: the delivery module records its own durable outcome.
+          }
         } else if (verdict === "failed") {
           await markReceiptFailed(db as unknown as Db, { canonicalPersonId: personId, utcDay, leaseOwner });
           failed += 1;

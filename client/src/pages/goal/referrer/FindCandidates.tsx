@@ -3,20 +3,22 @@
 // photo, email, current employer or resume is shown; searching is never shown to seekers; the word
 // is "interest", never "offer". Renders nothing while REFERRER_SEARCH_ENABLED is off.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { z } from "zod";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { REFERRAL_LEVELS } from "@shared/planFamily";
 import {
   REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_LIMITS, referrerSearchAggregateSchema, referrerSearchResultsSchema,
   referrerSearchSenderInterestSchema, type ReferrerSearchCard, type ReferrerSearchFilters,
 } from "@shared/referrerSearch";
-
-type ReferrerSearchAggregate = z.infer<typeof referrerSearchAggregateSchema>;
+import { fetchReferrerSearchAggregate, type ReferrerSearchAggregate, type TokenSource } from "@/components/offers/referrerSearchApi";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const GOAL_LINE = "Find people who want a referral at your company.";
 
@@ -159,12 +161,38 @@ function CardItem({ card, onSent }: { card: ReferrerSearchCard; onSent: () => vo
   );
 }
 
+export function FindCandidatesEntry({ getToken, className = "", available = true }: { getToken: TokenSource; className?: string; available?: boolean }) {
+  if (!REFERRER_SEARCH_ENABLED || available !== true) return null;
+  return <SignedInFindCandidatesEntry getToken={getToken} className={className} />;
+}
+
+function SignedInFindCandidatesEntry({ getToken, className }: { getToken: TokenSource; className: string }) {
+  const fetchToken = usePersistFn(getToken);
+  const [aggregate, setAggregate] = useState<ReferrerSearchAggregate | null>(null);
+  useEffect(() => {
+    let active = true;
+    void fetchReferrerSearchAggregate(fetchToken).then(result => { if (active) setAggregate(result); }).catch(() => { /* the link still works when the supplementary count is unavailable */ });
+    return () => { active = false; };
+  }, [fetchToken]);
+  const count = aggregateLine(aggregate);
+  return (
+    <section aria-labelledby="find-candidates-entry-heading" data-testid="find-candidates-entry" className={`rounded-g-tile border border-g-hairline p-4 ${className}`.trim()}>
+      <h2 id="find-candidates-entry-heading" className="text-g-heading text-g-ink">{GOAL_LINE}</h2>
+      <p className="mt-2 text-g-meta text-g-ink-2">
+        {count ?? "Opted-in people chose to be found by verified employees at their company. Search by job facts and send interest for a role you can refer for."}
+      </p>
+      <GoalButton className="mt-3" variant="outline" asChild><Link href="/referrer/find-candidates">Find candidates</Link></GoalButton>
+    </section>
+  );
+}
+
 export function FindCandidates() {
   if (!REFERRER_SEARCH_ENABLED) return null;
   return <SignedInFindCandidates />;
 }
 
 function SignedInFindCandidates() {
+  useGoalPageTitle("findCandidates");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
@@ -181,6 +209,8 @@ function SignedInFindCandidates() {
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const signedIn = isLoaded && isSignedIn === true;
+  const access = useReferrerAccess();
+  const verified = access.status === "verified";
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const token = await fetchToken();
@@ -188,7 +218,7 @@ function SignedInFindCandidates() {
   }, [fetchToken]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     let active = true;
     void (async () => {
       try {
@@ -201,10 +231,10 @@ function SignedInFindCandidates() {
       } catch { /* the count is supplementary; the search shows its own error */ }
     })();
     return () => { active = false; };
-  }, [signedIn, authHeaders, reloadKey]);
+  }, [signedIn, verified, authHeaders, reloadKey]);
 
   const loadInterests = useCallback(async () => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
@@ -213,12 +243,12 @@ function SignedInFindCandidates() {
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
       setInterestsError("");
     } catch { setInterestsError(UNAVAILABLE); }
-  }, [signedIn, authHeaders]);
+  }, [signedIn, verified, authHeaders]);
 
   useEffect(() => { void loadInterests(); }, [loadInterests, reloadKey]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     let active = true;
     setLoading(true); setError(""); setCards([]); setNextCursor(null);
     void (async () => {
@@ -237,7 +267,7 @@ function SignedInFindCandidates() {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [signedIn, applied, authHeaders, reloadKey, online]);
+  }, [signedIn, verified, applied, authHeaders, reloadKey, online]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -278,7 +308,39 @@ function SignedInFindCandidates() {
     return (
       <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
-        <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" onClick={() => { window.location.assign("/sign-in"); }}>Sign in</GoalButton></GoalNextStep></div>
+        <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/find-candidates")}>Sign in</Link></GoalButton></GoalNextStep></div>
+      </main>
+    );
+  }
+  if (access.status === "checking") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>
+      </main>
+    );
+  }
+  if (access.status === "error") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalErrorState title="We couldn’t check your work-email verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>
+      </main>
+    );
+  }
+  if (access.status === "code_required") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalWorkEmailStepUp access={access.access} /></div>
+      </main>
+    );
+  }
+  if (access.status !== "verified") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton></GoalNextStep></div>
       </main>
     );
   }

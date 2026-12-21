@@ -40,6 +40,6 @@ describe("company response time index migration (SEEKER-wait-index-migration)", 
     expect(DESIRED_INDEXES.filter(index => index.table === "referralTransitionEvents").map(index => index.name)).toContain("referral_transition_action_created_idx");
     expect(DESIRED_INDEXES).toContainEqual({ table: "referralRequests", name: "referral_requests_coverage_visible_idx", columns: "`coverageVisibleAt`,`id`", nonUnique: true });
     expect(DESIRED_INDEXES).toContainEqual({ table: "referralTransitionEvents", name: "referral_transition_action_created_idx", columns: "`action`,`createdAt`,`referralRequestId`", nonUnique: true });
-    expect(COMPANY_RESPONSE_TIME_ENABLED).toBe(false);
+    expect(COMPANY_RESPONSE_TIME_ENABLED).toBe(true);
   });
 });

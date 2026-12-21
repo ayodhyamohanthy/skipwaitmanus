@@ -47,6 +47,8 @@ const RULES: Rule[] = [
   rule("/api/referral-proofs", 1, true),
   // WALL-referrer-link (D-568): the public read of a referrer's revocable wall link token.
   rule("/api/wall/referrer-link/public", 1, true),
+  // VERIFIED-history (D-553): the public read of a verified-work-history share token.
+  rule("/api/verified-history/public", 1, true),
   // A storage key can hold slashes and a person's file name: drop everything after the prefix.
   rule("/api/documents/by-key", 1, false),
   // Browser link routes (client/src/App.tsx; /share-card is also served by the server)
@@ -63,6 +65,10 @@ const RULES: Rule[] = [
   rule("/appeal", 1, true),
   // WALL-referrer-link (D-568): the browser route for a referrer's public wall link.
   rule("/w", 1, true),
+  // VERIFIED-history (D-553): the browser route for a verified-work-history share token.
+  rule("/history", 1, true),
+  // GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's paid-seat claim token is a credential.
+  rule("/groups/claim", 1, true),
 ];
 
 /** A path (or path with query/hash) with every token segment replaced by `:token`, query and hash dropped. */

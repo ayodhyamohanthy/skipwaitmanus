@@ -8,6 +8,7 @@
 // seeker has no credit then (D-047).
 import type { PublicCompany } from "@shared/companies";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
+import { isForbiddenJobLinkHost } from "@shared/jobLinkHosts";
 import { completeTargetRoleUrl, HOSTED_JOB_PLATFORMS, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 
 export type DirectoryFilter = { query: string; fn: JobFunction | null };
@@ -28,6 +29,14 @@ export function filterCompanies(companies: readonly PublicCompany[], filter: Dir
 
 export const directorySummary = (shown: readonly PublicCompany[]) => ({ total: shown.length });
 
+/** EXPLORE-directory-chunk (D-590): the Find directory renders 24 rows at a time, so a phone page is not 41 screens tall. */
+export const DIRECTORY_CHUNK_SIZE = 24;
+
+/** The first `visibleCount` companies of the filtered directory, in order. Pure; the filtered total stays the caller's. */
+export function visibleDirectoryChunk<T>(companies: readonly T[], visibleCount: number): T[] {
+  return companies.slice(0, Math.max(0, Math.floor(visibleCount)));
+}
+
 export type LinkHint = { tone: "pass" | "muted"; text: string } | { tone: "error"; text: string } | null;
 
 const possessive = (name: string) => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
@@ -37,12 +46,33 @@ const hostOf = (value: string) => {
   try { return new URL(completeTargetRoleUrl(value).trim()).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
 };
 
+/**
+ * D-781: a link on a host we never fetch (D-452 (4)) has no employer we can read,
+ * so with no company selected the field says what does work instead of asking the
+ * seeker to select a company that can never make it match.
+ */
+export const UNREADABLE_JOB_LINK_HINT = "We can’t match this link to a company. Paste the company’s own careers-page link, or choose a role from its company page.";
+export const UNREADABLE_JOB_LINK_FIX = "Paste a link from the company’s careers site, or choose a role from its company page, then send.";
+
+/** A valid link on a host we never fetch, with no company selected to match it to. */
+export function isUnreadableJobLink(url: string, company: Pick<PublicCompany, "name" | "domains"> | null): boolean {
+  if (company) return false;
+  const trimmed = url.trim();
+  if (!isValidTargetRoleUrl(trimmed)) return false;
+  const host = hostOf(trimmed);
+  return host !== null && isForbiddenJobLinkHost(host);
+}
+
 /** What the job-link field says under itself. `touched` decides whether an unfinished link is an error yet. */
 export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean): LinkHint {
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
-  if (!company) return { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
+  if (!company) {
+    return isUnreadableJobLink(trimmed, null)
+      ? { tone: "error", text: UNREADABLE_JOB_LINK_HINT }
+      : { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
+  }
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));
@@ -52,17 +82,21 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
 }
 
 const GENERIC_SEGMENTS = new Set(["jobs", "job", "view", "careers", "career", "apply", "application", "positions", "position", "openings", "opening", "detail", "details", "en", "us", "in", "www"]);
+const UUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPAQUE_HEX_SEGMENT = /^[0-9a-f]{16,}$/i;
+const isOpaqueJobId = (segment: string) => UUID_SEGMENT.test(segment) || OPAQUE_HEX_SEGMENT.test(segment);
 
 /**
  * A role title read from the job link the seeker pasted, for the drawer's
  * context line. It never invents one: a link with no readable slug (a numeric
- * job id) returns null, and the line shows the company alone.
+ * job id, a UUID from Ashby/Lever or an opaque long hex token) returns null,
+ * and the line shows the company alone.
  */
 export function roleTitleFromUrl(url: string): string | null {
   let segments: string[];
   try { segments = new URL(completeTargetRoleUrl(url).trim()).pathname.split("/").map(segment => decodeURIComponent(segment)).filter(Boolean); }
   catch { return null; }
-  const candidate = [...segments].reverse().find(segment => /[a-z]{2,}/i.test(segment) && !GENERIC_SEGMENTS.has(segment.toLowerCase()) && !/^\d+$/.test(segment));
+  const candidate = [...segments].reverse().find(segment => /[a-z]{2,}/i.test(segment) && !GENERIC_SEGMENTS.has(segment.toLowerCase()) && !/^\d+$/.test(segment) && !isOpaqueJobId(segment));
   if (!candidate) return null;
   const words = candidate
     .replace(/\.[a-z0-9]{1,5}$/i, "")
@@ -73,5 +107,12 @@ export function roleTitleFromUrl(url: string): string | null {
   return words.map(word => (word.length <= 3 && word === word.toUpperCase() ? word : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())).join(" ").slice(0, 80);
 }
 
-/** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132). */
-export type AskCostQuote = { cost: number; totalAvailable: number; shortfall: number };
+/** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132) and the banded allocation (D-219/D-367). */
+export type AskCostQuote = {
+  cost: number;
+  totalAvailable: number;
+  shortfall: number;
+  level?: number;
+  coverageStatus?: "covered" | "waiting_for_company_coverage";
+  acceptedCost?: import("@shared/acceptedAskCost").AcceptedAskCost;
+};

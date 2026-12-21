@@ -87,3 +87,19 @@ permission, missing-capture or failed summary.
   when off as covered by `server/pushNotification*.test.ts`,
   `e2e/push-store.e2e.ts`, `e2e/push-revocation.e2e.ts` and the composed test
   above.
+
+## Release checkpoint — 2026-12-18
+
+**OFF (`WEB_PUSH_ENABLED=false`).** D-575 resolved the former §9 scope conflict: the §7 sandbox exclusion stands, the manual `mode=push` run checks release identity, `/api/push/state` and Settings consent at 1280/390/320 only (no source push, no subscription registration), and the composed source-notification → outbox → worker handoff → preview/click → fixed same-origin `/queue` or `/alerts` → seeker status return → quiet/offline/blocked denial → one-tap off/revoke proof runs on the isolated local stack in `PUSH-composed-proof` (`docs/qa/push-composed.md`, done 2026-12-18). No sandbox exception, dispatch or activation.
+
+- **QA:** [#2848](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2848) merged as [abe973cd4](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/abe973cd41bfa36dee6259d13acb53e8f4a7592e). [Main CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50185558904/job/154769268606) passed 34 migration, 4 store, 3 revocation and 1 synthetic browser worker test, not real delivery.
+- **Migration:** [Deploy](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48666824282/job/149587499217) at [3cd3bbc77](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/3cd3bbc773b4e4b90b40523a87ebc55342952f93/drizzle/deploy/0143_browser_push.sql) logged `apply 0143_browser_push.sql`; gate passed (1 applied). Git SHA-256 then and now: `9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. No live ledger read.
+- **Public probe, 2026-12-17 23:55 UTC:** API and web [edfc51a91](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/edfc51a9190c85da6a4686c4be7dad0920f873c8), before #2848. The first health read returned a non-JSON gateway disconnect (cause unknown). `/api/health` and `/api/health/ready` then returned 200 (`schemaReconciled: true`, ready). `/api/push/state` returned 200 `private, no-store`, schema-valid `unavailable` / `disabled`.
+
+**Remaining release inputs are founder-gated (D-575, D-434 (3), D-547); none is claimed done here:**
+
+1. **Protected key attestation (names only, never values):** `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY` and `PUSH_ENDPOINT_ENCRYPTION_KEY` provisioned through the authorized secure path and forwarded to the Worker/container; attest availability and key ID without printing values.
+2. **Privacy review:** founder decision on the exact TrustPrivacy sentences and new push processing facts listed in [packet §6](../plans/PUSH-notifications.md#privacy-review-for-the-founder-d-575-d-434-3-listed-for-decision-never-edited-here). No live Privacy text edits without the founder's yes.
+3. **Real device proof:** on supported desktop browser, Android Chrome and installed iOS PWA, record browser/OS versions, date, and observed result for: enable in Settings, one real provider notification received and shown (safe copy or fixed generic fallback), authorized click opens fixed same-origin `/queue` or `/alerts`, and one-tap off clears the endpoint and stops sends. Synthetic worker delivery in `PUSH-composed-proof` is not this proof.
+4. **Canonical live `mode=push` run** after the switch-on deploy: release identity, `/api/push/state` available, demo seeker/referrer Settings consent at 1280/390/320 with captures; no subscription, no provider send.
+5. **Flip and watch:** set only `WEB_PUSH_ENABLED=true` after items 1–4 and required CI; verify all seven release lights, exact live SHAs/readiness and the capture readback; then run the 24-hour Sentry/receipt watch as monitoring (D-497). Rollback is `WEB_PUSH_ENABLED=false`.

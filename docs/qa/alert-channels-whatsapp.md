@@ -1,6 +1,8 @@
 # WhatsApp alert channel: owner release ask and proof plan (ALERTS-whatsapp-release, D-428, D-571)
 
 Session: `DeepSeek V4.1 Flash · 098b`, branch `agent/queue/alerts-whatsapp-release`, base `main` `a52a4c7cd` (2026-12-18).
+Takeover: `DeepSeek V4.1 Flash · 8ae5`, branch `agent/queue/alerts-whatsapp-release` merged with `origin/main`
+`ff5f393d6` (2026-12-21): this document is updated to the merged state — the owner ask and the proof plan are unchanged.
 Row: Tier 1, `owner`, packet `docs/plans/ALERTS-channels.md`. Built ahead of its hold (D-399): this branch carries the
 owner ask and the release proof plan only. No switch is flipped, no paid account is created, no message is sent and no
 legal text is edited by a session.
@@ -8,22 +10,27 @@ legal text is edited by a session.
 Switches and rollback (D-571 (4), (8), (9)):
 
 - `WHATSAPP_ALERTS_ENABLED = false` in `shared/alertChannels.ts` until this release lands its flip; `false` is the one-line rollback.
-- `ALERTS_CHANNELS_ENABLED = false` in `shared/alertChannels.ts` until `ALERTS-channels-release` flips the free Slack/Teams section; both switches must be `true` for any WhatsApp route, UI or send.
+- `ALERTS_CHANNELS_ENABLED = true` in `shared/alertChannels.ts` since `ALERTS-channels-release` (setting it `false` is the one-line rollback of the free Slack/Teams section); both switches must be `true` for any WhatsApp route, UI or send, and `WHATSAPP_ALERTS_ENABLED` is still `false` on `main`.
 - `WHATSAPP_MONTHLY_MESSAGE_CAP` blank/0 refuses every send (`not_configured`/`budget_exhausted`) before any HTTP call.
 
-## Current state (2026-12-18, verified on `origin/main` `a52a4c7cd`)
+## Current state (2026-12-21, verified on `origin/main` `ff5f393d6`)
 
-- On `main`, none of the `ALERTS-channels` rows is merged yet: `shared/alertChannels.ts`, `server/alertChannelsStore.ts`,
-  `server/alertChannelsRoutes.ts`, `server/whatsappAlertDelivery.ts`, `server/whatsappAlertWebhook.ts` and
-  `client/src/pages/goal/settings/alertChannels.tsx` do not exist, and `drizzle/deploy/` has no alert-channel migration
-  (last file `0170_referral_proof_links.sql`).
-- Dependency rows are in progress on their own branches:
-  `ALERTS-channels-contracts` (validators, switches, masked hints, payload builders in `shared/alertChannels.ts`),
-  `ALERTS-channels-migration` (`0172_alert_channels.sql` plus prove-it-twice e2e), `ALERTS-channels` (backend store,
-  routes, delivery, WhatsApp sender/webhook, config keys) and `ALERTS-channels-ui` (settings section behind the dark
-  switches).
-- Therefore no composed proof can run on this branch yet. Everything under "Release-day proof" below is **UNVERIFIED**
-  until `ALERTS-channels` and `ALERTS-channels-ui` merge and this row runs it on the merged tree.
+- The free alert-channel dependencies are merged on `main`: `ALERTS-channels-contracts` (`f54163e8f`),
+  `ALERTS-channels-migration` (`drizzle/deploy/0172_alert_channels.sql` plus its prove-it-twice e2e),
+  `ALERTS-channels` (`4408c869d`: `server/alertChannelsStore.ts`, `server/alertChannelsRoutes.ts`,
+  `server/alertChannelsDelivery.ts`, `server/whatsappAlertDelivery.ts`, `server/whatsappAlertWebhook.ts`) and
+  `ALERTS-channels-release` (`ALERTS_CHANNELS_ENABLED = true`; rollback `false`). `ALERTS-channels-ui` is recorded
+  `in progress` on the board although its files (`client/src/pages/goal/settings/alertChannels.tsx` and its test) are on
+  `main`; `WHATSAPP_ALERTS_ENABLED` is still `false` and this row is still `owner` in `docs/plans/assignments.json`.
+- The fake-transport focused suites run green on `origin/main` `ff5f393d6` (2026-12-21):
+  `npx vitest run server/whatsappAlertDelivery.test.ts server/whatsappAlertWebhook.test.ts server/alertChannels.test.ts shared/alertChannels.test.ts`
+  → 4 files, 93 tests passed. `docs/qa/alert-channels.md` records the released free-channel proof
+  (`e2e/alert-channels-release.e2e.ts`), including that an active WhatsApp destination is skipped before any HTTP call
+  while `WHATSAPP_ALERTS_ENABLED` is false.
+- What cannot run without the owner's answer: the composed fake-sender MySQL proof of the WhatsApp flow (phone connect,
+  code verify, digest delivery, STOP, cap refusal), the WhatsApp captures/axe states (the UI is hidden while the switch
+  is off), and the switch flip itself. Everything under "Release-day proof" items 2–5 stays **UNVERIFIED** until the
+  owner provisions the account, templates, cap and Privacy wording and this row runs them on the merged tree.
 
 ## The seeker moment (D-434, D-454)
 
@@ -83,13 +90,15 @@ two `en_US` templates above, set the provider-side spending limit, then provide 
 secret/config path and confirm the Privacy processor wording. The release row then runs the proof below and flips
 `WHATSAPP_ALERTS_ENABLED = true`.
 
-## Prerequisites before the flip (none done yet)
+## Prerequisites before the flip
 
-1. `ALERTS-channels-contracts`, `ALERTS-channels-migration`, `ALERTS-channels` and `ALERTS-channels-ui` merged to `main`.
-2. `ALERTS-channels-release` landed with `ALERTS_CHANNELS_ENABLED = true`; `WHATSAPP_ALERTS_ENABLED` is still `false` on `main`.
-3. Owner action above completed: provider account, approved templates, credentials, spending limit, cap positive
-   integer, Privacy wording approved.
-4. `WHATSAPP_ALERTS_ENABLED = false` refuses WhatsApp route, UI and send (dark until this row flips it).
+1. Done on `main`: `ALERTS-channels-contracts`, `ALERTS-channels-migration`, `ALERTS-channels` and the UI files of
+   `ALERTS-channels-ui` are merged (board row for the UI still reads `in progress`).
+2. Done on `main`: `ALERTS-channels-release` landed with `ALERTS_CHANNELS_ENABLED = true`;
+   `WHATSAPP_ALERTS_ENABLED` is still `false` on `main`.
+3. Waiting for the owner: provider account, approved templates, credentials, spending limit, cap positive integer,
+   Privacy wording approved.
+4. Still true on `main`: `WHATSAPP_ALERTS_ENABLED = false` refuses WhatsApp route, UI and send (dark until this row flips it).
 
 ## Release-day proof (must be captured on the exact merged head; all UNVERIFIED today)
 
@@ -118,10 +127,14 @@ secret/config path and confirm the Privacy processor wording. The release row th
 
 ## Verification receipt for this branch
 
-- Current `origin/main` at claim: `a52a4c7cd`; rows `ALERTS-channels-contracts`, `ALERTS-channels-migration`,
-  `ALERTS-channels`, `ALERTS-channels-ui`, `ALERTS-channels-release` are `todo` and `ALERTS-whatsapp-release` is `owner`
-  in `docs/plans/assignments.json`; `git ls-remote` shows each row's branch exists with in-progress commits.
-- D-571 and the packet read in full; D-572/D-573 read; no newer decision changes this row.
-- Price row and rate-card title read from Meta's public pricing page and its USD list rates card on 2026-12-18.
-- **Unverified:** all proof steps above (dependencies unmerged), owner provisioning, templates, Privacy wording, cap
-  value and the flip itself.
+- Original claim (2026-12-18, `DeepSeek V4.1 Flash · 098b`): `origin/main` `a52a4c7cd`; the dependency rows were
+  `todo` and branches held in-progress commits; D-571 and the packet read in full; price row and rate-card title read
+  from Meta's public pricing page (fetched 2026-12-18).
+- Takeover (2026-12-21, `DeepSeek V4.1 Flash · 8ae5`): `origin/main` `ff5f393d6` merged into
+  `agent/queue/alerts-whatsapp-release`; `ALERTS-channels-contracts`, `ALERTS-channels-migration`, `ALERTS-channels`
+  and `ALERTS-channels-release` are `done`, `ALERTS-whatsapp-release` is `owner`; switches `ALERTS_CHANNELS_ENABLED = true`,
+  `WHATSAPP_ALERTS_ENABLED = false` (`shared/alertChannels.ts:11-12`); the focused fake-transport suites pass
+  (4 files, 93 tests); no code, switch, environment key, price, money, login, identity, privacy or legal text changed by
+  this branch. Nothing in the packet is left to build without the owner's answer.
+- **Unverified:** release-day proof items 2–5 (composed MySQL fake-sender proof, WhatsApp captures/axe, exact-head CI and
+  the flip), owner provisioning, templates, Privacy wording and the cap value.

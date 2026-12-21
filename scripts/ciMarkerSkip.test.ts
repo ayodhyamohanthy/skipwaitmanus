@@ -62,7 +62,11 @@ const CLASSIFYING_JOBS = ["typecheck", SHARD_JOB, "production build"] as const;
 /** GATE-release-captures: the non-required planner (job key `capture-plan`) and its capture matrix (job key `capture`). */
 const CAPTURE_PLAN_JOB = "release captures (plan)";
 const CAPTURE_JOB = "release captures (${{ matrix.id }})";
-const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
+/** GATE-e2e-shard: the matrix job that runs the journey suite in six measured shards (job key `e2e-shard`). */
+const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/4)";
+/** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
+const E2E_JOB = "e2e journeys";
+const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
 /**
@@ -162,10 +166,15 @@ describe("H1: every required job starts, and only its own classifier may skip st
     // skipped, and a skipped required job counts as passed. D-351 allows exactly
     // one among the required checks: the aggregate, which carries
     // `if: ${{ always() }}` so it always starts. GATE-release-captures adds the
-    // one other: the NON-required capture matrix waiting on its planner.
+    // one other: the NON-required capture matrix waiting on its planner. GATE-e2e-shard adds a third of the
+    // same kind: the `e2e journeys` aggregate waits on the shards and always starts, so a failed or
+    // skipped shard is reported red rather than hidden.
     const needsLines = ci.split("\n").filter((line) => /^\s+needs:/.test(line));
-    expect(needsLines).toEqual(["    needs: test-shard", "    needs: capture-plan"]);
+    expect(needsLines).toEqual(["    needs: test-shard", "    needs: e2e-shard", "    needs: capture-plan"]);
     expect(jobBlock(CAPTURE_JOB)).toContain("\n    needs: capture-plan\n");
+    expect(jobBlock(E2E_JOB)).toContain("\n    needs: e2e-shard\n");
+    expect(jobBlock(E2E_JOB)).toContain("\n    if: always()\n");
+    expect(jobBlock(E2E_SHARD_JOB), "the e2e shards must not wait on another job").not.toMatch(/^\s+needs:/m);
     for (const job of [...REQUIRED_JOBS, SHARD_JOB].filter((name) => name !== AGGREGATE_JOB)) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
@@ -257,9 +266,11 @@ describe("CI-architect-real-checks: what must not move", () => {
 
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
-    // Issue #2804: superseded runs are cancelled on pull-request refs only. Each main commit gets its own group and is
-    // never cancelled, so a busy main still produces green commits for the release gate (require-green-release).
-    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
+    // Issue #2804 and CI-queue-concurrency (21 Dec 2026): the group is keyed on `github.head_ref || github.ref_name`, so a
+    // pull request, a push to its branch and a push to main each land in one group per ref. Superseded runs are cancelled on
+    // pull-request refs only, so a run that starts on main is never cancelled; main keeps one run in flight plus one pending
+    // instead of one per commit, which is what starved the deploy runners while the queue reached 95 waiting.
+    expect(ci).toContain("concurrency:\n  group: ci-${{ github.head_ref || github.ref_name }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
     expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
@@ -429,7 +440,8 @@ describe("GATE-release-captures: non-required release captures", () => {
     const block = jobBlock(CAPTURE_PLAN_JOB);
     expect(block).toMatch(/^capture-plan:\n/);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
-    expect(jobIfs).toEqual(["    if: ${{ github.event_name == 'pull_request' }}"]);
+    // CI-queue-slots: a draft pull request releases nothing, so the planner does not start for one.
+    expect(jobIfs).toEqual(["    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}"]);
     expect(block).not.toContain("pnpm install");
     expect(block).not.toMatch(/^\s+needs:/m);
     expect(block).toContain("      capture: ${{ steps.plan.outputs.capture }}\n      matrix: ${{ steps.plan.outputs.matrix }}\n");
@@ -564,9 +576,12 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
     }
   });
 
-  it("the e2e job keeps its own docs-only step unchanged", () => {
-    const docs = stepNamed("e2e journeys", "Docs-only change exits green");
+  it("the e2e shard job keeps its own docs-only step unchanged", () => {
+    // GATE-e2e-shard: the step lives in the shard job; the `e2e journeys` job is now the aggregate and
+    // reads no classifier output at all.
+    const docs = stepNamed(E2E_SHARD_JOB, "Docs-only change exits green");
     expect(docs).toContain("id: docs");
     expect(docs).toContain("grep -Ev '^docs/|\\.md$'");
+    expect(runnableOf(jobBlock(E2E_JOB))).not.toContain("docs_only");
   });
 });

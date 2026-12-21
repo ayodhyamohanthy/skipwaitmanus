@@ -43,7 +43,8 @@ describe("deploy-time migration gate", () => {
   it("runs before the API deploy and blocks it on failure", () => {
     const workflow = readFileSync(".github/workflows/deploy-api.yml", "utf8");
     expect(workflow).toMatch(/migrate-db:\n[\s\S]*apply-deploy-migrations\.sh/);
-    expect(workflow).toMatch(/deploy:\n    needs: migrate-db/);
+    // DEPLOY-newest-tested: deploy also needs resolve-target, whose outputs it reads for the shipped commit.
+    expect(workflow).toMatch(/deploy:\n    needs: \[migrate-db, resolve-target\]/);
     expect(workflow).toContain("secrets.SKIPWAIT_NEWDB_PASSWORD");
   });
 });

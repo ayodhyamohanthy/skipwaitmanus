@@ -63,9 +63,9 @@ The living system map is in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) and the
 
 The fears brief `docs/TRUST.md` binds all three; packet `docs/plans/REFER-concerns.md`.
 
-## The link-first front door (D-508, owner, Dec 10 2026)
+## The homepage job field (D-508, D-617, owner, Dec 19 2026)
 
-The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
+Use one field for a title or company (`/explore?q=`) or a direct job link (`/ask?jobUrl=`). The button follows the input. D-617 retires the two tabs and search warning. The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
 
 ## A job-search engine, not a company directory (D-503, owner, Dec 10 2026)
 
@@ -667,16 +667,18 @@ P0 refund repair authorization (parent, Oct 16): four behavioral regressions rep
 
 ## Pre-accept anonymous clarification (CLARIFY, D-475)
 
-`PRE_ACCEPT_QUESTION_ENABLED = false`: one anonymous question (max 280 chars) and one reply (max 500)
+`PRE_ACCEPT_QUESTION_ENABLED = true` (released by `CLARIFY-release`, D-475, D-497; setting it `false` is the one-line rollback: every route answers 404 before body parsing or identity work and both panels render nothing): one anonymous question (max 280 chars) and one reply (max 500)
 per claim before acceptance, behind `GET/POST /api/company-referrals/:requestId/pre-accept-question`
 and `POST .../reply`. The store (`server/preAcceptQuestionStore.ts`) locks the request then exchange,
 rechecks the current claim, both canonical participants, two-way blocks, own-employer exclusion and
 current work-email proof, moves no credits or documents and extends no claim deadline. One durable
 outbox row per operation delivers at most one D-060 email per person per UTC day and a transactional
-in-app notice; erasure removes every exchange where either owner is erased.
+in-app notice; erasure removes every exchange where either owner is erased. Proof: composed
+real-server/MySQL journey `e2e/pre-accept-question.e2e.ts` and 1280/390/320 captures in
+`design/goal-ui/captures/pre-accept-question/PROOF.md`.
 
 ## Skippy (in-product assistant)
-The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
+The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29. **ADMIN-skippy-release (Dec 19 2026, D-619):** read-only admin Skippy and its low-risk approval cards are released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars, `.env.example` blank, and setting it false or removing it is the rollback (both `/api/admin/skippie/*` routes answer 404). `SKIPPIE_PURCHASE_ENABLED` stays off; no money card exists. Sandbox proof and captures: `docs/qa/admin-skippy.md` and `design/goal-ui/captures/admin-skippy/release-20261219/`.
 
 ## Claim-your-company (D-107, released)
 Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM`: `"true"` in `wrangler.jsonc` vars and the Pages build env (`COMPANY-claim-release`, D-481); `.env.example` keeps both false, and setting both back to false is the rollback. No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. Sandbox proof, 1280/390 captures and the contract pin are in `design/goal-ui/captures/claim-company/release-20261216/PROOF.md` and `server/configContract.test.ts`.
@@ -686,6 +688,14 @@ Under D-332, the three existing company-claim seeker-auth components now use Goa
 ## Open to referrals (D-425, released by OPEN-release)
 
 Released Dec 18 2026 (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`; setting it `false` is the one-line rollback. The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and every consumer treats an empty list as every listed company. Seekers opt in from Settings or after a request, preview the ceiling card, and can revoke at once; verified referrers see only anonymous cards at their own company (k = 3) and send one role-tied interest for an open role (5 per ISO week); the seeker decides under **Interested in you**, and Accept creates the normal referral request at the normal price. The hourly `open-referrals-sweep` job closes interests after 14 days and sends at most one D-060 interest email per person per UTC day. Proof: `design/goal-ui/captures/open-to-referrals/PROOF.md`, `e2e/open-referrals-release.e2e.ts`, `e2e/open-referrals-sweep.e2e.ts`.
+
+## Referrer candidate search (D-460, D-475, D-526; released by RSEARCH-release)
+
+Released Dec 18 2026 (D-497): `REFERRER_SEARCH_ENABLED = true` in `shared/referrerSearch.ts`; setting it `false` is the one-line rollback (the D-526 Privacy sentence stays on `/privacy` if rolled back). A seeker opts in from Settings → Privacy ("Let verified employees find me"), previews the approved snapshot, excludes companies and is always hidden from their own employers; interests arrive under their Settings list with the normal quote and accept through the existing request creator. A verified referrer at a listed company finds opted-in people from `/referrer/find-candidates` (also linked from referrer home and the verify done state) using job-fact filters: anonymous cards only (no name, photo, email, current employer or resume), k = 3 aggregate counts, own-employer exclusion, 5 interests per UTC day, one live interest per pair, 7-day expiry and 90-day quiet after a decline; the seeker sees only the company and role. The D-526 Privacy sentence is live in `TrustPrivacy.tsx` §05, pinned in `trustPrivacy.test.tsx`. Proof: `design/goal-ui/captures/rsearch-release/PROOF.md`, `e2e/referrer-search-release.e2e.ts`; packet `docs/plans/REFERRER-search.md`.
+
+## Referrer evidence (D-572, released by VOUCH-evidence)
+
+`VOUCH_EVIDENCE_ENABLED = true` in `shared/vouchEvidence.ts`; setting it `false` is the one-line rollback (all evidence routes 404, the UI renders nothing, send refuses any `evidence` field with `400 evidence_unavailable`). A signed-in seeker verifies a past employer by 6-digit work-email code (max 5, corporate domain only; only `{companyName, emailDomain, verifiedAt}` is stored — the raw email is deleted with the code row) and can tick up to 3 for a request. Every verification note states exactly: "SkipWait confirmed control of an email address at this domain on this date. It does not confirm a job title, dates or current employment." The shared `VouchEvidence` section on the queue detail and claimed review card renders the send-time pinned work snapshot, snapshotted past-employer domains/dates and an opt-in AI summary written through the existing `modelRouter` under its durable caps, the 12 s deadline, 700 tokens and strict validation (`ready`/`pending`/`unavailable`/absent); it never shows the raw resume, work email or seeker name before acceptance (D-019(e)). Accepted conversations show **Suggest a 15-min call**, which only fills an editable message draft and never sends; no calendar/video service. Routes `GET/POST/DELETE /api/seeker/verified-employers...` and `GET /api/company-referrals/:requestId/evidence`; migration `0173_vouch_evidence.sql` (four tables); no new env key, provider, dependency, price, legal text, login or acceptance change. Proof: `design/goal-ui/captures/vouch-evidence/PROOF.md`.
 
 ## Company SEO doors (D-430, released by SEO-company-pages)
 
@@ -726,6 +736,31 @@ logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled
 public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
 no delivery, charging, claim or notification path changes.
 
+## Seeker answer-time context (D-438; released by SEEKER-wait-expectation)
+
+`COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it `false` is the
+one-line rollback: `GET /api/company-response-time` and `GET /api/admin/company-response-time`
+answer 404 before body parsing, identity or storage work, the client makes no optional read and
+renders nothing). The backend: `server/companyResponseTimeSource.ts` reads one consistent
+read-only MySQL snapshot inside the 0166 reporting indexes, resolves directory domain aliases to one
+stable company, maps deciding accounts to canonical people and excludes sandbox, operator, admin and
+suspended accounts and operator companies through `isOutcomeCountsExcludedAccount` /
+`outcomeOperatorDomains` (D-582). `server/companyResponseTimeRoutes.ts` (mounted in
+`server/_core/index.ts`) serves the strict coarse company state (`insufficient`, or a shown median
+only once there are at least 3 answered requests and 3 distinct canonical deciding people in 90
+days) for a listed slug or a canonical-owner request id, plus the counts-only admin answered and
+visibility-matured cohorts; everyone else gets the same 404/401/403/400 outcomes, `private, no-store`
+on every reply, and sanitized 503s with closed Sentry codes for missing or failed sources. It reads
+only: no request lifecycle, wallet, provider, document or notification path is called. Proof:
+`server/companyResponseTimeSource.test.ts` and `server/companyResponseTimeRoutes.test.ts` (38 new
+tests), the unchanged pure builder suite (48), and `e2e/company-response-time.e2e.ts` on real MySQL
+(34 deterministic fictional requests, both privacy floors, canonical aliases, exact 90-day/72-hour/now
+boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Release proof:
+`e2e/company-response-time.e2e.ts` passed with the switch on (34 fictional requests, 31.5s), 9
+focused suites / 370 tests passed, and `design/goal-ui/captures/seeker-wait/` holds 21 fictional
+1280/390/320 captures (0 overflow, 0 clipped, 0 serious axe); `docs/qa/seeker-wait-expectation.md`
+records the proof and the remaining live acceptance. Rollback is the existing shared switch.
+
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 
 `shared/publicProof.ts` (`PUBLIC_PROOF_ENABLED = true`; setting it false is the one-line rollback:
@@ -754,6 +789,10 @@ uncertain-send leases never resent the same day). Released by `ALERTS-referrer-j
 under which every route answers 404 and the sweep does nothing. Erasure removes both alert
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
+
+## Alert channels (D-571, ALERTS-channels-release; released)
+
+`ALERTS_CHANNELS_ENABLED = true` in `shared/alertChannels.ts` (released by `ALERTS-channels-release`, D-571, D-497; setting it `false` is the one-line rollback: every `/api/alert-channels` route answers 404 before body parsing or identity work and `AlertChannelsSettings` renders nothing). A signed-in seeker connects one free destination — a Slack incoming webhook or a Microsoft Teams webhook — through `GET/PUT/DELETE /api/alert-channels`, `PUT /api/alert-channels/slack` and `PUT /api/alert-channels/teams`; destinations are stored encrypted (AES-256-GCM with a keyed lookup and masked hint, never returned raw), and the hourly `seeker-alerts-digest` sweep delivers at most one channel message per canonical person per UTC day after the authoritative email (best-effort, no same-day retry after failure or uncertainty, never blocks email or another person). `WHATSAPP_ALERTS_ENABLED` stays `false` (its routes answer 404 and the UI hides it) until the owner-gated `ALERTS-whatsapp-release`. Proof: `e2e/alert-channels-release.e2e.ts`, `docs/qa/alert-channels.md`, captures and `results.json` in `design/goal-ui/captures/alert-channels/` (12 captures at 1280/390/320, 0 overflow, 0 axe WCAG 2.2 AA).
 
 ## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 
@@ -819,6 +858,10 @@ the 24 h Sentry watch follows as monitoring.
 
 `GET /api/best-bets` and the "Your best bets" block on `/explore` and `/jobs` are on since `MATCH-best-bets-release` (`BEST_BETS_ENABLED = true` in `shared/bestBets.ts`; setting it false is the one-line rollback). `shared/bestBets.ts` owns the strict contract and deterministic ranking; `server/bestBetsStore.ts` reads only the saved seeker profile, open catalog jobs and current referrer capacity; `server/bestBetsRoutes.ts` answers `private, no-store` (404 while off, 401 signed out, 400 on any filter, sanitized 503 on failure). A seeker with no saved profile sees one prompt to add title and city; up to ten bets rank fit before current referrer visibility, explain the match in one line and link to `/ask?jobUrl=`. No paid AI call, no write and no claim that a referral is likely. Proof: `design/goal-ui/captures/match-best-bets/` (fictional local 1280/390/320 enabled and zero-profile captures; reproduce with `pnpm build && pnpm exec tsx design/goal-ui/captures/match-best-bets/capture.mjs`).
 
+## Group Plan API (D-413; dark, GROUP_PLAN_ENABLED=false)
+
+`server/groupPlanRoutes.ts` is the one composition that mounts the Group Plan API and jobs with real storage, provider and identity adapters; both switches stay off (`GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false`). New-creation routes answer 404 before identity, body or store work while off: buyer orders/quotes (`POST /api/group-plans/orders`, `PUT|GET /api/group-plans/orders/:orderId`, `POST .../quote`, `POST .../confirm`, `GET .../allocations/:allocationId`), checkout (`POST /api/group-plans/orders/:orderId/checkout|recover`), claim (`GET|POST /api/group/claim/:token`), delegation (`/api/group-plans/delegations...`) and send (`/api/group-plans/delegations/:id/proposals`, `/api/group-plans/proposals...`). Recovery routes deliberately ignore the creation switch (D-042): admin review (`GET|POST /api/admin/group-plans/review...`) and buyer recovery (`GET|POST /api/group-plans/orders/:orderId/recovery`). The Chargebee webhook passes `settleGroupPayment` (`createGroupPlanWebhookSettler`) so a durably bound group event is owned and never falls into legacy buyer crediting; unbound events keep the existing consumer obligations. Bounded jobs `group-plan-reconcile`, `group-plan-activation` and `group-plan-email` run in the existing jobs framework. The production quote witness uses the approved D-413 policy and frozen catalog with `volumeDiscountBasis: "unconfirmed"` and `institutionApproved: false`, so quotes refuse `group_terms_unconfirmed` until the owner confirms the pooling basis and an admin institution-approval store exists. Proof: `server/groupPlanRoutes.test.ts`; packet `docs/plans/GROUP-plan-split.md` §6.9.
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
@@ -826,3 +869,13 @@ The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22
 ## Referral packet contact (FIRSTVISIT-packet-contact, §2.8)
 
 Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unchanged), the seeker may add up to three contact fields when sending: email (defaulted to the sign-in email in the composer), phone and LinkedIn. Both `useAskComposer` surfaces (`/ask` and the Explore/company ask drawers) render the same `AskContactFields`; nothing is put in drafts or browser storage. The route validates trimmed values (`shared/referrerAskView.ts`) and 0167 adds nullable `contactEmail`/`contactPhone`/`contactLinkedIn` columns to `referralRequests` (schema, readiness, guarded migration; no backfill). They appear only in the accepting referrer's accepted-view allow-list (`server/referrerAskView.ts`) and the referral packet's copy buttons; nothing leaks before acceptance, after a pass, or when the switch is off. Erasure (`server/privacyErasureSteps.ts`) clears all three fields. No new switch, dependency, provider or production activation.
+
+## Preference-first routing (D-619, D-481, D-220; released by FIRSTVISIT-preference-routing-release)
+
+`REFERRER_PREFERENCE_ROUTING_ENABLED: "true"` in `wrangler.jsonc` vars only (`.env.example` stays `false`; the key is forwarded through `src/worker.ts`; setting it back to `false` is the one-line rollback: creation notifies everyone and waiting hand-off returns to most-remaining-capacity order). When on, creation notifies only verified employees whose saved `preferAreas`/`preferLevels` match the request's `jobFunction` and level band when any match, and notifies everyone as before when none match (no request becomes undeliverable); a blocked matching referrer is never notified and a reachable colleague receives it; the poster's 24 h first look (D-220) is unchanged; `tryDeliverWaitingAsk` sorts matching referrer candidates before remaining capacity and falls back to capacity order when none match. No paid priority: D-196/D-219 (7) stays unimplemented and unsold; no price, plan, money, legal, login, identity or dependency change. Proof: `server/db.preferenceRouting.test.ts` (12 flag-on tests), `server/configContract.test.ts` release pin and `docs/qa/firstvisit-preference-routing.md`; live verification and the 24 h Sentry watch follow the deploy.
+
+## Admin unmatched work domains (D-101, released by ADMIN-unmatched-domains-release)
+
+`UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars (`.env.example` stays blank; the key is forwarded through `src/worker.ts`; setting it back to `false` or removing it is the one-line rollback: the route answers 404 and the panel renders nothing). The admin-only `GET /api/admin/companies/unmatched-domains` on `/admin/flow-health` (`UnmatchedCompanyDomains`) lists verified work domains that no company owns, each once, with only the domain, verified-referrer count and first-verified date — no ids, names or emails; a suggested company whose suffix matches is a reason to check, never proof. Non-admins get 401/403 before any read; the off switch answers 404. Attaching is an explicit `PATCH /api/admin/companies/:id` with `{ addDomains: [domain] }` only, maps the domain once and removes the row on reload (duplicate 409, unknown company 404). Proof: `docs/qa/unmatched-domains.md`, `design/goal-ui/captures/unmatched-domains/`, `server/companyDirectoryRoutes.test.ts`, `server/unmatchedWorkDomains.test.ts` and `client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx`.
+- **Adding work: one file per new row.** A new queue row goes in `docs/plans/tasks/<number>-<id>.json` as one row object, and `node scripts/taskRows.mjs --write` copies any row `docs/plans/assignments.json` does not already carry to the end of its tasks array (D-849). Pick the next number; two lanes that pick the same one still never conflict. Status edits, reordering and every other change stay in `assignments.json` exactly as before, so the picker and the landing instructions are unchanged. `node scripts/taskRows.mjs --check` fails naming any row file the list is missing.
+- **Decision numbers.** `docs/DECISIONS.md` merges with `merge=union`, so two lanes appending rows no longer conflict. The number is still chosen by the lane: take the next free one from `origin/main` when you push. If main took it meanwhile, the merge keeps both rows and the lane renumbers its own row in one line, with no merge of main and no re-append. A hard allocator would need a write to main after the merge, which D-082/D-200 forbid, so this is the allocation rule that fits the rules we have.

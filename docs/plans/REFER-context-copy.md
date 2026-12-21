@@ -69,3 +69,8 @@ the feature itself, not the sign-in promise.
 
 - 17 Dec 2026: registered by CEO review D-550 under D-200 as a docs-only carrier. Copy fix, pinning-test update and
   live proof remain unverified.
+- 18 Dec 2026: retired as obsolete by CEO review D-584 — CLARIFY-release turned `PRE_ACCEPT_QUESTION_ENABLED = true`
+  (`shared/preAcceptQuestion.ts`; live `GET /api/company-referrals/1/pre-accept-question` answers 401, not the
+  off-switch 404), so the main copy "Decline or ask for context." is true today and the main test requires it. Open
+  PR #2988 is closed without merging; if the switch is ever rolled back to false, the same rollback pull request must
+  update the four copies and the test together.

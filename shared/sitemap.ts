@@ -6,6 +6,7 @@
  */
 import { MOBILE_LANDING_V2 } from "./landingContent";
 import { companySeoCanonicalUrl, createCompanySeoPublicationSchema, type CompanySeoPublication } from "./companySeo";
+import { jobPath } from "./jobPath";
 
 export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
   { path: "/", changefreq: "daily", priority: "1.0" },
@@ -77,6 +78,13 @@ export function buildSitemapXml(entries: SitemapEntry[], liveNote: string): stri
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- live: ${liveNote} -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(entry => `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>\n${entry.lastmod ? `    <lastmod>${entry.lastmod}</lastmod>\n` : ""}    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`).join("\n")}\n</urlset>\n`;
 }
 
+/** SEARCH-job-pages-pages: the /sitemap.xml index lists page URLs and job URLs as separate child sitemaps. */
+export type SitemapIndexEntry = { loc: string; lastmod?: string };
+
+export function buildSitemapIndexXml(entries: SitemapIndexEntry[], liveNote: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- live: ${liveNote} -->\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(entry => `  <sitemap>\n    <loc>${escapeXml(entry.loc)}</loc>\n${entry.lastmod ? `    <lastmod>${entry.lastmod}</lastmod>\n` : ""}  </sitemap>`).join("\n")}\n</sitemapindex>\n`;
+}
+
 /** Job detail entries; only URLs with a numeric id, lastmod when the row has one. */
 export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null; lastmod?: string | null }>): SitemapEntry[] {
   const entries: SitemapEntry[] = [];
@@ -84,6 +92,20 @@ export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; upd
     if (typeof job.id !== "number") continue;
     const entry: SitemapEntry = { loc: `${origin}/jobs?job=${job.id}`, changefreq: "weekly", priority: "0.6" };
     // `lastmod` comes from the catalog read as YYYY-MM-DD; `updatedAt` is the older shape.
+    const updatedAt = job.lastmod ?? (job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null);
+    if (updatedAt && /^\d{4}-\d{2}-\d{2}/.test(updatedAt)) entry.lastmod = updatedAt.slice(0, 10);
+    entries.push(entry);
+  }
+  return entries;
+}
+
+/** SEARCH-job-pages-pages: open roles get their own server-rendered paths (`/jobs/<id>-<slug>`),
+ * never the old query-string URLs. A row without a usable id or title is omitted, never guessed. */
+export function jobPageSitemapEntries(origin: string, jobs: readonly { id?: number; title?: string; lastmod?: string | null; updatedAt?: string | Date | null }[]): SitemapEntry[] {
+  const entries: SitemapEntry[] = [];
+  for (const job of jobs) {
+    if (typeof job.id !== "number" || !Number.isSafeInteger(job.id) || job.id <= 0 || typeof job.title !== "string" || job.title.trim().length === 0) continue;
+    const entry: SitemapEntry = { loc: `${origin}${jobPath({ id: job.id, title: job.title })}`, changefreq: "weekly", priority: "0.6" };
     const updatedAt = job.lastmod ?? (job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null);
     if (updatedAt && /^\d{4}-\d{2}-\d{2}/.test(updatedAt)) entry.lastmod = updatedAt.slice(0, 10);
     entries.push(entry);

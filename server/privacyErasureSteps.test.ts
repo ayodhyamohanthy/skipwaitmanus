@@ -245,17 +245,17 @@ describe("database erasure port", () => {
       { personalPitch: "" }, { referrerMessage: null }, { contactEmail: null }, { contactPhone: null }, { contactLinkedIn: null },
     ]));
     expect(await db.removeProfileData(subject)).toBeGreaterThan(0);
-    expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "supplyRewardGrants", "webPushEvents", "webPushSubscriptions", "webPushRecipients"]));
+    expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "supplyRewardGrants", "webPushEvents", "webPushSubscriptions", "webPushRecipients", "alertChannelDestinations"]));
     const supplyDeletes = writes().filter(op => op.kind === "delete" && op.table === "supplyRewardGrants");
     expect(supplyDeletes).toHaveLength(1);
     expect(supplyDeletes[0]?.params).toEqual([7, 8, 7, 8, 3, 3]);
   });
 
-  it("deletes only both-role dismissal and alert-create idempotency audits for every account of the canonical person", async () => {
+  it("deletes only both-role dismissal, alert-create idempotency and alert-channel audits for every account of the canonical person", async () => {
     const db = await port();
     await db.removeProfileData(subject);
     const auditDeletes = writes().filter(op => op.kind === "delete" && op.table === "operationalActivityLogs");
-    expect(auditDeletes).toHaveLength(2);
+    expect(auditDeletes).toHaveLength(3);
     const dismissal = auditDeletes.find(op => op.params.includes(BOTH_ROLES_PROMPT_DISMISS_ACTION));
     expect(dismissal?.params).toEqual([BOTH_ROLES_PROMPT_DISMISS_ACTION, 7, 8]);
     expect(dismissal?.sql).toContain("action");
@@ -263,6 +263,9 @@ describe("database erasure port", () => {
     const alertRequest = auditDeletes.find(op => op.params.includes("seeker_job_alert.request"));
     expect(alertRequest?.params).toEqual(["seeker_job_alert.request", 7, 8]);
     expect(alertRequest?.sql).toContain("actorUserId");
+    const channelAudit = auditDeletes.find(op => op.params.includes("alert_channel.whatsapp_stopped"));
+    expect(channelAudit?.params).toEqual(expect.arrayContaining(["alert_channel.whatsapp_stopped", "alert_channel.delivery_sent", 7, 8]));
+    expect(channelAudit?.sql).toContain("actorUserId");
   });
 
   it("removes the person's saved job searches, digest receipts and their idempotency records across every account", async () => {
@@ -276,6 +279,27 @@ describe("database erasure port", () => {
     expect(receiptsDelete?.params).toEqual([3]);
     const alertRequestDelete = writes().find(op => op.kind === "delete" && op.table === "operationalActivityLogs" && op.params.includes("seeker_job_alert.request"));
     expect(alertRequestDelete?.params).toEqual(["seeker_job_alert.request", 7, 8]);
+  });
+
+  it("removes the person's alert destinations, daily channel deliveries and channel activity across every account", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const deliveryDelete = writes().find(op => op.kind === "delete" && op.table === "alertChannelDeliveries");
+    expect(deliveryDelete?.params).toEqual([3]);
+    const destinationDelete = writes().find(op => op.kind === "delete" && op.table === "alertChannelDestinations");
+    expect(destinationDelete?.params).toEqual(expect.arrayContaining([7, 8, 3]));
+    expect(destinationDelete?.sql).toMatch(/canonicalPersonId.*userId/);
+    const channelAudit = writes().find(op => op.kind === "delete" && op.table === "operationalActivityLogs" && op.params.includes("alert_channel.whatsapp_stopped"));
+    expect(channelAudit?.params).toEqual(expect.arrayContaining(["alert_channel.whatsapp_stopped", 7, 8]));
+  });
+
+  it("leaves alert destinations alone when the erased person has no canonical person but clears owned account rows", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.kind === "delete" && op.table === "alertChannelDeliveries")).toBe(false);
+    const destinationDelete = writes().find(op => op.kind === "delete" && op.table === "alertChannelDestinations");
+    expect(destinationDelete?.params).toEqual([7, 8]);
   });
 
   it("closes the person's drives and removes their co-host memberships with their profile data", async () => {
@@ -315,6 +339,14 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.table === "referralCircles" || op.table === "referralCircleMembers")).toBe(false);
   });
 
+  it("removes the person's verified-work-history share link with their profile data", async () => {
+    const db = await port();
+    await db.removeProfileData(subject);
+    const shareDelete = writes().find(op => op.kind === "delete" && op.table === "verifiedHistoryLinks");
+    expect(shareDelete?.params).toEqual([7, 8]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
   it("removes the person's referral proof links on every side with their profile data", async () => {
     selects.users = [[{ canonicalPersonId: 3 }]];
     const db = await port();
@@ -331,6 +363,23 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.table === "referralProofLinks")).toBe(false);
   });
 
+  it("removes VOUCH evidence rows for every owned account and request with profile data", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    for (const table of ["seekerVerifiedEmployers", "seekerEmployerVerificationCodes"]) {
+      const deleted = writes().find(op => op.kind === "delete" && op.table === table);
+      expect(deleted?.params, table).toEqual([7, 8]);
+      expect(deleted?.sql, table).toMatch(/userId/);
+    }
+    for (const table of ["askPastEmployers", "askEvidenceBriefs"]) {
+      const deleted = writes().find(op => op.kind === "delete" && op.table === table);
+      expect(deleted?.params, table).toEqual([41, 42]);
+      expect(deleted?.sql, table).toMatch(/referralRequestId/);
+    }
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
   it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
     selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
     const db = await port();
@@ -338,6 +387,20 @@ describe("database erasure port", () => {
     const proofDeletes = writes().filter(op => op.kind === "delete" && op.table === "atsReferralProofs");
     expect(proofDeletes).toHaveLength(1);
     expect(proofDeletes[0]?.params).toEqual([41, 42]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("removes ATS employer submissions, their consent records and connections created by the person", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    selects.atsEmployerConnections = [[{ id: 71 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const connectionDelete = writes().find(op => op.kind === "delete" && op.table === "atsEmployerConnections");
+    expect(connectionDelete?.params).toEqual([7, 8]);
+    expect(connectionDelete?.sql).toMatch(/connectedByUserId/);
+    const submissionDeletes = writes().filter(op => op.kind === "delete" && op.table === "atsEmployerSubmissions");
+    expect(submissionDeletes.map(op => op.params)).toEqual(expect.arrayContaining([[41, 42], [71]]));
+    expect(submissionDeletes.some(op => /connectionId/.test(op.sql))).toBe(true);
     expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
   });
 

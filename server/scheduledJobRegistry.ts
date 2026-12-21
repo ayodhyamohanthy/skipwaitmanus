@@ -2,9 +2,12 @@ import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
+import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
+import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -38,6 +41,9 @@ const MINUTE = 60_000;
 
 /** OUTCOME-referrer-notify-wire (D-556): bounded reconcile batch for missed outcome referrer notices. */
 export const OUTCOME_REFERRER_NOTIFY_RECONCILE_LIMIT = 100;
+
+/** GROUP-api (D-413, §6.7): lazy bounded Group Plan jobs; construction reads no database or config. */
+const groupPlanJobs = createGroupPlanJobs();
 
 export function createOutcomeReferrerNotifyReconcileJob(
   reconcile: typeof reconcileOutcomeReferrerNotifications = reconcileOutcomeReferrerNotifications,
@@ -160,6 +166,16 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createJobCatalogSync(),
   },
   {
+    // JOBS-freshness-watchdog (D-611): right after the catalog sync, alerts both administrator addresses
+    // when the newest open job is over 3 hours old or a source has failed 3 syncs in a row; one alert per
+    // condition per UTC day and nothing while JOB_CATALOG_ENABLED is false.
+    name: "jobs-freshness-watchdog",
+    description: "Alerts the administrators when the newest catalog job is over 3 hours old or a source has failed 3 syncs in a row; one alert per condition per UTC day",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createJobFreshnessWatchdog(),
+  },
+  {
     // REL-review-email-retry (D-212): resends referrer review emails left failed,
     // pending or mid-send, up to 5 attempts, then emails the owner once.
     name: "review-delivery-retry",
@@ -280,6 +296,38 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createOutcomeReferrerNotifyReconcileJob(),
+  },
+  {
+    // WAIT-reconfirm-email (D-060, D-061, D-631): hourly D-060 pending-action email for an old waiting request
+    // at the reconfirm step; at most one per person per UTC day; inert while ASK_RECONFIRM_ENABLED is false.
+    name: "ask-reconfirm-email",
+    description: "Emails a seeker at most one pending-action notice per UTC day when an old waiting request reaches its reconfirm step; inert while ASK_RECONFIRM_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createAskReconfirmEmailJob(),
+  },
+  {
+    // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation
+    // email outbox. Recovery keeps running while new Group sales are off (D-042).
+    name: "group-plan-reconcile",
+    description: "Re-reads due Group Plan provider components through settlement, retries failed allocation grants and runs the activation outbox in bounded batches; runs while new Group sales are off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: groupPlanJobs.reconcile,
+  },
+  {
+    name: "group-plan-activation",
+    description: "Retries due paid Group Plan allocation grants in a bounded batch; runs while new Group sales are off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: groupPlanJobs.activation,
+  },
+  {
+    name: "group-plan-email",
+    description: "Sends due Group Plan activation emails from the durable outbox with capped retries and one email per recipient per UTC day; runs while new Group sales are off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: groupPlanJobs.email,
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

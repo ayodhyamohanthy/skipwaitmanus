@@ -462,8 +462,8 @@ export default function GoalSkippy() {
           </div>
           <GoalNextStep reason="Confirm whether to use this tailored resume for your referral request.">
             <div className="mt-3 flex gap-3">
-              <GoalButton variant="primary" className="flex-1" busy={busy} onClick={() => void send({ kind: "tailor_approve", approve: true }, "Use it for this ask")}>
-                Use it for this ask
+              <GoalButton variant="primary" className="flex-1" busy={busy} onClick={() => void send({ kind: "tailor_approve", approve: true }, "Use it for this referral request")}>
+                Use it for this referral request
               </GoalButton>
               <GoalButton variant="outline" className="flex-1" busy={busy} onClick={() => void send({ kind: "tailor_approve", approve: false }, "Keep my original")}>
                 Keep my original
@@ -573,7 +573,7 @@ export default function GoalSkippy() {
           <GoalNextStep reason="Track your referral request or start a new one.">
             <div className="mt-3 flex gap-3">
               <GoalButton variant="primary" asChild className="flex-1">
-                <a href="/requests">Track it under My asks</a>
+                <a href="/requests">Track it under My referrals</a>
               </GoalButton>
               <GoalButton variant="outline" className="flex-1" busy={busy} onClick={() => { setNote(""); void send({ kind: "restart" }); }}>
                 Ask at another company

@@ -6,6 +6,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { useEffect, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 import { recordSavedPasskey, recordSuccessfulSignIn } from "@/pages/goal/sign-in/passkeyOfferPolicy";
 
 // Created on first use, not at import: the app shell imports this module on every page.
@@ -202,6 +203,7 @@ async function authenticateWithPasskey(returnTo: string): Promise<{ signedIn: bo
     const verifyRes = await postJSON("/api/auth/passkey/login/verify", { ...assertion, ceremonyId });
     if (!verifyRes.ok || !signInConfirmationSchema.safeParse(verifyRes.data).success) return { signedIn: false, error: verifyRes.data?.error ?? "That sign-in could not be verified. Try again." };
     recordSuccessfulSignIn({ plane: "seeker", method: "passkey" });
+    trackSignupComplete("passkey");
     window.location.assign(returnTo);
     return { signedIn: true };
   } catch {
@@ -229,6 +231,7 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
         const verifyRes = await postJSON("/api/auth/passkey/login/verify", { ...assertion, ceremonyId });
         if (!cancelled && verifyRes.ok && signInConfirmationSchema.safeParse(verifyRes.data).success) {
           recordSuccessfulSignIn({ plane: "seeker", method: "passkey" });
+          trackSignupComplete("passkey");
           window.location.assign(returnTo);
         }
         else if (!cancelled) setError(verifyRes.data?.error ?? "Passkey sign-in failed. Try another sign-in option.");

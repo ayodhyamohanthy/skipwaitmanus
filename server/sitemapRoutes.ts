@@ -3,27 +3,40 @@
 // (those loop back into the Pages project and 404 - the silent failure QA
 // found). The Pages Function stays as the fallback shape; both build through
 // shared/sitemap.ts. Failures here are loud: error log + the live note.
+//
+// SEARCH-job-pages-pages (D-545): /sitemap.xml is a sitemap index; page URLs and job URLs live
+// in independently managed child sitemaps (/sitemap-pages.xml and /sitemap-jobs.xml).
 import type { Express, Request, Response } from "express";
+import { inArray } from "drizzle-orm";
 import {
   COMPANY_SEO_ENABLED, companySeoDirectoryRecordSchema, createCompanySeoPublicationSchema, createCompanySeoResolver, normalizeCompanySeoDomain,
   type CompanySeoDirectoryRecord, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoResolver,
 } from "../shared/companySeo";
+import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 import {
-  SITEMAP_STATIC_ROUTES, buildSitemapXml, companySitemapEntries, companySeoSitemapEntries, companySeoSitemapEntriesFromValidated,
+  SITEMAP_STATIC_ROUTES, buildSitemapIndexXml, buildSitemapXml, companySitemapEntries,
+  companySeoSitemapEntries, companySeoSitemapEntriesFromValidated, jobPageSitemapEntries,
   type SitemapEntry,
 } from "../shared/sitemap";
+import { catalogJobs } from "../drizzle/schema";
 import { createMysqlCompanySeoStore, type CompanySeoStoredSnapshot } from "./companySeoStore";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { getDb } from "./db";
+import { createJobExplorerStore, JOB_SITEMAP_MAX_URLS, JOB_SITEMAP_PAGE_SIZE } from "./jobExplorerStore";
 
 const SEO_SCAN_PAGE_SIZE = 100;
 const SEO_SCAN_MAX_PAGES = 100;
+const JOB_TITLE_LOOKUP_CHUNK = 500;
 const SEO_SCAN_BATCH_SIZE = 500;
+
+export type SitemapJobRecord = { id: number; title: string; lastmod?: string | null };
 
 export type SitemapRouteDeps = {
   listCompanySlugs: () => Promise<Array<{ slug?: string }>>;
   /** SEO-company-edge: production reads the publication store directly when enabled. */
   listCompanySeoPublications?: () => Promise<readonly CompanySeoPublication[]>;
+  /** SEARCH-job-pages-pages: open catalog roles with their titles; production reads the catalog. */
+  listJobsSitemap?: () => Promise<{ jobs: readonly SitemapJobRecord[]; note?: string }>;
   enabled?: boolean;
   now?: () => number;
 };
@@ -150,23 +163,59 @@ async function listStorePublications(nowMs: number): Promise<readonly CompanySeo
   throw new Error("Company SEO publication scan exceeded its page bound");
 }
 
-export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
-  app.get("/sitemap.xml", async (req: Request, res: Response) => {
-    // The container always sits behind the Worker on https; req.protocol is
-    // the internal hop, never the public scheme.
-    const origin = `https://${req.get("host") ?? "skipwait.me"}`;
+/** SEARCH-job-pages-pages: the eligible open catalog roles (same predicate as /api/jobs/results)
+ * with the titles needed to build each role's own path. Titles are read by id only from the
+ * same catalog table, so a missing row is omitted rather than getting an invented slug. */
+async function listStoreJobsSitemap(nowMs: number): Promise<{ jobs: SitemapJobRecord[]; note: string }> {
+  if (!JOBS_RESULTS_V2) return { jobs: [], note: "unavailable" };
+  const store = createJobExplorerStore({ now: () => new Date(nowMs) });
+  const first = await store.sitemapPage(0);
+  const total = Math.min(first.total, JOB_SITEMAP_MAX_URLS);
+  const found = [...first.jobs];
+  const pageBound = Math.ceil(total / JOB_SITEMAP_PAGE_SIZE);
+  for (let page = 1; page < pageBound && found.length < total; page += 1) {
+    const next = await store.sitemapPage(page);
+    if (next.jobs.length === 0) break;
+    found.push(...next.jobs);
+  }
+  const capped = found.slice(0, total);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const titles = new Map<number, string>();
+  for (let index = 0; index < capped.length; index += JOB_TITLE_LOOKUP_CHUNK) {
+    const ids = capped.slice(index, index + JOB_TITLE_LOOKUP_CHUNK).map(job => job.id);
+    const rows = await db.select({ id: catalogJobs.id, title: catalogJobs.title }).from(catalogJobs).where(inArray(catalogJobs.id, ids));
+    for (const row of rows) titles.set(row.id, row.title);
+  }
+  const jobs = capped.flatMap(job => {
+    const title = titles.get(job.id);
+    return typeof title === "string" && title.trim().length > 0 ? [{ id: job.id, title, lastmod: job.lastmod }] : [];
+  });
+  const note = jobs.length < total ? `titles_missing=${total - jobs.length}` : "ok";
+  return { jobs, note };
+}
+
+function originOf(req: Request): string {
+  // The container always sits behind the Worker on https; req.protocol is
+  // the internal hop, never the public scheme.
+  return `https://${req.get("host") ?? "skipwait.me"}`;
+}
+
+function sendXml(res: Response, body: string): void {
+  res.set("content-type", "application/xml; charset=utf-8").set("cache-control", "public, max-age=3600");
+  res.send(body);
+}
+
+function registerPagesSitemap(app: Express, deps: SitemapRouteDeps, path: string): void {
+  app.get(path, async (req: Request, res: Response) => {
+    const origin = originOf(req);
     const entries: SitemapEntry[] = SITEMAP_STATIC_ROUTES.map(route => ({ loc: `${origin}${route.path}`, changefreq: route.changefreq, priority: route.priority }));
     const enabled = deps.enabled ?? COMPANY_SEO_ENABLED;
     let companyCount = 0;
     let companiesNote = enabled ? "seo" : "db";
-    // SEARCH-job-pages: no job URLs here. /jobs?job=<id> renders the same app shell with a canonical pointing at
-    // /jobs, so Google treats every one of them as an alternate of one page (24,366 of them, "Discovered - currently
-    // not indexed"). They come back only when a job has its own path, its own title and server-rendered content.
-    //
-    // The lesson, for whoever adds URLs to this file next: the roles being invisible to search was real, but we
-    // shipped a URL shape before the page behind it was worth indexing, and that is what turned a gap into crawl
-    // waste. A URL belongs in a sitemap only when a crawler that follows it lands on a page with its own content and
-    // its own canonical, not on an app shell shared with every other URL of that shape.
+    // A URL belongs in a sitemap only when a crawler that follows it lands on a page with its own
+    // content and its own canonical, not on an app shell shared with every other URL of that shape.
+    // Job URLs now live in their own child sitemap (/sitemap-jobs.xml) with their own pages.
     try {
       if (enabled) {
         // SEO-company-edge: only current, indexable, directory-visible
@@ -192,7 +241,31 @@ export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
       companiesNote = enabled ? "seo-error" : "error";
       console.error(`[sitemap] companies read failed (${companiesNote}):`, error instanceof Error ? error.message : error);
     }
-    res.set("content-type", "application/xml; charset=utf-8").set("cache-control", "public, max-age=3600");
-    res.send(buildSitemapXml(entries, `jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=${companyCount} (${companiesNote}), source=api-container`));
+    sendXml(res, buildSitemapXml(entries, `companies=${companyCount} (${companiesNote}), jobs=separate file (/sitemap-jobs.xml), source=api-container`));
+  });
+}
+
+export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
+  app.get("/sitemap.xml", (req: Request, res: Response) => {
+    const origin = originOf(req);
+    const children = [
+      { loc: `${origin}/sitemap-pages.xml` },
+      { loc: `${origin}/sitemap-jobs.xml` },
+    ];
+    sendXml(res, buildSitemapIndexXml(children, "pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, source=api-container"));
+  });
+
+  registerPagesSitemap(app, deps, "/sitemap-pages.xml");
+  app.get("/sitemap-jobs.xml", async (req: Request, res: Response) => {
+    const origin = originOf(req);
+    const nowMs = (deps.now ?? Date.now)();
+    try {
+      const read = await (deps.listJobsSitemap ?? (() => listStoreJobsSitemap(nowMs)))();
+      const entries = jobPageSitemapEntries(origin, read.jobs);
+      sendXml(res, buildSitemapXml(entries, `jobs=${entries.length} (${read.note ?? "ok"}), source=api-container`));
+    } catch (error) {
+      console.error("[sitemap-jobs] jobs read failed:", error instanceof Error ? error.message : error);
+      sendXml(res, buildSitemapXml([], "jobs=0 (error), source=api-container"));
+    }
   });
 }

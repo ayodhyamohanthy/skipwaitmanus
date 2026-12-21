@@ -38,6 +38,7 @@ export const GOAL_PAGE_TITLES = {
   developers: "Developers",
   emailPreviews: "Email previews",
   emailReview: "Review a referral",
+  findCandidates: "Find candidates",
   forCompanies: "For companies",
   forgotPassword: "Forgot password",
   help: "Help",

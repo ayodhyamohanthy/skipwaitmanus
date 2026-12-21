@@ -5,11 +5,12 @@
 //   person) and below their referral capacity. Backend routing only (D-176):
 //   it reaches the admin view and internal readers (getCompanyDirectoryRecord),
 //   never a public response (D-174 public-payload).
-// - presence (referrerPresence): at least one verified, unsuspended referrer
-//   has joined at the company, paused or full included (D-360 (5)/D-363).
+// - presence (referrerPresence): at least one verified, unsuspended referrer with a current
+//   work email (D-494/D-840) has joined at the company, paused or full included (D-360 (5)/D-363).
 //   Sent only on the single-company public response.
 // Never a count, an id or a name leaves the server.
 import { adminCompanySchema, companyDirectoryResponseSchema, companyInitialsFromDomain, companySlugFromDomain, publicCompanySchema, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence } from "../shared/companies";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import type { PublicOpportunityPost } from "../shared/companyOpportunities";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord } from "./companyDirectorySource";
 import { listCompanyOpportunityPostsForSlug, notifySeekerAlertsForCompany } from "./db";
@@ -23,29 +24,31 @@ export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer } from "./referrerAvailabilit
 const normalize = (domain: string) => domain.trim().toLowerCase();
 const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 
-export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], allocated: ReadonlyMap<number, number>): Set<number> {
+export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], allocated: ReadonlyMap<number, number>, nowMs: number = Date.now()): Set<number> {
   const companyByDomain = new Map(domains.map(row => [normalize(row.domain), row.companyId]));
   const open = new Set<number>();
   for (const candidate of candidates) {
     const domain = normalize(candidate.workEmailDomain ?? "");
     const companyId = companyByDomain.get(domain);
-    if (companyId !== undefined && isOpenReferrer(candidate, domain, allocated.get(candidate.userId) ?? 0)) open.add(companyId);
+    if (companyId !== undefined && isOpenReferrer(candidate, domain, allocated.get(candidate.userId) ?? 0, nowMs)) open.add(companyId);
   }
   return open;
 }
 
-/** D-360 (5)/D-363: a verified referrer who has joined and is not suspended (account or canonical person). Pause and capacity do not matter. */
-export function isJoinedReferrer(candidate: ReferrerAvailability, companyDomain: string): boolean {
-  return isVerifiedEmployeeOfCompany(candidate, companyDomain) && !candidate.userSuspended && candidate.personSuspended !== true;
+/** D-360 (5)/D-363/D-494 (D-840): a verified referrer who has joined, is not suspended (account or canonical person) and has a current work email under REVERIFY_ENFORCE. Pause and capacity do not matter. */
+export function isJoinedReferrer(candidate: ReferrerAvailability, companyDomain: string, nowMs: number = Date.now()): boolean {
+  return isVerifiedEmployeeOfCompany(candidate, companyDomain)
+    && isReferrerReverifyCurrent(candidate.workEmailVerifiedAt, nowMs, candidate.workEmailBouncedAt)
+    && !candidate.userSuspended && candidate.personSuspended !== true;
 }
 
-export function computePresentCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[]): Set<number> {
+export function computePresentCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], nowMs: number = Date.now()): Set<number> {
   const companyByDomain = new Map(domains.map(row => [normalize(row.domain), row.companyId]));
   const present = new Set<number>();
   for (const candidate of candidates) {
     const domain = normalize(candidate.workEmailDomain ?? "");
     const companyId = companyByDomain.get(domain);
-    if (companyId !== undefined && isJoinedReferrer(candidate, domain)) present.add(companyId);
+    if (companyId !== undefined && isJoinedReferrer(candidate, domain, nowMs)) present.add(companyId);
   }
   return present;
 }
@@ -112,14 +115,15 @@ export type CompanyIdentityRecord = { slug: string; name: string; initials: stri
 
 export function createCompanyDirectory(source: CompanyDirectorySource) {
   // One candidate read per call; presence reuses the rows availability already loaded (no extra query).
-  async function loadWithPresence(only?: (record: CompanyRecord) => boolean): Promise<{ companies: AdminCompany[]; presentIds: ReadonlySet<number> }> {
+  // One clock per lookup so availability and presence agree on work-email freshness (D-494/D-840).
+  async function loadWithPresence(only?: (record: CompanyRecord) => boolean, nowMs: number = Date.now()): Promise<{ companies: AdminCompany[]; presentIds: ReadonlySet<number> }> {
     const [allRecords, allDomains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
     const records = only ? allRecords.filter(only) : allRecords;
     const ids = new Set(records.map(record => record.id));
     const domains = allDomains.filter(row => ids.has(row.companyId));
     const candidates = await source.loadReferrerCandidates(unique(domains.map(row => normalize(row.domain))));
     const allocated = await source.loadAllocatedSlotCounts(unique(candidates.map(candidate => candidate.userId)));
-    return { companies: assembleCompanies(records, domains, computeOpenCompanyIds(domains, candidates, allocated)), presentIds: computePresentCompanyIds(domains, candidates) };
+    return { companies: assembleCompanies(records, domains, computeOpenCompanyIds(domains, candidates, allocated, nowMs)), presentIds: computePresentCompanyIds(domains, candidates, nowMs) };
   }
   const load = async (only?: (record: CompanyRecord) => boolean) => (await loadWithPresence(only)).companies;
   const listedSlug = (slug: string) => (record: CompanyRecord) => record.status === "listed" && record.slug === slug;
@@ -130,8 +134,8 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       return companyDirectoryResponseSchema.parse({ companies });
     },
     /** Public single company: adds referrerPresence, never availability (D-360 (5)/D-363). */
-    async get(slug: string): Promise<PublicCompany | undefined> {
-      const { companies: [company], presentIds } = await loadWithPresence(listedSlug(slug));
+    async get(slug: string, nowMs: number = Date.now()): Promise<PublicCompany | undefined> {
+      const { companies: [company], presentIds } = await loadWithPresence(listedSlug(slug), nowMs);
       return company ? toPublicCompany(company, presentIds.has(company.id) ? "present" : "none") : undefined;
     },
     /** Internal: one listed company with its routing availability. Never serialized to a public reader. */
@@ -160,11 +164,11 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       return result;
     },
     /** D-536: verified-employee presence on one domain, using the same rule as listed-company presence. */
-    async presenceForDomain(domain: string): Promise<ReferrerPresence> {
+    async presenceForDomain(domain: string, nowMs: number = Date.now()): Promise<ReferrerPresence> {
       const normalized = normalize(domain);
       if (!normalized) return "none";
       const candidates = await source.loadReferrerCandidates([normalized]);
-      return candidates.some(candidate => isJoinedReferrer(candidate, normalized)) ? "present" : "none";
+      return candidates.some(candidate => isJoinedReferrer(candidate, normalized, nowMs)) ? "present" : "none";
     },
     /** Every domain of the company that owns `domain`, primary first, plus its name. */
     async findByDomain(domain: string): Promise<{ name: string; domains: string[] } | undefined> {
