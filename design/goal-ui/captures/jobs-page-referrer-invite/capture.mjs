@@ -1,7 +1,8 @@
 // JOBS-page-referrer-invite: 1280/390 captures of the /jobs detail panel from the production
 // build with synthetic API fixtures. A company with no referrer gets the employee work-email
 // invitation and the share prompt; a company with referrers keeps the invitation and gets no
-// share prompt. No real account, job, send or payment is touched.
+// share prompt. Signed-out and signed-in (work email unverified) views are both captured. No
+// real account, job, send or payment is touched.
 // Usage (after `pnpm build`): node design/goal-ui/captures/jobs-page-referrer-invite/capture.mjs
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -19,6 +20,8 @@ const presentPath = "/jobs/9002-staff-product-designer";
 const invitationText = `Work at ${company}? Verify your work email to help.`;
 const note = "Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.";
 const shareText = `Know someone at ${company}? Share this page so your request reaches them sooner.`;
+const signedInUser = { id: 701, name: "Priya Example", email: "priya@example.org", role: "user", loginMethod: "email", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", lastSignedIn: "2026-12-20T09:00:00.000Z" };
+const unverifiedAccess = { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null };
 
 const noReferrer = {
   id: 9001, companySlug: "northstar-labs", companyName: company, title: "Senior Product Designer",
@@ -44,8 +47,9 @@ const results = {
   },
 };
 
-function apiAnswer(url) {
+function apiAnswer(url, signedIn = false) {
   const p = url.pathname;
+  if (signedIn && p === "/api/company-referrals/access") return unverifiedAccess;
   if (p === "/api/jobs/results") return results;
   if (p === `/api/jobs/${noReferrer.id}`) return { job: noReferrer };
   if (p === `/api/jobs/${withReferrers.id}`) return { job: withReferrers };
@@ -54,6 +58,11 @@ function apiAnswer(url) {
   if (p === "/api/locations/default") return { place: null };
   if (p === "/api/skippie/access") return { available: false };
   if (p === "/api/seeker-job-alerts") return { alerts: [] };
+  if (p === "/api/account/preferences") return { preferences: { language: "en", timeZone: "UTC", dateFormat: "mdy" } };
+  if (p === "/api/best-bets") return { profilePrompt: false, bets: [] };
+  if (p === "/api/credits/summary") return { summary: { totalAvailable: 4, plan: "free" } };
+  if (p === "/api/chargebee/banded/offer") return { onSale: false };
+  if (p === "/api/notifications") return { notifications: [], unreadCount: 0 };
   return undefined;
 }
 
@@ -73,7 +82,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 const report = [];
 
-async function openPage(width, height) {
+async function openPage(width, height, signedIn = false) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block" });
   const page = await context.newPage();
   const unmocked = [];
@@ -85,11 +94,12 @@ async function openPage(width, height) {
     if (url.origin !== origin) return route.abort();
     if (!url.pathname.startsWith("/api/")) return route.continue();
     if (url.pathname.startsWith("/api/trpc/")) {
-      const names = url.pathname.slice("/api/trpc/".length).split(",");
-      const body = names.map(() => ({ result: { data: { json: null } } }));
+      const names = decodeURIComponent(url.pathname.slice("/api/trpc/".length)).split(",");
+      const body = names.map(name => ({ result: { data: { json: name === "auth.me" && signedIn ? signedInUser : null } } }));
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(url.searchParams.get("batch") ? body : body[0]) });
     }
-    const answer = apiAnswer(url);
+    if (url.pathname === "/api/account/signup-language") return route.fulfill({ status: 204, body: "" });
+    const answer = apiAnswer(url, signedIn);
     if (answer !== undefined) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
     const optional = url.pathname.endsWith("/description") || url.pathname === "/api/auth/device-auto-prompt/availability";
     (optional ? optionalNotFound : unmocked).push(`${route.request().method()} ${url.pathname}`);
@@ -134,6 +144,37 @@ async function captureNoReferrer(width, height) {
   await context.close();
 }
 
+async function captureSignedIn(width, height) {
+  const { context, page, unmocked, optionalNotFound, pageErrors } = await openPage(width, height, true);
+  await page.goto(`${origin}${noReferrerPath}`, { waitUntil: "load", timeout: 60_000 });
+  const aside = page.locator('aside[aria-label="For employees"]');
+  const invitation = aside.locator("a").first();
+  await invitation.waitFor({ state: "visible", timeout: 30_000 });
+  const share = page.getByText(shareText);
+  await share.waitFor({ state: "visible", timeout: 30_000 });
+  await aside.getByText(note).waitFor({ state: "visible", timeout: 10_000 });
+  await share.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  const invitationBox = await inViewport(invitation);
+  const shareBox = await inViewport(share);
+  const href = await invitation.getAttribute("href");
+  const label = await invitation.textContent();
+  const finalPath = `${new URL(page.url()).pathname}${new URL(page.url()).search}`;
+  const file = `signed-in-${width}.png`;
+  await page.screenshot({ path: join(outDir, file), fullPage: false, animations: "disabled" });
+  const evidence = await page.evaluate(() => ({
+    overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    offerAside: document.querySelector('aside[aria-label="For employees"]')?.textContent ?? null,
+    sharePrompt: [...document.querySelectorAll("p")].find(node => node.textContent?.startsWith("Know someone at "))?.textContent ?? null,
+  }));
+  report.push({ scenario: "job detail: signed-in account with work email unverified", width, height, path: noReferrerPath, finalPath, file,
+    signedIn: true, invitationText: label, invitationHref: href, note, shareText, invitationBox, shareBox, evidence, unmocked, optionalNotFound, pageErrors });
+  console.log(`signed-in @${width}: href=${href} invitation=${JSON.stringify(invitationBox)} share=${JSON.stringify(shareBox)} overflow=${evidence.overflowX}`);
+  await context.close();
+}
+
 async function verifyPresent(width, height) {
   const { context, page, unmocked, optionalNotFound, pageErrors } = await openPage(width, height);
   await page.goto(`${origin}${presentPath}`, { waitUntil: "load", timeout: 60_000 });
@@ -152,6 +193,7 @@ mkdirSync(outDir, { recursive: true });
 try {
   for (const [width, height] of [[1280, 900], [390, 844]]) {
     await captureNoReferrer(width, height);
+    await captureSignedIn(width, height);
     await verifyPresent(width, height);
   }
 } finally {
@@ -161,8 +203,8 @@ try {
 writeFileSync(join(outDir, "manifest.json"), `${JSON.stringify({
   kind: "synthetic-jobs-page-referrer-invite-fixture",
   generatedAt: new Date().toISOString(),
-  source: "dist/public production build with synthetic API fixtures; no sign-in, request send, payment or real account",
-  fixture: { company, noReferrer, withReferrers, results },
+  source: "dist/public production build with synthetic API fixtures; signed-out and signed-in views, no real account, request send or payment",
+  fixture: { company, noReferrer, withReferrers, results, signedInUser },
   captures: report,
 }, null, 2)}\n`);
 console.log(JSON.stringify(report));
