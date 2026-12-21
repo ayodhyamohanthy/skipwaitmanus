@@ -1,7 +1,7 @@
-# SEARCH-see-all-count — the search box's "See all jobs" link names the set it opens (D-1019)
+# SEARCH-see-all-count — the search box's "See all jobs" link names the set it opens (D-1020)
 
 Packet for row `SEARCH-see-all-count` (Tier 2, lane `search-see-all-count`, branch
-`agent/queue/search-see-all-count`), registered by the CEO review recorded as D-1019.
+`agent/queue/search-see-all-count`), registered by the CEO review recorded as D-1020.
 
 ## The moment (D-434)
 
@@ -112,10 +112,10 @@ one the search box's place is must be decided before `/jobs` reads `loc`.
   `client/src/pages/explore/SearchJobsPaged.tsx:63-70,116,125`;
   `client/src/pages/jobs/JobsResultsPage.tsx`; `shared/search.ts:25-33,136-137,146-159`;
   `server/jobExplorerStore.ts:244-262`; `client/public/llms.txt:51-54`.
-- D-1019, D-441, D-503, D-153, D-437, D-434, D-200, D-085; related rows
+- D-1020, D-441, D-503, D-153, D-437, D-434, D-200, D-085; related rows
   `EXPLORE-paged-location-copy`, `SEARCH-api-paging` (D-748, D-986), `SEARCH-location-total`
   (D-788).
 
 ## Status
 
-- SEARCH-see-all-count: todo — registered by CEO review (D-1019), 2026-12-21.
+- SEARCH-see-all-count: todo — registered by CEO review (D-1020), 2026-12-21.
