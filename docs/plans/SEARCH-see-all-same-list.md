@@ -1,8 +1,8 @@
-# SEARCH-see-all-same-list — the search box's pager and its "See all jobs" link open one ranked list (D-1028)
+# SEARCH-see-all-same-list — the search box's pager and its "See all jobs" link open one ranked list (D-1029)
 
 Packet for row `SEARCH-see-all-same-list` (Tier 2, lane `search-see-all-same-list`, branch
 `agent/queue/search-see-all-same-list`), registered by the CEO review recorded as D-1020 and ruled
-by D-1028.
+by D-1029.
 
 ## The moment (D-434)
 
@@ -49,7 +49,7 @@ Code read (main `a1f42bbb1`):
   `server/search.ts:147-215,219-330` already ranks `loc` first for title/employment-type/level
   answers and filters for place-only/work-mode answers.
 
-## The ruling (D-1028)
+## The ruling (D-1029)
 
 1. **The search box's place stays a preference (D-441, owner's words).** A place typed in the query
    beside role words or chosen in the "Your location" box on `/explore` ranks jobs there first and
@@ -208,7 +208,7 @@ Code read (main `a1f42bbb1`):
   `client/src/pages/jobs/jobsResultsClient.ts`, `server/jobExplorerStore.ts`, `server/search.ts`,
   `shared/search.ts`, `docs/plans/SEARCH-see-all-count.md`, `docs/plans/EXPLORE-paged-location-copy.md`.
 - **Out of scope (never edit here):** `server/`, `drizzle/`, `wrangler.jsonc`, `.env.example`,
-  `src/worker.ts`, `docs/DECISIONS.md` (the ruling is already recorded as D-1028), any route, API
+  `src/worker.ts`, `docs/DECISIONS.md` (the ruling is already recorded as D-1029), any route, API
   contract, filter or ranking-order file.
 
 ## Steps (one commit each)
@@ -353,7 +353,7 @@ Code read (main `a1f42bbb1`):
 
 ## Sources
 
-- D-1020, D-1028, D-441, D-503, D-153, D-437, D-434, D-200, D-085.
+- D-1020, D-1029, D-441, D-503, D-153, D-437, D-434, D-200, D-085.
 - Live 21 Dec 2026 (D-1020): `/explore?q=dev` (place Bengaluru), `/jobs?q=dev&location=Bengaluru`,
   `GET /api/jobs/results?q=dev&loc=Bengaluru&offset=0` (total 11,800, locationTotal 324),
   `…&location=Bengaluru&offset=0` (total 324),
@@ -376,4 +376,4 @@ Code read (main `a1f42bbb1`):
 ## Status
 
 - SEARCH-see-all-same-list: todo — packet written by DeepSeek V4.1 Flash 1214 · 82c8, 2026-12-21
-  (D-1028).
+  (D-1029).
