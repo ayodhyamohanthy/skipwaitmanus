@@ -47,19 +47,30 @@ const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, 
 export function pickVerifiedDiscovered(
   query: string | null,
   discovered: ReadonlyArray<Pick<DiscoveredCompanyRequest, "name" | "domain">> | undefined,
+  linkUrl?: string,
 ): DiscoveredCompanyRequest | null {
   if (!query || !discovered?.length) return null;
   const wanted = normalize(query);
   if (!wanted) return null;
+  // BUG-ask-link-wrong-company (21 Dec 2026): a link on the company's own site must agree with the
+  // candidate's verified domain. Without this, a link on careers.acme.example asked for "acme", the search
+  // offered a different verified company whose name also starts with acme (acmetreni.it), the composer took
+  // it as this request's company, and the pasted link then failed the "is this link from that company"
+  // check - so Send silently did nothing. A job-board host says nothing about the employer, so its links
+  // keep the name-only rule below.
+  const host = linkUrl ? hostOf(linkUrl) : null;
+  const ownSite = host && !onJobBoard(host) ? host : null;
   for (const candidate of discovered) {
     if (!candidate.name?.trim() || !candidate.domain?.trim()) continue;
     // The candidate's verified domain is never a job board: a board's address says nothing about the
     // employer, and the send would be refused. A candidate whose domain IS the link's own host is the
     // most certain match there is (a link on swiggy.com/careers for Swiggy), so it is accepted rather
     // than skipped - the reviewer caught this being skipped by mistake in the first cut.
-    if (onJobBoard(candidate.domain.toLowerCase().replace(/^www\./, ""))) continue;
+    const domain = candidate.domain.toLowerCase().replace(/^www\./, "");
+    if (onJobBoard(domain)) continue;
+    if (ownSite && !(ownSite === domain || ownSite.endsWith(`.${domain}`) || domain.endsWith(`.${ownSite}`))) continue;
     const name = normalize(candidate.name);
-    if (name === wanted || name.startsWith(wanted) || wanted.startsWith(name)) return { name: candidate.name.trim(), domain: candidate.domain.trim().toLowerCase().replace(/^www\./, "") };
+    if (name === wanted || name.startsWith(wanted) || wanted.startsWith(name)) return { name: candidate.name.trim(), domain };
   }
   return null;
 }

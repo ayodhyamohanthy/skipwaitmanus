@@ -36,6 +36,23 @@ describe("which worldwide answer may be sent", () => {
     expect(pickVerifiedDiscovered("swiggy", [{ name: "Zomato", domain: "zomato.com" }])).toBeNull();
   });
 
+  it("refuses a candidate whose verified domain is not the link's own site", () => {
+    // A link on careers.acme.example asked for "acme"; the search offered a different company whose name
+    // also starts with acme. Taking it set a company the pasted link did not belong to, and the send then
+    // failed the link/company check and silently did nothing.
+    expect(pickVerifiedDiscovered("acme", [{ name: "ACME", domain: "acmetreni.it" }], "https://careers.acme.example/jobs/1")).toBeNull();
+  });
+
+  it("accepts the candidate whose verified domain is the link's own site", () => {
+    expect(pickVerifiedDiscovered("swiggy", [{ name: "Swiggy", domain: "swiggy.in" }], "https://careers.swiggy.in/explore-jobs"))
+      .toEqual({ name: "Swiggy", domain: "swiggy.in" });
+  });
+
+  it("keeps the name-only rule for a job-board link, whose host says nothing about the employer", () => {
+    expect(pickVerifiedDiscovered("wipro", [{ name: "Wipro", domain: "wipro.com" }], "https://boards.greenhouse.io/wipro/jobs/42"))
+      .toEqual({ name: "Wipro", domain: "wipro.com" });
+  });
+
   it("sends nothing when the search verified nothing", () => {
     expect(pickVerifiedDiscovered("swiggy", [])).toBeNull();
     expect(pickVerifiedDiscovered("swiggy", undefined)).toBeNull();

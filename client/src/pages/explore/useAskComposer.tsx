@@ -629,7 +629,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
           // normal shape, its normal copy and its normal send. Only a link for a company we do not hold
           // is switched into discovered mode (SCORECARD-ask-unlisted, review verdict 1).
           if (response.companies.length > 0) return;
-          const candidate = pickVerifiedDiscovered(query, response.discovered);
+          const candidate = pickVerifiedDiscovered(query, response.discovered, url);
           if (candidate) { setDiscoverySelection(candidate); return; }
           // A clean answer with no verified candidate is not a failure: the honest copy is the outcome, and
           // the count is what tells us whether the worldwide search is earning its keep on this path.

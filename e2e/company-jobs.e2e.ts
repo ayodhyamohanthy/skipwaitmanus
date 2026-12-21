@@ -213,20 +213,26 @@ for (const width of [320, 360, 390, 1280]) {
     await page.goto(`${PREVIEW_ORIGIN}/jobs`);
     await expect(page.getByRole("link", { name: "Roles", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Openings", exact: true })).toBeVisible();
-    const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+    // SCORECARD-nav-shell (owner, 21 Dec 2026, UX verdict 4): Sign in is navigation, so it is a link; the
+    // tap-target violation was the job title link and the Details button, never this control. The link still
+    // has to be a 44px target on a phone and stay inside the viewport.
+    const signIn = page.getByRole("link", { name: "Sign in", exact: true });
     await expect(signIn).toBeVisible();
     const layout = await page.evaluate(() => {
-      const button = [...document.querySelectorAll("button")].find(element => element.textContent?.trim() === "Sign in");
+      const control = [...document.querySelectorAll("a")].find(element => element.textContent?.trim() === "Sign in");
+      const box = control?.getBoundingClientRect() ?? null;
       return {
         documentWidth: document.documentElement.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        signInRight: button?.getBoundingClientRect().right ?? null,
+        signInRight: box?.right ?? null,
+        signInHeight: box?.height ?? null,
       };
     });
     expect(layout.documentWidth).toBeLessThanOrEqual(width);
     expect(layout.bodyWidth).toBeLessThanOrEqual(width);
-    if (layout.signInRight === null) throw new Error("The visible Sign in button has no layout box");
+    if (layout.signInRight === null) throw new Error("The visible Sign in link has no layout box");
     expect(layout.signInRight).toBeLessThanOrEqual(width);
+    expect(layout.signInHeight, "the Sign in link is a 44 px target").toBeGreaterThanOrEqual(44);
     expect(unexpected).toEqual([]);
     expect(pageErrors).toEqual([]);
     await page.evaluate(() => document.fonts.ready);

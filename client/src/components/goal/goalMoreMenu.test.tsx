@@ -25,7 +25,7 @@ describe("GoalMoreMenu (W0)", () => {
     expect(screen.getAllByRole("button", { name: "More" })).toHaveLength(2);
   });
 
-  it("opens upward with the four disclosure rows plus Give Feedback and closes on Escape", () => {
+  it("opens upward with the price rows, the four disclosure rows and Give Feedback, and closes on Escape", () => {
     render(<GoalMoreMenu variant="rail" />);
     const button = screen.getByRole("button", { name: "More" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -34,17 +34,19 @@ describe("GoalMoreMenu (W0)", () => {
     const menu = screen.getByRole("menu", { name: "More" });
     expect(menu.className).toContain("bottom-full");
     const rows = screen.getAllByRole("menuitem");
-    expect(rows.map(row => row.textContent)).toEqual(["Help & safety", "Terms", "Privacy", "Support", "Give Feedback"]);
-    expect(rows.map(row => row.getAttribute("href"))).toEqual(["/help", "/terms", "/privacy", "/support", null]);
+    // SCORECARD-nav-shell (owner, 21 Dec 2026, UX verdict 1): on a phone the app shell has no other route
+    // to the price, so Pricing and Plans lead the menu; the four disclosure rows and Give Feedback follow.
+    expect(rows.map(row => row.textContent)).toEqual(["Pricing", "Plans", "Help & safety", "Terms", "Privacy", "Support", "Give Feedback"]);
+    expect(rows.map(row => row.getAttribute("href"))).toEqual(["/pricing", "/plans", "/help", "/terms", "/privacy", "/support", null]);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("keeps the four disclosure rows unchanged when feedbackEnabled is false (rollback)", () => {
+  it("keeps the price rows and the four disclosure rows when feedbackEnabled is false (rollback)", () => {
     render(<GoalMoreMenu variant="rail" feedbackEnabled={false} />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     const rows = screen.getAllByRole("menuitem");
-    expect(rows.map(row => row.textContent)).toEqual(["Help & safety", "Terms", "Privacy", "Support"]);
+    expect(rows.map(row => row.textContent)).toEqual(["Pricing", "Plans", "Help & safety", "Terms", "Privacy", "Support"]);
   });
 
   it("closes on an outside pointer and never on a click inside the card", () => {
