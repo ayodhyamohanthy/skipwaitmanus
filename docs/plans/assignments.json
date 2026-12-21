@@ -34900,6 +34900,25 @@
       ],
       "syncedTo": "D-1024",
       "note": "Measured 21 Dec 2026, live web 433200ca9 / API f53f70e31, cold /ask at 360 with an iPhone Safari UA, three runs: navigation to data-skipwait-screen=\"ask\" 9176 / 3728 / 2710 ms, and the single /api/trpc/auth.me request 8672 / 3002 / 1948 ms of each. Warm, the same call is 947-1035 ms from inside the page and 120-213 ms from outside the browser over six curl runs, so the cold path costs seconds and the warm path does not. Cause read from the code: every /api request goes to one Cloudflare Container (src/worker.ts:129, getContainer(env.SkipwaitApi, ...), fetchContainerWithStoppedRecovery); containers stop when idle and wrangler.jsonc sets no sleepAfter, so the first request after a quiet spell pays the start. Every page whose first useful data comes from the API pays it, not only /ask. The owner chose two and three together on 21 Dec 2026, both free, sequenced three first (it survives a warm ping that is missed or blocked) then two on top, measuring the same three cold runs at 360 after each. The order was chosen for that reason and not for convenience: three is already done on /ask (ASK-usable-while-signin stops the first paint waiting), two is one change in the shell that helps every surface at once (PR #4379), and three is where it removes a wait rather than confirms one only on /explore and /jobs. When measuring /ask cold after the ask change lands, the bundle time is reported separately from the container time, because a wait that is now the bundle is a different problem with different fixes. On /explore the bar is not that the page paints without the API but that it paints something true without it: a skeleton that says nothing is the same wait with better manners. Neither makes a cold start free: they make it not the first thing a person waits on. If the container sleeps too aggressively for a site with this traffic, that is a paid conversation and the owner's. On /ask, three is what ASK-usable-while-signin already does; the surfaces where three still has work are /explore and /jobs, whose first result is the API answer. Keeping a container warm is paid container hours and is not a proposal. Close when a cold first /api request after an idle period answers inside the warm band, proven by the same three-run measurement at 360."
+    },
+    {
+      "id": "SEARCH-alias-caption",
+      "title": "The search answer says which company a shorthand resolved to, in one quiet caption - specified, unwired",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-alias-caption.md",
+      "tier": 2,
+      "lane": "search-alias-caption",
+      "branch": "agent/queue/search-alias-caption",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-alias-caption.md",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-1026",
+      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\""
     }
   ]
 }
