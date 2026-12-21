@@ -5,7 +5,7 @@
 | Task / tier | `REFER-invite-claim-next-step` / Tier 2 |
 | Lane / branch | `refer-invite-claim-next-step` / `agent/queue/refer-invite-claim-next-step` |
 | Packet | `docs/plans/REFER-invite-claim-next-step.md` |
-| Checked | main `a18e50931`, D-1001 |
+| Checked | main `a18e50931`, D-1010 |
 | Depends on | none |
 
 ## Why
@@ -93,4 +93,4 @@ money, login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-invite-claim-next-step: todo — registered by CEO review (D-1001) — 2026-12-21.
+- REFER-invite-claim-next-step: todo — registered by CEO review (D-1010) — 2026-12-21.
