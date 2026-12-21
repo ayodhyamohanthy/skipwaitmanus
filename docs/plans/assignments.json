@@ -34276,6 +34276,34 @@
       "note": "CEO review (D-515 stand-in, seeker journey search; D-500, D-174, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 551a1bebf, main da1f38fef): GET https://skipwait.me/api/companies/search?q=nvidia answers {\"companies\":[],\"discovered\":[],\"discoveryState\":\"degraded\",\"discoveryDegradedReason\":\"unavailable\"} and GET https://skipwait.me/api/search?q=nvidia&offset=0 answers kind job-title, total 0, companies [], discovered [], discoveryState degraded, while google/amazon/microsoft/meta/intel/ey/ola/stripe/openai/tesla/netflix/apple answer discoveryState ok. Reproduced locally on main da1f38fef with discoverCompanies(\"nvidia\"): { degraded: true, reason: \"upstream\", companies: [] } after every upstream fetch answered 200; the strict entity schema in server/companyDiscoverySources.ts:13,16 requires datavalue on itemMainsnak and textMainsnak, but Wikidata entity Q182477 (Nvidia) has a P749 parent-organization claim with snaktype novalue and no datavalue, so entitiesSchema.parse throws Invalid input: expected object, received undefined at mainsnak.datavalue, readDiscoveryEntities (:58-66) throws, the Wikipedia fallback returns nothing and discoverCompanies answers degraded upstream; the consumers in server/companyDiscoveryRanking.ts:42-61,132-137 already read claim.mainsnak.datavalue?.value with optional chaining, so only the schema is wrong. With datavalue optional in both mainsnak schemas, discoverCompanies(\"nvidia\") answers { degraded: false, companies: [{ name: \"Nvidia\", domain: \"nvidia.com\" }] }. Fix per packet docs/plans/SEARCH-discovery-novalue-snak.md: make datavalue optional in itemMainsnak and textMainsnak so a novalue/somevalue snak on P31/P749/P137/P856/P154 is skipped instead of failing the whole entity batch, keeping every other schema rule, the 4 s timeout, cache, breaker and degraded answers unchanged; red-first tests in server/companyDiscoverySources.test.ts and server/companyDiscovery.test.ts; live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-discovery-novalue-snak.md."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-official-feeds-wire.md",
+      "syncedTo": "D-999",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-official-feeds-wire",
+      "title": "The built Sweden JobTech official feed never runs: wire jobtech into the catalog provider contract, the source admission registry, the sync dispatch and the no-referrer company door (D-609, D-452 (4))",
+      "lane": "jobs-official-feeds-wire",
+      "branch": "agent/queue/jobs-official-feeds-wire",
+      "owns": [
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "server/jobSources/sourceAdmission.ts",
+        "server/jobSources/sourceAdmission.test.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/officialFeeds.ts",
+        "server/jobSources/officialFeeds.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "docs/plans/JOBS-official-feeds-wire.md",
+        "docs/plans/JOBS-engine.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md."
+    },
+    {
       "id": "REFER-invite-claim-next-step",
       "title": "The /r/:token invite page dead-ends after a referrer claims the request: the claim outcome and claimed_by_you states show no link to the inbox or queue (D-153, D-437)",
       "row": "ROADMAP",
