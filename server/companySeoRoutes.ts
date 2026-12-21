@@ -35,7 +35,14 @@ const RETRY_SECONDS = 60;
 function sendDocument(res: Response, status: 200 | 404 | 503, document: CompanySeoDocument, nowMs: number): void {
   if (status === 200) {
     const remaining = Math.floor((Date.parse(document.validUntil) - nowMs) / 1000);
-    res.set("Cache-Control", remaining > 0 ? `public, max-age=${Math.min(60, remaining)}` : NO_STORE);
+    // Cache the positive, never the negative (owner, 21 Dec 2026). A stale list of real jobs is still useful;
+    // an empty list is not a slower right answer, it is the wrong one, and it is the one that makes a seeker
+    // leave. Measured that evening on /explore/wiz: the first load right after the 19:30 sweep said "No listed
+    // jobs were found in the latest careers-source check" and a reload showed 18 jobs, because an empty
+    // document is a 200 and was cached like any other for up to a minute. An empty document is now never
+    // stored; it is rebuilt on every request against the source's own sync stamp.
+    const hasJobs = "jobs" in document && Array.isArray(document.jobs) && document.jobs.length > 0;
+    res.set("Cache-Control", hasJobs && remaining > 0 ? `public, max-age=${Math.min(60, remaining)}` : NO_STORE);
   } else {
     res.set("Cache-Control", NO_STORE);
     if (status === 503) setRetryAfter(res, RETRY_SECONDS);
