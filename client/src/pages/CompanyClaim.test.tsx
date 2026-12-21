@@ -22,7 +22,18 @@ describe("company access UI", () => {
     expect(screen.getByLabelText("Email address")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
     expect(screen.queryByLabelText(/code/i)).toBeNull();
-    expect(document.querySelector('a[href*="intent=referrer"]')).toBeNull();
+    // D-107: the claim sign-in itself is the generic inline account sign-in, never the referrer funnel.
+    expect(screen.getByTestId("seeker-sign-in").querySelector('a[href*="intent=referrer"]')).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("offers the referrer path to an employee who wants to give referrals instead", () => {
+    state.signed = false;
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+    render(<CompanyClaim />);
+    expect(screen.getByText("Want to give referrals instead?")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Verify your work email" });
+    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(link.closest('[data-testid="seeker-sign-in"]')).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("flag off never reads or exposes company stats", () => {

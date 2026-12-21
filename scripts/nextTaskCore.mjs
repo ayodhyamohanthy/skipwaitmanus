@@ -59,6 +59,22 @@ const SWITCH_ONLY_SUFFIX = " (switch only)";
  * prefix ending in "/", a glob using "*" or "**", and may carry " (switch only)" to say
  * the task may only flip a switch there (the scope check bounds how many lines it edits).
  */
+/**
+ * QUEUE-row-on-branch (D-166 stays, the round trip goes): a row may travel on the same branch as
+ * its code, so an agent does not spend a whole CI cycle landing paperwork before its code can be
+ * judged. Only rows whose id does not already exist on main are read from the branch, so a branch
+ * can never rewrite another row's branch or owns to claim that row's work.
+ */
+export function tasksWithHeadRows(mainTasks, headTasks) {
+  if (!Array.isArray(mainTasks)) return mainTasks;
+  if (!Array.isArray(headTasks)) return mainTasks;
+  const known = new Set(mainTasks.map(task => task?.id).filter(id => typeof id === "string"));
+  const fresh = headTasks.filter(task => task && typeof task.id === "string" && typeof task.branch === "string" && task.branch.length > 0 && !known.has(task.id));
+  if (!fresh.length) return mainTasks;
+  const byBranch = new Set(mainTasks.map(task => task?.branch));
+  return [...mainTasks, ...fresh.filter(task => !byBranch.has(task.branch))];
+}
+
 export function ownsEntry(raw) {
   const text = String(raw ?? "").trim();
   const switchOnly = text.endsWith(SWITCH_ONLY_SUFFIX);
@@ -286,6 +302,31 @@ export function bugIssueFixEvidence({ issueNumber, branch = null, mergedPulls = 
     ?? merged.find(p => p.headRef !== branch && issueMentionedIn(p.body, issueNumber))
     ?? (Number.isSafeInteger(supersededBy) ? merged.find(p => p.number === supersededBy) : null);
   return hit ? { state: "merged", number: hit.number, mergeSha: hit.mergeSha } : null;
+}
+
+/**
+ * D-548 (PICKER-bug-fix-lookup): the by-head closed pull request query for one branch. GitHub's head filter
+ * needs the repo owner, so a repo without owner/name has no query. A query is a read; nothing is written.
+ */
+export function bugIssueBranchHeadQuery({ repo, branch, state = "closed" } = {}) {
+  const [owner, name] = typeof repo === "string" ? repo.split("/") : [];
+  if (!owner || !name || typeof branch !== "string" || !branch.trim()) return null;
+  return `/pulls?state=${encodeURIComponent(state)}&head=${encodeURIComponent(`${owner}:${branch}`)}&sort=updated&direction=desc&per_page=100`;
+}
+
+/**
+ * D-548: the issue's own branch pull request. The loaded closed page is read first; when it does not carry
+ * the branch, the by-head lookup page is used. Only the exact `head.ref === branch` counts (GitHub's head
+ * filter may return a prefix match). A missing lookup (`undefined`) is not unreadable; a failed or malformed
+ * one (`null` or a non-array) is, and is never read as an empty page.
+ */
+export function bugIssueOwnBranchPull({ branch, loaded = [], lookup } = {}) {
+  const page = Array.isArray(loaded) ? loaded : [];
+  const exact = page.find(p => p && p.head?.ref === branch) ?? null;
+  if (exact) return { pull: exact, unreadable: false };
+  if (lookup === undefined) return { pull: null, unreadable: false };
+  if (!Array.isArray(lookup)) return { pull: null, unreadable: true };
+  return { pull: lookup.find(p => p && p.head?.ref === branch) ?? null, unreadable: false };
 }
 
 /** The newest QA filer comment on an issue when it is a "Still failing" report; its exact release SHAs or null. */
@@ -707,6 +748,17 @@ export function ciStateFromRuns(runs) {
   const at = Date.parse(done.updated_at ?? "");
   // PICKER-gate-red-review-route (D-291): the run id rides along so the picker can read a red run's jobs.
   return { state, sha: done.head_sha, url: done.html_url, ...(Number.isSafeInteger(done.id) ? { runId: done.id } : {}), ...(Number.isFinite(at) ? { at } : {}) };
+}
+
+/**
+ * PICKER-main-ci-backlog: a queued GitHub Actions backlog can push the last completed main run past
+ * the first page (measured 20 Dec 2026: 11 queued main CI runs, oldest 47 min), so the newest page
+ * alone holds no completed run and ciStateFromRuns reads main's CI as unknown, stopping every
+ * session. A run list is complete enough for ciStateFromRuns once it holds a completed run that is
+ * not cancelled or skipped.
+ */
+export function ciRunsHaveCompleted(runs) {
+  return Array.isArray(runs) && runs.some(r => r?.status === "completed" && r?.conclusion !== "cancelled" && r?.conclusion !== "skipped");
 }
 
 /**
@@ -1206,6 +1258,17 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const bugFacts = isBugIssueTask(task) ? prFacts?.get?.(task.branch) ?? null : null;
     const bugFixLanded = bugFacts?.fix?.state === "merged" && /^[0-9a-f]{40}$/.test(String(bugFacts.fix.mergeSha ?? ""));
     const landed = landedBefore || continuity || bugFixLanded;
+    // D-942: the report stream is evidence as well as the pull request. The newest report decides the row's
+    // landing state for hand-off, and a row whose report and status disagree keeps that disagreement visible
+    // instead of being silently counted open or done. Missing reports are not mismatches (most older done rows
+    // predate the log); only an actual latest report counts.
+    const newestReport = (byTask.get(id) ?? [])[0] ?? null;
+    const reportedLanded = newestReport?.status === "landed";
+    const reportGap = reportedLanded && task.status !== "done"
+      ? "landed-report-not-done"
+      : task.status === "done" && newestReport && !reportedLanded
+      ? "done-row-without-landed-report"
+      : null;
     const owner = holderOf(info, id);
     const unblockers = unblockersOf(arch, id, landedUnblocks);
     let said = standingReport(byTask.get(id) ?? [], owner, unblockers);
@@ -1232,14 +1295,15 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
       gateOnlyRed: ci.state === "red" && ci.gateOnly === true && typeof ci.sha === "string" && Boolean(info?.tipSha) && ci.sha === info.tipSha,
       // D-314: red only at the pre-D-292 scope-check step on this exact head: a run from before the workflow change.
       legacyScopeRed: ci.state === "red" && ci.legacyScope === true && typeof ci.sha === "string" && Boolean(info?.tipSha) && ci.sha === info.tipSha,
-      done: task.status === "done" || ((task.status === "todo" || packet) && landed),
-      open: task.status === "todo" && Boolean(info) && !landed,
+      done: task.status === "done" || reportedLanded || ((task.status === "todo" || packet) && landed),
+      reportGap,
+      open: task.status === "todo" && Boolean(info) && !landed && !reportedLanded,
       // D-412 (3): the open pull request's tip changes only documentation while the row owns code: it is unbuilt.
-      statusOnly: task.status === "todo" && Boolean(info) && !landed && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
+      statusOnly: task.status === "todo" && Boolean(info) && !landed && !reportedLanded && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
       // PICKER-empty-landing, issue #3164: the open pull request's own commits beyond main change no file (the
       // loader's `noFileCommits`), so there is nothing to land. PR #1666 was handed out as LAND and auto-land queued
       // it while GitHub read changed_files: 0.
-      emptyPull: task.status === "todo" && Boolean(info) && !landed && info.noFileCommits === true,
+      emptyPull: task.status === "todo" && Boolean(info) && !landed && !reportedLanded && info.noFileCommits === true,
       packet, writers: packet ? everyone(archMarkers, ["Claim", "Takeover"]) : [],
       packetLander: packet ? (archMarkers.at(-1)?.verb === "Land claim" ? archMarkers.at(-1).who : null) : null,
       // The pull request's changed paths (null when unknown) and whether the CI review gate already clears its tip.
@@ -1993,7 +2057,10 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     // D-202: an out-of-sync task shows the decision that holds it, not its old state.
     const stale = outOfSyncOf(v, register);
     let state;
-    if (v.done) state = "done";
+    // D-942: landed evidence is kept, but a row whose status is behind its latest landed report is handed no
+    // work and stays visibly stale until its row is re-synced. A done row whose latest report is not landed
+    // keeps its done state and carries reportGap for the audit board.
+    if (v.done) state = v.reportGap === "landed-report-not-done" ? "stale (landed report)" : "done";
     else if (stale) state = `re-sync (${stale})`;
     else if (task.status === "owner") state = "owner";
     else if (task.status === "in-review") state = "in-review";
@@ -2019,9 +2086,9 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       : ["todo", "waiting", "architect"].includes(state) ? "open" : "progress";
     const behind = prBehind.get(v.work);
     const holder = archHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
-    const level = state === "done" ? null : levels.get(task.id) ?? null;
+    const level = state === "done" || v.done ? null : levels.get(task.id) ?? null;
     return {
-      id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health,
+      id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health, reportGap: v.reportGap,
       ...(level ? { priority: level.level, priorityRule: level.rule } : {}),
       ...(v.said?.status === "blocked" ? { blockAgeHours: Math.max(0, Math.floor((now - v.said.at) / HOUR)), blockWaitingForEvidence: v.blockWaitingForEvidence } : {}),
       ...(task.epic ? { epic: task.epic } : {}),

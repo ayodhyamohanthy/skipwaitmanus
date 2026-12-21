@@ -6,8 +6,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { REFERRAL_LEVELS } from "@shared/planFamily";
 import {
@@ -206,6 +209,8 @@ function SignedInFindCandidates() {
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const signedIn = isLoaded && isSignedIn === true;
+  const access = useReferrerAccess();
+  const verified = access.status === "verified";
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const token = await fetchToken();
@@ -213,7 +218,7 @@ function SignedInFindCandidates() {
   }, [fetchToken]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     let active = true;
     void (async () => {
       try {
@@ -226,10 +231,10 @@ function SignedInFindCandidates() {
       } catch { /* the count is supplementary; the search shows its own error */ }
     })();
     return () => { active = false; };
-  }, [signedIn, authHeaders, reloadKey]);
+  }, [signedIn, verified, authHeaders, reloadKey]);
 
   const loadInterests = useCallback(async () => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
@@ -238,12 +243,12 @@ function SignedInFindCandidates() {
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
       setInterestsError("");
     } catch { setInterestsError(UNAVAILABLE); }
-  }, [signedIn, authHeaders]);
+  }, [signedIn, verified, authHeaders]);
 
   useEffect(() => { void loadInterests(); }, [loadInterests, reloadKey]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     let active = true;
     setLoading(true); setError(""); setCards([]); setNextCursor(null);
     void (async () => {
@@ -262,7 +267,7 @@ function SignedInFindCandidates() {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [signedIn, applied, authHeaders, reloadKey, online]);
+  }, [signedIn, verified, applied, authHeaders, reloadKey, online]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -303,7 +308,39 @@ function SignedInFindCandidates() {
     return (
       <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
-        <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" onClick={() => { window.location.assign("/sign-in"); }}>Sign in</GoalButton></GoalNextStep></div>
+        <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/find-candidates")}>Sign in</Link></GoalButton></GoalNextStep></div>
+      </main>
+    );
+  }
+  if (access.status === "checking") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>
+      </main>
+    );
+  }
+  if (access.status === "error") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalErrorState title="We couldn’t check your work-email verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>
+      </main>
+    );
+  }
+  if (access.status === "code_required") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalWorkEmailStepUp access={access.access} /></div>
+      </main>
+    );
+  }
+  if (access.status !== "verified") {
+    return (
+      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton></GoalNextStep></div>
       </main>
     );
   }

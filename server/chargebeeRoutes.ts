@@ -15,6 +15,7 @@ import type { RetiredPlanAlertInput } from "./errorAlerting";
 import { recordWebhookUnauthorized } from "./webhookAuthAlarm";
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
+import { defaultDemoTestWebhookDeps, registerDemoTestBillingWebhookRoute } from "./demoTestBillingWebhook";
 
 export type ChargebeeIdentity = { account: { id: number; email?: string | null; name?: string | null }; primaryEmail?: { emailAddress?: string | null } | null };
 
@@ -25,11 +26,12 @@ type Deps = {
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; metadata?: Record<string, string | number | boolean | null | undefined> }) => Promise<void>;
   createCheckout?: typeof createChargebeeCheckout;
   createPaymentIntent: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; tokenCount: number; amount: number; currency: string }) => Promise<unknown>;
-  fulfillPayment: (input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string }) => Promise<unknown>;
+  fulfillPayment: (input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string; site?: "test" | "live" }) => Promise<unknown>;
   createSubscriptionIntent?: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change" }) => Promise<unknown>;
   /** Kit checkout (a 30/90-day pass, Keep warm yearly, a credit pack): availability and provider calls. */
   kitCheckout?: KitCheckoutDeps;
-  applySubscriptionEvent?: (input: NonNullable<ReturnType<typeof parseSubscriptionEvent>>) => Promise<unknown>;
+  /** `site` lets the demo TEST webhook apply a TEST-site event through the same handler (D-393). */
+  applySubscriptionEvent?: (input: NonNullable<ReturnType<typeof parseSubscriptionEvent>> & { site?: "test" | "live" }) => Promise<unknown>;
   recordSubscriptionPaymentEvidence?: (input: { eventId: string; subscriptionId: string; occurredAt?: Date }) => Promise<unknown>;
   getUserSubscription?: (userId: number, role: TokenRole) => Promise<{ subscriptionId: string; status: string; currentTermEnd?: Date } | undefined>;
   markSubscriptionNonRenewing?: (userId: number, role: TokenRole, subscriptionId: string, currentTermEnd?: Date) => Promise<unknown>;
@@ -44,7 +46,7 @@ type Deps = {
   retrieveHostedPage?: typeof retrieveChargebeeHostedPage;
   getCreditSummary?: (userId: number, role: TokenRole) => Promise<unknown>;
   alertPaymentReview?: (input: { paymentId: number; reason: string; expectedAmount: number; expectedCurrency: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
-  applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
+  applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: "test" | "live" }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
   alertPaymentRefund?: (input: { eventId: string; invoiceId?: string; paymentId?: number; reason: string; refundAmount?: number; currency?: string }) => Promise<unknown>;
   alertUnmatchedPayment?: (input: { eventId: string; invoiceId?: string; hostedPageId?: string; reason: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
@@ -94,6 +96,15 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
   const record = (input: Parameters<NonNullable<typeof deps.recordActivity>>[0]) => { void deps.recordActivity?.(input).catch(() => undefined); };
   // Always registered, so a switched-off route answers 409 not_on_sale rather than falling through.
   registerBandedCheckoutRoutes(app, { ...deps.banded, resolveIdentity: deps.resolveIdentity, recordActivity: deps.recordActivity });
+  // QA-demo-test-billing-parts (D-393): the TEST-site webhook exists only while the demo switch is on.
+  // It reuses the same parsers and applies TEST grants through the handlers this server already wired.
+  registerDemoTestBillingWebhookRoute(app, {
+    ...defaultDemoTestWebhookDeps,
+    applySubscription: async input => deps.applySubscriptionEvent ? (await deps.applySubscriptionEvent(input)) as { status?: string; reason?: string } | undefined : { status: "ignored", reason: "subscription_unwired" },
+    fulfillPayment: async input => (await deps.fulfillPayment(input)) as { status?: string; reason?: string } | undefined,
+    applyRefund: async input => deps.applyPaymentRefund ? await deps.applyPaymentRefund(input) : { status: "unmatched", reason: "refund_unwired" },
+    recordActivity: deps.recordActivity,
+  });
   // D-055: referrers never pay (shared/referrerPurchases.ts, switched off, not deleted).
   // Answered before any availability probe, provider call or intent row.
   const refuseReferrerPurchase = (res: Response, actorUserId: number, action: "billing.credit_checkout_refused" | "billing.subscription_checkout_refused") => {
@@ -564,24 +575,79 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       }
     }
 
-    // A paid event is a credit obligation when its amount is a whole number of
-    // packs OR it carries our checkout intent. The second arm matters: a paid
+    // Chargebee's v2 events carry neither the hosted page nor the pass-through
+    // checkout intent, so a paid invoice has to resolve its purchase intent
+    // server-to-server before anything can bind it. Resolve for EVERY paid
+    // invoice, not only pack multiples: a plan invoice is never a pack
+    // multiple, and that was exactly the case that never reached the resolver.
+    let paidRuntime: ReturnType<typeof resolveChargebeeRuntime> | undefined;
+    if (!groupOwned && payment && (!payment.hostedPageId || !payment.passThruContent) && deps.resolveHostedPage) {
+      try {
+        paidRuntime = resolveChargebeeRuntime(req.hostname);
+      } catch (error) {
+        // A missing or half-configured provider credential is a retryable failure, not a silent
+        // 200: answer as the webhook always has, so Chargebee redelivers instead of dropping money.
+        console.error("[Chargebee] payment environment error", error);
+        return res.status(500).json({ error: "Fulfillment retry required" });
+      }
+    }
+    let resolvedHostedPage: { hostedPageId: string; passThruContent?: string } | undefined;
+    if (payment && paidRuntime && deps.resolveHostedPage) {
+      try {
+        resolvedHostedPage = await deps.resolveHostedPage({ invoiceId: payment.invoiceId, amount: payment.amount, currency: payment.currency, site: paidRuntime.site, apiKey: paidRuntime.apiKey });
+      } catch (error) {
+        // A failed lookup is not proof that no purchase exists: fall through so
+        // the pack arm can still try and the safety net still records it.
+        console.error("[Chargebee] hosted page resolution error", error);
+      }
+    }
+    const paidHostedPageId = payment?.hostedPageId ?? resolvedHostedPage?.hostedPageId;
+    const paidCheckoutIntent = payment?.passThruContent ?? resolvedHostedPage?.passThruContent;
+
+    // A paid invoice naming a subscription is a PLAN purchase. Bind it through
+    // the subscription arm with the resolved ids, so a plan payment credits the
+    // plan the same way a pack payment credits credits.
+    type SubscriptionEventInput = Parameters<NonNullable<typeof deps.applySubscriptionEvent>>[0];
+    let planApplied: { status?: string; reason?: string } | undefined;
+    if (!groupOwned && payment?.subscriptionId && paidHostedPageId && paidCheckoutIntent && deps.applySubscriptionEvent) {
+      handled = true;
+      try {
+        planApplied = (await deps.applySubscriptionEvent({
+          eventId: `paid:${payment.eventId}`,
+          eventType: "payment_succeeded",
+          hostedPageId: paidHostedPageId,
+          passThruContent: paidCheckoutIntent,
+          subscriptionId: payment.subscriptionId,
+          status: "active",
+          currency: payment.currency as "INR" | "USD",
+          currentTermStart: payment.occurredAt,
+          // site is the billing ENVIRONMENT ("test" | "live"), not the Chargebee site name.
+          ...(paidRuntime ? { site: paidRuntime.environment } : {}),
+        } as unknown as SubscriptionEventInput)) as { status?: string; reason?: string } | undefined;
+        obligations.subscription = planApplied;
+        if (planApplied?.status === "applied") {
+          record({ action: "billing.plan_payment_fulfilled", outcome: "success", resourceType: "chargebee_subscription", resourceId: payment.subscriptionId, metadata: { eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: paidHostedPageId } });
+        } else if (planApplied?.status !== "duplicate") {
+          console.error("[Chargebee] plan payment granted nothing", { eventId: payment.eventId, subscriptionId: payment.subscriptionId, reason: planApplied?.reason });
+        }
+      } catch (error) {
+        console.error("[Chargebee] plan fulfillment error", error);
+        return res.status(500).json({ error: "Fulfillment retry required" });
+      }
+    }
+
+    // A paid event is also a credit obligation when its amount is a whole number
+    // of packs OR it carries our checkout intent. The second arm matters: a paid
     // invoice with tax/coupon/rounding is not a pack multiple, and dropping it
     // here would be a silent loss of a real payment. fulfillPayment parks
     // amount mismatches for admin review.
-    if (!groupOwned && payment && (tokenPackFromAmount(payment.amount, payment.currency) || payment.passThruContent)) {
+    if (!groupOwned && payment && !planApplied && (tokenPackFromAmount(payment.amount, payment.currency) || paidCheckoutIntent)) {
       handled = true;
       try {
-        const runtime = (!payment.hostedPageId || !payment.passThruContent) && deps.resolveHostedPage
-          ? resolveChargebeeRuntime(req.hostname)
-          : undefined;
-        const resolvedHostedPage = runtime && deps.resolveHostedPage
-          ? await deps.resolveHostedPage({ invoiceId: payment.invoiceId, amount: payment.amount, currency: payment.currency, site: runtime.site, apiKey: runtime.apiKey })
-          : undefined;
         obligations.payment = await deps.fulfillPayment({
           ...payment,
-          hostedPageId: payment.hostedPageId ?? resolvedHostedPage?.hostedPageId,
-          passThruContent: payment.passThruContent ?? resolvedHostedPage?.passThruContent,
+          hostedPageId: paidHostedPageId,
+          passThruContent: paidCheckoutIntent,
         });
         const fulfilled = obligations.payment;
         if (isReviewResult(fulfilled)) {
@@ -599,7 +665,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     // the administrator. Subscription renewals (handled above) are not
     // unmatched. A gifted subscription's invoice is (D-067: no plan can be
     // gifted any more, so nothing explains that payment).
-    const subscriptionHandled = Boolean(subscription && obligations.subscription && (obligations.subscription as { status?: string }).status !== "ignored");
+    const subscriptionHandled = (Boolean(subscription && obligations.subscription && (obligations.subscription as { status?: string }).status !== "ignored")) || Boolean(planApplied);
     const paymentResult = obligations.payment as { status?: string; reason?: string } | undefined;
     const paymentUnmatched = payment && !subscriptionHandled && (
       (paymentResult?.status === "ignored" && ["unknown_checkout", "missing_hosted_page", "missing_checkout_intent"].includes(paymentResult.reason ?? ""))

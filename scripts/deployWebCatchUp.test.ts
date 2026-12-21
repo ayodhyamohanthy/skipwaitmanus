@@ -90,7 +90,13 @@ describe("the catch-up workflow", () => {
   });
   it("decides with the module, then dispatches Deploy Web on main only when owed", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployWebCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
-    expect(CATCH_UP).toMatch(/if: steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-pages\.yml --ref main/);
+    expect(CATCH_UP).toMatch(/if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-pages\.yml --ref main/);
+  });
+  it("keeps one if key on the dispatch step, combining the once-per-head skip and the owed check (D-900)", () => {
+    // Two `if:` keys in one step is invalid YAML: GitHub refused every catch-up run as a workflow file issue.
+    const step = CATCH_UP.slice(CATCH_UP.indexOf("- name: Dispatch Deploy Web on main"));
+    expect(step.match(/^ {8}if:/gm)).toHaveLength(1);
+    expect(step).toMatch(/^ {8}if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.deploy == 'true'$/m);
   });
   it("never deploys itself: no wrangler, no secrets beyond GITHUB_TOKEN, no release-gate bypass", () => {
     expect(CATCH_UP).not.toMatch(/wrangler|CLOUDFLARE_|require-green-release/);

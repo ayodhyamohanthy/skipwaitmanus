@@ -128,7 +128,7 @@ describe("Referrer work-email OTP verification", () => {
     expect(select.value).toBe("Design");
     fireEvent.change(select, { target: { value: "Data" } });
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ preferAreas: ["Data", "Design"] }) })));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ preferAreas: ["Data", "Design"], referralCapacity: 3 }) })));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -266,11 +266,32 @@ describe("Referrer work-email OTP verification", () => {
     window.history.pushState({}, "", "/referrer?company=acme.com&source=coverage&invite=abc123");
     renderWithQuery(<Referrer />);
     const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
-    expect(banner.textContent).toMatch(/verify a work email and choose whether to help/i);
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).not.toMatch(/has a waiting private referral request/i);
+    expect(banner.textContent).not.toMatch(/A private referral request is waiting/i);
+    expect(banner.textContent).toMatch(/verify your work email and choose whether to help/i);
     const emailShare = screen.getByRole("link", { name: "Share by email" });
     expect(emailShare.getAttribute("href")).toContain(encodeURIComponent("/referrer?company=acme.com"));
     expect(emailShare.getAttribute("href")).toContain(encodeURIComponent("invite=abc123"));
+    const emailBody = decodeURIComponent(emailShare.getAttribute("href") ?? "");
+    expect(emailBody).toContain("If you work at acme.com, verify a work email and choose whether to help:");
+    expect(emailBody).not.toMatch(/waiting/i);
     window.history.pushState({}, "", "/");
+  });
+
+  it("renders the coverage banner for google.com without claiming a waiting request or reading demand", () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    render(<ReferralCoverageInviteBanner companyDomain="google.com" />);
+    const banner = screen.getByRole("region", { name: "Strengthen private coverage at google.com" });
+    expect(banner.textContent).toContain("A colleague at google.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).not.toMatch(/has a waiting private referral request/i);
+    expect(banner.textContent).not.toMatch(/A private referral request is waiting/i);
+    const emailBody = decodeURIComponent(screen.getByRole("link", { name: "Share by email" }).getAttribute("href") ?? "");
+    expect(emailBody).toContain("If you work at google.com, verify a work email and choose whether to help:");
+    expect(emailBody).not.toMatch(/waiting/i);
+    expect(decodeURIComponent(screen.getByRole("link", { name: "Share on WhatsApp" }).getAttribute("href") ?? "")).toContain("/referrer?company=google.com");
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("builds the coverage banner link with the company and invite code only", () => {

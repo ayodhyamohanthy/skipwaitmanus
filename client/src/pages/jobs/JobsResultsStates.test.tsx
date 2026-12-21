@@ -64,7 +64,7 @@ describe("jobs-results loading and recovery", () => {
     expect(screen.getByRole("button", { name: "Reset search" })).toBeTruthy();
     fireEvent.click(container.querySelector<HTMLButtonElement>("[data-g-primary]") ?? screen.getAllByRole("button", { name: "Paste a job link" })[1]);
     expect(go).toHaveBeenCalledWith("/start");
-    expect(localStorage.getItem("skipwait-job-source")).toBe("sample");
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
   });
 
   it("keeps search/filter intent and retries a gateway error without ever calling it zero matches", async () => {

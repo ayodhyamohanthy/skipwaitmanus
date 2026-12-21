@@ -1,0 +1,183 @@
+{
+  "kind": "synthetic-search-try-chips-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T15:33:23.028Z",
+  "sourceCommit": "b4ff58571a0e1b597b603ea5db84db967c71eb47",
+  "component": "client/src/pages/Explore.tsx, client/src/pages/goal/home/GlobalLandingHero.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false,
+    "typeaheadForcedForFixture": true
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-remote-roles",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-roles",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/jobs?workMode=remote"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "landing-remote-roles",
+      "status": "passed",
+      "states": [
+        {
+          "state": "landing-remote-roles",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/jobs?workMode=remote"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "landing-engineer-bengaluru",
+      "status": "passed",
+      "states": [
+        {
+          "state": "landing-engineer-bengaluru",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=Engineer&location=Bengaluru"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-remote-roles",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-remote-roles",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/jobs?workMode=remote"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "landing-remote-roles",
+      "status": "passed",
+      "states": [
+        {
+          "state": "landing-remote-roles",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/jobs?workMode=remote"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "landing-engineer-bengaluru",
+      "status": "passed",
+      "states": [
+        {
+          "state": "landing-engineer-bengaluru",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=Engineer&location=Bengaluru"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/search-try-chips/explore-remote-roles-1280.png",
+    "design/goal-ui/captures/search-try-chips/landing-remote-roles-1280.png",
+    "design/goal-ui/captures/search-try-chips/landing-engineer-bengaluru-1280.png",
+    "design/goal-ui/captures/search-try-chips/explore-remote-roles-390.png",
+    "design/goal-ui/captures/search-try-chips/landing-remote-roles-390.png",
+    "design/goal-ui/captures/search-try-chips/landing-engineer-bengaluru-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/search/catalog data",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T15:33:33.014Z"
+}

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jobs, notifications, planCreditGrants, profiles, referralAttachments, referralRequests, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
-import { createCompanyReferralRequest, getCreditLedgerAudit } from "./db";
+import { createCompanyReferralRequest, getCreditLedgerAudit, getFullCreditLedgerAudit } from "./db";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 
 vi.mock("./referralTitle", async original => ({
@@ -52,6 +52,38 @@ beforeEach(() => {
   ]);
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
+
+describe("the daily money check leaves the reviewer demo accounts out (D-707)", () => {
+  it("skips the sandbox seeker's cycle drift, still reports a real wallet that drifts, and keeps the admin page showing both", async () => {
+    const REAL = 9;
+    store.reset([
+      [users, [
+        full(users, { id: SEEKER, email: SANDBOX_SEEKER_EMAIL, suspended: false }),
+        full(users, { id: REFERRER, email: SANDBOX_REFERRER_EMAIL, suspended: false }),
+        full(users, { id: REAL, email: "real@fictional.example", suspended: false }),
+      ]],
+      [tokenBalances, [
+        // The sandbox seeker: 3 left in the bucket while the cycle's rows net -3 (the top-up drift).
+        full(tokenBalances, { id: 1, userId: SEEKER, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: CYCLE }),
+        // A real seeker with the same shape of drift: the check must still catch it.
+        full(tokenBalances, { id: 2, userId: REAL, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: CYCLE }),
+      ]],
+      [tokenTransactions, [
+        ledgerRow({ id: 1, tokenCount: 3, kind: "plan_grant", referenceType: "plan_cycle", referenceId: CYCLE, idempotencyKey: "fixture-cycle" }),
+        ledgerRow({ id: 2, tokenCount: -6, kind: "credit_spend", referenceType: "tool_run", referenceId: "fixture-sandbox-spends", idempotencyKey: "fixture-sandbox-spends" }),
+        ledgerRow({ id: 3, userId: REAL, tokenCount: 3, kind: "plan_grant", referenceType: "plan_cycle", referenceId: CYCLE, idempotencyKey: "fixture-cycle-real" }),
+        ledgerRow({ id: 4, userId: REAL, tokenCount: -6, kind: "credit_spend", referenceType: "tool_run", referenceId: "fixture-real-spends", idempotencyKey: "fixture-real-spends" }),
+      ]],
+    ]);
+    const audit = await getFullCreditLedgerAudit();
+    expect(audit.mismatches.map(row => row.userId)).toEqual([REAL]);
+    expect(audit.mismatches[0]).toMatchObject({ bucket: "cycle", expected: -3, actual: 3 });
+    expect(audit.checkedWallets).toBe(1);
+    expect(audit.skippedSandboxWallets).toBe(1);
+    // The admin ledger page keeps showing every wallet, demo accounts included.
+    expect((await getCreditLedgerAudit()).checkedWallets).toBe(2);
+  });
+});
 
 describe("sandbox request top-ups reconcile with the unchanged money audit", () => {
   it("records only the added cycle units, keeps one opening grant and does not spend purchased allowance", async () => {

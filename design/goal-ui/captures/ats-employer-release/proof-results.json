@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-19T02:49:46.646Z",
+  "ranAt": "2026-12-19T04:10:21.611Z",
   "node": "v22.21.1",
   "database": "skipwait_atsrelease_proof",
   "real": [
@@ -12,10 +12,8 @@
     "Greenhouse OAuth token + Harvest v3 HTTP endpoints (local simulator)",
     "Ashby referralForm.info/user.list/referral.create/referral.list HTTP endpoints (local simulator)"
   ],
-  "defects": [
-    "429 retry after reconcile_pending answers reconcile_pending/provider_unavailable instead of retrying the create (claimSubmission clears errorCode before dispatchGreenhouse checks it). Follow-up row ATS-EMPLOYER-429-retry."
-  ],
-  "checks": 86,
+  "defects": [],
+  "checks": 89,
   "passed": true,
   "detail": [
     {
@@ -215,7 +213,19 @@
       "ok": true
     },
     {
-      "check": "429 retry never duplicates the create (safety)",
+      "check": "429 retry posts the candidate create afresh and settles sent",
+      "ok": true
+    },
+    {
+      "check": "429 retry does not read back or duplicate the create",
+      "ok": true
+    },
+    {
+      "check": "429 retry label is sent_to_ats with the provider reference",
+      "ok": true
+    },
+    {
+      "check": "a sent 429 retry replays without a second create",
       "ok": true
     },
     {

@@ -2,9 +2,9 @@
 // decisions from the durable request history, not the row's current shape. Counts only: no
 // person, email or request text enters or leaves this module.
 import { describe, expect, it } from "vitest";
-import { buildFlowHealthFunnel } from "./flowHealthFunnel";
+import { buildFlowHealthFunnel, type FlowHealthFunnelRequest } from "./flowHealthFunnel";
 
-const request = (id: number, status: string, referrerId: number | null) => ({ id, status, referrerId });
+const request = (id: number, status: string, referrerId: number | null, waitingForCoverage = false) => ({ id, status, referrerId, waitingForCoverage });
 const transition = (referralRequestId: number, action: string) => ({ referralRequestId, action });
 
 describe("flow health referral funnel (D-637)", () => {
@@ -16,7 +16,7 @@ describe("flow health referral funnel (D-637)", () => {
 
   it("counts a claimed-then-passed request once as claimed and once as decided", () => {
     const funnel = buildFlowHealthFunnel([request(2, "pending", null)], [transition(2, "claim"), transition(2, "pass")]);
-    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 1 });
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
   });
 
   it("does not count a seeker withdrawal before any answer as claimed or decided", () => {
@@ -41,7 +41,7 @@ describe("flow health referral funnel (D-637)", () => {
 
   it("counts a pass without a prior claim as claimed and decided", () => {
     const funnel = buildFlowHealthFunnel([request(7, "pending", null)], [transition(7, "pass")]);
-    expect(funnel).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 1 });
+    expect(funnel).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
   });
 
   it("keeps the decision when an approved request is later withdrawn", () => {
@@ -66,7 +66,7 @@ describe("flow health referral funnel (D-637)", () => {
 
   it("ignores transitions for ids outside the filtered request list", () => {
     const funnel = buildFlowHealthFunnel([request(13, "pending", null)], [transition(99, "approve"), transition(99, "pass")]);
-    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
   });
 
   it("counts each distinct request once even with repeated transitions", () => {
@@ -74,18 +74,107 @@ describe("flow health referral funnel (D-637)", () => {
     expect(funnel).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
   });
 
-  it("keeps waitingForCoverage for pending unclaimed requests and returns counts only", () => {
+  it("keeps waitingForCoverage only for pending requests with the flag and returns counts only", () => {
     const funnel = buildFlowHealthFunnel([
-      request(15, "pending", null),
-      request(16, "pending", 5),
-      request(17, "approved", 5),
+      request(15, "pending", null, true),
+      request(16, "pending", null, false),
+      request(17, "approved", 5, true),
+      request(18, "pending", 5, false),
     ], []);
-    expect(funnel).toEqual({ requestsCreated: 3, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 1 });
+    expect(funnel).toEqual({ requestsCreated: 4, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 1 });
     expect(Object.keys(funnel).sort()).toEqual(["decisionsRecorded", "requestsClaimed", "requestsCreated", "waitingForCoverage"]);
     for (const value of Object.values(funnel)) expect(typeof value).toBe("number");
   });
 
+  it("does not count a pending covered ask with no coverage gap as waiting for coverage", () => {
+    expect(buildFlowHealthFunnel([request(20, "pending", null, false)], [])).toMatchObject({ waitingForCoverage: 0 });
+  });
+
+  it("does not count a claimed-then-passed ask reopened with the flag false", () => {
+    expect(buildFlowHealthFunnel([request(21, "pending", null, false)], [transition(21, "claim"), transition(21, "pass")])).toMatchObject({ waitingForCoverage: 0 });
+  });
+
+  it("counts a pending ask with the waitingForCoverage flag true once", () => {
+    expect(buildFlowHealthFunnel([request(22, "pending", null, true)], [transition(22, "claim"), transition(22, "pass")])).toMatchObject({ waitingForCoverage: 1 });
+  });
+
+  it("does not count an approved or closed request whose waitingForCoverage flag is true", () => {
+    expect(buildFlowHealthFunnel([request(23, "approved", 9, true), request(24, "closed", null, true)], [])).toMatchObject({ waitingForCoverage: 0 });
+  });
+
+  it("does not count a personal-link pending ask with the flag false", () => {
+    expect(buildFlowHealthFunnel([request(25, "pending", 7, false)], [])).toMatchObject({ waitingForCoverage: 0 });
+  });
+
+  it("counts only pending flagged asks in a mixed fixture", () => {
+    const funnel = buildFlowHealthFunnel([
+      request(30, "pending", null, true),
+      request(31, "pending", null, false),
+      request(32, "pending", null, false),
+      request(33, "approved", 5, true),
+      request(34, "closed", null, true),
+      request(35, "pending", 5, false),
+    ], [transition(32, "claim"), transition(32, "pass")]);
+    expect(funnel).toEqual({ requestsCreated: 6, requestsClaimed: 2, decisionsRecorded: 2, waitingForCoverage: 1 });
+  });
+
   it("returns zeros for an empty request list", () => {
     expect(buildFlowHealthFunnel([], [transition(1, "approve")])).toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+  });
+});
+
+describe("flow health referral funnel real-ask scope (D-807)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const ask = (id: number, overrides: Partial<FlowHealthFunnelRequest> = {}): FlowHealthFunnelRequest => ({
+    id,
+    status: "pending",
+    referrerId: null,
+    waitingForCoverage: true,
+    companyDomain: "acme.com",
+    role: "user",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("counts only the real pending waiting ask beside admin, suspended and operator-domain asks", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1),
+      ask(2, { role: "admin" }),
+      ask(3, { userSuspended: true }),
+      ask(4, { personSuspended: true }),
+      ask(5, { companyDomain: "skipwait.me" }),
+    ], [], operator);
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+  });
+
+  it("ignores transitions on excluded request ids and never counts an excluded ask as claimed or decided", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1),
+      ask(2, { role: "admin", status: "approved" }),
+      ask(3, { userSuspended: true }),
+      ask(4, { personSuspended: true }),
+      ask(5, { companyDomain: "skipwait.me" }),
+    ], [
+      transition(2, "claim"), transition(2, "approve"),
+      transition(3, "claim"), transition(3, "pass"),
+      transition(4, "claim"), transition(4, "review"),
+      transition(5, "claim"), transition(5, "decline"),
+    ], operator);
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+  });
+
+  it("keeps the real ask's own claim and decision", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1, { status: "approved", referrerId: 9 }),
+      ask(2, { role: "admin", status: "approved", referrerId: 9 }),
+    ], [transition(1, "claim"), transition(1, "approve"), transition(2, "claim"), transition(2, "approve")], operator);
+    expect(funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
+  });
+
+  it("matches operator domains case-insensitively and keeps calls without operator domains valid", () => {
+    expect(buildFlowHealthFunnel([ask(1, { companyDomain: "SkipWait.ME" })], [], ["skipwait.me"]))
+      .toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+    expect(buildFlowHealthFunnel([ask(2)], [])).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
   });
 });

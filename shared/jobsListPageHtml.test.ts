@@ -2,7 +2,7 @@
 // numbered page links the app renders, so crawlers and agents without JavaScript can read and follow them.
 import { describe, expect, it } from "vitest";
 import { EMPTY_JOBS_RESULTS_FACETS, type JobsResultsResponse } from "./jobsResults";
-import { jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage } from "./jobsListPageHtml";
+import { jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell } from "./jobsListPageHtml";
 import { jobPath } from "./jobPath";
 
 const job = {
@@ -35,6 +35,19 @@ describe("jobsListMarkup", () => {
     expect(nav).toContain('<a href="/jobs?q=Engineer&amp;location=London&amp;page=6&amp;job=7" rel="next" aria-label="Next page">Next</a>');
     expect(nav).toContain("…");
     expect(nav.match(/<a /g)?.length).toBe(9);
+  });
+
+  it("D-755/D-452 (8): shows when the list was last updated beside the count, with the absolute time in <time datetime>", () => {
+    const now = new Date("2026-12-19T14:52:00.000Z");
+    const timed = (updatedAt: string) => jobsListMarkup(page({ updatedAt }), { q: "" }, null, 1, now);
+    expect(timed("2026-12-19T14:40:00.000Z")).toContain('<strong>5,000</strong> jobs match this search. <time datetime="2026-12-19T14:40:00.000Z">Updated 12 min ago</time>');
+    expect(timed("2026-12-19T11:40:00.000Z")).toContain('<time datetime="2026-12-19T11:40:00.000Z">Updated 3 hours ago</time>');
+    expect(timed("2026-12-17T14:40:00.000Z")).toContain('<time datetime="2026-12-17T14:40:00.000Z">Updated 2 days ago</time>');
+    expect(timed("2026-12-19T14:51:30.000Z")).toContain("Updated just now");
+    // Omitted state: no time and no "Updated" line when the API gives no freshness time.
+    const untimed = jobsListMarkup(page(), { q: "" }, null, 1, now);
+    expect(untimed).not.toContain("Updated ");
+    expect(untimed).not.toContain("2026-12-19T14:40:00.000Z");
   });
 
   it("states an honest empty page and lists every page for small totals", () => {
@@ -77,5 +90,36 @@ describe("renderJobsListPage", () => {
     expect(jobsListCanonicalUrl(3)).toBe("https://skipwait.me/jobs?page=3");
     expect(renderJobsListPage(SHELL, page(), { q: "" }, null, 1)).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
     expect(renderJobsListPage(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
+  });
+});
+
+describe("streamed /jobs page (D-744)", () => {
+  it("splits the rewritten shell at the opening root so the head can be sent before the API answers", () => {
+    const parts = splitJobsListShell(SHELL, 1);
+    expect(parts).not.toBeNull();
+    expect(parts?.head).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
+    expect(parts?.head).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
+    expect(parts?.head.endsWith('<div id="root">')).toBe(true);
+    expect(parts?.head).not.toContain("Platform Engineer");
+    expect(parts?.tail).toBe("</body></html>");
+    expect(splitJobsListShell(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), 1)).toBeNull();
+  });
+
+  it("injects the whole no-JS list, page links and ItemList JSON-LD in the second chunk", () => {
+    const streamed = renderJobsListStream(SHELL, page(), { q: "Engineer" }, null, 1);
+    expect(streamed).not.toBeNull();
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    expect(html).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
+    expect(html).toContain(`<a href="${jobPath(job)}">Senior &lt;Engineer&gt;</a>`);
+    expect(html).toContain("<strong>5,000</strong> jobs match this search.");
+    expect(html).toContain('aria-label="Page 1" aria-current="page"');
+    expect(html).toContain('aria-label="Page 100"');
+    expect(html).toContain('data-skipwait-jsonld="jobs-list"');
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
+    expect(streamed?.body).toContain("childNodes.length>1");
+    expect(streamed?.body).not.toContain("<title>");
+    expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
   });
 });

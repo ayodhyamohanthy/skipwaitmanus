@@ -95,8 +95,33 @@ describe("goal /developers", () => {
     for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(within(table).getByText(tool)).toBeTruthy();
     expect(within(table).getAllByRole("row")).toHaveLength(DOCUMENTED_MCP_TOOLS.length + 1);
     expect(document.body.textContent).toContain(MCP_ENDPOINT);
-    expect(document.body.textContent).toContain("You approve every ask before it is sent");
+    // D-711: the copy states the live rule (approval by default; opt-in auto-send within the grant's limits)
+    // and the live grant REST surface, never the old universal approval claims.
+    expect(document.body.textContent).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(document.body.textContent).toContain("REST surface");
+    expect(document.body.textContent).not.toContain("You approve every send");
+    expect(document.body.textContent).not.toContain("Every ask it drafts waits for your approval");
+    expect(document.body.textContent).not.toContain("You approve every ask before it is sent");
+    expect(document.body.textContent).not.toContain("sent only after you approve it");
+    expect(document.body.textContent).not.toContain("Same tools, same limits");
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
+  });
+
+  // COPY-credit-words-pages (D-173, D-180, D-153, D-787): the public page speaks in referral words,
+  // never SkipWait's old "credit(s)" unit or the noun "ask".
+  it("speaks in referral words, never credits or the noun ask", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    expect(text).not.toMatch(/\ban ask\b|every ask|draft ask|spray asks/i);
+    expect(text).toContain("A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.");
+    expect(text).toContain("Same open-request slots and costs");
+    expect(text).toContain("Quality checks on every referral request");
+    expect(text).toContain("Bulk or spray requests");
+    expect(text).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(text).toContain(MCP_ENDPOINT);
+    for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(text).toContain(tool);
   });
 
   // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and

@@ -18,7 +18,7 @@ import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, t
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -135,10 +135,12 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
 export default function GoalVerify() {
   useGoalPageTitle("verify");
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const [step, setStep] = useState<Step>("company");
   const [company, setCompany] = useState(DEFAULT_COMPANY);
+  const [companyQuery, setCompanyQuery] = useState("");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [sending, setSending] = useState(false);
@@ -154,6 +156,10 @@ export default function GoalVerify() {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const directory = useCompanyDirectory();
   const companies = directory.data?.companies ?? [];
+  const companyFilter = companyQuery.trim().toLowerCase();
+  const visibleCompanies = companyFilter
+    ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
+    : companies;
   const selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0];
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
@@ -257,7 +263,7 @@ export default function GoalVerify() {
           <Stage title="Sign in to verify">
             <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <GoalButton variant="primary" touch="large" asChild>
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
                 <Link href={referrerSignInHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
               <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
@@ -282,15 +288,34 @@ export default function GoalVerify() {
         <GoalNextStep reason={directory.isError ? "We could not load the companies. Try again to see who you can verify at." : "Pick the company you can open a work email at today."}>
           <Stage title="Where do you work?">
             {directory.data ? (companies.length ? (
-              <div className="mt-4 grid gap-2 gdesk:grid-cols-2" role="radiogroup" aria-label="Company">
-                {companies.map(item => (
-                  <button key={item.slug} type="button" role="radio" aria-checked={selected?.slug === item.slug} onClick={() => setCompany(item.slug)} className={`flex min-h-14 items-center gap-3 rounded-g-tile border p-3 text-left transition-colors ${selected?.slug === item.slug ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
-                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-g-tile border border-g-hairline text-g-meta font-semibold">{item.initials}</span>
-                    <span className="min-w-0 flex-1"><strong className="block text-g-label text-g-ink">{item.name}</strong><small className="block text-g-meta text-g-ink-3">@{item.domains[0]}</small></span>
-                    {selected?.slug === item.slug ? <Check aria-hidden="true" className="size-4 shrink-0 text-g-ink" strokeWidth={1.75} /> : null}
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="mt-4">
+                  <GoalField label="Search companies" htmlFor="goal-verify-company-search">
+                    <GoalTextInput
+                      id="goal-verify-company-search"
+                      type="search"
+                      value={companyQuery}
+                      onChange={event => setCompanyQuery(event.target.value)}
+                      placeholder="Company name or domain"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </GoalField>
+                </div>
+                {visibleCompanies.length ? (
+                  <div className="mt-4 grid gap-2 gdesk:grid-cols-2" role="radiogroup" aria-label="Company">
+                    {visibleCompanies.map(item => (
+                      <button key={item.slug} type="button" role="radio" aria-checked={selected?.slug === item.slug} onClick={() => setCompany(item.slug)} className={`flex min-h-14 items-center gap-3 rounded-g-tile border p-3 text-left transition-colors ${selected?.slug === item.slug ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
+                        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-g-tile border border-g-hairline text-g-meta font-semibold">{item.initials}</span>
+                        <span className="min-w-0 flex-1"><strong className="block text-g-label text-g-ink">{item.name}</strong><small className="block text-g-meta text-g-ink-3">@{item.domains[0]}</small></span>
+                        {selected?.slug === item.slug ? <Check aria-hidden="true" className="size-4 shrink-0 text-g-ink" strokeWidth={1.75} /> : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p role="status" className="mt-4 rounded-g-tile bg-g-surface-hover p-4 text-g-meta text-g-ink-2">No companies match “{companyQuery.trim()}”. Try another name or domain.</p>
+                )}
+              </>
             ) : <p className="mt-4 rounded-g-tile bg-g-surface-hover p-4 text-g-meta text-g-ink-2">No companies are open for verification yet.</p>)
               : directory.isError ? (
                 <p role="alert" className="mt-4 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{directory.error.message}</p>

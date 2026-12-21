@@ -70,6 +70,7 @@ const AUDITED: AuditEntry[] = [
   { file: "components/referrer/VouchChoice.tsx", kind: "goal-styled", reason: "REFER-honest-vouch (D-511) acceptance question: two native radios with goal tokens only, no kit/ui imports; mounted by the moved goal conversation and email-review pages" },
   { file: "components/refer/ReferrerFears.tsx", kind: "goal-styled", reason: "REFER-fears-signin (D-511) work-email step: the two true lines and the five employer-rules marks with goal tokens and native details only, no kit/ui imports; mounted by the moved goal referrer sign-in forms" },
   { file: "components/opportunities/PostRulesGate.tsx", kind: "goal-styled", reason: "RULES-ask (D-517) seeker rules gate: ticks, answers, cost line and Request commit with goal tokens only, no kit/ui imports; mounted by the moved goal /wall and the company door" },
+  { file: "components/opportunities/PostRulesReview.tsx", kind: "goal-styled", reason: "RULES-referrer-posts (D-517) poster rules review and rule-named decline choices: GoalNum and goal tokens only, no kit/ui imports; mounted by the moved queue and the moved referrer conversation (D-886)" },
   { file: "components/requests/PreAcceptQuestionPanel.tsx", kind: "goal-styled", reason: "CLARIFY-ui (D-475) pre-accept anonymous 1-question / 1-reply panel: goal tokens only, no kit/ui imports; mounted by the moved queue and both moved conversations while PRE_ACCEPT_QUESTION_ENABLED is off" },
   { file: "components/outcomes/OutcomePanel.tsx", kind: "goal-styled", reason: "OUTCOME-ui (D-426) independent private outcome panel: goal tokens and Goal primitives only, no kit/ui imports; mounted by both moved conversations while REFERRAL_OUTCOMES_ENABLED is off; never a primary black commit" },
   { file: "components/outcomes/CompanyOutcomesLine.tsx", kind: "goal-styled", reason: "OUTCOME-ui (D-426) optional company-page self-reported outcome counts line: GoalNum and goal tokens only, no kit/ui imports; mounted by the moved ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off" },
@@ -90,6 +91,7 @@ const AUDITED: AuditEntry[] = [
   { file: "components/developers/mcpTools.ts", kind: "behavior-only", reason: "documented MCP tools list, endpoint constant and description pairs, no UI" },
   { file: "components/admin/UnlistedDemandView.tsx", kind: "goal-styled", reason: "D-086 admission queue, read-only, goal tokens only; rendered by the goal /admin overview below its waiting counts (D-328)" },
   { file: "components/admin/DiscoveredCompaniesView.tsx", kind: "goal-styled", reason: "D-423 read-only discovered-company additions list, goal tokens/primitives only; mounted by the goal admin overview only while DISCOVERED_REQUEST_ENABLED is on" },
+  { file: "components/admin/GroupPlanReview.tsx", kind: "goal-styled", reason: "GROUP-recovery (D-413 §6.7) admin-only Group Plan recovery review queue: Goal primitives and goal tokens only, no kit/ui imports; mounted by the moved goal /admin/payments page and hidden while its routes are unmounted" },
   { file: "components/admin/adminApi.ts", kind: "behavior-only", reason: "admin REST contracts (zod schemas) and fetchers, no UI; imported read-only by the goal admin pages (D-048-p3-admin, D-284)" },
   { file: "components/admin/reviewCases.ts", kind: "behavior-only", reason: "review-queue case kinds, decisions and status helpers over adminApi types, no UI; imported read-only by the goal admin review page (D-048-p3-admin, D-284)" },
   { file: "components/admin/paymentReviewCopy.ts", kind: "behavior-only", reason: "payment-review copy and formatting helpers (dates, amounts, decision labels), no UI; imported read-only by the goal money pages (D-048-p3-admin-money, packet §3)" },
@@ -157,6 +159,10 @@ const AUDITED: AuditEntry[] = [
   { file: "components/wall-front/wallFront.ts", kind: "behavior-only", reason: "WALL-front (D-568) public wall contracts, filters, JSON-LD and read helpers, no JSX or className" },
   { file: "components/wall-front/WallFilterBar.tsx", kind: "goal-styled", reason: "WALL-front (D-568) company, role and location filters; GoalField, GoalTextInput and GoalButton with goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
   { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
+  // PERF-phone-budget-2500 (issue 2239): the install switch and the boot-time beforeinstallprompt
+  // capture, reached through the audited install prompt and installSupport; no presentation of their own.
+  { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
+  { file: "components/install/installCapture.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 beforeinstallprompt capture attached at boot, no JSX or className; reached through installSupport" },
 ];
 
 type Read = (file: string) => string | null;

@@ -16,6 +16,7 @@ import {
   wallFilterSearch, wallFiltersActive, wallItemListJsonLd, wallOpportunitiesResponseSchema,
   type WallFilters, type WallOpportunity,
 } from "@/components/wall-front/wallFront";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { applySeo } from "@/lib/seo";
@@ -74,6 +75,8 @@ function PartnerRow({ module }: { module: PartnerModuleRow }) {
 
 export default function GoalWall() {
   const [, go] = useLocation();
+  const referrerAccess = useReferrerAccess();
+  const canShareDrive = referrerAccess.status === "verified" || referrerAccess.status === "code_required";
   const [opportunities, setOpportunities] = useState<WallOpportunity[]>([]);
   const [partners, setPartners] = useState<PartnerModuleRow[]>([]);
   const [directory, setDirectory] = useState<DirectoryCompany[]>([]);
@@ -220,6 +223,7 @@ export default function GoalWall() {
   const quietLinks = (
     <div className="mt-6 grid gap-1 text-g-meta text-g-ink-2">
       <p>Work here? <a href="/post-opportunity" className="text-g-ink underline underline-offset-[3px]">Share an opening you can refer for</a></p>
+      {canShareDrive ? <p><a href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</a></p> : null}
       <p>For employers: <a href="/employer" className="text-g-ink underline underline-offset-[3px]">sponsor roles</a>, always shown as a labelled featured listing.</p>
     </div>
   );

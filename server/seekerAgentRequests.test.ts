@@ -9,6 +9,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import { PRE_ACCEPT_QUESTION_ERRORS } from "../shared/preAcceptQuestion";
 import { AskReconfirmError } from "./db";
+import { SeekerSetupResumeError } from "./seekerSetup";
+import { PlanLimitError } from "./planGates";
+import { RequestShareStoreError } from "./requestShareStore";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
 
 const NOW = new Date("2026-11-24T09:00:00.000Z");
@@ -59,6 +62,15 @@ const answeredExchange = (overrides: Record<string, unknown> = {}) => ({
 });
 const replyBody = (overrides: Record<string, unknown> = {}) => ({ questionId: QUESTION_ID, idempotencyKey: REPLY_KEY, reply: "Yes, I can relocate in March.", ...overrides });
 
+const SHARE_OPERATION = "33333333-3333-4333-8333-333333333333";
+const SHARE_DIGEST = "a".repeat(64);
+const SHARE_URL = `https://skipwait.me/request-share/${"A".repeat(43)}`;
+const SHARE_EXPIRES = "2026-12-01T09:00:00.000Z";
+const SHARE_TEXT = "Anyone at Wipro who can refer me for Senior Designer? I'm on SkipWait.";
+const sharePreviewFixture = { companyName: "Wipro", roleTitle: "Senior Designer", text: SHARE_TEXT, publicationDigest: SHARE_DIGEST };
+const shareCreatedFixture = { state: "created", companyName: "Wipro", roleTitle: "Senior Designer", text: SHARE_TEXT, url: SHARE_URL, expiresAt: SHARE_EXPIRES };
+const shareMetadataFixture = { state: "none", expiresAt: null, canCreate: true };
+
 type Deps = {
   listRequests: ReturnType<typeof vi.fn>;
   recordEvent: ReturnType<typeof vi.fn>;
@@ -86,6 +98,14 @@ function makeApp(options: {
   recordProgress?: ReturnType<typeof vi.fn> | false;
   blockedIds?: number[];
   blockCheckError?: boolean;
+  sharingEnabled?: boolean;
+  shareLinks?: {
+    enabled?: () => boolean;
+    preview?: ReturnType<typeof vi.fn>;
+    metadata?: ReturnType<typeof vi.fn>;
+    create?: ReturnType<typeof vi.fn>;
+    revoke?: ReturnType<typeof vi.fn>;
+  } | false;
 } = {}) {
   const deps: Deps = {
     listRequests: vi.fn(async () => options.rows ?? [sourceRow()]),
@@ -115,11 +135,18 @@ function makeApp(options: {
   };
   const grant = "grant" in options ? options.grant : grantFor();
   const store = {
-    findGrantByKeyHash: async () => grant,
-    touchLastUsed: async () => undefined,
-    isPaused: async () => options.paused ?? false,
+    findGrantByKeyHash: vi.fn(async () => grant),
+    touchLastUsed: vi.fn(async () => undefined),
+    isPaused: vi.fn(async () => options.paused ?? false),
     recordEvent: deps.recordEvent,
   } as unknown as SeekerAgentRouteDeps["store"];
+  const shareLinks = options.shareLinks === false ? undefined : {
+    enabled: () => (options.shareLinks && options.shareLinks.enabled ? options.shareLinks.enabled() : options.sharingEnabled ?? true),
+    preview: (options.shareLinks && options.shareLinks.preview) || vi.fn(async () => sharePreviewFixture),
+    metadata: (options.shareLinks && options.shareLinks.metadata) || vi.fn(async () => shareMetadataFixture),
+    create: (options.shareLinks && options.shareLinks.create) || vi.fn(async () => shareCreatedFixture),
+    revoke: (options.shareLinks && options.shareLinks.revoke) || vi.fn(async () => ({ revoked: true })),
+  };
   const app = express();
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
@@ -127,6 +154,7 @@ function makeApp(options: {
     allowedUser: userId => userId === 7,
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
+    ...(shareLinks ? { shareLinks: shareLinks as unknown as SeekerAgentRouteDeps["shareLinks"] } : {}),
     listCompanies: async () => [],
     prices: async () => ({}) as never,
     quoteCost: () => ({ level: 1, cost: 1 }),
@@ -145,7 +173,7 @@ function makeApp(options: {
     getBlockedRequestIds: deps.getBlockedRequestIds as unknown as NonNullable<SeekerAgentRouteDeps["getBlockedRequestIds"]>,
     now: () => NOW.getTime(),
   });
-  return { app, deps };
+  return { app, deps, store, shareLinks };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -1019,5 +1047,488 @@ describe("POST /api/agent/v1/requests/:requestId/progress (D-443, D-635)", () =>
 
     const unwired = makeApp({ recordProgress: false });
     expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+});
+
+// ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
+describe("AGENT-ACT-share-link: waiting-request share link through the agent API", () => {
+  const base = "/api/agent/v1/requests/31/share-link";
+  const createBody = { operationId: SHARE_OPERATION, publicationDigest: SHARE_DIGEST };
+  const get = (app: express.Express, path: string) => request(app).get(path).set("Authorization", `Bearer ${KEY}`);
+  const post = (app: express.Express, path: string, body: unknown = {}) => request(app).post(path).set("Authorization", `Bearer ${KEY}`).send(body);
+
+  it("previews, creates, reads and revokes the grant owner's own waiting request share link", async () => {
+    const { app, deps, shareLinks } = makeApp();
+    const preview = await get(app, `${base}/preview`);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toEqual(sharePreviewFixture);
+    expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
+    expect(shareLinks!.preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "success", detail: "request 31" }));
+
+    const created = await post(app, base, createBody);
+    expect(created.status).toBe(201);
+    expect(created.body).toEqual(shareCreatedFixture);
+    expect(shareLinks!.create).toHaveBeenCalledTimes(1);
+    expect(shareLinks!.create).toHaveBeenCalledWith({ userId: 7, requestId: 31, ...createBody });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "success", detail: "request 31" }));
+
+    const metadata = await get(app, base);
+    expect(metadata.status).toBe(200);
+    expect(metadata.body).toEqual(shareMetadataFixture);
+    expect(shareLinks!.metadata).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_read", outcome: "success", detail: "request 31" }));
+
+    const revoked = await post(app, `${base}/revoke`, {});
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toEqual({ revoked: true });
+    expect(shareLinks!.revoke).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "success", detail: "request 31" }));
+
+    // Audit detail carries only the request id: never the token, URL, company, role or note.
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/request-share|Wipro|Senior Designer|Anyone at/i);
+  });
+
+  it("returns already_created on an idempotent retry without creating a second link", async () => {
+    const create = vi.fn(async () => ({ state: "already_created" as const, expiresAt: SHARE_EXPIRES }));
+    const { app, deps, shareLinks } = makeApp({ shareLinks: { create } });
+    const res = await post(app, base, createBody);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ state: "already_created", expiresAt: SHARE_EXPIRES });
+    expect(shareLinks!.create).toHaveBeenCalledTimes(1);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "success", detail: "request 31" }));
+  });
+
+  it("needs the send scope to create or revoke, while any live grant may preview and read metadata", async () => {
+    const { app, deps, shareLinks } = makeApp({ grant: grantFor({ canSend: false }) });
+    expect((await get(app, `${base}/preview`)).status).toBe(200);
+    expect((await get(app, base)).status).toBe(200);
+    const created = await post(app, base, createBody);
+    expect(created.status).toBe(403);
+    expect(created.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(shareLinks!.create).not.toHaveBeenCalled();
+    const revoked = await post(app, `${base}/revoke`, {});
+    expect(revoked.status).toBe(403);
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(shareLinks!.revoke).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
+  });
+
+  it("answers 404 not_available for another account's request", async () => {
+    const notOwned = () => vi.fn(async () => { throw new RequestShareStoreError({ error: "not_available" }); });
+    const preview = notOwned();
+    const { app, deps, shareLinks } = makeApp({ shareLinks: { preview, metadata: notOwned(), create: notOwned(), revoke: notOwned() } });
+    for (const res of [await get(app, `${base}/preview`), await get(app, base), await post(app, base, createBody), await post(app, `${base}/revoke`, {})]) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "not_available" });
+    }
+    expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
+    expect(preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("answers 400 invalid_input for a malformed body or request id without touching the store", async () => {
+    const { app, deps, shareLinks } = makeApp();
+    const badCreate = await post(app, base, { operationId: SHARE_OPERATION });
+    expect(badCreate.status).toBe(400);
+    expect(badCreate.body).toEqual({ error: "invalid_input" });
+    const badRevoke = await post(app, `${base}/revoke`, { extra: true });
+    expect(badRevoke.status).toBe(400);
+    expect(badRevoke.body).toEqual({ error: "invalid_input" });
+    const badId = await post(app, "/api/agent/v1/requests/abc/share-link", createBody);
+    expect(badId.status).toBe(400);
+    const badIdPreview = await get(app, "/api/agent/v1/requests/0/share-link/preview");
+    expect(badIdPreview.status).toBe(400);
+    expect(shareLinks!.create).not.toHaveBeenCalled();
+    expect(shareLinks!.revoke).not.toHaveBeenCalled();
+    expect(shareLinks!.preview).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied" }));
+  });
+
+  it("answers 429 weekly_link_cap with Retry-After", async () => {
+    const nextSlotAt = "2026-11-24T10:00:00.000Z";
+    const capped = vi.fn(async () => { throw new RequestShareStoreError({ error: "weekly_link_cap", nextSlotAt }); });
+    const { app, deps } = makeApp({ shareLinks: { create: capped } });
+    const res = await post(app, base, createBody);
+    expect(res.status).toBe(429);
+    expect(res.headers["retry-after"]).toBe("3600");
+    expect(res.body).toEqual({ error: "weekly_link_cap", nextSlotAt });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("refuses revoked, expired and paused grants and a call over the per-grant cap", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await get(revoked.app, `${base}/preview`);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.shareLinks!.preview).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await get(expired.app, `${base}/preview`)).status).toBe(401);
+    expect(expired.shareLinks!.preview).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await get(paused.app, `${base}/preview`);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.shareLinks!.preview).not.toHaveBeenCalled();
+
+    resetAgentCallWindowsForTest();
+    const limited = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await get(limited.app, `${base}/preview`)).status).toBe(200);
+    const over = await get(limited.app, `${base}/preview`);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(limited.shareLinks!.preview).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 404 while the agent switch or request sharing is off, before identity or store work", async () => {
+    const agentOff = makeApp({ enabled: false });
+    expect((await get(agentOff.app, `${base}/preview`)).status).toBe(404);
+    expect((await post(agentOff.app, base, createBody)).status).toBe(404);
+    expect(agentOff.shareLinks!.preview).not.toHaveBeenCalled();
+    expect(agentOff.store.findGrantByKeyHash).not.toHaveBeenCalled();
+
+    const sharingOff = makeApp({ sharingEnabled: false });
+    expect((await get(sharingOff.app, `${base}/preview`)).status).toBe(404);
+    expect((await get(sharingOff.app, base)).status).toBe(404);
+    expect((await post(sharingOff.app, base, createBody)).status).toBe(404);
+    expect((await post(sharingOff.app, `${base}/revoke`, {})).status).toBe(404);
+    expect(sharingOff.shareLinks!.preview).not.toHaveBeenCalled();
+    expect(sharingOff.shareLinks!.create).not.toHaveBeenCalled();
+    expect(sharingOff.store.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(sharingOff.deps.recordEvent).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 temporarily_unavailable when the store is unwired or unavailable and records a failure", async () => {
+    const unwired = makeApp({ shareLinks: false });
+    const unwiredRes = await get(unwired.app, `${base}/preview`);
+    expect(unwiredRes.status).toBe(503);
+    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwired.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
+
+    const downPreview = vi.fn(async () => { throw new RequestShareStoreError({ error: "temporarily_unavailable" }); });
+    const down = makeApp({ shareLinks: { preview: downPreview } });
+    const downRes = await get(down.app, `${base}/preview`);
+    expect(downRes.status).toBe(503);
+    expect(downRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
+  });
+});
+
+describe("AGENT-ACT-profile: the grant owner's own profile, setup and work items (D-443, D-764)", () => {
+  const due = NOW.toISOString();
+  const itemRow = (over: Record<string, unknown> = {}) => ({
+    id: 41, userId: 7, title: "Checkout redesign", kind: "project", source: "Acme", url: "https://acme.com/case",
+    pinned: true, visibleOnProfile: true, createdAt: NOW, updatedAt: NOW, ...over,
+  });
+  const itemView = (over: Record<string, unknown> = {}) => ({
+    id: 41, title: "Checkout redesign", kind: "project", source: "Acme", url: "https://acme.com/case",
+    pinned: true, visibleOnProfile: true, createdAt: due, updatedAt: due, ...over,
+  });
+  const profileResult = (over: Record<string, unknown> = {}) => ({
+    displayName: "Asha Rao",
+    profile: { id: 3, userId: 7, headline: "Product designer", currentTitle: "Senior Designer", location: "Pune", bio: "Designs checkouts.", skills: "Figma", openTo: "[\"Product Designer\"]", handle: "asha", profileVisibility: "link", updatedAt: NOW },
+    workItems: [itemRow()],
+    ...over,
+  });
+  const setupFixture = () => ({ goal: "Actively looking", roles: ["Product Designer"], level: "Senior", links: ["Portfolio site"], city: "Pune", countries: "India", remote: true, visa: "No sponsorship needed", resume: { id: 12, fileName: "asha-rao.pdf" } });
+
+  function makeProfileApp(options: {
+    enabled?: boolean;
+    grant?: GrantRow | undefined;
+    paused?: boolean;
+    profileDeps?: Partial<Record<"get" | "update" | "getSetup" | "updateSetup" | "listItems" | "createItem" | "updateItem" | "deleteItem", ReturnType<typeof vi.fn>>> | false;
+  } = {}) {
+    const events: unknown[] = [];
+    const recordEvent = vi.fn(async (input: unknown) => { events.push(input); });
+    const profileDeps = {
+      get: vi.fn(async () => profileResult()),
+      update: vi.fn(async () => profileResult()),
+      getSetup: vi.fn(async () => setupFixture()),
+      updateSetup: vi.fn(async () => setupFixture()),
+      listItems: vi.fn(async () => [itemRow()]),
+      createItem: vi.fn(async () => itemRow()),
+      updateItem: vi.fn(async () => itemRow()),
+      deleteItem: vi.fn(async (_userId: number, itemId: number) => ({ deleted: true as const, id: itemId })),
+      ...(typeof options.profileDeps === "object" ? options.profileDeps : {}),
+    };
+    const grant = "grant" in options ? options.grant : grantFor();
+    const app = express();
+    app.use(express.json());
+    registerSeekerAgentRoutes(app, {
+      enabled: () => options.enabled ?? true,
+      allowedUser: userId => userId === 7,
+      resolveIdentity: async () => ({ account: { id: 7 } }),
+      store: {
+        findGrantByKeyHash: vi.fn(async () => grant),
+        touchLastUsed: vi.fn(async () => undefined),
+        isPaused: vi.fn(async () => options.paused ?? false),
+        recordEvent,
+      } as unknown as SeekerAgentRouteDeps["store"],
+      ...(options.profileDeps === false ? {} : { profile: profileDeps as unknown as SeekerAgentRouteDeps["profile"] }),
+      listCompanies: async () => [],
+      prices: async () => ({}) as never,
+      quoteCost: () => ({ level: 1, cost: 1 }),
+      getCompanyDirectoryEntry: async () => undefined,
+      listResumes: async () => [],
+      listRequests: async () => [],
+      notifySendRequest: async () => undefined,
+      now: () => NOW.getTime(),
+    });
+    return { app, events, recordEvent, profileDeps };
+  }
+  const auth = { Authorization: `Bearer ${KEY}` };
+
+  it("answers 404 on every profile route while the agent switch is off, reading nothing", async () => {
+    const { app, profileDeps } = makeProfileApp({ enabled: false });
+    expect((await request(app).get("/api/agent/v1/profile").set(auth)).status).toBe(404);
+    expect((await request(app).put("/api/agent/v1/profile").set(auth).send({ headline: "Staff designer" })).status).toBe(404);
+    expect((await request(app).patch("/api/agent/v1/profile/setup").set(auth).send({ city: "Pune" })).status).toBe(404);
+    expect((await request(app).get("/api/agent/v1/work-items").set(auth)).status).toBe(404);
+    expect((await request(app).post("/api/agent/v1/work-items").set(auth).send({ title: "Checkout redesign" })).status).toBe(404);
+    expect((await request(app).patch("/api/agent/v1/work-items/41").set(auth).send({ title: "Checkout v2" })).status).toBe(404);
+    expect((await request(app).delete("/api/agent/v1/work-items/41").set(auth)).status).toBe(404);
+    expect(profileDeps.get).not.toHaveBeenCalled();
+    expect(profileDeps.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing, malformed, revoked, expired or paused grant before reading the profile", async () => {
+    resetAgentCallWindowsForTest();
+    const { app, profileDeps } = makeProfileApp();
+    expect((await request(app).get("/api/agent/v1/profile")).status).toBe(401);
+    expect((await request(app).get("/api/agent/v1/profile").set("Authorization", "Bearer nope")).status).toBe(401);
+    const revoked = makeProfileApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await request(revoked.app).get("/api/agent/v1/profile").set(auth);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    const expired = makeProfileApp({ grant: grantFor({ expiresAt: NOW }) });
+    const expiredRes = await request(expired.app).get("/api/agent/v1/profile").set(auth);
+    expect(expiredRes.status).toBe(401);
+    expect(expiredRes.body.error).toBe(AGENT_ERROR.expired);
+    const paused = makeProfileApp({ paused: true });
+    const pausedRes = await request(paused.app).get("/api/agent/v1/profile").set(auth);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(profileDeps.get).not.toHaveBeenCalled();
+  });
+
+  it("refuses a call over the per-grant cap with 429 and never reaches the store", async () => {
+    resetAgentCallWindowsForTest();
+    const { app, profileDeps } = makeProfileApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await request(app).get("/api/agent/v1/work-items").set(auth)).status).toBe(200);
+    const over = await request(app).get("/api/agent/v1/work-items").set(auth);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(profileDeps.listItems).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("reads the grant owner's own profile, setup and work items with any live grant, whitelisted", async () => {
+    const { app, profileDeps, recordEvent } = makeProfileApp({ grant: grantFor({ canLookup: false, canDraft: false, canSend: false }) });
+    const res = await request(app).get("/api/agent/v1/profile").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(profileDeps.get).toHaveBeenCalledWith(7);
+    expect(profileDeps.getSetup).toHaveBeenCalledWith(7);
+    expect(res.body.displayName).toBe("Asha Rao");
+    expect(res.body.profile).toMatchObject({ headline: "Product designer", handle: "asha", profileVisibility: "link" });
+    expect(res.body.profile).not.toHaveProperty("workEmailVerifiedAt");
+    expect(res.body.setup).toEqual(setupFixture());
+    expect(res.body.workItems).toEqual([itemView()]);
+    expect(res.body.workItems[0]).not.toHaveProperty("userId");
+    expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, grantId: 1, action: "agent.profile", outcome: "success" }));
+  });
+
+  it("answers 503 with a plain error and records a failure when the profile read is unwired, unavailable or missing its user", async () => {
+    const unwired = makeProfileApp({ profileDeps: false });
+    const res = await request(unwired.app).get("/api/agent/v1/profile").set(auth);
+    expect(res.status).toBe(503);
+    expect(unwired.profileDeps.get).not.toHaveBeenCalled();
+    expect(unwired.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.profile", outcome: "failure" }));
+    const down = makeProfileApp({ profileDeps: { get: vi.fn(async () => { throw new Error("Database unavailable"); }) } });
+    const failed = await request(down.app).get("/api/agent/v1/profile").set(auth);
+    expect(failed.status).toBe(503);
+    expect(JSON.stringify(failed.body)).not.toContain("Asha");
+    expect(down.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.profile", outcome: "failure" }));
+  });
+
+  it("needs the send scope to change the profile and never touches the store without it", async () => {
+    const { app, profileDeps, recordEvent } = makeProfileApp({ grant: grantFor({ canSend: false }) });
+    const res = await request(app).put("/api/agent/v1/profile").set(auth).send({ headline: "Staff designer" });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe(AGENT_ERROR.profileScope);
+    expect(profileDeps.update).not.toHaveBeenCalled();
+    expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.profile_update", outcome: "denied", detail: AGENT_ERROR.profileScope }));
+  });
+
+  it("refuses an unknown field, over-long text, a bad visibility or over 5 open-to roles before the store", async () => {
+    const { app, profileDeps } = makeProfileApp();
+    const put = (body: unknown) => request(app).put("/api/agent/v1/profile").set(auth).send(body as object);
+    expect((await put({ headline: "Staff designer", userId: 9 })).status).toBe(400);
+    expect((await put({ headline: "x".repeat(181) })).status).toBe(400);
+    expect((await put({ currentTitle: "x".repeat(181) })).status).toBe(400);
+    expect((await put({ location: "x".repeat(181) })).status).toBe(400);
+    expect((await put({ bio: "x".repeat(2001) })).status).toBe(400);
+    expect((await put({ skills: "x".repeat(1001) })).status).toBe(400);
+    expect((await put({ profileVisibility: "hidden" })).status).toBe(400);
+    expect((await put({ openTo: ["a", "b", "c", "d", "e", "f"] })).status).toBe(400);
+    expect((await put({ openTo: "Product Designer" })).status).toBe(400);
+    expect((await put({ headline: 9 })).status).toBe(400);
+    expect(profileDeps.update).not.toHaveBeenCalled();
+  });
+
+  it("saves the exact profile patch on the grant owner and returns the whitelisted profile", async () => {
+    const { app, profileDeps, recordEvent } = makeProfileApp();
+    const res = await request(app).put("/api/agent/v1/profile").set(auth).send({ headline: "Staff designer", handle: null, openTo: ["Product Designer"], profileVisibility: "public" });
+    expect(res.status).toBe(200);
+    expect(profileDeps.update).toHaveBeenCalledWith(7, { headline: "Staff designer", handle: null, openTo: ["Product Designer"], profileVisibility: "public" });
+    expect(res.body).toMatchObject({ displayName: "Asha Rao", profile: { handle: "asha" } });
+    expect(res.body.workItems[0]).not.toHaveProperty("userId");
+    expect(res.body).not.toHaveProperty("setup");
+    expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.profile_update", outcome: "success" }));
+  });
+
+  it("maps a taken or bad handle to 400 and a store failure to 503", async () => {
+    const taken = makeProfileApp({ profileDeps: { update: vi.fn(async () => { throw new Error("That handle is already taken"); }) } });
+    const res = await request(taken.app).put("/api/agent/v1/profile").set(auth).send({ handle: "asha" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("That handle is already taken");
+    const badHandle = makeProfileApp({ profileDeps: { update: vi.fn(async () => { throw new Error("Handles use 3-40 lowercase letters, numbers, or dashes, and cannot be a reserved word"); }) } });
+    expect((await request(badHandle.app).put("/api/agent/v1/profile").set(auth).send({ handle: "Admin" })).status).toBe(400);
+    const down = makeProfileApp({ profileDeps: { update: vi.fn(async () => { throw new Error("Database unavailable"); }) } });
+    const failed = await request(down.app).put("/api/agent/v1/profile").set(auth).send({ headline: "Staff designer" });
+    expect(failed.status).toBe(503);
+    expect(down.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.profile_update", outcome: "failure" }));
+  });
+
+  it("needs the send scope to save the setup and refuses an unknown field or a bad answer before the store", async () => {
+    const denied = makeProfileApp({ grant: grantFor({ canSend: false }) });
+    const refused = await request(denied.app).patch("/api/agent/v1/profile/setup").set(auth).send({ city: "Pune" });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toBe(AGENT_ERROR.profileScope);
+    expect(denied.profileDeps.updateSetup).not.toHaveBeenCalled();
+
+    const { app, profileDeps } = makeProfileApp();
+    const patch = (body: unknown) => request(app).patch("/api/agent/v1/profile/setup").set(auth).send(body as object);
+    expect((await patch({ city: "Pune", userId: 9 })).status).toBe(400);
+    expect((await patch({ goal: "Retired" })).status).toBe(400);
+    expect((await patch({ roles: ["Software Engineer", "Product Manager", "Product Designer", "Data Analyst"] })).status).toBe(400);
+    expect((await patch({ resumeAttachmentId: "12" })).status).toBe(400);
+    expect(profileDeps.updateSetup).not.toHaveBeenCalled();
+  });
+
+  it("saves the exact setup patch on the grant owner, answers the setup shape and maps a foreign resume to 400", async () => {
+    const { app, profileDeps, recordEvent } = makeProfileApp();
+    const res = await request(app).patch("/api/agent/v1/profile/setup").set(auth).send({ city: "Pune", remote: false, resumeAttachmentId: 12 });
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(profileDeps.updateSetup).toHaveBeenCalledWith(7, { city: "Pune", remote: false, resumeAttachmentId: 12 });
+    expect(res.body).toEqual(setupFixture());
+    expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.profile_setup_update", outcome: "success" }));
+    const resume = makeProfileApp({ profileDeps: { updateSetup: vi.fn(async () => { throw new SeekerSetupResumeError(); }) } });
+    const bad = await request(resume.app).patch("/api/agent/v1/profile/setup").set(auth).send({ resumeAttachmentId: 99 });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe("That resume is unavailable. Upload it again.");
+    const down = makeProfileApp({ profileDeps: { updateSetup: vi.fn(async () => { throw new Error("Database unavailable"); }) } });
+    expect((await request(down.app).patch("/api/agent/v1/profile/setup").set(auth).send({ city: "Pune" })).status).toBe(503);
+  });
+
+  it("lists only the grant owner's own work items with any live grant", async () => {
+    const { app, profileDeps } = makeProfileApp({ grant: grantFor({ canLookup: false, canDraft: false, canSend: false }) });
+    const res = await request(app).get("/api/agent/v1/work-items").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(profileDeps.listItems).toHaveBeenCalledWith(7);
+    expect(res.body.items).toEqual([itemView()]);
+    expect(res.body.items[0]).not.toHaveProperty("userId");
+  });
+
+  it("needs the send scope to add work and refuses an unknown field, a long title, a bad kind or url before the store", async () => {
+    const denied = makeProfileApp({ grant: grantFor({ canSend: false }) });
+    const refused = await request(denied.app).post("/api/agent/v1/work-items").set(auth).send({ title: "Checkout redesign" });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toBe(AGENT_ERROR.profileScope);
+    expect(denied.profileDeps.createItem).not.toHaveBeenCalled();
+
+    const { app, profileDeps } = makeProfileApp();
+    const post = (body: unknown) => request(app).post("/api/agent/v1/work-items").set(auth).send(body as object);
+    expect((await post({ title: "Checkout redesign", userId: 9 })).status).toBe(400);
+    expect((await post({ title: "x".repeat(161) })).status).toBe(400);
+    expect((await post({ title: "   " })).status).toBe(400);
+    expect((await post({ title: "Checkout redesign", kind: "book" })).status).toBe(400);
+    expect((await post({ title: "Checkout redesign", url: "ftp://acme.com/case" })).status).toBe(400);
+    expect((await post({ title: "Checkout redesign", pinned: "yes" })).status).toBe(400);
+    expect(profileDeps.createItem).not.toHaveBeenCalled();
+  });
+
+  it("adds the work on the grant owner with 201 and maps the plan's showcase limit to 409", async () => {
+    const { app, profileDeps, recordEvent } = makeProfileApp();
+    const res = await request(app).post("/api/agent/v1/work-items").set(auth).send({ title: "Checkout redesign", kind: "project", source: "Acme", url: "https://acme.com/case", pinned: true, visibleOnProfile: true });
+    expect(res.status).toBe(201);
+    expect(profileDeps.createItem).toHaveBeenCalledWith(7, { title: "Checkout redesign", kind: "project", source: "Acme", url: "https://acme.com/case", pinned: true, visibleOnProfile: true });
+    expect(res.body.item).toEqual(itemView());
+    expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.work_item_create", outcome: "success", detail: "work item 41" }));
+
+    const limited = makeProfileApp({ profileDeps: { createItem: vi.fn(async () => { throw new PlanLimitError("showcase_pieces", 3, "Showcases hold up to 3 pieces of work."); }) } });
+    const cap = await request(limited.app).post("/api/agent/v1/work-items").set(auth).send({ title: "Checkout redesign" });
+    expect(cap.status).toBe(409);
+    expect(cap.body).toEqual({ error: "Showcases hold up to 3 pieces of work.", code: "plan_limit", limit: "showcase_pieces", cap: 3 });
+    expect(limited.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.work_item_create", outcome: "denied", detail: "work item limit" }));
+  });
+
+  it("edits only the grant owner's own work and answers 404 for a foreign item and 400 for a bad id", async () => {
+    const denied = makeProfileApp({ grant: grantFor({ canSend: false }) });
+    expect((await request(denied.app).patch("/api/agent/v1/work-items/41").set(auth).send({ title: "Checkout v2" })).status).toBe(403);
+    expect(denied.profileDeps.updateItem).not.toHaveBeenCalled();
+
+    const { app, profileDeps } = makeProfileApp();
+    expect((await request(app).patch("/api/agent/v1/work-items/0").set(auth).send({ title: "Checkout v2" })).status).toBe(400);
+    expect((await request(app).patch("/api/agent/v1/work-items/abc").set(auth).send({ title: "Checkout v2" })).status).toBe(400);
+    expect((await request(app).patch("/api/agent/v1/work-items/41").set(auth).send({ title: "Checkout v2", userId: 9 })).status).toBe(400);
+    expect(profileDeps.updateItem).not.toHaveBeenCalled();
+    const res = await request(app).patch("/api/agent/v1/work-items/41").set(auth).send({ title: "Checkout v2" });
+    expect(res.status).toBe(200);
+    expect(profileDeps.updateItem).toHaveBeenCalledWith(7, 41, { title: "Checkout v2" });
+    expect(res.body.item).toEqual(itemView());
+
+    const foreign = makeProfileApp({ profileDeps: { updateItem: vi.fn(async () => { throw new Error("This work item is not in your account"); }) } });
+    const missing = await request(foreign.app).patch("/api/agent/v1/work-items/41").set(auth).send({ title: "Checkout v2" });
+    expect(missing.status).toBe(404);
+    expect(missing.body.error).toBe("This work item is not in your account");
+  });
+
+  it("removes only the grant owner's own work and answers 404 for a foreign item", async () => {
+    const denied = makeProfileApp({ grant: grantFor({ canSend: false }) });
+    expect((await request(denied.app).delete("/api/agent/v1/work-items/41").set(auth)).status).toBe(403);
+    expect(denied.profileDeps.deleteItem).not.toHaveBeenCalled();
+
+    const { app, profileDeps } = makeProfileApp();
+    expect((await request(app).delete("/api/agent/v1/work-items/abc").set(auth)).status).toBe(400);
+    const res = await request(app).delete("/api/agent/v1/work-items/41").set(auth);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ deleted: true, id: 41 });
+    expect(profileDeps.deleteItem).toHaveBeenCalledWith(7, 41);
+
+    const foreign = makeProfileApp({ profileDeps: { deleteItem: vi.fn(async () => { throw new Error("This work item is not in your account"); }) } });
+    expect((await request(foreign.app).delete("/api/agent/v1/work-items/41").set(auth)).status).toBe(404);
+  });
+
+  it("names no profile text, handle, city or resume in any audit detail", async () => {
+    const { app, events } = makeProfileApp();
+    await request(app).get("/api/agent/v1/profile").set(auth);
+    await request(app).put("/api/agent/v1/profile").set(auth).send({ headline: "Staff designer", handle: "asha" });
+    await request(app).patch("/api/agent/v1/profile/setup").set(auth).send({ city: "Pune" });
+    await request(app).post("/api/agent/v1/work-items").set(auth).send({ title: "Checkout redesign" });
+    await request(app).patch("/api/agent/v1/work-items/41").set(auth).send({ title: "Checkout v2" });
+    await request(app).delete("/api/agent/v1/work-items/41").set(auth);
+    for (const entry of events) {
+      const detail = (entry as { detail?: string | null }).detail ?? "";
+      expect(detail).not.toMatch(/Asha|Staff designer|asha|Pune|Checkout|Figma|asha-rao/i);
+    }
+    expect(events.map((entry) => (entry as { action: string }).action)).toEqual([
+      "agent.profile", "agent.profile_update", "agent.profile_setup_update",
+      "agent.work_item_create", "agent.work_item_update", "agent.work_item_delete",
+    ]);
   });
 });

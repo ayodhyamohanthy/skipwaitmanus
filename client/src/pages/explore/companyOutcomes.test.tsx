@@ -29,6 +29,7 @@ vi.mock("@/components/goal", async importOriginal => ({
   GoalAppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/pages/explore/CompanyBonusLine", () => ({ CompanyBonusLine: () => null }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn(), isClarityActive: () => false }));

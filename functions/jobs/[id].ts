@@ -3,13 +3,16 @@
 // The app still mounts over it for people. Every failure falls back to today's response; nothing here
 // can break the page.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
+import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
+import { z } from "zod";
 
 const SITE = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
 export const APP_SHELL_PATH = "/app-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-const API_TIMEOUT_MS = 2500;
+const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
@@ -53,6 +56,21 @@ export function jobPageDescription(job: JobsResultsJob): string {
   return `${job.title} at ${job.companyName}${where}${facts ? ` (${facts})` : ""}. Read the role and request a private referral from verified ${job.companyName} employees on skipwait.me.`.slice(0, 300);
 }
 
+const SNIPPET_MAX = 400;
+
+/** D-871: the one description string the page and the JobPosting markup share. The stored snippet is cut
+ * on a word boundary (≤ 400 characters) and ends with the careers-site sentence, so it never stops mid-word. */
+export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyName">): string {
+  const tail = ` Read the full description on ${job.companyName}’s careers site.`;
+  const raw = job.snippet.trim();
+  if (!raw) return tail.trimStart();
+  if (raw.length < SNIPPET_MAX) return `${raw}${tail}`;
+  const head = raw.slice(0, SNIPPET_MAX);
+  if (/[.!?]["')\]]?$/.test(head)) return `${head}${tail}`;
+  const boundary = head.lastIndexOf(" ");
+  return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
+}
+
 /** Visible role facts only; every field comes from the employer's stored posting, never invented. */
 export function jobPageMarkup(job: JobsResultsJob): string {
   const title = escapeHtml(job.title);
@@ -60,7 +78,7 @@ export function jobPageMarkup(job: JobsResultsJob): string {
   const companyHref = `/explore/${encodeURIComponent(job.companySlug)}`;
   const locations = job.locations.filter(Boolean).map(escapeHtml).join(" · ");
   const posted = dayOf(job.publishedAt);
-  const summary = job.snippet ? escapeHtml(job.snippet) : "The careers site has the full job description.";
+  const summary = escapeHtml(jobPageSnippet(job));
   const requestHref = `/ask?jobUrl=${encodeURIComponent(job.applyUrl)}`;
   const employment = job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null;
   return `<main data-skipwait-snapshot="job">`
@@ -81,10 +99,26 @@ export function jobPageMarkup(job: JobsResultsJob): string {
     + `</main>`;
 }
 
-export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> {
+/** One Country entry per distinct resolved country, for a remote posting's applicantLocationRequirements. */
+function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<string, string>> {
+  const seen = new Set<string>();
+  const countries: Array<Record<string, string>> = [];
+  for (const address of addresses) {
+    if (seen.has(address.addressCountry)) continue;
+    seen.add(address.addressCountry);
+    const name = countryName(address.addressCountry);
+    if (name) countries.push({ "@type": "Country", name });
+  }
+  return countries;
+}
+
+/** D-871: a JobPosting block only when at least one location resolves to a country; every jobLocation
+ * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
+export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
+  const addresses = postalAddresses(job.locations);
+  if (addresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
-  const locations = job.locations.filter(Boolean);
   const salary = job.postedSalary;
   const posting: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -93,16 +127,15 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> {
     url: canonical,
     identifier: { "@type": "PropertyValue", name: "skipwait.me", value: String(job.id) },
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
+    description: jobPageSnippet(job),
+    directApply: false,
+    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
-  if (job.snippet) posting.description = job.snippet;
   if (posted) posting.datePosted = posted;
-  if (locations.length) {
-    posting.jobLocation = locations.map(place => ({
-      "@type": "Place",
-      address: { "@type": "PostalAddress", addressLocality: place },
-    }));
+  if (job.workMode === "remote") {
+    posting.jobLocationType = "TELECOMMUTE";
+    posting.applicantLocationRequirements = applicantCountries(addresses);
   }
-  if (job.workMode === "remote") posting.jobLocationType = "TELECOMMUTE";
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {
     posting.baseSalary = {
@@ -125,7 +158,8 @@ export function renderJobPage(shell: string, job: JobsResultsJob): string | null
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
   const description = escapeHtml(jobPageDescription(job));
-  return shell
+  const jsonLd = jobPageJsonLd(job);
+  const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => `<link rel="canonical" href="${escapeHtml(canonical)}" />`)
@@ -134,8 +168,10 @@ export function renderJobPage(shell: string, job: JobsResultsJob): string | null
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job)}</div>`)
-    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jobPageJsonLd(job))}</script></head>`);
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobPageMarkup(job)}</div>`);
+  return jsonLd === null
+    ? html
+    : html.replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script></head>`);
 }
 
 function notFoundDocument(shell: string | null): string {
@@ -153,21 +189,33 @@ function notFoundDocument(shell: string | null): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><meta name="description" content="${description}"></head><body>${body}</body></html>`;
 }
 
-function init(): RequestInit {
-  return { headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
+async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPageRead<{ job: JobsResultsJob }>> {
+  return readPublicPageJson({
+    url, schema: JOB_READ_SCHEMA, fetcher: api,
+    headers: { "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
+  });
 }
 
-async function readJob(api: Fetcher | undefined, url: string): Promise<{ status: number; job: JobsResultsJob | null } | null> {
-  try {
-    const response = await (api ? api.fetch(url, init()) : fetch(url, init()));
-    if (response.status === 404) return { status: 404, job: null };
-    if (!response.ok) return { status: response.status, job: null };
-    const payload: unknown = await response.json();
-    const job = jobsResultsJobSchema.safeParse((payload as { job?: unknown } | null)?.job);
-    return job.success ? { status: 200, job: job.data } : null;
-  } catch {
-    return null;
-  }
+const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
+const HOME_CANONICAL = /href="https:\/\/skipwait\.me\/?"/i;
+
+/** A job URL's fallback never claims the home page's canonical. */
+function withoutHomeCanonical(html: string): string {
+  return html.replace(CANONICAL_TAG, tag => (HOME_CANONICAL.test(tag) ? "" : tag));
+}
+
+/** Serves today's page, says it is a fallback and keeps a hiccup from being cached as the home page. */
+async function fallback(context: Parameters<PagesFunction<Env>>[0], message: string): Promise<Response> {
+  console.error(message);
+  const response = await context.next();
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", "no-store");
+  headers.set("x-skipwait-snapshot-fallback", "1");
+  if (context.request.method === "HEAD") return new Response(null, { status: response.status, statusText: response.statusText, headers });
+  const html = await response.text().catch(() => null);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(html === null ? null : withoutHomeCanonical(html), { status: response.status, statusText: response.statusText, headers });
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -182,23 +230,28 @@ export const onRequest: PagesFunction<Env> = async context => {
   const read = await readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`);
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
-  if (read?.status === 404) {
+  if (!read.ok && read.status === 404) {
     return new Response(notFoundDocument(shell), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
-  if (!read || read.status !== 200 || !read.job || read.job.id !== parsed.id || shell === null) {
-    console.error(`[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=${read?.status ?? "error"}`);
-    return context.next();
+  if (!read.ok) {
+    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=${read.status ?? "error"}`);
   }
-  const canonicalSegment = jobPathSegment(read.job);
+  const job = read.data.job;
+  if (job.id !== parsed.id) {
+    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=wrong-id`);
+  }
+  if (shell === null) {
+    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=200`);
+  }
+  const canonicalSegment = jobPathSegment(job);
   if (segment !== canonicalSegment) {
     const target = new URL(`/jobs/${canonicalSegment}`, context.request.url);
     target.search = new URL(context.request.url).search;
     return new Response(null, { status: 301, headers: { location: `${target.pathname}${target.search}`, "cache-control": "public, max-age=300" } });
   }
-  const html = renderJobPage(shell, read.job);
+  const html = renderJobPage(shell, job);
   if (html === null) {
-    console.error(`[job-page] fell back for ${segment}: app shell is not the expected template`);
-    return context.next();
+    return fallback(context, `[job-page] fell back for ${segment}: app shell is not the expected template`);
   }
   return new Response(context.request.method === "HEAD" ? null : html, {
     status: 200,

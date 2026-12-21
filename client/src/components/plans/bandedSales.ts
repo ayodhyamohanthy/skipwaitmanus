@@ -10,6 +10,7 @@ import { REFERRER_PURCHASE_REFUSED_CODE } from "@shared/referrerPurchases";
 import type { PlanFamilyId, PlanPriceBook, ReferralLevel } from "@shared/planFamily";
 import { openChargebeeCheckout } from "@/lib/chargebeeCheckout";
 import { clearPendingCheckout } from "./PlansKitSections";
+import { claimReturnTo } from "./claimReturn";
 
 export const BANDED_OFFER_PATH = "/api/chargebee/banded/offer";
 export const BANDED_PLAN_CHECKOUT_PATH = "/api/chargebee/banded/plan-checkout";
@@ -108,7 +109,7 @@ export const bandedOfferKey = (signedIn: boolean) => ["banded-offer", signedIn] 
 // WorkOS refuses with 400, which logs a console error on /plans and fails live release verification (incident #1439).
 const noToken = async (): Promise<string | null> => null;
 
-export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean; getToken: () => Promise<string | null>; openSignIn: () => void; enabled?: boolean }): BandedSales {
+export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean; getToken: () => Promise<string | null>; openSignIn: (options?: { returnTo?: string }) => void; enabled?: boolean }): BandedSales {
   const queryClient = useQueryClient();
   const query = useQuery<BandedOfferResponse, Error>({
     queryKey: bandedOfferKey(input.isSignedIn),
@@ -129,8 +130,15 @@ export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean
     return attempt.current.key;
   };
 
-  const start = async (itemKey: string, path: string, fields: Record<string, unknown>): Promise<void> => {
-    if (!input.isSignedIn) { input.openSignIn(); return; }
+  // PLANS-claim-signin-return (D-776): a plan claim carries the chosen plan through sign-in; a referral
+  // purchase keeps the bare sign-in it always had.
+  const signIn = (claimPlanId?: PlanFamilyId) => {
+    if (claimPlanId) input.openSignIn({ returnTo: claimReturnTo(window.location.href, claimPlanId) });
+    else input.openSignIn();
+  };
+
+  const start = async (itemKey: string, path: string, fields: Record<string, unknown>, claimPlanId?: PlanFamilyId): Promise<void> => {
+    if (!input.isSignedIn) { signIn(claimPlanId); return; }
     if (buying !== null) return;
     const fingerprint = JSON.stringify([path, billingCountry, fields]);
     const body = { ...fields, billingCountry, idempotencyKey: keyFor(fingerprint) };
@@ -156,7 +164,7 @@ export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean
       const code = typeof payload === "object" && payload !== null ? Reflect.get(payload, "code") : undefined;
       // A lost or failed answer keeps the key for the retry; any other answer is final for this attempt.
       if (response.status < 500) attempt.current = null;
-      if (response.status === 401) input.openSignIn();
+      if (response.status === 401) signIn(claimPlanId);
       setFailure({ key: itemKey, message: bandedFailureLine(response.status, code) });
       // The offer may have changed under us (sold out, switched off, a plan bought elsewhere): reload it.
       if (response.status === 409 || response.status === 403) void queryClient.invalidateQueries({ queryKey: ["banded-offer"] });
@@ -176,7 +184,7 @@ export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean
     book: input.book,
     buying,
     failure,
-    buyPlan: planId => start(planKey(planId), BANDED_PLAN_CHECKOUT_PATH, { planId }),
+    buyPlan: planId => start(planKey(planId), BANDED_PLAN_CHECKOUT_PATH, { planId }, planId),
     buyReferrals: items => start(EXTRAS_KEY, BANDED_REFERRAL_CHECKOUT_PATH, { items: items.filter(item => item.quantity > 0) }),
   };
 }

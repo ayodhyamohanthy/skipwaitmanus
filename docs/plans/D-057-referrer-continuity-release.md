@@ -97,12 +97,24 @@ read against this packet (D-202):
 
 No code or behaviour change: `REFERRER_CONTINUITY_ENABLED` remains false until the release flip.
 
+## Owner ask (D-746, December 19, 2026)
+
+The row moves to `owner` (waits for the owner) while the remaining QA matrix is built under
+`D-057-referrer-continuity.qa-matrix` on a fresh branch with both creation switches off. The owner's part is the
+evidence that needs his own WorkOS/provider accounts and production access: the real WorkOS password/inbox and
+Google method attestations under the configured integration, same-account later sign-ins, exact-release
+verification and the 24-hour Sentry watch. `REFERRER_CONTINUITY_ENABLED` and
+`REFERRER_EMPLOYMENT_CHANGE_ENABLED` stay false until then; simulated provider attestations stay explicit and
+are not release proof.
+
 ## Status
 
 D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
 D-057-referrer-continuity.release: evidence audit recorded — GPT-6.1 Sol · 2950 — 2026-12-01 — branch agent/queue/d057-continuity-release; draft handoff pending QA/provider/dependency outputs; not released or done, no activation.
 D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash · 098b — 2026-12-18 — merged current `origin/main` into the draft branch (`597ffc92f`, clean merge, both packet sides kept); the pre-activation evidence audit above still stands, no prerequisite is met and no activation is authorized. `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` untouched; draft only, never landed or marked done.
 D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash 1214 · 247a — 2026-12-19 — merged current `origin/main` (`17bb8ddf0`) into the draft branch; refreshed the evidence checklist to the current state (implementation built behind the off switch, QA PR #1835 merged with a partial 3/3 real-MySQL slice, real provider attestations and most matrix cells still unverified). Blocked, not flipped: the switch flip would fail `server/referrerEmploymentAccess.test.ts:98` and `server/referrerEmploymentCallers.test.ts:188` (outside owns, both pin `REFERRER_CONTINUITY_ENABLED` false) and the packet's provider/QA prerequisites are unmet; no activation, no switch or legal change, draft only.
+- D-057-referrer-continuity.release: owner — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review D-746 moves the row to `owner` (waits for the owner) with the owner ask above; the remaining composed QA matrix is registered as `D-057-referrer-continuity.qa-matrix` on a fresh branch; both creation switches stay false.
+- D-057-referrer-continuity.release: QA matrix evidence — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — `D-057-referrer-continuity.qa-matrix` ran 13 composed real-MySQL tests (13 passed, 4.5s) covering the remaining matrix items 3-10 and 12 and the D-433 hand-back; focused Vitest continuity suites 9 files / 199 tests pass; `pnpm check` clean; proof `design/goal-ui/captures/d057-continuity/qa/PROOF.md`. Remaining release gates: the owner's real WorkOS password/inbox and Google attestations, same-account later sign-ins, exact-release verification and the 24-hour Sentry watch; Find/Settings/record switch-on browser captures at 1280/390/320 remain a named gap. Both creation switches stay false.
 - D-057-referrer-continuity.release: unblock ruling — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-19 — D-618 widens owns with server/referrerEmploymentAccess.test.ts and server/referrerEmploymentCallers.test.ts so the release PR can update the two REFERRER_CONTINUITY_ENABLED switch pins; all packet evidence gates unchanged; switch stays false until the flip, CI and live proof.
 - D-057-referrer-continuity.release: re-sync — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — D-554..D-618 reviewed against the packet; D-618 recorded above (owns now includes the two REFERRER_CONTINUITY_ENABLED pin tests, every evidence gate still blocks the flip); syncedTo set to D-618; docs only.
 - D-057-referrer-continuity.release: re-sync — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — D-619 reviewed against the packet (CEO review of four unrelated release rows; no change here); syncedTo set to D-619; docs only, no code or switch change.

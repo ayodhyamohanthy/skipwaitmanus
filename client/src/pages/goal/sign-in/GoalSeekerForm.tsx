@@ -5,7 +5,7 @@
 // is an emailed sign-in link + code (GoalSeekerEmailCode); password stays one tap away.
 // New accounts are link-based (Option B, D-078 ruling 2). Referrers never render this.
 import { CircleAlert, Eye, EyeOff, MailCheck } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
@@ -23,6 +23,7 @@ import { hasSignedInBefore, markFirstSignInDone } from "./passwordOfferPolicy";
 import { GoalSeekerEmailCode } from "./GoalSeekerEmailCode";
 import { GOAL_SEEKER_SOCIAL, goalSeekerSocialUrl } from "./seekerSocial";
 import { postSignInDestination } from "./signInCompletionNavigation";
+import { trackSignupComplete, trackSignupStart } from "@/lib/journeyEvents";
 
 export type PasswordMode = "sign_in" | "sign_up";
 export const LOCKED_SIGN_IN_HINT = "You can also use Forgot password, or continue with Google.";
@@ -90,6 +91,11 @@ function SeekerAlternatives({ returnTo, enabled, onUsePassword, hidePasskey = fa
 
 /** D-406: emailed link + code by default when the switch is on; D-494: a returning sign-in leads with password. */
 export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED }: { returnTo: string; emailLinkEnabled?: boolean; compact?: boolean; passwordEveryoneEnabled?: boolean }) {
+  // D-715: opening the seeker sign-up screen is the start of registration; the completion is
+  // fired by the method that finishes it. This component only renders for a signed-out seeker.
+  useEffect(() => {
+    trackSignupStart();
+  }, []);
   const passkeys = usePasskeyAvailability();
   const passwordFirst = passwordEveryoneEnabled && emailLinkEnabled && hasSignedInBefore(rememberedSignInEmail("seeker"), "seeker");
   const [method, setMethod] = useState<"email" | "password">(passwordFirst ? "password" : emailLinkEnabled ? "email" : "password");
@@ -212,6 +218,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbac
       }
 
       if (result.data.step === "signed_in") {
+        trackSignupComplete("password");
         rememberSignInEmail("seeker", email);
         if (passwordEveryoneEnabled) markFirstSignInDone(cleanEmail, "seeker");
         window.location.assign(postSignInDestination({ plane: "seeker", method: "password", returnTo: result.data.redirectTo || returnTo }));

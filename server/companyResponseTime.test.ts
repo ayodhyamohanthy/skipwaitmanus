@@ -100,11 +100,25 @@ describe("D-438 pure first-answer cohorts", () => {
     expect(result.company).toEqual(insufficient);
   });
 
-  it.each(["claim", "review", "expire", "lapsed_claim", "reconfirmed", "mark_referred"])("ignores %s as an answer", action => {
+  it.each(["claim", "expire", "lapsed_claim", "reconfirmed", "mark_referred"])("ignores %s as an answer", action => {
     const rows = snapshot(1);
     const result = report({ ...rows, decisions: [decision(2, { requestId: 1, action, createdAt: new Date(NOW - 10 * DAY), canonicalPersonId: null }), ...rows.decisions] });
     expect(result.admin.answered).toEqual({ sampleSize: 1, medianHours: 24 });
     expect(result.admin.excluded.unresolvedActor).toBe(0);
+  });
+
+  it("counts a claimed-review approval as a first answer beside approve and pass (D-719)", () => {
+    const rows = snapshot(3);
+    const result = report({ ...rows, decisions: rows.decisions.map((row, i) => ({ ...row, action: i === 0 ? "review" : row.action })) });
+    expect(result.admin.answered).toEqual({ sampleSize: 3, medianHours: 24 });
+    expect(result.company).toEqual({ version: 1, windowDays: 90, state: "shown", medianHoursRoundedUp: 24 });
+  });
+
+  it("counts a rules-post decline as a first answer beside approve, review and pass (D-757)", () => {
+    const rows = snapshot(3);
+    const result = report({ ...rows, decisions: rows.decisions.map((row, i) => ({ ...row, action: i === 0 ? "decline" : row.action })) });
+    expect(result.admin.answered).toEqual({ sampleSize: 3, medianHours: 24 });
+    expect(result.company).toEqual({ version: 1, windowDays: 90, state: "shown", medianHoursRoundedUp: 24 });
   });
 
   it("includes first answers exactly at the 90-day cutoff and now", () => {

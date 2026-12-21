@@ -3,7 +3,7 @@
 // FULLTEXT query over catalogJobs.title, with LIKE as the fallback for the
 // queries the full-text minimum word length (innodb_ft_min_token_size, 3)
 // drops. Pure: no I/O, no database call.
-import { buildJobTitleTermPlans, jobTitleTermRequiresWordEnd, normalizeTitleText } from "../shared/jobTitleTerms";
+import { buildJobTitleTermPlans, jobTitleTermRequiresWordEnd, normalizeTitleText, queryHasTechnicalSkill } from "../shared/jobTitleTerms";
 
 export const INNODB_FULLTEXT_MIN_TOKEN_SIZE = 3;
 
@@ -59,6 +59,9 @@ export type TitleFulltextPlan =
 
 /** The normalized typed words; a query holding a word the full-text index drops falls back to LIKE. */
 export function titleQueryFallsBackToLike(rawQuery: string): boolean {
+  // SEARCH-tech-skill-queries (D-775): the full-text tokenizer drops or shortens "+", "#", "." and "js",
+  // so C++/C#/.NET/Node.js-style terms keep the exact bounded title-only LIKE reading instead.
+  if (queryHasTechnicalSkill(rawQuery)) return true;
   const tokens = normalizeTitleText(rawQuery).split(" ").filter(Boolean);
   return tokens.length === 0 || tokens.some(token => !isFulltextIndexedToken(token));
 }
