@@ -554,6 +554,12 @@ export function createJobCatalogRefresher(): (source: CatalogSourceRow) => void 
   };
 }
 
+/** Whether a source row has published at least one read (JOBS-seed-publishes): the served-state gate. */
+function everPublished(source: unknown): boolean {
+  const at = (source as { lastFetchedAt?: Date | null } | null)?.lastFetchedAt;
+  return at instanceof Date;
+}
+
 /**
  * Default seed publisher (JOBS-seed-publishes, owner 22 Dec 2026): run a source that has never published through the
  * sweep's own write path, once, before the read that found it is answered. A seeded source used to be visible and
@@ -589,7 +595,7 @@ export function createSeededSourcePublisher(timeoutMs = SEED_PUBLISH_TIMEOUT_MS)
  * first visitor after a seed sees the jobs. A source that has never published and cannot publish answers no source
  * rather than a verified one with nothing behind it: the route then says unavailable, which is what it is.
  */
-export function sourceLookupWithSeed<T extends { lastFetchedAt: Date | null }>(
+export function sourceLookupWithSeed<T>(
   getSource: (companyId: number) => Promise<T | null>,
   seed: () => Promise<unknown>,
   publish?: (source: T) => Promise<boolean>,
@@ -607,12 +613,12 @@ export function sourceLookupWithSeed<T extends { lastFetchedAt: Date | null }>(
     try {
       published = await publish(found);
     } catch (error) {
-      captureServerError(error, { lane: "job-catalog-seed-publish", sourceId: found && "id" in found ? (found as { id?: number }).id : undefined });
+      captureServerError(error, { lane: "job-catalog-seed-publish", sourceId: (found as { id?: number }).id });
       published = false;
     }
     if (published) return (await getSource(companyId)) ?? found;
     // Verified by its evidence but never published: nothing behind it yet, so it is not served as a listed source.
-    return found.lastFetchedAt ? found : null;
+    return everPublished(found) ? found : null;
   };
 }
 
