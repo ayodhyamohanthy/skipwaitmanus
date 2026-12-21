@@ -81,7 +81,7 @@ export function PublicHeader({
   width = "wide",
   signInHref = "/sign-in",
   account,
-  links,
+  links = [],
   className,
   lang,
 }: {
