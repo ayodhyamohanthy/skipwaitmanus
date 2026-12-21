@@ -97,6 +97,13 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
     case "workable": return [`https://apply.workable.com/${t}/`];
     case "personio": return [`https://${t.toLowerCase()}.jobs.personio.de`, `https://${t.toLowerCase()}.jobs.personio.com`];
     case "teamtailor": return [`https://${t.toLowerCase()}.teamtailor.com`];
+    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
+    // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
+    case "successfactors": {
+      const host = token.toLowerCase();
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
+      return [`https://${host}/search/?q=&startrow=0`];
+    }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
   }
 }
