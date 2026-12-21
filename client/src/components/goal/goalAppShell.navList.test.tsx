@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GoalAppShell } from "./GoalAppShell";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 
-const { state } = vi.hoisted(() => ({ state: { signedIn: true, access: { status: "unverified" } as ReferrerAccessState } }));
+const { state } = vi.hoisted(() => ({ state: { signedIn: true, access: { status: "unverified", access: { verified: false, domain: "", companyName: null, companyInitials: null } } as ReferrerAccessState } }));
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, userId: state.signedIn ? "12" : null, getToken: async () => "tok", signOut: vi.fn() }),
@@ -31,7 +31,7 @@ const renderShell = () => {
   return render(<QueryClientProvider client={client}><GoalAppShell active="find" pageTitle="Ask"><p>page</p></GoalAppShell></QueryClientProvider>);
 };
 
-beforeEach(() => { window.sessionStorage.clear(); state.signedIn = true; state.access = { status: "unverified" }; });
+beforeEach(() => { window.sessionStorage.clear(); state.signedIn = true; state.access = { status: "unverified", access: { verified: false, domain: "", companyName: null, companyInitials: null } }; });
 afterEach(cleanup);
 
 describe("GoalAppShell carries the same sidebar list as AppShell", () => {
