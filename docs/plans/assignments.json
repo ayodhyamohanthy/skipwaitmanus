@@ -34505,7 +34505,7 @@
       "tier": 2,
       "lane": "ask-careers-page-role-title",
       "branch": "agent/queue/ask-careers-page-role-title",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1005",
       "dependsOn": [],
       "epic": "ROADMAP",
