@@ -1,5 +1,6 @@
 import type { SearchJobHit } from "@shared/search";
 import { searchListUpdatedLabel } from "@shared/search";
+import { locatedJobsNoMatchSentence } from "@shared/jobsResults";
 import { GoalButton, GoalJobTitleLink } from "@/components/goal";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
@@ -43,9 +44,7 @@ export function LocatedJobs({ jobs, label, location, locationTotal, markers, onO
   if (!location) return <JobList jobs={jobs} label={label} heading markers={markers} onOpenJobLink={onOpenJobLink} />;
   const here = jobs.filter(job => job.locationMatch === true);
   const elsewhere = jobs.filter(job => !here.includes(job));
-  const noHere = locationTotal !== undefined && locationTotal > 0
-    ? `No more jobs in ${location} on this page.${elsewhere.length > 0 ? " Here are jobs in other locations." : ""}`
-    : `No ${label.charAt(0).toLowerCase() + label.slice(1)} in ${location} right now.${elsewhere.length > 0 ? " Here are jobs in other locations." : ""}`;
+  const noHere = locatedJobsNoMatchSentence(location, locationTotal, elsewhere.length > 0);
   return (
     <>
       {here.length > 0
