@@ -1874,6 +1874,13 @@ async function runCommand(args) {
   // Keep the same unique session identity across every snapshot retry.
   let who = args.claim ?? args.as ?? null;
   // D-324: many sessions start at once and race for the same top pick; six tries let each fall through to its own.
+  // PICKER-no-clone-lock (owner, 21 Dec 2026): a session that named a row and lost the claim race is handed the next
+  // eligible row instead of being told its row is taken. The named row is the preference, not a promise, and the
+  // session that lost should work rather than be sent back to ask again.
+  const dropNamedRowAfterLostRace = (message, attempt) => {
+    console.error(args.task ? `${message} (attempt ${attempt}); dropping --task ${args.task} and taking the next eligible row` : `${message} (attempt ${attempt}); picking again`);
+    if (args.task) delete args.task;
+  };
   for (let attempt = 1; attempt <= 6; attempt++) {
     const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const now = Date.now();
@@ -1958,7 +1965,7 @@ async function runCommand(args) {
       claimed = claim(pick, who, branches, args.provenance ? `provenance ${args.provenance}` : undefined);
     } catch (error) {
       if (!(error instanceof RefSnapshotChanged) || !pick.task || !error.changed?.includes(pick.task.branch)) throw error;
-      console.error(`next-task: another agent claimed ${pick.task.id} first (attempt ${attempt}); picking again`);
+      dropNamedRowAfterLostRace(`next-task: another agent claimed ${pick.task.id} first`, attempt);
       continue;
     }
     if (claimed) {
@@ -1968,7 +1975,7 @@ async function runCommand(args) {
       saveSession({ model: modelOfSession(args.requested ?? who), name: who, at: new Date(now).toISOString() });
       return;
     }
-    console.error(`next-task: another agent pushed first (attempt ${attempt}); picking again`);
+    dropNamedRowAfterLostRace("next-task: another agent pushed first", attempt);
   }
   fail("six claims in a row were taken by other agents; run again in a minute");
 }
