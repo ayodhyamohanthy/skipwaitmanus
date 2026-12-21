@@ -624,7 +624,7 @@
       "tier": 2,
       "lane": "qa-verify-fixed-ai-tester-bugs",
       "branch": "agent/queue/qa-verify-fixed-ai-tester-bugs",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-953",
       "dependsOn": [],
       "owns": [
@@ -643,8 +643,8 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-production-sample",
-      "status": "todo",
-      "syncedTo": "D-980",
+      "status": "owner",
+      "syncedTo": "D-999",
       "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
@@ -10325,7 +10325,7 @@
       "tier": 2,
       "lane": "qa-alerts-channels-welcome-target",
       "branch": "agent/queue/qa-alerts-channels-welcome-target",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-880",
       "dependsOn": [],
       "owns": [
@@ -18377,6 +18377,32 @@
       "dependsOn": [],
       "note": "D-275: packet adopted; R1-R6 are the build design and R0 (no second container, make `e2e journeys` required) is the coordinator's call. Parked at owner because every route ends in an owner action: R0 needs the owner's ruleset addition (D-212 (6)), R1-R6 need the credits hard-stop confirmation (D-204), the second-container approval and the Oct 31 pause lifted. No session builds it. D-350 (Nov 16): owner approved only R0's free part. The owner adds 'e2e journeys' as a required check in the main ruleset (owner action). R1-R6 stay parked: a second container and credits are spending. D-413 (1): owner added e2e journeys as a required check on Nov 27 (R0 done); R1-R6 stay parked. D-428 (owner, Dec 1): build and test to the point of the second container; its paid capacity is the owner's push (amends D-422 (4) for building only).",
       "epic": "D-212"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-verify-moving-main.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-951",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "REL-verify-moving-main",
+      "title": "Release verification under a busy deploy queue: verify the live release when web and API match their expected deploy heads, and treat a mid-smoke switch as inconclusive instead of skipping every run (D-951)",
+      "lane": "rel-verify-moving-main",
+      "branch": "agent/queue/rel-verify-moving-main",
+      "owns": [
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/release-verify-catch-up.yml",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/release-smoke.mjs",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-verify-moving-main.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-951 (follow-up to D-551/D-240). All 32 Release verify runs 18:26-21:05 UTC on 17 Dec planned action=superseded while serialized Deploy API/Web runs stayed active; 12 main commits had no release/verified; incident #3011 held light 7 and runtime landings until a CEO-review manual smoke verified live web 5185fbe4/API ff9953a5 (18/18 PASS). Allow verification when live web equals expectedWebSha and live API equals expectedApiSha even while newer deploy runs are queued; after the smoke re-read both live SHAs and treat a switch as inconclusive (no status, no incident). Keep D-240 never-fail-on-moving-site, D-551 catch-up, existing failure path, deploy-workflow behaviour, timeouts, secrets and production writes."
     },
     {
       "id": "OPS-github-settings",
@@ -27918,6 +27944,27 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/REFER-review-link-dead-end.md",
+      "syncedTo": "D-952",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-review-link-dead-end",
+      "title": "A signed-in referrer opening an expired, used or invalid private review email link sees only 'Review link unavailable' and Try again with no route to their queue or inbox (D-437, D-153)",
+      "lane": "refer-review-link-dead-end",
+      "branch": "agent/queue/refer-review-link-dead-end",
+      "owns": [
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.stepUp.test.tsx",
+        "docs/plans/REFER-review-link-dead-end.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-952 CEO review (D-437, D-153, D-434, D-085): live 390 signed-in https://skipwait.me/email-review/invalid-token-xyz renders heading Review link unavailable, alert This private review link is invalid and only button Try again, with no link to /inbox, /queue, /referrer or help. client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:320-343 shows Open My Company Inbox only when decisionFailed (a failed decision POST), never for a link that fails to load; :269 renders a missing token as the heading alone; :107-117 step-up access-read failure offers only Try again and the unverified-work-email sentence has no link; :160 loads GET /api/referrer-review-links/:linkToken and shows payload.error. server/privateReferralRoutes.ts:1820-1837 answers 400 This private review link is invalid for a malformed token and 409 from the store otherwise; server/db.ts:3370-3375 resolveReferrerReviewEmailLink throws This private review link is unavailable for consumed, expired, non-pending, wrong-referrer or unverified-employment links. Fix (client-only): in state error always show a working My Company Inbox (/inbox) link beside Try again, keep Try again for transient network/5xx/503 failures, add the sign-in/verify route to the unverified step-up message, and give the missing-token and step-up failure states a plain next step; do not change the decision POST, one-click rules, step-up gate, sign-in rule (D-030/D-057/D-245/D-494), server routes/messages or privacy boundaries. Red-first goalEmailReview.test.tsx (and stepUp if changed): invalid/unavailable link error shows the exact server reason and a working /inbox link, unverified message offers the sign-in/verify route, existing retry/offline/step-up tests stay green; proof at 390 and 1280. No server route, schema, migration, login rule, identity, privacy, legal text, price, money, switch, environment key or dependency change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/REGISTRATION-door.md",
       "syncedTo": "D-709",
       "status": "done",
@@ -31737,6 +31784,30 @@
       "note": "D-856 CEO review (seeker journey, search and location typeahead; D-850, D-816, D-793, D-804, D-837, D-628, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 23489aaf5, API f3d46a346, web aa70aba2f): GET /api/locations?q=london%20uk answers [] while ?q=london,%20uk answers London, England, United Kingdom; austin%20tx [] vs austin,%20tx Austin, Texas, United States; new%20york%20ny [] vs new%20york,%20ny New York City, New York, United States; san%20francisco%20ca [] vs san%20francisco,%20ca San Francisco, California, United States; bengaluru%20india [] vs bengaluru,%20india Bengaluru, Karnataka, India; GET /api/jobs/results?q=engineer%20in%20london%20uk answers total 2 with no splitQuery/splitLocation while engineer%20in%20london answers 488 with splitQuery engineer, splitLocation london; austin%20tx 4 vs 201; new%20york%20ny 1 vs 1059; san%20francisco%20ca 3 vs 1804; toronto%20on 16 vs 233; sydney%20nsw 0 vs 68; bengaluru%20india 1 with splitQuery engineer in bengaluru, splitLocation india vs 334; GET /api/search?q=engineer%20in%20london%20uk&locationDetails=1 answers kind job-title, jobs [], no locationResult while engineer%20in%20london answers 20 jobs with locationResult matched. Cause: server/locationSearch.ts:226-251 splitTrailingLocation accepts a tail only as an exact gazetteer place or country alias (:245-247) and skips a one-word tail of two characters or fewer unless it follows in (:241); server/locationSearch.ts:63-69 withCountryQualifiers and :96-111 withRegionQualifiers split on commas (query.split(\",\")), so the qualifier rewriting only runs on a comma-qualified tail; server/jobPlaces.ts:81-101 already holds the country names and US/CA/AU postal codes. Fix: in server/locationSearch.ts, when the query or tail has no comma and no direct match, try the last word as a qualifier (country alias or region postal code from the same tables), rewrite as <head>, <qualifier> and run the existing comma-qualifier path; findLocationSuggestions returns the resolved place; splitTrailingLocation tries the same rewrite before deciding the tail is not a place so the longest tail wins (engineer in london uk -> engineer + london uk 488; austin tx 201; new york ny 1059; san francisco ca 1804; toronto on 233; sydney nsw 68; bengaluru india -> engineer + bengaluru india 334 instead of india alone); keep D-793/D-804/D-816/D-837/D-829/D-789 rules, the comma-qualified path (D-850), the typeahead, the filter and every existing fixture unchanged; a tail that resolves to no place stays unsplit; a qualifier word that is a job-title, employment-type, career-stage or common-word place alias is never read as a qualifier; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-place-space-qualifier.md."
     },
     {
+      "id": "SEARCH-place-typo-query",
+      "title": "A misspelled place in a search query answers 0 jobs with no correction: \"engineer in banglore\" 0 (not 333), \"engineer in hyderbad\" 0 (not 24), \"engineer in berln\" 0 (not 136, and suggests a company correction instead), \"engineer in singapre\" 0 (not 214), \"engineer in tornto\" 0 (not 233), and the location typeahead suggests nothing for \"banglore\" and Thornton for \"tornto\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-place-typo-query.md",
+      "tier": 2,
+      "lane": "search-place-typo-query",
+      "branch": "agent/queue/search-place-typo-query",
+      "status": "done",
+      "syncedTo": "D-960",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "server/locationRoutes.test.ts",
+        "docs/plans/SEARCH-place-typo-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-960 CEO review (seeker journey, search; D-498, D-835, D-862, D-804, D-815, D-837, D-795, D-770, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 583ae51dd, API de39dc424, web aa70aba2f): GET /api/jobs/results?q=engineer%20in%20banglore&offset=0 answers total 0 with no split while q=engineer%20in%20bengaluru answers 333 (splitQuery engineer, splitLocation bengaluru); hyderbad 0 vs 24, mumbia 0 vs 14, delhy 0 vs 8, berln 0 vs 136, singapre 0 vs 214, tornto 0 vs 233, chicaog 0 vs 84; londn 269 (splitLocation londn) vs 485 and sydny 39 vs 68 only from accidental gazetteer aliases Londn/Sydny; GET /api/locations?q=banglore, hyderbad, berln, singapre, chicaog -> suggestions []; q=tornto -> Thornton, Colorado; GET /api/search?q=engineer%20in%20banglore&locationDetails=1&typos=1&offset=0 -> total 0, kind job-title, no locationResult; q=engineer%20in%20berln -> total 0, correctedQuery IBM engineer; /jobs?q=engineer%20in%20banglore renders 0 jobs match this search.; /explore?q=engineer%20in%20banglore renders No matching companies yet. Code on main 583ae51dd: server/locationSearch.ts:140-159 mergedMatches exact/prefix only, :161-234 findLocationSuggestions, :236-253 guards, :256-288 splitTrailingLocation exact only, :294-315 splitLeadingLocation exact only; server/jobExplorerStore.ts:541-551 typedSplitPlace falls back to folded, :817-819,:857 apply split; server/search.ts:511-524 typedPlace, :829-838 split, :1140-1179 company-only typo block; server/locationRoutes.ts:18-40 /api/locations; server/data/gazetteer.json (Bengaluru alias Bangalore, London alias Londn, Sydney alias Sydny). Task: add correctPlaceName(phrase, index?) in server/locationSearch.ts using Damerau-Levenshtein distance 1 over folded gazetteer names/asciiNames/aliases and everyday country names for unknown single-word candidates of 4+ letters, skipping job-search/employment-type/career-stage/title/common-word aliases, preferring canonical name/asciiName matches and highest population (banglore->bengaluru, hyderbad->hyderabad, mumbia->mumbai, delhy->delhi, berln->berlin, singapre->singapore, tornto->toronto, chicaog->chicago, sydny->sydney, londn->london); use it in splitTrailingLocation and splitLeadingLocation only after the exact match fails for an eligible single-word tail/head, returning the corrected folded place so /jobs and /api/search apply the corrected Location filter with no caller change; offer the corrected place first in findLocationSuggestions when a single-word query has no exact gazetteer match (banglore -> Bengaluru, tornto -> Toronto, not Thornton); keep the split before the company-typo block so engineer in berln&typos=1 answers Berlin jobs with locationResult {location: berlin, state: matched, query: engineer} and no correctedQuery IBM engineer; keep every exact place, alias, country name, listed company and control (engineer in bengaluru, engineer in bangalore, engineer in san francisco, london engineer, remote in india, new grad, social media, data center, part time, full time, engineer in jobs, remote roles, short words, unknown gibberish) unchanged; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.test.ts, server/locationRoutes.test.ts. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.test.ts and server/locationRoutes.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, client, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-place-typo-query.md."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-from-home-in-place-query.md",
       "syncedTo": "D-861",
@@ -33557,7 +33628,7 @@
       "tier": 2,
       "lane": "refer-setup-dialog-gate",
       "branch": "agent/queue/refer-setup-dialog-gate",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-969",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33592,6 +33663,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-972 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-942, D-509, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): D-942 added reportGap in scripts/nextTaskCore.mjs:1240-1246 (reportedLanded && task.status !== \"done\" ? \"landed-report-not-done\") and statusBoard :2037-2038 maps it to state \"stale (landed report)\"; bug-issue tasks are synthesized by bugIssueTask/bugIssueTaskFromBranch with status \"todo\" hardcoded (:229,251) and have no assignments row, so a landed bug task can never be done — BUG-3632 (issue #3632 OPEN, labels bug/automated; fix PR #3643 merged c0ab02432 2026-12-19T16:33:54Z; latest report d2cb694e2 landed) prints 'in progress · stale (landed report)' in --status; reportedLanded also sets done (:1273) and open false (:1275), so a latest-landed/todo assignment row is skipped by every hand-off with no re-sync path — main d9d5eb90d --status prints 'Report/row mismatches: 4 latest-landed row(s) not done; 27 done row(s) whose latest report is not landed' with REFER-setup-gate (PR #4125 baea85aeb, report 4d3d24312, todo, syncedTo D-936), PERF-phone-budget-2500 (PR #4126 5e753cf7c, report 3d05b3d45, todo, syncedTo D-941) and REFER-door-entries (PR #4131 0e26cfb76, report ae9aba232, todo, syncedTo D-948), all merged ancestors of d9d5eb90d. Register Tier 2 row PICKER-landed-report-resync (packet docs/plans/PICKER-landed-report-resync.md): exempt isBugIssueTask from the landed-report-not-done gap so landed bug tasks show done; hand a non-bug latest-landed/todo row as a resync pick that sets its row status done (never as a build); reconcile the three rows to done; red-first scripts/nextTask.test.ts cases keeping the D-942 cases; validate queueJsonCanonical --check, taskRows --check, validateAssignments [] and the scripts/ suites; set this row done and emit --report landed in its landing PR. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-report-resync.md."
+    },
+    {
+      "id": "PICKER-merged-pr-resync",
+      "title": "SEARCH-api-paging is still todo while its own branch PR #3638 merged and no landed report exists: consult a task row's own branch PR after D-926 and D-972 and hand a verification re-sync, not a build (D-986)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-merged-pr-resync.md",
+      "tier": 2,
+      "lane": "picker-merged-pr-resync",
+      "branch": "agent/queue/picker-merged-pr-resync",
+      "status": "todo",
+      "syncedTo": "D-986",
+      "dependsOn": [
+        "PICKER-bug-fix-lookup",
+        "PICKER-landed-report-resync"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-merged-pr-resync.md",
+        "docs/plans/tasks/1329-PICKER-merged-pr-resync.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-986 CEO review (D-515 stand-in, open bug/incident issues focus; D-972, D-926, D-942, D-748, D-200, D-085): read 21 Dec 2026 (main 9bf2822d1): SEARCH-api-paging is status todo, branch agent/queue/search-api-paging, packet docs/plans/SEARCH-api-paging.md, syncedTo D-748; its own branch PR #3638 merged 2026-12-19T14:10:00Z and no landed report exists for it; the row's packet still owes its live MCP and llms checks. D-972's re-sync pick (PR #4202 open) only sees a latest landed report, so it does not catch this row; D-926's exact-branch pull lookup (packet in progress by Claude Code · 8972; row todo) covers bug issues only; issue #3396 is covered by merged #3398, #3469 and #3638 but its API carrier row is stale. Register Tier 2 row PICKER-merged-pr-resync depending on PICKER-bug-fix-lookup and PICKER-landed-report-resync: use D-926's exact-branch PR lookup for task rows and hand a verification re-sync (never a build) when the row's own branch PR merged while the row is not done, verify the row's remaining live acceptance before marking done, fail closed on an unreadable lookup, and keep bug-issue and D-972 behavior; red-first scripts/nextTask.test.ts cases for the SEARCH-api-paging case, a merged PR whose live acceptance remains open, and an unreadable lookup; merge current main when landing second. No product, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-merged-pr-resync.md."
     },
     {
       "id": "REFER-prompt-routes",
@@ -33696,7 +33793,7 @@
       "tier": 2,
       "lane": "search-careers-refusal-none",
       "branch": "agent/queue/search-careers-refusal-none",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-991",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33847,7 +33944,7 @@
       "tier": 2,
       "lane": "deploy-incident-4166",
       "branch": "agent/queue/deploy-incident-4166",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-977",
       "dependsOn": [],
       "epic": "QUEUE",
@@ -33996,6 +34093,27 @@
       "note": "D-982 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-890, D-388, D-827, D-212, D-520, D-200, D-085): live 21 Dec 2026 (main 429a4cd37, 02:18Z): https://skipwait.me/ serves git-commit 1bec87b3a (last successful Deploy Web run 2026-12-20T21:48:25Z) while main is 429a4cd37 and 78 web-path files changed between them; https://skipwait.me/api/health serves d9d5eb90d; Deploy Web runs since 1bec87b3a are cancelled/failed/in_progress/pending (run 50708653927, head 517447baa, 01:37Z, stuck in release-gate waiting for CI on 517447baa, queued since 01:37Z; run 50712968122, head 2b3f3afde, pending); incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages), opened 2026-12-20T23:30:25Z for the cancelled run on 0e26cfb76) is open and holds light 7 red. Code read 21 Dec 2026: scripts/deployReconcile.mjs:19,25,60-100 reads the live commit from /api/health and dispatches only deploy-api.yml (DEPLOY_WORKFLOW); .github/workflows/deploy-reconcile.yml:55-62 runs it on CI completion and a */10 clock; the web's only catch-up is event-only (scripts/deployWebCatchUp.mjs:46-57 requires ciConclusion === success and ciHead === mainTip; .github/workflows/deploy-web-catch-up.yml:12-16 fires only on workflow_run: CI completed); .github/workflows/deploy-pages.yml:26-28 has concurrency: group: deploy-pages, cancel-in-progress: false so each push replaces the pending run; :198-235 closes a Deploy failed incident only on a success run. Fix per packet docs/plans/QUEUE-deploy-web-reconcile.md: extend the clock reconcile to the web (read the live web commit from the git-commit meta tag, find the newest green main commit with web-path changes since live, dispatch deploy-pages.yml when behind and no Deploy Web run for that commit is queued/running; keep every Deploy Web gate unchanged), and close a Deploy failed: Deploy Web incident when the live web is healthy and carries a commit newer than the incident's commit (superseded), not only on a success run; red-first tests in scripts/deployReconcile.test.ts and scripts/deployWebCatchUp.test.ts. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUEUE-deploy-web-reconcile.md."
     },
     {
+      "id": "REFER-queue-routing-unknown",
+      "title": "The /queue empty state treats a failed routing read as at-capacity: a paused or active referrer sees \"Ready to help?\" and an Open referral capacity button when /api/referrer/home fails (D-055, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-routing-unknown.md",
+      "tier": 2,
+      "lane": "refer-queue-routing-unknown",
+      "branch": "agent/queue/refer-queue-routing-unknown",
+      "status": "todo",
+      "syncedTo": "D-996",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-routing-unknown.md",
+        "docs/plans/tasks/1335-REFER-queue-routing-unknown.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-996 CEO review (referrer journey review/accept; D-055, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 528555206): MyCompanyInbox.tsx:151-168 fetches /api/referrer/home and /api/referrer-preferences with .catch(() => null) (:158-159) and sets routingState to null for any failed, malformed or missing answer (:162); the empty-queue branch (:348-361) shows New requests are paused only for paused, No requests right now. only for active, and falls through to Ready to help? with Open referral capacity for everything else including null, which POSTs /api/company-referrals/availability/open with slotCount 1 (:240-247). A paused or active referrer whose /api/referrer/home read fails transiently sees a nudge and a button that allocates a referral slot, contradicting their pause, with no error or retry for the failed routing read. Tests pin paused/active/at_capacity (myCompanyInbox.pendingStates.test.tsx:156-204) but not the failed read. Fix per packet docs/plans/REFER-queue-routing-unknown.md: track the routing read separately from the queue read and, when the queue is empty and the routing state is unknown, show an honest retryable We couldn't check your referral capacity state with a retry that re-reads /api/referrer/home, never Ready to help? or Open referral capacity; keep paused, active (email on/off/unknown) and at_capacity unchanged; red-first tests in client/src/pages/myCompanyInbox.pendingStates.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-routing-unknown.md."
+    },
+    {
       "id": "AGENT-ACT-resume-clear",
       "title": "An agent acting for a seeker cannot clear the person's saved draft resume: DELETE /api/documents/draft is session-only and the agent API has no resume clear route (D-443)",
       "row": "ROADMAP",
@@ -34003,7 +34121,7 @@
       "tier": 2,
       "lane": "agent-act-resume-clear",
       "branch": "agent/queue/agent-act-resume-clear",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-995",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34019,6 +34137,143 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
+    },
+    {
+      "id": "REFER-verify-company-default",
+      "title": "/verify preselects Wipro for every referrer: start with no company selected, disable Continue until the referrer picks one, and update the tests (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-company-default.md",
+      "tier": 2,
+      "lane": "refer-verify-company-default",
+      "branch": "agent/queue/refer-verify-company-default",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/REFER-verify-company-default.md",
+        "docs/plans/tasks/1334-REFER-verify-company-default.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-997 CEO review (D-515 stand-in, referrer journey verify; D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 64fe17ae8): client/src/pages/goal/verify/GoalVerify.tsx:34 defines DEFAULT_COMPANY = \"wipro\" and :163 sets selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0], so the company step (Pick the company you can open a work email at today., :288) opens with Wipro checked (:308-311) and Continue enabled (:328); after Continue the email step says Your Wipro email with placeholder you@wipro.com (:174-176), and a referrer from any other company who types their real email is told This doesn't match Wipro. Wipro emails end in @wipro.com. and has to go Back and pick their company; client/src/pages/verifyGoal.test.tsx:123-130 pins the Wipro default. Fix per packet docs/plans/REFER-verify-company-default.md: in GoalVerify.tsx remove DEFAULT_COMPANY, start const [company, setCompany] = useState(\"\"), derive const selected = companies.find(item => item.slug === company), and disable Continue until a company is picked (disabledReason={selected ? undefined : companies.length ? \"Pick your company first\" : \"No company is open for verification yet\"}); red-first tests in client/src/pages/verifyGoal.test.tsx (no company checked on arrival and Continue disabled with Pick your company first; picking Wipro then Continue still shows Your Wipro email and you@wipro.com; picking another company such as TCS shows Your TCS email and you@tcs.com). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-company-default.md."
+    },
+    {
+      "id": "JOBS-page-referrer-invite",
+      "title": "Job pages show no employee invitation or share prompt for companies with no referrer: add the /refer employee link and the share prompt to the SSR and hydrated job page (D-064, D-439)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-page-referrer-invite.md",
+      "tier": 2,
+      "lane": "jobs-page-referrer-invite",
+      "branch": "agent/queue/jobs-page-referrer-invite",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/jobs-page-referrer-invite/",
+        "docs/plans/JOBS-page-referrer-invite.md",
+        "docs/plans/tasks/1335-JOBS-page-referrer-invite.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 2f9c8e223, web 1bec87b3a): GET /api/jobs/results?q=stripe answers job 553721 (Account Executive, Strategic Accounts, Platforms, companySlug stripe, referrerPresence none); GET /jobs/553721-account-executive-strategic-accounts-platforms answers 200 with Request a referral and the company link /explore/stripe but no Work at Stripe? Verify your work email link and no Know someone at Stripe share prompt; GET /jobs/536383-finance-systems-integration-engineer (Anthropic, with referrers) also has no employee invitation; GET /explore/stripe answers 200 with referrerPresence none and Work at Stripe? Verify your work email to help. -> /refer; GET /sitemap-jobs.xml lists 38,468 job pages; Google, Microsoft, Stripe and Amazon all answer referrerPresence none. Code read 21 Dec 2026 (main bb24b16bd): functions/jobs/[id].ts:75-99 jobPageMarkup has no employee invitation or share prompt; client/src/pages/jobs/JobsResultsDetail.tsx:13-35 Detail has no employee invitation or share prompt; client/src/pages/explore/CompanyPresence.tsx:21-33 is the shared presence line, no-referrer explainer and share prompt (mounted by CompanyJobs.tsx:174,199); client/src/components/refer/ReferrerVerifyLink.tsx:25-44 is the referrer-aware Work at <Company>? Verify your work email link (signed-out -> /refer); shared/jobsResults.ts:702 already carries referrerPresence and shared/jobPath.ts jobPath(job) gives the canonical /jobs/<id>-<slug> share URL; client/src/test/goalPagesBoundary.test.ts:114 audits JobsResultsDetail.tsx but CompanyPresence.tsx and ReferrerVerifyLink.tsx are not yet on the AUDITED list. Fix per packet docs/plans/JOBS-page-referrer-invite.md: add the employee invitation link to /refer (same copy as shared/companySeoHtml.ts:44-48) to jobPageMarkup and to JobsResultsDetail via ReferrerVerifyLink, and the share prompt via CompanyPresence part=share when referrerPresence is none; add the two AUDITED entries; red-first tests in scripts/jobPageFunction.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/jobs-page-referrer-invite/. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-page-referrer-invite.md. Registered without a new decision row: the 3-digit ID space is exhausted and the register parser rejects D-1000 until PROCESS-decision-id-4digit lands."
+    },
+    {
+      "id": "DEPLOY-gate-target-sha",
+      "title": "The release gate judges the run's own commit, not the resolved target: GitHub Actions ignores an env GITHUB_SHA override, so a cancelled CI run on the triggering commit refuses a green target and the live release goes red (incident #4262)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-gate-target-sha.md",
+      "tier": 2,
+      "lane": "deploy-gate-target-sha",
+      "branch": "agent/queue/deploy-gate-target-sha",
+      "status": "todo",
+      "syncedTo": "D-998",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        ".github/workflows/deploy-api.yml",
+        "docs/plans/DEPLOY-gate-target-sha.md",
+        "docs/plans/tasks/1336-DEPLOY-gate-target-sha.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #4262\nD-998 CEO review (D-515 stand-in, board's red/blocked rows focus; D-212, D-509, D-520 (5), D-376, D-977, D-890, D-437, D-434, D-200, D-085): live 21 Dec 2026: Deploy API run 50739209890 (workflow_dispatch on 2ebb076f27, created 05:58:08Z) printed resolve-target 'deploy target: 97e995abe920f5c74fe16ea77fadc933ea8b5c90' and release-gate env 'GITHUB_SHA: 97e995abe920f5c74fe16ea77fadc933ea8b5c90', but the verdict was 'RELEASE GATE REFUSED (api): 2ebb076f272c38648bbc87ee0cb4246bc088218b — every CI run of 2ebb076f27 was cancelled or skipped (CI run 50739094243 (attempt 1, push))' — the run's own commit, not the resolved target; Deploy API run 50730608415 (head 20318d5d9) printed resolve-target 'deploy target: 2f9c8e2231a0ffd4f756adba3445f91695018cf8' and release-gate env 'GITHUB_SHA: 2f9c8e223...' but the verdict was 'RELEASE GATE PASS (api): 20318d5d995d89258325fb35b541e418fca2d0a6 — CI run 50730556071 ... succeeded on 20318d5d9' while the deploy job checked out and deployed the target 2f9c8e223 (.github/workflows/deploy-api.yml:299); GitHub Actions does not let a workflow env: override the default GITHUB_SHA (the runner prints the override in the env block but the process gets the workflow commit) and scripts/require-green-release.mjs:325 reads env.GITHUB_SHA as the commit to judge; the two re-checks (:271, :351) pass no target at all. Consequence: the API stayed on 528555206, Deploy Web run 50734935352 for 97e995abe failed 'API WAIT DID NOT CONVERGE: 97e995abe — the live API runs 528555206' and opened incident #4262 at 06:23:17Z; live release lights 4 and 7 are red and landings are held (D-212, D-520 (5)). Fix per packet docs/plans/DEPLOY-gate-target-sha.md: in scripts/require-green-release.mjs read the commit to judge from RELEASE_TARGET_SHA when it is a full 40-hex SHA else GITHUB_SHA (keep workflowSha: env.GITHUB_SHA for the recovery schema comparison; --recovery keeps RECOVERY_COMMIT); in .github/workflows/deploy-api.yml pass RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }} to all three gate invocations (release-gate :187-192, migrate-db re-check :268-271, deploy re-check :347-351); leave deploy-pages.yml unchanged (no resolve-target; it ships github.sha); red-first tests in scripts/requireGreenRelease.test.ts (RELEASE_TARGET_SHA wins, GITHUB_SHA fallback, malformed/empty falls back, workflowSha stays GITHUB_SHA, workflow shape pin on all three steps). No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-gate-target-sha.md."
+    },
+    {
+      "id": "PROCESS-decision-id-4digit",
+      "title": "The decision register has run out of 3-digit IDs and the parser rejects D-1000: widen the picker's D-nnn checks to three or more digits with red-first tests",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-4digit.md",
+      "tier": 2,
+      "lane": "process-decision-id-4digit",
+      "branch": "agent/queue/process-decision-id-4digit",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskPriority.mjs",
+        "scripts/nextTask.test.ts",
+        "scripts/nextTaskPriority.test.ts",
+        "scripts/nextTaskCompactBoard.test.ts",
+        "docs/plans/PROCESS-decision-id-4digit.md",
+        "docs/plans/tasks/1335-PROCESS-decision-id-4digit.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, register tooling; D-166, D-202, D-509, D-949, D-997, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 551a1bebf): scripts/nextTaskCore.mjs:909 parseDecisionRegister rejects any row id not matching /^D-\\d{3}$/ (row id \"D-1000\" is not D-nnn), :944 syncedTo must match /^D-\\d{3}$/, :1155 block-evidence decisions must match /^D-\\d{3}$/, scripts/nextTaskPriority.mjs:102 DECISION_ID = /^D-\\d{3}$/, scripts/nextTask.test.ts:92 and scripts/nextTaskCompactBoard.test.ts:78 use D-\\d{3}; main's newest decision is D-997 and open PRs claim D-996 (#4236), D-997 (#4228), D-998 (#4248, #4234) and D-999 (#4251, #4242), so the next ID by the register rule (highest existing + 1) is D-1000, which the parser rejects; scripts/decision-id-check.mjs already accepts 4-digit IDs (ROW_ID /^\\| (D-(\\d+)) \\|/, padStart(3)). This row is registered without a new decision row because the register cannot parse D-1000 yet; syncedTo is D-997. Fix per packet docs/plans/PROCESS-decision-id-4digit.md: widen the three checks in scripts/nextTaskCore.mjs and DECISION_ID in scripts/nextTaskPriority.mjs to /^D-\\d{3,}$/; red-first tests in scripts/nextTask.test.ts (parseDecisionRegister reads D-1000 after D-999 with number 1000; validateAssignments accepts syncedTo D-1000 and rejects D-10; block evidence accepts D-1000), scripts/nextTaskPriority.test.ts (priorityBy D-1000 accepted) and scripts/nextTaskCompactBoard.test.ts (compact board prints D-1000); update the test helper regex at nextTask.test.ts:92. No server, API shape, database schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-decision-id-4digit.md."
+    },
+    {
+      "id": "REFER-copy-failure-message",
+      "title": "Referrer copy buttons fail silently when the clipboard is unavailable: GoalWallLink Copy link / Copy share line and GoalCreateDrive Copy drive link show no message on failure (D-019, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-copy-failure-message.md",
+      "tier": 2,
+      "lane": "refer-copy-failure-message",
+      "branch": "agent/queue/refer-copy-failure-message",
+      "status": "todo",
+      "syncedTo": "D-998",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "client/src/pages/goal/drives/referralDrives.test.tsx",
+        "docs/plans/REFER-copy-failure-message.md",
+        "docs/plans/tasks/1337-REFER-copy-failure-message.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey copy; D-019, D-437, D-153, D-434, D-200, D-085): code read 21 Dec 2026 (main 8b7e3208d): client/src/pages/goal/wall-link/GoalWallLink.tsx:75-77 catches navigator.clipboard.writeText failure and sets copied to null, so the Copy link (:108) and Copy share line (:119) buttons show no message at all; client/src/pages/goal/drives/GoalCreateDrive.tsx:190-199 catches and sets copied false, so the Copy drive link button (:241) stays Copy drive link with no message; the sibling GoalReferralLinkPanel.tsx:124 already shows Copy is unavailable in this browser. Select the link above and copy it. Fix per packet docs/plans/REFER-copy-failure-message.md: in GoalWallLink.tsx add a copyError state (link | line | null), clear it before each attempt, set copied(kind) on success and on failure set copied(null) and copyError(kind), and render Copy is unavailable in this browser. Select the link and copy it. / Select the line and copy it. beside the buttons; in GoalCreateDrive.tsx add a copyFailed state, set it on failure and render Copy is unavailable in this browser. Select the drive link and copy it. beside Copy drive link; red-first tests in GoalWallLink.test.tsx and referralDrives.test.tsx (clipboard rejects -> plain message; clipboard resolves -> existing copied confirmation). Registered without a new decision row because the register parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo is D-998. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-copy-failure-message.md."
+    },
+    {
+      "id": "SEARCH-discovery-novalue-snak",
+      "title": "Company discovery fails for any Wikidata entity with a novalue/somevalue claim (Nvidia returns 0 jobs and no company): make the discovery entity schema tolerate claims without a datavalue (D-500, D-174, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-discovery-novalue-snak.md",
+      "tier": 2,
+      "lane": "search-discovery-novalue-snak",
+      "branch": "agent/queue/search-discovery-novalue-snak",
+      "status": "todo",
+      "syncedTo": "D-999",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companyDiscoverySources.ts",
+        "server/companyDiscoverySources.test.ts",
+        "server/companyDiscovery.test.ts",
+        "docs/plans/SEARCH-discovery-novalue-snak.md",
+        "docs/plans/tasks/1338-SEARCH-discovery-novalue-snak.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search; D-500, D-174, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 551a1bebf, main da1f38fef): GET https://skipwait.me/api/companies/search?q=nvidia answers {\"companies\":[],\"discovered\":[],\"discoveryState\":\"degraded\",\"discoveryDegradedReason\":\"unavailable\"} and GET https://skipwait.me/api/search?q=nvidia&offset=0 answers kind job-title, total 0, companies [], discovered [], discoveryState degraded, while google/amazon/microsoft/meta/intel/ey/ola/stripe/openai/tesla/netflix/apple answer discoveryState ok. Reproduced locally on main da1f38fef with discoverCompanies(\"nvidia\"): { degraded: true, reason: \"upstream\", companies: [] } after every upstream fetch answered 200; the strict entity schema in server/companyDiscoverySources.ts:13,16 requires datavalue on itemMainsnak and textMainsnak, but Wikidata entity Q182477 (Nvidia) has a P749 parent-organization claim with snaktype novalue and no datavalue, so entitiesSchema.parse throws Invalid input: expected object, received undefined at mainsnak.datavalue, readDiscoveryEntities (:58-66) throws, the Wikipedia fallback returns nothing and discoverCompanies answers degraded upstream; the consumers in server/companyDiscoveryRanking.ts:42-61,132-137 already read claim.mainsnak.datavalue?.value with optional chaining, so only the schema is wrong. With datavalue optional in both mainsnak schemas, discoverCompanies(\"nvidia\") answers { degraded: false, companies: [{ name: \"Nvidia\", domain: \"nvidia.com\" }] }. Fix per packet docs/plans/SEARCH-discovery-novalue-snak.md: make datavalue optional in itemMainsnak and textMainsnak so a novalue/somevalue snak on P31/P749/P137/P856/P154 is skipped instead of failing the whole entity batch, keeping every other schema rule, the 4 s timeout, cache, breaker and degraded answers unchanged; red-first tests in server/companyDiscoverySources.test.ts and server/companyDiscovery.test.ts; live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-discovery-novalue-snak.md."
     }
   ]
 }

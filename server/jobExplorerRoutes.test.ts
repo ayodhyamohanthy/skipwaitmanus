@@ -647,6 +647,37 @@ describe("SEARCH-in-the-place-query (D-837): the route returns the same jobs for
   });
 });
 
+describe("SEARCH-region-phrase-query (D-958): the route returns the same jobs for a region phrase and an explicit location", () => {
+  it.each([
+    ["engineer in north america", "engineer", "north america"],
+    ["software engineer in north america", "software engineer", "north america"],
+    ["engineer in south america", "engineer", "south america"],
+    ["engineer in middle east", "engineer", "middle east"],
+  ] as const)("q=%j matches q=%j&location=%j with splitQuery %j", async (q, role, place) => {
+    const results = vi.fn(async (input: Parameters<storeModule.JobExplorerStore["results"]>[0]): Promise<JobsResultsResponse> => {
+      const split = input.location ? null : await splitTrailingLocation(input.q ?? "");
+      const effectiveQuery = split ? split.query : (input.q ?? "");
+      const effectiveLocation = input.location ?? split?.location;
+      const matches = effectiveQuery === role && effectiveLocation === place;
+      return {
+        ...resultsBody,
+        jobs: matches ? resultsBody.jobs : [],
+        total: matches ? 1 : 0,
+        ...(split ? { splitQuery: split.query, splitLocation: split.location } : {}),
+      };
+    });
+    const test = resultsApp({ store: fullStore({ results }) });
+    const inline = await request(test.app).get("/api/jobs/results").query({ q });
+    const explicit = await request(test.app).get("/api/jobs/results").query({ q: role, location: place });
+    expect(inline.status).toBe(200);
+    expect(explicit.status).toBe(200);
+    expect(inline.body.splitQuery).toBe(role);
+    expect(inline.body.splitLocation).toBe(place);
+    expect(inline.body.jobs).toEqual(explicit.body.jobs);
+    expect(inline.body.total).toBe(explicit.body.total);
+  });
+});
+
 describe("SEARCH-role-jobs-query (D-783): role-query split fields", () => {
   it("returns an additive splitQuery without splitWorkMode in the strict response", async () => {
     const results = vi.fn(async () => ({ ...resultsBody, splitQuery: "engineer", total: 10 }));
@@ -1410,5 +1441,77 @@ describe("SEARCH-company-place-jobs-query (D-966): a company and a place with a 
     expect(inlineResponse.body.splitLocation).toBe("london");
     expect(inlineResponse.body.total).toBe(explicitResponse.body.total);
     expect(inlineResponse.body.jobs).toEqual(explicitResponse.body.jobs);
+  });
+});
+
+describe("SEARCH-place-typo-query (D-960): a misspelled place in the query reaches the place's jobs", () => {
+  function placeTypoStore(total: number, stored: string) {
+    const placeRow = {
+      id: 96, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: stored,
+      workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+      applyUrl: "https://acme.example/careers/engineer", snippet: "Stored public snippet", publishedAt: null,
+      employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    };
+    const summary = {
+      total: String(total), location_total: String(total), updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[placeRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = new MySqlDialect().sqlToQuery(statement).sql;
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [[{ locations: stored, workMode: "hybrid" }], []];
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      if (sqlText.includes("LOWER(c.name) LIKE")) return [[], []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-21T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return { app, execute };
+  }
+
+  it.each([
+    ["engineer in banglore", "bengaluru", '["Bengaluru"]'],
+    ["engineer in hyderbad", "hyderabad", '["Hyderabad"]'],
+    ["engineer in berln", "berlin", '["Berlin"]'],
+  ] as const)("q=%j answers the same total as q=engineer&location=%j with splitQuery and splitLocation", async (q, place, stored) => {
+    const inline = placeTypoStore(333, stored);
+    const explicit = placeTypoStore(333, stored);
+    const inlineResponse = await request(inline.app).get("/api/jobs/results").query({ q });
+    const explicitResponse = await request(explicit.app).get("/api/jobs/results").query({ q: "engineer", location: place });
+    expect(inlineResponse.status).toBe(200);
+    expect(explicitResponse.status).toBe(200);
+    expect(inlineResponse.body.total).toBe(333);
+    expect(inlineResponse.body.splitQuery).toBe("engineer");
+    expect(inlineResponse.body.splitLocation).toBe(place);
+    expect(inlineResponse.body.total).toBe(explicitResponse.body.total);
+    expect(inlineResponse.body.jobs.map((job: { id: number }) => job.id)).toEqual(explicitResponse.body.jobs.map((job: { id: number }) => job.id));
+    const statements = inline.execute.mock.calls.map(([statement]) => new MySqlDialect().sqlToQuery(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+    expect(statements.filter(statement => statement.params.some(param => /banglore|hyderbad|berln/i.test(String(param))))
+      .every(statement => statement.sql.includes("LOWER(c.name) LIKE") || statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(true);
+  });
+
+  it("keeps q=engineer in bengaluru unchanged", async () => {
+    const response = await request(placeTypoStore(333, '["Bengaluru"]').app).get("/api/jobs/results").query({ q: "engineer in bengaluru" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitLocation).toBe("bengaluru");
+    expect(response.body.total).toBe(333);
   });
 });
