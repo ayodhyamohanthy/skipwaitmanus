@@ -4,7 +4,7 @@
 // layout preserved. The inbox panel's own journeys live in interestedInYou.test.tsx.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import MyRequests, { MyRequestsView, requestTabFor } from "./MyRequests";
 
@@ -160,5 +160,22 @@ describe("OPEN interest inbox tabs on /requests", () => {
     await screen.findByText("Globex");
     expect(screen.getAllByRole("tab")).toHaveLength(4);
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/open-referrals/seeker/interests"))).toBe(true);
+  });
+
+  it("renders the next-step block and its Skippy entry as soon as the requests read resolves, without waiting for the open-referrals inbox read (BUG-4356)", async () => {
+    let releaseInbox: (() => void) | undefined;
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path === "/api/company-referrals/mine") return Promise.resolve(json({ requests: [request(42, "Pending Role", "pending")], slots }));
+      if (path === "/api/open-referrals/seeker/interests") return new Promise(resolve => { releaseInbox = () => resolve(json(inbox)); });
+      if (path === "/api/skippie/access") return Promise.resolve(json({ available: true }));
+      return Promise.resolve(json({}));
+    }));
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Your next step" })).toBeTruthy();
+    expect(await screen.findByTestId("skippy-entry")).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    await act(async () => { releaseInbox?.(); });
+    expect(await screen.findByRole("tab", { name: /Interested in you/ })).toBeTruthy();
   });
 });
