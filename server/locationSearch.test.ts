@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { barePlaceQuery, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -640,6 +640,43 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
   });
 });
 
+describe("SEARCH-abbreviation-place-alias-more (D-906): sr and ba are job-title abbreviations, never a leading or trailing place", () => {
+  it.each([
+    "sr software engineer", "sr engineer", "sr developer", "sr product manager", "sr data analyst",
+    "sr manager", "sr recruiter", "sr qa engineer", "ba analyst", "ba manager", "ba lead", "ba business analyst",
+  ])("keeps the leading abbreviation in %j as a title word", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each(["sr software engineer", "sr engineer", "ba analyst", "ba manager"])("keeps the trailing abbreviation in %j as a title word", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each([
+    ["jobs in suriname", { query: "jobs", location: "suriname" }],
+    ["jobs in bosnia and herzegovina", { query: "jobs", location: "bosnia and herzegovina" }],
+  ] as const)("keeps the real trailing place split in %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["us engineer", { query: "engineer", location: "us" }],
+    ["uae engineer", { query: "engineer", location: "uae" }],
+    ["suriname engineer", { query: "engineer", location: "suriname" }],
+  ] as const)("keeps the real place-first split in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["engineer in qatar", { query: "engineer", location: "qatar" }],
+    ["qa engineer in london", { query: "qa engineer", location: "london" }],
+    ["qa engineer remote", { query: "qa engineer", location: "remote" }],
+  ] as const)("keeps the remaining real trailing place split in %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
 describe("SEARCH-tech-word-place-alias (D-931): tech-skill and role words are never a leading or trailing place", () => {
   it.each([
     "rust developer", "rust engineer", "rust software engineer", "spring boot developer", "spring developer",
@@ -702,5 +739,33 @@ describe("SEARCH-career-stage-level-query (D-892): a career-stage word is never 
     ["london engineer", { query: "engineer", location: "london" }],
   ] as const)("keeps the real leading place in %j", async (phrase, expected) => {
     expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
+describe("SEARCH-company-name-place-split (D-979): a whole company name ending in a place alias is a company-name candidate", () => {
+  it.each([
+    ["goldman sachs", { query: "goldman", location: "sachs" }],
+    ["morgan stanley", { query: "morgan", location: "stanley" }],
+    ["wells fargo", { query: "wells", location: "fargo" }],
+    ["capital one", { query: "capital", location: "one" }],
+    ["bank of america", { query: "bank of", location: "america" }],
+  ] as const)("keeps %j as a company-name candidate before the split %j", async (phrase, split) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(split);
+    expect(await companyNameSplitCandidate(phrase, split, index)).toBe(true);
+  });
+
+  it.each([
+    ["london uk", { query: "london", location: "uk" }],
+    ["new york ny", { query: "new york", location: "ny" }],
+    ["london engineer", { query: "engineer", location: "london" }],
+    ["engineer in bengaluru", { query: "engineer", location: "bengaluru" }],
+    ["remote in india", { query: "remote", location: "india" }],
+    ["new grad in india", { query: "new grad", location: "india" }],
+    ["part time in india", { query: "part time", location: "india" }],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["work at sofi", { query: "work at", location: "sofi" }],
+    ["engineer jobs in london", { query: "engineer jobs", location: "london" }],
+  ] as const)("keeps %j out of the company-name guard", async (phrase, split) => {
+    expect(await companyNameSplitCandidate(phrase, split, index)).toBe(false);
   });
 });

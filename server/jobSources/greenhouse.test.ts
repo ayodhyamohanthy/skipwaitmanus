@@ -959,3 +959,70 @@ describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftove
     }
   });
 });
+
+// JOBS-1930-location-street-numeric (D-883): the last 16 non-place labels from the live Location
+// filter are bare numbers, street addresses, a test label and region phrases; real places that
+// contain "Central" or "West Coast" stay whole.
+describe("street, numeric and region labels (JOBS-1930-location-street-numeric, D-883)", () => {
+  it.each([
+    ["King Abdullah Economic City, 02", ["King Abdullah Economic City"], "onsite"],
+    ["01, Saudi Arabia", ["Saudi Arabia"], "onsite"],
+    ["Paris, 75", ["Paris"], "onsite"],
+    ["Toulouse, 31", ["Toulouse"], "onsite"],
+    ["248 Tubeway Drive, Carol Stream, IL", ["Carol Stream, IL"], "onsite"],
+    ["815 W Pershing St, Chicago, IL", ["Chicago"], "onsite"],
+    ["5041 W 2400 S, West Valley City, UT", ["West Valley City, UT"], "onsite"],
+    ["1021 W Adams St, Chicago, IL", ["Chicago"], "onsite"],
+    ["z-Test & Templates Only", [], "unknown"],
+    ["US Central", [], "onsite"],
+    ["Remote - US Central", [], "remote"],
+    ["USCA", [], "onsite"],
+    ["US West Coast", [], "onsite"],
+    ["West Coast - United States", [], "onsite"],
+    ["Central - United States", [], "onsite"],
+    ["Northeast - United States", [], "onsite"],
+    ["Central & Texas Region", [], "onsite"],
+    ["Alexandra Road", [], "onsite"],
+    ["Tel Aviv 1", ["Tel Aviv"], "onsite"],
+  ] as const)("drops the non-place label from %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it.each([
+    ["Central, Singapore", ["Central, Singapore"]],
+    ["West Coast, New Zealand", ["West Coast, New Zealand"]],
+    ["Belgrade, Central Serbia", ["Belgrade", "Central Serbia"]],
+    ["Central Visayas, Philippines", ["Central Visayas, Philippines"]],
+    ["Central", ["Central"]],
+    ["King Abdullah Economic City", ["King Abdullah Economic City"]],
+    ["Carol Stream, IL", ["Carol Stream, IL"]],
+    ["Chicago", ["Chicago"]],
+    ["Tel Aviv", ["Tel Aviv"]],
+    ["Fictional Harbor 1", ["Fictional Harbor 1"]],
+    ["Fictional Harbor 18", ["Fictional Harbor 18"]],
+    ["US East Coast", ["United States"]],
+    ["East Coast", ["United States"]],
+  ] as const)("keeps the real place label %s unchanged", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("leaves no bare number, street address, test label or region phrase on the live strings", () => {
+    const live = [
+      "King Abdullah Economic City, 02", "01, Saudi Arabia", "Paris, 75", "Toulouse, 31",
+      "248 Tubeway Drive, Carol Stream, IL", "815 W Pershing St, Chicago, IL",
+      "5041 W 2400 S, West Valley City, UT", "1021 W Adams St, Chicago, IL",
+      "z-Test & Templates Only", "US Central", "Remote - US Central", "USCA", "US West Coast",
+      "West Coast - United States", "Central - United States", "Northeast - United States",
+      "Central & Texas Region", "Alexandra Road", "Tel Aviv 1",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^\d+$/);
+        expect(label, raw).not.toMatch(/\b(?:St|Street|Drive|Road|Ave|Avenue|Blvd|Lane|Way|Court|Place)\.?$/i);
+        expect(label, raw).not.toMatch(/^(?:US Central|USCA|US West Coast|West Coast - United States|Central - United States|Northeast - United States|Central & Texas Region)$/i);
+        expect(label, raw).not.toBe("z-Test & Templates Only");
+        expect(label, raw).not.toBe("Tel Aviv 1");
+      }
+    }
+  });
+});

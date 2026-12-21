@@ -17,13 +17,10 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referrerSignInHref } from "@/lib/referrerSignIn";
 import { useMemo, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
-// Referrer surfaces show only the person's count, without plan/purchase linkage
-// (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
-const REFERRER_SURFACE = /^\/(queue|referrer(\/|-|$)|verify|post-opportunity)/;
 // DESIGN.md:72 + BRIEF.md §149: no bottom bar on an opened request (conversation, and its
 // /thread alias) or under sheets; sheets arrive with the W1 drawer and wire in there.
 const HIDE_BOTTOM_BAR = /^\/(conversation|messages|thread)\b/;
@@ -46,7 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // D-057 (§0b.8c): a server-verified referrer whose session is code_required keeps
   // the referrer navigation; the surfaces themselves show the in-place step-up.
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
-  const onReferrerSurface = REFERRER_SURFACE.test(path);
+  // Referrer surfaces show only the person's count, without plan/purchase linkage
+  // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
+  const onReferrerSurface = isReferrerSurfacePath(path);
   const claimOfferSlots = useShellClaimOfferSlots({
     isLoaded,
     isSignedIn: Boolean(isSignedIn),
