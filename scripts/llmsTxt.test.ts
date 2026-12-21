@@ -274,6 +274,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the hidden company's name or domain");
   });
 
+  it("documents the agent notification routes on the grant REST surface and the truthful acting sentence (D-443, D-878)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("reading and marking read that person's own private updates through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/notifications/<id>/read"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/notifications`");
+    expect(line).toContain("`/notifications/<id>/read`");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("newest first");
+    expect(line).toContain("the same whitelist and rows the person's own `/api/notifications` returns");
+    expect(line).toContain("needs the `draft` scope");
+    expect(line).toContain("answers `200 { success: true }`");
+    expect(line).toContain("never reports whether another user's notification exists");
+    expect(line).toContain("never a title or body");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();

@@ -693,6 +693,8 @@ export const AGENT_ERROR = {
   companyAlertsScope: "This agent cannot manage company alerts",
   /** D-443 (2), D-836: saving or unsaving a role needs the grant's `draft` scope. */
   savedRolesScope: "This agent cannot change saved roles",
+  /** D-443 (2), D-878 (AGENT-ACT-notifications): marking a private update read needs the `draft` scope. */
+  notificationsScope: "This agent cannot update your notifications",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
   /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
