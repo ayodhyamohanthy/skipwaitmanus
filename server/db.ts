@@ -6734,6 +6734,13 @@ export async function listPendingChargebeePaymentIntents(limit = 25) {
   return db.select({ hostedPageId: paymentFulfillments.providerHostedPageId }).from(paymentFulfillments).where(and(eq(paymentFulfillments.provider, "chargebee"), eq(paymentFulfillments.status, "pending"), like(paymentFulfillments.providerEventId, "pending:%"))).orderBy(desc(paymentFulfillments.createdAt)).limit(Math.max(1, Math.min(limit, 25)));
 }
 
+/** Pending plan checkouts, newest first: the hosted pages a v2 paid event must be matched against. */
+export async function listPendingChargebeeSubscriptionIntents(limit = 25) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.select({ hostedPageId: subscriptionCheckoutIntents.hostedPageId }).from(subscriptionCheckoutIntents).where(and(eq(subscriptionCheckoutIntents.status, "pending"), isNull(subscriptionCheckoutIntents.failureReason))).orderBy(desc(subscriptionCheckoutIntents.createdAt)).limit(Math.max(1, Math.min(limit, 25)));
+}
+
 export async function getChargebeePaymentRecovery(userId: number, role: WalletRole, hostedPageId: string) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
