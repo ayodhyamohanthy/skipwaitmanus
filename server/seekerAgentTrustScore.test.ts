@@ -61,6 +61,7 @@ function makeApp(options: {
   paused?: boolean;
   trustScoreDep?: false;
   trustScoreEnabled?: boolean;
+  allowedUser?: (userId: number) => boolean;
   summaryResult?: TwoSidedScoringSummaryResult;
   summaryError?: unknown;
 } = {}): Harness {
@@ -86,7 +87,7 @@ function makeApp(options: {
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
     enabled: () => options.enabled ?? true,
-    allowedUser: userId => userId === 7,
+    allowedUser: options.allowedUser ?? (userId => userId === 7),
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
     listCompanies: async () => [],
@@ -174,6 +175,18 @@ describe("GET /api/agent/v1/trust-score (D-443 (2))", () => {
       action: "agent.trust_score_read", outcome: "success", userId: 7, grantId: 1,
     }));
     expect(JSON.stringify(app.events)).not.toMatch(/CANARY|73|strong_signal|weak_pitch_readiness|REFERRER/);
+  });
+
+  it("reads the grant owner's own score, never the session identity's or another person's", async () => {
+    const app = makeApp({ grant: grantFor({ userId: 8 }), allowedUser: userId => userId === 8 });
+    const res = await trustScoreRequest(app.app);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ enabled: true, seeker: SEEKER_BLOCK });
+    expect(app.getScoreSummary).toHaveBeenCalledWith(8);
+    expect(app.getScoreSummary).not.toHaveBeenCalledWith(7);
+    expect(app.events).toContainEqual(expect.objectContaining({
+      action: "agent.trust_score_read", outcome: "success", userId: 8, grantId: 1,
+    }));
   });
 
   it("lets a send-scope grant read the same route and response (no send, draft or scope needed)", async () => {
