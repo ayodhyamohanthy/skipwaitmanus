@@ -149,4 +149,4 @@ re-sync; it is a docs-only packet and stamp update.
 
 ## Status
 
-- QUALITY-newer-routes-identity: todo — registered by CEO review (D-1054) — 2026-12-22.
+- QUALITY-newer-routes-identity: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 81e0 — 2026-12-22 — branch agent/queue/quality-newer-routes-identity.
