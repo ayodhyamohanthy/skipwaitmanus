@@ -51,7 +51,9 @@ export const JOBS_INDEX_CHECKED_ACTION = "jobs_index.checked";
  */
 export const JOBS_INDEX_RECORDED_CHECKED_ACTION = "jobs_index.recorded_checked";
 
-export const JOBS_INDEX_PROVIDERS = jobCatalogProviderSchema.options;
+// D-1030: a SuccessFactors tenant is named by its host, not by a board token on a canonical root, so it is a catalog
+// provider without being a jobs-index board provider. The index contract keeps its seven canonical roots.
+export const JOBS_INDEX_PROVIDERS = jobCatalogProviderSchema.options.filter(provider => provider !== "successfactors");
 export const jobsIndexProviderSchema = jobCatalogProviderSchema;
 export type JobsIndexProvider = z.infer<typeof jobsIndexProviderSchema>;
 
