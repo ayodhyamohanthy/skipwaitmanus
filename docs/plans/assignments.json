@@ -18379,6 +18379,32 @@
       "epic": "D-212"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-verify-moving-main.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-951",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "REL-verify-moving-main",
+      "title": "Release verification under a busy deploy queue: verify the live release when web and API match their expected deploy heads, and treat a mid-smoke switch as inconclusive instead of skipping every run (D-951)",
+      "lane": "rel-verify-moving-main",
+      "branch": "agent/queue/rel-verify-moving-main",
+      "owns": [
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/release-verify-catch-up.yml",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/release-smoke.mjs",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-verify-moving-main.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-951 (follow-up to D-551/D-240). All 32 Release verify runs 18:26-21:05 UTC on 17 Dec planned action=superseded while serialized Deploy API/Web runs stayed active; 12 main commits had no release/verified; incident #3011 held light 7 and runtime landings until a CEO-review manual smoke verified live web 5185fbe4/API ff9953a5 (18/18 PASS). Allow verification when live web equals expectedWebSha and live API equals expectedApiSha even while newer deploy runs are queued; after the smoke re-read both live SHAs and treat a switch as inconclusive (no status, no incident). Keep D-240 never-fail-on-moving-site, D-551 catch-up, existing failure path, deploy-workflow behaviour, timeouts, secrets and production writes."
+    },
+    {
       "id": "OPS-github-settings",
       "title": "Owner settings: main-protection's admin bypass scope re-read (recorded `always` on Oct 22, unverified since the Oct 27 ruleset change) and limited to pull requests; merge queue on; squash and rebase off; secret scanning, push protection and CodeQL on; new checks into the ruleset after 3 green days; watchdog secrets; Sentry alert rule (D-212 (6))",
       "row": "D-212",
