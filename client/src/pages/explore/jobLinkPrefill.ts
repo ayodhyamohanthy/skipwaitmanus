@@ -87,9 +87,22 @@ export function jobLinkLine(input: { url: string; preview: JobLinkPreview | null
     const name = owner?.name ?? preview.companyName?.trim() ?? preview.companyDomain;
     return preview.roleTitle ? `From the posting: ${preview.roleTitle} at ${name}` : `From the posting: a role at ${name}`;
   }
+  // Owner, 21 Dec 2026: a link that sits on the company's own domain has already been placed, so the
+  // reachability line changes nothing the seeker can do and would say "we could not reach" beside
+  // "Matches <company>'s careers site". The line keeps its place for a link we cannot place at all.
+  if (company !== null && linkHost(url) !== "" && domainBelongsToCompany(linkHost(url), company.domains)) return null;
   const reason = preview?.reason?.trim();
   const fallback = "You can still send it; we check the company when you send.";
   return reason ? `${reason} ${fallback}` : fallback;
+}
+
+/** The lowercased host of a valid link, without a leading www., or "" when it has none. */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 const DEBOUNCE_MS = 450;
