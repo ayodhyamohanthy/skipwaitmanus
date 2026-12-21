@@ -75,16 +75,26 @@
           window.__swEmployerBilling = { at: Date.now(),
             account: fetch("/api/employer/account", { credentials: "include" }),
             spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
-        } else if (location.pathname === "/requests" && localStorage.getItem("sw-signed-in") === "1") {
+        } else if (location.pathname === "/requests") {
           // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
           // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
           // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
-          // the shell and app download. The server enforces the session; the page takes each answer once
-          // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
+          // the shell and app download. Do not gate on the sw-signed-in localStorage hint: a valid cookie session
+          // can exist before this browser has ever run the app (live QA signs in by API; an email link opens a
+          // fresh tab), and that hint is absent there, so /requests used to fall back to the serial reads. The
+          // server enforces the session; a signed-out visit costs three tiny 401 GETs and shows the same sign-in
+          // prompt, while the page takes each signed-in answer once (fetchMyRequests, fetchOpenReferralInbox,
+          // fetchSkippyAvailable) and otherwise asks again.
           window.__swRequests = { at: Date.now(),
             mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
             interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
             skippy: fetch("/api/skippie/access", { credentials: "include" }) };
+          // PERF-requests-usable / BUG-2665: auth.me is the gate that holds every /requests line until
+          // it answers (isLoaded). Starting it here overlaps the server read with the shell and entry
+          // download; main.tsx takes this answer once for the matching cookie-authenticated batch and
+          // otherwise asks the server normally.
+          window.__swAuthMe = { at: Date.now(),
+            response: fetch("/api/trpc/auth.me?batch=1&input=" + encodeURIComponent('{"0":{"json":null,"meta":{"values":["undefined"]}}}'), { credentials: "include" }) };
         } else if (location.pathname === "/explore") {
           // PERF-phone-budget-2500 (#2239): /explore's directory and default-location reads start with the
           // HTML, in parallel with the entry and route chunks, instead of after auth.me and the first render.
