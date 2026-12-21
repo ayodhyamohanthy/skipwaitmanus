@@ -420,6 +420,16 @@ describe("job explorer SQL plan", () => {
 });
 
 describe("job explorer store", () => {
+  // BACKEND-39: a cached aggregate can be smaller than the offset a seeker is on once rows expire. That
+  // used to throw "Invalid job search page" and become a 500 on the seeker's main path.
+  it("answers an empty page when the offset is past a total that moved, instead of throwing", async () => {
+    const test = fixture({ total: 10, rows: [row()] });
+    const result = await test.store.results(query({ offset: 50 }));
+    expect(result.jobs).toEqual([]);
+    expect(result.total).toBe(10);
+    expect(result.nextOffset).toBeNull();
+  });
+
   it("parses full totals/facets, deduplicates locations, strips internal IDs and loads page-only presence", async () => {
     const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
     const result = await test.store.results(query());
@@ -2520,6 +2530,8 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
       { kind: "country", id: 7, name: "United Kingdom", asciiName: "United Kingdom", aliases: ["United Kingdom", "UK", "GB"], countryCode: "GB", population: 67_000_000 },
       { kind: "country", id: 8, name: "India", asciiName: "India", aliases: ["India", "IN"], countryCode: "IN", population: 1_400_000_000 },
       { kind: "country", id: 9, name: "Argentina", asciiName: "Argentina", aliases: ["Argentina", "AR"], countryCode: "AR", population: 46_000_000 },
+      { kind: "country", id: 12, name: "Suriname", asciiName: "Suriname", aliases: ["Suriname", "SR", "SUR"], countryCode: "SR", population: 600_000 },
+      { kind: "country", id: 13, name: "Bosnia and Herzegovina", asciiName: "Bosnia and Herzegovina", aliases: ["Bosnia and Herzegovina", "BA", "BIH"], countryCode: "BA", population: 3_200_000 },
       { kind: "region", id: 10, name: "Santiago del Estero", asciiName: "Santiago del Estero", aliases: [], countryCode: "AR", regionCode: "AR.22", population: 0 },
       { kind: "region", id: 11, name: "England", asciiName: "England", aliases: [], countryCode: "GB", regionCode: "GB.ENG", population: 0 },
       { kind: "city", id: 100, name: "Santiago del Estero", asciiName: "Santiago del Estero", aliases: ["SDE"], countryCode: "AR", regionCode: "AR.22", population: 400_000, latitude: -27.78, longitude: -64.26, featureCode: "PPL" },
@@ -2531,6 +2543,8 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
     "qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer",
     "qa analyst", "qa lead", "qa manager", "qa intern", "qa automation engineer",
     "hr executive", "hr recruiter", "bi developer", "ai researcher",
+    "sr software engineer", "sr engineer", "sr developer", "sr product manager", "sr data analyst",
+    "sr manager", "sr recruiter", "sr qa engineer", "ba analyst", "ba manager", "ba lead", "ba business analyst",
   ])("D-876: q=%j searches the typed words with no split and no company lookup", async q => {
     const test = fixture({ total: 261, places: abbreviationPlaceResolver });
     const result = await test.store.results(query({ q }));
@@ -2569,6 +2583,36 @@ describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbrevia
     const result = await test.store.results(query({ q: "uk engineer" }));
     expect(result.splitQuery).toBe("engineer");
     expect(result.splitLocation).toBe("uk");
+  });
+
+  it("D-906: q=sr software engineer and q=ba analyst keep an explicit location with no split", async () => {
+    for (const [q, location] of [["sr software engineer", "India"], ["ba analyst", "India"]] as const) {
+      const plain = fixture({ total: 261, rows: [row(91)], places: abbreviationPlaceResolver });
+      const located = fixture({ total: 261, rows: [row(91)], vocabulary: [{ locations: '["India"]', workMode: "hybrid" }], places: abbreviationPlaceResolver });
+      const plainResult = await plain.store.results(query({ q }));
+      const locatedResult = await located.store.results(query({ q, location }));
+      expect(plainResult.splitQuery, q).toBeUndefined();
+      expect(plainResult.splitLocation, q).toBeUndefined();
+      expect(locatedResult.splitQuery, q).toBeUndefined();
+      expect(locatedResult.splitLocation, q).toBeUndefined();
+      expect(plainResult.jobs.map(job => job.id), q).toEqual(locatedResult.jobs.map(job => job.id));
+    }
+  });
+
+  it("D-906: q=sr engineer in london still splits the place London", async () => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }], places: abbreviationPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "sr engineer in london" }));
+    expect(result.splitQuery).toBe("sr engineer");
+    expect(result.splitLocation).toBe("london");
+  });
+
+  it("D-906: q=engineer in suriname still splits the place Suriname", async () => {
+    const test = fixture({ total: 470, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }], places: abbreviationPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "engineer in suriname" }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("suriname");
   });
 });
 

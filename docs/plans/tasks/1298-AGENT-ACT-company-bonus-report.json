@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-company-bonus-report",
+  "title": "An agent acting for a signed-in person cannot report a wrong company referral-bonus figure: the report route is session-only and the agent API has no company-bonuses route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-company-bonus-report.md",
+  "tier": 2,
+  "lane": "agent-act-company-bonus-report",
+  "branch": "agent/queue/agent-act-company-bonus-report",
+  "status": "todo",
+  "syncedTo": "D-978",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentCompanyBonusReports.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-company-bonus-report.md",
+    "docs/plans/tasks/1298-AGENT-ACT-company-bonus-report.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-978 CEO review (agent readiness, D-443; D-874, D-374, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9110c138a): the live signed-in action Report a wrong figure on the company referral-programme line (CompanyBonusLine client/src/pages/explore/CompanyBonusLine.tsx:12-35, ExploreCompany.tsx:117; ReportBonusFigure.tsx:50 posts { reason, note?, suggestedSourceUrl? } to POST /api/company-bonuses/:slug/reports) is session-only (server/referralBonusRoutes.ts:149-172, deps.resolveIdentity; 401 without a session) and enabled in production (BONUS_PAGES_ENABLED=true in wrangler.jsonc:105, VITE_BONUS_PAGES=true in .github/workflows/deploy-pages.yml:104), but the agent grant surface (server/seekerAgentRoutes.ts) has no company-bonuses route; live 21 Dec 2026: GET /api/company-bonuses 200 {\"bonuses\":[]}, POST /api/company-bonuses/google/reports with an unusable swa_ bearer 401 Sign in to report a wrong figure, POST /api/agent/v1/company-bonuses/google/reports 404 Not found, GET /api/agent/v1/company-bonuses 404. Fix per packet docs/plans/AGENT-ACT-company-bonus-report.md: add POST /api/agent/v1/company-bonuses/:slug/reports to server/seekerAgentRoutes.ts behind deps.enabled(), agentGuard and a route-level rate limit, requiring the send scope, reusing bonusReportInputSchema (reason in BONUS_REPORT_REASONS, note <=280, https suggestedSourceUrl), the slug check, hidden/unknown 404, the same 5-per-canonical-person-per-24h cap with BONUS_REPORT_LIMIT_MESSAGE 429 on limit, 201 { ok: true }, and an agent event that never records the note or suggested URL; wire companyBonusReports in server/seekerAgentDeps.ts; add AGENT_ERROR.companyBonusReportScope and a strict response schema in shared/seekerAgents.ts; red-first tests in server/seekerAgentCompanyBonusReports.test.ts; document the route in client/public/llms.txt and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-company-bonus-report.md."
+}
