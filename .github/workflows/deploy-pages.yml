@@ -64,9 +64,18 @@ jobs:
     needs: release-gate
     runs-on: ubuntu-latest
     steps:
-      # Full history: the classifier diffs before..head and the API wait checks ancestry.
+      # REL-web-follows-api (D-212, owner 21 Dec 2026): deploy the commit the live API already serves, not the
+      # tip. "The web is never newer than the API" then holds by construction instead of by waiting: a Pages run
+      # for the tip used to wait twelve minutes for an API that may never reach it while main merges faster than
+      # CI finishes, and every such run failed closed. Fails closed itself: an unreadable API stops the run here.
+      - name: Resolve the web deploy target from the live API
+        id: target
+        run: node scripts/rollbackTarget.mjs web-target
+
+      # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ steps.target.outputs.sha }}
           fetch-depth: 0
 
       # REL-rollback-skew (D-212): does this push change what the API runs?
@@ -92,7 +101,7 @@ jobs:
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
           VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
-          VITE_GIT_COMMIT_SHA: ${{ github.sha }}
+          VITE_GIT_COMMIT_SHA: ${{ steps.target.outputs.sha }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}
           # D-394 (owner, Nov 24): company search-as-you-type with worldwide discovery is live.
@@ -124,11 +133,12 @@ jobs:
       # descendant. Fail closed: no 200 `state: "ready"` answer within 12 minutes (a
       # timeout, a 5xx, a 401, an HTML body) fails this step, so the Pages deploy below is
       # skipped and the live web keeps the release its API is running.
-      - name: Wait for the live API to run this commit
+      # The backstop, not the normal path: the target above is already the API's commit, so this converges on
+      # the first poll unless the API moved backwards during this run - which is what a rollback looks like.
+      - name: Wait for the live API to still run this commit
         id: api-wait
-        if: steps.api-changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
           # DEPLOY-web-api-wait-bound: this step holds a runner for as long as it waits. At 45 minutes, one web
           # deploy that ran ahead of its API held a slot for three quarters of an hour while 95 runs queued
           # behind it (run 50685083857, 21 Dec 2026). Twelve minutes covers an API rollout that has started; a
@@ -144,8 +154,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.workflow }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
-          msg="API did not converge on ${GITHUB_SHA} within 12 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          msg="The web was NOT deployed (REL-rollback-skew): it wanted to serve ${TARGET_SHA}, the commit the live API served when this run started, and the API no longer runs it or a descendant. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           echo "::error::${msg}"
           echo "### ${msg}" >> "$GITHUB_STEP_SUMMARY"
           title="Deploy failed: ${WORKFLOW}"
@@ -162,6 +173,8 @@ jobs:
       - name: Re-check green CI before deploying
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The commit this run ships, not the tip: the target is an older commit when the API is behind main.
+          GITHUB_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
       - name: Deploy to Cloudflare Pages
@@ -170,9 +183,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify live site carries the pushed commit
+      - name: Verify live site carries the deployed commit
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
         run: |
           for i in $(seq 1 10); do
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
@@ -186,7 +199,7 @@ jobs:
         if: always()
         run: |
           printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+            "${{ github.workflow }}" "${{ steps.target.outputs.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always()
@@ -206,7 +219,7 @@ jobs:
             const title = `Deploy failed: ${{ github.workflow }}`;
             const { owner, repo } = context.repo;
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
-            const sha = `${{ github.sha }}`;
+            const sha = `${{ steps.target.outputs.sha }}`;
             const liveCommitOf = async () => {
               try {
                 const res = await fetch('https://skipwait.me/', { headers: { 'cache-control': 'no-cache' } });
