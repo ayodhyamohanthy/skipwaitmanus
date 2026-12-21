@@ -643,8 +643,8 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-production-sample",
-      "status": "todo",
-      "syncedTo": "D-980",
+      "status": "owner",
+      "syncedTo": "D-999",
       "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
@@ -18379,6 +18379,32 @@
       "epic": "D-212"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-verify-moving-main.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-951",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "REL-verify-moving-main",
+      "title": "Release verification under a busy deploy queue: verify the live release when web and API match their expected deploy heads, and treat a mid-smoke switch as inconclusive instead of skipping every run (D-951)",
+      "lane": "rel-verify-moving-main",
+      "branch": "agent/queue/rel-verify-moving-main",
+      "owns": [
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/release-verify-catch-up.yml",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/release-smoke.mjs",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-verify-moving-main.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-951 (follow-up to D-551/D-240). All 32 Release verify runs 18:26-21:05 UTC on 17 Dec planned action=superseded while serialized Deploy API/Web runs stayed active; 12 main commits had no release/verified; incident #3011 held light 7 and runtime landings until a CEO-review manual smoke verified live web 5185fbe4/API ff9953a5 (18/18 PASS). Allow verification when live web equals expectedWebSha and live API equals expectedApiSha even while newer deploy runs are queued; after the smoke re-read both live SHAs and treat a switch as inconclusive (no status, no incident). Keep D-240 never-fail-on-moving-site, D-551 catch-up, existing failure path, deploy-workflow behaviour, timeouts, secrets and production writes."
+    },
+    {
       "id": "OPS-github-settings",
       "title": "Owner settings: main-protection's admin bypass scope re-read (recorded `always` on Oct 22, unverified since the Oct 27 ruleset change) and limited to pull requests; merge queue on; squash and rebase off; secret scanning, push protection and CodeQL on; new checks into the ruleset after 3 green days; watchdog secrets; Sentry alert rule (D-212 (6))",
       "row": "D-212",
@@ -34179,6 +34205,53 @@
         "docs/plans/assignments.json"
       ],
       "note": "Fixes incident: #4262\nD-998 CEO review (D-515 stand-in, board's red/blocked rows focus; D-212, D-509, D-520 (5), D-376, D-977, D-890, D-437, D-434, D-200, D-085): live 21 Dec 2026: Deploy API run 50739209890 (workflow_dispatch on 2ebb076f27, created 05:58:08Z) printed resolve-target 'deploy target: 97e995abe920f5c74fe16ea77fadc933ea8b5c90' and release-gate env 'GITHUB_SHA: 97e995abe920f5c74fe16ea77fadc933ea8b5c90', but the verdict was 'RELEASE GATE REFUSED (api): 2ebb076f272c38648bbc87ee0cb4246bc088218b — every CI run of 2ebb076f27 was cancelled or skipped (CI run 50739094243 (attempt 1, push))' — the run's own commit, not the resolved target; Deploy API run 50730608415 (head 20318d5d9) printed resolve-target 'deploy target: 2f9c8e2231a0ffd4f756adba3445f91695018cf8' and release-gate env 'GITHUB_SHA: 2f9c8e223...' but the verdict was 'RELEASE GATE PASS (api): 20318d5d995d89258325fb35b541e418fca2d0a6 — CI run 50730556071 ... succeeded on 20318d5d9' while the deploy job checked out and deployed the target 2f9c8e223 (.github/workflows/deploy-api.yml:299); GitHub Actions does not let a workflow env: override the default GITHUB_SHA (the runner prints the override in the env block but the process gets the workflow commit) and scripts/require-green-release.mjs:325 reads env.GITHUB_SHA as the commit to judge; the two re-checks (:271, :351) pass no target at all. Consequence: the API stayed on 528555206, Deploy Web run 50734935352 for 97e995abe failed 'API WAIT DID NOT CONVERGE: 97e995abe — the live API runs 528555206' and opened incident #4262 at 06:23:17Z; live release lights 4 and 7 are red and landings are held (D-212, D-520 (5)). Fix per packet docs/plans/DEPLOY-gate-target-sha.md: in scripts/require-green-release.mjs read the commit to judge from RELEASE_TARGET_SHA when it is a full 40-hex SHA else GITHUB_SHA (keep workflowSha: env.GITHUB_SHA for the recovery schema comparison; --recovery keeps RECOVERY_COMMIT); in .github/workflows/deploy-api.yml pass RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }} to all three gate invocations (release-gate :187-192, migrate-db re-check :268-271, deploy re-check :347-351); leave deploy-pages.yml unchanged (no resolve-target; it ships github.sha); red-first tests in scripts/requireGreenRelease.test.ts (RELEASE_TARGET_SHA wins, GITHUB_SHA fallback, malformed/empty falls back, workflowSha stays GITHUB_SHA, workflow shape pin on all three steps). No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-gate-target-sha.md."
+    },
+    {
+      "id": "PROCESS-decision-id-4digit",
+      "title": "The decision register has run out of 3-digit IDs and the parser rejects D-1000: widen the picker's D-nnn checks to three or more digits with red-first tests",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-decision-id-4digit.md",
+      "tier": 2,
+      "lane": "process-decision-id-4digit",
+      "branch": "agent/queue/process-decision-id-4digit",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskPriority.mjs",
+        "scripts/nextTask.test.ts",
+        "scripts/nextTaskPriority.test.ts",
+        "scripts/nextTaskCompactBoard.test.ts",
+        "docs/plans/PROCESS-decision-id-4digit.md",
+        "docs/plans/tasks/1335-PROCESS-decision-id-4digit.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, register tooling; D-166, D-202, D-509, D-949, D-997, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 551a1bebf): scripts/nextTaskCore.mjs:909 parseDecisionRegister rejects any row id not matching /^D-\\d{3}$/ (row id \"D-1000\" is not D-nnn), :944 syncedTo must match /^D-\\d{3}$/, :1155 block-evidence decisions must match /^D-\\d{3}$/, scripts/nextTaskPriority.mjs:102 DECISION_ID = /^D-\\d{3}$/, scripts/nextTask.test.ts:92 and scripts/nextTaskCompactBoard.test.ts:78 use D-\\d{3}; main's newest decision is D-997 and open PRs claim D-996 (#4236), D-997 (#4228), D-998 (#4248, #4234) and D-999 (#4251, #4242), so the next ID by the register rule (highest existing + 1) is D-1000, which the parser rejects; scripts/decision-id-check.mjs already accepts 4-digit IDs (ROW_ID /^\\| (D-(\\d+)) \\|/, padStart(3)). This row is registered without a new decision row because the register cannot parse D-1000 yet; syncedTo is D-997. Fix per packet docs/plans/PROCESS-decision-id-4digit.md: widen the three checks in scripts/nextTaskCore.mjs and DECISION_ID in scripts/nextTaskPriority.mjs to /^D-\\d{3,}$/; red-first tests in scripts/nextTask.test.ts (parseDecisionRegister reads D-1000 after D-999 with number 1000; validateAssignments accepts syncedTo D-1000 and rejects D-10; block evidence accepts D-1000), scripts/nextTaskPriority.test.ts (priorityBy D-1000 accepted) and scripts/nextTaskCompactBoard.test.ts (compact board prints D-1000); update the test helper regex at nextTask.test.ts:92. No server, API shape, database schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-decision-id-4digit.md."
+    },
+    {
+      "id": "REFER-copy-failure-message",
+      "title": "Referrer copy buttons fail silently when the clipboard is unavailable: GoalWallLink Copy link / Copy share line and GoalCreateDrive Copy drive link show no message on failure (D-019, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-copy-failure-message.md",
+      "tier": 2,
+      "lane": "refer-copy-failure-message",
+      "branch": "agent/queue/refer-copy-failure-message",
+      "status": "todo",
+      "syncedTo": "D-998",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "client/src/pages/goal/drives/referralDrives.test.tsx",
+        "docs/plans/REFER-copy-failure-message.md",
+        "docs/plans/tasks/1337-REFER-copy-failure-message.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey copy; D-019, D-437, D-153, D-434, D-200, D-085): code read 21 Dec 2026 (main 8b7e3208d): client/src/pages/goal/wall-link/GoalWallLink.tsx:75-77 catches navigator.clipboard.writeText failure and sets copied to null, so the Copy link (:108) and Copy share line (:119) buttons show no message at all; client/src/pages/goal/drives/GoalCreateDrive.tsx:190-199 catches and sets copied false, so the Copy drive link button (:241) stays Copy drive link with no message; the sibling GoalReferralLinkPanel.tsx:124 already shows Copy is unavailable in this browser. Select the link above and copy it. Fix per packet docs/plans/REFER-copy-failure-message.md: in GoalWallLink.tsx add a copyError state (link | line | null), clear it before each attempt, set copied(kind) on success and on failure set copied(null) and copyError(kind), and render Copy is unavailable in this browser. Select the link and copy it. / Select the line and copy it. beside the buttons; in GoalCreateDrive.tsx add a copyFailed state, set it on failure and render Copy is unavailable in this browser. Select the drive link and copy it. beside Copy drive link; red-first tests in GoalWallLink.test.tsx and referralDrives.test.tsx (clipboard rejects -> plain message; clipboard resolves -> existing copied confirmation). Registered without a new decision row because the register parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo is D-998. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-copy-failure-message.md."
     }
   ]
 }
