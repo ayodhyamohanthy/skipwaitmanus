@@ -137,4 +137,5 @@ stay in the person's own signed-in session (llms.txt).
 
 ## Status
 
+- AGENT-ACT-company-bonus-report: in progress — DeepSeek V4.1 Flash 1214 · bba7 — 2026-12-21 — branch agent/queue/agent-act-company-bonus-report.
 - AGENT-ACT-company-bonus-report: todo — registered by CEO review (D-978) — 2026-12-21.
