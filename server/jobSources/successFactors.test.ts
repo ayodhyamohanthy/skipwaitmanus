@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import {
+  SUCCESS_FACTORS_PAGE_SIZE,
+  decodeHtmlText,
+  parseSuccessFactorsJobs,
+  successFactorsDate,
+  successFactorsPageUrl,
+  successFactorsTotal,
+} from "./successFactors";
+
+// Shape taken verbatim from southasiacareers.deloitte.com/search/?q=&startrow=0 on 21 Dec 2026: each row carries
+// the title twice (a desktop copy and a mobile copy), which is why a naive read double-counts.
+const ROW_ONE = `<tr class="data-row">
+  <td class="colTitle" headers="hdrTitle">
+    <span class="jobTitle hidden-phone"><a href="/job/Bengaluru-Assistant-Manager-Fullstack-Java/58341944/" class="jobTitle-link">Assistant Manager | Fullstack Java | Hyderabad | Engineering as a Service/ Operate</a></span>
+    <div class="jobdetail-phone visible-phone">
+      <span class="jobTitle visible-phone"><a class="jobTitle-link" href="/job/Bengaluru-Assistant-Manager-Fullstack-Java/58341944/">Assistant Manager | Fullstack Java | Hyderabad | Engineering as a Service/ Operate</a></span>
+      <span class="jobLocation visible-phone"><span class="jobLocation">Bengaluru, IN</span></span>
+      <span class="jobDate visible-phone">Dec 21, 2026</span>
+    </div>
+  </td>
+  <td class="colLocation"><span class="jobLocation">Bengaluru, IN</span></td>
+  <td class="colDate"><span class="jobDate">Dec 21, 2026</span></td>
+</tr>`;
+
+const ROW_TWO = `<tr class="data-row">
+  <td class="colTitle" headers="hdrTitle">
+    <span class="jobTitle hidden-phone"><a href="/job/Mumbai-Manager-CISSP-Mumbai-Cyber-Strategy-&amp;-Transformation/60105944/" class="jobTitle-link">Manager | CISSP | Mumbai | Cyber Strategy &amp; Transformation</a></span>
+  </td>
+  <td class="colLocation"><span class="jobLocation">Mumbai, IN</span></td>
+  <td class="colDate"><span class="jobDate">Dec 20, 2026</span></td>
+</tr>`;
+
+const PAGE = `<html><body><table><tbody>${ROW_ONE}${ROW_TWO}</tbody></table>
+<span class="paginationLabel" aria-label="Results 1 – 25">Results <b>1 – 25</b> of <b>2487</b></span></body></html>`;
+
+describe("SuccessFactors career sites (issue #4408)", () => {
+  it("reads each row once, with the posting's own id, location and date", () => {
+    const jobs = parseSuccessFactorsJobs(PAGE, "https://southasiacareers.deloitte.com");
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]).toMatchObject({
+      externalId: "58341944",
+      title: "Assistant Manager | Fullstack Java | Hyderabad | Engineering as a Service/ Operate",
+      rawLocation: "Bengaluru, IN",
+      locations: ["Bengaluru, IN"],
+      applyUrl: "https://southasiacareers.deloitte.com/job/Bengaluru-Assistant-Manager-Fullstack-Java/58341944/",
+      publishedAt: "2026-12-21T00:00:00.000Z",
+    });
+    // The entity in the path and in the title is decoded, not carried through as "&amp;".
+    expect(jobs[1].title).toBe("Manager | CISSP | Mumbai | Cyber Strategy & Transformation");
+    expect(jobs[1].applyUrl).toContain("/job/Mumbai-Manager-CISSP-Mumbai-Cyber-Strategy-&-Transformation/60105944/");
+  });
+
+  it("reads the portal's own total, which is the number the acceptance compares against", () => {
+    expect(successFactorsTotal(PAGE)).toBe(2487);
+    expect(successFactorsTotal("<html>no label here</html>")).toBeNull();
+  });
+
+  it("paginates by startrow, 25 rows a page", () => {
+    expect(SUCCESS_FACTORS_PAGE_SIZE).toBe(25);
+    expect(successFactorsPageUrl("https://southasiacareers.deloitte.com", 0)).toBe("https://southasiacareers.deloitte.com/search/?q=&startrow=0");
+    expect(successFactorsPageUrl("https://southasiacareers.deloitte.com/", 50)).toBe("https://southasiacareers.deloitte.com/search/?q=&startrow=50");
+  });
+
+  it("drops a row with no posting id rather than inventing one", () => {
+    const noId = ROW_ONE.replace(/\/58341944\//g, "/");
+    expect(parseSuccessFactorsJobs(noId, "https://example.successfactors.com")).toEqual([]);
+  });
+
+  it("returns nothing for a page with no rows, and never throws on junk", () => {
+    expect(parseSuccessFactorsJobs("", "https://x.example")).toEqual([]);
+    expect(parseSuccessFactorsJobs("<html><body>Search results unavailable</body></html>", "https://x.example")).toEqual([]);
+  });
+
+  it("parses the portal's date format and refuses anything else", () => {
+    expect(successFactorsDate("Dec 21, 2026")).toBe("2026-12-21T00:00:00.000Z");
+    expect(successFactorsDate("21/12/2026")).toBeNull();
+    expect(successFactorsDate(null)).toBeNull();
+  });
+
+  it("decodes the entities a title carries and strips tags", () => {
+    expect(decodeHtmlText("Manager &amp; Director &lt;SAP&gt;")).toBe("Manager & Director <SAP>");
+    expect(decodeHtmlText("  spaced   out  ")).toBe("spaced out");
+  });
+});
