@@ -117,4 +117,4 @@ the stores stay unchanged.
 
 ## Status
 
-- ENTRY-wall-link: todo — registered by D-928 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- ENTRY-wall-link: in progress — DeepSeek V4.1 Flash · b94b — 2026-12-21 — branch agent/queue/entry-wall-link.
