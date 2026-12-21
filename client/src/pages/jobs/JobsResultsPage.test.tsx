@@ -16,7 +16,10 @@ vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
   get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
 }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, openSignIn }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
@@ -86,6 +89,26 @@ describe("catalog jobs goal page", () => {
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
+  });
+
+  it("shows the employee invitation and the no-referrer share prompt on a job detail", async () => {
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    const invitation = screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." });
+    expect(invitation.getAttribute("href")).toBe("/refer");
+    expect(screen.getByText("Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.")).toBeTruthy();
+    expect(screen.getByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy job link" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
+  });
+
+  it("keeps the employee invitation but drops the share prompt when the company has referrers", async () => {
+    window.history.replaceState(null, "", "/jobs?job=2");
+    respond(); mount();
+    await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
+    expect(screen.getByRole("link", { name: "Work at Synthetic Co? Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect(screen.queryByText("Know someone at Synthetic Co? Share this page so your request reaches them sooner.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy job link" })).toBeNull();
   });
 
   it("shows server disjunctive counts and preserves a selected zero-count location without inventing a suggestion count", async () => {
