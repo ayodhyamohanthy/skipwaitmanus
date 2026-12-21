@@ -385,6 +385,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     const updated = await deps.store.markSourceVerified(id, { lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))() });
     if (!updated) return res.status(404).json({ error: "Unknown job source" });
     void deps.recordActivity?.({ actorUserId, action: "job_source.verified", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+    // PERF-source-never-synced: verifying a board proves it, so publish it now through the sweep's write path
+    // rather than leaving the row to the next hourly run.
+    if (enabled) deps.maybeRefresh({ ...updated });
     return res.json({ source: { ...updated, jobs: read.jobs } });
   }
 
@@ -447,6 +450,14 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       status: "verified", lastCount: read.jobs, lastFetchedAt: null,
     });
     void deps.recordActivity?.({ actorUserId, action: "job_source.created", outcome: "success", resourceType: "company_job_source", resourceId: source.id }).catch(() => undefined);
+    // PERF-source-never-synced (owner 21 Dec 2026): the proof read the board, it did not publish its jobs, so a new
+    // source waited for the hourly sweep and could sit verified and empty for hours. Publish now - through the
+    // sweep's own write path (`syncOneSource` via maybeRefresh), never a second one, so the completeness rules and
+    // the dedupe plan are the ones that already guard the catalog.
+    if (enabled) {
+      const created = await deps.store.findSourceById(source.id).catch(() => null);
+      if (created) deps.maybeRefresh({ ...created });
+    }
     return res.status(201).json({ source: { ...source, jobs: read.jobs } });
   }
 }
