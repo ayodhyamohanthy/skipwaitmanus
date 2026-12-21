@@ -111,5 +111,4 @@ conversation surfaces; `AGENT-ACT-blocks` (D-722) is the agent API for blocks.
 
 ## Status
 
-- `REFER-report-block-entry`: registered by CEO review D-984 on 21 Dec 2026 (main `9b2c34d69`);
-  build not started.
+- `REFER-report-block-entry`: in progress — DeepSeek V4.1 Flash · b94b — 2026-12-21 — branch agent/queue/refer-report-block-entry

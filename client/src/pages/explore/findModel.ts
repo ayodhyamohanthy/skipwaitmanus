@@ -120,7 +120,8 @@ export function roleTitleFromUrl(url: string): string | null {
 /** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132) and the banded allocation (D-219/D-367). */
 export type AskCostQuote = {
   cost: number;
-  totalAvailable: number;
+  /** Null when the server could not read the balance: the price stands, the balance line is unknown (BUG-quote-500). */
+  totalAvailable: number | null;
   shortfall: number;
   level?: number;
   coverageStatus?: "covered" | "waiting_for_company_coverage";

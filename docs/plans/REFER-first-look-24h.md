@@ -5,7 +5,7 @@
 | Task / tier | `REFER-first-look-24h` / Tier 2 |
 | Lane / branch | `refer-first-look-24h` / `agent/queue/refer-first-look-24h` |
 | Packet | `docs/plans/REFER-first-look-24h.md` |
-| Checked | main `783c70885`, D-1011 |
+| Checked | main `783c70885`, D-1014 |
 | Depends on | none |
 
 ## Why
@@ -134,4 +134,4 @@ next eligible referrers; not an expiry) stay unchanged.
 
 ## Status
 
-- REFER-first-look-24h: todo — registered by CEO review (D-1011) — 2026-12-21.
+- REFER-first-look-24h: todo — registered by CEO review (D-1014) — 2026-12-21.
