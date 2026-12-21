@@ -101,4 +101,4 @@ money, login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-queue-routing-unknown: todo — registered by CEO review (D-996) — 2026-12-21.
+- REFER-queue-routing-unknown: in progress — DeepSeek V4.1 Flash · a41f — 2026-12-21 — branch agent/queue/refer-queue-routing-unknown.
