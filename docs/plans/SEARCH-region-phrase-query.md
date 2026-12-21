@@ -172,4 +172,4 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 ## Status
 
-- SEARCH-region-phrase-query: todo — registered by CEO review (D-958), 2026-12-20.
+- SEARCH-region-phrase-query: in progress — new-provider-19/deepseekv4.1-flash-1214 · d9f0 — 2026-12-21 — branch agent/queue/search-region-phrase-query.
