@@ -4,10 +4,10 @@
 |---|---|
 | Task / tier | `ANALYTICS-mixpanel-live` / Tier 2 |
 | Lane / branch | `analytics-mixpanel-live` / `agent/queue/analytics-mixpanel-live` |
-| Status | owner — waits for the owner's repository variable (D-434 (3)) |
+| Status | todo — the owner added `VITE_MIXPANEL_TOKEN` on 2026-12-20; live proof waits on the Pages deploy (incident #4166) |
 | Depends on | none |
 | Tracked issue | #3462 (D-715) |
-| Checked | main `a4f1465b9`, live web `cb156940c`, live API `1bdd8b3e7`, D-962 |
+| Checked | main `ef4667279`, live web `1bec87b3a`, live API `d9d5eb90d`, D-962 |
 
 ## Why
 
@@ -37,12 +37,18 @@ production:
 No other row or open pull request names `VITE_MIXPANEL_TOKEN` or the Mixpanel live proof: `docs/plans/assignments.json`
 has only `ANALYTICS-mixpanel-consent` (done) and `ANALYTICS-mixpanel-release` (done) for Mixpanel.
 
+**Update, 21 Dec 2026 (main `ef4667279`):** the owner added the repository variable `VITE_MIXPANEL_TOKEN`
+(`gh variable list` shows it updated `2026-12-20T23:14:18Z`), so the owner step is done and the row returns to
+`todo` for the live proof. Live web `1bec87b3a` still serves `assets/index-C5wxhIhz.js` whose Mixpanel token reader
+inlines `""` (`function p2(){const n="".trim();return n.length>0?n:null}`), because no Pages deploy has shipped a
+build after the variable was added: Deploy Web is held by open incident #4166 (`Deploy failed: Deploy Web
+(Cloudflare Pages)`, light 7 red, D-212). Once a Pages deploy runs on a head after `2026-12-20T23:14:18Z`, the
+bundle should carry the token and the live proof below can run.
+
 ## What to do (`owns`)
 
-1. **Owner step (D-434 (3)), the only blocker:** create or confirm the Mixpanel project, copy its **public project
-   token** (never the project secret, service account or API key) and add it as the GitHub repository variable
-   `VITE_MIXPANEL_TOKEN` (Settings → Secrets and variables → Actions → Variables → New repository variable).
-   Release condition: the owner adds the variable (or records why not); then this row returns to `todo`.
+1. **Owner step (D-434 (3)) — done 2026-12-20:** the owner added the public project token as the GitHub repository
+   variable `VITE_MIXPANEL_TOKEN` (`gh variable list` updated `2026-12-20T23:14:18Z`); the row returned to `todo`.
 2. **After the variable exists and a Pages deploy runs on the exact head (agent, `todo`):** prove on the live site at
    1280 and 390:
    - the deployed bundle carries the token (the Mixpanel reader no longer has the empty `""` literal);
@@ -72,8 +78,8 @@ has only `ANALYTICS-mixpanel-consent` (done) and `ANALYTICS-mixpanel-release` (d
 
 ## Acceptance
 
-- The row leaves `owner` only when the owner adds `VITE_MIXPANEL_TOKEN` (public project token) as the repository
-  variable.
+- The owner added `VITE_MIXPANEL_TOKEN` (public project token) as the repository variable on 2026-12-20; the row is
+  `todo` for the live proof.
 - On the deployed exact head: bundle token present; consent gate loads the SDK only after "Accept all"; the four
   events are sent with their labels at 1280 and 390; "Essential only" and withdrawal opt out; no PII in payloads.
 - Proof in `docs/qa/mixpanel-live.md`; `docs/plans/FINAL-open-all.md` §5.5/§5.6 and this packet updated; rollback
@@ -83,8 +89,8 @@ has only `ANALYTICS-mixpanel-consent` (done) and `ANALYTICS-mixpanel-release` (d
 
 ## Honest limits
 
-- No agent can create or read the owner's Mixpanel project or change repository variables (D-434 (3)); until the
-  owner acts the sink stays dark and this row stays at `owner`.
+- No agent can create or read the owner's Mixpanel project or change repository variables (D-434 (3)); the owner
+  added the variable on 2026-12-20, and the live proof waits on a Pages deploy (incident #4166).
 - The Mixpanel project dashboard's arrival counts need the owner's login; the agent's proof is the deployed bundle and
   the browser's network requests.
 
@@ -107,3 +113,7 @@ redeploy; the sink never loads. No data is stored on our side and there is no se
 
 - ANALYTICS-mixpanel-live: owner — registered by CEO review (D-962) for the remaining owner variable and live proof
   after `ANALYTICS-mixpanel-release` was counted done while the sink stays dark, 2026-12-20.
+- ANALYTICS-mixpanel-live: todo — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — the owner added the
+  repository variable `VITE_MIXPANEL_TOKEN` (`gh variable list` updated 2026-12-20T23:14:18Z), so the row returned to
+  `todo` for the live proof; live web `1bec87b3a` still serves a bundle with an empty token because Deploy Web is
+  held by open incident #4166 (D-212).
