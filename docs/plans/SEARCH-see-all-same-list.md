@@ -369,7 +369,7 @@ Code read (main `a1f42bbb1`):
   `shared/jobsResults.ts:117-146,748,791-829,878,888-933`;
   `functions/jobs/index.ts:20-29,65`; `shared/jobsListPageHtml.ts:36,49-70,73-91`;
   `server/jobExplorerStore.ts:220-246,252,659-683`; `server/search.ts:147-215,219-330`.
-- Related rows: `SEARCH-see-all-count` (in progress, shares `UniversalSearchResults.tsx` and
+- Related rows: `SEARCH-see-all-count` (landed, PR #4397; shares `UniversalSearchResults.tsx` and
   `universalSearch.ts`), `EXPLORE-paged-location-copy` (PR #3619 merged; owns `SearchJobList.tsx`
   copy), `EXPLORE-pager-url`, `SEARCH-api-paging`, `SEARCH-location-total`.
 
