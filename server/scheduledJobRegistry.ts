@@ -74,7 +74,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "first-look-release",
-    description: "Opens asks written from a post to the rest of the company once the poster's 48-hour first look lapses without a decision",
+    description: "Opens asks written from a post to the rest of the company once the poster's 24-hour first look lapses without a decision",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createFirstLookRelease(),

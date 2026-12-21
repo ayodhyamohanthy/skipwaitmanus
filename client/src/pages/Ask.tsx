@@ -26,6 +26,8 @@ import {
 } from "@/components/goal";
 import { AskContactFields } from "@/components/ask/AskContactFields";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
+// The poster's first look is one clock (D-220): the sentence below reads it rather than a copy of 24.
+import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { EvidenceChoices } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
@@ -257,7 +259,7 @@ function AskFields({ composer, company, companies, getToken }: { composer: AskCo
           </div>
         ) : null}
         {composer.postSelection ? (
-          <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your referral request first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
+          <p className="text-pretty text-g-meta text-g-ink-3">{`The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
         ) : null}
       </div>
 

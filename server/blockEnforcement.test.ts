@@ -75,7 +75,7 @@ describe("block enforcement on referral surfaces", () => {
     const agent = request(app);
     expect((await agent.post("/api/company-referrals/601/claim").set(auth)).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/save").set(auth).send({ saved: true })).status).toBe(404);
-    expect((await agent.post("/api/company-referrals/601/review").set(auth).send({ decision: "approved", vouchBasis: "known_work" })).status).toBe(404);
+    expect((await agent.post("/api/company-referrals/601/review").set(auth).send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/one-click-review").set(auth).send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/progress").set(auth).send({ status: "intro_made" })).status).toBe(404);
     const withdraw = await agent.post("/api/company-referrals/601/withdraw").set("x-test-user", "seeker");

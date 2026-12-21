@@ -4,6 +4,7 @@ import { resolveMx } from "node:dns/promises";
 import { drizzle } from "drizzle-orm/mysql2";
 import type { Pool } from "mysql2/promise";
 import { getDb } from "./db";
+import { workEmailStorageKeys } from "./workEmailKey";
 import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, limiterKey, otpEmailMessage, reportOtpSend } from "./workEmailOtp";
 
 vi.mock("./db", async () => {
@@ -24,6 +25,10 @@ function connectedDatabase() {
   vi.mocked(getDb).mockResolvedValue(db);
   return { query, db };
 }
+
+/** The code row's own insert, told apart from the send record's insert (P0-email-code-server writes one per send). */
+const codeInserts = (query: ReturnType<typeof connectedDatabase>["query"]) =>
+  query.mock.calls.filter(call => String(call[0]?.sql ?? "").includes("workEmailOtpCodes"));
 
 describe("work email OTP validation", () => {
   it("accepts only plausible company addresses and rejects malformed or consumer ones", () => {
@@ -68,7 +73,7 @@ describe("work email OTP message", () => {
 describe("work email OTP delivery", () => {
   it("stores a code when delivery succeeds after nine seconds", async () => {
     vi.useFakeTimers();
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(() => new Promise<{ sent: boolean; reason: string }>(resolve => {
       setTimeout(() => resolve({ sent: true, reason: "sent" }), 9_000);
@@ -76,7 +81,7 @@ describe("work email OTP delivery", () => {
     const pending = createWorkEmailOtpService({ sendEmail }).sendCode("ref@acme.com");
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await pending).toEqual({ sent: true, reason: "sent" });
-    expect(insert).toHaveBeenCalledOnce();
+    expect(codeInserts(query)).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -102,33 +107,34 @@ describe("work email OTP delivery", () => {
   });
 
   it.each(["delivery_failed", "not_configured"])("does not store a code after %s", async reason => {
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(async () => ({ sent: false, reason }));
     expect(await createWorkEmailOtpService({ sendEmail }).sendCode("ref@acme.com")).toEqual({ sent: false, reason });
-    expect(insert).not.toHaveBeenCalled();
+    expect(codeInserts(query)).toHaveLength(0);
   });
 
   it("normalizes a rejected delivery promise without storing a code", async () => {
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(async () => { throw new Error("network unavailable"); });
     await expect(createWorkEmailOtpService({ sendEmail }).sendCode("ref@acme.com")).resolves.toEqual({ sent: false, reason: "delivery_failed" });
-    expect(insert).not.toHaveBeenCalled();
+    expect(codeInserts(query)).toHaveLength(0);
   });
 
   it("seeker send accepts a gmail address and stores the code, while the referrer plane still refuses it", async () => {
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
     const service = createWorkEmailOtpService({ sendEmail });
     await expect(service.sendCode("asha@gmail.com", { ip: "1.2.3.4", seeker: true })).resolves.toEqual({ sent: true, reason: "sent" });
     expect(sendEmail).toHaveBeenCalledWith({ to: "asha@gmail.com", code: expect.stringMatching(/^\d{6}$/), seeker: true });
-    expect(insert).toHaveBeenCalledOnce();
+    expect(codeInserts(query)).toHaveLength(1);
+    const storedAfterSeekerSend = codeInserts(query).length;
     sendEmail.mockClear(); insert.mockClear();
     await expect(service.sendCode("asha@gmail.com", { ip: "1.2.3.4" })).resolves.toEqual({ sent: false, reason: "invalid_email" });
     expect(sendEmail).not.toHaveBeenCalled();
-    expect(insert).not.toHaveBeenCalled();
+    expect(codeInserts(query)).toHaveLength(storedAfterSeekerSend);
   });
 
   it("seeker verify reaches the code store for a gmail address, referrer plane short-circuits it", async () => {
@@ -339,7 +345,7 @@ describe("sign-in email codes after the P0 (D-491)", () => {
     let clock = at;
     const sendEmail = vi.fn(async () => { clock += 1_234; return { sent: true, reason: "sent", requestId: "zm-req-1" }; });
     await createWorkEmailOtpService({ sendEmail, now: () => clock, logSend: line => lines.push(line) }).sendCode("asha@gmail.com", { ip: "198.51.100.7", seeker: true });
-    expect(lines).toEqual([{ event: "otp_send", plane: "s", latencyMs: 1_234, outcome: "sent", requestId: "zm-req-1" }]);
+    expect(lines).toEqual([{ event: "otp_send", plane: "s", latencyMs: 1_234, outcome: "sent", addressHash: workEmailStorageKeys("asha@gmail.com").write, requestId: "zm-req-1" }]);
     const code = (sendEmail.mock.calls[0] as unknown as [{ code: string }])[0].code;
     expect(JSON.stringify(lines)).not.toContain("asha");
     expect(JSON.stringify(lines)).not.toContain(code);

@@ -51,7 +51,7 @@ describe("a new acceptance must carry exactly one honest answer", () => {
   it("refuses the claimed review's acceptance without an answer, and still declines without one", async () => {
     resetStore({ ask: { referrerId: REFERRER } });
     const server = documentAccessApp();
-    expect((await review(server, REFERRER, { decision: "approved" })).status).toBe(400);
+    expect((await review(server, REFERRER, { decision: "approved", ethicsConfirmed: true })).status).toBe(400);
     expect(events()).toHaveLength(0);
     const declined = await review(server, REFERRER, { decision: "declined" });
     expect(declined.status).toBe(200);
@@ -83,7 +83,7 @@ describe("the answer is stored once on the acceptance it belongs to", () => {
 
   it("claimed review: stores 'Profile match' on the review event", async () => {
     resetStore({ ask: { referrerId: REFERRER } });
-    const response = await review(documentAccessApp(), REFERRER, { decision: "approved", vouchBasis: "profile_match" });
+    const response = await review(documentAccessApp(), REFERRER, { decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" });
     expect(response.status).toBe(200);
     expect(acceptances().map(event => [event.action, event.vouchBasis])).toEqual([["review", "profile_match"]]);
   });

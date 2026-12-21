@@ -9,7 +9,7 @@ import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { askRedirectTarget } from "./lib/fastTrackHandoff";
+import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
@@ -127,6 +127,8 @@ const AdminFlowHealth = lazy(() => import("./pages/AdminFlowHealth"));
 const AdminTokenRecovery = lazy(() => import("./pages/AdminTokenRecovery"));
 const AdminPaymentsReview = lazy(() => import("./pages/AdminPaymentsReview"));
 const AdminCatalogSync = lazy(() => import("./pages/AdminCatalogSync"));
+// COMPANY-directory-create-path (D-573): the guarded admin import for companies with no readable board.
+const AdminCompanyImport = lazy(() => import("./pages/AdminCompanyImport"));
 const AdminApprovalQueue = lazy(() => import("./pages/AdminApprovalQueue"));
 const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
@@ -193,9 +195,7 @@ function Router() {
           <Route path="/request-share/:token" component={RequestShare} />
           <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
-          <Route path="/request">
-            <Redirect to={askRedirectTarget(typeof window === "undefined" ? "" : window.location.search)} />
-          </Route>
+          <Route path="/request" component={RequestRedirect} />
           <Route path="/requests" component={MyRequests} />
           <Route path="/verify">
             <AppShell><Verify /></AppShell>
@@ -383,6 +383,7 @@ function Router() {
           <Route path="/admin/approvals/:kind/:id" component={AdminApprovalRecord} />
           <Route path="/admin/payments" component={AdminPaymentsReview} />
           <Route path="/admin/catalog-sync" component={AdminCatalogSync} />
+          <Route path="/admin/companies-import" component={AdminCompanyImport} />
           <Route path="/admin/privacy-requests" component={AdminPrivacyRequests} />
           <Route path="/admin/flow-health" component={AdminFlowHealth} />
           <Route path="/admin/token-recovery" component={AdminTokenRecovery} />
