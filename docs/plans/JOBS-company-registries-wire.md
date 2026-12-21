@@ -72,4 +72,4 @@ and keeps both changes.
 
 ## Status
 
-- `JOBS-company-registries-wire`: in progress — new-provider-19/deepseekv4.1-flash-1214 · d964 — 2026-12-21 — branch agent/queue/jobs-company-registries-wire.
+- `JOBS-company-registries-wire`: in progress — new-provider-19/deepseekv4.1-flash-1214 · d964 — 2026-12-21 — branch agent/queue/jobs-company-registries-wire — `server/companyDirectoryImport.ts` asks `lookupCompanyRegistries` for each row the plan would add and carries `registryMatches` (ranked legal name, country, official domain, status, record URL), `registryDegraded` and `registrySources` beside the typed name and domain; a failed source or a missing key degrades honestly, a lookup that throws never changes the decision, and a registry answer never creates a company. `COMPANIES_HOUSE_API_KEY` is declared blank in `.env.example`, forwarded in `src/worker.ts` and pinned in `server/configContract.test.ts`. Focused tests 81/81 (9 red first), `pnpm check` clean; full gate, PR, deploy and live readback pending.
