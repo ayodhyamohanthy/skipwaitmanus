@@ -51,7 +51,8 @@ let companyName = "";
 let referrerCookie = "";
 // The released source itself: both switches must read true on disk, and the defaults must use them.
 const flags = [
-  { file: "shared/landingContent.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
+  // PERF-phone-budget-2500-next: the switch lives in landingMeta.ts (re-exported by landingContent.ts).
+  { file: "shared/landingMeta.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
   { file: "client/src/pages/Home.tsx", declaration: "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />" },
   { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "export const MOBILE_SIGNIN_V2 = true;" },
   { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "mobileSignInEnabled = MOBILE_SIGNIN_V2" },
