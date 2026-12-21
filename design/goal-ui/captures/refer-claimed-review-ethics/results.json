@@ -1,0 +1,50 @@
+{
+  "requestId": 501,
+  "checkboxCopy": "I’ll refer only through acme.com’s official process and won’t accept anything in return.",
+  "results": [
+    {
+      "screen": "review",
+      "width": 1280,
+      "overflow": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "errors": [],
+      "unmocked": [],
+      "expected": "official-process checkbox unchecked by default; approve disabled until vouch + tick; enabled after both"
+    },
+    {
+      "screen": "review-untouched",
+      "width": 1280,
+      "overflow": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "errors": [],
+      "unmocked": [],
+      "expected": "checkbox unchecked and approve disabled on arrival"
+    },
+    {
+      "screen": "review",
+      "width": 390,
+      "overflow": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "errors": [],
+      "unmocked": [],
+      "expected": "official-process checkbox unchecked by default; approve disabled until vouch + tick; enabled after both"
+    },
+    {
+      "screen": "review-untouched",
+      "width": 390,
+      "overflow": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "errors": [],
+      "unmocked": [],
+      "expected": "checkbox unchecked and approve disabled on arrival"
+    }
+  ]
+}

@@ -49,7 +49,11 @@ const server = createServer((request, response) => {
     if (request.method === "POST") { response.writeHead(answers.dispatchStatus ?? 204); response.end(); return; }
   }
   if (url.pathname.includes("/actions/workflows/") && url.pathname.endsWith("/runs")) {
-    if (answers.deployRunObjects) return json({ workflow_runs: answers.deployRunObjects });
+    if (answers.deployRunObjects) {
+      const head = url.searchParams.get("head_sha");
+      const runs = answers.deployRunObjects;
+      return json({ workflow_runs: head && runs.some(run => run.head_sha !== undefined) ? runs.filter(run => run.head_sha === head) : runs });
+    }
     return json({ workflow_runs: (answers.deployRuns ?? []).map(sha => ({ status: "queued", head_sha: sha })) });
   }
   response.writeHead(404); response.end("{}");
@@ -222,7 +226,7 @@ describe("reconcile the live web with main (D-982)", () => {
     const result = webRun(server.url);
     const dispatched = await server.dispatched();
     await server.close();
-    expect(result.stderr).toMatch(/already (queued|pending|in_progress|waiting)/);
+    expect(result.stderr).toMatch(/is (queued|pending|in_progress|waiting) since/);
     expect(dispatched).toHaveLength(0);
   });
 
@@ -256,6 +260,22 @@ describe("reconcile the live web with main (D-982)", () => {
     const dispatched = await server.dispatched();
     await server.close();
     expect(result.stderr).toContain("not an ancestor");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("does nothing when a Deploy Web run for another commit is pending, so the clock does not replace it", async () => {
+    const OTHER = "5".repeat(40);
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: [NEW],
+      ci: { [NEW]: "success" },
+      compare: { status: "ahead", files: [{ filename: "client/src/App.tsx" }] },
+      deployRunObjects: [{ status: "queued", conclusion: null, head_sha: OTHER, created_at: new Date().toISOString() }],
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toMatch(/is queued since/);
     expect(dispatched).toHaveLength(0);
   });
 });

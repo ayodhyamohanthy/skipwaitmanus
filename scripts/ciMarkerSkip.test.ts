@@ -266,11 +266,12 @@ describe("CI-architect-real-checks: what must not move", () => {
 
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
-    // Issue #2804 and CI-queue-concurrency (21 Dec 2026): the group is keyed on `github.head_ref || github.ref_name`, so a
-    // pull request, a push to its branch and a push to main each land in one group per ref. Superseded runs are cancelled on
-    // pull-request refs only, so a run that starts on main is never cancelled; main keeps one run in flight plus one pending
-    // instead of one per commit, which is what starved the deploy runners while the queue reached 95 waiting.
-    expect(ci).toContain("concurrency:\n  group: ci-${{ github.head_ref || github.ref_name }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
+    // Issue #2804 and CI-queue-concurrency-reverted (21 Dec 2026): a pull-request ref and a push to its branch share one
+    // group per branch, and each push to main gets its own group per commit. A shared `ci-main` group was tried for a few
+    // hours and reverted: a newer pending run replaces the older pending one and GitHub records the replaced run as
+    // `cancelled`, which the release gate cannot tell from a deliberate cancel, so serialising main made commits
+    // permanently undeployable instead of merely late. Superseded runs are cancelled on pull-request refs only.
+    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
     expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });

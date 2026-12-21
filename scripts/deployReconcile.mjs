@@ -112,14 +112,17 @@ async function deployAlreadyHandled(sha, now) {
 }
 
 /**
- * D-982: a Deploy Web run already queued or running means the tick is answered; a Deploy Web run that
- * failed for this head within the last half hour is left alone, the same rule as the API reconcile.
+ * D-982: ask the same queue question as the API reconcile about every Deploy Web run, not only the
+ * ones for this head: a dispatch while any Deploy Web run is pending replaces that run instead of
+ * queueing behind it, and the dispatched run's head is main's tip at dispatch time, not the target.
+ * The shared guard's staleness window still lets a stuck run be bypassed. A Deploy Web run that
+ * failed for this head within the last half hour is left alone.
  */
 async function webDeployAlreadyHandled(sha, now) {
   const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?per_page=20`);
   const all = runs.workflow_runs ?? [];
-  const active = all.find(run => run.status !== "completed");
-  if (active) return `a Deploy Web run is already ${active.status} since ${active.created_at ?? "unknown"}; its outcome decides and the next check looks again`;
+  const queue = deployQueueBlocked(all, now);
+  if (queue.blocked) return queue.reason;
   const failedRecently = all.some(run => {
     if (run.head_sha !== sha || run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
