@@ -68,6 +68,11 @@ jobs:
       # tip. "The web is never newer than the API" then holds by construction instead of by waiting: a Pages run
       # for the tip used to wait twelve minutes for an API that may never reach it while main merges faster than
       # CI finishes, and every such run failed closed. Fails closed itself: an unreadable API stops the run here.
+      # The target is computed by a script in this repo, so the job has to have the repo before it can run it.
+      # Without this checkout the step ran in an empty workspace and failed with "Cannot find module
+      # scripts/rollbackTarget.mjs" on every run since REL-web-follows-api landed, which stopped the web
+      # deploying at all. The checkout below still pins the deploy to the target commit.
+      - uses: actions/checkout@v4
       - name: Resolve the web deploy target from the live API
         id: target
         run: node scripts/rollbackTarget.mjs web-target
