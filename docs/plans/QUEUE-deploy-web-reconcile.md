@@ -78,5 +78,12 @@ on a success run; open PRs checked 21 Dec 2026.
 
 ## Status
 
-- `QUEUE-deploy-web-reconcile`: registered by CEO review D-982 on 21 Dec 2026 (main `429a4cd37`);
-  build not started.
+- `QUEUE-deploy-web-reconcile`: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — branch
+  agent/queue/queue-deploy-web-reconcile; registered by CEO review D-982 on 21 Dec 2026 (main
+  `429a4cd37`); build in progress.
+- Evidence — QUEUE-deploy-web-reconcile — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21
+  Branch agent/queue/queue-deploy-web-reconcile @ 3e33c2799, merged with origin/main 64fe17ae8
+  Red first: 12 failing before the fix in scripts/deployReconcile.test.ts and scripts/deployWebCatchUp.test.ts
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 1635 files passed / 28682 tests passed / 70 skipped / 5 failed (3 known local script flakes, 1 seekerAgentCompanyAlerts flake passing alone, 1 releaseSmoke fixed in 3e33c2799 and passing alone) · build 0
+  Live: pending deploy
+  Left out / follow-ups: none

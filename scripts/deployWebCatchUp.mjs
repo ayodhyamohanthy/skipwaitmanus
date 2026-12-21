@@ -49,6 +49,22 @@ export function liveShaOf(html) {
   return FULL_SHA.test(sha) ? sha : null;
 }
 
+/** D-982: the commit an incident body names, from its "commit: <sha>" marker, or null. */
+export function incidentCommitOf(body) {
+  const match = /commit: ([0-9a-f]{40})/.exec(body ?? "");
+  return match ? match[1] : null;
+}
+
+/**
+ * D-982: a "Deploy failed: Deploy Web" incident is superseded when the live web is healthy and carries a
+ * commit newer than the incident's commit (`liveIsAhead` is the compare result: live ahead of incident).
+ */
+export function incidentSuperseded({ incidentCommit, liveCommit, liveHealthy, liveIsAhead }) {
+  if (!liveHealthy || !liveCommit || !incidentCommit) return false;
+  if (liveCommit === incidentCommit) return false;
+  return liveIsAhead === true;
+}
+
 /** Pure decision. `notice: true` marks a skip a person should look at. */
 export function decideCatchUp(c) {
   const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
