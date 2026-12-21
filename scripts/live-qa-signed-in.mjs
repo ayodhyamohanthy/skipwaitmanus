@@ -36,7 +36,10 @@ export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900
 /** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
 export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
 
-const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
+// D-1024 measured a cold /api/trpc/auth.me at up to 8.7 s (the container sleeps after 10 min idle), and the signed-in
+// header renders the Account menu only after auth.me resolves. A 5 s wait filed false "Account menu is not visible"
+// bugs on /plans, /billing and /suggest-company (issues #4402-#4404) whenever the API was cold or rolling out.
+const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 15_000, MAX_LINE = 300;
 
 /** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
@@ -76,7 +79,7 @@ export async function checkAccountMenu(page, captureMenu) {
   try {
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
-    failure = "Sign out menu item did not become visible within 5000 ms";
+    failure = `Sign out menu item did not become visible within ${ACCOUNT_MENU_TIMEOUT_MS} ms`;
   }
   try {
     await captureMenu();

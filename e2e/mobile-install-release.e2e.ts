@@ -1,5 +1,5 @@
 // MOBILE-install-release (D-459): the released install prompt, journeyed against the shared MySQL E2E server's built
-// bundle with MOBILE_INSTALL_PROMPT really on (no transform). On a phone at 390x664 and 320x568, a confirmed success
+// bundle with MOBILE_INSTALL_PROMPT really on (no transform). On a phone at 390x664, 360x780 and 320x568, a confirmed success
 // (a seeker's request sent, a referrer's acceptance) offers SkipWait once. Android gets the browser's own install
 // prompt and iPhone Safari gets the two steps. The offer waits for any open dialog (the request drawer, the cookie
 // notice) and never comes back after an answer. At 1280 nothing is offered and the browser keeps its own install offer.
@@ -157,7 +157,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   return requestId;
 }
 
-for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
 
