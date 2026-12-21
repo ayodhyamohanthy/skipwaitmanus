@@ -14,8 +14,10 @@ const cycleIdentity = (key: string) => digest("banded-cycle", key).slice(0, 16);
 function activeBand(wallet: WalletRow, now: Date) {
   // GROUP-qa gap 1: a group seat binds its wallet by plan and term dates, not by a provider
   // subscription id (several seats share one subscription, and tokenBalances.subscriptionId is unique).
+  // PAY-cancel-keeps-term (owner, 22 Dec 2026): a cancelled subscription keeps what was paid for until its term end, so
+  // a cancelled wallet inside its term still spends; the term window is what ends it, not the cancellation.
   return isBandedPlan(wallet.plan) &&
-    (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing") &&
+    (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing" || wallet.subscriptionStatus === "cancelled") &&
     wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= now.getTime() &&
     wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > now.getTime()
     ? wallet.plan : null;

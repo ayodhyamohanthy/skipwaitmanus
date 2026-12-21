@@ -7,7 +7,7 @@
   "lane": "billing-banded-plan-label",
   "branch": "agent/queue/billing-banded-plan-label",
   "status": "todo",
-  "syncedTo": "D-1049",
+  "syncedTo": "D-1053",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
