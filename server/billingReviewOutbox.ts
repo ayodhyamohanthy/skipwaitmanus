@@ -81,6 +81,16 @@ export function reviewEnvelope(input: RetiredPlanAlertInput, sender: string) {
     ? "A Chargebee event could not be applied to any subscription we hold. Check the subscription in Chargebee and apply the change by hand; do not cancel or refund until it is classified."
     : unsupported ? "Unrecognised item price. Review the subscription; do not cancel or refund until classified." : "Retired plan. In Chargebee, cancel the subscription and refund any payment taken.") };
 }
+/**
+ * PAY-invoice-queued (owner, 22 Dec 2026): the webhook's unmatched-payment branch runs outside a transaction, so it
+ * needs the same enqueue without one. Same schema, same key, same conflict rules as the transactional form.
+ */
+export async function enqueueBillingReview(value: RetiredPlanAlertInput, database?: Db): Promise<void> {
+  const db = database ?? await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.transaction(async tx => enqueueBillingReviewTx(tx, value));
+}
+
 export async function runBillingReviewOutbox(options: { now?: () => Date; fetchImpl?: typeof fetch; database?: Db } = {}) {
   const db = options.database ?? await getDb();
   if (!db) throw new Error("Database unavailable");
