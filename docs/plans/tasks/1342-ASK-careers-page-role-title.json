@@ -1,0 +1,22 @@
+{
+  "id": "ASK-careers-page-role-title",
+  "title": "A pasted careers or board page (or a dead job link) shows the page's slogan as the role title on /start and /ask, and the request carries it as its role title: accept a page title only from a job posting (D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-careers-page-role-title.md",
+  "tier": 2,
+  "lane": "ask-careers-page-role-title",
+  "branch": "agent/queue/ask-careers-page-role-title",
+  "status": "todo",
+  "syncedTo": "D-1005",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobLinkPreview.ts",
+    "server/jobLinkPreview.roleTitle.test.ts",
+    "server/referralTitle.test.ts",
+    "docs/plans/ASK-careers-page-role-title.md",
+    "docs/plans/tasks/1342-ASK-careers-page-role-title.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1005 CEO review (D-515 stand-in, seeker journey search/request/pay; D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (web 528555206, API 379cf475d): POST /api/job-link/preview for https://stripe.com/careers answers status fresh, employerConfidence direct-domain, companyDomain stripe.com, roleTitle Stripe Careers | Shape the Future of the Global Economy, fetched true; https://boards.greenhouse.io/robinhood and https://boards.greenhouse.io/robinhood/jobs/999999999 (a dead job id that redirects to https://careers.robinhood.com/) answer roleTitle Robinhood is hiring! Join our team and help us democratize finance for all.; https://careers.microsoft.com/v2/global/en/home.html answers roleTitle Microsoft Careers Stage. Live /ask?jobUrl=https://stripe.com/careers at 1280 and 390 shows 01 · OFFICIAL JOB POSTING ... Matches Stripe's careers site ... From the posting: Stripe Careers | Shape the Future of the Global Economy at Stripe; /ask?jobUrl=https://boards.greenhouse.io/robinhood/jobs/999999999 shows We'll check whether this job link belongs to a Robinhood role before creating your request. From the posting: Robinhood is hiring! Join our team and help us democratize finance for all. at Robinhood; /start shows Company identified: stripe.com · Stripe Careers | Shape the Future of the Global Economy and Company identified: Robinhood · Robinhood is hiring! Join our team and help us democratize finance for all. Code: server/jobLinkPreview.ts:202-217 extractRoleTitle falls back from JSON-LD JobPosting to og:title and <title> for any fetched page, :239 fetches the link (following redirects but keeping only .body) and :241 sets roleTitle = extractRoleTitle(body, companyName); server/referralTitle.ts:26-44 titleFromPreview accepts that roleTitle when status fresh, fetched true and the company matches; server/db.ts:3065 stores it as referralRoleTitle for a link-only request and referralDisplayTitle (server/referralTitle.ts:10) shows it to referrers and the seeker as the request title; client/src/pages/explore/jobLinkPrefill.ts:88 prints From the posting: <roleTitle> at <name>; client/src/pages/goal/start/GoalStart.tsx:180 prints Company identified: ... · <roleTitle>. Fix per packet docs/plans/ASK-careers-page-role-title.md: in server/jobLinkPreview.ts keep the fetcher's final canonicalUrl and accept a role title only from a job posting (a JSON-LD JobPosting title always; the og:title/<title> fallback only when the final URL is a job-posting URL — permittedJobBoardFromUrl(finalUrl)?.isJobUrl, or a numeric/UUID job id segment after a job path word or a gh_jid/jobId/job_id/jid query parameter — and the title is not a careers/board page title such as careers, open roles, open positions, job openings, all jobs, browse jobs, find jobs, search jobs, current openings, join our team, join us, work with us, life at, is hiring, hiring!, talent community, home, stage); otherwise leave roleTitle undefined and keep the company identification, status, fetched, reason and recoveryAction unchanged. Red-first tests in server/jobLinkPreview.roleTitle.test.ts (careers page title rejected, board page title rejected, dead job URL redirecting to the board page rejected, JSON-LD JobPosting still accepted on a careers URL, direct-domain /jobs/2 title Analyst still accepted, gh_jid query job URL accepted) and server/referralTitle.test.ts (no roleTitle returns title_missing). No client copy, schema, migration, route, API shape, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/ASK-careers-page-role-title.md."
+}
