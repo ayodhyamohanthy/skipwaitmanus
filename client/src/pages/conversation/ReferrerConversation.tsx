@@ -14,7 +14,7 @@
 // Money (D-055/D-467): a referrer is never paid or charged, so this side
 // explicitly hides the seeker allowance even when opened from the shared inbox.
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalNextStep, GoalNum, GoalPassReasons, GoalSheet, GoalStatus, GoalTextInput, GoalVerifiedMark, useOnlineStatus, type GoalStatusValue } from "@/components/goal";
 import { companyName, isAccepted, referrerPendingCopy, stageOf, type StageLabel } from "@/components/thread/threadModel";
@@ -135,8 +135,26 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
-  const open = (next: Confirm) => { setActionError(""); setAttested(false); setVouch(null); setReference(""); setPick(null); setConfirm(next); };
+  // REFER-conversation-accept-step-focus (D-1047): the inline decision steps behave like the queue's
+  // accept step (MyCompanyInbox.tsx:489-499): opening one moves focus to its first control and brings
+  // it into view; closing it without committing returns focus to the button that opened it.
+  const stepRef = useRef<HTMLDivElement | null>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const stepWasOpen = useRef(false);
+  const open = (next: Confirm, opener?: HTMLButtonElement | null) => {
+    if (opener) openerRef.current = opener;
+    setActionError(""); setAttested(false); setVouch(null); setReference(""); setPick(null); setConfirm(next);
+  };
   const close = () => { setConfirm(null); setActionError(""); };
+  const stepOpen = confirm === "accept" || confirm === "referred" || confirm === "extend" || confirm === "stepback";
+  useEffect(() => {
+    if (stepOpen) {
+      // The step's first control is the unanswered vouch radio (accept) or the reference field (referred).
+      (stepRef.current?.querySelector<HTMLElement>('input[type="radio"], input[type="checkbox"], input, select, textarea, button'))?.focus({ preventScroll: true });
+      stepRef.current?.scrollIntoView?.({ block: "nearest" });
+    } else if (stepWasOpen.current) openerRef.current?.focus();
+    stepWasOpen.current = stepOpen;
+  }, [stepOpen]);
   const run = async (action: () => Promise<void>, fallback: string) => {
     setBusy(true); setActionError("");
     try { await action(); setConfirm(null); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
@@ -248,7 +266,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
+                <GoalButton ref={openerRef} variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
                 <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
@@ -256,14 +274,14 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {deciding ? <PreAcceptQuestionPanel requestId={request.id} viewer="referrer" /> : null}
             {!passed && !steppedBack && stage === "Accepted" ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("referred")}>Mark as referred</GoalButton>
-                {REFERRED_DEADLINE_ENABLED && request.referredDueAt && !request.extensionUsed ? <GoalButton variant="outline" size="sm" disabledReason={offline} onClick={() => open("extend")}>Need 3 more days</GoalButton> : null}
-                {REFERRED_DEADLINE_ENABLED ? <GoalButton variant="ghost" size="sm" disabledReason={offline} onClick={() => open("stepback")}>I can’t refer this after all</GoalButton> : null}
+                <GoalButton variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "referred"} aria-controls={confirm === "referred" ? "conversation-referred-step" : undefined} onClick={event => open("referred", event.currentTarget)}>Mark as referred</GoalButton>
+                {REFERRED_DEADLINE_ENABLED && request.referredDueAt && !request.extensionUsed ? <GoalButton variant="outline" size="sm" disabledReason={offline} aria-expanded={confirm === "extend"} aria-controls={confirm === "extend" ? "conversation-extend-step" : undefined} onClick={event => open("extend", event.currentTarget)}>Need 3 more days</GoalButton> : null}
+                {REFERRED_DEADLINE_ENABLED ? <GoalButton variant="ghost" size="sm" disabledReason={offline} aria-expanded={confirm === "stepback"} aria-controls={confirm === "stepback" ? "conversation-stepback-step" : undefined} onClick={event => open("stepback", event.currentTarget)}>I can’t refer this after all</GoalButton> : null}
               </div>
             ) : null}
 
             {confirm === "accept" ? (
-              <div className="mt-4" role="group" aria-label="Accept this request">
+              <div id="conversation-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
                 <p className="text-g-label text-g-ink">Accept this request?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
                 <VouchChoice name={`conversation-vouch-${request.id}`} value={vouch} onChange={setVouch} />
@@ -278,7 +296,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "referred" ? (
-              <div className="mt-4" role="group" aria-label="Mark as referred">
+              <div id="conversation-referred-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Mark as referred">
                 <p className="text-g-label text-g-ink">Mark as referred</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Tell the seeker you submitted this through your company’s process. Optional: add your portal’s referral confirmation or reference ID so the seeker can mention it.</p>
                 <label htmlFor="referrer-reference-id" className="mt-3 block text-g-label text-g-ink">Reference ID or referral confirmation (optional)</label>
@@ -290,7 +308,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "extend" ? (
-              <div className="mt-4" role="group" aria-label="Extend the deadline">
+              <div id="conversation-extend-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Extend the deadline">
                 <p className="text-g-label text-g-ink">Extend the deadline by 3 days?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">This moves your Referred deadline to 8 days from acceptance. You can only do this once per acceptance.</p>
                 <div className="mt-3 flex items-center gap-2">
@@ -300,7 +318,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "stepback" ? (
-              <div className="mt-4" role="group" aria-label="Step back from this referral">
+              <div id="conversation-stepback-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Step back from this referral">
                 <p className="text-g-label text-g-ink">Step back from this referral?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the request opens to your colleagues. No fault.</p>
                 <div className="mt-3 flex items-center gap-2">
