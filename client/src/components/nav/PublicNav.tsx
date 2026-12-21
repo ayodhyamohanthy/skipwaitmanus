@@ -81,7 +81,7 @@ export function PublicHeader({
   width = "wide",
   signInHref = "/sign-in",
   account,
-  links = [],
+  links,
   className,
   lang,
 }: {
@@ -94,6 +94,10 @@ export function PublicHeader({
   /** Set when the page body is in another language and the chrome is English. */
   lang?: string;
 }) {
+  // The prop is optional and the link row falls back to the full public set, so the header's own use of it
+  // has to fall back the same way. Without this, a caller that passes no links crashed the prerender at the
+  // phone Menu's filter (run 50721724360, all four e2e shards dead at the webServer wait).
+  const navLinks = links ?? PUBLIC_NAV_LINKS;
   return (
     <header lang={lang} className={cn("border-b border-g-hairline bg-g-surface", className)}>
       <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-1.5", width === "reading" ? "max-w-3xl" : "max-w-[1120px] gdesk:px-8")}>
@@ -107,7 +111,7 @@ export function PublicHeader({
           <details className="relative sm:hidden">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-g-meta text-g-ink-2">Menu</summary>
             <div className="absolute right-0 z-30 mt-1 min-w-44 rounded-g-control border border-g-hairline bg-g-surface p-1 shadow-g-popover">
-              {links.filter(item => !item.phoneRow).map(item => (
+              {navLinks.filter(item => !item.phoneRow).map(item => (
                 <a key={item.href} href={item.href} aria-current={item.href === current ? "page" : undefined} className="flex min-h-11 items-center rounded-g-control px-3 text-g-small text-g-ink hover:bg-g-surface-hover">
                   {item.label}
                 </a>
