@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-trust-score.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `042b51fc6`, D-998 |
+| Checked | main `379cf475d`, D-998 |
 
 ## Why
 
@@ -167,4 +167,4 @@ environment key, and any change to the person UI, the scoring formula or the per
 
 ## Status
 
-- Registered by D-998 (CEO review, 21 Dec 2026, main `042b51fc6`); build pending.
+- `AGENT-ACT-trust-score`: todo — registered by CEO review — 21 Dec 2026 (main `379cf475d`). The decision row is pending the 4-digit register parser (`PROCESS-decision-id-4digit`): the 3-digit ID space is exhausted (main’s newest decision is D-998; D-999 is claimed by open PRs), so this row registers without a new decision row, like JOBS-page-referrer-invite (D-998).
