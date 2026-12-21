@@ -265,7 +265,11 @@ describe("banded webhook fulfillment", () => {
       resourceVersion: 2,
     });
     expect(cancelled).toMatchObject({ status: "applied" });
-    expect(tables.tokenBalances[0].plan).toBe("free");
+    // PAY-cancel-keeps-term (owner, 22 Dec 2026): a cancellation stops the renewal, not the access. The paid plan runs
+    // to its term end; only the subscription id that would renew it is gone.
+    expect(tables.tokenBalances[0].plan).toBe("early_to_mid");
+    expect(tables.tokenBalances[0].subscriptionStatus).toBe("cancelled");
+    expect(tables.tokenBalances[0].subscriptionId).toBeNull();
   });
 
   // PAY-cancel-matches-term (owner, 22 Dec 2026): Chargebee delivered a real cancellation (ev_16CYkqVeOCgPKBMoy,
@@ -292,11 +296,106 @@ describe("banded webhook fulfillment", () => {
     });
     expect(cancelled).toMatchObject({ status: "applied" });
     expect(tables.tokenBalances[0].subscriptionStatus).toBe("cancelled");
-    expect(tables.tokenBalances[0].plan).toBe("free");
-    // Dates and credits stay as they were: a cancellation stops the renewal, it does not claw back the term.
+    // The paid plan and its dates stay: a cancellation stops the renewal, it does not claw back the term.
+    expect(tables.tokenBalances[0].plan).toBe("early_to_mid");
+    expect(tables.tokenBalances[0].subscriptionId).toBeNull();
     expect(termEndBefore).toBeInstanceOf(Date);
+    expect(tables.tokenBalances[0].subscriptionCurrentTermEnd).toBe(termEndBefore);
     expect(tables.tokenBalances[0].monthlyCreditsRemaining).toBe(creditsBefore);
     expect(tables.billingReviewOutbox).toHaveLength(0);
+  });
+
+  // PAY-receipt-outcome (owner, 22 Dec 2026): a receipt proves we received an event, not that we applied it. The
+  // 05:14 delivery wrote a receipt and dropped the event; the 03:06 redelivery found that receipt and returned
+  // "duplicate" before any park, so a cancelled subscription kept reading as active. This is that exact sequence.
+  it("applies a cancellation redelivered after the old drop left only a receipt", async () => {
+    const subscriptionId = "AzqPtjVeO6DFEBGsi";
+    await applyChargebeeSubscriptionEvent({
+      eventId: "ev_sub_created_incident", eventType: "subscription_created",
+      hostedPageId: "hp_plan_001", passThruContent: "bp_intent_001",
+      subscriptionId, plan: "early_to_mid", status: "active", currency: "INR",
+      currentTermStart: TERM_START, currentTermEnd: TERM_END, resourceVersion: 1,
+    });
+    const termEndBefore = tables.tokenBalances[0].subscriptionCurrentTermEnd;
+    const creditsBefore = tables.tokenBalances[0].monthlyCreditsRemaining;
+    const includedBefore = tables.bandedReferralBalances.map(row => row.includedRemaining);
+    expect(includedBefore.length).toBeGreaterThan(0);
+    tables.tokenBalances[0].subscriptionId = null;
+    // The original delivery: recorded, never applied, no outcome on the row.
+    tables.subscriptionEvents.push({
+      id: 99, provider: "chargebee", providerEventId: "ev_16CYkqVeOCgPKBMoy",
+      subscriptionId, resourceVersion: 2, eventType: "subscription_cancelled", createdAt: NOW,
+    });
+
+    const redelivered = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_16CYkqVeOCgPKBMoy", eventType: "subscription_cancelled",
+      subscriptionId, status: "cancelled", resourceVersion: 2,
+    });
+
+    expect(redelivered).toMatchObject({ status: "applied" });
+    // The owner's acceptance, in his words: plan still early_to_mid until the term end, subscriptionStatus cancelled,
+    // 3 credits intact, renewal stopped.
+    expect(tables.tokenBalances[0].plan).toBe("early_to_mid");
+    expect(tables.tokenBalances[0].subscriptionStatus).toBe("cancelled");
+    expect(tables.tokenBalances[0].subscriptionId).toBeNull();
+    expect(tables.tokenBalances[0].monthlyCreditsRemaining).toBe(creditsBefore);
+    expect(termEndBefore).toBeInstanceOf(Date);
+    expect(tables.tokenBalances[0].subscriptionCurrentTermEnd).toBe(termEndBefore);
+    // Included referrals run to the term end too: a cancellation takes away the renewal, nothing else.
+    expect(tables.bandedReferralBalances.map(row => row.includedRemaining)).toEqual(includedBefore);
+    expect(tables.subscriptionEvents.find(row => row.providerEventId === "ev_16CYkqVeOCgPKBMoy")?.outcome).toBe("applied");
+    expect(tables.billingReviewOutbox).toHaveLength(0);
+  });
+
+  it("parks a redelivered grant that was never applied instead of granting twice", async () => {
+    const subscriptionId = "sub_redelivered_grant";
+    tables.subscriptionEvents.push({
+      id: 98, provider: "chargebee", providerEventId: "ev_grant_dropped",
+      subscriptionId, resourceVersion: 1, eventType: "subscription_created", createdAt: NOW,
+    });
+
+    const redelivered = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_grant_dropped", eventType: "subscription_created",
+      subscriptionId, plan: "early_to_mid", status: "active", currency: "INR",
+      currentTermStart: TERM_START, currentTermEnd: TERM_END, resourceVersion: 1,
+    });
+
+    expect(redelivered).toMatchObject({ status: "ignored", reason: "redelivery_of_unapplied_event" });
+    expect(tables.tokenBalances[0].plan).toBe("free");
+    expect(tables.billingReviewOutbox).toHaveLength(1);
+    const payload = JSON.parse(String(tables.billingReviewOutbox[0].payload));
+    expect(payload.evidence).toMatchObject({ reason: "unapplied_event", detail: "redelivery_of_unapplied_event" });
+  });
+
+  it("leaves a trace for a redelivery of an event we once dropped, and none for one we applied", async () => {
+    const subscriptionId = "sub_trace";
+    tables.tokenBalances[0].subscriptionId = subscriptionId;
+    tables.tokenBalances[0].subscriptionStatus = "active";
+    tables.tokenBalances[0].plan = "early_to_mid";
+    tables.subscriptionEvents.push({
+      id: 97, provider: "chargebee", providerEventId: "ev_dropped_once",
+      subscriptionId, resourceVersion: 1, eventType: "subscription_created", outcome: "dropped", createdAt: NOW,
+    });
+    const droppedReplay = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_dropped_once", eventType: "subscription_created",
+      subscriptionId, plan: "early_to_mid", status: "active", currency: "INR", resourceVersion: 1,
+    });
+    expect(droppedReplay).toEqual({ status: "duplicate" });
+    expect(tables.billingReviewOutbox).toHaveLength(1);
+    const payload = JSON.parse(String(tables.billingReviewOutbox[0].payload));
+    expect(payload.evidence).toMatchObject({ reason: "unapplied_event", detail: "redelivery_of_dropped_event" });
+
+    // An event we did apply is a plain duplicate: no second row, no trace.
+    tables.subscriptionEvents.push({
+      id: 96, provider: "chargebee", providerEventId: "ev_applied_once",
+      subscriptionId, resourceVersion: 1, eventType: "subscription_created", outcome: "applied", createdAt: NOW,
+    });
+    const appliedReplay = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_applied_once", eventType: "subscription_created",
+      subscriptionId, plan: "early_to_mid", status: "active", currency: "INR", resourceVersion: 1,
+    });
+    expect(appliedReplay).toEqual({ status: "duplicate" });
+    expect(tables.billingReviewOutbox).toHaveLength(1);
   });
 
   it("parks a cancellation for a subscription we never granted instead of dropping it", async () => {
