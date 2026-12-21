@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+// D-064 / D-1002: a signed-in colleague who opens a coverage invite link lands on /verify with
+// the company context and the invite code. /verify preselects the matching listed company,
+// sends the invite code once in the verify-work-email body, shows the server-confirmed
+// join-from-invite line and removes the invite key after a successful enrollment.
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CompanyDirectoryResponse } from "@shared/companies";
+import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import Verify from "@/pages/Verify";
+
+const { authState } = vi.hoisted(() => ({
+  authState: { isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token") },
+}));
+
+vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
+vi.mock("wouter", () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
+}));
+
+type Reply = { status: number; body: unknown };
+const ok = (body: unknown): Reply => ({ status: 200, body });
+const asResponse = ({ status, body }: Reply) => ({ ok: status < 400, status, url: "http://localhost/api", json: async () => body });
+
+const DIRECTORY: CompanyDirectoryResponse = {
+  companies: LAUNCH_COMPANY_SEED.map(seed => ({ slug: seed.slug, name: seed.name, initials: seed.initials, industry: seed.industry, location: seed.location, functions: [...seed.functions], blurb: seed.blurb, domains: [...seed.domains], openToReferrals: true })),
+  openCount: LAUNCH_COMPANY_SEED.length,
+};
+
+const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
+
+/** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[] } = {}) {
+  const calls: { path: string; body: Record<string, string> }[] = [];
+  const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const path = String(url);
+    if (path === "/api/companies") return asResponse(ok(DIRECTORY));
+    if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
+    calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
+    if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
+    if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
+    if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));
+    if (path === "/api/referrer-preferences") return asResponse(next(routes.preferences ?? [ok({ preferences: {} })]));
+    if (path === "/api/profile/me") return asResponse(next(routes.profile ?? [ok({ profile: { handle: null } })]));
+    throw new Error(`unexpected ${path}`);
+  }));
+  return calls;
+}
+
+function enterCode(digits: string) {
+  for (let i = 0; i < 6; i++) fireEvent.change(screen.getByLabelText(`Digit ${i + 1}`), { target: { value: digits[i] ?? "" } });
+}
+
+const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
+const INVITE_KEY = "skipwait:company-coverage-invite";
+
+beforeEach(() => {
+  authState.isLoaded = true;
+  authState.isSignedIn = true;
+  sessionStorage.clear();
+  window.history.replaceState({}, "", "/verify");
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+  window.history.replaceState({}, "", "/verify");
+});
+
+describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", () => {
+  it("preselects the company from the link and sends the stored invite code once on enrollment", async () => {
+    sessionStorage.setItem(INVITE_KEY, "cov-tcs-1");
+    window.history.replaceState({}, "", "/verify?company=tcs.com");
+    const calls = stubApi({
+      send: [ok({ sent: true })],
+      check: [ok({ verified: true, receipt: "receipt-1" })],
+      enroll: [ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: true, tokenCount: 1 } })],
+    });
+    renderVerify();
+    await screen.findAllByRole("radio");
+    expect(screen.getByRole("radio", { name: /TCS/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: /Wipro/ }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByText("Your TCS email")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@tcs.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    await screen.findByText("Enter the code");
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
+    const enrolls = calls.filter(call => call.path === "/api/company-referrals/verify-work-email");
+    expect(enrolls).toHaveLength(1);
+    expect(enrolls[0]?.body).toEqual({ email: "name@tcs.com", receipt: "receipt-1", inviteCode: "cov-tcs-1" });
+    expect(await screen.findByText(JOINED)).toBeTruthy();
+    await waitFor(() => expect(sessionStorage.getItem(INVITE_KEY)).toBeNull());
+  });
+
+  it("sends no invite code and shows no join-from-invite line when the link carries no invite", async () => {
+    window.history.replaceState({}, "", "/verify?company=tcs.com");
+    const calls = stubApi({
+      send: [ok({ sent: true })],
+      check: [ok({ verified: true, receipt: "receipt-2" })],
+      enroll: [ok({ verified: true, workEmailDomain: "tcs.com" })],
+    });
+    renderVerify();
+    await screen.findAllByRole("radio");
+    expect(screen.getByRole("radio", { name: /TCS/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@tcs.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    await screen.findByText("Enter the code");
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
+    const enrolls = calls.filter(call => call.path === "/api/company-referrals/verify-work-email");
+    expect(enrolls).toHaveLength(1);
+    expect(enrolls[0]?.body).toEqual({ email: "name@tcs.com", receipt: "receipt-2" });
+    expect(screen.queryByText(JOINED)).toBeNull();
+  });
+
+  it("ignores an unsafe company param and keeps the default company", async () => {
+    window.history.replaceState({}, "", "/verify?company=not%20a%20domain");
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    expect(screen.getByRole("radio", { name: /Wipro/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("keeps the invite key when enrollment fails so the retry still carries it", async () => {
+    sessionStorage.setItem(INVITE_KEY, "cov-tcs-1");
+    window.history.replaceState({}, "", "/verify?company=tcs.com");
+    const calls = stubApi({
+      send: [ok({ sent: true })],
+      check: [ok({ verified: true, receipt: "receipt-3" })],
+      enroll: [{ status: 500, body: { error: "We could not verify your work email" } }, ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: true, tokenCount: 1 } })],
+    });
+    renderVerify();
+    await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@tcs.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    await screen.findByText("Enter the code");
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("We could not verify your work email"));
+    expect(sessionStorage.getItem(INVITE_KEY)).toBe("cov-tcs-1");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
+    expect(calls.filter(call => call.path === "/api/company-referrals/verify-work-email").map(call => call.body.inviteCode)).toEqual(["cov-tcs-1", "cov-tcs-1"]);
+    await waitFor(() => expect(sessionStorage.getItem(INVITE_KEY)).toBeNull());
+  });
+});
