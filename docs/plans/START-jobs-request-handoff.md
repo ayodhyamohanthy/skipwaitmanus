@@ -51,3 +51,4 @@ Owns: `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/JobsRe
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-954 under D-200; docs-only carrier.
+- START-jobs-request-handoff: in progress — DeepSeek V4.1 Flash · 8dd2 — 2026-12-21 — branch agent/queue/start-jobs-request-handoff
