@@ -72,6 +72,4 @@ and keeps both changes.
 
 ## Status
 
-- `JOBS-company-registries-wire`: registered by CEO review on 21 Dec 2026 (main `8cbd28744`),
-  without a new decision row because the register is at D-999 and the picker parser rejects D-1000
-  until `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`. Build not started.
+- `JOBS-company-registries-wire`: in progress — new-provider-19/deepseekv4.1-flash-1214 · d964 — 2026-12-21 — branch agent/queue/jobs-company-registries-wire.
