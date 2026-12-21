@@ -51,6 +51,26 @@ describe("GET resolves without consuming", () => {
     expect(JSON.stringify(res.body)).not.toContain(RAW);
   });
 
+  it("returns the allocation UUID, not the numeric activation-outbox surrogate (GROUP-qa gap 9)", async () => {
+    const base = setup();
+    const allocationUuid = "11111111-1111-4111-8111-111111111111";
+    const app = express();
+    registerGroupClaimRoutes(app, {
+      ...base.deps,
+      store: {
+        ...base.deps.store,
+        readToken: async () => ({ allocationId: 21, allocationUuid, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS), consumedAt: null }),
+        getById: async () => ({ ...base.state.allocation, allocationUuid }) as never,
+      },
+    });
+    const resolved = await request(app).get(`/api/group/claim/${RAW}`);
+    expect(resolved.status).toBe(200);
+    expect(resolved.body).toEqual({ allocationId: allocationUuid, returnPath: "/claim", signInRequired: true });
+    const claimed = await request(app).post(`/api/group/claim/${RAW}`).send({});
+    expect(claimed.status).toBe(200);
+    expect(claimed.body).toEqual({ ok: true, allocationId: allocationUuid, alreadyClaimed: false });
+  });
+
   it("answers a generic 404 for an unknown, used or expired token, and never echoes the token", async () => {
     const readers = [
       async () => undefined,
