@@ -49,6 +49,21 @@ describe("mixpanel sink (D-715)", () => {
     expect(document.head.querySelectorAll("script").length).toBe(1);
   });
 
+  it("sets up the snippet stub the Mixpanel library expects before loading it", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    const { initMixpanel } = await load();
+    initMixpanel();
+    const stub = (window as unknown as { mixpanel?: unknown }).mixpanel as { __SV?: number; _i?: unknown[] } | undefined;
+    expect(Array.isArray(stub), "the library expects the snippet's array stub").toBe(true);
+    expect(stub?.__SV).toBeGreaterThanOrEqual(1.1);
+    expect(stub?._i).toHaveLength(1);
+    const [token, options, name] = stub?._i?.[0] as [string, Record<string, unknown>, string];
+    expect(token).toBe("tok-123");
+    expect(name).toBe("mixpanel");
+    expect(options.track_pageview).toBe(false);
+    expect(options.ip).toBe(false);
+  });
+
   it("initialises with the token and no page-view, no IP, and respect for Do Not Track", async () => {
     vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
     const { initMixpanel } = await load();

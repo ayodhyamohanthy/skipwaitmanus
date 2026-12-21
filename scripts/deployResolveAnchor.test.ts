@@ -4,11 +4,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * DEPLOY-resolve-once-at-execution (21 Dec 2026): resolve-target must anchor its walk on the live tip of
- * main, not on the sha the run was queued for. A dispatched run waits for a runner, main moves while it
- * waits, and anchoring on its own sha shipped the commit that was newest at dispatch (run 50682440121
- * deployed 9b410c914 while main was already bc9625c8a). These assertions pin that anchor and the walk
- * depth that covers the CI lag, so a later edit cannot quietly put the stale anchor back.
+ * DEPLOY-resolve-once-at-execution (21 Dec 2026): resolve-target must anchor on the live tip of main, not
+ * on the sha the run was queued for. A dispatched run waits for a runner, main moves while it waits, and
+ * anchoring on its own sha shipped the commit that was newest at dispatch (run 50682440121 deployed
+ * 9b410c914 while main was already bc9625c8a). These assertions pin that anchor and the green-only target,
+ * so a later edit cannot quietly put the stale anchor back.
+ *
+ * DEPLOY-newest-tested-at-execution (21 Dec 2026): the green-only target is now the newest commit CI itself
+ * reports as passed, not a fixed-depth walk back from the tip. The walk stopped at 60 commits, merges arrive
+ * faster than CI finishes, so it found nothing, fell back to the run's own sha and the release gate waited
+ * 45 minutes on a CI run that never started (run 50705848703, target 0de747971).
  */
 const root = fileURLToPath(new URL("../", import.meta.url));
 const workflow = readFileSync(join(root, ".github/workflows/deploy-api.yml"), "utf8");
@@ -29,19 +34,19 @@ describe("resolve-target anchors on the live tip", () => {
     expect(job).not.toContain("start=$HEAD_SHA");
   });
 
-  it("walks deep enough to cover the CI lag", () => {
-    const depth = /rev-list --first-parent -n (\d+) "\$start"/.exec(resolveTargetJob());
-    expect(depth).not.toBeNull();
-    expect(Number(depth?.[1])).toBeGreaterThanOrEqual(60);
+  it("takes the newest commit CI reports as passed instead of walking back a fixed depth", () => {
+    const job = resolveTargetJob();
+    expect(job).toContain("actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
+    expect(job).toContain("workflow_runs");
+    // A fixed depth was the defect: 60 commits was shallower than the CI lag, so the walk found nothing and
+    // fell back to this run's own sha (run 50705848703, 21 Dec 2026).
+    expect(job).not.toContain("rev-list --first-parent -n");
   });
 
-  it("keeps the green-only walk, the fetch and the four required checks", () => {
+  it("keeps the fetch, the anchor and the fallback to this run's commit", () => {
     const job = resolveTargetJob();
     expect(job).toContain("git fetch --no-tags origin main");
-    expect(job).toContain('"typecheck"');
-    expect(job).toContain('"unit + component + route tests"');
-    expect(job).toContain('"production build"');
-    expect(job).toContain('"e2e journeys"');
-    expect(job).toContain('if [ "$verdict" = "green" ]');
+    expect(job).toContain('if [ -z "$target" ]');
+    expect(job).toContain("target=$HEAD_SHA");
   });
 });
