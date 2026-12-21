@@ -40,12 +40,15 @@ describe("supersededRunIds", () => {
   });
 });
 
-describe("the Deploy API workflow supersedes queued runs", () => {
-  it("cancels waiting runs from resolve-target and may do so with actions: write", () => {
+describe("no workflow cancels a deploy that has not started", () => {
+  // DEPLOY-no-cancel-unstarted (21 Dec 2026): a run cancelled before its first job can never execute, and the
+  // release gate then waits 45 minutes on a CI run that never starts. Superseding a waiting run is strictly
+  // worse than letting it wait, so the step that did it is gone from Deploy API. GitHub's own one-pending rule
+  // still replaces a waiting run when a new one arrives, which is why reconcile now refuses to dispatch while
+  // any deploy is outstanding (scripts/deployReconcile.mjs).
+  it("has no supersede step in Deploy API", () => {
     const wf = readFileSync(join(root, ".github/workflows/deploy-api.yml"), "utf8");
-    expect(wf).toContain("Supersede queued deploys");
-    expect(wf).toContain("node scripts/deploySupersedeQueued.mjs");
-    expect(wf).toContain("/actions/runs/$id/cancel");
-    expect(wf).toMatch(/^permissions:\n {2}contents: write\n {2}issues: write\n(?: {2}#.*\n)* {2}actions: write$/m);
+    expect(wf).not.toContain("Supersede queued deploys");
+    expect(wf).not.toContain("node scripts/deploySupersedeQueued.mjs");
   });
 });
