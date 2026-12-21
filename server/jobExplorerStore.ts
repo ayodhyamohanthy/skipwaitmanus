@@ -1,11 +1,12 @@
-// Read-only catalog projection. No discovery, provider, refresh, saved-role or billing path.
+// Read-only catalog projection. No provider, refresh, saved-role or billing path; D-979 uses the cached
+// company-discovery lookup only to keep a whole company name ("goldman sachs") unsplit.
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -13,13 +14,14 @@ import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { discoverCompanies } from "./companyDiscovery";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -57,6 +59,8 @@ export interface JobExplorerStoreOptions {
   now?: () => Date;
   /** The place resolver behind the location filter and its facet (bundled gazetteer by default). */
   places?: () => Promise<JobPlaceResolver>;
+  /** D-979: the company-discovery lookup that keeps a whole company name ("goldman sachs") unsplit. */
+  discover?: (query: string) => Promise<{ companies: readonly { name: string }[] }>;
 }
 // REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
 // WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
@@ -882,6 +886,36 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           }
         }
       }
+      // D-957: "engineer remote jobs in india", "software engineer remote jobs in usa" — the role words before
+      // a trailing "remote [job-search word]" are the title search in the Remote work mode in the trailing (or
+      // "in <place>") place, when no work mode or place was chosen (the connection default locDefault=1 does
+      // not count, D-514) and the gazetteer confirms the place.
+      if (splitValues.splitWorkMode === undefined && query.workMode === undefined && query.exact !== "1" && query.q
+        && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+        let candidate: { query: string; location: string } | null = null;
+        try { candidate = await splitTrailingLocation(query.q); } catch { candidate = null; }
+        let roleRemote = candidate ? roleRemotePlaceQuery(candidate.query) : null;
+        let place = candidate && roleRemote ? typedSplitPlace(query.q, candidate.location) : null;
+        if (candidate && !roleRemote) {
+          // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the
+          // place; when the words before "remote" are role words, that tail is the Remote work mode in <place>.
+          const inRemote = /^remote\s+in\s+(.+)$/i.exec(candidate.location);
+          const role = inRemote ? roleRemotePlaceQuery(`${candidate.query} remote`) : null;
+          let known = false;
+          if (inRemote && role) {
+            try { known = await isKnownPlaceName(inRemote[1]!); } catch { known = false; }
+          }
+          if (inRemote && role && known) {
+            roleRemote = role;
+            place = typedSplitPlace(query.q, foldLocation(inRemote[1]!));
+          }
+        }
+        if (candidate && roleRemote && place) {
+          const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+          query = jobsResultsQuerySchema.parse({ ...rest, q: roleRemote.query, location: place, workMode: "remote" });
+          splitValues = { splitQuery: roleRemote.query, splitWorkMode: "remote", splitLocation: place };
+        }
+      }
       // D-857: "bengaluru hybrid jobs", "bengaluru onsite jobs", "new york hybrid openings" — a place-first
       // hybrid/onsite phrase leaves the place as the title words (D-811); when those words end in a known
       // place, they are the Location filter and the answer is that work mode's jobs there with no title
@@ -926,6 +960,14 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       if (query.q && query.exact !== "1" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")
         && !barePlace && !placeCandidate && stripJobSearchWord(query.q) === null) {
         leadingCompanyPlace = await splitLeadingPlaceCompany(query.q);
+      }
+      // D-979: a whole query that names a discovered company ("goldman sachs", "morgan stanley",
+      // "wells fargo", "capital one", "bank of america") stays whole, never split into a place.
+      if (placeCandidate && query.exact !== "1" && await companyNameSplitCandidate(query.q, placeCandidate)) {
+        try {
+          const outcome = await (options.discover ?? discoverCompanies)(query.q);
+          if (namesDiscoveredCompany(query.q, outcome.companies)) placeCandidate = null;
+        } catch { /* keep today's split */ }
       }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();

@@ -359,6 +359,48 @@ export const agentTalentHideRemoveResultSchema = z.strictObject({
 });
 export type AgentTalentHideRemoveResultView = z.infer<typeof agentTalentHideRemoveResultSchema>;
 
+/**
+ * D-443 (2), D-734 (AGENT-ACT-company-alerts): the grant owner's own watched-company alerts,
+ * through the same store the person's own `/api/seeker-alerts` routes use. The view is a strict
+ * whitelist — `id`, `companyDomain`, `paused`, `notifiedAt`, `createdAt` only, never `userId`;
+ * saving answers `{ alert }`, and removing answers `{ deleted: true, id }`.
+ */
+const agentCompanyAlertIdSchema = z.number().int().positive().max(2_147_483_647);
+export const agentCompanyAlertSchema = z.strictObject({
+  id: agentCompanyAlertIdSchema,
+  companyDomain: z.string().trim().min(1).max(253),
+  paused: z.boolean(),
+  notifiedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentCompanyAlertView = z.infer<typeof agentCompanyAlertSchema>;
+
+export const agentCompanyAlertListResponseSchema = z.strictObject({
+  alerts: z.array(agentCompanyAlertSchema),
+});
+export type AgentCompanyAlertListResponse = z.infer<typeof agentCompanyAlertListResponseSchema>;
+
+export const agentCompanyAlertInputSchema = z.strictObject({
+  companyDomain: z.string().trim().min(1).max(253),
+});
+export type AgentCompanyAlertInput = z.infer<typeof agentCompanyAlertInputSchema>;
+
+export const agentCompanyAlertPauseInputSchema = z.strictObject({
+  paused: z.boolean(),
+});
+export type AgentCompanyAlertPauseInput = z.infer<typeof agentCompanyAlertPauseInputSchema>;
+
+export const agentCompanyAlertResponseSchema = z.strictObject({
+  alert: agentCompanyAlertSchema,
+});
+export type AgentCompanyAlertResponse = z.infer<typeof agentCompanyAlertResponseSchema>;
+
+export const agentCompanyAlertDeleteResponseSchema = z.strictObject({
+  deleted: z.literal(true),
+  id: agentCompanyAlertIdSchema,
+});
+export type AgentCompanyAlertDeleteResponse = z.infer<typeof agentCompanyAlertDeleteResponseSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -580,6 +622,14 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
 /**
+ * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
+ * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
+ * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
+ */
+export const agentCompanyBonusReportResponseSchema = z.strictObject({ ok: z.literal(true) });
+export type AgentCompanyBonusReportResponse = z.infer<typeof agentCompanyBonusReportResponseSchema>;
+
+/**
  * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker credit summary as the
  * agent route returns it — the same `CreditSummary` fields the person's `/api/credits/summary`
  * answers (dates ISO strings), plus the optional fail-open open-ask `slots`; never a user id,
@@ -647,8 +697,12 @@ export const AGENT_ERROR = {
   conversationBlockCheckUnavailable: "This private request is unavailable right now",
   /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
   alertsScope: "This agent cannot manage job alerts",
+  /** D-443 (2), D-734 (AGENT-ACT-company-alerts): adding, pausing or removing watched-company alerts needs the grant's `draft` scope. */
+  companyAlertsScope: "This agent cannot manage company alerts",
   /** D-443 (2), D-836: saving or unsaving a role needs the grant's `draft` scope. */
   savedRolesScope: "This agent cannot change saved roles",
+  /** D-443 (2), D-878 (AGENT-ACT-notifications): marking a private update read needs the `draft` scope. */
+  notificationsScope: "This agent cannot update your notifications",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
   /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
@@ -685,6 +739,8 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-978 (AGENT-ACT-company-bonus-report): reporting a wrong company referral-bonus figure needs the `send` scope. */
+  companyBonusReportScope: "This agent cannot report company bonus figures",
   /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
   landedJourneyScope: "This agent cannot send your thank-you",
   /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */

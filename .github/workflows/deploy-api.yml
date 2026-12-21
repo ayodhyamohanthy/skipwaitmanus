@@ -42,8 +42,9 @@ concurrency:
 permissions:
   contents: write
   issues: write
-  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748).
-  actions: read
+  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748), and resolve-target
+  # cancels the Deploy API runs waiting behind it (DEPLOY-supersede-queued).
+  actions: write
 
 jobs:
   # DEPLOY-tip-only: a push to main starts one run per commit, and this workflow
@@ -93,26 +94,31 @@ jobs:
 
           # DEPLOY-newest-tested: deploy the newest commit on main whose own CI is green, not the commit this
           # run was queued for. Merges outrun deploys, so a queued run's commit is often older than the tip by
-          # the time it starts, and production then trails main for as long as that lasts. Walking back from
-          # the tip until a commit has every required check green keeps the guarantee exactly as it is — the
-          # commit deployed has passed its own CI — and makes production converge on main instead of trailing.
-          required='["typecheck","unit + component + route tests","production build","e2e journeys"]'
-          # The walk starts at the commit CI just passed on, so a workflow_run deploy resolves to its
-          # own commit; it still walks back as the safety net for a commit whose checks are missing.
-          start=$HEAD_SHA
-          if ! git merge-base --is-ancestor "$start" origin/main 2>/dev/null; then start=$(git rev-parse origin/main); fi
-          target=""
-          for candidate in $(git rev-list --first-parent -n 25 "$start"); do
-            verdict=$(curl -sS --max-time 20 \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$candidate/check-runs?per_page=100" \
-              | REQUIRED_CHECKS="$required" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
-            echo "candidate $candidate: $verdict"
-            if [ "$verdict" = "green" ]; then target=$candidate; break; fi
-          done
+          # the time it starts, and production then trails main for as long as that lasts. Taking the newest
+          # commit CI itself reports as passed keeps the guarantee exactly as it is — the commit deployed has
+          # passed its own CI — and makes production converge on main instead of trailing.
+          # DEPLOY-resolve-once-at-execution: the walk starts at the LIVE TIP, not at the commit this run was
+          # queued for. A dispatched run waits for a runner and main moves while it waits, so anchoring on its
+          # own sha shipped whatever was newest when it was dispatched: run 50682440121 deployed 9b410c914
+          # while main was already bc9625c8a, and production trailed main by the dispatch wait plus CI latency
+          # (measured 21 Dec 2026: the newest green commit sat 14 first-parent merges behind the tip).
+          # Anchoring on the tip ships the newest commit whose own CI is green at the moment this job runs: the
+          # same guarantee (nothing untested ships) with production converging on main instead of trailing it.
+          # DEPLOY-newest-tested-at-execution (21 Dec 2026): ask CI which main commit it last passed, instead
+          # of walking back from the tip. The walk stopped at 60 commits, and merges arrive faster than CI
+          # finishes, so the newest green commit sat deeper than that: the walk found nothing, fell back to
+          # this run's own sha, and the release gate then spent its whole 45 minutes waiting on a CI run that
+          # never started (run 50705848703, target 0de747971, its CI run 50705064284 queued for 2705 s).
+          # The guarantee is unchanged — the commit deployed is one whose own CI concluded green — and this
+          # costs one API read instead of one per candidate. The anchor is still the live tip of main.
+          start=$(git rev-parse origin/main)
+          target=$(curl -sS --max-time 20 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=(JSON.parse(s).workflow_runs||[])[0];process.stdout.write(r?String(r.head_sha):"")}catch{process.stdout.write("")}})')
           if [ -z "$target" ]; then
-            echo "::warning::no commit among the newest 25 on main has green CI yet; falling back to this run's commit"
+            echo "::warning::CI reports no successful run on main yet; falling back to this run's commit"
             target=$HEAD_SHA
           fi
           echo "deploy target: $target"

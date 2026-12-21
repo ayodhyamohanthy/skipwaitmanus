@@ -163,7 +163,8 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(document.querySelector('[data-skipwait-screen="refund-policy"]')).toBeTruthy();
     expect(screen.getByText(/The moment one can see your referral request, 1 is deducted from your balance/)).toBeTruthy();
     expect(screen.getByText(/withdraw before someone picks it up/)).toBeTruthy();
-    expect(screen.getByText(/not on sale right now/)).toBeTruthy();
+    // SCORECARD-copy-plans-on-sale: the policies said paid plans were not on sale while /pricing sold them.
+    expect(screen.getByText(/Plans are on sale: Early to Mid and Mid to Senior can be bought/)).toBeTruthy();
     expect(screen.queryByText(/Momentum|Keep warm/)).toBeNull();
     expect(screen.getByText(/until the end of the current billing cycle/)).toBeTruthy();
     expect(screen.getByText(/approved by a skipwait.me administrator/)).toBeTruthy();

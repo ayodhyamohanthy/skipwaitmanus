@@ -26,10 +26,14 @@ import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
  * work-email sign-in through referrerSignInHref() (D-030, founder-locked).
  */
 
-function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
+function navLinks(copy: { navHowItGoes: string; navFairRules: string; navPricing: string; navPlans: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
   return [
     { href: "#how-it-goes", label: copy.navHowItGoes },
     { href: "#fair-rules", label: copy.navFairRules },
+    // SCORECARD-nav-shell (21 Dec 2026): Pricing and Plans were footer-only, so a phone visitor on
+    // the landing could not reach the price at all. They are the page's own words in each locale.
+    { href: "/pricing", label: copy.navPricing },
+    { href: "/plans", label: copy.navPlans },
     { href: REFER_DOOR_ROUTE, label: copy.navGiveReferral, referrer: true },
   ];
 }

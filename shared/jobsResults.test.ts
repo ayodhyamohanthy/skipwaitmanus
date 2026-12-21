@@ -34,6 +34,7 @@ import {
   placeFirstRemoteQuery,
   placeFirstWorkModeQuery,
   placeOnlyJobQuery,
+  roleRemotePlaceQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   splitEmploymentTypeQuery,
@@ -999,6 +1000,37 @@ describe("SEARCH-remote-place-order (D-833): place-first remote phrase candidate
     "remote",
   ])("leaves %j unchanged", query => {
     expect(placeFirstRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-role-remote-place-query (D-957): role-before-remote phrase candidate", () => {
+  it.each([
+    ["engineer remote", "engineer"],
+    ["engineer remote jobs", "engineer"],
+    ["software engineer remote jobs", "software engineer"],
+    ["data analyst remote", "data analyst"],
+    ["engineer remote role", "engineer"],
+    ["engineer jobs remote jobs", "engineer"],
+    ["  software   engineer   remote   jobs  ", "software engineer"],
+  ] as const)("reads %j as role %j in the Remote work mode", (query, role) => {
+    expect(roleRemotePlaceQuery(query)).toEqual({ query: role });
+  });
+
+  it.each([
+    "engineer",
+    "remote",
+    "remote jobs",
+    "remote engineer",
+    "remote engineer jobs",
+    "remote engineer remote jobs",
+    "jobs remote",
+    "engineer remote work",
+    "engineer in remote jobs",
+    "work from home jobs",
+    "bengaluru remote engineer jobs",
+    "engineer in bengaluru",
+  ])("leaves %j unchanged", query => {
+    expect(roleRemotePlaceQuery(query)).toBeNull();
   });
 });
 
