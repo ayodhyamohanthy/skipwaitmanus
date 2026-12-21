@@ -94,4 +94,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-home-share-profile-link: in progress — DeepSeek V4.1 Flash · a41f — 2026-12-21 — branch agent/queue/refer-home-share-profile-link.
+- REFER-home-share-profile-link: done — DeepSeek V4.1 Flash · a41f — 2026-12-21 — branch agent/queue/refer-home-share-profile-link. Evidence — red-first: 3 new link tests failed before the change (3 failed | 48 passed), then the target passed 51/51; affected 11 files/172 tests; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; 4/4 captures at 1280/390 (handle-known/handle-unset) show the link in goal-empty-state, profileMe:0 and no unmocked/console/page errors; manifest and PROOF.md in design/goal-ui/captures/refer-home-share-profile-link/; required CI on the exact head is the landing gate. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change.
