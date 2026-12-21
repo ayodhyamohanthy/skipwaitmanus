@@ -101,6 +101,25 @@ describe("keyboard-only step safety", () => {
     expect(fixture.presses).toEqual(["Tab"]);
   });
 
+  // Issue #3729: reduced motion sets transition-duration: .01ms on every element, which activates the initial
+  // transition-property: all; the focus ring's box-shadow is still transparent on the first frame after Tab.
+  // The walk waits for the focused element's finite animations before measuring the snapshot.
+  it("waits for the focus ring transition before measuring the snapshot (issue #3729)", async () => {
+    let settled = false;
+    const presses: string[] = [];
+    const page = {
+      keyboard: { press: async (key: string) => { presses.push(key); } },
+      locator: () => ({ count: async () => 1, evaluate: async () => true }),
+      evaluate: async (fn: unknown) => {
+        if (typeof fn === "function" && String(fn).includes("getAnimations")) { settled = true; return true; }
+        return { selector: "#commit", visible: true, focusVisible: settled, insideDialog: true };
+      },
+    };
+    const result = await keyboardStep(page, { selector: "#commit", maxTabs: 4 });
+    expect(result.ok).toBe(true);
+    expect(presses).toEqual(["Tab"]);
+  });
+
   it("rejects focus behind an open dialog without activating the target", async () => {
     const fixture = keyboardFixture([{ selector: "#background", insideDialog: false }, { selector: "#dialog-commit" }]);
     const result = await keyboardStep(fixture.page, { selector: "#dialog-commit", maxTabs: 4 });

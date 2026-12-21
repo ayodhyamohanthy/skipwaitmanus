@@ -32,6 +32,7 @@ import { fetchMyRequests, type ReferralRequest } from "@/components/requests/req
 import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
 import { InterestedInYou } from "@/components/requests/InterestedInYou";
 import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -219,14 +220,17 @@ function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { tit
 
 /**
  * GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's approval entry. It appears only when the
- * Group Plan API is on (404 while off) and a buyer proposal is waiting for this candidate's decision;
- * the permissions page owns the exact request, document and current-cost approval.
+ * Group Plan is on (VITE_GROUP_PLAN, the same client switch as the /groups pages and the account menu;
+ * the API answers 404 while off, so the request is never sent while the switch is off) and a buyer
+ * proposal is waiting for this candidate's decision; the permissions page owns the exact request,
+ * document and current-cost approval.
  */
 function GroupProposalEntry() {
   const { isLoaded, isSignedIn } = useAuth();
+  const groupPlanEnabled = import.meta.env.VITE_GROUP_PLAN === "true";
   const query = useQuery({
     queryKey: ["group-candidate-proposals"],
-    enabled: isLoaded && isSignedIn,
+    enabled: groupPlanEnabled && isLoaded && isSignedIn,
     retry: false,
     queryFn: async () => {
       const response = await fetch("/api/group-plans/proposals", { credentials: "include" });
@@ -396,6 +400,11 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <section className="px-3 pt-5" aria-labelledby={`requests-empty-${tabSlug(openTab)}`}>
               <h2 id={`requests-empty-${tabSlug(openTab)}`} className="text-g-label text-g-ink">{emptyTabCopy(openTab).title}</h2>
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <p className="mt-2">
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </p>
+              ) : null}
             </section>
           )}
         </div>
@@ -431,6 +440,12 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <GoalEmptyState className="pb-3" title="No referral requests yet." body="Pick a company, find a verified referrer, and write a referral request." action={{ label: "Explore companies", onClick: () => go("/explore") }} />
             <p className="px-5 pb-6 max-gdesk:px-4">
               <Link href="/onboarding" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Finish setup</Link>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <>
+                  <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </>
+              ) : null}
             </p>
           </>
         ) : null}

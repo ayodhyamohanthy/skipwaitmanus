@@ -27,7 +27,12 @@ const fold = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]
  * suggestion (whose own jobs carry its slug) or a worldwide candidate (no catalog jobs of its own). Null for a title
  * or keyword search, which keeps the one plain list.
  */
-export function namedCompany(state: Pick<UniversalSearchState, "query" | "suggestions" | "discovered">): { name: string; slug: string | null } | null {
+export function namedCompany(state: Pick<UniversalSearchState, "query" | "suggestions" | "discovered" | "kind">): { name: string; slug: string | null } | null {
+  // D-768: a pasted company website resolves one directory company; name it like a typed company name.
+  if (state.kind === "company-website" && state.suggestions.length === 1) {
+    const resolved = state.suggestions[0]!;
+    return { name: resolved.name, slug: resolved.slug };
+  }
   const q = fold(state.query);
   if (!q) return null;
   const listed = state.suggestions.find(company => fold(company.name) === q || fold(company.slug) === q);
@@ -75,17 +80,32 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;
   // the lists name the place the answer ranked, while an alert keeps the saved place it was offered with.
   const rankedLocation = state.rankedLocation ?? location;
-  // D-759: when the server split an inline place from the words, the full list, the link and the alert use the
-  // words it actually searched and the split place; without a split every value stays as today.
-  const splitQuery = state.rankedQuery;
-  const rankedQuery = splitQuery ?? state.query.trim();
-  const alertLocation = splitQuery ? rankedLocation : location;
   // A search that names a company shows its own jobs first; another company's job that only mentions the name is
   // labelled, never listed as the named company's (D-360 (3)).
   const named = namedCompany(state);
+  // D-759: when the server split an inline place from the words, the full list, the link and the alert use the
+  // words it actually searched and the split place; without a split every value stays as today.
+  // D-768: a pasted company website searches the resolved company's name, never the URL.
+  // D-777: a bare remote-job phrase answered the Remote work-mode list; its "See all jobs" link opens /jobs?workMode=remote.
+  // D-795: a place-only answer ("jobs in Bengaluru") lists that place's jobs with no title words to save.
+  // D-813: a remote-in-place answer ("remote in india") lists the Remote work mode in that place; its "See all jobs"
+  // link opens /jobs?workMode=remote&location=<place> (with the role words when any remain).
+  const remoteJobs = state.remoteJobs === true;
+  // D-811: a hybrid or onsite phrase answered that work mode's list; the alert is hidden and the links carry the mode.
+  const splitWorkMode = state.splitWorkMode;
+  const workModeJobs = remoteJobs || splitWorkMode !== undefined;
+  const splitPlaceOnly = state.splitPlaceOnly === true;
+  const splitLocation = state.splitLocation;
+  const remoteInPlace = splitWorkMode === "remote" && Boolean(splitLocation);
+  const splitEmploymentType = state.splitEmploymentType;
+  const splitLevel = state.splitLevel;
+  const splitQuery = state.rankedQuery;
+  const rankedQuery = splitQuery ?? (remoteInPlace ? "" : named && state.kind === "company-website" ? named.name : state.query.trim());
+  const alertLocation = splitQuery || workModeJobs ? rankedLocation : location;
   // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
-  // digest switch is off). A company or a job link is not a title search, so it never offers one.
-  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && rankedQuery.length >= 2
+  // digest switch is off). A company or a job link is not a title search, so it never offers one. A work-mode
+  // answer carries no title words to save, so it offers none either; a place-only answer carries none.
+  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && !workModeJobs && !splitPlaceOnly && !splitEmploymentType && rankedQuery.length >= 2
     ? <SaveSearchAlertButton filters={{ query: rankedQuery, location: alertLocation || null }} /> : null;
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
@@ -93,13 +113,38 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
   // #3396: the box shows the first SEARCH_JOB_LIMIT jobs; a full page means more may match, so the whole list (with
   // paging, filters and sort) is one link away on /jobs, for the same words and place.
-  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
-    ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
+  const seeAll = splitEmploymentType
+    ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
+      ? `/jobs?${new URLSearchParams({ ...(splitWorkMode ? { workMode: splitWorkMode } : {}), employmentType: splitEmploymentType, ...(state.splitQuery ? { q: state.splitQuery } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
+      : null)
+    // D-892: a career-stage answer keeps its level and kept words in the /jobs link.
+    : splitLevel !== undefined
+      ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
+        ? `/jobs?${new URLSearchParams({ ...(state.splitQuery ? { q: state.splitQuery } : {}), level: String(splitLevel), ...(splitWorkMode ? { workMode: splitWorkMode } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
+        : null)
+    : splitPlaceOnly
+    ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
+      ? (rankedLocation.toLowerCase() === "remote" ? "/jobs?workMode=remote" : rankedLocation ? `/jobs?location=${encodeURIComponent(rankedLocation)}` : null)
+      : null)
+    : splitWorkMode
+      ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
+        ? `/jobs?${new URLSearchParams({ workMode: splitWorkMode, ...(state.splitQuery ? { q: state.splitQuery } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
+        : null)
+      : remoteJobs
+        ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT ? "/jobs?workMode=remote" : null)
+        : !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
+          ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
   // relevance with the chosen place first (D-441). Short answers keep the plain list below.
-  const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
+  // D-811: a work-mode answer pages in that work mode with the split role words (or no words for a bare phrase).
+  // D-813: a remote-in-place answer keeps the plain list (the paged read ranks the place first, not filters it)
+  // and links to /jobs above.
+  const pagedQuery = splitEmploymentType || splitWorkMode || splitLevel !== undefined ? (state.splitQuery ?? "") : rankedQuery;
+  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && (splitWorkMode !== undefined || splitEmploymentType !== undefined || splitLevel !== undefined || rankedQuery.length > 0);
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
+  // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.
+  const namedLabel = state.kind === "company-website" && named ? named.name : state.query.trim();
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
@@ -109,12 +154,12 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
       {named ? (
         <>
           {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : null}
-          {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
+          {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${namedLabel}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
         </>
       ) : paged ? (
-        <SearchJobsPaged key={`${rankedQuery}|${rankedLocation}`} query={rankedQuery} location={rankedLocation} onOpenJobLink={onOpenJobLink} fallback={plainList} />
+        <SearchJobsPaged key={`${pagedQuery}|${rankedLocation}|${splitWorkMode ?? ""}|${splitEmploymentType ?? ""}|${splitLevel ?? ""}`} query={pagedQuery} location={rankedLocation} workMode={splitWorkMode} employmentType={splitEmploymentType} level={splitLevel} onOpenJobLink={onOpenJobLink} fallback={plainList} />
       ) : plainList}
-      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{state.query.trim()}”</Link></p> : null}
+      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{namedLabel}”</Link></p> : null}
     </section>
   );
 }

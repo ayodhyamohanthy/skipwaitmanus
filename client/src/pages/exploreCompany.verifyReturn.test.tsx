@@ -13,6 +13,7 @@ import GoalSignIn from "./GoalSignIn";
 
 const hoisted = vi.hoisted(() => ({
   assign: vi.fn(),
+  access: { status: "signed-out" } as { status: string; access?: Record<string, unknown> },
   seoDocument: {
     version: 1,
     state: "unavailable",
@@ -47,7 +48,7 @@ vi.mock("@/_core/auth", () => ({
   useUser: () => ({ user: null }),
   SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "unverified" }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => hoisted.access }));
 vi.mock("@/components/ReferrerOtpSignIn", () => ({
   ReferrerOtpSignIn: ({ onSignedIn }: { onSignedIn?: () => void } = {}) => (
     <button type="button" onClick={() => onSignedIn?.()}>Mock verify email</button>
@@ -88,20 +89,20 @@ function renderDoor() {
 
 beforeEach(() => {
   hoisted.assign.mockReset();
+  hoisted.access = { status: "signed-out" };
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 
 describe("listed-company employee sign-in return (D-702)", () => {
-  it("sends the employee link to referrer setup, not back to the public company page", async () => {
+  it("sends the signed-out employee link to the referrer door /refer, not back to the public company page", async () => {
     renderDoor();
     const link = await screen.findByRole("link", { name: "Work at Wipro? Verify your work email" });
     const href = link.getAttribute("href") ?? "";
-    expect(href).toBe(referrerSignInHref());
-    expect(href).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(href).toBe("/refer");
     expect(href).not.toContain(encodeURIComponent("/explore/wipro"));
-    const returnTo = new URLSearchParams(href.split("?")[1]).get("returnTo");
-    expect(safeReturnTo(returnTo)).toBe("/referrer-setup");
+    expect(href).not.toContain("/sign-in");
+    expect(safeReturnTo(new URLSearchParams(referrerSignInHref().split("?")[1]).get("returnTo"))).toBe("/referrer-setup");
   });
 
   it("work-email OTP success from that returnTo opens referrer setup", () => {
@@ -110,5 +111,38 @@ describe("listed-company employee sign-in return (D-702)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mock verify email" }));
     expect(hoisted.assign).toHaveBeenCalledWith("/referrer-setup");
     expect(hoisted.assign).not.toHaveBeenCalledWith("/explore/wipro");
+  });
+});
+
+describe("listed-company employee link follows the referrer verdict (D-940)", () => {
+  const verified = { verified: true, domain: "wipro.com", workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", codeRequired: false };
+
+  it("sends a signed-in unverified account to the in-portal /verify enrollment", async () => {
+    hoisted.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
+    renderDoor();
+    const link = await screen.findByRole("link", { name: "Work at Wipro? Verify your work email" });
+    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).not.toContain("/sign-in");
+  });
+
+  it("shows the in-session step-up for a code_required session", async () => {
+    hoisted.access = { status: "code_required", access: { ...verified, codeRequired: true } };
+    renderDoor();
+    expect(await screen.findByText("Confirm you still work at Wipro with a code to your work email.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Work at Wipro? Verify your work email" })).toBeNull();
+  });
+
+  it("gives a verified referrer at the company the review queue", async () => {
+    hoisted.access = { status: "verified", access: verified };
+    renderDoor();
+    const link = await screen.findByRole("link", { name: "Review referral requests" });
+    expect(link.getAttribute("href")).toBe("/queue");
+  });
+
+  it("gives a verified referrer at another company the share-a-role door", async () => {
+    hoisted.access = { status: "verified", access: { ...verified, domain: "other.com", workEmailDomain: "other.com" } };
+    renderDoor();
+    const link = await screen.findByRole("link", { name: "Share a role" });
+    expect(link.getAttribute("href")).toBe("/post-opportunity");
   });
 });

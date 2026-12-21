@@ -60,6 +60,8 @@ export default function JobsResultsPage() {
   const [defaulted, setDefaulted] = useState<string | null>(null);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  // D-514/D-772: the location is only the connection's country default, not a place the seeker chose.
+  const locationDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource === "network";
   useEffect(() => {
     if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
     locationTouched.current = true;
@@ -69,7 +71,7 @@ export default function JobsResultsPage() {
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
   const results = useQuery({
     queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal),
+    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, locationDefault),
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
@@ -77,6 +79,76 @@ export default function JobsResultsPage() {
   });
   const first = results.data;
   const jobs = first?.jobs ?? [];
+  // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
+  // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
+  // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
+  const splitQuery = first?.splitQuery;
+  const splitWorkMode = first?.splitWorkMode;
+  const splitLocation = first?.splitLocation;
+  const splitPlaceOnly = first?.splitPlaceOnly === true;
+  const splitEmploymentType = first?.splitEmploymentType;
+  const splitLevel = first?.splitLevel;
+  // D-772/D-770/D-811: a leading "remote" or a hybrid/onsite phrase is the Work mode filter; an inline
+  // place is the Location filter; the box shows the split words and the address carries
+  // ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
+  // D-777/D-796/D-811: a bare work-mode phrase comes back with splitWorkMode only; clear the words and apply it.
+  // D-798: "remote in india" / "hybrid jobs in india" comes back with splitWorkMode and splitLocation but no
+  // splitQuery; clear the words.
+  const nextQuery = splitQuery ?? (splitWorkMode ? "" : undefined);
+  useEffect(() => {
+    if (splitEmploymentType || splitLevel !== undefined) return;
+    if (nextQuery === undefined || (!splitLocation && !splitWorkMode)) return;
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
+    const nextLocation = splitLocation ?? undefined;
+    if (nav.filters.q === nextQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: nextQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [nextQuery, splitWorkMode, splitLocation, splitEmploymentType, splitLevel, nav]);
+  // D-783: the server stripped a job-search word ("engineer jobs", "data analyst roles") and answered the
+  // kept words. Mirror them into the box and URL once, keeping the page and every other filter, so the
+  // alert, paging and filters use the words actually searched.
+  useEffect(() => {
+    if (!splitQuery || splitLocation || splitWorkMode || splitLevel !== undefined) return;
+    if (nav.filters.q === splitQuery) return;
+    try { nav.filter({ ...nav.filters, q: splitQuery }, true, nav.page); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitQuery, splitWorkMode, splitLocation, splitLevel, nav]);
+  // D-795: the whole query was job-search words plus a place ("jobs in Bengaluru"); clear the box and
+  // apply the Location filter once. A remote place clears the box and sets Work mode Remote through
+  // splitWorkMode above.
+  useEffect(() => {
+    if (!splitPlaceOnly || splitWorkMode === "remote" || !splitLocation || splitLevel !== undefined) return;
+    if (nav.filters.q === "" && nav.filters.location === splitLocation) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: "", location: splitLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitPlaceOnly, splitWorkMode, splitLocation, splitLevel, nav]);
+  // D-812: a bare employment-type phrase ("full-time", "contract jobs") is the Employment type filter;
+  // clear the words and apply the filter once, keeping a split place or work mode the server returned.
+  useEffect(() => {
+    if (!splitEmploymentType) return;
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
+    const nextLocation = splitLocation ?? nav.filters.location;
+    if (nav.filters.q === "" && nav.filters.employmentType === splitEmploymentType
+      && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: "", employmentType: splitEmploymentType, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitEmploymentType, splitWorkMode, splitLocation, nav]);
+  // D-892: a career-stage phrase ("fresher engineer", "entry level jobs", "mid level engineer") is the
+  // Level filter plus the remaining words; apply both once, keeping a split place or work mode.
+  useEffect(() => {
+    if (splitLevel === undefined) return;
+    const nextQuery = splitQuery ?? "";
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
+    const nextLocation = splitLocation ?? nav.filters.location;
+    if (nav.filters.q === nextQuery && nav.filters.level === splitLevel
+      && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: nextQuery, level: splitLevel, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitLevel, splitQuery, splitWorkMode, splitLocation, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
@@ -103,15 +175,15 @@ export default function JobsResultsPage() {
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
     try {
-      nav.filter(filters); setNotice("");
+      // D-773: a new query starts fresh; exact=1 belongs only to the typed words the person chose to search exactly.
+      const next = filters.q !== nav.filters.q ? { ...filters, exact: undefined } : filters;
+      nav.filter(next); setNotice("");
       if (nav.filters.location && !filters.location) savePreferredLocation("");
     }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
   };
-  const paste = () => {
-    try { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); }
-    catch { setNotice("We could not save your progress on this device. Open the referral form and paste your job link to continue."); }
-  };
+  // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
+  const paste = () => { go("/start"); };
   const request = (job: JobsResultsJob) => {
     if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
     // A job with a live post asks through that post (its first look, or the poster alone with rules).
@@ -143,6 +215,12 @@ export default function JobsResultsPage() {
         {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
+          {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">
+            Showing results for <strong className="font-semibold text-g-ink">{first.correctedQuery}</strong>.{" "}
+            <button type="button" onClick={() => changeFilters({ ...nav.filters, exact: "1" })} className="inline-flex min-h-11 items-center text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+              Search instead for “{nav.filters.q}”
+            </button>
+          </p> : null}
           <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.{first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}</p>
           <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
           {first.total === 0 ? <>

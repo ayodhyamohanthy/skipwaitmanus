@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
-import { SEARCH_TRY_LABEL } from "@shared/landingContent";
+import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot, useLandingWordmarks } from "./HeroLogoSlot";
 import { LandingBar } from "./LandingBar";
@@ -232,9 +232,13 @@ export function LandingHero() {
           {bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
-              {copy.tryChips.map(label => (
-                <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => bar.change(label)}>{label}</button>
-              ))}
+              {copy.tryChips.map((label, index) => {
+                // SEARCH-try-chips (D-758): a preset opens its destination; it never fills the literal label.
+                const chip = SEARCH_TRY_CHIPS.find(item => item.label === label) ?? SEARCH_TRY_CHIPS[index];
+                return chip ? (
+                  <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => setLocation(chip.href)}>{label}</button>
+                ) : null;
+              })}
             </div>
           ) : null}
         </div>

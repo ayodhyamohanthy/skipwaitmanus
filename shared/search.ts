@@ -10,10 +10,15 @@
 import { z } from "zod";
 import { discoveredCompanySchema, publicCompanySchema } from "./companies";
 import { companyTypoFields } from "./companyTypos";
+import { jobLevelSchema } from "./jobCatalog";
 import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
 export const SEARCH_QUERY_MAX = 200;
+/** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
+export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
+export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
+export type JobsResultsEmploymentType = z.infer<typeof jobsResultsEmploymentTypeSchema>;
 /** At most this many companies in one answer (the typeahead's own limit). */
 export const SEARCH_COMPANY_LIMIT = 10;
 /** At most this many catalog jobs in one answer. */
@@ -113,10 +118,24 @@ export const searchResponseSchema = z
     catalogState: z.enum(["ok", "unavailable"]),
     /** Opt-in location verdict; absent for searches without a location and URL inputs. */
     locationResult: searchLocationResultSchema.optional(),
+    /** D-783: the words actually searched when a job-search word ("jobs", "roles") was stripped from a role query; absent when no split. */
+    splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
+    /** D-811/D-813: the work mode a phrase set ("hybrid jobs", "onsite jobs", "work from office", "remote in india"); absent when none. */
+    splitWorkMode: z.enum(["remote", "hybrid", "onsite"]).optional(),
+    /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */
+    splitPlaceOnly: z.literal(true).optional(),
+    /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
+    splitLocation: z.string().trim().min(1).max(160).optional(),
+    /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
+    splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
+    /** D-892: the job-level filter a career-stage phrase ("fresher engineer", "mid level engineer", "entry level jobs") set; absent when no split. */
+    splitLevel: jobLevelSchema.optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
     total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    /** SEARCH-location-total (D-788): the count of matching open jobs in the ranked location; present only when `offset` was sent with a location. */
+    locationTotal: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     /** SEARCH-api-paging: the next page's offset, or null on the last page; present only when `offset` was sent. */
     nextOffset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).nullable().optional(),
     /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
@@ -127,12 +146,21 @@ export const searchResponseSchema = z
     if (value.total !== undefined && value.jobs.length > value.total) {
       ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
     }
+    if (value.locationTotal !== undefined && value.total === undefined) {
+      ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "A location total needs the total" });
+    }
+    if (value.locationTotal !== undefined && value.total !== undefined && value.locationTotal > value.total) {
+      ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "A location total stays inside the total" });
+    }
     if (value.nextOffset !== undefined && value.total === undefined) {
       ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset needs the total" });
     }
     if (value.nextOffset !== undefined && value.nextOffset !== null
       && (value.nextOffset <= 0 || (value.total !== undefined && value.nextOffset >= value.total))) {
       ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset stays inside the matches" });
+    }
+    if (value.splitPlaceOnly === true && value.splitQuery !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["splitQuery"], message: "A place-only split has no title words to search" });
     }
   });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

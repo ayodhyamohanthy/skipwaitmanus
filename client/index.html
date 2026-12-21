@@ -85,6 +85,13 @@
             mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
             interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
             skippy: fetch("/api/skippie/access", { credentials: "include" }) };
+        } else if (location.pathname === "/explore") {
+          // PERF-phone-budget-2500 (#2239): /explore's directory and default-location reads start with the
+          // HTML, in parallel with the entry and route chunks, instead of after auth.me and the first render.
+          // The page takes each answer once (takePrefetchedExplore) and otherwise asks the server normally.
+          window.__swExplore = { at: Date.now(),
+            companies: fetch("/api/companies", { credentials: "same-origin" }),
+            location: fetch("/api/locations/default", { credentials: "same-origin" }) };
         }
       } catch (e) {}
     </script>

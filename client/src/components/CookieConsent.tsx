@@ -1,13 +1,12 @@
-import Clarity from "@microsoft/clarity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { isClarityActive } from "@/lib/clarity";
-import { initMixpanel, optOutMixpanel } from "@/lib/mixpanel";
 import { isClarityConfigured } from "@/lib/clarityConfig";
 import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
 import { useLandingContent } from "@/lib/landingLocale";
+import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
 
-const STORAGE_KEY = "skipwait:cookie-consent";
+export { applyAnalyticsConsent, readCookieConsent, saveCookieConsent };
+export type { CookieConsentChoice };
 
 // Both choices wear GoalButton's ink-outline recipe at the large phone height
 // (variant="outline" touch="large"), class for class: the page under the banner
@@ -16,49 +15,6 @@ const STORAGE_KEY = "skipwait:cookie-consent";
 // with GoalButton itself; importing it here waits for goalBoundary.test.ts to
 // list this file.
 const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-control border border-g-ink text-g-label text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-12";
-
-export type CookieConsentChoice = "essential" | "all";
-
-function parseChoice(value: string | null): CookieConsentChoice | null {
-  return value === "essential" || value === "all" ? value : null;
-}
-
-/** The visitor's stored choice; null before they choose or when storage is blocked. */
-export function readCookieConsent(): CookieConsentChoice | null {
-  try {
-    return parseChoice(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-/** Stores the choice on this device and applies it to Clarity. Used by the banner and by Settings > Privacy. */
-export function saveCookieConsent(choice: CookieConsentChoice): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, choice);
-  } catch {
-    // Storage blocked (private mode): the choice still applies for this visit.
-  }
-  applyAnalyticsConsent(choice);
-}
-
-/**
- * Optional analytics are the Clarity replay cookies. They are granted only
- * after "Accept all"; until then (and after "Essential only") Clarity is told
- * analytics storage is denied. No-op when Clarity is not configured.
- */
-export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void {
-  // D-715: Mixpanel is the journey sink. It initialises only on "Accept all"; "Essential only"
-  // and a later withdrawal opt the browser out, and no pre-consent event is queued or replayed.
-  if (choice === "all") initMixpanel();
-  else optOutMixpanel();
-  if (!isClarityActive()) return;
-  try {
-    Clarity.consentV2({ ad_Storage: "denied", analytics_Storage: choice === "all" ? "granted" : "denied" });
-  } catch {
-    // Analytics is best-effort; the visitor's choice is still stored.
-  }
-}
 
 // MOBILE-landing-choice (D-414 rule 4): the phone landing's slim bar. Same words and choices
 // as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller

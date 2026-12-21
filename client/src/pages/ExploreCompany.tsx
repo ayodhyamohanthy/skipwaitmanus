@@ -38,7 +38,7 @@ import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 import { CompanyReplySignal } from "./explore/CompanyReplySignal";
 import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
 import { CompanyPageSkeleton } from "./explore/CompanyPageSkeleton";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
@@ -216,10 +216,10 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
+        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
         {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
 
         {/* COMPANY-reply-signal (D-556): banded, dated, shown only at 3 or more decisions. */}
@@ -246,7 +246,9 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>
         )}
-        <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref() : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
+        <div className="mt-4 text-g-meta text-g-ink-3">{seoDocument
+          ? <ReferrerVerifyLink companyDomain={company.domains[0]} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink>
+          : <Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link>}</div>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>

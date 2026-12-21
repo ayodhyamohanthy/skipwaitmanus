@@ -330,8 +330,8 @@ export function publicSnapshots(): PublicSnapshot[] {
     {
       route: "/employer",
       markup: CREDIT_PACKS_ON_SALE
-        ? `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent with credits, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP} and use credits for more, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`
-        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent with credits, and manage a self-serve promotion budget. Employers never buy referrals: seekers get 3 free referrals every month, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
+        ? `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP} and can add more referral requests with a plan, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`
+        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get 3 free referrals every month, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
     },
     {
       // QUALITY-public-agent-read (D-528, D-443): the goal /help page's own
@@ -467,7 +467,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const routeTemplates = new Map<string, string>();
   if (manifest) {
     for (const [routePath, pageModule] of Object.entries(ROUTE_PAGE_MODULES)) {
-      routeTemplates.set(routePath, withPagePreloads(template, pagePreloadFiles(manifest, pageModule, templateAssets)));
+      // PERF-phone-budget-2500 (#2239): /explore renders the goal UI (Instrument Sans), never the landing's
+      // SW Instrument Sans headline, so the landing font preloads only compete with the page graph.
+      routeTemplates.set(routePath, withPagePreloads(companyTemplate, pagePreloadFiles(manifest, pageModule, templateAssets)));
     }
     for (const [routePath, modules] of Object.entries(ROUTE_PAGE_LEVELS)) {
       // Refs #2880: the /jobs snapshot never renders the landing's SW Instrument Sans headline, so its

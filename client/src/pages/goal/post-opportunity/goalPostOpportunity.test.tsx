@@ -51,8 +51,23 @@ describe("Goal /post-opportunity access gate", () => {
     expectPageHeading(/^(?:Post an opportunity|Checking your company access…)$/);
   });
 
-  it("holds unverified employees at the work-email gate", async () => {
+  it("sends a signed-in unverified account to the in-portal /verify enrollment", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(unverified)));
+    renderPost();
+    expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
+    // D-919: the account is already signed in, so the verify action adds the work email to it at
+    // /verify instead of the standalone work-email sign-in that would mint another account.
+    const link = screen.getByRole("link", { name: "Verify work email" });
+    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).not.toContain("/sign-in");
+    expect(screen.queryByLabelText("Role or job title")).toBeNull();
+    expectPageHeading("Verify your work email first.");
+  });
+
+  it("keeps signed-out visitors on the work-email sign-in gate", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = vi.fn(async () => ok(unverified));
+    vi.stubGlobal("fetch", fetchMock);
     renderPost();
     expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
     // Packet guardrail 2: a referrer sign-in link is the canonical helper href, never a
@@ -60,16 +75,6 @@ describe("Goal /post-opportunity access gate", () => {
     const link = screen.getByRole("link", { name: "Verify work email" });
     expect(link.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fpost-opportunity");
-    expect(screen.queryByLabelText("Role or job title")).toBeNull();
-    expectPageHeading("Verify your work email first.");
-  });
-
-  it("holds signed-out visitors at the same gate", async () => {
-    authState.isSignedIn = false;
-    const fetchMock = vi.fn(async () => ok(unverified));
-    vi.stubGlobal("fetch", fetchMock);
-    renderPost();
-    expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
     expectPageHeading("Verify your work email first.");
   });

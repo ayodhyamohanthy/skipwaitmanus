@@ -63,6 +63,7 @@ import { createGroupPlanPaymentStore, type GroupPlanPaymentStore } from "./group
 import { createGroupPaymentWebhookSettler, type GroupPaymentWebhookInput, type GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 import { createGroupPlanGrantStore } from "./groupPlanGrantStore";
 import { grantGroupAllocation, type GroupPlanGrantStore } from "./groupPlanGrants";
+import { createGroupInstitutionApprovalStore, type GroupInstitutionApprovalStore } from "./groupPlanInstitutionApprovals";
 import {
   createGroupActivationNotifier, createGroupNotificationStore, GROUP_ACTIVATION_MAX_BATCH,
   type GroupActivationNotifier, type GroupNotificationStore,
@@ -78,6 +79,7 @@ export const GROUP_PLAN_ORDERS_PATH = "/api/group-plans/orders";
 export const GROUP_PLAN_ORDER_ITEM_PATH = "/api/group-plans/orders/:orderId";
 export const GROUP_PLAN_ORDER_QUOTE_PATH = "/api/group-plans/orders/:orderId/quote";
 export const GROUP_PLAN_ORDER_CONFIRM_PATH = "/api/group-plans/orders/:orderId/confirm";
+export const GROUP_PLAN_ORDER_CANCEL_PATH = "/api/group-plans/orders/:orderId/cancel";
 export const GROUP_PLAN_ORDER_ALLOCATION_PATH = "/api/group-plans/orders/:orderId/allocations/:allocationId";
 export const GROUP_PLAN_ORDER_BODY_LIMIT = "256kb";
 
@@ -116,6 +118,7 @@ export type GroupPlanRouteStores = {
   readonly notifications?: GroupActivationNotifier;
   readonly payment?: GroupPlanPaymentStore;
   readonly grant?: GroupPlanGrantStore;
+  readonly institutionApprovals?: GroupInstitutionApprovalStore;
 };
 
 export type GroupPlanRouteDeps = {
@@ -129,6 +132,8 @@ export type GroupPlanRouteDeps = {
   readonly enabled?: () => boolean;
   readonly delegatedSendEnabled?: () => boolean;
   readonly quoteWitness?: () => GroupPlanQuoteWitness;
+  /** Admin institution approval for the quote witness (D-413 (4)(a)); never inferred from buyer input. */
+  readonly institutionApproved?: (input: { site: string; environment: "test" | "live"; buyerCanonicalPersonId: number }) => Promise<boolean>;
   readonly applicationApproved?: (input: { email: string; plan: PlanFamilyId; groupId: string; orderId: string }) => Promise<boolean>;
   readonly providerReads?: GroupPlanProviderReads;
   readonly stores?: GroupPlanRouteStores;
@@ -242,6 +247,7 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
   };
   const factsOf = (outboxId: number, allocation: typeof groupPlanAllocations.$inferSelect, buyerUserId: number): GroupAllocationFacts => ({
     id: outboxId,
+    allocationUuid: allocation.id,
     groupPurchaseId: 0,
     buyerUserId,
     recipientEmail: allocation.normalizedEmail,
@@ -287,10 +293,10 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
       return { suspended: Boolean(account?.suspended || person?.suspended), deleted: !account || !person };
     },
     async readToken(tokenHash) {
-      const [row] = await db.select({ id: groupPlanEmailOutbox.id, expiresAt: groupPlanEmailOutbox.tokenExpiresAt, tokenHash: groupPlanEmailOutbox.tokenHash })
+      const [row] = await db.select({ id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId, expiresAt: groupPlanEmailOutbox.tokenExpiresAt, tokenHash: groupPlanEmailOutbox.tokenHash })
         .from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.tokenHash, tokenHash)).limit(1);
       if (!row || !row.expiresAt) return undefined;
-      return { allocationId: Number(row.id), expiresAt: row.expiresAt, consumedAt: null };
+      return { allocationId: Number(row.id), allocationUuid: row.allocationId, expiresAt: row.expiresAt, consumedAt: null };
     },
     async consumeToken(tokenHash, now) {
       const changed = await db.update(groupPlanEmailOutbox).set({ tokenHash: null, tokenExpiresAt: now, updatedAt: now })
@@ -308,17 +314,39 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
 }
 
 /** Chargebee webhook settler for GROUP-payments; owned=false leaves legacy obligations unchanged. */
-export function createGroupPlanWebhookSettler(deps: Pick<GroupPlanRouteDeps, "getDb" | "site" | "now" | "stores" | "providerReads"> = {}): (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome> {
+export function createGroupPlanWebhookSettler(deps: Pick<GroupPlanRouteDeps, "getDb" | "site" | "now" | "stores" | "providerReads" | "send" | "origin" | "canEmail"> = {}): (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome> {
   const loadDb = deps.getDb ?? (async () => (await getDb()) as GroupPlanDb | null);
   const loadSite = deps.site ?? currentChargebeeSite;
+  const now = deps.now ?? (() => new Date());
   const store = deps.stores?.payment ?? lazyDbStore(loadDb, createGroupPlanPaymentStore);
   const reads = deps.providerReads ?? defaultProviderReads(loadSite);
-  return createGroupPaymentWebhookSettler({
+  const notificationStore = deps.stores?.notificationStore ?? lazyDbStore(loadDb, createGroupNotificationStore);
+  const notifications = deps.stores?.notifications ?? createGroupActivationNotifier({
+    store: notificationStore, send: deps.send, origin: deps.origin, now, canEmail: deps.canEmail,
+  });
+  const settle = createGroupPaymentWebhookSettler({
     store,
     readInvoice: invoiceId => reads.readInvoice(loadSite().site, loadSite().environment, invoiceId),
     readSubscription: subscriptionId => reads.readSubscription(loadSite().site, loadSite().environment, subscriptionId),
     now: deps.now,
   });
+  return async input => {
+    const outcome = await settle(input);
+    // GROUP-qa gap 4: a settled payment enqueues each newly paid allocation's activation email
+    // automatically. The settlement already committed; a failure here is recovered by the
+    // reconcile batch (enqueueMissingPaid), never by failing the webhook.
+    if (outcome.owned && outcome.result?.status === "settled" && outcome.result.settledAllocationIds.length > 0) {
+      try {
+        for (const allocationId of outcome.result.settledAllocationIds) {
+          await notifications.enqueuePaidActivation(allocationId);
+        }
+        await notifications.runDue({ limit: outcome.result.settledAllocationIds.length });
+      } catch {
+        // The reconcile batch retries any missing activation obligation.
+      }
+    }
+    return outcome;
+  };
 }
 
 export type GroupPlanJobs = {
@@ -393,6 +421,9 @@ const orderUpdateBodySchema = z.strictObject({
   groupId: groupPlanIdSchema,
   expectedDraftFingerprint: groupPlanFingerprintSchema,
   request: groupPlanQuoteRequestSchema,
+});
+const orderCancelBodySchema = z.strictObject({
+  groupId: groupPlanIdSchema,
 });
 const orderQuoteBodySchema = z.strictObject({
   groupId: groupPlanIdSchema,
@@ -549,11 +580,28 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     }
     noStore(res).status(503).json({ code: "unavailable", error: "We could not complete that Group Plan request. Try again." });
   };
-  const quoteFor = (request: GroupPlanQuoteRequest, orderId: string, quoteId: string, issuedAt: string, expiresAt: string) => {
+  const institutionStore = stores.institutionApprovals ?? lazyDbStore(loadDb, createGroupInstitutionApprovalStore);
+  const institutionApproved = deps.institutionApproved ?? (input => institutionStore.isApproved(input));
+  const quoteFor = async (request: GroupPlanQuoteRequest, orderId: string, quoteId: string, issuedAt: string, expiresAt: string, callerUserId: number) => {
     const scope = scopeOf();
+    const witness = (deps.quoteWitness ?? productionGroupPlanQuoteWitness)();
+    let approved = witness.institutionApproved;
+    if (!approved) {
+      // GROUP-qa gap 3: the admin institution-approval store decides the 10%; a failed read is a no.
+      try {
+        const db = await loadDb();
+        const [row] = db ? await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users)
+          .where(eq(users.id, callerUserId)).limit(1) : [];
+        if (row?.canonicalPersonId != null) {
+          approved = await institutionApproved({ ...scope, buyerCanonicalPersonId: row.canonicalPersonId });
+        }
+      } catch {
+        approved = false;
+      }
+    }
     return quoteGroupPlan({
       request, quoteId, orderId, site: scope.site, environment: scope.environment, issuedAt, expiresAt,
-      witness: (deps.quoteWitness ?? productionGroupPlanQuoteWitness)(),
+      witness: { ...witness, institutionApproved: approved },
     });
   };
 
@@ -583,6 +631,22 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     } catch (error) { orderFailure(res, error); }
   });
 
+  // GROUP-draft-cancel: a draft holds no quote, allocation or money, so a buyer may clear one. Anything past
+  // draft refuses with invalid_transition; the money check and the buyer's list then stop carrying it.
+  app.post(GROUP_PLAN_ORDER_CANCEL_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
+    const caller = await orderCaller(req, res);
+    if (!caller) return;
+    const orderId = orderIdOf(req);
+    if (!orderId) { noStore(res).status(404).json({ code: "not_found", error: "We could not find that order." }); return; }
+    const body = orderCancelBodySchema.safeParse(req.body);
+    if (!body.success) { noStore(res).status(400).json({ code: "invalid_input", error: "Check the Group Plan order and try again." }); return; }
+    try {
+      const order = await orders.cancelDraft({ userId: caller.userId, ...scopeOf() }, body.data.groupId, orderId);
+      record({ actorUserId: caller.userId, action: "group.order.draft_cancelled", outcome: "success", resourceType: "group_order", resourceId: orderId });
+      noStore(res).json({ order });
+    } catch (error) { orderFailure(res, error); }
+  });
+
   app.post(GROUP_PLAN_ORDER_QUOTE_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
     const caller = await orderCaller(req, res);
     if (!caller) return;
@@ -598,7 +662,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
       }
       const issuedAt = now().toISOString();
       const expiresAt = new Date(now().getTime() + GROUP_PLAN_QUOTE_TTL_MS).toISOString();
-      const result = quoteFor(body.data.request, orderId, newId(), issuedAt, expiresAt);
+      const result = await quoteFor(body.data.request, orderId, newId(), issuedAt, expiresAt, caller.userId);
       if (!result.ok) { noStore(res).status(409).json({ code: result.code, error: "Group Plan terms are not confirmed yet." }); return; }
       noStore(res).json({ quote: result.quote, draftFingerprint: groupPlanDraftFingerprint(order) });
     } catch (error) { orderFailure(res, error); }
@@ -617,7 +681,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
         noStore(res).status(409).json({ code: "quote_changed", error: "That order changed. Reload it and quote again." });
         return;
       }
-      const result = quoteFor(body.data.request, orderId, body.data.quoteId, body.data.issuedAt, body.data.expiresAt);
+      const result = await quoteFor(body.data.request, orderId, body.data.quoteId, body.data.issuedAt, body.data.expiresAt, caller.userId);
       if (!result.ok) { noStore(res).status(409).json({ code: result.code, error: "Group Plan terms are not confirmed yet." }); return; }
       const confirmed = await orders.confirmDraft(
         { userId: caller.userId, ...scopeOf() }, body.data.groupId, orderId,
@@ -693,6 +757,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
   // and the activation outbox keep recovering while new Group sales are off.
   registerGroupPlanReviewRoutes(app, {
     store: recoveryStore, recovery: recoveryService,
-    resolveCaller: resolveAccount, resolveAdmin,
+    resolveCaller: resolveAccount, resolveAdmin, site: scopeOf,
+    institutions: institutionStore, now,
   });
 }

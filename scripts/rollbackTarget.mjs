@@ -22,7 +22,7 @@
 // newer push, so this exact SHA may never be served). Only a 200 answer whose state is "ready"
 // proves the live API runs a release: a 503 (validating or failed), a 401, an HTML body or a
 // body without a full SHA names no verified release, so it is "not yet", never convergence.
-// After RELEASE_API_WAIT_MINUTES (45) it gives up, writes converged=true|false to GITHUB_OUTPUT
+// After RELEASE_API_WAIT_MINUTES (12) it gives up, writes converged=true|false to GITHUB_OUTPUT
 // and exits 1: the caller must not deploy the web over an API it could not verify (D-212; the
 // web never runs ahead of its API). Fail-closed is the rule for this row.
 //

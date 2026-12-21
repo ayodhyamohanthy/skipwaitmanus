@@ -183,11 +183,12 @@ it("group flags default off; only server keys reach the container", () => {
   }
 });
 
-// GROUP-release (D-413, D-542): the release row declares the Group switches in the reviewed release-time
-// paths (wrangler.jsonc `vars` for the API, the Pages build env for the web) and ships them dark until the
-// owner's one-line yes on the exact Group sales and consent wording and the QA gaps close (packet §6.11).
-// The flip changes these exact values to "true" and updates this pin; setting them back to "false" is the
-// rollback, and accepted payment/refund/outbox recovery continues (D-042).
+// GROUP-release (D-413, D-542, D-760, D-826): the release row declares the Group switches in the reviewed
+// release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for the web) and ships them dark.
+// The QA gaps are closed on main (GROUP-qa-gaps, D-949/D-968), but the owner's one-line yes to the exact Group
+// sales and consent wording is still required before the plan switch flips (packet §6.11); delegated send needs
+// its own separate yes. The flip changes these exact values to "true" and updates this pin; setting them back
+// to "false" is the rollback, and accepted payment/refund/outbox recovery continues (D-042).
 it("group release declares the switches dark in the deployed config and parses to disabled", () => {
   const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
   const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
@@ -606,4 +607,34 @@ describe("mixpanel consent-gated journey sink config contract (D-715)", () => {
       expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
     }
   });
+
+  // ANALYTICS-mixpanel-release (D-823, D-481): the Pages build env reads the public project token from
+  // the owner's repository variable; an unset variable expands empty and the sink never loads. No token
+  // literal, secret or Worker pass-through is added, and .env.example stays blank.
+  it("ANALYTICS-mixpanel-release: the Pages build env reads the public token from a repository variable", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_MIXPANEL_TOKEN=$/m);
+    expect(example).not.toMatch(/^MIXPANEL_(SECRET|SERVICE_ACCOUNT|API_KEY)=/m);
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const tokenLines = build.split("\n").filter(line => /VITE_MIXPANEL_TOKEN\s*:/.test(line));
+    expect(tokenLines).toHaveLength(1);
+    expect(tokenLines[0]).toMatch(/^\s+VITE_MIXPANEL_TOKEN:\s*\$\{\{\s*vars\.VITE_MIXPANEL_TOKEN\s*\}\}\s*$/);
+    expect(workerPassthroughKeys()).not.toContain("VITE_MIXPANEL_TOKEN");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
+    }
+  });
+});
+
+// AUTH-one-tap-pay-release (D-095 item 1, D-481, D-766): production turns the one-tap pay sign-in return on
+// through the Pages build env. The local example stays empty so a fresh clone is off; removing the line or
+// setting "false" is the rollback. The flag is a client build input only and never a Worker secret.
+it("one-tap pay sign-in release turns the Pages build flag on and keeps the local default empty", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^VITE_ONE_TAP_PAY_SIGNIN=$/m);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_ONE_TAP_PAY_SIGNIN:\s+"true"$/m);
+  expect(workerPassthroughKeys()).not.toContain("VITE_ONE_TAP_PAY_SIGNIN");
 });

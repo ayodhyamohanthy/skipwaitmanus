@@ -49,13 +49,13 @@ import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
-import { askReconfirmEmailOutbox, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, seekerJobAlerts, alertChannelDestinations, askDrafts, userFeedback, seekerVerifiedEmployers, openReferralConsents, referrerSearchConsents, referrerSearchExclusions, referralOutcomeReports, referralCircleMembers, referralDrives, referralDriveRoles, seekerAgentControls, passkeyCredentials, referralProofLinks, wallReferrerLinks, verifiedHistoryLinks, referralDriveCoHosts, openReferralInterests, referrerSearchInterests, preAcceptQuestions, dataExports, moderationAppeals, subscriptionCancellationFeedback, trustScoreSnapshots, companyClaimChallenges, seekerAgentDrafts, seekerAgentEvents, bandedReferralBalances, billingInvoices, billingCustomers, companyBonusReports, requestShareLinks, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
 import { buildSignInCodeFunnel, emptySignInCodeFunnel } from "./signInCodeFunnel";
 import { SIGN_IN_CODE_ACTIONS } from "../shared/signInCodeFunnel";
-import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel } from "../shared/activationFunnel";
+import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
@@ -92,13 +92,14 @@ export { companySlugFromDomain };
 import { computeOpportunityRulesVersion, opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityDeclineMessage, opportunityRuleAnswersMatchRules, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
+import { ownJobPageId } from "../shared/jobPath";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
-import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
+import { buildReferrerReviewAskSummary, buildReferrerReviewRulesView, emailStepsEnabled } from "./referrerAskView";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import {
   hasReferralContactInput, referralContactErrors, referralContactFromInput, referralContactSchema,
-  type ReferralContact, type ReferralContactInput,
+  type ReferralContact, type ReferralContactInput, type ReferrerReviewAskSummary, type ReferrerReviewRules,
 } from "../shared/referrerAskView";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 export { isPrivateReferralJob } from "./privateReferralJob";
@@ -127,7 +128,7 @@ import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL, isSandboxAccount, isSandb
 import { sandboxAllowsReferrerAction } from "./sandboxAccess";
 import { COVERAGE_ATTEMPTS_PER_SLOT, COVERAGE_TARGET_SCAN_LIMIT, COVERAGE_WITHDRAWN_NOTICE, askDeliveryKey, coverageDeliveredEventKey, coverageDeliveredNotice, coverageHeldEventKey, coverageHeldNotice, coverageReferrerEventKey, coverageReferrerNotice, coverageWaitExpiredNotice, isAwaitingCoverageActionAllowed, referrerEmploymentAllowsDomains, type CoverageDeliveryOutcome, type CoverageHandoffSummary, type ReferrerEmploymentEligibility } from "./coverageDelivery";
 import { askInviteActiveRequestKey } from "../shared/askInvites";
-import { computeCoverageGaps } from "../shared/flowBaseline";
+import { COVERAGE_GAP_LIMIT, listCoverageGaps } from "../shared/flowBaseline";
 import { operatorDomains } from "./flowBaseline";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
 // these from ./db); the definitions live in server/referrerAvailability.ts.
@@ -1598,8 +1599,24 @@ export async function clearUnattachedResumeUploads(ownerId: number) {
 
 export async function exportUserData(userId: number) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  const [account, profile, requests, attachments, conversation, opportunities, wallet, transactions, privacy] = await Promise.all([
-    db.select({ id: users.id, name: users.name, email: users.email, canonicalPersonId: users.canonicalPersonId, createdAt: users.createdAt, updatedAt: users.updatedAt }).from(users).where(eq(users.id, userId)).limit(1),
+  const account = await db.select({ id: users.id, name: users.name, email: users.email, canonicalPersonId: users.canonicalPersonId, openId: users.openId, createdAt: users.createdAt, updatedAt: users.updatedAt }).from(users).where(eq(users.id, userId)).limit(1);
+  const personId = account[0]?.canonicalPersonId ?? null;
+  const byPersonOrUser = <T extends { userId: unknown; canonicalPersonId: unknown }>(table: T) => personId !== null
+    ? or(eq(table.userId as never, userId), eq(table.canonicalPersonId as never, personId))
+    : eq(table.userId as never, userId);
+  const [profile, requests, attachments, conversation, opportunities, wallet, transactions, privacy,
+    accountPreferencesRows, notificationRows, savedRoleRows, savedSearchRows, watchedCompanyRows, askDraftRows,
+    verifiedEmployerRows, loginAliasRows, companySuggestionRows, feedbackRows, blockRows, safetyReportRows,
+    alertChannelRows, openReferralConsentRows, referrerSearchConsentRows, referrerSearchExclusionRows,
+    talentDiscoveryRows, hiddenCompanyRows, outcomeReportRows, circleRows, driveRows, requestSaveRows,
+    requestPassRows, agentGrantRows, agentControlRows, referrerRequestRows, transitionRows,
+    shareCardRows, fastTrackRows, personalInviteRows, requestShareLinkRows, wallLinkRows, verifiedHistoryRows,
+    proofLinkRows, driveCoHostRows, openInterestRows, searchInterestRows, preAcceptQuestionRows, landedRows,
+    followRows, exportRequestRows, employmentRows, appealRows, cancellationFeedbackRows, seekerLevelRows,
+    trustScoreRows, agentDraftRows, agentEventRows, assistantConnectionRows, developerAppRows, askInviteRows,
+    reviewDeliveryRows, reviewEmailLinkRows, claimChallengeRows, documentGrantRows, availabilitySlotRows,
+    askWorkItemRows, askOriginRows, askCostRows, personalRewardRows, coverageRewardRows, planGrantRows,
+    promoGrantRows, bandedBalanceRows, invoiceRows, billingCustomerRows, bonusReportRows] = await Promise.all([
     db.select({ accountType: profiles.accountType, headline: profiles.headline, location: profiles.location, bio: profiles.bio, company: profiles.company, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, currentTitle: profiles.currentTitle, skills: profiles.skills, experience: profiles.experience, expertise: profiles.expertise, createdAt: profiles.createdAt, updatedAt: profiles.updatedAt }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
     db.select({ id: referralRequests.id, status: referralRequests.status, personalPitch: referralRequests.personalPitch, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.jobSeekerId, userId)),
     db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize, createdAt: referralAttachments.createdAt }).from(referralAttachments).where(eq(referralAttachments.ownerId, userId)),
@@ -1608,20 +1625,119 @@ export async function exportUserData(userId: number) {
     db.select({ role: tokenBalances.role, balance: tokenBalances.balance, monthlyCreditsRemaining: tokenBalances.monthlyCreditsRemaining, monthlyAllowance: tokenBalances.monthlyAllowance, monthlyCycleKey: tokenBalances.monthlyCycleKey, plan: tokenBalances.plan, subscriptionStatus: tokenBalances.subscriptionStatus, subscriptionCurrency: tokenBalances.subscriptionCurrency, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd, updatedAt: tokenBalances.updatedAt }).from(tokenBalances).where(eq(tokenBalances.userId, userId)),
     db.select({ role: tokenTransactions.role, tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, createdAt: tokenTransactions.createdAt }).from(tokenTransactions).where(eq(tokenTransactions.userId, userId)),
     db.select({ id: privacyRequests.id, kind: privacyRequests.kind, status: privacyRequests.status, source: privacyRequests.source, resolution: privacyRequests.resolution, createdAt: privacyRequests.createdAt, updatedAt: privacyRequests.updatedAt }).from(privacyRequests).where(eq(privacyRequests.userId, userId)),
+    db.select({ timeZone: accountPreferences.timeZone, dateFormat: accountPreferences.dateFormat, language: accountPreferences.language, signupLanguage: accountPreferences.signupLanguage, givingCardEnabled: accountPreferences.givingCardEnabled, givingCardShowOnLink: accountPreferences.givingCardShowOnLink, givingCardShowOnLinkedIn: accountPreferences.givingCardShowOnLinkedIn, givingCardShowBesideName: accountPreferences.givingCardShowBesideName, updatedAt: accountPreferences.updatedAt }).from(accountPreferences).where(eq(accountPreferences.userId, userId)),
+    db.select({ id: notifications.id, category: notifications.category, title: notifications.title, body: notifications.body, kind: notifications.kind, refId: notifications.refId, readAt: notifications.readAt, createdAt: notifications.createdAt }).from(notifications).where(eq(notifications.userId, userId)),
+    db.select({ id: savedRoles.id, jobId: savedRoles.jobId, createdAt: savedRoles.createdAt }).from(savedRoles).where(eq(savedRoles.jobSeekerId, userId)),
+    db.select({ id: seekerJobAlerts.id, query: seekerJobAlerts.query, location: seekerJobAlerts.location, workMode: seekerJobAlerts.workMode, companySlug: seekerJobAlerts.companySlug, paused: seekerJobAlerts.paused, lastMatchedJobId: seekerJobAlerts.lastMatchedJobId, lastDigestAt: seekerJobAlerts.lastDigestAt, createdAt: seekerJobAlerts.createdAt, updatedAt: seekerJobAlerts.updatedAt }).from(seekerJobAlerts).where(byPersonOrUser(seekerJobAlerts)),
+    db.select({ id: seekerAlerts.id, companyDomain: seekerAlerts.companyDomain, paused: seekerAlerts.paused, notifiedAt: seekerAlerts.notifiedAt, createdAt: seekerAlerts.createdAt }).from(seekerAlerts).where(eq(seekerAlerts.userId, userId)),
+    db.select({ id: askDrafts.id, companySlug: askDrafts.companySlug, targetRoleUrl: askDrafts.targetRoleUrl, note: askDrafts.note, createdAt: askDrafts.createdAt, updatedAt: askDrafts.updatedAt }).from(askDrafts).where(eq(askDrafts.userId, userId)),
+    db.select({ companyName: seekerVerifiedEmployers.companyName, emailDomain: seekerVerifiedEmployers.emailDomain, verifiedAt: seekerVerifiedEmployers.verifiedAt, createdAt: seekerVerifiedEmployers.createdAt }).from(seekerVerifiedEmployers).where(eq(seekerVerifiedEmployers.userId, userId)),
+    db.select({ provider: verifiedLoginAliases.provider, normalizedVerifiedEmail: verifiedLoginAliases.normalizedVerifiedEmail, verifiedAt: verifiedLoginAliases.verifiedAt, createdAt: verifiedLoginAliases.createdAt, retiredAt: verifiedLoginAliases.retiredAt, openId: verifiedLoginAliases.openId }).from(verifiedLoginAliases).where(personId !== null ? or(eq(verifiedLoginAliases.canonicalPersonId, personId), eq(verifiedLoginAliases.canonicalUserId, userId)) : eq(verifiedLoginAliases.canonicalUserId, userId)),
+    db.select({ id: companySuggestions.id, companyName: companySuggestions.companyName, website: companySuggestions.website, jobFunction: companySuggestions.jobFunction, role: companySuggestions.role, status: companySuggestions.status, createdAt: companySuggestions.createdAt }).from(companySuggestions).where(eq(companySuggestions.submitterUserId, userId)),
+    db.select({ id: userFeedback.id, feedbackType: userFeedback.feedbackType, description: userFeedback.description, stepsToReproduce: userFeedback.stepsToReproduce, status: userFeedback.status, createdAt: userFeedback.createdAt, updatedAt: userFeedback.updatedAt }).from(userFeedback).where(byPersonOrUser(userFeedback)),
+    db.select({ blockedUserId: userBlocks.blockedUserId, reason: userBlocks.reason, createdAt: userBlocks.createdAt }).from(userBlocks).where(eq(userBlocks.blockerUserId, userId)),
+    db.select({ id: safetyReports.id, reason: safetyReports.reason, details: safetyReports.details, status: safetyReports.status, createdAt: safetyReports.createdAt, updatedAt: safetyReports.updatedAt }).from(safetyReports).where(eq(safetyReports.reporterUserId, userId)),
+    db.select({ channel: alertChannelDestinations.channel, isActive: alertChannelDestinations.isActive, verifiedAt: alertChannelDestinations.verifiedAt, destinationHint: alertChannelDestinations.destinationHint }).from(alertChannelDestinations).where(byPersonOrUser(alertChannelDestinations)),
+    personId !== null ? db.select({ consent: openReferralConsents.consent, source: openReferralConsents.source, policyVersion: openReferralConsents.policyVersion, createdAt: openReferralConsents.createdAt }).from(openReferralConsents).where(eq(openReferralConsents.canonicalPersonId, personId)) : Promise.resolve([]),
+    personId !== null ? db.select({ consent: referrerSearchConsents.consent, policyVersion: referrerSearchConsents.policyVersion, createdAt: referrerSearchConsents.createdAt }).from(referrerSearchConsents).where(eq(referrerSearchConsents.canonicalPersonId, personId)) : Promise.resolve([]),
+    personId !== null ? db.select({ companyName: companies.name, companyDomain: companyDomains.domain }).from(referrerSearchExclusions).innerJoin(referrerSearchConsents, eq(referrerSearchExclusions.consentId, referrerSearchConsents.id)).leftJoin(companies, eq(referrerSearchExclusions.companyId, companies.id)).leftJoin(companyDomains, and(eq(companyDomains.companyId, referrerSearchExclusions.companyId), eq(companyDomains.isPrimary, true))).where(eq(referrerSearchConsents.canonicalPersonId, personId)) : Promise.resolve([]),
+    db.select({ policyVersion: talentDiscoveryConsents.policyVersion, grantedAt: talentDiscoveryConsents.grantedAt, revokedAt: talentDiscoveryConsents.revokedAt }).from(talentDiscoveryConsents).where(eq(talentDiscoveryConsents.seekerUserId, userId)),
+    db.select({ companyName: seekerTalentHides.companyName, companyDomain: seekerTalentHides.companyDomain, createdAt: seekerTalentHides.createdAt }).from(seekerTalentHides).where(eq(seekerTalentHides.seekerUserId, userId)),
+    personId !== null ? db.select({ requestId: referralOutcomeReports.requestId, reporterRole: referralOutcomeReports.reporterRole, value: referralOutcomeReports.value, shareWithPartner: referralOutcomeReports.shareWithPartner, includeInCompanyCounts: referralOutcomeReports.includeInCompanyCounts, createdAt: referralOutcomeReports.createdAt }).from(referralOutcomeReports).where(eq(referralOutcomeReports.reporterPersonId, personId)) : Promise.resolve([]),
+    personId !== null ? db.select({ circleId: referralCircleMembers.circleId, role: referralCircleMembers.role, joinedAt: referralCircleMembers.joinedAt, leftAt: referralCircleMembers.leftAt }).from(referralCircleMembers).where(eq(referralCircleMembers.canonicalPersonId, personId)) : Promise.resolve([]),
+    personId !== null ? db.select({ title: referralDrives.title, companyDomain: referralDrives.companyDomain, state: referralDrives.state, createdAt: referralDrives.createdAt, roleTitle: referralDriveRoles.title }).from(referralDrives).leftJoin(referralDriveRoles, eq(referralDriveRoles.driveId, referralDrives.id)).where(eq(referralDrives.canonicalPersonId, personId)) : Promise.resolve([]),
+    db.select({ referralRequestId: referralRequestSaves.referralRequestId, createdAt: referralRequestSaves.createdAt }).from(referralRequestSaves).where(eq(referralRequestSaves.referrerId, userId)),
+    db.select({ referralRequestId: referralRequestPasses.referralRequestId, reason: referralRequestPasses.reason, createdAt: referralRequestPasses.createdAt }).from(referralRequestPasses).where(eq(referralRequestPasses.referrerId, userId)),
+    db.select({ id: seekerAgentGrants.id, name: seekerAgentGrants.name, keyPrefix: seekerAgentGrants.keyPrefix, canLookup: seekerAgentGrants.canLookup, canDraft: seekerAgentGrants.canDraft, canSend: seekerAgentGrants.canSend, autoSend: seekerAgentGrants.autoSend, maxCreditsPerAsk: seekerAgentGrants.maxCreditsPerAsk, maxCreditsPerDay: seekerAgentGrants.maxCreditsPerDay, maxCreditsPerWeek: seekerAgentGrants.maxCreditsPerWeek, maxAsksPerDay: seekerAgentGrants.maxAsksPerDay, expiresAt: seekerAgentGrants.expiresAt, revokedAt: seekerAgentGrants.revokedAt, lastUsedAt: seekerAgentGrants.lastUsedAt, createdAt: seekerAgentGrants.createdAt, updatedAt: seekerAgentGrants.updatedAt, paymentScopes: seekerAgentGrants.paymentScopes, allowPaidBalanceSpend: seekerAgentGrants.allowPaidBalanceSpend, maxReferralsPerGrant: seekerAgentGrants.maxReferralsPerGrant, paidReferralsSpent: seekerAgentGrants.paidReferralsSpent, allowedBands: seekerAgentGrants.allowedBands, allowedPlanIds: seekerAgentGrants.allowedPlanIds }).from(seekerAgentGrants).where(eq(seekerAgentGrants.userId, userId)),
+    db.select({ pausedAt: seekerAgentControls.pausedAt, updatedAt: seekerAgentControls.updatedAt }).from(seekerAgentControls).where(eq(seekerAgentControls.userId, userId)).limit(1),
+    db.select({ id: referralRequests.id, status: referralRequests.status, companyDomain: jobs.company, targetRoleUrl: jobs.targetRoleUrl, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.referrerId, userId)),
+    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt }).from(referralTransitionEvents).where(eq(referralTransitionEvents.actorUserId, userId)),
+    db.select({ id: referralShareCards.id, referralRequestId: referralShareCards.referralRequestId, isActive: referralShareCards.isActive, createdAt: referralShareCards.createdAt, revokedAt: referralShareCards.revokedAt }).from(referralShareCards).where(eq(referralShareCards.createdByUserId, userId)),
+    db.select({ id: referrerFastTrackLinks.id, companyDomain: referrerFastTrackLinks.companyDomain, vanityAlias: referrerFastTrackLinks.vanityAlias, isActive: referrerFastTrackLinks.isActive, createdAt: referrerFastTrackLinks.createdAt, updatedAt: referrerFastTrackLinks.updatedAt, deactivatedAt: referrerFastTrackLinks.deactivatedAt }).from(referrerFastTrackLinks).where(eq(referrerFastTrackLinks.referrerId, userId)),
+    db.select({ id: personalReferralInvites.id, createdAt: personalReferralInvites.createdAt }).from(personalReferralInvites).where(eq(personalReferralInvites.inviterUserId, userId)),
+    personId !== null ? db.select({ id: requestShareLinks.id, requestId: requestShareLinks.requestId, state: requestShareLinks.state, createdAt: requestShareLinks.createdAt, expiresAt: requestShareLinks.expiresAt, revokedAt: requestShareLinks.revokedAt }).from(requestShareLinks).where(eq(requestShareLinks.canonicalPersonId, personId)) : Promise.resolve([]),
+    db.select({ id: wallReferrerLinks.id, isActive: wallReferrerLinks.isActive, showFirstName: wallReferrerLinks.showFirstName, shareLine: wallReferrerLinks.shareLine, createdAt: wallReferrerLinks.createdAt, updatedAt: wallReferrerLinks.updatedAt, revokedAt: wallReferrerLinks.revokedAt }).from(wallReferrerLinks).where(eq(wallReferrerLinks.referrerId, userId)),
+    db.select({ id: verifiedHistoryLinks.id, createdAt: verifiedHistoryLinks.createdAt, expiresAt: verifiedHistoryLinks.expiresAt, revokedAt: verifiedHistoryLinks.revokedAt }).from(verifiedHistoryLinks).where(eq(verifiedHistoryLinks.userId, userId)),
+    personId !== null ? db.select({ id: referralProofLinks.id, requestId: referralProofLinks.requestId, companyName: referralProofLinks.companyName, roleTitle: referralProofLinks.roleTitle, referralStage: referralProofLinks.referralStage, referralAt: referralProofLinks.referralAt, state: referralProofLinks.state, seekerConsentAt: referralProofLinks.seekerConsentAt, referrerConsentAt: referralProofLinks.referrerConsentAt, createdAt: referralProofLinks.createdAt, expiresAt: referralProofLinks.expiresAt, revokedAt: referralProofLinks.revokedAt }).from(referralProofLinks).where(or(eq(referralProofLinks.seekerCanonicalPersonId, personId), eq(referralProofLinks.referrerCanonicalPersonId, personId), eq(referralProofLinks.createdByCanonicalPersonId, personId))) : Promise.resolve([]),
+    personId !== null ? db.select({ driveId: referralDriveCoHosts.driveId, verifiedDomain: referralDriveCoHosts.verifiedDomain, joinedAt: referralDriveCoHosts.joinedAt }).from(referralDriveCoHosts).where(eq(referralDriveCoHosts.canonicalPersonId, personId)) : Promise.resolve([]),
+    personId !== null ? db.select({ id: openReferralInterests.id, publicRef: openReferralInterests.publicRef, state: openReferralInterests.state, referralRequestId: openReferralInterests.referralRequestId, closedReason: openReferralInterests.closedReason, createdAt: openReferralInterests.createdAt, expiresAt: openReferralInterests.expiresAt, decidedAt: openReferralInterests.decidedAt }).from(openReferralInterests).where(or(eq(openReferralInterests.referrerPersonId, personId), eq(openReferralInterests.seekerPersonId, personId))) : Promise.resolve([]),
+    personId !== null ? db.select({ interestRef: referrerSearchInterests.interestRef, role: referrerSearchInterests.role, note: referrerSearchInterests.note, state: referrerSearchInterests.state, createdAt: referrerSearchInterests.createdAt, expiresAt: referrerSearchInterests.expiresAt, closedAt: referrerSearchInterests.closedAt, referralRequestId: referrerSearchInterests.referralRequestId }).from(referrerSearchInterests).where(or(eq(referrerSearchInterests.referrerPersonId, personId), eq(referrerSearchInterests.seekerPersonId, personId))) : Promise.resolve([]),
+    personId !== null ? db.select({ questionId: preAcceptQuestions.questionId, referralRequestId: preAcceptQuestions.referralRequestId, questionText: preAcceptQuestions.questionText, askedAt: preAcceptQuestions.askedAt, replyDeadlineAt: preAcceptQuestions.replyDeadlineAt, replyText: preAcceptQuestions.replyText, repliedAt: preAcceptQuestions.repliedAt }).from(preAcceptQuestions).where(or(eq(preAcceptQuestions.referrerCanonicalPersonId, personId), eq(preAcceptQuestions.seekerCanonicalPersonId, personId))) : Promise.resolve([]),
+    db.select({ id: landedJourney.id, referralRequestId: landedJourney.referralRequestId, thankYouMessage: landedJourney.thankYouMessage, shareOnWall: landedJourney.shareOnWall, payForwardChoice: landedJourney.payForwardChoice, deliveredAt: landedJourney.deliveredAt, createdAt: landedJourney.createdAt, updatedAt: landedJourney.updatedAt }).from(landedJourney).where(or(eq(landedJourney.seekerUserId, userId), eq(landedJourney.referrerUserId, userId))),
+    db.select({ followerUserId: userFollows.followerUserId, followingUserId: userFollows.followingUserId, createdAt: userFollows.createdAt }).from(userFollows).where(or(eq(userFollows.followerUserId, userId), eq(userFollows.followingUserId, userId))),
+    db.select({ id: dataExports.id, status: dataExports.status, fileName: dataExports.fileName, byteSize: dataExports.byteSize, failureNote: dataExports.failureNote, requestedAt: dataExports.requestedAt, readyAt: dataExports.readyAt, expiresAt: dataExports.expiresAt }).from(dataExports).where(eq(dataExports.userId, userId)),
+    db.select({ employmentVersion: referrerEmploymentEvents.employmentVersion, kind: referrerEmploymentEvents.kind, previousCompanyDomain: referrerEmploymentEvents.previousCompanyDomain, nextCompanyDomain: referrerEmploymentEvents.nextCompanyDomain, previousVerifiedAt: referrerEmploymentEvents.previousVerifiedAt, verifiedAt: referrerEmploymentEvents.verifiedAt, endedAt: referrerEmploymentEvents.endedAt, createdAt: referrerEmploymentEvents.createdAt }).from(referrerEmploymentEvents).where(personId !== null ? or(eq(referrerEmploymentEvents.canonicalPersonId, personId), eq(referrerEmploymentEvents.canonicalUserId, userId)) : eq(referrerEmploymentEvents.canonicalUserId, userId)),
+    db.select({ id: moderationAppeals.id, decisionId: moderationAppeals.decisionId, statement: moderationAppeals.statement, submittedAt: moderationAppeals.submittedAt, createdAt: moderationAppeals.createdAt }).from(moderationAppeals).where(eq(moderationAppeals.userId, userId)),
+    db.select({ id: subscriptionCancellationFeedback.id, role: subscriptionCancellationFeedback.role, reason: subscriptionCancellationFeedback.reason, outcome: subscriptionCancellationFeedback.outcome, createdAt: subscriptionCancellationFeedback.createdAt }).from(subscriptionCancellationFeedback).where(eq(subscriptionCancellationFeedback.userId, userId)),
+    db.select({ level: seekerLevels.level, updatedAt: seekerLevels.updatedAt }).from(seekerLevels).where(eq(seekerLevels.userId, userId)),
+    personId !== null ? db.select({ role: trustScoreSnapshots.role, scoringVersion: trustScoreSnapshots.scoringVersion, revision: trustScoreSnapshots.revision, confirmedReferrals: trustScoreSnapshots.confirmedReferrals, corroboratedInterviews: trustScoreSnapshots.corroboratedInterviews, offersOrHires: trustScoreSnapshots.offersOrHires, acceptedClaims: trustScoreSnapshots.acceptedClaims, completedClaims: trustScoreSnapshots.completedClaims, lapsedClaims: trustScoreSnapshots.lapsedClaims, reviewedTotal: trustScoreSnapshots.reviewedTotal, repliedWithin3Days: trustScoreSnapshots.repliedWithin3Days, decidedRequests: trustScoreSnapshots.decidedRequests, waitingRequests: trustScoreSnapshots.waitingRequests, pitchReadinessScore: trustScoreSnapshots.pitchReadinessScore, interviewYieldPct: trustScoreSnapshots.interviewYieldPct, perInterviewRatio: trustScoreSnapshots.perInterviewRatio, completionRatePct: trustScoreSnapshots.completionRatePct, timelyResponsePct: trustScoreSnapshots.timelyResponsePct, referralAcceptancePct: trustScoreSnapshots.referralAcceptancePct, score: trustScoreSnapshots.score, band: trustScoreSnapshots.band, computedAt: trustScoreSnapshots.computedAt }).from(trustScoreSnapshots).where(eq(trustScoreSnapshots.personId, personId)) : Promise.resolve([]),
+    db.select({ id: seekerAgentDrafts.id, grantId: seekerAgentDrafts.grantId, companySlug: seekerAgentDrafts.companySlug, targetRoleUrl: seekerAgentDrafts.targetRoleUrl, note: seekerAgentDrafts.note, jobLevel: seekerAgentDrafts.jobLevel, creditCost: seekerAgentDrafts.creditCost, status: seekerAgentDrafts.status, createdAt: seekerAgentDrafts.createdAt, updatedAt: seekerAgentDrafts.updatedAt }).from(seekerAgentDrafts).where(eq(seekerAgentDrafts.userId, userId)),
+    db.select({ id: seekerAgentEvents.id, grantId: seekerAgentEvents.grantId, agentName: seekerAgentEvents.agentName, action: seekerAgentEvents.action, outcome: seekerAgentEvents.outcome, detail: seekerAgentEvents.detail, createdAt: seekerAgentEvents.createdAt }).from(seekerAgentEvents).where(eq(seekerAgentEvents.userId, userId)),
+    db.select({ id: assistantConnections.id, provider: assistantConnections.provider, appName: assistantConnections.appName, scopes: assistantConnections.scopes, status: assistantConnections.status, connectedAt: assistantConnections.connectedAt, lastUsedAt: assistantConnections.lastUsedAt, revokedAt: assistantConnections.revokedAt, createdAt: assistantConnections.createdAt }).from(assistantConnections).where(eq(assistantConnections.userId, userId)),
+    db.select({ id: developerApps.id, name: developerApps.name, kind: developerApps.kind, description: developerApps.description, website: developerApps.website, redirectUrls: developerApps.redirectUrls, scopes: developerApps.scopes, status: developerApps.status, clientId: developerApps.clientId, createdAt: developerApps.createdAt, updatedAt: developerApps.updatedAt }).from(developerApps).where(eq(developerApps.userId, userId)),
+    db.select({ id: askInviteLinks.id, referralRequestId: askInviteLinks.referralRequestId, status: askInviteLinks.status, claimedAt: askInviteLinks.claimedAt, expiresAt: askInviteLinks.expiresAt, closedAt: askInviteLinks.closedAt, createdAt: askInviteLinks.createdAt }).from(askInviteLinks).where(eq(askInviteLinks.createdByUserId, userId)),
+    db.select({ id: referralReviewDeliveries.id, referralRequestId: referralReviewDeliveries.referralRequestId, channel: referralReviewDeliveries.channel, grantVersion: referralReviewDeliveries.grantVersion, status: referralReviewDeliveries.status, sentAt: referralReviewDeliveries.sentAt, createdAt: referralReviewDeliveries.createdAt }).from(referralReviewDeliveries).where(eq(referralReviewDeliveries.referrerId, userId)),
+    db.select({ id: referrerReviewEmailLinks.id, referralRequestId: referrerReviewEmailLinks.referralRequestId, expiresAt: referrerReviewEmailLinks.expiresAt, consumedAt: referrerReviewEmailLinks.consumedAt, grantVersion: referrerReviewEmailLinks.grantVersion, rotatedAt: referrerReviewEmailLinks.rotatedAt, createdAt: referrerReviewEmailLinks.createdAt }).from(referrerReviewEmailLinks).where(eq(referrerReviewEmailLinks.referrerId, userId)),
+    db.select({ id: companyClaimChallenges.id, domain: companyClaimChallenges.domain, createdAt: companyClaimChallenges.createdAt, expiresAt: companyClaimChallenges.expiresAt, consumedAt: companyClaimChallenges.consumedAt }).from(companyClaimChallenges).where(eq(companyClaimChallenges.userId, userId)),
+    db.select({ id: referralDocumentAccessGrants.id, referralRequestId: referralDocumentAccessGrants.referralRequestId, requestRevision: referralDocumentAccessGrants.requestRevision, grantVersion: referralDocumentAccessGrants.grantVersion, grantedAt: referralDocumentAccessGrants.grantedAt, expiresAt: referralDocumentAccessGrants.expiresAt, revokedAt: referralDocumentAccessGrants.revokedAt, revokeReason: referralDocumentAccessGrants.revokeReason, createdAt: referralDocumentAccessGrants.createdAt }).from(referralDocumentAccessGrants).where(eq(referralDocumentAccessGrants.referrerId, userId)),
+    db.select({ id: referralAvailabilitySlots.id, companyDomain: referralAvailabilitySlots.companyDomain, referralRequestId: referralAvailabilitySlots.referralRequestId, status: referralAvailabilitySlots.status, openedAt: referralAvailabilitySlots.openedAt, releasedAt: referralAvailabilitySlots.releasedAt }).from(referralAvailabilitySlots).where(eq(referralAvailabilitySlots.referrerId, userId)),
+    db.select({ referralRequestId: askWorkItems.referralRequestId, title: askWorkItems.title, kind: askWorkItems.kind, source: askWorkItems.source, url: askWorkItems.url, position: askWorkItems.position, createdAt: askWorkItems.createdAt }).from(askWorkItems).innerJoin(referralRequests, eq(askWorkItems.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)),
+    db.select({ referralRequestId: askOrigins.referralRequestId, channel: askOrigins.channel, createdAt: askOrigins.createdAt }).from(askOrigins).innerJoin(referralRequests, eq(askOrigins.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)),
+    db.select({ referralRequestId: askCosts.referralRequestId, jobLevel: askCosts.jobLevel, creditCost: askCosts.creditCost, source: askCosts.source, createdAt: askCosts.createdAt }).from(askCosts).innerJoin(referralRequests, eq(askCosts.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)),
+    db.select({ id: personalReferralRewards.id, invitationId: personalReferralRewards.invitationId, tokenCount: personalReferralRewards.tokenCount, createdAt: personalReferralRewards.createdAt }).from(personalReferralRewards).where(or(eq(personalReferralRewards.inviterUserId, userId), eq(personalReferralRewards.joinerUserId, userId))),
+    db.select({ id: companyCoverageRewards.id, invitationId: companyCoverageRewards.invitationId, tokenCount: companyCoverageRewards.tokenCount, createdAt: companyCoverageRewards.createdAt }).from(companyCoverageRewards).where(or(eq(companyCoverageRewards.inviterUserId, userId), eq(companyCoverageRewards.joinerUserId, userId))),
+    db.select({ id: planCreditGrants.id, role: planCreditGrants.role, source: planCreditGrants.source, planId: planCreditGrants.planId, cycleKey: planCreditGrants.cycleKey, tokenCount: planCreditGrants.tokenCount, creditsRemaining: planCreditGrants.creditsRemaining, status: planCreditGrants.status, grantedAt: planCreditGrants.grantedAt, expiresAt: planCreditGrants.expiresAt, closedAt: planCreditGrants.closedAt, createdAt: planCreditGrants.createdAt }).from(planCreditGrants).where(eq(planCreditGrants.userId, userId)),
+    db.select({ id: promoCreditGrants.id, role: promoCreditGrants.role, tokenCount: promoCreditGrants.tokenCount, creditsRemaining: promoCreditGrants.creditsRemaining, status: promoCreditGrants.status, source: promoCreditGrants.source, grantedAt: promoCreditGrants.grantedAt, expiresAt: promoCreditGrants.expiresAt, consumedAt: promoCreditGrants.consumedAt, revokedAt: promoCreditGrants.revokedAt, revokedReason: promoCreditGrants.revokedReason, createdAt: promoCreditGrants.createdAt }).from(promoCreditGrants).where(eq(promoCreditGrants.userId, userId)),
+    db.select({ level: bandedReferralBalances.level, includedRemaining: bandedReferralBalances.includedRemaining, includedCycleKey: bandedReferralBalances.includedCycleKey, includedExpiresAt: bandedReferralBalances.includedExpiresAt, purchasedRemaining: bandedReferralBalances.purchasedRemaining, updatedAt: bandedReferralBalances.updatedAt }).from(bandedReferralBalances).where(eq(bandedReferralBalances.userId, userId)),
+    db.select({ id: billingInvoices.id, provider: billingInvoices.provider, role: billingInvoices.role, kind: billingInvoices.kind, planId: billingInvoices.planId, billingPeriod: billingInvoices.billingPeriod, tokenCount: billingInvoices.tokenCount, amount: billingInvoices.amount, amountRefunded: billingInvoices.amountRefunded, currency: billingInvoices.currency, status: billingInvoices.status, paidAt: billingInvoices.paidAt, createdAt: billingInvoices.createdAt, updatedAt: billingInvoices.updatedAt }).from(billingInvoices).where(eq(billingInvoices.userId, userId)),
+    db.select({ id: billingCustomers.id, role: billingCustomers.role, provider: billingCustomers.provider, createdAt: billingCustomers.createdAt, updatedAt: billingCustomers.updatedAt }).from(billingCustomers).where(eq(billingCustomers.userId, userId)),
+    db.select({ id: companyBonusReports.id, companyId: companyBonusReports.companyId, reason: companyBonusReports.reason, note: companyBonusReports.note, suggestedSourceUrl: companyBonusReports.suggestedSourceUrl, status: companyBonusReports.status, createdAt: companyBonusReports.createdAt, reviewedAt: companyBonusReports.reviewedAt }).from(companyBonusReports).where(eq(companyBonusReports.reporterUserId, userId)),
   ]);
   // PUSH-integration safe export: consent/device state, timezone and quiet hours only.
   // Never the endpoint envelope, endpoint digest, encryption-key fingerprint or session-chain id.
-  const canonicalPersonId = account[0]?.canonicalPersonId ?? null;
-  const pushDevices = canonicalPersonId
+  const pushDevices = personId
     ? await db.select({ id: webPushSubscriptions.id, state: webPushSubscriptions.state, generation: webPushSubscriptions.generation,
       consentVersion: webPushSubscriptions.consentVersion, consentedAt: webPushSubscriptions.consentedAt,
       confirmedAt: webPushSubscriptions.confirmedAt, expiresAt: webPushSubscriptions.expiresAt,
       timeZone: webPushSubscriptions.timeZone, quietStartMinute: webPushSubscriptions.quietStartMinute,
       quietEndMinute: webPushSubscriptions.quietEndMinute, createdAt: webPushSubscriptions.createdAt,
       updatedAt: webPushSubscriptions.updatedAt }).from(webPushSubscriptions)
-        .where(eq(webPushSubscriptions.canonicalPersonId, canonicalPersonId))
+        .where(eq(webPushSubscriptions.canonicalPersonId, personId))
     : [];
-  return { generatedAt: new Date().toISOString(), format: "skipwait.me-personal-data-export-v1", account: account[0] ? { id: account[0].id, name: account[0].name, email: account[0].email, createdAt: account[0].createdAt, updatedAt: account[0].updatedAt } : null, profile: profile[0] ?? null, referralRequests: requests, uploadedDocuments: attachments.map(attachment => ({ ...attachment, downloadPath: `/api/documents/${attachment.id}` })), acceptedConversations: conversation, publishedOpportunities: opportunities, creditWallets: wallet, creditTransactions: transactions, privacyRequests: privacy, pushDevices };
+  const loginAliases = loginAliasRows.map(({ openId: _openId, ...row }) => row);
+  const openIds = [account[0]?.openId, ...loginAliasRows.map(row => row.openId)].filter((value): value is string => typeof value === "string" && value.length > 0);
+  const passkeys = openIds.length
+    ? await db.select({ deviceName: passkeyCredentials.deviceName, transports: passkeyCredentials.transports, createdAt: passkeyCredentials.createdAt, lastUsedAt: passkeyCredentials.lastUsedAt }).from(passkeyCredentials).where(inArray(passkeyCredentials.openId, openIds))
+    : [];
+  // Deliberate omissions (PRIVACY-export-completeness, D-917): live credentials and single-use secrets
+  // (referrerSlackWebhooks.webhookUrl, assistantTokens.tokenHash, OTP codes and rate limits, passkey
+  // challenges, session revocations, oauthAuthCodes, referrerStepUps, referrerContinuityIntents,
+  // identityLinkAudits, feedback screenshot bytes/keys, card grant token hashes, digest receipts and
+  // delivery leases), another person's private text or identifiers (employer talent intros/unlocks,
+  // moderation evidence, admin notes, operational activity logs) and internal ops/audit rows.
+  return { generatedAt: new Date().toISOString(), format: "skipwait.me-personal-data-export-v1", account: account[0] ? { id: account[0].id, name: account[0].name, email: account[0].email, createdAt: account[0].createdAt, updatedAt: account[0].updatedAt } : null, profile: profile[0] ?? null, referralRequests: requests, uploadedDocuments: attachments.map(attachment => ({ ...attachment, downloadPath: `/api/documents/${attachment.id}` })), acceptedConversations: conversation, publishedOpportunities: opportunities, creditWallets: wallet, creditTransactions: transactions, privacyRequests: privacy, pushDevices,
+    accountPreferences: accountPreferencesRows, notifications: notificationRows, savedRoles: savedRoleRows,
+    jobAlerts: { savedSearches: savedSearchRows, watchedCompanies: watchedCompanyRows }, askDrafts: askDraftRows,
+    verifiedEmployers: verifiedEmployerRows, loginAliases, companySuggestions: companySuggestionRows,
+    userFeedback: feedbackRows, blocks: blockRows, safetyReports: safetyReportRows, alertChannels: alertChannelRows,
+    consents: { openReferrals: openReferralConsentRows, referrerSearch: referrerSearchConsentRows, referrerSearchExclusions: referrerSearchExclusionRows, talentDiscovery: talentDiscoveryRows, hiddenCompanies: hiddenCompanyRows },
+    outcomeReports: outcomeReportRows, circles: circleRows, drives: driveRows, requestSaves: requestSaveRows,
+    requestPasses: requestPassRows, agentGrants: { grants: agentGrantRows, pausedAt: agentControlRows[0]?.pausedAt ?? null, updatedAt: agentControlRows[0]?.updatedAt ?? null },
+    referrerRequests: { requests: referrerRequestRows, transitions: transitionRows }, passkeys,
+    shareCards: shareCardRows, fastTrackLinks: fastTrackRows, personalInvites: personalInviteRows,
+    requestShareLinks: requestShareLinkRows, wallLink: wallLinkRows, verifiedHistoryLinks: verifiedHistoryRows,
+    referralProofLinks: proofLinkRows, driveCoHosts: driveCoHostRows, openReferralInterests: openInterestRows,
+    referrerSearchInterests: searchInterestRows, preAcceptQuestions: preAcceptQuestionRows, landedJourney: landedRows,
+    userFollows: followRows, exportRequests: exportRequestRows, employmentHistory: employmentRows,
+    moderationAppeals: appealRows, subscriptionCancellationFeedback: cancellationFeedbackRows, seekerLevels: seekerLevelRows,
+    trustScoreSnapshots: trustScoreRows, agentDrafts: agentDraftRows, agentEvents: agentEventRows,
+    assistantConnections: assistantConnectionRows, developerApps: developerAppRows, askInviteLinks: askInviteRows,
+    referralReviewDeliveries: reviewDeliveryRows, referrerReviewEmailLinks: reviewEmailLinkRows,
+    companyClaimChallenges: claimChallengeRows, referralDocumentAccessGrants: documentGrantRows,
+    referralAvailabilitySlots: availabilitySlotRows, askWorkItems: askWorkItemRows, askOrigins: askOriginRows,
+    askCosts: askCostRows, personalReferralRewards: personalRewardRows, companyCoverageRewards: coverageRewardRows,
+    planCreditGrants: planGrantRows, promoCreditGrants: promoGrantRows, bandedReferralBalances: bandedBalanceRows,
+    billingInvoices: invoiceRows, billingCustomers: billingCustomerRows, companyBonusReports: bonusReportRows };
 }
 
 export async function listMyPrivacyRequests(userId: number) {
@@ -2029,6 +2145,26 @@ export async function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string, 
 
 async function resolveEmployerFromTargetUrl(targetRoleUrl: string): Promise<EmployerDomainResolution | undefined> {
   const normalizedTargetRoleUrl = normalizeTargetRoleUrl(targetRoleUrl);
+  // SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job; resolve its real
+  // employer from the catalog, never the skipwait.me directory company.
+  const ownJobId = ownJobPageId(normalizedTargetRoleUrl);
+  if (ownJobId !== null) {
+    const db = await getDb();
+    if (!db) throw new Error("Database unavailable");
+    const row = (await db.select({ domain: companyDomains.domain, companyName: companies.name })
+      .from(catalogJobs)
+      .innerJoin(companies, eq(companies.id, catalogJobs.companyId))
+      .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+      .innerJoin(companyDomains, eq(companyDomains.companyId, companies.id))
+      .where(and(
+        eq(catalogJobs.id, ownJobId),
+        eq(companyJobSources.status, "verified"),
+        eq(companies.status, "listed"),
+      ))
+      .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id))
+      .limit(1))[0];
+    return row ? { domain: row.domain.toLowerCase(), evidence: "verified-job-source", companyName: row.companyName } : undefined;
+  }
   const directDomain = companyDomainFromTargetUrl(normalizedTargetRoleUrl);
   if (directDomain) return { domain: directDomain, evidence: "direct-domain" };
   const isBoardDomain = (domain: string) => {
@@ -2111,7 +2247,12 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
     const inviteCode = input.inviteCode?.trim();
     if (inviteCode) {
       const invitation = (await tx.select().from(companyCoverageInvitations).where(eq(companyCoverageInvitations.inviteCode, inviteCode)).limit(1).for("update"))[0];
-      if (invitation?.status === "active" && invitation.inviterUserId !== input.userId && invitation.companyDomain === domain) {
+      // D-956: a listed company's registered domains are one company (D-363, D-828); the invitation's
+      // exact domain expands to its listed family, and an unlisted domain stays a singleton.
+      const invitationFamily = invitation?.status === "active" && invitation.inviterUserId !== input.userId
+        ? await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain)
+        : undefined;
+      if (invitation && invitationFamily?.domains.includes(domain)) {
         if (SUPPLY_REWARD_V2_ENABLED) {
           // D-473 §8.2: the v2 path records a pending grant (unlocked by the employee's first decision). The
           // legacy one-credit path below is the instant rollback and runs untouched while the switch is off.
@@ -3381,6 +3522,7 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   const requestId = link[0].referralRequestId;
   // FIRSTVISIT-seeker-email-steps (§2.4): pre-acceptance summary only while the shared switch is on.
   // The allow-list builder returns only role, company, note and locked file count; no name or files.
+  let ask: ReferrerReviewAskSummary | undefined;
   if (emailStepsEnabled()) {
     try {
       const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch })
@@ -3390,14 +3532,24 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
       const row = rows[0];
       if (row) {
         const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, attachments });
-        if (summary.ok) return { requestId, ask: summary.view };
+        if (summary.ok) ask = summary.view;
       }
     } catch (error) {
       // A summary read is optional: the review link stays usable and the failure is visible to Sentry.
       captureServerError(error, { area: "referrer_review_ask_summary", requestId });
     }
   }
-  return { requestId };
+  // REFER-email-review-rules (D-893, D-517 (4)): a rules request carries the poster's rules and the
+  // seeker's answers, so the review email page can show them and decline naming the rule not followed.
+  let rules: ReferrerReviewRules | undefined;
+  try {
+    const rulesView = buildReferrerReviewRulesView(await readPostRulesFacts(db, requestId));
+    if (rulesView?.ok) rules = rulesView.view;
+  } catch (error) {
+    // The rules read is optional too: the review link stays usable and the failure is visible to Sentry.
+    captureServerError(error, { area: "referrer_review_rules", requestId });
+  }
+  return { requestId, ...(ask ? { ask } : {}), ...(rules ? { rules } : {}) };
 }
 
 const oneClickDeclineMessages = {
@@ -4539,15 +4691,35 @@ export async function getDomainIntegrity(limit = 100) {
   return buildDomainIntegrityReport(rows, limit);
 }
 
+/**
+ * D-937: read the aggregate visit counter for the same window as the activation funnel. A missing
+ * table or failed read returns null so the visit step stays not measured rather than showing zero.
+ */
+async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, since: Date, nowMs: number): Promise<ActivationFunnelVisitRow[] | null> {
+  try {
+    const sinceDay = since.toISOString().slice(0, 10);
+    const todayDay = new Date(nowMs).toISOString().slice(0, 10);
+    const result = await db.execute(sql`
+      SELECT DATE_FORMAT(\`day\`, '%Y-%m-%d') AS \`day\`, \`step\`, \`source\`, \`device\`, \`count\`
+      FROM funnelDaily
+      WHERE \`day\` >= ${sinceDay} AND \`day\` <= ${todayDay}
+    `);
+    const rows = result[0] as unknown as Array<{ day: string; step: string; source: string; device: string; count: number | string }>;
+    return rows.map(row => ({ day: row.day, step: row.step, source: row.source, device: row.device, count: Number(row.count) }));
+  } catch {
+    return null;
+  }
+}
+
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const nowMs = Date.now();
   const activationSince = new Date(nowMs - DEFAULT_ACTIVATION_FUNNEL_DAYS * 86_400_000);
-  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers] = await Promise.all([
+  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
     // the current status. The builder ignores ids outside the non-sandbox request list.
@@ -4562,8 +4734,9 @@ export async function getReferralFlowHealth() {
       .from(operationalActivityLogs).where(inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]))
       .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
     // D-054: the aggregate activation funnel reads only existing rows/events in the window (counts only).
-    db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt })
-      .from(referralRequests).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
+    // D-807: the request cohort carries the real-ask scope fields (operator domain, admin role, suspension).
+    db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+      .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
     db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
     db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
@@ -4571,13 +4744,24 @@ export async function getReferralFlowHealth() {
       .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
+    // D-828: listed companies' registered domains only, so coverage gaps count a company's whole domain family.
+    db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+      .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
+    // D-937: aggregate valid job-link preview counts by source and device for the same window.
+    readFunnelDailyRows(db, activationSince, nowMs),
   ]);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
-  const coverageGaps = computeCoverageGaps(referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) })), requests, operatorDomains());
+  // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
+  // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
+  const coverageReferrers = referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }));
+  const allCoverageGaps = listCoverageGaps(coverageReferrers, requests, operatorDomains(), companyDomainRows);
+  const coverageGaps = allCoverageGaps.slice(0, COVERAGE_GAP_LIMIT);
+  const coverageGapsSummary = { totalCompanies: allCoverageGaps.length, shownCompanies: coverageGaps.length };
   return {
-    funnel: buildFlowHealthFunnel(requests, funnelTransitions),
+    funnel: buildFlowHealthFunnel(requests, funnelTransitions, operatorDomains()),
     coverageGaps,
+    coverageGapsSummary,
     instrumentation: {
       uploadedDocuments: activities.filter(activity => activity.action === "document.uploaded" && activity.outcome === "success").length,
       recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
@@ -4586,7 +4770,7 @@ export async function getReferralFlowHealth() {
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), Date.now()),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter) }),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows }),
   };
 }
 
@@ -5899,7 +6083,9 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
   return db.transaction(async tx => {
     const invitation = (await tx.select().from(companyCoverageInvitations).where(eq(companyCoverageInvitations.inviteCode, inviteCode)).limit(1))[0];
     if (!invitation || invitation.status !== "active") return { rewarded: false as const, reason: "unavailable" as const };
-    if (invitation.inviterUserId === joinerUserId || invitation.companyDomain !== workEmailDomain) {
+    // D-956: match the joiner's work-email domain against the invitation company's listed domain family.
+    const invitationFamily = invitation.inviterUserId === joinerUserId ? undefined : await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain);
+    if (!invitationFamily?.domains.includes(workEmailDomain)) {
       await tx.update(companyCoverageInvitations).set({ status: "ineligible" }).where(eq(companyCoverageInvitations.id, invitation.id));
       return { rewarded: false as const, reason: "ineligible" as const };
     }
@@ -6546,6 +6732,13 @@ export async function listPendingChargebeePaymentIntents(limit = 25) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.select({ hostedPageId: paymentFulfillments.providerHostedPageId }).from(paymentFulfillments).where(and(eq(paymentFulfillments.provider, "chargebee"), eq(paymentFulfillments.status, "pending"), like(paymentFulfillments.providerEventId, "pending:%"))).orderBy(desc(paymentFulfillments.createdAt)).limit(Math.max(1, Math.min(limit, 25)));
+}
+
+/** Pending plan checkouts, newest first: the hosted pages a v2 paid event must be matched against. */
+export async function listPendingChargebeeSubscriptionIntents(limit = 25) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.select({ hostedPageId: subscriptionCheckoutIntents.hostedPageId }).from(subscriptionCheckoutIntents).where(and(eq(subscriptionCheckoutIntents.status, "pending"), isNull(subscriptionCheckoutIntents.failureReason))).orderBy(desc(subscriptionCheckoutIntents.createdAt)).limit(Math.max(1, Math.min(limit, 25)));
 }
 
 export async function getChargebeePaymentRecovery(userId: number, role: WalletRole, hostedPageId: string) {

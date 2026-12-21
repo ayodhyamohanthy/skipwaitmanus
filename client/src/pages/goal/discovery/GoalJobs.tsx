@@ -114,7 +114,8 @@ export default function GoalJobs() {
     }
   };
 
-  const pasteInstead = () => { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); };
+  // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
+  const pasteInstead = () => { go("/start"); };
 
   const requestReferral = (job: JobRow) => handOff(job.targetRoleUrl);
   const requestCatalogReferral = (companySlug: string, roleUrl: string) => {
@@ -204,7 +205,7 @@ export default function GoalJobs() {
                 {isSelected ? <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 w-0.5 rounded-r-[2px] bg-g-ink" /> : null}
                 <button type="button" aria-current={isSelected ? "true" : undefined} onClick={() => setSelectedId(job.id)} className="min-h-16 min-w-0 flex-1 px-3 py-2.5 text-left">
                   <span className="block truncate text-g-label text-g-ink">{job.title}</span>
-                  <span className="block truncate text-g-meta text-g-ink-3">{jobMetadata(job).join(" · ")}{job.company.toLowerCase() === "acme.com" ? " · Sample role" : ""}</span>
+                  <span className="block truncate text-g-meta text-g-ink-3">{jobMetadata(job).join(" · ")}</span>
                 </button>
                 <GoalButton size="sm" variant="ghost" aria-pressed={saved} aria-label={`${saved ? "Saved" : "Save"} ${job.title}`} leadingIcon={saved ? BookmarkCheck : Bookmark} onClick={() => { void toggleSave(job.id); }}>{saved ? "Saved" : "Save"}</GoalButton>
               </li>

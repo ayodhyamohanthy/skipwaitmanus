@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   JOB_CATALOG_ENABLED,
+  JOB_CATALOG_MAX_LOCATIONS,
   catalogJobSchema,
+  clampCatalogLocations,
   companyJobsResponseSchema,
   companyJobSourceSchema,
 } from "./jobCatalog";
@@ -91,6 +93,14 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobsResponseSchema.parse({ ...page, completeness: "complete-ish" })).toThrow();
   });
 
+  it("D-761: caps a job's places at the public contract maximum of 20", () => {
+    expect(JOB_CATALOG_MAX_LOCATIONS).toBe(20);
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    expect(clampCatalogLocations(places)).toEqual(places.slice(0, 20));
+    expect(clampCatalogLocations(places.slice(0, 20))).toEqual(places.slice(0, 20));
+    expect(clampCatalogLocations([])).toEqual([]);
+  });
+
   it("companyJobsResponseSchema accepts the optional preferredLocation applied place and refuses malformed ones (D-753)", () => {
     const page = {
       jobs: [],
@@ -106,5 +116,21 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "X", others: -1 } })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "X", others: 0, extra: true } })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "", others: 0 } })).toThrow();
+  });
+
+  it("D-872: companyJobsResponseSchema accepts an opt-in total on a paged answer and rejects malformed totals", () => {
+    const page = {
+      jobs: [],
+      facets: { locations: {}, levels: {}, functions: {} },
+      source: null,
+      syncedAt: null,
+      completeness: "unavailable",
+    };
+    expect(companyJobsResponseSchema.parse(page)).not.toHaveProperty("total");
+    expect(companyJobsResponseSchema.parse({ ...page, nextCursor: "50", total: 725 }).total).toBe(725);
+    expect(companyJobsResponseSchema.parse({ ...page, nextCursor: null, total: 0 }).total).toBe(0);
+    for (const total of [-1, 1.5, "725", null, Number.NaN]) {
+      expect(() => companyJobsResponseSchema.parse({ ...page, total })).toThrow();
+    }
   });
 });

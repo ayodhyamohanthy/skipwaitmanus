@@ -14,7 +14,7 @@ import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
-import { jobLinkPreviewSchema, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
+import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
@@ -62,7 +62,6 @@ export default function GoalStart() {
   useEffect(() => { if (targetUrl) saveReferralDraft({ name, targetUrl }); }, [name, targetUrl]);
   const clearAndStartNew = async () => { if (isSignedIn) { const token = await getToken(); const response = await fetch("/api/documents/draft", { method: "DELETE", credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) { setPreviewError("We could not clear the saved resume. Try again."); return; } } await clearPendingResumeFiles().catch(() => undefined); clearReferralDraft(); localStorage.removeItem("bridge-target-url"); localStorage.removeItem("bridge-target-compensation"); localStorage.removeItem("bridge-seeker-attachments"); localStorage.removeItem("skipwait-job-source"); setTargetUrl(""); setDraftSavedAt(0); setPreview(undefined); setPreviewError(""); };
   const draftAge = draftSavedAt ? (() => { const minutes = Math.max(0, Math.floor((Date.now() - draftSavedAt) / 60000)); return minutes < 1 ? "just now" : minutes < 60 ? `${minutes}m ago` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`; })() : "";
-  const fromSampleRole = typeof window !== "undefined" && window.localStorage.getItem("skipwait-job-source") === "sample";
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     const controller = new AbortController();
@@ -75,7 +74,7 @@ export default function GoalStart() {
     const timer = setTimeout(async () => {
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl }), signal: controller.signal });
+        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl, source: previewSourceLabel(), step: "landing_link_valid" }), signal: controller.signal });
         const payload = response.ok ? jobLinkPreviewSchema.safeParse(await response.json()) : null;
         if (requestId !== requestIdRef.current) return;
         if (payload?.success && payload.data.canonicalUrl === expectedCanonical) {
@@ -127,7 +126,7 @@ export default function GoalStart() {
 
           {draftSavedAt && targetUrl ? (
             <p className="mt-6 flex flex-wrap items-center justify-between gap-3 text-g-meta text-g-ink-2">
-              <span>Draft saved on this device · {draftAge}{fromSampleRole ? " · From Sample role" : ""}</span>
+              <span>Draft saved on this device · {draftAge}</span>
               <GoalButton variant="ghost" size="sm" flush onClick={() => { void clearAndStartNew(); }}>Clear and start new</GoalButton>
             </p>
           ) : null}
