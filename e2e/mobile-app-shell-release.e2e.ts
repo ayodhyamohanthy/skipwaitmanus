@@ -1,6 +1,6 @@
 // MOBILE-app-shell-release (D-459): the released phone app shell, journeyed against the shared MySQL
 // E2E server's built bundle with MOBILE_APP_SHELL really on (no transform). Signed-out, seeker and
-// referrer phones at 390x664 and 320x568 move with the bottom tabs and back arrows, keep each tab's
+// referrer phones at 390x664, 360x780 and 320x568 move with the bottom tabs and back arrows, keep each tab's
 // scroll, pull to refresh, and never show a website footer; 1280 keeps the desktop rail and frame.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -204,7 +204,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   return requestId;
 }
 
-for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}`, () => {
     test.use({ hasTouch: true, contextOptions: { hasTouch: true } });
 
