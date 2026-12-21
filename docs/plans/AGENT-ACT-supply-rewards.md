@@ -138,4 +138,4 @@ rules.
 
 ## Status
 
-- Registered by CEO review (D-PENDING), 21 Dec 2026, main `fcaa46f28`; build pending.
+- `AGENT-ACT-supply-rewards`: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 2ec7 — 2026-12-22 — branch agent/queue/agent-act-supply-rewards.
