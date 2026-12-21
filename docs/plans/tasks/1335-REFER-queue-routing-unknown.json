@@ -1,0 +1,21 @@
+{
+  "id": "REFER-queue-routing-unknown",
+  "title": "The /queue empty state treats a failed routing read as at-capacity: a paused or active referrer sees \"Ready to help?\" and an Open referral capacity button when /api/referrer/home fails (D-055, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-queue-routing-unknown.md",
+  "tier": 2,
+  "lane": "refer-queue-routing-unknown",
+  "branch": "agent/queue/refer-queue-routing-unknown",
+  "status": "todo",
+  "syncedTo": "D-996",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+    "docs/plans/REFER-queue-routing-unknown.md",
+    "docs/plans/tasks/1335-REFER-queue-routing-unknown.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-996 CEO review (referrer journey review/accept; D-055, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 528555206): MyCompanyInbox.tsx:151-168 fetches /api/referrer/home and /api/referrer-preferences with .catch(() => null) (:158-159) and sets routingState to null for any failed, malformed or missing answer (:162); the empty-queue branch (:348-361) shows New requests are paused only for paused, No requests right now. only for active, and falls through to Ready to help? with Open referral capacity for everything else including null, which POSTs /api/company-referrals/availability/open with slotCount 1 (:240-247). A paused or active referrer whose /api/referrer/home read fails transiently sees a nudge and a button that allocates a referral slot, contradicting their pause, with no error or retry for the failed routing read. Tests pin paused/active/at_capacity (myCompanyInbox.pendingStates.test.tsx:156-204) but not the failed read. Fix per packet docs/plans/REFER-queue-routing-unknown.md: track the routing read separately from the queue read and, when the queue is empty and the routing state is unknown, show an honest retryable We couldn't check your referral capacity state with a retry that re-reads /api/referrer/home, never Ready to help? or Open referral capacity; keep paused, active (email on/off/unknown) and at_capacity unchanged; red-first tests in client/src/pages/myCompanyInbox.pendingStates.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-routing-unknown.md."
+}
