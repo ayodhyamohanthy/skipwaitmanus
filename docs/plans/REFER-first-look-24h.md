@@ -134,4 +134,4 @@ next eligible referrers; not an expiry) stay unchanged.
 
 ## Status
 
-- REFER-first-look-24h: todo — registered by CEO review (D-1014) — 2026-12-21.
+- REFER-first-look-24h: in progress — Claude Sonnet 4.5 · b607 — 2026-12-21 — branch agent/queue/refer-first-look-24h.
