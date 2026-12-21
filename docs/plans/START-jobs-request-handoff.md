@@ -51,4 +51,5 @@ Owns: `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/JobsRe
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-954 under D-200; docs-only carrier.
-- START-jobs-request-handoff: in progress — DeepSeek V4.1 Flash · 8dd2 — 2026-12-21 — branch agent/queue/start-jobs-request-handoff
+- START-jobs-request-handoff: done — 778bbf948 — DeepSeek V4.1 Flash · 8dd2 — 2026-12-21 — branch agent/queue/start-jobs-request-handoff.
+- Evidence — START-jobs-request-handoff — DeepSeek V4.1 Flash · 8dd2 — 2026-12-21. Branch `agent/queue/start-jobs-request-handoff` @ `778bbf948`, merged with `origin/main` `0f6e841ac`. Red first: 3 failing + missing `requestRedirect` module in `fastTrackHandoff.test.ts`, `JobsResultsPage.test.tsx`, `jobsResultsClient.test.ts`, `startJobsRequestHandoff.test.tsx`. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused 123 + neighboring 48 passed · build 0; full-suite run surfaced only macOS-environment baseline failures (`branchHygiene`, `syncClone`, `syncTidy`) after `JobsResultsReach.test.tsx` 10/10. Captures: `design/goal-ui/captures/start-jobs-request-handoff/` (4 scenarios, 1280/390, manifest passed). Live readback: pending deploy.
