@@ -623,12 +623,10 @@
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
-      "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
+      "branch": "agent/queue/p0-email-code-production-sample",
       "status": "todo",
-      "syncedTo": "D-525",
-      "dependsOn": [
-        "QA-test-inbox-signin"
-      ],
+      "syncedTo": "D-980",
+      "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
         "server/_core/otpLogin.ts",
@@ -644,7 +642,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Back to todo by D-525, Dec 16 2026: Testmail inbox proof passed (Live QA inbox-signin run 49722682450, 8/8) and the owner authorized one sanitized production otp_send read through the PR #2634 reader with existing deployment credentials; if the token lacks Workers Observability Read, name that one owner click and report blocked. Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
+      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
