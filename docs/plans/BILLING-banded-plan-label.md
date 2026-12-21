@@ -129,14 +129,15 @@ privacy or ranking-order change. No change to the Chargebee cancel call or Charg
   `server/db.ts:6655-6659`, `server/chargebeeRoutes.ts:263-281`.
 - D-968, D-219, D-1037, D-153, D-437, D-434, D-200, D-085.
 
+## Re-sync (D-202)
+
+Re-synced by Freebuff · d9de on 22 Dec 2026 against main `37ef66937`, D-1053. Newer decisions checked:
+
+- D-1050 registers the same row with the same ruling the packet already carries; no change to scope, owns or acceptance.
+- D-1051 (REFER-queue-pass-button-dialog-state), D-1052 and D-1055 (ASK-drawer-waiting-heading), D-1053 (REFER-signin-dialog-close-label) and D-1054 (QUALITY-newer-routes-identity) are other rows and do not change this packet.
+- `syncedTo` is D-1053 in `docs/plans/assignments.json` and this row's task file.
+
 ## Status
 
-- BILLING-banded-plan-label: todo — registered by CEO review (D-1049, D-1050), 2026-12-22.
-- Re-synced to D-1052 (D-202, 22 Dec 2026): D-1042 (PICKER-landed-registration-resync), D-1043
-  (unblock ruling for REFER-queue-phone-decision), D-1044 (AGENT-ACT-supply-rewards), D-1045
-  (REFER-pass-reason-stale-pick reopen), D-1046/D-1048/D-1051
-  (REFER-queue-pass-button-dialog-state), D-1047 (REFER-conversation-accept-step-focus) and
-  D-1052 (company-page ask drawer) are other lanes' rows and do not change this packet's scope,
-  owns or ruling. D-1049 and D-1050 are the two CEO review entries that registered this row with
-  the same ruling the packet already carries; no change to the packet's scope, owns or acceptance.
-- BILLING-banded-plan-label: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/architect/billing-banded-plan-label (re-sync only).
+- BILLING-banded-plan-label: todo — registered by CEO review (D-1049, D-1050), 22 Dec 2026.
+- Re-synced 22 Dec 2026 by Freebuff · d9de: D-1050 to D-1055 checked; only D-1050 repeats this row's registration and the packet matches it; `syncedTo` D-1053 (docs only).
