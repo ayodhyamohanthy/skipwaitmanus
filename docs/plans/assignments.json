@@ -33309,6 +33309,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-974 CEO review (referrer journey sign-in; D-030, D-510, D-511, D-408, D-538, D-947, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): shared/deviceAutoPrompt.ts:30-33 REFERRER_ROOTS lists /refer, /referrer, /referrer-home, /referrer-setup, /verify, /queue, /post-opportunity and /email-review but not the live referrer routes /drives/new (client/src/App.tsx:311-313, GoalCreateDrive signed-out gate :218-224) or /verified-history (App.tsx:290-292, GoalVerifiedHistory signed-out gate :122-125), and classifyLocation (:54-70) classifies both as seeker; DeviceAutoPrompt is mounted app-wide (client/src/_core/auth.tsx:156) and maybeRunDeviceAutoPrompt (client/src/components/auth/DeviceAutoPrompt.tsx:361-399) then takes the seeker branch (:384-399) instead of the referrer work-email-passkey branch (:377-383): with a saved seeker passkey hint and an email field it calls the seeker passkey routes (attemptConditionalPasskey :199-206), otherwise after the 1.5 s wait it calls runGoogleOneTap (:395). Live 21 Dec 2026: GET https://skipwait.me/api/auth/device-auto-prompt/availability answers {\"enabled\":true,\"oneTap\":true} (server/_core/workosAuth.ts:589-592); /drives/new and /verified-history answer 200. Same two missing routes in client/src/lib/signInRedirect.ts:8 (REFERRER_SURFACES) so a 401 on those routes sends the person through startLogin (client/src/const.ts:7-12; client/src/main.tsx:97-100) to /sign-in instead of /sign-in?intent=referrer&returnTo=..., and in client/src/components/goal/SignedInAs.tsx:84-101 (REFERRER_SURFACE) so roleSwitchFor offers a two-role person Go to referring on a referring page (AccountMenu.tsx:56, SignedInWelcome.tsx:44). Fix per packet docs/plans/REFER-prompt-routes.md: add /drives/new and /verified-history to REFERRER_ROOTS in shared/deviceAutoPrompt.ts and to signInRedirect.ts and SignedInAs.tsx (or delegate to isReferrerSurfacePath from @/lib/referrerSignIn when D-947 has landed); red-first tests in shared/deviceAutoPrompt.test.ts (referrerPaths :10-14), client/src/components/auth/DeviceAutoPrompt.test.tsx (:209-223), client/src/lib/signInRedirect.test.ts (:13-23) and client/src/components/goal/signedInAs.test.tsx (:92-95); keep the work-email-only rule (D-030) and every seeker or shared route unchanged; do not touch D-947's owns beyond importing its helper if present. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-prompt-routes.md."
+    },
+    {
+      "id": "DEPLOY-incident-4166",
+      "title": "P0: Deploy Web run 50685083857 was cancelled 43m41s into the 45-minute API wait (incident #4166, live release red light 7), main CI runs pile up cancelled, Deploy Web 50692579415 refuses a commit whose CI run was cancelled and no registered repair row exists: register the #4166 repair to bound the web wait, share one main CI concurrency group and treat cancelled CI as no verdict",
+      "row": "QUEUE",
+      "packet": "docs/plans/DEPLOY-incident-4166.md",
+      "tier": 2,
+      "lane": "deploy-incident-4166",
+      "branch": "agent/queue/deploy-incident-4166",
+      "status": "todo",
+      "syncedTo": "D-977",
+      "dependsOn": [],
+      "epic": "QUEUE",
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        ".github/workflows/ci.yml",
+        "scripts/rollbackTarget.mjs",
+        "scripts/rollbackTarget.test.ts",
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/DEPLOY-incident-4166.md",
+        "docs/plans/tasks/1298-DEPLOY-incident-4166.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #4166\nD-977 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-212, D-376, D-520 (5), D-509, D-370, D-166, D-942, D-200, D-085): incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages)) opened 2026-12-20T23:30:25Z when Deploy Web run 50685083857 (head 0e26cfb76, created 21:54:56Z) was cancelled at 23:30:30Z in Wait for the live API to run this commit after about 43m41s of its 45-minute RELEASE_API_WAIT_MINUTES budget; it is light 7 red on live web 1bec87b3a and API d9d5eb90d while main is 7d776ed02, and --claim printed 'Live release 1bec87b3 has red lights 7'. No row in docs/plans/assignments.json carries 'Fixes incident: #4166', so scripts/nextTaskCore.mjs:2147-2155 releaseFixTasks returns no repair and every non-docs landing is held (D-212, D-520 (5)). Deploy Web 50692579415 (head 2880bd2c3) then failed its release gate at 23:48:56Z because commit 2880bd2c3's only CI run 50692579408 was cancelled, and .github/workflows/ci.yml:11-15 still gives each main commit its own concurrency group while main CI runs pile up queued/cancelled. Three fixes are pushed unlanded on branches the queue gate refuses (scripts/queue-gate.mjs:73-88): PR #4168 fix/web-api-wait-bound (97c52a04c: RELEASE_API_WAIT_MINUTES 45->12, rollbackTarget.mjs, rollbackTarget.test.ts), PR #4169 fix/ci-queue-concurrency (61eb95d51: ci.yml group ci-${{ github.head_ref || github.ref_name }}, missing the scripts/ciMarkerSkip.test.ts:271 pin), PR #4179 fix/release-gate-cancelled-runs (c0a1a67fe: require-green-release.mjs cancelled/skipped as no verdict decided by newest run id, requireGreenRelease.test.ts, deploy-pages.yml comment). Task: on agent/queue/deploy-incident-4166 take over the three fixes together (bound the wait to 12 minutes with fail-closed kept; share one main CI concurrency group with cancel-in-progress false, updating the ciMarkerSkip pin; ignore cancelled/skipped CI runs with newest real conclusion deciding and all-cancelled refused with the dispatch instruction; update deploy-pages.yml comments and failure message and both test suites), red-first tests, full focused gate, land as the registered repair for #4166 and report landed. No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-4166.md."
     }
   ]
 }
