@@ -1690,6 +1690,33 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
       expect(explicitReads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
     });  });
 
+  describe("SEARCH-region-phrase-query (D-958): a trailing region phrase is the inline place", () => {
+    const northAmericaJob = job({ id: 831, title: "Backend Engineer", locations: ["North America"], workMode: "remote", locationMatch: true });
+    const middleEastJob = job({ id: 832, title: "Backend Engineer", locations: ["Middle East"], workMode: "onsite", locationMatch: true });
+    const byPlace: Record<string, typeof northAmericaJob> = { "north america": northAmericaJob, "middle east": middleEastJob };
+    const readsFor = () => vi.fn(async (q: string, _limit: number, place?: string) =>
+      q === "engineer" && place && byPlace[place] ? [byPlace[place]] : []);
+
+    it.each([
+      ["engineer in north america", "north america", 831],
+      ["engineer in middle east", "middle east", 832],
+    ] as const)("%j has the explicit %j location and the same jobs", async (query, place, id) => {
+      const reads = readsFor();
+      const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      const explicitReads = readsFor();
+      const explicit = await runUniversalSearch("engineer", searchDeps({ searchJobs: explicitReads }), undefined, place, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.splitQuery).toBeUndefined();
+      expect(result.locationResult).toEqual({ location: place, state: "matched", query: "engineer" });
+      expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+      expect(result.jobs.map(hit => hit.id)).toEqual([id]);
+      expect(result.jobs).toEqual(explicit.jobs);
+      expect(result.total).toBe(explicit.total);
+      expect(explicit.locationResult).toMatchObject({ location: place, state: "matched" });
+      expect(explicitReads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    });
+  });
+
   describe("SEARCH-common-word-place-split (D-829): common job-search words are never a trailing place", () => {
     const socialJob = job({ id: 701, title: "Social Media Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
     const dataJob = job({ id: 702, title: "Data Center Technician", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
@@ -4837,5 +4864,48 @@ describe("SEARCH-company-name-place-split (D-979): a whole company name ending i
     const bare = await runUniversalSearch("new york", deps({ discover }), undefined, undefined, true);
     expect(bare).toHaveProperty("locationResult", { location: "new york", state: "none" });
     expect(discover).not.toHaveBeenCalled();
+  });
+});
+
+describe("SEARCH-place-typo-query (D-960): a misspelled place in the universal search is the Location filter", () => {
+  const ibm = company({ id: 61, slug: "ibm", name: "IBM", domains: ["ibm.com"] });
+  const companies = [acme, stripe, google, ibm];
+  const bengaluruJob = job({ id: 611, title: "Software Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme", locations: ["Bengaluru"] });
+  const berlinJob = job({ id: 612, title: "Software Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme", locations: ["Berlin"] });
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies, presentIds: new Set<number>() }),
+    searchJobs: async (_q: string, _limit: number, location?: string) => location === "bengaluru" ? [bengaluruJob] : location === "berlin" ? [berlinJob] : [],
+    ...over,
+  });
+
+  it("q=engineer in banglore&locationDetails=1&typos=1&offset=0 answers the Bengaluru jobs with locationResult", async () => {
+    const result = await runUniversalSearch("engineer in banglore", searchDeps(), undefined, undefined, true, true, false, 0);
+    expect(result.kind).toBe("job-title");
+    expect(result.locationResult).toEqual({ location: "bengaluru", state: "matched", query: "engineer" });
+    expect(result.jobs.map(hit => hit.id)).toEqual([611]);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("q=engineer in berln answers the Berlin jobs and no company correctedQuery", async () => {
+    const result = await runUniversalSearch("engineer in berln", searchDeps(), undefined, undefined, true, true, false, 0);
+    expect(result.kind).toBe("job-title");
+    expect(result.locationResult).toEqual({ location: "berlin", state: "matched", query: "engineer" });
+    expect(result.jobs.map(hit => hit.id)).toEqual([612]);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps q=engineer in bengaluru unchanged", async () => {
+    const result = await runUniversalSearch("engineer in bengaluru", searchDeps(), undefined, undefined, true, true, false, 0);
+    expect(result.locationResult).toEqual({ location: "bengaluru", state: "matched", query: "engineer" });
+    expect(result.jobs.map(hit => hit.id)).toEqual([611]);
+  });
+
+  it("keeps the company typo correction for stirpe engineer", async () => {
+    const stripeJob = job({ id: 613, title: "Software Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const result = await runUniversalSearch("stirpe engineer", deps({ searchJobs: async (q: string) => q === "Stripe engineer" ? [stripeJob] : [] }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe engineer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([613]);
   });
 });
