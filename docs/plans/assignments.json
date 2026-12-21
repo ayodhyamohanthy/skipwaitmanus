@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-19",
+  "updated": "2026-12-21",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -34492,10 +34492,10 @@
       "tier": 1,
       "lane": "ci-speed",
       "branch": "agent/queue/ci-touched-paths",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-082",
-      "note": "Owner, 21 Dec 2026, on the measurement: median branch run 10.5 minutes of execution, three unit shards at 6.8/6.4/6.1 and four e2e shards at 5.6 down to 4.7. Branch pushes now run vitest --changed against the diff base, and run the journeys only when the diff can reach the UI; main and merge_group run everything, so the guarantee that production never serves a commit its own CI has not passed is unchanged. Required check names in ruleset 25433342 are untouched."
+      "note": "Owner, 21 Dec 2026, on the measurement: median branch run 10.5 minutes of execution, three unit shards at 6.8/6.4/6.1 and four e2e shards at 5.6 down to 4.7. Branch pushes now run vitest --changed against the diff base, and run the journeys only when the diff can reach the UI; main and merge_group run everything, so the guarantee that production never serves a commit its own CI has not passed is unchanged. Required check names in ruleset 25433342 are untouched. DONE 2026-12-21: PR #4330 merged as 402f47bfc (10:58Z). Its effect is measured on the next branch push (touched paths only rather than every shard), which has not been read back yet; the merge itself is the only proof so far."
     },
     {
       "id": "ASK-careers-page-role-title",
@@ -34555,10 +34555,10 @@
       "tier": 1,
       "lane": "deploy",
       "branch": "agent/bug/pages-target-checkout",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-212",
-      "note": "Every Pages run since REL-web-follows-api failed at its first step: the deploy job ran node scripts/rollbackTarget.mjs web-target with no checkout, so it died on Cannot find module three seconds in. Nothing reached the web since 286cd88df."
+      "note": "Every Pages run since REL-web-follows-api failed at its first step: the deploy job ran node scripts/rollbackTarget.mjs web-target with no checkout, so it died on Cannot find module three seconds in. Nothing reached the web since 286cd88df. DONE 2026-12-21: PR #4331 merged as b9bc9a252 (11:33Z). Live effect: the Pages deploy job no longer dies on Cannot find module three seconds in; Deploy Web catch-up run 50810675698 completed success and Pages run 50810817545 reached its release-gate job instead of failing at its first step."
     },
     {
       "id": "P1-job-source-create-bounded",
@@ -34724,6 +34724,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1019 CEO review (D-515 stand-in, referrer journey review/accept; D-055, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main b69ed26f7): on the referrer's deciding conversation page desktop renders GoalPassReasons whenever deciding && !phone (ReferrerConversation.tsx:347-363) with open={confirm === \"pass\"}, and GoalPassReasons.tsx:29-38 adds a window keydown listener with no open check, no event-target check and no modifier check: any digit 1-7 calls event.preventDefault() and setPicked(option.code); the same page renders PreAcceptQuestionPanel when deciding (ReferrerConversation.tsx:255) and PRE_ACCEPT_QUESTION_ENABLED = true (shared/preAcceptQuestion.ts:7), a claiming referrer gets state can_ask (server/preAcceptQuestionStore.ts:270-279) and the question composer has a textarea (PreAcceptQuestionPanel.tsx:305), so a referrer on desktop who opens Ask one anonymous question and types a digit 1-7 loses the digit from the textarea and silently preselects the matching pass reason in the closed popover; opening Pass privately later shows that reason already checked (aria-checked=true), against shared/passReasons.ts:2 (no surface preselects one); Cmd/Ctrl+1-7 are intercepted too; phone uses GoalSheet (ReferrerConversation.tsx:313-346) and is unaffected; goalComposites.test.tsx:282-288 only fires key 3 on window with open: true and ReferrerConversation.rules.test.tsx stubs the pre-accept read as unavailable. Local reproduction (throwaway vitest test, not committed): a bubbling cancelable keydown 3 on a textarea beside a closed GoalPassReasons gave defaultPrevented === true and radios[2] aria-checked true after opening. Fix per packet docs/plans/REFER-pass-reason-digit-shortcut.md: in GoalPassReasons.tsx handle the digit shortcut only while open is true and the event target is not an INPUT, TEXTAREA, SELECT or contentEditable element, and ignore metaKey/ctrlKey/altKey; keep the open-popover 1-7 shortcut and every other behavior unchanged; red-first tests in goalComposites.test.tsx (closed popover ignores a digit typed in a textarea and does not preventDefault; open popover still checks the third reason on key 3; open popover ignores a digit typed in an input) and ReferrerConversation.rules.test.tsx (with the pre-accept question composer open, a digit keydown on the textarea is not prevented and the pass popover opens with no reason checked). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-pass-reason-digit-shortcut.md."
+    },
+    {
+      "id": "MOBILE-landing-360-uncovered",
+      "title": "No e2e journey runs at 360 wide, so the landing front door and the phone layout are untested at the width where the menu panel hung off the left edge and the install bar covered the first job row",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-landing-360-uncovered.md",
+      "tier": 2,
+      "lane": "mobile-landing-360-uncovered",
+      "branch": "agent/queue/mobile-landing-360-uncovered",
+      "status": "todo",
+      "syncedTo": "D-1019",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "docs/plans/MOBILE-landing-360-uncovered.md",
+        "docs/plans/tasks/1347-MOBILE-landing-360-uncovered.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Measured 21 Dec 2026 on main d18064495: the landing-to-search transition is covered at 390x664 and 320x568 by e2e/mobile-app-shell-release.e2e.ts:217 (fills the landing field, clicks Search, asserts /explore and a visible Search companies), and e2e/front-door.e2e.ts covers it at 390x664 alone; grep -rn \"width: 360\" e2e/ client/ scripts/ returns nothing, so no journey runs at 360 at all (the suite uses 390x664, 320x568, 1280x800). 360 is the width where the 17:24 report still saw the Menu panel off the left edge and the install bar covering the first job row. Fix: add 360x780 to the phone viewport loops so the same assertions run there, red first against the current build. No product change in this row beyond whatever makes 360 pass without moving 390 or 320."
     }
   ]
 }
