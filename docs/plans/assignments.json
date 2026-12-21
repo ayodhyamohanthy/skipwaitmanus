@@ -34942,7 +34942,7 @@
       "tier": 2,
       "lane": "search-alias-caption",
       "branch": "agent/queue/search-alias-caption",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/SEARCH-alias-caption.md",
@@ -34951,7 +34951,12 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1026",
-      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\""
+      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\"",
+      "verification": {
+        "proof": "vitest on 4106abc7e: universalSearch.test.tsx, companySearch.test.tsx and discovery.goal.test.tsx, 3 files / 215 tests passed: the exact caption in the results, Explore typeahead, /jobs catalog and its empty answer, no controls, and absent when the name itself matched",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "REFER-queue-phone-decision",
