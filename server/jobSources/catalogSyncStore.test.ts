@@ -497,6 +497,20 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
     expect(dueBusyFirst(rows, activity([2, 4], [1, 5]), NOW).map(r => r.id)).toEqual([3, 4, 2, 1, 5]);
   });
 
+  it("reads a verified source the catalog has never synced before any board that was read and came back quiet", () => {
+    // PERF-source-never-synced (owner 21 Dec 2026): a source created from a proof read held lastCount 29 and a
+    // lastFetchedAt stamped at creation, so it was classified quiet (three hours' wait after a read that returned
+    // nothing) and sorted behind every never-fetched and busy board. It read verified, held 29 roles, and stayed
+    // empty on the site. The create path no longer stamps lastFetchedAt; this pins the consequence - the row sorts
+    // first, not last, and is due at once rather than three hours later.
+    const created = row(30, null, 29);
+    const readAndQuiet = row(31, 1, 29);
+    const busy = row(32, 1, 5);
+    expect(isQuietCatalogSource(created, activity([]))).toBe(false);
+    // The never-synced row is read first, ahead of a busy board that was read an hour ago.
+    expect(dueBusyFirst([busy, readAndQuiet, created], activity([32]), NOW).map(r => r.id)).toEqual([30, 32]);
+  });
+
   it("breaks ties by id", () => {
     expect(dueBusyFirst([row(9, 1), row(4, 1)], activity([9, 4]), NOW).map(r => r.id)).toEqual([4, 9]);
   });

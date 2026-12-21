@@ -84,7 +84,7 @@ describe("POST /api/admin/job-sources reads the board before it is created (D-57
     expect(res.status).toBe(201);
     expect(store.createJobSource).toHaveBeenCalledWith({
       companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
-      status: "verified", lastCount: 24, lastFetchedAt: new Date("2026-10-25T11:30:00Z"),
+      status: "verified", lastCount: 24, lastFetchedAt: null,
     });
     expect(res.body.source.status).toBe("verified");
     expect(res.body.source.jobs).toBe(24);
@@ -408,16 +408,19 @@ describe("POST /api/admin/job-sources (D-174-job-catalog)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("registers a source as verified only because the board answered, and records what it held", async () => {
+  it("registers a source as verified only because the board answered, and records what it held without claiming a fetch", async () => {
     // JOBS-sources-review: this used to assert "unverified - verification is a human step". The sync reads only
     // verified and failing sources and no route could verify one, so a source attached here was never fetched at all.
+    // PERF-source-never-synced: lastFetchedAt is now null here on purpose. The proof read the board; it did not
+    // publish its jobs, and stamping lastFetchedAt made the source read as fetched-and-quiet (three hours' wait)
+    // and sort behind every never-fetched and busy board, so a verified source could sit empty for hours.
     const { app, store } = appWith();
     const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
     expect(res.status).toBe(201);
     expect(res.body.source.status).toBe("verified");
     expect(store.createJobSource).toHaveBeenCalledWith({
       companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
-      status: "verified", lastCount: 3, lastFetchedAt: new Date("2026-10-25T11:30:00Z"),
+      status: "verified", lastCount: 3, lastFetchedAt: null,
     });
   });
 
