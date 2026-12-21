@@ -5,7 +5,7 @@
 | Task / tier | `QUALITY-newer-routes-identity` / Tier 2 |
 | Lane / branch | `quality-newer-routes-identity` / `agent/queue/quality-newer-routes-identity` |
 | Packet | `docs/plans/QUALITY-newer-routes-identity.md` |
-| Checked | main `cb809797e` (live `2b5aa0659`), D-1056 (see Re-sync) |
+| Checked | main `cb809797e` (live `2b5aa0659`), D-1059 (see Re-sync) |
 | Depends on | none |
 
 ## Why
@@ -106,7 +106,7 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Re-sync (D-202), 22 Dec 2026
 
-The packet's stamp trailed later decisions (`syncedTo` D-1051 → D-1056). Read D-1052 to D-1056 against
+The packet's stamp trailed later decisions (`syncedTo` D-1051 → D-1059). Read D-1052 to D-1059 against
 this packet and the code paths it names:
 
 - **D-1054** registers this exact row (`QUALITY-newer-routes-identity`, lane
@@ -122,9 +122,15 @@ this packet and the code paths it names:
   receipts and subscription cancellation (`server/db.ts`, `drizzle/deploy/`, `server/bandedWebhookGrants*`,
   no task registered). None changes a rule, file, test or acceptance of this packet; they are
   unaffected.
+- **D-1057** registers `SEARCH-saved-location-phrases` (another lane: saved-location phrase
+  precedence in `server/search.ts` and `server/search.test.ts`); **D-1058** registers
+  `AGENT-ACT-safety-reports` (another lane: the signed-in `/report` safety-report agent path);
+  **D-1059** is a SuccessFactors startrow paging rule in `server/jobSources/successFactors.ts` with
+  no task. None changes a route, metadata rule, file or acceptance of this packet; they are
+  unaffected.
 
-`syncedTo` is D-1056 in `docs/plans/assignments.json` and
-`docs/plans/tasks/1363-QUALITY-newer-routes-identity.json`; the Checked row above carries D-1056 as well.
+`syncedTo` is D-1059 in `docs/plans/assignments.json` and
+`docs/plans/tasks/1363-QUALITY-newer-routes-identity.json`; the Checked row above carries D-1059 as well.
 
 No code, behaviour, owns, price, money, login, identity, privacy or legal-text change in this
 re-sync; it is a docs-only packet and stamp update.
@@ -146,3 +152,4 @@ re-sync; it is a docs-only packet and stamp update.
 ## Status
 
 - QUALITY-newer-routes-identity: todo — registered by CEO review (D-1054) — 2026-12-22.
+- Re-synced 22 Dec 2026 by DeepSeek V4.1 Flash · a41f: D-1052 to D-1059 checked; D-1054 repeats this row's registration and the packet matches it; the other decisions are other lanes; `syncedTo` D-1059 (docs only).
