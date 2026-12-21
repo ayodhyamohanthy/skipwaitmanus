@@ -33594,6 +33594,32 @@
       "note": "D-972 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-942, D-509, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): D-942 added reportGap in scripts/nextTaskCore.mjs:1240-1246 (reportedLanded && task.status !== \"done\" ? \"landed-report-not-done\") and statusBoard :2037-2038 maps it to state \"stale (landed report)\"; bug-issue tasks are synthesized by bugIssueTask/bugIssueTaskFromBranch with status \"todo\" hardcoded (:229,251) and have no assignments row, so a landed bug task can never be done — BUG-3632 (issue #3632 OPEN, labels bug/automated; fix PR #3643 merged c0ab02432 2026-12-19T16:33:54Z; latest report d2cb694e2 landed) prints 'in progress · stale (landed report)' in --status; reportedLanded also sets done (:1273) and open false (:1275), so a latest-landed/todo assignment row is skipped by every hand-off with no re-sync path — main d9d5eb90d --status prints 'Report/row mismatches: 4 latest-landed row(s) not done; 27 done row(s) whose latest report is not landed' with REFER-setup-gate (PR #4125 baea85aeb, report 4d3d24312, todo, syncedTo D-936), PERF-phone-budget-2500 (PR #4126 5e753cf7c, report 3d05b3d45, todo, syncedTo D-941) and REFER-door-entries (PR #4131 0e26cfb76, report ae9aba232, todo, syncedTo D-948), all merged ancestors of d9d5eb90d. Register Tier 2 row PICKER-landed-report-resync (packet docs/plans/PICKER-landed-report-resync.md): exempt isBugIssueTask from the landed-report-not-done gap so landed bug tasks show done; hand a non-bug latest-landed/todo row as a resync pick that sets its row status done (never as a build); reconcile the three rows to done; red-first scripts/nextTask.test.ts cases keeping the D-942 cases; validate queueJsonCanonical --check, taskRows --check, validateAssignments [] and the scripts/ suites; set this row done and emit --report landed in its landing PR. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-report-resync.md."
     },
     {
+      "id": "PICKER-merged-pr-resync",
+      "title": "SEARCH-api-paging is still todo while its own branch PR #3638 merged and no landed report exists: consult a task row's own branch PR after D-926 and D-972 and hand a verification re-sync, not a build (D-986)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-merged-pr-resync.md",
+      "tier": 2,
+      "lane": "picker-merged-pr-resync",
+      "branch": "agent/queue/picker-merged-pr-resync",
+      "status": "todo",
+      "syncedTo": "D-986",
+      "dependsOn": [
+        "PICKER-bug-fix-lookup",
+        "PICKER-landed-report-resync"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-merged-pr-resync.md",
+        "docs/plans/tasks/1329-PICKER-merged-pr-resync.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-986 CEO review (D-515 stand-in, open bug/incident issues focus; D-972, D-926, D-942, D-748, D-200, D-085): read 21 Dec 2026 (main 9bf2822d1): SEARCH-api-paging is status todo, branch agent/queue/search-api-paging, packet docs/plans/SEARCH-api-paging.md, syncedTo D-748; its own branch PR #3638 merged 2026-12-19T14:10:00Z and no landed report exists for it; the row's packet still owes its live MCP and llms checks. D-972's re-sync pick (PR #4202 open) only sees a latest landed report, so it does not catch this row; D-926's exact-branch pull lookup (packet in progress by Claude Code · 8972; row todo) covers bug issues only; issue #3396 is covered by merged #3398, #3469 and #3638 but its API carrier row is stale. Register Tier 2 row PICKER-merged-pr-resync depending on PICKER-bug-fix-lookup and PICKER-landed-report-resync: use D-926's exact-branch PR lookup for task rows and hand a verification re-sync (never a build) when the row's own branch PR merged while the row is not done, verify the row's remaining live acceptance before marking done, fail closed on an unreadable lookup, and keep bug-issue and D-972 behavior; red-first scripts/nextTask.test.ts cases for the SEARCH-api-paging case, a merged PR whose live acceptance remains open, and an unreadable lookup; merge current main when landing second. No product, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-merged-pr-resync.md."
+    },
+    {
       "id": "REFER-prompt-routes",
       "title": "The device auto-prompt and the remaining referrer-route checks miss /drives/new and /verified-history: a signed-out visitor there can get Google One Tap or the seeker passkey prompt, a 401 opens the seeker sign-in and the two-role switch says Go to referring (D-030, D-510, D-408)",
       "row": "ROADMAP",
@@ -34019,32 +34045,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
-    },
-    {
-      "id": "PICKER-merged-pr-resync",
-      "title": "SEARCH-api-paging is still todo while its own branch PR #3638 merged and no landed report exists: consult a task row's own branch PR after D-926 and D-972 and hand a verification re-sync, not a build (D-986)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PICKER-merged-pr-resync.md",
-      "tier": 2,
-      "lane": "picker-merged-pr-resync",
-      "branch": "agent/queue/picker-merged-pr-resync",
-      "status": "todo",
-      "syncedTo": "D-986",
-      "dependsOn": [
-        "PICKER-bug-fix-lookup",
-        "PICKER-landed-report-resync"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "scripts/nextTaskCore.mjs",
-        "scripts/next-task.mjs",
-        "scripts/nextTaskText.mjs",
-        "scripts/nextTask.test.ts",
-        "docs/plans/PICKER-merged-pr-resync.md",
-        "docs/plans/tasks/1329-PICKER-merged-pr-resync.json",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-986 CEO review (D-515 stand-in, open bug/incident issues focus; D-972, D-926, D-942, D-748, D-200, D-085): read 21 Dec 2026 (main 9bf2822d1): SEARCH-api-paging is status todo, branch agent/queue/search-api-paging, packet docs/plans/SEARCH-api-paging.md, syncedTo D-748; its own branch PR #3638 merged 2026-12-19T14:10:00Z and no landed report exists for it; the row's packet still owes its live MCP and llms checks. D-972's re-sync pick (PR #4202 open) only sees a latest landed report, so it does not catch this row; D-926's exact-branch pull lookup (packet in progress by Claude Code · 8972; row todo) covers bug issues only; issue #3396 is covered by merged #3398, #3469 and #3638 but its API carrier row is stale. Register Tier 2 row PICKER-merged-pr-resync depending on PICKER-bug-fix-lookup and PICKER-landed-report-resync: use D-926's exact-branch PR lookup for task rows and hand a verification re-sync (never a build) when the row's own branch PR merged while the row is not done, verify the row's remaining live acceptance before marking done, fail closed on an unreadable lookup, and keep bug-issue and D-972 behavior; red-first scripts/nextTask.test.ts cases for the SEARCH-api-paging case, a merged PR whose live acceptance remains open, and an unreadable lookup; merge current main when landing second. No product, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-merged-pr-resync.md."
     }
   ]
 }
