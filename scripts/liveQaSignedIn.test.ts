@@ -397,7 +397,7 @@ describe("runLiveQa", () => {
     const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 5);
     expect(first).toEqual([
       "LOCATOR button Account menu seeker/plans@1280",
-      "WAIT Account menu seeker/plans@1280 visible 5000",
+      "WAIT Account menu seeker/plans@1280 visible 15000",
       "VISIBLE Account menu seeker/plans@1280",
       "CLICK Account menu seeker/plans@1280",
       "LOCATOR menuitem Sign out seeker/plans@1280",
@@ -487,10 +487,20 @@ describe("runLiveQa", () => {
     const order = h.calls.filter(c => c.endsWith("Account menu seeker/plans@390") || c.startsWith("WAIT Account menu seeker/plans@390"));
     expect(order).toEqual([
       "LOCATOR button Account menu seeker/plans@390",
-      "WAIT Account menu seeker/plans@390 visible 5000",
+      "WAIT Account menu seeker/plans@390 visible 15000",
       "VISIBLE Account menu seeker/plans@390",
       "CLICK Account menu seeker/plans@390",
     ]);
+  });
+
+  it("QA-account-menu-cold-start: the account menu wait covers the measured cold auth.me latency (D-1024, issues #4402-#4404)", async () => {
+    const h = harness({ pages: { "seeker/plans@390": { accountMenuButtonLate: true } } });
+    const { code } = await run(h);
+    expect(code).toBe(0);
+    const wait = h.calls.find(c => c.startsWith("WAIT Account menu seeker/plans@390"));
+    const timeout = Number(wait?.split(" ").at(-1));
+    // D-1024 measured a cold /api/trpc/auth.me at up to 8.7 s; the wait must cover it with margin.
+    expect(timeout).toBeGreaterThanOrEqual(10_000);
   });
 
   it("records a missing account button as stable route-and-width failures for one deduplicated automated issue", async () => {
@@ -519,9 +529,9 @@ describe("runLiveQa", () => {
     const { code, summary } = await run(h);
     const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/requests" && r.width === 390);
     expect(code).toBe(1);
-    expect(route.fails).toEqual(["account menu: Sign out menu item did not become visible within 5000 ms"]);
+    expect(route.fails).toEqual(["account menu: Sign out menu item did not become visible within 15000 ms"]);
     const menuClick = h.calls.indexOf("CLICK Account menu seeker/requests@390");
-    const menuWait = h.calls.indexOf("WAIT Sign out seeker/requests@390 visible 5000");
+    const menuWait = h.calls.indexOf("WAIT Sign out seeker/requests@390 visible 15000");
     const menuCapture = h.calls.indexOf("SCREENSHOT live-qa/seeker/requests-390-account-menu.png");
     const escape = h.calls.indexOf("KEY Escape seeker/requests@390");
     expect(menuClick).toBeGreaterThanOrEqual(0);
