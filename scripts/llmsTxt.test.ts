@@ -433,6 +433,17 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("listing and uploading that person's own resumes through the grant surface");
   });
 
+  it("documents the agent resume clear route and the truthful acting sentence (D-443, D-995)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`DELETE /api/agent/v1/resumes` needs the `send` scope");
+    expect(line).toContain("clears the grant owner's own unattached resume uploads and upload sessions exactly like `/start`'s **Clear and start new** (the saved profile resume stays)");
+    expect(line).toContain("is safe to replay and answers `{ cleared }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
+  });
+
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -673,5 +684,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same validation, plan gate and terms rules as the person's own `/developer-console` route");
     expect(line).toContain("the audit log records only the app id, never the app's name, description, website, redirect URLs, webhook URL or client id");
     expect(line).toContain("never a client secret");
+  });
+
+  it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("sending that person's own product feedback through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/feedback/screenshot"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/feedback`");
+    expect(line).toContain("`/feedback/screenshot`");
+    expect(line).toContain("`POST /api/agent/v1/feedback` needs the `send` scope");
+    expect(line).toContain("same strict body as the person's Give Feedback modal");
+    expect(line).toContain("same 20-per-day cap, verified-account attribution vs anonymous choice and idempotent `clientRequestId` replay");
+    expect(line).toContain("answers `201 { ok: true, publicRef }` and returns 409 for changed content under the same id");
+    expect(line).toContain("`POST /api/agent/v1/feedback/screenshot` needs the `send` scope");
+    expect(line).toContain("raw PNG, JPEG or WebP bytes up to 5 MB with `X-Feedback-Request-Id` and `X-Feedback-Send-As-User`");
+    expect(line).toContain("answers `201 { uploadId }`");
+    expect(line).toContain("the audit log records only the public reference, never the description, steps, diagnostics, contact email or screenshot");
   });
 });
