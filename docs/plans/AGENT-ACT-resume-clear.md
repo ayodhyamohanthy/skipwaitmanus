@@ -129,4 +129,5 @@ key, and any change to the person UI.
 
 ## Status
 
+- AGENT-ACT-resume-clear: in progress — new-provider-18/deepseekv4.1-flash-1214 · 2159 — 2026-12-21 — branch agent/queue/agent-act-resume-clear
 - Registered by D-995 (CEO review, 21 Dec 2026, main `ca06a5912`); build pending.
