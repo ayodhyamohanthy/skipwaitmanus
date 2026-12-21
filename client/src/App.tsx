@@ -127,6 +127,8 @@ const AdminFlowHealth = lazy(() => import("./pages/AdminFlowHealth"));
 const AdminTokenRecovery = lazy(() => import("./pages/AdminTokenRecovery"));
 const AdminPaymentsReview = lazy(() => import("./pages/AdminPaymentsReview"));
 const AdminCatalogSync = lazy(() => import("./pages/AdminCatalogSync"));
+// COMPANY-directory-create-path (D-573): the guarded admin import for companies with no readable board.
+const AdminCompanyImport = lazy(() => import("./pages/AdminCompanyImport"));
 const AdminApprovalQueue = lazy(() => import("./pages/AdminApprovalQueue"));
 const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
@@ -383,6 +385,7 @@ function Router() {
           <Route path="/admin/approvals/:kind/:id" component={AdminApprovalRecord} />
           <Route path="/admin/payments" component={AdminPaymentsReview} />
           <Route path="/admin/catalog-sync" component={AdminCatalogSync} />
+          <Route path="/admin/companies-import" component={AdminCompanyImport} />
           <Route path="/admin/privacy-requests" component={AdminPrivacyRequests} />
           <Route path="/admin/flow-health" component={AdminFlowHealth} />
           <Route path="/admin/token-recovery" component={AdminTokenRecovery} />

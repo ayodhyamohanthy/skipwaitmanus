@@ -16,13 +16,17 @@
  * A missed tick costs a delay, never a deploy: the next tick reconciles from scratch, and it does nothing when a
  * deploy for the target is already queued or running.
  */
+import { readFileSync } from "node:fs";
 import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
+import { liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
+const deployTarget = process.env.DEPLOY_TARGET || "api";
 const healthUrl = process.env.SKIPWAIT_HEALTH_URL || "https://skipwait.me/api/health";
-const workflow = process.env.DEPLOY_WORKFLOW || "deploy-api.yml";
+const webUrl = process.env.SKIPWAIT_WEB_URL || "https://skipwait.me/";
+const workflow = process.env.DEPLOY_WORKFLOW || (deployTarget === "web" ? "deploy-pages.yml" : "deploy-api.yml");
 const branch = process.env.DEPLOY_REF || "main";
 const dryRun = process.env.DRY_RUN === "1";
 
@@ -45,6 +49,22 @@ async function liveSha() {
   if (!res.ok) throw new Error(`health answered ${res.status}`);
   const body = await res.json();
   return body.commitSha ?? body.commit ?? null;
+}
+
+/** D-982: the commit the live web carries, from its git-commit meta tag, or null. */
+async function liveWebSha() {
+  const res = await fetch(webUrl, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`web answered ${res.status}`);
+  return liveShaOf(await res.text());
+}
+
+/**
+ * D-982: the compare status and changed files between two commits. GitHub returns up to 300 changed
+ * files on the first page of a comparison; a full list means the diff may be truncated.
+ */
+async function compareCommits(base, head) {
+  const compare = await gh(`/repos/${repo}/compare/${base}...${head}?per_page=100`);
+  return { status: compare.status ?? "unknown", files: (compare.files ?? []).map(file => file.filename).filter(Boolean) };
 }
 
 /** The newest commit on the branch whose own CI run completed successfully. */
@@ -91,9 +111,82 @@ async function deployAlreadyHandled(sha, now) {
   return null;
 }
 
+/**
+ * D-982: a Deploy Web run already queued or running means the tick is answered; a Deploy Web run that
+ * failed for this head within the last half hour is left alone, the same rule as the API reconcile.
+ */
+async function webDeployAlreadyHandled(sha, now) {
+  const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?per_page=20`);
+  const all = runs.workflow_runs ?? [];
+  const active = all.find(run => run.status !== "completed");
+  if (active) return `a Deploy Web run is already ${active.status} since ${active.created_at ?? "unknown"}; its outcome decides and the next check looks again`;
+  const failedRecently = all.some(run => {
+    if (run.head_sha !== sha || run.conclusion !== "failure") return false;
+    const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
+    return Number.isFinite(finished) && now - finished < 30 * 60_000;
+  });
+  if (failedRecently) return `a Deploy Web run for ${sha.slice(0, 9)} failed in the last half hour; leaving it alone`;
+  return null;
+}
+
+/** D-982: reconcile the live web with main on the same clock as the API. */
+async function reconcileWeb() {
+  let live;
+  try {
+    live = await liveWebSha();
+  } catch (error) {
+    say(`could not read the live web commit from ${webUrl} (${error instanceof Error ? error.message : String(error)}); refusing to guess`);
+    return;
+  }
+  if (!live) {
+    say(`could not read the live web commit from ${webUrl}; refusing to guess`);
+    return;
+  }
+  const green = await newestGreen();
+  if (!green) {
+    say("no main commit has a completed successful CI run; nothing to deploy");
+    return;
+  }
+  if (live === green) {
+    say(`live web is ${live.slice(0, 9)}, the newest green main commit; nothing owed`);
+    return;
+  }
+  const comparison = await compareCommits(live, green);
+  if (comparison.status !== "ahead") {
+    say(`live web ${live.slice(0, 9)} is not an ancestor of ${green.slice(0, 9)} (${comparison.status}); not overriding it`);
+    return;
+  }
+  const paths = webPathsOf(readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8"));
+  const web = comparison.files.filter(file => matchesAnyPath(file, paths));
+  // GitHub caps a comparison's file list at 300; a full list may hide a web-path file, so treat it as owed.
+  const truncated = comparison.files.length >= 300;
+  if (!web.length && !truncated) {
+    say(`no web-path change between live ${live.slice(0, 9)} and ${green.slice(0, 9)}; nothing owed`);
+    return;
+  }
+  const handled = await webDeployAlreadyHandled(green, Date.now());
+  if (handled) {
+    say(handled);
+    return;
+  }
+  const changed = web.length ? `${web.length} web-path file(s) changed, e.g. ${web[0]}` : "a comparison too large to list every file";
+  say(`live web is ${live.slice(0, 9)} but ${green.slice(0, 9)} is green on main with ${changed}; ${dryRun ? "would dispatch" : "dispatching"} ${workflow}`);
+  if (dryRun) return;
+  await gh(`/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ref: branch }),
+  });
+  say(`dispatched ${workflow} on ${branch}`);
+}
+
 async function main() {
   if (!token || !repo) {
     say("missing GITHUB_TOKEN or GITHUB_REPOSITORY; nothing to reconcile");
+    return;
+  }
+  if (deployTarget === "web") {
+    await reconcileWeb();
     return;
   }
   const live = await liveSha();
