@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-account-sessions` / `agent/queue/agent-act-account-sessions` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `67362d999` (live reads 2026-12-21), D-997 |
+| Checked | main `67362d999` (live reads 2026-12-21), D-998 |
 
 ## Why
 
@@ -212,5 +212,5 @@ money, refund, login method, identity, privacy or legal-text change. The person'
 
 ## Status
 
-- `AGENT-ACT-account-sessions`: registered by CEO review D-997 on 21 Dec 2026 (main `67362d999`);
+- `AGENT-ACT-account-sessions`: registered by CEO review D-998 on 21 Dec 2026 (main `67362d999`);
   build not started.
