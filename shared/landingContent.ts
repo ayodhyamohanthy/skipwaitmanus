@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
 const FIRST_PACK_INR = firstPackClaim("INR") ?? "our smallest pack";
@@ -65,7 +66,7 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/explore", label: "Explore companies", summary: "Start with a company. We’ll help you make a thoughtful ask." },
   { href: "/jobs", label: "Browse roles", summary: "Published roles worth a referral." },
   { href: "/wall", label: "Internal openings", summary: "Hiring signals shared privately by verified employees." },
-  { href: "/referrer", label: "For employees", summary: "Verify your work email to review private requests at your company." },
+  { href: REFER_DOOR_ROUTE, label: "For employees", summary: "Verify your work email to review private requests at your company." },
   ...(CREDIT_PACKS_ON_SALE
     ? [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are sold in one-time packs that never expire." }]
     : [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are paused while we update our plans." }]),
@@ -223,7 +224,7 @@ export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
 /** The goal landing's footer columns (V9 and the prerendered snapshot share them). */
 export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, string]> }> = [
   { title: "Product", links: [["/explore", "Explore companies"], ["/jobs", "Browse roles"], ["/pricing", "Pricing"], ["/plans", "Plans"]] },
-  { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
+  { title: "People", links: [[REFER_DOOR_ROUTE, "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
   { title: "Guides", links: [["/what-is-skipwait", "What is skipwait.me"], ["/how-to-apply-for-jobs", "How to apply for jobs"], ["/job-applying-platforms", "Job applying platforms"], ["/skipwait-vs-job-boards", "Referral vs job boards"], ["/job-referral-platforms", "Job referral platforms"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];

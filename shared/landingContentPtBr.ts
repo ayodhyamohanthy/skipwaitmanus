@@ -16,6 +16,7 @@ import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
@@ -57,7 +58,7 @@ export const LANDING_PT_BR: LandingContent = {
     { href: "/explore", label: "Explorar empresas", summary: "Comece por uma empresa. Ajudamos você a fazer uma solicitação bem pensada." },
     { href: "/jobs", label: "Explorar vagas", summary: "Vagas publicadas que merecem uma indicação." },
     { href: "/wall", label: "Vagas internas", summary: "Sinais de contratação compartilhados em particular por funcionários verificados." },
-    { href: "/referrer", label: "Para funcionários", summary: "Verifique seu e-mail de trabalho para avaliar solicitações privadas na sua empresa." },
+    { href: REFER_DOOR_ROUTE, label: "Para funcionários", summary: "Verifique seu e-mail de trabalho para avaliar solicitações privadas na sua empresa." },
     ...(CREDIT_PACKS_ON_SALE
       ? [{ href: "/premium", label: "Comprar créditos", summary: "Créditos de indicação extras são vendidos em pacotes únicos que nunca expiram." }]
       : [{ href: "/premium", label: "Pacotes de créditos", summary: "Os pacotes de créditos estão pausados enquanto atualizamos nossos planos." }]),
@@ -119,7 +120,7 @@ export const LANDING_PT_BR: LandingContent = {
   footerBlurb: "Um caminho mais humano. Funcionários verificados, solicitações privadas, a decisão deles. skipwait.me está em beta.",
   footerCols: [
     { title: "Produto", links: [["/explore", "Explorar empresas"], ["/jobs", "Explorar vagas"], ["/pricing", "Preços"], ["/plans", "Planos"]] },
-    { title: "Pessoas", links: [["/referrer", "Junte-se para indicar"], ["/help", "Ajuda"], ["/contact", "Contato"]] },
+    { title: "Pessoas", links: [[REFER_DOOR_ROUTE, "Junte-se para indicar"], ["/help", "Ajuda"], ["/contact", "Contato"]] },
     { title: "Guias", links: [["/what-is-skipwait", "O que é o skipwait.me"], ["/how-to-apply-for-jobs", "Como se candidatar a vagas"], ["/job-applying-platforms", "Plataformas de candidatura"], ["/skipwait-vs-job-boards", "Indicação versus sites de emprego"], ["/job-referral-platforms", "Plataformas de indicações"]] },
     { title: "Legal", links: [["/terms", "Termos"], ["/privacy", "Privacidade"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelamento"]] },
   ],
