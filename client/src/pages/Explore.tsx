@@ -261,15 +261,19 @@ export default function Explore() {
   // SEARCH-company-first-jobs (D-426): when the query names a company, the commit acts only on that company's own
   // jobs, never on another company's job that merely mentions the name (searching "google" never opens OpenAI).
   const named = typeahead && companySearch.status === "ready" ? namedCompany(companySearch) : null;
+  // SEARCH-job-title-word-company (D-802): a job-title word with a prefix/contains company suggestion
+  // ("sales" -> "Salesloft") is still a job-title answer; Enter and Find open the first job's company
+  // and link instead of the suggestion, unless the answer names the company exactly.
+  const jobTitleAnswer = typeahead && companySearch.status === "ready" && companySearch.kind === "job-title";
   const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
   const universalCommit = typeahead && companySearch.status === "ready"
     ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
-      ?? (companySearch.suggestions.length > 0 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
+      ?? (!jobTitleAnswer && companySearch.suggestions.length > 0 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
       ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
     : null;
   // An enabled commit must always do something (N6): the one remaining no-op is
   // an empty filtered list where the query names several (or no) companies.
-  const commitDoesNothing = shown.length === 0 && !unlistedAnswered && queryMatches.length !== 1 && universalCommit === null;
+  const commitDoesNothing = !jobTitleAnswer && shown.length === 0 && !unlistedAnswered && queryMatches.length !== 1 && universalCommit === null;
   const commitBlockedReason = commitDoesNothing
     ? searchSpeaks
       ? "Pick a company from the suggestions."
@@ -287,6 +291,13 @@ export default function Explore() {
     if (universalCommit) {
       if (universalCommit.url) openJobLink(universalCommit.slug, universalCommit.url);
       else selectCompany(universalCommit.slug);
+      return;
+    }
+    if (jobTitleAnswer) {
+      // The job-title rule runs the search: no prefix/contains directory suggestion is opened
+      // as the company; an answered no-match still routes to /ask's paste-a-link path.
+      if (unlistedAnswered) { navigate("/ask"); return; }
+      listRef.current?.focus();
       return;
     }
     if (shown.length === 1) { selectCompany(shown[0].slug); return; }
@@ -573,13 +584,16 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
     else setConfirm(option.item);
   };
   const optionId = (index: number) => `${listId}-option-${index}`;
+  const jobTitleAnswer = search.status === "ready" && search.kind === "job-title";
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") { setDismissed(true); setConfirm(null); setActive(-1); return; }
     if (event.key === "Enter") {
       // B8 (D-490): Enter takes the highlighted suggestion, else the top match, else runs the search.
+      // D-802: a job-title answer never takes a prefix/contains company suggestion as the commit; an
+      // explicitly highlighted suggestion (keyboard navigation) stays the seeker's choice.
       event.preventDefault();
       if (open && active >= 0) choose(options[active]);
-      else if (open && options.length > 0) choose(options[0]);
+      else if (open && options.length > 0 && !jobTitleAnswer) choose(options[0]);
       else onSubmit?.();
       return;
     }
