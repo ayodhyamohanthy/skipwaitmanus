@@ -92,4 +92,4 @@ change.
 
 ## Status
 
-- DEPLOY-gate-target-sha: todo — registered by CEO review (D-998) — 2026-12-21.
+- DEPLOY-gate-target-sha: in progress — DeepSeek V4.1 Flash · 91f3 — 2026-12-21 — branch agent/queue/deploy-gate-target-sha — red-first tests next.
