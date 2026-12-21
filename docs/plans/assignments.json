@@ -34812,7 +34812,7 @@
       "tier": 2,
       "lane": "refer-verify-gate-copy",
       "branch": "agent/queue/refer-verify-gate-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1022",
       "dependsOn": [],
       "epic": "ROADMAP",
