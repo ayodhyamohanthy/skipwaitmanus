@@ -86,6 +86,20 @@ async function overflowOf(page) {
   return page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
 }
 
+async function assertVisible(locator, description) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  assert.ok(box, `${description} has no bounding box`);
+  const visible = await locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const x = Math.min(Math.max(rect.left + rect.width / 2, 0), window.innerWidth - 1);
+    const y = Math.min(Math.max(rect.top + rect.height / 2, 0), window.innerHeight - 1);
+    const hit = document.elementFromPoint(x, y);
+    return Boolean(hit && (hit === element || element.contains(hit)));
+  });
+  assert.ok(visible, `${description} is not visible in the viewport`);
+}
+
 async function capture(label, width, height, name, pathName, waitFor, act) {
   const { context, page, errors, unmocked } = await openPage(width, height, REFERRER, VERIFIED);
   await page.goto(`${origin}${pathName}`, { waitUntil: "networkidle" });
@@ -104,7 +118,7 @@ for (const [label, width, height] of [["1280", 1280, 800], ["390", 390, 844]]) {
     await page.getByRole("button", { name: "Account menu" }).waitFor();
   }, async page => {
     await page.getByRole("button", { name: "Account menu" }).click();
-    await page.getByRole("menuitem", { name: "Public referrals link" }).waitFor();
+    await assertVisible(page.getByRole("menuitem", { name: "Public referrals link" }), "Public referrals link menu item");
   });
   // 2. Verified referrer home: Public referrals link beside the existing quiet links.
   await capture(label, width, height, "referrer-home", "/referrer-home", async page => {
