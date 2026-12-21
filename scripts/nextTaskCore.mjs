@@ -930,7 +930,7 @@ export function parseDecisionRegister(markdown) {
     // D-024 is a real row that lost its trailing pipe and some cells; read what is there.
     if (cells.at(-1) === "") cells.pop();
     const id = cells[0] ?? "";
-    if (!/^D-\d{3}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn`);
+    if (!/^D-\d{3,}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn or D-nnnn`);
     if (seen.has(id)) throw new Error(`DECISIONS.md:${line}: duplicate ${id}`);
     const date = cells[1] ?? "";
     if (!REGISTER_DATE.test(date)) throw new Error(`DECISIONS.md:${line}: date "${date}" is not YYYY-MM or YYYY-MM-DD`);
@@ -965,7 +965,7 @@ export function validateAssignments(doc, packetExists, register = null) {
     if (!STATUSES.includes(t.status)) errors.push(`${at}: status must be one of ${STATUSES.join(", ")}`);
     // D-202: every task that is not done names the newest decision its packet was checked against;
     // done rows keep the stamp they landed under (and may omit it). An unknown entry is a defect.
-    if (t.syncedTo !== undefined && (typeof t.syncedTo !== "string" || !/^D-\d{3}$/.test(t.syncedTo))) errors.push(`${at}: syncedTo must be D-nnn`);
+    if (t.syncedTo !== undefined && (typeof t.syncedTo !== "string" || !/^D-\d{3,}$/.test(t.syncedTo))) errors.push(`${at}: syncedTo must be D-nnn or D-nnnn`);
     else if (register) {
       if (t.syncedTo === undefined) {
         if (t.status !== "done") errors.push(`${at}: syncedTo is required (the newest decision its packet was checked against)`);
@@ -1176,7 +1176,7 @@ function parseBlockEvidence(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
   if (Object.keys(value).sort().join(",") !== "decisions,doneDependencies,version,work" || value.version !== 1) return invalid();
   if (!Array.isArray(value.work) || !Array.isArray(value.decisions) || !Array.isArray(value.doneDependencies)) return invalid();
-  if (!value.decisions.every(id => typeof id === "string" && /^D-\d{3}$/.test(id)) || !value.doneDependencies.every(evidenceId)) return invalid();
+  if (!value.decisions.every(id => typeof id === "string" && /^D-\d{3,}$/.test(id)) || !value.doneDependencies.every(evidenceId)) return invalid();
   const refs = new Set();
   for (const row of value.work) {
     if (!row || typeof row !== "object" || Array.isArray(row) || Object.keys(row).sort().join(",") !== "branch,sha") return invalid();

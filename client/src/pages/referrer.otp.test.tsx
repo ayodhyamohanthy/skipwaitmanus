@@ -227,10 +227,12 @@ describe("Referrer work-email OTP verification", () => {
     // D-511: approving asks how the referrer knows the person first.
     expect(screen.getByRole("button", { name: "Approve referral" }).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    // D-970: accepting also needs the official-process confirmation.
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     fireEvent.click(screen.getByRole("button", { name: "Approve referral" }));
     await waitFor(() => expect(screen.getByText("Referral approved.")).toBeTruthy());
     const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/901/review"));
-    expect(JSON.parse(String(review?.[1]?.body))).toMatchObject({ decision: "approved", vouchBasis: "known_work" });
+    expect(JSON.parse(String(review?.[1]?.body))).toMatchObject({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
     expect(screen.getByRole("button", { name: "Message Job Seeker" })).toBeTruthy();
     // The colleague invite is informational, next to the handoff — never a gate.
     expect(screen.getByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeTruthy();

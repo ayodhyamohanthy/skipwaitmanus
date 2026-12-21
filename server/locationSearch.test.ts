@@ -953,3 +953,34 @@ describe("SEARCH-region-phrase-query (D-958): a multi-word region phrase splits 
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
 });
+
+describe("SEARCH-for-connector-query (D-964): the connector for is never a place", () => {
+  it.each([
+    "for software engineer",
+    "for engineer",
+    "for data analyst",
+    "FOR software engineer",
+  ])("keeps %j as typed with no leading place split", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each([
+    "engineer for",
+    "software engineer for",
+    "engineer FOR",
+    "remote jobs for software engineer",
+    "remote work for data analyst",
+  ])("keeps %j as typed with no trailing place split", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it("keeps for alone as typed and still reads the real Fortaleza alias", async () => {
+    expect(await splitLeadingLocation("for", index)).toBeNull();
+    expect(await splitTrailingLocation("for", index)).toBeNull();
+    expect(await isKnownPlaceName("fortaleza", index)).toBe(true);
+    expect(await splitLeadingLocation("Fortaleza engineer", index)).toEqual({ query: "engineer", location: "fortaleza" });
+    expect(await splitTrailingLocation("engineer Fortaleza", index)).toEqual({ query: "engineer", location: "fortaleza" });
+    expect(await splitLeadingLocation("Raleigh engineer", index)).toEqual({ query: "engineer", location: "raleigh" });
+    expect(await splitTrailingLocation("engineer Raleigh", index)).toEqual({ query: "engineer", location: "raleigh" });
+  });
+});
