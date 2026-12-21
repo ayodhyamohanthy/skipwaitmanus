@@ -10259,6 +10259,29 @@
       "epic": "D-212"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-bug-post-fix-evidence.md",
+      "syncedTo": "D-993",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PICKER-bug-post-fix-evidence",
+      "title": "Bug-issue fix evidence is read only from the newest 100 closed PRs, so #2665, #3632 and #3633 — still failing 390 slow-4G QA on releases containing their merged fixes — read done and are never re-offered",
+      "lane": "picker-bug-post-fix-evidence",
+      "branch": "agent/queue/picker-bug-post-fix-evidence",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskBugPostFix.test.ts",
+        "scripts/nextTaskBugIssues.test.ts",
+        "docs/plans/PICKER-bug-post-fix-evidence.md",
+        "docs/plans/tasks/1290-PICKER-bug-post-fix-evidence.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-993 CEO review (D-515 stand-in, open bug/incident issues focus; D-512, D-548, D-409, D-324, D-373 (6), D-437, D-434, D-200, D-085): scheduled Live QA run 50625460050 (2026-12-20T12:31:17Z, head 90126bb31, first network run after D-848 c62622195) failed its network job on release API 47fb0d2009d57b06c929d75656ef3399380457b7, web cb156940c7b8b99cb02c63b44bb9074c69a4988f; summary.json: /jobs 390 LCP 7564 ms, commit usable 7561 ms (#3633 open, bug+automated); /explore/wipro 390 commit usable 5613 ms, LCP 2752 ms (#3632 open); /requests 390 LCP 7748 ms, commit usable 6960 ms (#2665 open); /, /explore, /sign-in, /offline pass; QA filer comments at 12:33:44-45Z say Still failing with Release API 47fb0d20 web cb156940. Merged fixes are ancestors of both release SHAs: PR #3618 c3da55d03, #3620 2cdd8b182, #3625 e6587d164, #3659 62cb2d068, #3668 b44544221 (PERF-jobs-cold), #2877 c3254be37 (PERF-explore-lcp), #2891 6906d1615 (PERF-requests-usable), #3271 346dd7056 (BUG-2665 data reads). Picker board on main eac9ceaab lists BUG-2665, BUG-3632, BUG-3633 as done and origin has no -r1 round branch; the same --claim handed this session the CEO review because nothing was left. Cause: scripts/next-task.mjs:1506 reads closed PRs only from /pulls?state=closed&sort=updated&direction=desc&per_page=100 (one page) and augmentBugIssueTasks (:1046) builds mergedPulls from it; on 20 Dec the page held PRs #3909-#4063 so #2665 own fix PR #3271 (merged 2026-12-18T13:32:22Z) is absent, bugIssueFixEvidence (scripts/nextTaskCore.mjs:296-303) falls back to merged PR #3987 that mentions #2665 (files docs/plans/QA-scheduled-capture-starvation.md, scripts/live-qa* only), postFixFailureProven (:328-339) sees no deployed path and returns false so no round is created (:1107-1118). #3632 own-branch PR #3643 changed only docs and QA scripts (QA-automated-testers.md, live-qa-network.mjs, liveQaNetwork.test.ts) and #3633 open PR #3644 says Superseded: PR #3641 (scripts/workflow only); both count as merged fix evidence (bugFixLanded :1234-1235) and stay done. Fix per packet: find each open bug issue own merged branch PR(s) directly by head (or complete closed scan), fail closed on unreadable reads; prefer own-branch fix over a mentioning PR; a merged PR naming the issue or superseded note counts only when it changed a deployed path (client/shared for web, server/functions/shared for API); a merged own-branch PR that changed no deployed path is not a fix and, with the newest QA comment Still failing, re-offers the next fresh round branch agent/bug/<n>-r<k>-<slug> instead of done; pending/pre-fix/unreadable/ambiguous comments keep today state. Red-first tests in scripts/nextTaskBugPostFix.test.ts and scripts/nextTaskBugIssues.test.ts; existing tests unchanged. Shares scripts/next-task.mjs with open PR #3750 PICKER-concurrent-work; whoever lands second merges main and keeps both. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or UX change."
+    },
+    {
       "id": "QA-ai-explorer",
       "title": "A daily AI exploratory tester walks skipwait.me like a seeker and referrer and files UX and functional bugs (D-409)",
       "row": "D-212",
@@ -33619,6 +33642,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-973 CEO review (D-515 stand-in, referrer journey; D-508, D-511, D-514, D-948, D-940, D-030, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 9b410c914): GET https://skipwait.me/ serves /referrer for the footer Join as a referrer and the crawler-only For employees link; /how-it-works serves /referrer for Join as a referrer; /wall serves /post-opportunity and /referrer; /referrer and /verify each serve /referrer for Verify a work email (a self-link on /referrer). Code read 21 Dec 2026 (main 240866bf6): GoalReferrer.tsx:345 auto-opens GoalSignInDialog (:132 Sign in with your work email) for every signed-out visitor, :450 Set up as a referrer and :433 GoalCapacityPanel onSignIn open it, :459 renders it; GoalReferrerImpact.tsx:95 signed-out Sign in with work email calls referrerSignInHref(/referrer/impact); GoalVerify.tsx:263-267 signed-out Sign in to verify calls referrerSignInHref(current); GoalPostOpportunity.tsx:100,191 signed-out CTA calls referrerSignInHref(/post-opportunity) while signed-in unverified stays /verify (D-919); GoalWall.tsx:225 links /post-opportunity; LandingProofSections.tsx:119 links /referrer; landing footer and explore lists link /referrer in shared/landingContent.ts:68,226, landingContentEs.ts:60,122 and landingContentPtBr.ts:60,122; snapshots link /referrer at scripts/prerender-public-pages.tsx:308,312,328,412,416. REFER-door-entries (D-948) is done and covered only the company-page, demand-line, worldwide/loading and shell entries. Fix per packet docs/plans/REFER-door-referrer-pages.md: add referDoorHref in client/src/lib/referrerSignIn.ts; let PolicyCheck.tsx pass a safe returnTo to referrerSignInHref; route signed-out GoalReferrer, GoalReferrerImpact, GoalVerify and GoalPostOpportunity through /refer; point the landing footer/explore lists (en/es/pt-br), LandingProofSections and the prerendered snapshot CTAs at /refer; red-first tests in referrerSignIn.test.ts, referDoor.test.tsx, referrerGoal.test.tsx, referrer.otp.test.tsx, verifyGoal.test.tsx, goalPostOpportunity.test.tsx, GoalLanding.test.tsx, home.snapshotParity.test.tsx, landingContent tests and prerenderPublicPages.test.ts. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-door-referrer-pages.md."
+    },
+    {
+      "id": "REFER-door-invite-links",
+      "title": "The direct seeker-to-referrer invite and shared-request pages still ask for the work email before /refer: /r/:token and /request-share/:token go straight to referrerSignInHref instead of the employer-policy door (D-508, D-511; D-987)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-invite-links.md",
+      "tier": 2,
+      "lane": "refer-door-invite-links",
+      "branch": "agent/queue/refer-door-invite-links",
+      "status": "todo",
+      "syncedTo": "D-987",
+      "dependsOn": [
+        "REFER-door-referrer-pages"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/AskInviteLink.test.tsx",
+        "client/src/pages/RequestShare.tsx",
+        "client/src/pages/RequestShare.test.tsx",
+        "design/goal-ui/captures/refer-door-invite-links/**",
+        "docs/plans/REFER-door-invite-links.md",
+        "docs/plans/tasks/1297-REFER-door-invite-links.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "HOLD: do not start before REFER-door-referrer-pages (D-973, task on main and todo at a0e7bdc30) lands referDoorHref(returnTo); dependsOn is REFER-door-referrer-pages. PR #4147 registered that task but did not implement the helper. D-987 CEO review (D-515 stand-in, referrer supply; D-508 (5), D-511 (1), D-514, D-948, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8099c2754): /r/:token renders \"Sign in with a verified work email at {companyName} to take this referral request.\" with a \"Use your company email\" link to referrerSignInHref('/r/:token') (client/src/pages/AskInviteLink.tsx:96-101) and a second signInHref link on the work_email claim error (:176,249); /request-share/:token renders \"Use your work email at {companyName} to continue.\" with a \"Continue with work email\" link to referrerSignInHref('/request-share/:token') (client/src/pages/RequestShare.tsx:152,183); neither page shows the D-508 (5) employer-policy question. D-948 landed and covered only the company-page invitation, worldwide page, loading fallback, demand line/list and shell \"Give a referral\"; the D-973 REFER-door-referrer-pages task (on main, todo) owns neither of these pages; UNFURL-invite-links owns functions/r/[token].ts only. Register Tier 2 row REFER-door-invite-links (packet docs/plans/REFER-door-invite-links.md, syncedTo D-987, dependsOn REFER-door-referrer-pages): once referDoorHref(returnTo) exists beside referrerSignInHref, route SignInAction's link, the /r retry link and RequestShare's signed-out CTA through /refer with a safe same-origin returnTo back to the current token path; red-first tests in AskInviteLink.test.tsx and a new RequestShare.test.tsx; no server, API, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. This is not an owner question. Packet docs/plans/REFER-door-invite-links.md."
     },
     {
       "id": "SEARCH-careers-refusal-none",
