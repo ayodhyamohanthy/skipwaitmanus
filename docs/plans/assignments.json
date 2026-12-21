@@ -34469,7 +34469,8 @@
       "branch": "agent/bug/ask-link-reachability-line",
       "status": "in-review",
       "dependsOn": [],
-      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link. You can still send it'. Measured cause is the employer's WAF refusing our datacenter egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all; the state is kept for that case. No WAF evasion."
+      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link. You can still send it'. Measured cause is the employer's WAF refusing our datacenter egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all; the state is kept for that case. No WAF evasion.",
+      "syncedTo": "D-264"
     }
   ]
 }
