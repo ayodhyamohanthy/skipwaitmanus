@@ -1007,6 +1007,9 @@ export function createGroupPlanRecoveryService(deps: GroupPlanRecoveryServiceDep
       }
       if (deps.notifications) {
         try {
+          // GROUP-qa gap 4: a paid allocation with no activation obligation yet is enqueued here too,
+          // so a missed settlement enqueue is recovered by the reconcile batch.
+          await deps.notifications.enqueueMissingPaid({ limit });
           await deps.notifications.runDue({ limit });
           summary.activationRuns += 1;
         } catch {

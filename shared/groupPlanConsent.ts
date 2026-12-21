@@ -63,8 +63,7 @@ export const groupPlanSendApprovalStateSchema = z.enum([
 ]);
 export type GroupPlanSendApprovalState = z.infer<typeof groupPlanSendApprovalStateSchema>;
 
-/** Private candidate-owned snapshot; parsing does not authorize sending or document access. */
-export const sendApprovalSchema = z.strictObject({
+const sendApprovalShape = {
   version: z.literal(1),
   id: groupPlanIdSchema,
   groupId: groupPlanIdSchema,
@@ -88,7 +87,12 @@ export const sendApprovalSchema = z.strictObject({
   state: groupPlanSendApprovalStateSchema,
   approvedAt: groupPlanInstantSchema.nullable(),
   requestId: groupPlanUserIdSchema.nullable(),
-}).superRefine((value, context) => {
+};
+type SendApprovalShape = {
+  expiresAt: string; createdAt: string; state: GroupPlanSendApprovalState; approvedAt: string | null;
+  documentIds: readonly number[]; requestId: number | null;
+};
+function refineSendApproval(value: SendApprovalShape, context: z.RefinementCtx) {
   if (Date.parse(value.expiresAt) <= Date.parse(value.createdAt)) {
     context.addIssue({ code: "custom", path: ["expiresAt"], message: "Proposal must expire after creation" });
   }
@@ -108,7 +112,10 @@ export const sendApprovalSchema = z.strictObject({
   if ((value.state === "sent") !== (value.requestId !== null)) {
     context.addIssue({ code: "custom", path: ["requestId"], message: "Only a sent proposal must carry a request receipt" });
   }
-});
+}
+
+/** Private candidate-owned snapshot; parsing does not authorize sending or document access. */
+export const sendApprovalSchema = z.strictObject(sendApprovalShape).superRefine(refineSendApproval);
 export type SendApproval = z.infer<typeof sendApprovalSchema>;
 
 /** Candidate and buyer identities come from the session and owned allocation. */
@@ -162,7 +169,13 @@ export const groupPlanBuyerProposalSchema = z.strictObject({
 });
 export type GroupPlanBuyerProposal = z.infer<typeof groupPlanBuyerProposalSchema>;
 
-export const groupPlanCandidateProposalSchema = sendApprovalSchema;
+/**
+ * Candidate-facing proposal: the candidate's own snapshot without the buyer's internal canonical
+ * person id or the server-derived idempotency key (GROUP-qa gap 6). The candidate needs neither to
+ * decide; both stay server-side.
+ */
+const { buyerId: _buyerId, idempotencyKey: _idempotencyKey, ...candidateProposalShape } = sendApprovalShape;
+export const groupPlanCandidateProposalSchema = z.strictObject(candidateProposalShape).superRefine(refineSendApproval);
 export type GroupPlanCandidateProposal = z.infer<typeof groupPlanCandidateProposalSchema>;
 
 export const groupPlanCapabilitiesSchema = z.strictObject({
