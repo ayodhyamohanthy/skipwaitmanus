@@ -34968,6 +34968,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1027 CEO review (D-515 stand-in, referrer journey review/accept; D-414, D-585, D-572, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ce2b215ee): client/src/pages/MyCompanyInbox.tsx:486-501 renders GoalDetailPane with the pending request's decision block as dock (:501-556), client/src/components/goal/GoalDetailPane.tsx:44-45 renders children first and dock after (<div className=\"mt-6 flex-1\">{children}</div> then <div className=\"mt-auto pt-8 max-gdesk:pt-7\">{dock}</div>), and the children include Job posting, Why me, PostRulesReview, VouchEvidence (MyCompanyInbox.tsx:579; VOUCH_EVIDENCE_ENABLED = true at shared/vouchEvidence.ts:11) and Request quality; the committed VOUCH-evidence release captures show the dock at the bottom: design/goal-ui/captures/vouch-evidence/referrer-queue-evidence-390.png is 780x3904 (390x1952 CSS px) with the dock about 2.1 viewport heights down on a 390x844 phone, referrer-queue-evidence-1280.png is 1280x1495 with the dock starting about 1,180 px down (below the 900 px first screen) and referrer-queue-evidence-320.png is 320x2242; D-585 (REFER-review-phone-decision, done) fixed the same pattern on ClaimedReview.tsx (390x844 Approve referral 1,801.6 -> 724-768 px) by putting the decision block in a GoalNextStep directly under the title with the evidence below, and its owns did not include MyCompanyInbox.tsx or GoalDetailPane.tsx; D-414 (1) asks for one goal per screen with the one primary action in thumb reach. Fix per packet docs/plans/REFER-queue-phone-decision.md: in client/src/pages/MyCompanyInbox.tsx and client/src/components/goal/GoalDetailPane.tsx put the pending request's decision block (the unchanged Your next step heading, locked panel, accept note, Pass privately / Accept & connect, PreAcceptQuestionPanel and accept step) within the first phone screen (for example directly under the title in a GoalNextStep block before the evidence, as D-585 did on ClaimedReview), keep the evidence (Job posting, Why me, PostRulesReview, VouchEvidence, Request quality) below on phones, and keep the decision reachable within the first screen on desktop 1280x900 (for example a sticky dock or the same first-screen placement) while keeping the desktop reading layout; keep every copy line, keyboard shortcut (J/K/P/A), pass sheet, accept step, vouch/ethics rules, D-019(e) privacy gate, route, API call and the D-1023 pass-sheet role change unchanged; red-first tests in client/src/pages/myCompanyInbox.pendingStates.test.tsx (or a focused sibling) and 1280/390/320 captures with a first-screen measurement receipt in design/goal-ui/captures/refer-queue-phone/. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-queue-phone-decision.md."
+    },
+    {
+      "id": "PICKER-closure-needs-access",
+      "title": "A row whose closure needs a credential or an admin session no agent holds is claimable by every rule and unclosable - model it as a blocker kind",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-closure-needs-access.md",
+      "tier": 2,
+      "lane": "picker-closure-needs-access",
+      "branch": "agent/queue/picker-closure-needs-access",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/PICKER-closure-needs-access.md",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskPriority.mjs",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-1028",
+      "note": "Owner (22:28, 21 Dec 2026): model it, do not remember it. A row whose closure needs an admin session or a credential no agent holds is handed out, worked, and found unclosable halfway. Two live examples: P0-email-code-server (code, migration and readback route all in place; closure needs one admin session to request a code and read the row back) and the reviewer password. Shape: a field on the task naming what is needed and who is expected to have it; the picker ranks the row as owner-held while the access does not exist and says why in its output; the row stays open and stays in the counts, because a blocker that hides work is worse than one that ranks it. Bar: a test that such a row is not handed out as ordinary work and that the pick names what it waits for, a test that it is handed out again once the field is cleared with no other change, and both examples carrying the field. Not this row: deciding who holds the access. Tomorrow item, behind careers_page (D-1027)."
     }
   ]
 }
