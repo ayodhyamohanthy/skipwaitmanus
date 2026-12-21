@@ -34802,7 +34802,7 @@
       "tier": 2,
       "lane": "mobile-landing-360-uncovered",
       "branch": "agent/queue/mobile-landing-360-uncovered",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1019",
       "dependsOn": [],
       "epic": "ROADMAP",
