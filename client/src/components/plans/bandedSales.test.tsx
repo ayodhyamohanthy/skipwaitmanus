@@ -11,7 +11,7 @@ import { BANDED_REFUSALS, bandedReferralQuote, bandedReferralCheckoutRequestSche
 import { REFERRER_PURCHASE_REFUSED_CODE } from "@shared/referrerPurchases";
 import PlansV2 from "@/pages/PlansV2";
 import { money } from "./format";
-import { BANDED_OFFER_PATH, BANDED_PLAN_CHECKOUT_PATH, BANDED_REFERRAL_CHECKOUT_PATH, BANDED_REFUSAL_COPY, useBandedSales } from "./bandedSales";
+import { BANDED_OFFER_PATH, BANDED_OFFER_TIMEOUT, BANDED_OFFER_TIMEOUT_MS, BANDED_PLAN_CHECKOUT_PATH, BANDED_REFERRAL_CHECKOUT_PATH, BANDED_REFUSAL_COPY, fetchBandedOffer, useBandedSales } from "./bandedSales";
 
 const redirect = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/chargebeeCheckout", () => ({ openChargebeeCheckout: redirect }));
@@ -355,6 +355,27 @@ describe("BANDED-ui: every refusal code has one plain line", () => {
       expect(line.textContent).toContain("Nothing has been charged.");
       cleanup();
       vi.unstubAllGlobals();
+    }
+  });
+});
+
+// SCORECARD-plans-check (owner, 21 Dec 2026): /plans was live with every card stuck on "Checking whether
+// this plan is on sale…" because the offer read never settled. A check that cannot answer must end in a
+// sentence a person can act on, so the read is abandoned and answered as a failure.
+describe("an offer read that never answers", () => {
+  it("is abandoned and answered with the honest line rather than checking for ever", async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }));
+      vi.stubGlobal("fetch", hanging);
+      const read = fetchBandedOffer(async () => null);
+      const failed = expect(read).rejects.toThrow(BANDED_OFFER_TIMEOUT);
+      await vi.advanceTimersByTimeAsync(BANDED_OFFER_TIMEOUT_MS + 10);
+      await failed;
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

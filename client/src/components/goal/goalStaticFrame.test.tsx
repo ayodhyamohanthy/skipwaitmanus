@@ -29,6 +29,10 @@ describe("GoalStaticFrame", () => {
     expect(html).toContain('alt="skipwait.me"');
     expect(html).toContain("Explore companies");
     expect(html).toContain("Sign in");
+    // SCORECARD-nav-shell (21 Dec 2026): Pricing and Plans are in the header, not only the footer,
+    // and both stay on a phone. Red on the base: the frame's nav carried neither.
+    expect(html).toContain('href="/pricing"');
+    expect(html).toContain('href="/plans"');
     expect(html).toContain("Free to read");
     for (const label of ["Terms", "Privacy", "Refunds", "Cancellations", "Shipping", "About", "Contact", "Support", "Guidelines"]) {
       expect(html).toContain(label);
