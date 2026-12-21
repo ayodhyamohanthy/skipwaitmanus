@@ -34252,6 +34252,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey copy; D-019, D-437, D-153, D-434, D-200, D-085): code read 21 Dec 2026 (main 8b7e3208d): client/src/pages/goal/wall-link/GoalWallLink.tsx:75-77 catches navigator.clipboard.writeText failure and sets copied to null, so the Copy link (:108) and Copy share line (:119) buttons show no message at all; client/src/pages/goal/drives/GoalCreateDrive.tsx:190-199 catches and sets copied false, so the Copy drive link button (:241) stays Copy drive link with no message; the sibling GoalReferralLinkPanel.tsx:124 already shows Copy is unavailable in this browser. Select the link above and copy it. Fix per packet docs/plans/REFER-copy-failure-message.md: in GoalWallLink.tsx add a copyError state (link | line | null), clear it before each attempt, set copied(kind) on success and on failure set copied(null) and copyError(kind), and render Copy is unavailable in this browser. Select the link and copy it. / Select the line and copy it. beside the buttons; in GoalCreateDrive.tsx add a copyFailed state, set it on failure and render Copy is unavailable in this browser. Select the drive link and copy it. beside Copy drive link; red-first tests in GoalWallLink.test.tsx and referralDrives.test.tsx (clipboard rejects -> plain message; clipboard resolves -> existing copied confirmation). Registered without a new decision row because the register parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo is D-998. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-copy-failure-message.md."
+    },
+    {
+      "id": "SEARCH-discovery-novalue-snak",
+      "title": "Company discovery fails for any Wikidata entity with a novalue/somevalue claim (Nvidia returns 0 jobs and no company): make the discovery entity schema tolerate claims without a datavalue (D-500, D-174, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-discovery-novalue-snak.md",
+      "tier": 2,
+      "lane": "search-discovery-novalue-snak",
+      "branch": "agent/queue/search-discovery-novalue-snak",
+      "status": "todo",
+      "syncedTo": "D-999",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companyDiscoverySources.ts",
+        "server/companyDiscoverySources.test.ts",
+        "server/companyDiscovery.test.ts",
+        "docs/plans/SEARCH-discovery-novalue-snak.md",
+        "docs/plans/tasks/1338-SEARCH-discovery-novalue-snak.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search; D-500, D-174, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 551a1bebf, main da1f38fef): GET https://skipwait.me/api/companies/search?q=nvidia answers {\"companies\":[],\"discovered\":[],\"discoveryState\":\"degraded\",\"discoveryDegradedReason\":\"unavailable\"} and GET https://skipwait.me/api/search?q=nvidia&offset=0 answers kind job-title, total 0, companies [], discovered [], discoveryState degraded, while google/amazon/microsoft/meta/intel/ey/ola/stripe/openai/tesla/netflix/apple answer discoveryState ok. Reproduced locally on main da1f38fef with discoverCompanies(\"nvidia\"): { degraded: true, reason: \"upstream\", companies: [] } after every upstream fetch answered 200; the strict entity schema in server/companyDiscoverySources.ts:13,16 requires datavalue on itemMainsnak and textMainsnak, but Wikidata entity Q182477 (Nvidia) has a P749 parent-organization claim with snaktype novalue and no datavalue, so entitiesSchema.parse throws Invalid input: expected object, received undefined at mainsnak.datavalue, readDiscoveryEntities (:58-66) throws, the Wikipedia fallback returns nothing and discoverCompanies answers degraded upstream; the consumers in server/companyDiscoveryRanking.ts:42-61,132-137 already read claim.mainsnak.datavalue?.value with optional chaining, so only the schema is wrong. With datavalue optional in both mainsnak schemas, discoverCompanies(\"nvidia\") answers { degraded: false, companies: [{ name: \"Nvidia\", domain: \"nvidia.com\" }] }. Fix per packet docs/plans/SEARCH-discovery-novalue-snak.md: make datavalue optional in itemMainsnak and textMainsnak so a novalue/somevalue snak on P31/P749/P137/P856/P154 is skipped instead of failing the whole entity batch, keeping every other schema rule, the 4 s timeout, cache, breaker and degraded answers unchanged; red-first tests in server/companyDiscoverySources.test.ts and server/companyDiscovery.test.ts; live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-discovery-novalue-snak.md."
     }
   ]
 }
