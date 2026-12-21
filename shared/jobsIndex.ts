@@ -66,6 +66,9 @@ export const JOBS_INDEX_BOARD_HOSTS: Readonly<Record<JobsIndexProvider, readonly
   personio: ["jobs.personio.de", "jobs.personio.com"],
   teamtailor: ["teamtailor.com"],
   recruitee: ["recruitee.com"],
+  // D-1032: a SuccessFactors tenant is its own host and has no shared canonical root, so the index holds no host for
+  // it; its admission lives in server/jobSources/sourceAdmission.ts, keyed by the tenant.
+  successfactors: [],
 };
 
 /** A board slug, never a URL (the same shape server/discoveredJobBoards.ts reads). */
