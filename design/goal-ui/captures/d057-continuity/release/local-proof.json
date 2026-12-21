@@ -1,0 +1,364 @@
+{
+  "note": "Real built server + local e2e MySQL + seeded work-email-code session (fictional rows only); REFERRER_CONTINUITY_ENABLED=true on the branch under test. Build-ahead evidence, not activation; no provider, account or production write.",
+  "sourceCommit": "f1c0caa24fb5fb1714e2798fdb29e4a393b140ee",
+  "base": "http://127.0.0.1:3210",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "name": "explore-nudge-1280.png",
+      "width": 1280,
+      "height": 2591,
+      "horizontalOverflow": 0,
+      "sha256": "9b30111a7a527a7e56732dad6e0a9e56b0cbb92422c4efb7df476ef4ddcf8da8"
+    },
+    {
+      "name": "explore-sheet-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "7489d4841ae61561d36db1f80313880680b8d5f19ef874f1bcff4fed4db080e0"
+    },
+    {
+      "name": "settings-account-1280.png",
+      "width": 1280,
+      "height": 1764,
+      "horizontalOverflow": 0,
+      "sha256": "a9e88dab63130a177ec56242ee6c386125cb2923b03eae62e884bf24035d19ec"
+    },
+    {
+      "name": "impact-1280.png",
+      "width": 1280,
+      "height": 2009,
+      "horizontalOverflow": 0,
+      "sha256": "457df1b2804e9b336c3328ab11913abe732cad403ac64429cf2a9dd6131506e0"
+    },
+    {
+      "name": "jobs-nudge-1280.png",
+      "width": 1280,
+      "height": 1228,
+      "horizontalOverflow": 0,
+      "sha256": "fe619282b37da872fadbf804e15ff90281102608e5663d5a369bdb7c41fc74f6"
+    },
+    {
+      "name": "wall-nudge-1280.png",
+      "width": 1280,
+      "height": 1095,
+      "horizontalOverflow": 0,
+      "sha256": "9802158b87ff2884f1b22d6ac32dcd85ddd3fb15727529305fbed5817e78a794"
+    },
+    {
+      "name": "explore-nudge-390.png",
+      "width": 390,
+      "height": 3146,
+      "horizontalOverflow": 0,
+      "sha256": "55da2636fa1e20b8c43a114bcf8d43cde0b10aae10ab731a52e63bd3672262ca"
+    },
+    {
+      "name": "explore-sheet-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "68b2e43ae73fb100c844e5f3c6263a3e3bf9a5545c573ffb0a67d6907a15de4f"
+    },
+    {
+      "name": "settings-account-390.png",
+      "width": 390,
+      "height": 2238,
+      "horizontalOverflow": 0,
+      "sha256": "089526e309c778217145e5169e2d654c9ef4bc85b0659739607feefec161c809"
+    },
+    {
+      "name": "impact-390.png",
+      "width": 390,
+      "height": 2518,
+      "horizontalOverflow": 0,
+      "sha256": "a43bcdd7de58b65c1441063c70f4a764ba0254bfa6a738ed3cfb749cbfce8e38"
+    },
+    {
+      "name": "jobs-nudge-390.png",
+      "width": 390,
+      "height": 1194,
+      "horizontalOverflow": 0,
+      "sha256": "4f4f0707fae215b7c545101e38c22a1c82e433f743d3a129f1d2251e0b9d4e0e"
+    },
+    {
+      "name": "wall-nudge-390.png",
+      "width": 390,
+      "height": 1526,
+      "horizontalOverflow": 0,
+      "sha256": "77a7301dbabdfd5ce32e128cd088922ea4832f29d036042863c29851a85bcb80"
+    },
+    {
+      "name": "explore-nudge-320.png",
+      "width": 320,
+      "height": 3353,
+      "horizontalOverflow": 0,
+      "sha256": "659ade81eec763043b34502072a1b7341b7f0e99e3d52568eb53b28cf228d232"
+    },
+    {
+      "name": "explore-sheet-320.png",
+      "width": 320,
+      "height": 640,
+      "horizontalOverflow": 0,
+      "sha256": "92c43475d8b4dbddeee7ec41f91993360bfe4e878b486734ae30ba6d218686c1"
+    },
+    {
+      "name": "settings-account-320.png",
+      "width": 320,
+      "height": 2358,
+      "horizontalOverflow": 0,
+      "sha256": "ba1ff85a1d95a24d6bbdc366facfeebbb68d18cbe4e716cedae939acfd709e6b"
+    },
+    {
+      "name": "impact-320.png",
+      "width": 320,
+      "height": 2860,
+      "horizontalOverflow": 0,
+      "sha256": "cdaef245d7a9deea4de3594474b80e3f255ef44ce3158c85b3c064ad7beadc03"
+    },
+    {
+      "name": "jobs-nudge-320.png",
+      "width": 320,
+      "height": 1325,
+      "horizontalOverflow": 0,
+      "sha256": "14b1d9e7e5b9f929a287ef0edc2a66af4b8820d0c5c074ed88d4373cd538f6b5"
+    },
+    {
+      "name": "wall-nudge-320.png",
+      "width": 320,
+      "height": 1661,
+      "horizontalOverflow": 0,
+      "sha256": "64f3a6dae1d3fb3aaad4cb2870206381372255560643293b13517382128259b0"
+    }
+  ],
+  "cases": [
+    {
+      "label": "explore-nudge-1280",
+      "seriousAxe": []
+    },
+    {
+      "label": "explore-sheet-1280"
+    },
+    {
+      "label": "settings-account-1280",
+      "seriousAxe": []
+    },
+    {
+      "label": "impact-1280",
+      "seriousAxe": []
+    },
+    {
+      "label": "jobs-nudge-1280"
+    },
+    {
+      "label": "wall-nudge-1280"
+    },
+    {
+      "label": "explore-nudge-390",
+      "seriousAxe": []
+    },
+    {
+      "label": "explore-sheet-390"
+    },
+    {
+      "label": "settings-account-390",
+      "seriousAxe": []
+    },
+    {
+      "label": "impact-390",
+      "seriousAxe": []
+    },
+    {
+      "label": "jobs-nudge-390"
+    },
+    {
+      "label": "wall-nudge-390"
+    },
+    {
+      "label": "explore-nudge-320",
+      "seriousAxe": []
+    },
+    {
+      "label": "explore-sheet-320"
+    },
+    {
+      "label": "settings-account-320",
+      "seriousAxe": []
+    },
+    {
+      "label": "impact-320",
+      "seriousAxe": []
+    },
+    {
+      "label": "jobs-nudge-320"
+    },
+    {
+      "label": "wall-nudge-320"
+    }
+  ],
+  "requests": [
+    {
+      "label": "explore-nudge-1280",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "explore-sheet-1280",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "settings-account-1280",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": [
+        "GET /api/account/sessions 503"
+      ]
+    },
+    {
+      "label": "impact-1280",
+      "requests": [
+        "GET /api/company-referrals/access 200",
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/referrer/impact-summary 200",
+        "GET /api/company-referrals/access 200",
+        "GET /api/giving-card/me 200",
+        "GET /api/referrer/record 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "jobs-nudge-1280",
+      "requests": [
+        "GET /api/account/referrer-continuity 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "wall-nudge-1280",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "explore-nudge-390",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "explore-sheet-390",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "settings-account-390",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": [
+        "GET /api/account/sessions 503"
+      ]
+    },
+    {
+      "label": "impact-390",
+      "requests": [
+        "GET /api/company-referrals/access 200",
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200",
+        "GET /api/referrer/impact-summary 200",
+        "GET /api/giving-card/me 200",
+        "GET /api/referrer/record 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "jobs-nudge-390",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "wall-nudge-390",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "explore-nudge-320",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "explore-sheet-320",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "settings-account-320",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": [
+        "GET /api/account/sessions 503"
+      ]
+    },
+    {
+      "label": "impact-320",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200",
+        "GET /api/referrer/impact-summary 200",
+        "GET /api/giving-card/me 200",
+        "GET /api/referrer/record 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "jobs-nudge-320",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    },
+    {
+      "label": "wall-nudge-320",
+      "requests": [
+        "GET /api/account/referrer-continuity 200",
+        "GET /api/company-referrals/access 200"
+      ],
+      "failed": []
+    }
+  ]
+}
