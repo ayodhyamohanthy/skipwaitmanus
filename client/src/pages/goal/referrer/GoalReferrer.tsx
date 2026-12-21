@@ -27,6 +27,8 @@ import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrer
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
+import { normalizeAlertDomain } from "@shared/alerts";
+import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { GoalOtpSignIn } from "./GoalOtpSignIn";
@@ -79,12 +81,14 @@ function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
   );
 }
 
-/** The one commit for a signed-in account the server has not verified yet. */
-function GoalVerifyGate() {
+/** The one commit for a signed-in account the server has not verified yet. D-064: a coverage invite link keeps its banner and company context. */
+function GoalVerifyGate({ inviteCompany, inviteCode }: { inviteCompany?: string; inviteCode?: string }) {
+  const verifyHref = inviteCompany ? `/verify?company=${encodeURIComponent(inviteCompany)}` : "/verify";
   return (
     <section className="mt-6 max-w-[640px]">
+      {inviteCompany ? <div className="mb-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
       <GoalNextStep reason="Confirm a company email with a one-time code to review the role and note before you choose. Your name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.">
-        <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+        <div className="mt-4"><GoalButton variant="primary" asChild><Link href={verifyHref}>Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
       </GoalNextStep>
     </section>
   );
@@ -338,6 +342,9 @@ export default function GoalReferrer() {
   const verified = access.status === "verified";
   const inviteCompany = params.get("company")?.trim().toLowerCase() || "";
   const inviteCode = params.get("invite")?.trim() || "";
+  // D-064: the signed-in unverified gate only trusts a real company domain and a bounded invite code.
+  const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
+  const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
@@ -367,6 +374,11 @@ export default function GoalReferrer() {
     if (isLoaded !== false && !isSignedIn && !signInDismissed && view !== "setup") setSignInOpen(true);
   }, [isLoaded, isSignedIn, signInDismissed, view]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
+  // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
+  useEffect(() => {
+    if (typeof window === "undefined" || !isSignedIn || access.status !== "unverified" || !safeInviteCode) return;
+    try { window.sessionStorage.setItem(coverageInviteSessionKey, safeInviteCode); } catch { /* storage is best effort; the link still carries the company */ }
+  }, [isSignedIn, access.status, safeInviteCode]);
 
   const companyFetch = async (path: string, init?: RequestInit) => {
     const token = await getToken();
@@ -385,7 +397,7 @@ export default function GoalReferrer() {
     void companyFetch("/api/company-referrals/verify-work-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: employeeSignInEmail, inviteCode: savedInviteCode || undefined }) }).then(payload => {
       if (!active) return;
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
-      if (payload.reward?.rewarded) setCoverageRewardMessage("You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.");
+      if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
@@ -455,7 +467,7 @@ export default function GoalReferrer() {
     if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
-    if (access.status === "unverified") return <GoalVerifyGate />;
+    if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
     return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
