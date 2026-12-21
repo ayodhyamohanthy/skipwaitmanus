@@ -619,3 +619,19 @@ describe("POST /api/admin/job-sources/:id/verify re-verifies a row that already 
     expect(store.markSourceVerified).not.toHaveBeenCalled();
   });
 });
+
+describe("a verified source that has written no rows is not complete (owner, 21 Dec 2026)", () => {
+  it("answers partial while the catalog is empty and complete once rows exist", async () => {
+    const empty = appWith();
+    const emptyRes = await request(empty.app).get("/api/companies/acme/jobs");
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body.completeness).toBe("partial");
+    expect(emptyRes.body.jobs).toEqual([]);
+
+    const withRows = appWith({}, [jobRow()]);
+    const rowsRes = await request(withRows.app).get("/api/companies/acme/jobs");
+    expect(rowsRes.status).toBe(200);
+    expect(rowsRes.body.completeness).toBe("complete");
+    expect(rowsRes.body.jobs.length).toBeGreaterThan(0);
+  });
+});

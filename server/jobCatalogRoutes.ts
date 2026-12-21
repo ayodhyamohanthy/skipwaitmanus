@@ -208,7 +208,8 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const cursor = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? req.query.cursor : null;
       const offset = cursor === null ? 0 : Number(cursor);
 
-      const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
+      const all = await deps.store.listCatalogJobs(company.id);
+      const open = all.filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
       const places = await loadJobPlaceResolver();
       // One location option per place, counted the way choosing it filters (FIRSTVISIT-location-facets).
@@ -253,7 +254,10 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,
-        completeness: (source.status === "verified" ? "complete" : "partial") as "complete" | "partial",
+        // D-175 honesty (owner, 21 Dec 2026): a verified source that has written no rows yet is not "complete".
+        // Verified plus complete plus jobs: [] told an admin the wiring worked while a seeker saw nothing to ask
+        // about; the create records the board's count but the rows only arrive at the next sync.
+        completeness: (source.status === "verified" && all.length > 0 ? "complete" : "partial") as "complete" | "partial",
         ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);
