@@ -64,6 +64,7 @@ async function mockRoutes(context, state) {
       const body = names.map(name => ({ result: { data: { json: name === "auth.me" ? (state.signedIn ? SEEKER : null) : null } } }));
       return json(200, url.searchParams.get("batch") ? body : body[0]);
     }
+    if (url.pathname === "/api/search") return json(200, { kind: "job-title", query: url.searchParams.get("q") || "zapier", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
     if (url.pathname === "/api/jobs/results") return json(200, PAGE);
     if (url.pathname === "/api/jobs/1/description") return json(200, DESCRIPTION);
     if (url.pathname === "/api/jobs/1") return json(200, { job: JOB });
