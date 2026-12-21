@@ -4,8 +4,8 @@
 import { ArrowLeft, Bell } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
 import { GoalMoreMenu } from "./GoalMoreMenu";
@@ -164,7 +164,7 @@ export function GoalShell({
   languagePicker,
   alertsHref,
   showAlerts = true,
-  giveReferralHref = referrerSignInHref(),
+  giveReferralHref = REFER_DOOR_ROUTE,
   hideBottomBar = false,
   drawer,
   currentPath,
@@ -295,8 +295,9 @@ export function GoalShell({
         </div>
       </nav>
 
-      {/* Top bar */}
-      <header className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
+      {/* Top bar. data-goal-topbar scopes index.css scroll-padding-top so focus and scrollIntoView stop
+          below the sticky bar; data-goal-topbar-tall exposes the 88px phone balance-error height (D-599). */}
+      <header data-goal-topbar="" data-goal-topbar-tall={balanceError ? "" : undefined} className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
         {/* phone: avatar left, no wordmark (BRIEF.md §149) */}
         <span className="gdesk:hidden mx-0.5 flex items-center gap-2">
           {app.backHref ? (

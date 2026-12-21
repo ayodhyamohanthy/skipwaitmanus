@@ -1,9 +1,12 @@
-import { and, asc, eq, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
-import { isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
+import { clampCatalogLocations } from "../../shared/jobCatalog";
+import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
 import { getDb } from "../db";
+import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
+import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
@@ -30,6 +33,43 @@ export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): 
 export function dueOldestFirst<T extends { id: number; lastFetchedAt?: Date | null }>(rows: T[]): T[] {
   const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return [...rows].sort((a, b) => at(a) - at(b) || a.id - b.id);
+}
+
+/** D-614 (3): a board that gained a job (first seen) this recently is busy, and is read before other due boards. */
+export const JOB_CATALOG_BUSY_WINDOW_MS = 48 * 60 * 60_000;
+/** D-614 (3b): a board with jobs but none first seen this recently is quiet, */
+export const JOB_CATALOG_QUIET_WINDOW_MS = 14 * 24 * 60 * 60_000;
+/** and is due this long after its last read, not hourly, so busy boards cost the hosts no extra reads. */
+export const JOB_CATALOG_QUIET_REFRESH_MS = 3 * 60 * 60_000;
+/** Due candidates one run considers before quiet boards are set aside (three batches, so quiet boards never crowd busy ones out). */
+export const JOB_CATALOG_DUE_CANDIDATES = 3 * JOB_CATALOG_SYNC_BATCH;
+
+/** How recently each source gained a job: ids of sources with a job first seen in the busy and in the quiet window. */
+export type CatalogSourceActivity = { busy: ReadonlySet<number>; recent: ReadonlySet<number> };
+
+/** A source's place in the D-614 due order: 0 never fetched, 1 busy, 2 the rest. */
+export function catalogDueTier(row: { id: number; lastFetchedAt?: Date | null }, activity: CatalogSourceActivity): 0 | 1 | 2 {
+  if (!row.lastFetchedAt) return 0;
+  return activity.busy.has(row.id) ? 1 : 2;
+}
+
+/** True for a fetched board that lists jobs but gained none in the quiet window (a board with no jobs is never quiet). */
+export function isQuietCatalogSource(row: { id: number; lastFetchedAt?: Date | null; lastCount?: number | null }, activity: CatalogSourceActivity): boolean {
+  return Boolean(row.lastFetchedAt) && (row.lastCount ?? 0) > 0 && !activity.recent.has(row.id);
+}
+
+/**
+ * JOBS-sync-busy-first (D-614): the due boards a run reads, in order. A quiet board waits 3 hours after its last read;
+ * every other due board stays due (the store's 50-minute rule). Never-fetched boards first, then busy boards, then the
+ * rest, each oldest fetched first and by id, at most `limit`.
+ */
+export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null; lastCount?: number | null }>(
+  rows: readonly T[], activity: CatalogSourceActivity, now: Date, limit: number = JOB_CATALOG_SYNC_BATCH,
+): T[] {
+  const quietDueBefore = now.getTime() - JOB_CATALOG_QUIET_REFRESH_MS;
+  const due = rows.filter(row => !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
+  const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+  return due.sort((a, b) => catalogDueTier(a, activity) - catalogDueTier(b, activity) || at(a) - at(b) || a.id - b.id).slice(0, limit);
 }
 
 // Compare opaque tags in JavaScript: the database's text collation must never
@@ -62,7 +102,7 @@ export type StoredCatalogJob = {
   rawLocation: string | null;
   /** The stored JSON array text. */
   locations: string;
-  workMode: string;
+  workMode: CatalogJobUpsert["workMode"];
   department: string | null;
   jobFunction: string | null;
   level: number;
@@ -70,11 +110,11 @@ export type StoredCatalogJob = {
   snippet: string;
   publishedAt: Date | null;
   closedAt: Date | null;
-  employmentType: string | null;
+  employmentType: CatalogEmploymentType | null;
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
-  salaryPeriod: string | null;
+  salaryPeriod: CatalogSalaryPeriod | null;
   dedupeKey: string | null;
 };
 
@@ -124,6 +164,59 @@ export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs
   });
   const closeIds = stored.filter(row => row.closedAt === null && !published.has(row.externalId)).map(row => row.id);
   return { write, closeIds, unchanged };
+}
+
+/** Stored `locations` JSON text back as places; null when it is not a list of strings, so the row stays untouched. */
+function storedLocationsOf(text: string): string[] | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) && value.every((place): place is string => typeof place === "string") ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * JOBS-1930-location-reparse (D-595): a 304 keeps the board's complete list, but the stored places were parsed
+ * by whatever parser existed on that day. Re-read each open row's `rawLocation` with the current parser and
+ * return only the rows whose places or work mode changed. A rawLocation that yields no place (a work-mode word
+ * only, as some Greenhouse boards write) keeps the row's office-derived places; only the work mode may change.
+ * JOBS-1930-location-leftovers (D-769): a label the current parser drops as a company or placeholder word
+ * ("US - National", "Toro") clears the stale stored places instead of keeping them.
+ * D-761: a stored row over the public contract maximum (20 places) is clamped and rewritten even when the raw
+ * location yields no new places, so the oversized row is normalized without a schema migration.
+ */
+export function reparseStoredLocations(
+  source: { companyId: number; sourceId: number },
+  stored: readonly StoredCatalogJob[],
+): CatalogJobUpsert[] {
+  const changed: CatalogJobUpsert[] = [];
+  for (const row of stored) {
+    if (row.closedAt !== null) continue;
+    const parsed = row.rawLocation ? parseGreenhouseLocation(row.rawLocation) : null;
+    const parsedPlaces = parsed ? clampCatalogLocations(parsed.locations.filter(place => !isPlaceholderLocation(place))) : [];
+    const storedPlaces = storedLocationsOf(row.locations);
+    const clampedStored = storedPlaces === null ? null : clampCatalogLocations(storedPlaces);
+    const storedOversized = storedPlaces !== null && clampedStored !== null && clampedStored.length !== storedPlaces.length;
+    const keepsStoredPlaces = parsed === null || (parsedPlaces.length === 0 && isWorkModeOnlyLocation(row.rawLocation));
+    const locationsChanged = !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
+    const workModeChanged = parsed !== null && row.workMode !== parsed.workMode;
+    if (!locationsChanged && !storedOversized && !workModeChanged) continue;
+    const locations = locationsChanged ? parsedPlaces : storedOversized ? clampedStored : storedPlaces;
+    if (locations === null) continue;
+    changed.push({
+      companyId: source.companyId, sourceId: source.sourceId, externalId: row.externalId, title: row.title,
+      rawLocation: row.rawLocation, locations, workMode: parsed ? parsed.workMode : row.workMode, department: row.department,
+      jobFunction: row.jobFunction, level: row.level, applyUrl: row.applyUrl, snippet: row.snippet,
+      publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+      employmentType: row.employmentType, salaryMin: row.salaryMin, salaryMax: row.salaryMax,
+      salaryCurrency: row.salaryCurrency, salaryPeriod: row.salaryPeriod,
+      dedupeKey: locationsChanged || storedOversized
+        ? computeJobDedupeKey({ companyId: source.companyId, title: row.title, locations, rawLocation: row.rawLocation, applyUrl: row.applyUrl })
+        : row.dedupeKey,
+    });
+  }
+  return changed;
 }
 
 /** One open row another source of the same company holds for a dedupe key. */
@@ -271,6 +364,15 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
   const db = await getDb();
   if (!db) throw new Error("database unavailable");
   const writeChunk = Math.max(1, Math.floor(options.writeChunk ?? JOB_CATALOG_WRITE_CHUNK));
+  // JOBS-sync-busy-first (D-614): which candidates gained a job recently, two grouped counts over the candidates' jobs.
+  const sourceActivity = async (ids: number[], now: Date): Promise<CatalogSourceActivity> => {
+    if (ids.length === 0) return { busy: new Set(), recent: new Set() };
+    const since = async (ms: number) => new Set((await db.select({ sourceId: catalogJobs.sourceId, jobs: count(catalogJobs.id) })
+      .from(catalogJobs)
+      .where(and(inArray(catalogJobs.sourceId, ids), gte(catalogJobs.firstSeenAt, new Date(now.getTime() - ms))))
+      .groupBy(catalogJobs.sourceId)).filter(row => Number(row.jobs) > 0).map(row => row.sourceId));
+    return { busy: await since(JOB_CATALOG_BUSY_WINDOW_MS), recent: await since(JOB_CATALOG_QUIET_WINDOW_MS) };
+  };
   return {
     async loadSources(now = new Date()) {
       try {
@@ -291,15 +393,20 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         or(isNull(companyJobSources.lastFetchedAt), lt(companyJobSources.lastFetchedAt, dueBefore)),
         or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, failingDueBefore)),
       )).orderBy(sql`${companyJobSources.lastFetchedAt} IS NULL DESC`, asc(companyJobSources.lastFetchedAt), asc(companyJobSources.id))
-        .limit(JOB_CATALOG_SYNC_BATCH);
-      return dueOldestFirst(rows);
+        .limit(JOB_CATALOG_DUE_CANDIDATES);
+      return dueBusyFirst(rows, await sourceActivity(rows.map(row => row.id), now), now);
     },
     async applyFetch(expected, publication, now) {
       return db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
         if (!locked) return { applied: false, closed: 0, count: 0 };
         let closed = 0;
-        if (!publication.notModified) {
+        if (publication.notModified) {
+          // JOBS-1930-location-reparse (D-595): a 304 is still the board's complete list, so re-parse rows stored
+          // before a parser fix and write only those whose places or work mode changed.
+          const stored = await readStoredJobs(tx, locked.id);
+          await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id }, stored), now, writeChunk);
+        } else {
           const stored = await readStoredJobs(tx, locked.id);
           const domains = await companyDomainsOf(tx, locked.companyId);
           const incomingKeys = Array.from(new Set(publication.jobs

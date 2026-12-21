@@ -18,19 +18,48 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
   it("builds a boolean-mode MATCH query over every-word groups, compounds and reviewed synonyms", () => {
     expect(buildTitleFulltext("frontend developer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '+(frontend* "front end") +(engineer* dev*)',
+      booleanQuery: '+(frontend* "front end") +(developer* engineer* dev devops* "dev ops")',
       phraseQuery: '"frontend developer"',
     });
     expect(buildTitleFulltext("software engineer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+software* +(engineer* dev*)) (+(sde* "software development engineer" "software engineer"))',
+      booleanQuery: '(+software* +(engineer* developer* dev devops* "dev ops")) (+(sde "software development engineer" "software engineer"))',
       phraseQuery: '"software engineer"',
     });
     expect(buildTitleFulltext("product manager")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+product* +(manager* mgr*)) (+"product manager")',
+      booleanQuery: '(+product* +(manager* mgr)) (+"product manager")',
       phraseQuery: '"product manager"',
     });
+  });
+
+  it("issue #3397: short role words match the role word itself, never Development, Device or Designated", () => {
+    expect(buildTitleFulltext("dev")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(dev devops* "dev ops" developer* engineer*)',
+      phraseQuery: '"dev"',
+    });
+    expect(buildTitleFulltext("developer")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(developer* engineer* dev devops* "dev ops")',
+      phraseQuery: '"developer"',
+    });
+    expect(buildTitleFulltext("design")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(design designer*)',
+      phraseQuery: '"design"',
+    });
+    expect(buildTitleFulltext("product design")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+product* +(design designer*)',
+      phraseQuery: '"product design"',
+    });
+    // dev and design are whole words in the index: no "dev*" / "design*" prefix reaches Development, Device or Designated.
+    for (const query of ["dev", "developer", "design"]) {
+      const plan = buildTitleFulltext(query);
+      if (plan.mode !== "fulltext") throw new Error("expected a full-text plan");
+      expect(plan.booleanQuery, query).not.toMatch(/(?<![a-z])(dev|design)\*/);
+    }
   });
 
   it("falls back to LIKE when a typed word is a stopword the full-text index drops", () => {
@@ -67,5 +96,37 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
     const plan = buildTitleFulltext(Array.from({ length: 30 }, (_, index) => `engineer${index}x`).join(" "));
     expect(plan.mode).toBe("fulltext");
     if (plan.mode === "fulltext") expect(plan.booleanQuery.match(/\+/g)).toHaveLength(8);
+  });
+});
+
+describe("SEARCH-tech-skill-queries (D-775): technical skill terms use the bounded title-only LIKE reading", () => {
+  it.each([
+    "C++", "CPP", "cplusplus", "C#", "CSharp", ".NET", "DotNet", "ASP.NET", "ASPNet",
+    "Node.js", "NodeJS", "Node JS", "Next.js", "NextJS", "Next JS", "React.js", "ReactJS",
+    "React JS", "Vue.js", "VueJS", "Vue JS", "C++ developer", "C# developer", ".NET developer",
+    "Node.js developer", "nodejs",
+  ])("never plans a full-text query for %s", query => {
+    expect(titleQueryFallsBackToLike(query)).toBe(true);
+    expect(buildTitleFulltext(query)).toEqual({ mode: "like" });
+  });
+
+  it("never emits a bare c or net* term for any technical skill", () => {
+    for (const query of ["C++", "C#", ".NET", "Node.js", "Next.js", "React.js", "Vue.js", "C++ developer", "C# developer", ".NET developer"]) {
+      const plan = buildTitleFulltext(query);
+      expect(plan.mode, query).toBe("like");
+      if (plan.mode === "fulltext") {
+        expect(plan.booleanQuery, query).not.toMatch(/(?<![a-z])net\*/);
+        expect(plan.booleanQuery, query).not.toMatch(/\+\(?c(?:\s|\)|\*|$)/);
+      }
+    }
+  });
+
+  it("leaves plain role words and full-text titles unchanged", () => {
+    expect(buildTitleFulltext("react developer")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+react* +(developer* engineer* dev devops* "dev ops")',
+      phraseQuery: '"react developer"',
+    });
+    expect(buildTitleFulltext("node engineer").mode).toBe("fulltext");
   });
 });

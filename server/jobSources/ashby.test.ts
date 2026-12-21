@@ -230,3 +230,46 @@ describe("structured employment type and salary (JOBS-search-scale, section 4.4)
     expect(unknownType).not.toHaveProperty("employmentType");
   });
 });
+
+describe("Ashby second route: the public board page (D-609)", () => {
+  const page = `<html><script>window.__appData = ${JSON.stringify({
+    organization: { name: "Acme", publicWebsite: "https://acme.com", hostedJobsPageSlug: "acme" },
+    jobBoard: { teams: [{ id: "team-1", name: "Engineering" }], jobPostings: [
+      { id: "ashby-1", title: "Engineer", teamId: "team-1", locationName: "Remote in the US", workplaceType: "Remote",
+        employmentType: "FullTime", secondaryLocations: [{ locationName: "Canada" }] },
+      { id: "ashby-2", title: "Designer", teamId: "team-1", locationName: "London, UK", workplaceType: "Hybrid",
+        employmentType: "FullTime", secondaryLocations: [] },
+    ] },
+  })};</script></html>`;
+  it("reads the public board page data when the posting API fails", async () => {
+    const calls: string[] = [];
+    const result = await fetchAshbyJobBoard({ provider: "ashby", boardToken: "acme" }, { fetchImpl: async url => {
+      const parsed = new URL(String(url));
+      calls.push(parsed.href);
+      if (parsed.hostname === "api.ashbyhq.com") return new Response("api down", { status: 503 });
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      if (parsed.hostname === "jobs.ashbyhq.com" && parsed.pathname === "/acme") return new Response(page);
+      return new Response("missing", { status: 404 });
+    } });
+    expect(result).toMatchObject({
+      ok: true, notModified: false, etag: null,
+      jobs: [
+        { externalId: "ashby-1", title: "Engineer", locations: ["US", "Canada"], workMode: "remote", department: "Engineering",
+          employmentType: "full_time", applyUrl: "https://jobs.ashbyhq.com/acme/ashby-1" },
+        { externalId: "ashby-2", title: "Designer", locations: ["London, UK"], workMode: "hybrid", department: "Engineering",
+          applyUrl: "https://jobs.ashbyhq.com/acme/ashby-2" },
+      ],
+    });
+    expect(calls.some(url => url.startsWith("https://jobs.ashbyhq.com/acme"))).toBe(true);
+  });
+
+  it("fails instead of using a page with no job list", async () => {
+    const result = await fetchAshbyJobBoard({ provider: "ashby", boardToken: "acme" }, { fetchImpl: async url => {
+      const parsed = new URL(String(url));
+      if (parsed.hostname === "api.ashbyhq.com") return new Response("api down", { status: 503 });
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      return new Response("<html><body>Loading jobs...</body></html>");
+    } });
+    expect(result).toMatchObject({ ok: false, reason: "http_error", status: 503 });
+  });
+});

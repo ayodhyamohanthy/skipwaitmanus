@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
-import { readJobLink } from "@/lib/jobLink/readJobLink";
+import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
-import { SEARCH_TRY_LABEL } from "@shared/landingContent";
+import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
-import { HeroLogoSlot } from "./HeroLogoSlot";
+import { HeroLogoSlot, useLandingWordmarks } from "./HeroLogoSlot";
 import { LandingBar } from "./LandingBar";
 import { LandingGlobe } from "./LandingGlobe";
 import { pickForLink } from "./linkPick";
@@ -18,7 +18,7 @@ import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
  * header with the plain BETA tag, "Give a referral" nav and the outlined Sign in; the two-line h1 with the
  * wordmark slot; the globe; and the hero footer with the qualifier line and the motion control.
  * Since LANDING-link-first (D-508, owner, Dec 10 2026: "prioritize url pasting for referral", "i want next
- * to 0 text and visual") the hero holds one bar that takes a job link first and searches in Beta, a pasted
+ * to 0 text and visual") the hero holds one field for titles and direct job links, a pasted
  * link's company finishes the heading, and the eyebrow and the two support lines are gone.
  * The same pieces render in GoalLandingV9, GoalMobileLanding and the prerendered snapshot, so the three
  * cannot drift. Both referral actions point at /refer (REFER-door, D-508 (2), D-511): the referrer meets the
@@ -85,6 +85,21 @@ export function LandingHeader() {
   );
 }
 
+/**
+ * REGISTRATION-door (D-709): the landing had no account door for a new visitor — the header's only
+ * account control is "Sign in", which reads as a door for people who already have an account. This
+ * is that door, in the hero's own action-helper row, pointing at the same seeker side of /sign-in
+ * so there is one signup flow, not a second one.
+ */
+export function LandingCreateAccountLink({ className = "" }: { className?: string }) {
+  const { global: copy } = useLandingContent();
+  return (
+    <Link href="/sign-in" data-testid="landing-create-account" className={`sw-referrer-link ${className}`}>
+      {copy.createAccountLink}
+    </Link>
+  );
+}
+
 export function LandingReferrerLink({ className = "" }: { className?: string }) {
   const { global: copy } = useLandingContent();
   return (
@@ -95,7 +110,7 @@ export function LandingReferrerLink({ className = "" }: { className?: string }) 
 }
 
 /** What the prerendered snapshot's inline script recorded before the bundle mounted (scripts/prerender-public-pages.tsx). */
-type BootWindow = { __swLandingQuery?: string; __swLandingFocus?: boolean; __swLandingMode?: string };
+type BootWindow = { __swLandingQuery?: string; __swLandingFocus?: boolean };
 const boot = () => (typeof window === "undefined" ? {} : window) as BootWindow;
 
 type Connection = { saveData?: boolean };
@@ -174,13 +189,13 @@ export function LandingMotionToggle() {
 export function LandingHero() {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
-  // A visitor can type into the prerendered snapshot's identical bar, or pick its Search tab, while the
-  // bundle is still loading; mounting must not eat that. The snapshot's inline script mirrors the text,
-  // the focus and the tab into the globals read here.
+  // LANDING-hero-referrer-presence (D-592): only wordmarks whose company has a verified referrer rotate;
+  // null while the public read is unanswered, so the slot holds its neutral text rather than guessing.
+  const presentWordmarks = useLandingWordmarks();
+  // Recover the snapshot's text and focus. The value alone determines the action.
   const bar = useLandingBar({
     copy,
     initialValue: boot().__swLandingQuery ?? "",
-    initialMode: boot().__swLandingMode === "search" ? "search" : "link",
     onSearch: query => setLocation(searchHref(query)),
     // The commit hands over and sends nothing: the request form opens with the link filled in.
     onRequest: url => setLocation(requestFormHref(url)),
@@ -194,7 +209,7 @@ export function LandingHero() {
   }, [inputRef]);
   // Paste anywhere on the page: a job link lands in the bar. Anything else is left alone.
   useGlobalPaste(pasted => {
-    if (readJobLink(pasted).state !== "ready") return false;
+    if (!isDeliberateLink(pasted)) return false;
     accept(pasted);
     inputRef.current?.focus({ preventScroll: true });
     return true;
@@ -211,17 +226,19 @@ export function LandingHero() {
             {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2)). */}
             <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
           </h1>
-          <HeroLogoSlot company={company} />
-          <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<LandingReferrerLink />} />
-          {/* SEARCH-dual-bar-chips (D-477): the Try: presets belong to the Beta search only, never to a
-              pasted job link (D-508 keeps the link-first bar). A press fills the words; the bar's own
-              commit sends them to /explore?q=. */}
-          {bar.mode === "search" && copy.tryChips ? (
+          <HeroLogoSlot company={company} present={presentWordmarks} />
+          <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<><LandingCreateAccountLink /><LandingReferrerLink /></>} />
+          {/* Offer search presets only once there are words, never alongside a posting. */}
+          {bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
-              {copy.tryChips.map(label => (
-                <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => bar.change(label)}>{label}</button>
-              ))}
+              {copy.tryChips.map((label, index) => {
+                // SEARCH-try-chips (D-758): a preset opens its destination; it never fills the literal label.
+                const chip = SEARCH_TRY_CHIPS.find(item => item.label === label) ?? SEARCH_TRY_CHIPS[index];
+                return chip ? (
+                  <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => setLocation(chip.href)}>{label}</button>
+                ) : null;
+              })}
             </div>
           ) : null}
         </div>

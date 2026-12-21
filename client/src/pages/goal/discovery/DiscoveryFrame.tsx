@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { usePhoneAppShell } from "@/components/goal/mobileAppShell";
+import { ReferrerFindNudge } from "@/components/continuity/ReferrerFindNudge";
 
 const DOORS = [
   { href: "/explore", label: "Explore companies" },
@@ -28,6 +29,8 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
             </nav>
             {account ? <span className="ml-auto flex min-h-11 items-center text-g-meta">{account}</span> : null}
           </div>
+          {/* D-057-referrer-continuity.find: mounted once here; the phone /jobs GoalAppShell above is not a Find path. */}
+          <ReferrerFindNudge />
           {children}
         </div>
       </GoalAppShell>
@@ -51,7 +54,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
           </div>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 outline-none gdesk:px-5 gdesk:pt-8">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 outline-none gdesk:px-5 gdesk:pt-8"><ReferrerFindNudge />{children}</main>
     </div>
   );
 }

@@ -15,12 +15,11 @@ import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
-// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
-// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
 async function searchFromLanding(page: Page, words: string): Promise<void> {
-  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
-  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
+  const field = page.getByRole("textbox", { name: "Job title or job link", exact: true });
+  await field.fill(words);
+  await field.press("Enter");
 }
 
 // D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then
@@ -161,12 +160,20 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     };
     try {
       await page.goto("/");
-      const jobLinkField = page.getByRole("textbox", { name: "Job link", exact: true });
+      const jobField = page.getByRole("textbox", { name: "Job title or job link", exact: true });
       const referrerEntry = page.getByTestId("landing-referrer-link");
       // The owner-approved front door (Dec 7 concept, D-508) puts the bar's field and its commit on the first
       // screen at 320x568 and 390x664, under the globe; the referrer entry follows just below the fold, so it
       // keeps the strict visible and horizontal checks without the first-screen ratio.
-      await capture(page, info, "landing", [jobLinkField, page.getByRole("button", { name: "Request a referral", exact: true })], true);
+      await capture(page, info, "landing", [jobField, page.getByRole("button", { name: "Search", exact: true })], true);
+      await expect(page.getByRole("radiogroup")).toHaveCount(0);
+      await jobField.fill("https://boards.greenhouse.io/stripe/jobs/5512345");
+      await expect(jobField).toHaveAttribute("name", "jobUrl");
+      await expect(page.getByRole("button", { name: "Request a referral", exact: true })).toBeVisible();
+      await jobField.fill("UI/UX Designer");
+      await expect(jobField).toHaveAttribute("name", "q");
+      await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+      await jobField.clear();
       await capture(page, info, "landing-referrer", [referrerEntry]);
       await referrerEntry.click();
       // REFER-door (D-511): the referrer meets the policy question and the five rules before
@@ -347,7 +354,7 @@ test("desktop 1280x800 keeps the incumbent landing and sign-in with both switche
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: GOAL_LANDING_H1, exact: true })).toBeVisible();
   await expect(page.getByTestId("goal-mobile-landing")).toHaveCount(0);
-  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Request a referral", exact: true }).first()], true);
+  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Search", exact: true }).first()], true);
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "I am here to" })).toBeVisible();

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
@@ -24,6 +24,13 @@ describe("pagePreloadFiles", () => {
   it("walks only static imports, handling cycles and collecting each module and stylesheet once", () => {
     expect(pagePreloadFiles(manifest, PAGE)).toEqual({
       modules: ["assets/Explore-a.js", "assets/GoalField-b.js", "assets/check-d.js", "assets/useAskComposer-c.js", "assets/vendor-shared.js"],
+      styles: ["assets/Explore-a.css", "assets/field.css", "assets/composer.css"],
+    });
+  });
+
+  it("skips named shared manifest chunks without dropping the page or its other dependencies (PERF-requests-usable-live)", () => {
+    expect(pagePreloadFiles(manifest, PAGE, new Set(), { skipManifestPrefixes: ["_GoalField"] })).toEqual({
+      modules: ["assets/Explore-a.js", "assets/useAskComposer-c.js", "assets/check-d.js", "assets/vendor-shared.js"],
       styles: ["assets/Explore-a.css", "assets/field.css", "assets/composer.css"],
     });
   });
@@ -260,18 +267,26 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them an indexable public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
       "/referrer/impact": ["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"],
+      "/employer/talent": ["src/pages/TalentDiscovery.tsx", "src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
+      "/employer/billing": ["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
+      "/post-opportunity": ["src/pages/PostOpportunity.tsx", "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"],
     });
     // QUALITY-public-agent-read: /sign-in has an entry-side route entry now, but it is never listed
     // in the indexable PUBLIC_ROUTES (nor in the sitemap), so a shell route still has no snapshot to collide with.
     const indexable = PUBLIC_ROUTES.map(route => route.route);
     for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(indexable, route).not.toContain(route);
+  });
+
+  it("skips only the two measured shared chunks for /requests (PERF-requests-usable-live)", () => {
+    expect(ROUTE_SHELL_SKIP_SHARED_CHUNKS).toEqual({ "/requests": ["_seo-", "_schemas-", "_useCreditBalance-", "_index-", "_feedback-", "_InstallPrompt-", "_referrerData-"] });
+    for (const route of Object.keys(ROUTE_SHELL_SKIP_SHARED_CHUNKS)) expect(ROUTE_SHELL_MODULES[route], route).toBeDefined();
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
@@ -287,6 +302,15 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/const ReferrerImpact = lazy\(\(\) => import\("\.\/pages\/ReferrerImpact"\)\)/);
     expect(app).toMatch(/<Route path="\/referrer\/impact">\s*<AppShell><ReferrerImpact \/><\/AppShell>/);
     expect(read("src/pages/ReferrerImpact.tsx")).toMatch(/const GoalReferrerImpact = lazy\(\(\) => import\("\.\/goal\/referrer\/GoalReferrerImpact"\)\)/);
+    expect(app).toMatch(/const TalentDiscovery = lazy\(\(\) => import\("\.\/pages\/TalentDiscovery"\)\)/);
+    expect(app).toMatch(/<Route path="\/employer\/talent" component=\{TalentDiscovery\} \/>/);
+    expect(read("src/pages/TalentDiscovery.tsx")).toMatch(/const GoalEmployerTalent = lazy\(\(\) => import\("\.\/goal\/employer-talent\/GoalEmployerTalent"\)\)/);
+    expect(app).toMatch(/const EmployerBilling = lazy\(\(\) => import\("\.\/pages\/EmployerBilling"\)\)/);
+    expect(app).toMatch(/<Route path="\/employer\/billing" component=\{EmployerBilling\} \/>/);
+    expect(read("src/pages/EmployerBilling.tsx")).toMatch(/const GoalEmployerBilling = lazy\(\(\) => import\("\.\/goal\/employer-billing\/GoalEmployerBilling"\)\)/);
+    expect(app).toMatch(/const PostOpportunity = lazy\(\(\) => import\("\.\/pages\/PostOpportunity"\)\)/);
+    expect(app).toMatch(/<Route path="\/post-opportunity" component=\{PostOpportunity\} \/>/);
+    expect(read("src/pages/PostOpportunity.tsx")).toMatch(/const GoalPostOpportunity = lazy\(\(\) => import\("\.\/goal\/post-opportunity\/GoalPostOpportunity"\)\)/);
   });
 });
 

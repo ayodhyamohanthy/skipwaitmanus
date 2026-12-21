@@ -297,3 +297,39 @@ describe("cloud route (D-373 (4))", () => {
     expect(CLOUD_ROUTES.ready(7)).toEqual({ method: "POST", path: "/pulls/7/ccr/ready_for_review", body: {} });
   });
 });
+
+// D-548, PICKER-superseded-bug-pr: a superseded or closed-and-reopened pull request is never a landing candidate.
+describe("autoLand: superseded or reopened pull requests (D-548)", () => {
+  const tasks = [task("A"), task("B"), task("C"), task("D")];
+  const prCi = new Map(tasks.map(t => [t.branch, { state: "green", sha: SHA }]));
+  const rows = tasks.map((t, i) => ({ id: t.id, state: "pr-green", health: "green", pr: url(31 + i) }));
+
+  it("skips a reopened PR, a superseded PR and a report recording Superseded; a normal green PR still qualifies", () => {
+    const prFacts = new Map<string, Record<string, unknown>>([
+      ["agent/queue/a", { reopened: true }],
+      ["agent/queue/b", { superseded: true }],
+    ]);
+    const withReport = rows.map(r => r.id === "C" ? { ...r, report: { status: "green", who: "X", note: "Superseded: PR #2877 landed the same fix; closed." } } : r);
+    expect(autoLandCandidates({ rows: withReport, tasks, prCi, prFacts }).map(c => c.id)).toEqual(["D"]);
+    expect(autoLandCandidates({ rows, tasks, prCi, prFacts }).map(c => c.id)).toEqual(["C", "D"]);
+  });
+
+  it("never enables auto-merge on a superseded or reopened PR read live", async () => {
+    const base = { state: "open", merged: false, draft: false, node_id: "N", mergeable_state: "clean", auto_merge: null };
+    const calls: string[] = [];
+    const io = {
+      readPull: async (n: number) => ({ ...base, head: { ref: `agent/queue/t${n}`, sha: SHA }, ...(n === 1 ? { body: "Superseded by #2877. Closing this duplicate." } : { reopened: true }) }),
+      markReady: async () => { calls.push("ready"); },
+      updateBranch: async () => { calls.push("update"); },
+      enableAutoMerge: async () => { calls.push("auto"); },
+      mergeNow: async () => { calls.push("merge"); },
+      log: () => {},
+    };
+    const candidates = [1, 2].map(n => ({ id: `T${n}`, number: n, branch: `agent/queue/t${n}`, sha: SHA, quietHours: 3 }));
+    const r = await runAutoLand(candidates, io);
+    expect(r.map(x => x.outcome)).toEqual(["skipped", "skipped"]);
+    expect(r[0].detail).toContain("superseded");
+    expect(r[1].detail).toContain("reopened");
+    expect(calls).toEqual([]);
+  });
+});

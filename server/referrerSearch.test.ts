@@ -6,7 +6,7 @@ import {
   decideSeekerReferrerSearchInterest, disableReferrerSearchWeeklyNote, expireDueReferrerSearchInterests,
   getReferrerSearchVisibility, listReferrerSearchSentInterests, listSeekerReferrerSearchInterests,
   matchesReferrerSearchFilters, quoteSeekerReferrerSearchInterest, referrerSearchAggregate,
-  referrerSearchPayloadDigest, runReferrerSearchWeeklyNote, searchReferrerCandidates,
+  referrerSearchPayloadDigest, referrerSearchViewerAvailable, runReferrerSearchWeeklyNote, searchReferrerCandidates,
   sendReferrerSearchInterest, setReferrerSearchVisibility, verifyWeeklyNoteOffToken,
   weekStartUtc, withdrawReferrerSearchInterest,
   type ReferrerSearchCardGrantRecord, type ReferrerSearchConsentRecord, type ReferrerSearchDirectoryCompany,
@@ -360,6 +360,30 @@ describe("referrer search visibility and card privacy", () => {
     state.profiles[0] = { ...state.profiles[0]!, workEmailVerifiedAt: VERIFIED_AT };
     state.companies[0] = { ...state.companies[0]!, listed: false };
     await expect(searchReferrerCandidates(optionsFor(state), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
+  });
+
+  it("answers viewer availability on the exact candidate-search gate for the referrer home (BUG-3347)", async () => {
+    const eligibleState = await visibleSetup();
+    const gate = (state: State, overrides: { enabled?: () => boolean } = {}) => ({
+      store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: overrides.enabled ?? (() => true),
+    });
+    expect(await referrerSearchViewerAvailable(101, gate(eligibleState))).toBe(true);
+    expect(await referrerSearchViewerAvailable(101, gate(eligibleState, { enabled: () => false }))).toBe(false);
+
+    const sandbox = await visibleSetup();
+    sandbox.accounts[0] = { ...sandbox.accounts[0]!, email: "referrer@reviewer.skipwait.me" };
+    expect(await referrerSearchViewerAvailable(101, gate(sandbox))).toBe(false);
+
+    const operator = await visibleSetup();
+    operator.accounts[0] = { ...operator.accounts[0]!, email: "someone@skipwait.me" };
+    expect(await referrerSearchViewerAvailable(101, gate(operator))).toBe(false);
+
+    const unlisted = await visibleSetup();
+    unlisted.companies[0] = { ...unlisted.companies[0]!, listed: false };
+    expect(await referrerSearchViewerAvailable(101, gate(unlisted))).toBe(false);
+
+    const broken: ReferrerSearchStore = { async transaction() { throw new Error("database unavailable"); } };
+    expect(await referrerSearchViewerAvailable(101, { store: broken, operatorDomains: () => ["skipwait.me"], enabled: () => true })).toBe(false);
   });
 
   it("filters on job facts only and ranks by relevance without paid boosts", async () => {
@@ -770,10 +794,10 @@ describe("referrer search weekly note and one-click off", () => {
   });
 });
 
-describe("dark by default and helpers", () => {
-  it("answers unavailable on every service call while REFERRER_SEARCH_ENABLED is false", async () => {
+describe("rollback switch and helpers", () => {
+  it("answers unavailable on every service call when the switch override is off", async () => {
     const state = await visibleSetup();
-    const options = optionsFor(state, { enabled: undefined });
+    const options = optionsFor(state, { enabled: () => false });
     expect(await searchReferrerCandidates(options, { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).toEqual({ state: "unavailable" });
     expect(await referrerSearchAggregate(options, { userId: 101 })).toEqual({ state: "unavailable" });
     expect(await setReferrerSearchVisibility(options, 201, { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: false })).toEqual({ state: "unavailable" });

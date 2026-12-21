@@ -46,6 +46,8 @@ const LANDING_FONT_PRELOAD = '<link rel="preload" as="font" href="/brand/landing
 
 /** The one non-route file the step writes: the pristine shell (D-443). */
 const APP_SHELL_FILE = "app-shell.html";
+/** Refs #3528: the /jobs Pages Function's shell, carrying the /jobs lazy page graph. */
+const JOBS_SHELL_FILE = "jobs-shell.html";
 
 /** Cloudflare Pages serves `/` from index.html and `/about` from about.html. */
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
@@ -53,7 +55,7 @@ const fileFor = (routePath: string): string => (routePath === "/" ? "index.html"
 /** Refs #2178, #2664: the routes Pages serves from their own bare shell instead of the landing's index.html. */
 const ROUTE_SHELL_FILES = Object.keys(ROUTE_SHELL_MODULES).map(fileFor);
 const TOKEN_SHELL_FILES = Object.values(TOKEN_ROUTE_SHELLS).map(spec => spec.file);
-const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || ROUTE_SHELL_FILES.includes(name) || TOKEN_SHELL_FILES.includes(name);
+const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || name === JOBS_SHELL_FILE || ROUTE_SHELL_FILES.includes(name) || TOKEN_SHELL_FILES.includes(name);
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
@@ -78,10 +80,13 @@ const ROUTE_SHELL_MANIFEST = {
   "_signin-data.js": { file: "assets/signin-data-123.js" },
   "src/pages/MyRequests.tsx": {
     file: "assets/MyRequests-123.js", src: "src/pages/MyRequests.tsx", isDynamicEntry: true,
-    imports: ["index.html", "_requests-data.js"], css: ["assets/requests-123.css"],
+    imports: ["index.html", "_requests-data.js", "_seo-123.js", "_schemas-123.js"], css: ["assets/requests-123.css"],
     dynamicImports: ["src/pages/Conversation.tsx"],
   },
   "_requests-data.js": { file: "assets/requests-data-123.js" },
+  // PERF-requests-usable-live: these two shared chunks are left out of the /requests shell preloads.
+  "_seo-123.js": { file: "assets/seo-123.js" },
+  "_schemas-123.js": { file: "assets/schemas-123.js" },
   "src/pages/ReferrerImpact.tsx": {
     file: "assets/ReferrerImpact-123.js", src: "src/pages/ReferrerImpact.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/referrer/GoalReferrerImpact.tsx"],
@@ -92,6 +97,37 @@ const ROUTE_SHELL_MANIFEST = {
     dynamicImports: ["src/pages/Admin.tsx"],
   },
   "_impact-data.js": { file: "assets/impact-data-123.js" },
+  // PERF-employer-routes-lcp: the three reproduced signed-in employer routes (two lazy levels each).
+  "src/pages/TalentDiscovery.tsx": {
+    file: "assets/TalentDiscovery-123.js", src: "src/pages/TalentDiscovery.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
+  },
+  "src/pages/goal/employer-talent/GoalEmployerTalent.tsx": {
+    file: "assets/GoalEmployerTalent-123.js", src: "src/pages/goal/employer-talent/GoalEmployerTalent.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_employer-talent-data.js"], css: ["assets/employer-talent-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_employer-talent-data.js": { file: "assets/employer-talent-data-123.js" },
+  "src/pages/EmployerBilling.tsx": {
+    file: "assets/EmployerBilling-123.js", src: "src/pages/EmployerBilling.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
+  },
+  "src/pages/goal/employer-billing/GoalEmployerBilling.tsx": {
+    file: "assets/GoalEmployerBilling-123.js", src: "src/pages/goal/employer-billing/GoalEmployerBilling.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_employer-billing-data.js"], css: ["assets/employer-billing-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_employer-billing-data.js": { file: "assets/employer-billing-data-123.js" },
+  "src/pages/PostOpportunity.tsx": {
+    file: "assets/PostOpportunity-123.js", src: "src/pages/PostOpportunity.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"],
+  },
+  "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx": {
+    file: "assets/GoalPostOpportunity-123.js", src: "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_post-opportunity-data.js"], css: ["assets/post-opportunity-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_post-opportunity-data.js": { file: "assets/post-opportunity-data-123.js" },
   // PERF-tokenised-entry: three parameterised entry routes served by their own preloaded shell.
   "src/pages/FastTrackLink.tsx": {
     file: "assets/FastTrackLink-123.js", src: "src/pages/FastTrackLink.tsx", isDynamicEntry: true,
@@ -173,7 +209,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
-    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html"]);
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
     for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
     }
@@ -222,6 +258,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/ExploreCompany-123.js"');
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/shared-123.js"');
       expect(companyShell).not.toContain("Admin-123.js");
+      // Refs #3528: the /jobs Pages Function's shell starts the /jobs lazy page graph, never the company graph.
+      const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
+      expect(jobsShell).toContain('rel="modulepreload" crossorigin href="/assets/JobExplorer-123.js"');
+      expect(jobsShell).toContain('rel="modulepreload" crossorigin href="/assets/JobsResultsPage-123.js"');
+      expect(jobsShell).not.toContain("ExploreCompany-123.js");
+      expect(jobsShell).not.toContain("/assets/shared-123.js");
       for (const file of [...PUBLIC_ROUTES.map(route => fileFor(route.route)), ...ROUTE_SHELL_FILES]) {
         const html = readFileSync(path.join(scratch, file), "utf8");
         expect(html, file).not.toContain("ExploreCompany-123.js");
@@ -322,6 +364,13 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           modules: ["/assets/JobExplorer-123.js", "/assets/JobsResultsPage-123.js", "/assets/jobs-data-123.js"],
           styles: ["/assets/jobs-123.css", "/assets/jobs-results-123.css"],
         },
+        // Refs #3528: the /jobs Pages Function serves the server-rendered list inside this shell, so it
+        // carries the same /jobs page graph as jobs.html instead of the company graph in app-shell.
+        {
+          file: JOBS_SHELL_FILE,
+          modules: ["/assets/JobExplorer-123.js", "/assets/JobsResultsPage-123.js", "/assets/jobs-data-123.js"],
+          styles: ["/assets/jobs-123.css", "/assets/jobs-results-123.css"],
+        },
         {
           file: APP_SHELL_FILE,
           modules: ["/assets/ExploreCompany-123.js", "/assets/company-data-123.js", "/assets/directory-shared-123.js"],
@@ -355,6 +404,22 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "referrer/impact.html",
           modules: ["/assets/ReferrerImpact-123.js", "/assets/GoalReferrerImpact-123.js", "/assets/impact-data-123.js"],
           styles: ["/assets/referrer-impact-123.css"],
+        },
+        // PERF-employer-routes-lcp: the three reproduced employer routes start both lazy levels with their shells.
+        {
+          file: "employer/talent.html",
+          modules: ["/assets/TalentDiscovery-123.js", "/assets/GoalEmployerTalent-123.js", "/assets/employer-talent-data-123.js"],
+          styles: ["/assets/employer-talent-123.css"],
+        },
+        {
+          file: "employer/billing.html",
+          modules: ["/assets/EmployerBilling-123.js", "/assets/GoalEmployerBilling-123.js", "/assets/employer-billing-data-123.js"],
+          styles: ["/assets/employer-billing-123.css"],
+        },
+        {
+          file: "post-opportunity.html",
+          modules: ["/assets/PostOpportunity-123.js", "/assets/GoalPostOpportunity-123.js", "/assets/post-opportunity-data-123.js"],
+          styles: ["/assets/post-opportunity-123.css"],
         },
         // PERF-tokenised-entry: the three confirmed tokenised routes start both lazy levels with their bare shells.
         {
@@ -390,9 +455,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
+          // Refs #2344, #2880; PERF-phone-budget-2500 (#2239): the company shell, the /jobs snapshot and
+          // /explore never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html" && !TOKEN_SHELL_FILES.includes(expected.file));
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && expected.file !== "explore.html" && !TOKEN_SHELL_FILES.includes(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }

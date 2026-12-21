@@ -4,20 +4,32 @@
 // stays empty: "cleared" is remembered and never refilled.
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { defaultLocationResponseSchema } from "@shared/locationDefault";
+import { defaultLocationResponseSchema, type DefaultLocationResponse } from "@shared/locationDefault";
 import { savePreferredLocation, usePreferredLocation, usePreferredLocationSource } from "./preferredLocation";
+import { takePrefetchedExplore } from "./explorePrefetch";
 
 export const LOCATION_DEFAULT_QUERY_KEY = ["location-default"] as const;
 
 /** A slow lookup never holds a page: after this, the page shows jobs everywhere. */
 export const LOCATION_DEFAULT_TIMEOUT_MS = 2500;
 
-async function fetchLocationDefault(signal: AbortSignal) {
+// BUG-3227: the bounded lookup is optional, so a timeout, abort, failed response or malformed body
+// settles as "no default" (a successful query with no place). Throwing here cached a TimeoutError
+// that main.tsx logged as "[API Query Error] TimeoutError: signal timed out" on /explore.
+async function fetchLocationDefault(signal: AbortSignal): Promise<DefaultLocationResponse> {
+  const prefetched = takePrefetchedExplore("location");
   const bounded = typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function"
     ? AbortSignal.any([signal, AbortSignal.timeout(LOCATION_DEFAULT_TIMEOUT_MS)]) : signal;
-  const response = await fetch("/api/locations/default", { signal: bounded, credentials: "same-origin" });
-  if (!response.ok) throw new Error("location default unavailable");
-  return defaultLocationResponseSchema.parse(await response.json());
+  try {
+    const response = prefetched
+      ? await Promise.race([prefetched, new Promise<null>(resolve => setTimeout(() => resolve(null), LOCATION_DEFAULT_TIMEOUT_MS))])
+      : await fetch("/api/locations/default", { signal: bounded, credentials: "same-origin" });
+    if (!response || !response.ok) return { place: null };
+    const parsed = defaultLocationResponseSchema.safeParse(await response.json());
+    return parsed.success ? parsed.data : { place: null };
+  } catch {
+    return { place: null };
+  }
 }
 
 /** Returns the saved location, filling it once from the visitor's country when nothing was ever chosen. */

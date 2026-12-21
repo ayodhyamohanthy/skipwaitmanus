@@ -38,6 +38,7 @@ import { acceptedAskCostSchema, sameAcceptedAskCost, type AcceptedAskCost } from
 import { isVerifiedReferrer } from "../shared/referrerAccess";
 import { isSameEmployerDomain, normalizeEmployerDomain, type PersonWorkEmail } from "../shared/ownEmployer";
 import { isSandboxAccount } from "../shared/sandboxRequests";
+import { getDb } from "./db";
 import { operatorDomains as defaultOperatorDomains } from "./flowBaseline";
 import { isDuplicateKeyError } from "./dbErrors";
 import { captureServerError } from "./sentry";
@@ -261,7 +262,9 @@ type AllowedViewer = {
   workEmailDomain: string;
 };
 
-async function loadReferrerViewer(tx: ReferrerSearchTransaction, viewerUserId: number, options: ResolvedOptions): Promise<AllowedViewer | null> {
+async function loadReferrerViewer(
+  tx: ReferrerSearchTransaction, viewerUserId: number, options: { operatorDomains: () => readonly string[] },
+): Promise<AllowedViewer | null> {
   const account = await tx.loadAccount(viewerUserId);
   if (!account || account.canonicalPersonId === null || account.suspended) return null;
   const person = await tx.loadPerson(account.canonicalPersonId);
@@ -284,6 +287,28 @@ async function loadReferrerViewer(tx: ReferrerSearchTransaction, viewerUserId: n
   })) return null;
   const userIds = Array.from(new Set([viewerUserId, ...personRecord.aliases.map(alias => alias.userId)]));
   return { canonicalPersonId: account.canonicalPersonId, userIds, company, workEmailDomain: workDomain };
+}
+
+/**
+ * BUG-3347: whether this signed-in viewer may use referrer candidate search at all —
+ * the exact viewer gate used by search, aggregate and interest routes, with no card
+ * or count read. The referrer home consumes it before mounting the entry, so an
+ * ineligible (sandbox, operator, unlisted, unverified or suspended) viewer never
+ * requests /api/referrer-search/aggregate and receives its 403. Fails closed.
+ */
+export async function referrerSearchViewerAvailable(
+  userId: number,
+  options: { enabled?: () => boolean; operatorDomains?: () => readonly string[]; store?: ReferrerSearchStore } = {},
+): Promise<boolean> {
+  if (!(options.enabled ?? (() => REFERRER_SEARCH_ENABLED))()) return false;
+  try {
+    const store = options.store ?? createDrizzleReferrerSearchStore(getDb);
+    return await store.transaction(async tx => Boolean(await loadReferrerViewer(tx, userId, {
+      operatorDomains: options.operatorDomains ?? (() => defaultOperatorDomains()),
+    })));
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

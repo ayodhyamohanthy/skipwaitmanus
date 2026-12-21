@@ -7,6 +7,12 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskDrawer, type AskDrawerProps } from "./AskDrawer";
 
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; this sheet test isolates the refund paragraph from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
+
 const COST_DETAIL = "The charge is refunded if you withdraw before anyone picks it up, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund. Once picked up, it stays charged, even if they pass.";
 const props: AskDrawerProps = {
   open: true, onOpenChange: vi.fn(), company: null, context: null, signedIn: true, url: "", onUrlChange: vi.fn(), onUrlBlur: vi.fn(), hint: null,
@@ -23,20 +29,22 @@ function renderDrawer() {
 afterEach(() => cleanup());
 
 describe("phone request sheet refund paragraph (Refs #2.26)", () => {
-  it("shows a one-line refund summary and a Refund policy link on phones while desktop keeps the full paragraph", () => {
+  it("shows the whole refund rule on phones beside a Refund policy link while desktop keeps the full paragraph", () => {
     const { container } = renderDrawer();
     const drawer = screen.getByTestId("goal-drawer");
     const link = within(drawer).getByRole("link", { name: "Refund policy" });
     expect(link.getAttribute("href")).toBe("/refunds");
     const phoneLine = link.parentElement as HTMLElement;
     expect(phoneLine.className).toContain("gdesk:hidden");
-    expect(phoneLine.textContent).toContain("Refunded if you withdraw before pickup");
-    expect(phoneLine.className).toMatch(/flex|truncate|whitespace-nowrap/);
+    expect(phoneLine.className).toMatch(/flex/);
+    const sentence = phoneLine.querySelector("span") as HTMLElement;
+    expect(sentence.textContent).toContain("Refunded if you withdraw before pickup; after pickup it stays charged.");
+    expect(sentence.className).not.toContain("truncate");
+    expect(link.className).toContain("shrink-0");
     const full = within(drawer).getByText(COST_DETAIL);
     expect(full.className).toContain("hidden");
     expect(full.className).toContain("gdesk:block");
-    // Keep the full policy link visibly tappable and one line only for the refund summary.
-    expect(phoneLine.querySelector(".truncate")).toBeTruthy();
+    expect(phoneLine.querySelector(".truncate")).toBeNull();
     expect(container.querySelectorAll('a[href="/refunds"]')).toHaveLength(1);
   });
 });

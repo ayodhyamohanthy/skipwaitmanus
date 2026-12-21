@@ -25,6 +25,15 @@ describe("TrustPrivacy", () => {
     expect(text).toContain("Microsoft Azure stores account and referral data in our database;");
     expect(text).toContain("Cloudflare hosts and delivers the site (connection and request information); Microsoft Azure stores account and referral data in our database; Wikipedia");
     expect(text).toContain("If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.");
+    // RSEARCH-release (D-526): the owner-approved find-me sentence, word for word at §05 placement.
+    const findMe = "If you turn on “Let verified employees find me”, eligible verified employees can find the job-profile details you approve (role, level, experience, skills, location or remote preference, roles of interest and optional pitch, with job function and notice period used only for matching), excluding companies you select and employers linked to your verified work emails; you can turn discovery off at any time, search cards do not include your name, photo, email, current employer or resume, information you write may still identify you, and accepting an interest does not unlock your name or resume before that employee accepts your referral request.";
+    expect(text).toContain(findMe);
+    expect(screen.getByText(findMe)).toBeTruthy();
+    expect(text).toContain("Last updated 18 Dec 2026");
+    const nearMe = screen.getByText("If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.");
+    const providers = screen.getByText(/^Service providers process information to run skipwait\.me:/);
+    expect(nearMe.compareDocumentPosition(providers) & Node.DOCUMENT_POSITION_FOLLOWING, "the find-me sentence follows the language/location paragraphs").toBeTruthy();
+    expect(screen.getByText(findMe).compareDocumentPosition(providers) & Node.DOCUMENT_POSITION_FOLLOWING, "the find-me sentence precedes the provider paragraph").toBeTruthy();
   });
 
   it("explains private referral safeguards and links users to their account controls", () => {

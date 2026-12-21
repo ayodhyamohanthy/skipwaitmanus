@@ -4,7 +4,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { jobs, referralRequests, referralTransitionEvents } from "../drizzle/schema";
+import { jobs, referralRequests, referralTransitionEvents, users } from "../drizzle/schema";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { registerCompanyDirectoryRoutes } from "./companyDirectoryRoutes";
 import { loadCompanyReplySignal } from "./companyReplySignal";
@@ -20,17 +20,30 @@ const job = (id: number, company: string): Row => ({
 const ask = (id: number, jobId: number, visibleAt: Date | null = VISIBLE): Row => ({
   id, jobId, jobSeekerId: 900 + id, personalPitch: "pitch", status: "approved", createdAt: VISIBLE, coverageVisibleAt: visibleAt,
 });
-const decided = (id: number, requestId: number, action: string, at: Date, revision = 1): Row => ({
-  id, referralRequestId: requestId, operationKey: `${action}:${requestId}:${id}`, actorUserId: 1, action,
-  fromStatus: "pending", resultingStatus: action === "approve" ? "approved" : "pending", resultingRevision: revision, createdAt: at,
+const decided = (id: number, requestId: number, action: string, at: Date, revision = 1, actorUserId = 1): Row => ({
+  id, referralRequestId: requestId, operationKey: `${action}:${requestId}:${id}`, actorUserId, action,
+  fromStatus: "pending", resultingStatus: action === "approve" ? "approved" : action === "decline" ? "declined" : "pending", resultingRevision: revision, createdAt: at,
 });
+const user = (id: number, overrides: Row = {}): Row => ({
+  id, openId: `open-${id}`, canonicalPersonId: null, name: `User ${id}`, email: `user${id}@example.com`,
+  loginMethod: "email", role: "user", suspended: false, ...overrides,
+});
+const sandboxSeeker = (id: number) => user(id, { email: "seeker@reviewer.skipwait.me" });
+const sandboxReferrer = (id: number) => user(id, { email: "referrer@reviewer.skipwait.me" });
 
-function seed(asks: Row[], events: Row[], companyJobs: Row[] = []) {
+function seed(asks: Row[], events: Row[], companyJobs: Row[] = [], extraUsers: Row[] = []) {
   const store = createInMemoryDrizzle();
+  const ids = new Set<number>();
+  for (const row of asks) if (typeof row.jobSeekerId === "number") ids.add(row.jobSeekerId);
+  for (const row of events) if (typeof row.actorUserId === "number") ids.add(row.actorUserId);
+  const provided = new Map(extraUsers.map(row => [row.id as number, row]));
+  for (const id of provided.keys()) ids.add(id);
+  const accounts = Array.from(ids).map(id => provided.get(id) ?? user(id));
   store.reset([
     [jobs, [job(10, "quillmint.com"), job(11, "quillmint.com"), job(12, "quillmint.com"), job(13, "Quillmint"), ...companyJobs]],
     [referralRequests, asks],
     [referralTransitionEvents, events],
+    [users, accounts],
   ]);
   return store;
 }
@@ -46,9 +59,9 @@ describe("loadCompanyReplySignal", () => {
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, three.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
   });
 
-  it("counts only the first approve or pass: a claim, review or later event never answers", async () => {
+  it("counts only the first approve, review or pass: a claim or later event never answers", async () => {
     const claims = seed(threeAsks(), [
-      decided(1000, 100, "claim", hours(2)), decided(1001, 101, "review", hours(2)), decided(1002, 102, "approve", hours(3)),
+      decided(1000, 100, "claim", hours(2)), decided(1001, 101, "claim", hours(2)), decided(1002, 102, "approve", hours(3)),
     ]);
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, claims.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
     const withClaim = seed(threeAsks(), [
@@ -59,7 +72,21 @@ describe("loadCompanyReplySignal", () => {
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, withClaim.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
   });
 
-  it("counts a request once, by its earliest approve or pass, whatever order the events arrive in", async () => {
+  it("counts a claimed-review approval as a decision beside approve and pass (D-719)", async () => {
+    const store = seed(threeAsks(), [
+      decided(1000, 100, "review", hours(30)), decided(1001, 101, "review", hours(31)), decided(1002, 102, "review", hours(32)),
+    ]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, store.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
+  });
+
+  it("counts a rules-post decline as a decision beside approve, review and pass (D-757)", async () => {
+    const store = seed(threeAsks(), [
+      decided(1000, 100, "decline", hours(30)), decided(1001, 101, "decline", hours(31)), decided(1002, 102, "decline", hours(32)),
+    ]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, store.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
+  });
+
+  it("counts a request once, by its earliest approve, review or pass, whatever order the events arrive in", async () => {
     const store = seed(threeAsks(), [
       decided(1004, 100, "approve", hours(50), 3), decided(1003, 100, "pass", hours(40), 2),
       decided(1001, 101, "approve", hours(30)), decided(1002, 102, "approve", hours(20)),
@@ -102,6 +129,48 @@ describe("loadCompanyReplySignal", () => {
     const store = seed(threeAsks(), [decided(1000, 100, "approve", hours(20)), decided(1001, 101, "approve", hours(30)), decided(1002, 102, "approve", hours(40))]);
     expect(await loadCompanyReplySignal([], NOW, store.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
     expect(await loadCompanyReplySignal(["   "], NOW, store.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+  });
+
+  it("leaves out sandbox seeker and referrer decisions", async () => {
+    const sandbox = seed(threeAsks(), [
+      decided(1000, 100, "approve", hours(20)), decided(1001, 101, "approve", hours(30)), decided(1002, 102, "pass", hours(40)),
+    ], [], [sandboxSeeker(1000), sandboxSeeker(1001), sandboxSeeker(1002), sandboxReferrer(1)]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, sandbox.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+
+    const mixed = seed(threeAsks(), [
+      decided(1000, 100, "approve", hours(20)), decided(1001, 101, "approve", hours(30)), decided(1002, 102, "approve", hours(40)),
+    ], [], [sandboxSeeker(1002)]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, mixed.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+
+    const realPlusSandbox = seed([...threeAsks(), ask(103, 10)], [
+      decided(1000, 100, "approve", hours(20)), decided(1001, 101, "approve", hours(30)), decided(1002, 102, "approve", hours(40)),
+      decided(1003, 103, "approve", hours(50)),
+    ], [], [sandboxSeeker(1003)]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, realPlusSandbox.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
+  });
+
+  it("leaves out admin, suspended and operator-domain accounts", async () => {
+    const three = [decided(1000, 100, "approve", hours(20)), decided(1001, 101, "approve", hours(30)), decided(1002, 102, "approve", hours(40))];
+    const admin = seed(threeAsks(), three, [], [user(1, { role: "admin" })]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, admin.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+
+    const suspended = seed(threeAsks(), three, [], [user(1, { suspended: true })]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, suspended.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+
+    const operator = seed(threeAsks(), three, [], [user(1, { email: "founder@skipwait.me" })]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, operator.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+
+    const operatorSeeker = seed(threeAsks(), three, [], [user(1000, { email: "someone@reviewer.skipwait.me" })]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, operatorSeeker.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
+  });
+
+  it("counts the earliest non-excluded decision when an excluded actor answered first", async () => {
+    const store = seed(threeAsks(), [
+      decided(1000, 100, "approve", hours(10)), decided(1001, 100, "pass", hours(30), 2, 2),
+      decided(1002, 101, "approve", hours(31), 1, 2), decided(1003, 102, "approve", hours(32), 1, 2),
+    ], [], [user(1, { role: "admin" }), user(2)]);
+    // The admin approve at 10h is excluded; the real pass at 30h, 31h and 32h count: median 31h, band 3.
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, store.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
   });
 });
 

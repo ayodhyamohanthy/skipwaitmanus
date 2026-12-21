@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
+import { secondRouteBoardIo } from "./secondRoute";
 import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import { stripHtml } from "./ashby";
 import type { fetch as undiciFetch } from "undici";
@@ -161,7 +162,15 @@ export async function fetchLeverJobBoard(
 
   const url = `https://${host}/v0/postings/${encodeURIComponent(token)}?mode=json`;
   const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
-  if (!res.ok || res.notModified) return res;
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readLeverPageBoard, toFetchFailure } = await import("./providerPageFallback");
+    if (!opts.skipCrawlDelay) await waitLeverCrawlDelay();
+    const page = await readLeverPageBoard(secondRouteBoardIo(opts.fetchImpl), token, host === LEVER_EU_API_HOST ? "eu" : undefined);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
 
   const parsed = leverBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };

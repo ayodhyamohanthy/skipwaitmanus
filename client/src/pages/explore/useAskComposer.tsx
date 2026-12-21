@@ -19,6 +19,8 @@ import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
 import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
+import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
+import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
@@ -59,9 +61,10 @@ import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET
 import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
 import type { AskCostRetry, AskResume, AskSentView } from "./AskDrawer";
 import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend";
-import { linkHint, roleTitleFromUrl, type AskCostQuote, type LinkHint } from "./findModel";
+import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FIX, UNREADABLE_JOB_LINK_HINT, type AskCostQuote, type LinkHint } from "./findModel";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
+import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 
 const MIN_WORDS = 10;
 
@@ -193,14 +196,19 @@ function clearStartHandoff(): void {
  * open until it is answered or withdrawn, and withdrawing before pickup returns the charge.
  * `noExpiry` defaults to the switch; the test passes both values.
  */
-export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
   const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
   // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
   const follow = " You'll see every update in My referrals and in your notifications.";
+  // D-393: a sandbox request reaches only the demo referrer, never the company's verified employees. Saying it
+  // "reached verified stripe.com employees" would be false, so the sandbox line names the one real recipient.
+  if (input.sandbox) {
+    return `This is a sandbox request. Only the demo referrer can see it for testing, and no real employees were notified.${follow}`;
+  }
   if (input.fastTrack) {
     return noExpiry
-      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`
+      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
       : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`;
   }
   if (input.waitingForCoverage) {
@@ -210,11 +218,11 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   }
   if (input.firstLook) {
     return noExpiry
-      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
       : `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
   }
   return noExpiry
-    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
     : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
 }
 
@@ -274,6 +282,8 @@ export type AskComposer = {
   sendProblemField: "link" | "resume" | "reasons" | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked: boolean;
+  /** D-781: choose a company and role when the link's host cannot be matched; null unless the link is unreadable. */
+  chooseCompany: (() => void) | null;
   onSaveDraft: (() => void) | null;
   draftState: "idle" | "saving" | "saved";
   sendError: ReactNode;
@@ -284,6 +294,8 @@ export type AskComposer = {
   bothRolesPrompt: ReactNode;
   /** Task 13: the showcase pieces this ask carries, and the picker's state. */
   work: PinnedWorkState;
+  /** VOUCH-ui (D-572): ticked verified past employers (max 3) and the default-off AI summary consent. */
+  evidence?: EvidenceChoicesState;
   /** D-022: the posted role this ask opened from, while it still applies. */
   postSelection: OpportunityAskSearch | null;
   /** RULES-ask (D-517): the selected post's rules, the seeker's answers and whether the step is complete. */
@@ -375,6 +387,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [pickedWork, setPickedWork] = useState<number[] | null>(null);
   const [pinCap, setPinCap] = useState<number | null>(null);
   const [pinNotice, setPinNotice] = useState("");
+  // VOUCH-ui (D-572): the send-step evidence choices; no request is made while the switch is off.
+  const [selectedPastEmployers, setSelectedPastEmployers] = useState<number[]>([]);
+  const [aiBriefConsent, setAiBriefConsent] = useState(false);
+  const [pastEmployerNotice, setPastEmployerNotice] = useState("");
+  const verifiedEmployers = useQuery({
+    queryKey: ["vouch-verified-employers", userId],
+    enabled: VOUCH_EVIDENCE_ENABLED && Boolean(isLoaded && isSignedIn) && online,
+    retry: false,
+    queryFn: () => loadVerifiedEmployers(fetchToken),
+  });
+  const togglePastEmployer = (id: number) => {
+    if (selectedPastEmployers.includes(id)) {
+      setSelectedPastEmployers(current => current.filter(item => item !== id));
+      setPastEmployerNotice("");
+      return;
+    }
+    if (selectedPastEmployers.length >= VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST) {
+      setPastEmployerNotice(`You can share at most ${VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST} verified past employers with one request.`);
+      return;
+    }
+    setSelectedPastEmployers(current => [...current, id]);
+    setPastEmployerNotice("");
+  };
   const topUpRestoreAttempted = useRef(false);
   useEffect(() => {
     if (!isLoaded) return;
@@ -384,6 +419,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setResumeFile(null);
       setUploaded(null);
       setPickedWork(null);
+      setSelectedPastEmployers([]);
+      setAiBriefConsent(false);
+      setPastEmployerNotice("");
       setAutofillAttachment(null);
       setAutofillDismissed(false);
       setAutofillApplied(false);
@@ -496,9 +534,23 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   }, [remoteDraft, company]);
 
   // /ask restores the handoff even without a directory match. Other surfaces
-  // still accept only a prefill belonging to their own resolved company.
+  // still accept only a prefill belonging to their own resolved company, plus
+  // the company-less reasons hand-off from an unreadable link (D-781), which
+  // restores only the reasons in the company door's drawer.
   useEffect(() => {
-    if (!prefill || (window.location.pathname !== "/ask" && (!company || prefill.companySlug !== company.slug))) return;
+    const onAsk = window.location.pathname === "/ask";
+    const companyPrefill = Boolean(company && prefill && prefill.companySlug === company.slug);
+    const reasonsOnlyHandoff = Boolean(
+      prefill
+      && options?.companyDoor === true
+      && company
+      && prefill.companySlug === null
+      && !prefill.targetRoleUrl.trim()
+      && prefill.note.trim()
+      && !prefill.discoveredCompany
+      && prefill.opportunityId === undefined,
+    );
+    if (!prefill || (!onAsk && !companyPrefill && !reasonsOnlyHandoff)) return;
     if (prefill.discoveredCompany && !discoveredCompany) return;
     if (discoveredCompany && (prefill.discoveredCompany?.domain !== discoveredCompany.domain || prefill.discoveredCompany.name !== discoveredCompany.name)) return;
     setUrl(current => current || prefill.targetRoleUrl);
@@ -549,6 +601,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // What is sent and saved: the link with "https://" added when the seeker left it off.
   const jobUrl = completeTargetRoleUrl(url).trim();
   const linkCompany = discoveredCompany ? { name: discoveredCompany.name, domains: [discoveredCompany.domain] } : company;
+  // D-781: a forbidden-host link with no resolved company can never match one,
+  // so the existing link-block reason carries the honest message before sign-in.
+  const unreadableLink = isUnreadableJobLink(url, linkCompany);
   const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted);
   // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
   // makes no request and changes no check until the release row flips it. On a
@@ -556,35 +611,44 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
   const jobLinkPreview = previewState.preview;
-  const jobLinkBlocked = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
+  const previewMismatch = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
     ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;
+  const jobLinkBlocked = previewMismatch ?? (unreadableLink ? UNREADABLE_JOB_LINK_HINT : null);
   const linkOk = (linkOptional && !url.trim()) || (isValidTargetRoleUrl(url.trim()) && (!linkCompany || jobLinkFitsCompany(url, linkCompany.domains)) && !jobLinkBlocked);
   const words = countWords(composeWhyMe(reasons));
   const tooLong = overLimitReasons(reasons).length > 0;
-  // The retired level-price flag stays off. Its compatibility path still
-  // requires a current quote; directory availability never bypasses pricing.
+  // The retired level-price flag stays off. Every signed-in ask with a valid link reads the server's
+  // current quote (banded pricing is live), so neither the visible price nor expectedCost bypasses it.
   const askLevelCostOn = ASK_LEVEL_COST_CLIENT;
-  // D-174 §6.6: a picked catalog job is always quoted, so the banded quote and
-  // the send price the same job row; the retired level-price flag only gates
-  // the link-only path it used to own.
-  const quoteState = useAskQuote(url, !discoveredCompany && ((askLevelCostOn && linkOk) || Boolean(jobSelection)), {
+  // D-174 §6.6: a picked catalog job is always quoted, so the banded quote and the send price the
+  // same job row. BUG-3729: the link-only path is quoted too, never gated on the retired level-price flag.
+  // An employee post keeps its old rule (quoted only when the legacy level-price flag is on).
+  const quoteState = useAskQuote(url, !discoveredCompany && (Boolean(jobSelection) || (linkOk && (askLevelCostOn || !postSelection))), {
     catalogJobId: jobSelection?.id,
     opportunityId: postSelection?.opportunityId,
   });
   const quote = !discoveredCompany && quoteState.status === "ready" ? quoteState.quote : null;
   const quoteFailed = !discoveredCompany && quoteState.status === "error" ? quoteState : null;
-  // The price check, not the balance, holds Send while it is pending or failed (BUG-2030).
-  const priceBlocked = !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
+  // A required price check (a picked job, or the legacy level-price flag on), not the balance, holds Send
+  // while it is pending or failed (BUG-2030). BUG-3729: a link ask under the flag-off live banded pricing
+  // still loads the quote, but a pending or failed read keeps the flat line and never blocks Send.
+  const quoteRequired = Boolean(jobSelection) || askLevelCostOn;
+  const priceBlocked = quoteRequired && !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
+  const quoteLine = askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
   const cost: AskCostLine = discoveredCompany
     ? askCostLine({ open: false, balance: null })
     : quoteState.status === "pending" || quoteFailed?.retrying
-    ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
+    ? quoteRequired
+      ? { line: "Pricing this referral request…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this referral request…" }
+      : quoteLine
     : quoteFailed
-      ? { line: "We could not price this ask", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this ask" }
-      : askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
+      ? quoteRequired
+        ? { line: "We could not price this referral request", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this referral request" }
+        : quoteLine
+      : quoteLine;
   // Retain the dormant recovery callback and its destination for saved returns.
   // With the flag off the composer still makes no billing-catalog request.
   const catalogQuery = usePlansCatalog(Boolean(isSignedIn) && askLevelCostOn && !discoveredCompany);
@@ -592,7 +656,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const packsOnSale = catalog !== null ? catalog.packs.some(pack => pack.available) : true;
   const resolvedTopUpHref = topUpHref(packsOnSale);
   const topUp = null;
-  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitleFromUrl(url)].filter(Boolean).join(" · ") : roleTitleFromUrl(url);
+  const roleTitle = jobSelection?.title.trim() || roleTitleFromUrl(url);
+  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitle].filter(Boolean).join(" · ") : roleTitle;
 
   const contactErrors = REFERRAL_PACKET_ENABLED
     ? referralContactErrors({ contactEmail, contactPhone, contactLinkedIn: contactLinkedin })
@@ -611,8 +676,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
   // press replaces the toast instead of stacking it; the same words stay inline in crimson beside Send.
   const announceSendProblem = (message: string) => {
-    const fix = jobLinkBlocked && message === jobLinkBlocked && company
-      ? `Paste a job link from ${possessive(company.name)} careers site, then send.`
+    const fix = jobLinkBlocked && message === jobLinkBlocked
+      ? unreadableLink ? UNREADABLE_JOB_LINK_FIX : company ? `Paste a job link from ${possessive(company.name)} careers site, then send.` : undefined
       : sendProblemField === "resume" && message === missing ? "It’s shared only after a referrer accepts."
         : quoteFailed && message === cost.blockedReason ? cost.detail : undefined;
     goalErrorToast(message, { id: "ask-send-problem", ...(fix ? { description: fix } : {}) });
@@ -634,6 +699,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
+    setSelectedPastEmployers([]);
+    setAiBriefConsent(false);
+    setPastEmployerNotice("");
     setContactEmail(REFERRAL_PACKET_ENABLED ? signInEmail : "");
     setContactPhone("");
     setContactLinkedin("");
@@ -695,7 +763,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       return doc;
     }
     if (resumeDoc) return resumeDoc;
-    throw new Error("Add your resume before sending this ask.");
+    throw new Error("Add your resume before sending this referral request.");
   };
 
   // Saving a draft or leaving for credits keeps only the uploaded resume reference; a selected file is
@@ -764,6 +832,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         catalogJobId: jobSelection?.id,
         expectedCost: quote?.acceptedCost,
         workItemIds: selectedWork,
+        // VOUCH-ui (D-572 §3.7): only ticked verified past employers and the explicit consent boolean travel; nothing while off.
+        evidence: VOUCH_EVIDENCE_ENABLED && (selectedPastEmployers.length > 0 || aiBriefConsent)
+          ? { pastEmployerIds: selectedPastEmployers, aiBriefConsent }
+          : undefined,
         // RULES-ask (D-517): the rules step sends what the seeker answered and the exact version they read.
         askRulesVersion: postRulesVersion,
         askRuleAnswers: postRuleList.length ? serializePostRuleAnswers(postRuleList, postRuleAnswers) : null,
@@ -782,7 +854,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(30_000),
       });
-      const payload = await readApiJson<Record<string, unknown>>(response, "We could not send this ask");
+      const payload = await readApiJson<Record<string, unknown>>(response, "We could not send this referral request");
       const capped = parseSlotCapReached(response.status, payload);
       if (capped) {
         const copy = slotCapNudgeCopy(capped.slots);
@@ -858,7 +930,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         return;
       }
       const created = response.ok ? parseSentAsk(payload) : null;
-      if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this ask");
+      if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
       clearAskPrefill(session());
       clearAskTopUpSelection(session());
@@ -876,7 +948,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
-        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT }),
+        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
         requestId: created.requestId,
@@ -887,12 +959,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
       trackClarityEvent(created.waitingForCoverage ? "journey_request_sent_pool" : "journey_request_sent_delivered");
+      // D-715: qualified means the request reached a verified employee, which is exactly what the
+      // delivered branch says; a request waiting for coverage is not a qualified action.
+      if (!created.waitingForCoverage) trackFirstQualifiedAction("visible");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["credit-balance"] }),
         queryClient.invalidateQueries({ queryKey: ["requests", "mine"] }),
       ]);
     } catch (reason) {
-      const failed = askErrorMessage(reason, "We could not send this ask");
+      const failed = askErrorMessage(reason, "We could not send this referral request");
       setSendError(failed);
       announceSendProblem(failed);
       // The server is the balance authority at commit; after a refusal the
@@ -948,7 +1023,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       ...draftPrefillFields(savedResume.doc),
     }, store)) {
       clearAskTopUpSelection(store);
-      setSendError("We could not save your ask before opening credits. Your ask is still here. Try again.");
+      setSendError("We could not save your referral request before opening plans. Your referral request is still here. Try again.");
       return;
     }
     if (isSignedIn && company && isValidTargetRoleUrl(url.trim())) {
@@ -960,6 +1035,26 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       }
     }
     navigate(resolvedTopUpHref);
+  };
+
+  // D-781: an unreadable link cannot be matched by picking a company, so the
+  // explicit company route keeps the typed reasons in the existing ask prefill
+  // (company-less, and the unreadable link does not travel as a target link)
+  // before moving to the directory to choose a company and role.
+  const chooseCompany = () => {
+    if (!unreadableLink) return;
+    const note = composeWhyMe(reasons);
+    if (note.trim()) {
+      const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: "", note }, session());
+      if (!saved) {
+        const message = "We could not keep your reasons on this device. Allow tab storage and try again.";
+        setSendError(message);
+        announceSendProblem(message);
+        return;
+      }
+    }
+    setDraftState("idle");
+    navigate("/explore");
   };
 
   const applyResumeAutofill = (): boolean => {
@@ -982,6 +1077,26 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         onDismiss={() => setAutofillDismissed(true)}
       />
     : null;
+
+  // D-626: the evidence block's sign-in button keeps the seeker's draft before sending them to seeker sign-in,
+  // exactly like the signed-out Send button does; nothing is fetched for past employers while signed out.
+  const signInToAddEvidence = () => {
+    const saved = saveAskPrefill({
+      companySlug: company?.slug ?? null,
+      discoveredCompany: discoveredCompany ?? undefined,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(resumeDoc),
+    });
+    if (discoveredCompany && !saved) {
+      const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+      setSendError(message);
+      announceSendProblem(message);
+      return;
+    }
+    goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+  };
 
   return {
     signedIn: Boolean(isSignedIn),
@@ -1029,6 +1144,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     blockedSend: () => { setAttempted(true); if (blocked) announceSendProblem(blocked); },
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
+    chooseCompany: unreadableLink ? chooseCompany : null,
     sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
     creditRecovery: online && balanceBlocked,
     send: () => { void send(); },
@@ -1053,6 +1169,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       notice: pinNotice,
       reload: workPieces.reload,
       toggle: toggleWork,
+    },
+    evidence: {
+      state: !online ? "offline" : isLoaded && !isSignedIn ? "signed-out" : verifiedEmployers.isPending ? "loading" : verifiedEmployers.isError ? "failed" : "ready",
+      employers: verifiedEmployers.data ?? [],
+      selected: selectedPastEmployers,
+      aiConsent: aiBriefConsent,
+      notice: pastEmployerNotice,
+      toggleEmployer: togglePastEmployer,
+      setAiConsent: setAiBriefConsent,
+      reload: () => { void verifiedEmployers.refetch(); },
+      signIn: signInToAddEvidence,
     },
     postSelection,
     postRules: postRuleList,

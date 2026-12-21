@@ -59,11 +59,9 @@ async function isolate(context: BrowserContext) {
   });
 }
 
-// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
-// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
 async function searchFromLanding(page: Page, words: string): Promise<void> {
-  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
-  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
+  await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Job title or job link", exact: true }).fill(words);
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");

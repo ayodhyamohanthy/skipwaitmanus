@@ -3,8 +3,8 @@
 // the switch is off or a read fails (packet §5.2).
 import { Link } from "wouter";
 import { GoalNum } from "@/components/goal/GoalNum";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import { trackClarityEvent } from "@/lib/clarity";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { COMPANY_DEMAND_PUBLIC_ENABLED, DEMAND_LIST_HEADING, DEMAND_UNLISTED_EMPLOYEE_LINE, DEMAND_UNLISTED_SEEKER_LINE, demandCountLine, demandFewLine } from "@shared/companyDemand";
 import { useCompanyDemandList } from "./useCompanyDemand";
 
@@ -18,6 +18,20 @@ function SplitLine({ copy, href, onNavigate }: { copy: string; href: string; onN
         {splitAt === -1 ? copy : copy.slice(splitAt + 2)}
       </Link>
     </p>
+  );
+}
+
+/** The employee line follows the signed-in referrer verdict (REFER-company-verify-link, D-940). */
+function EmployeeLine() {
+  const copy = DEMAND_UNLISTED_EMPLOYEE_LINE;
+  const splitAt = copy.lastIndexOf("?");
+  return (
+    <div className="text-g-meta text-g-ink-2">
+      {splitAt === -1 ? null : <>{copy.slice(0, splitAt + 1)} </>}
+      <ReferrerVerifyLink className="text-g-ink underline underline-offset-2" onClick={() => trackClarityEvent("demand_help_clicked")}>
+        {splitAt === -1 ? copy : copy.slice(splitAt + 2)}
+      </ReferrerVerifyLink>
+    </div>
   );
 }
 
@@ -45,7 +59,7 @@ export function CompanyDemandList() {
         ))}
       </ul>
       <SplitLine copy={DEMAND_UNLISTED_SEEKER_LINE} href="/ask" />
-      <SplitLine copy={DEMAND_UNLISTED_EMPLOYEE_LINE} href={referrerSignInHref()} onNavigate={() => trackClarityEvent("demand_help_clicked")} />
+      <EmployeeLine />
     </section>
   );
 }

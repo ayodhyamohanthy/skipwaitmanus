@@ -5,7 +5,7 @@
  * (read from drizzle/schema.ts) and upserts are evaluated against plain rows
  * instead of canned answers. It understands the operators the referral store
  * uses (eq, ne, and, or, gt/gte/lt/lte, isNull, isNotNull, inArray, `col + n`),
- * GROUP BY columns with count(col)/count(*) fields, aliased tables (alias(users,
+ * GROUP BY columns with count(col)/count(*), sum(col) and min(col) fields, aliased tables (alias(users,
  * "x") reads the users rows under the name x), and throws on anything else,
  * so an unsupported query fails loudly rather than passing by accident. Rows
  * come back in insertion order (ORDER BY is ignored), which is what makes a
@@ -153,6 +153,14 @@ function minTarget(field: SQL): Column | undefined {
   return is(target, Column) ? target : undefined;
 }
 
+/** The target of a `sum(col)` field as drizzle renders it; undefined for any other SQL. */
+function sumTarget(field: SQL): Column | undefined {
+  const chunks = significant(field);
+  const [open, target, close] = chunks;
+  if (chunks.length !== 3 || textOf(open) !== "sum(" || textOf(close) !== ")") return undefined;
+  return is(target, Column) ? target : undefined;
+}
+
 /** Scalar COALESCE(NULLIF(TRIM(column), ''), fallback), with MySQL's space-only TRIM. */
 function textProjection(field: SQL, joined: Joined): Cell {
   const chunks = significant(field);
@@ -179,8 +187,10 @@ function aggregate(projection: Projection, groups: readonly Column[] | undefined
     for (const [key, field] of fields) {
       const target = is(field, SQL) ? countTarget(field) : undefined;
       const minColumn = is(field, SQL) ? minTarget(field) : undefined;
+      const sumColumn = is(field, SQL) ? sumTarget(field) : undefined;
       if (target) out[key] = target === "*" ? members.length : members.filter((member: Joined) => cellOf(target, member) !== null).length;
       else if (minColumn) { const values = members.map((member: Joined) => cellOf(minColumn, member)).filter((value): value is NonNullable<Cell> => value !== null); if (values.length === 0) out[key] = null; else { let lowest = values[0]; for (const value of values) { const a = comparable(value); const b = comparable(lowest); if (a !== null && b !== null && a < b) lowest = value; } out[key] = lowest; } }
+      else if (sumColumn) out[key] = members.reduce((total: number, member: Joined) => total + (Number(cellOf(sumColumn, member)) || 0), 0);
       else if (is(field, Column)) out[key] = members[0] ? structuredClone(cellOf(field, members[0])) : null;
       else if (is(field, SQL)) out[key] = members[0] ? textProjection(field, members[0]) : null;
       else return fail(`computed projection ${key}`);

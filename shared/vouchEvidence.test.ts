@@ -1,5 +1,6 @@
 // VOUCH-contracts (D-572, packet docs/plans/VOUCH-evidence.md): pure shared contracts for the
-// referrer evidence view. The switch starts off; the copy is closed and honest (no score, rank,
+// referrer evidence view. The switch is on since VOUCH-evidence (false is the one-line rollback);
+// the copy is closed and honest (no score, rank,
 // employment claim or promise); the brief and evidence shapes are strict; the intro-call helper
 // only drafts an editable message for the next two business days in the sender's time zone.
 import { describe, expect, it } from "vitest";
@@ -60,8 +61,8 @@ const evidence = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("VOUCH-evidence switch, limits and honest copy", () => {
-  it("starts off and pins the limits from the packet", () => {
-    expect(VOUCH_EVIDENCE_ENABLED).toBe(false);
+  it("is on and pins the limits from the packet", () => {
+    expect(VOUCH_EVIDENCE_ENABLED).toBe(true);
     expect(VOUCH_MAX_VERIFIED_EMPLOYERS).toBe(5);
     expect(VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST).toBe(3);
     expect(VOUCH_AI_BRIEF_MAX_MATCHED).toBe(3);

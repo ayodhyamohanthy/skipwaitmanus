@@ -34,150 +34,34 @@ describe("public crawl coverage", () => {
     expect(robots).toContain("Sitemap: https://skipwait.me/sitemap.xml");
   });
 });
-describe("sitemap.xml function at runtime", () => {
+describe("sitemap.xml function at runtime (D-545)", () => {
   const contextFor = (url: string, env: Record<string, string> = {}) => ({ request: new Request(url), env } as never);
-  // The released switch is on; the rollback (off) keeps the legacy company list, so it is exercised here explicitly.
-  async function loadOff() {
-    vi.resetModules();
-    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: false }));
-    return await import("../functions/sitemap.xml");
-  }
-  afterEach(() => { vi.doUnmock("../shared/companySeo"); vi.resetModules(); });
 
-  it("lists live jobs and companies, stamped with the read outcome", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/api/jobs/sitemap")) return new Response(JSON.stringify({ total: 1, page: 0, pageSize: 10000, jobs: [{ id: 7, lastmod: "2026-10-20" }] }), { status: 200 });
-      if (url.endsWith("/api/companies")) return new Response(JSON.stringify({ companies: [{ slug: "wipro" }] }), { status: 200 });
-      throw new Error(`unexpected fetch ${url}`);
-    }));
-    const { onRequest } = await loadOff();
-    const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-    expect(body).toContain("<loc>https://skipwait.me/jobs?job=7</loc>");
-    expect(body).toContain("<lastmod>2026-10-20</lastmod>");
-    expect(body).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
-    expect(body).toContain("<!-- live: jobs=1 (ok), companies=1 (ok), api=https://skipwait.me -->");
-    vi.unstubAllGlobals();
-  });
-
-  it("a failed API read is loud: logged and stamped, never a silent drop", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("blocked", { status: 403 })));
-    const { onRequest } = await loadOff();
-    const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-    expect(body).toContain("<!-- live: jobs=0 (http-403), companies=0 (http-403)");
+  it("serves the sitemap index listing the page and job child sitemaps", async () => {
+    const { onRequest } = await import("../functions/sitemap.xml");
+    const response = await onRequest(contextFor("https://skipwait.me/sitemap.xml"));
+    const body = await response.text();
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    expect(body).toContain("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+    expect(body).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
+    expect(body).toContain("<loc>https://skipwait.me/sitemap-jobs.xml</loc>");
+    expect(body).toContain("<!-- live: pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, api=https://skipwait.me -->");
     expect(body).not.toContain("/jobs?job=");
-    expect(errorSpy).toHaveBeenCalled();
-    vi.unstubAllGlobals();
-    errorSpy.mockRestore();
-  });
-});
-
-describe("sitemap.xml function with company SEO enabled", () => {
-  const contextFor = (url: string, env: Record<string, string> = {}) => ({ request: new Request(url), env } as never);
-  const NOW = Date.now();
-  const CHECKED = new Date(NOW - 2 * 60 * 60 * 1000).toISOString();
-  const GENERATED = new Date(NOW - 60 * 1000).toISOString();
-  const EXPIRES = new Date(NOW + 60 * 60 * 1000).toISOString();
-  const LASTMOD = new Date(NOW - 24 * 60 * 60 * 1000).toISOString();
-
-  function publication(slug: string, domain: string, lastmod: string | null = LASTMOD) {
-    return {
-      version: 1 as const, lastmod,
-      document: {
-        version: 1 as const, state: "ready" as const,
-        identity: { kind: "directory" as const, slug, domain }, canonicalPath: `/explore/${slug}`,
-        name: slug === "acme" ? "Acme" : "Zeta", officialWebsite: `https://${domain}/`,
-        jobs: [{
-          id: "role-1", sourceKey: "careers", title: "Software Engineer", locations: ["Remote"],
-          level: 2, jobFunction: null, publishedAt: null, applyUrl: `https://${domain}/careers/role-1`,
-        }],
-        sources: [{ key: "careers", provider: "greenhouse" as const, boardUrl: `https://${domain}/careers`, checkedAt: CHECKED }],
-        checkedAt: CHECKED, total: 1, truncated: false,
-        generatedAt: GENERATED, validUntil: EXPIRES, digest: "a".repeat(64),
-        presence: "unknown" as const, indexable: true,
-      },
-    };
-  }
-
-  afterEach(() => {
-    vi.doUnmock("../shared/companySeo");
-    vi.resetModules();
-    vi.unstubAllGlobals();
+    expect(body).not.toContain("<url>");
   });
 
-  async function loadEnabled() {
-    vi.resetModules();
-    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: true }));
-    return await import("../functions/sitemap.xml");
-  }
-
-  it("consumes the paginated publication feed only, with content lastmod and no legacy company call", async () => {
-    const requested: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      requested.push(url);
-      if (url.includes("/api/jobs/sitemap")) return new Response(JSON.stringify({ total: 0, jobs: [] }), { status: 200 });
-      if (url === "https://skipwait.me/api/company-seo/publications") {
-        return new Response(JSON.stringify({
-          version: 1, publications: [publication("acme", "acme.com")], nextCursor: "acme.com",
-        }), { status: 200 });
-      }
-      if (url === "https://skipwait.me/api/company-seo/publications?cursor=acme.com") {
-        return new Response(JSON.stringify({
-          version: 1, publications: [publication("zeta", "zeta.com", null)], nextCursor: null,
-        }), { status: 200 });
-      }
-      throw new Error(`unexpected fetch ${url}`);
-    }));
-    const { onRequest } = await loadEnabled();
-    const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-    expect(body).toContain("<!-- live: jobs=0 (ok), companies=2 (seo:ok), api=https://skipwait.me -->");
-    expect(body).toContain("<loc>https://skipwait.me/explore/acme</loc>");
-    expect(body).toContain(`<lastmod>${LASTMOD}</lastmod>`);
-    expect(body).toContain("<loc>https://skipwait.me/explore/zeta</loc>");
-    expect(body).not.toContain("zeta.com</loc>\n    <lastmod>");
-    expect(body).toContain("<loc>https://skipwait.me/</loc>");
-    expect(requested.some(url => url.endsWith("/api/companies"))).toBe(false);
-    expect(requested.filter(url => url.includes("/api/company-seo/publications"))).toHaveLength(2);
-  });
-
-  it("omits failed, invalid, repeated-cursor and timed-out feeds loudly", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("keeps the configured API origin in the note and makes no live fetch", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
     try {
-      const cases: Array<[string, () => Promise<Response>, string]> = [
-        ["http failure", async () => new Response("down", { status: 503 }), "seo:http-503"],
-        ["invalid page", async () => new Response(JSON.stringify({ version: 1, publications: [{ ...publication("acme", "acme.com"), document: { ...publication("acme", "acme.com").document, validUntil: new Date(NOW - 1000).toISOString() } }], nextCursor: null }), { status: 200 }), "seo:invalid"],
-        ["timeout", async () => { const error = new Error("timed out"); error.name = "TimeoutError"; throw error; }, "seo:timeout"],
-      ];
-      for (const [label, publicationFetch, note] of cases) {
-        vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-          const url = String(input);
-          if (url.includes("/api/jobs/sitemap")) return new Response(JSON.stringify({ total: 0, jobs: [] }), { status: 200 });
-          if (url.includes("/api/company-seo/publications")) return await publicationFetch();
-          throw new Error(`unexpected fetch ${url} (${label})`);
-        }));
-        const { onRequest } = await loadEnabled();
-        const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-        expect(body, label).toContain(`companies=0 (${note})`);
-        expect(body, label).not.toContain("/explore/acme");
-        expect(body, label).toContain("<loc>https://skipwait.me/</loc>");
-      }
-      // A cursor that never advances is refused instead of looping forever.
-      vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.includes("/api/jobs/sitemap")) return new Response(JSON.stringify({ total: 0, jobs: [] }), { status: 200 });
-        if (url.includes("/api/company-seo/publications")) {
-          return new Response(JSON.stringify({ version: 1, publications: [publication("acme", "acme.com")], nextCursor: "acme.com" }), { status: 200 });
-        }
-        throw new Error(`unexpected fetch ${url}`);
-      }));
-      const { onRequest } = await loadEnabled();
-      const repeated = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
-      expect(repeated).toContain("companies=0 (seo:invalid)");
-      expect(errorSpy).toHaveBeenCalled();
+      const { onRequest } = await import("../functions/sitemap.xml");
+      const response = await onRequest(contextFor("https://skipwait.me/sitemap.xml", { API_ORIGIN: "https://api.example.test" }));
+      const body = await response.text();
+      expect(body).toContain("api=https://api.example.test");
+      expect(body).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
+      expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
-      errorSpy.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });

@@ -64,7 +64,7 @@ describe("jobs-results loading and recovery", () => {
     expect(screen.getByRole("button", { name: "Reset search" })).toBeTruthy();
     fireEvent.click(container.querySelector<HTMLButtonElement>("[data-g-primary]") ?? screen.getAllByRole("button", { name: "Paste a job link" })[1]);
     expect(go).toHaveBeenCalledWith("/start");
-    expect(localStorage.getItem("skipwait-job-source")).toBe("sample");
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
   });
 
   it("keeps search/filter intent and retries a gateway error without ever calling it zero matches", async () => {
@@ -107,18 +107,18 @@ describe("jobs-results loading and recovery", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("retains cached jobs/counts offline and disables rather than spins the next-page action", async () => {
+  it("retains cached jobs/counts offline and disables numbered page links rather than spinning", async () => {
     const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 80, nextOffset: 50 });
-    client.setQueryData(["jobs-results", { q: "" }], { pages: [page], pageParams: [0] });
+    client.setQueryData(["jobs-results", { q: "" }, 1], page);
     offline(); const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock); mount();
     expect(screen.getByText(/Showing cached results/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
-    const more = screen.getByRole("button", { name: "Load more roles" });
-    expect(more.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(more); expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.queryByRole("status", { name: "Loading more roles" })).toBeNull();
+    const next = screen.getByRole("link", { name: "Next page" });
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(next); expect(fetchMock).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get("page")).toBeNull();
     act(() => { online = true; onlineManager.setOnline(true); window.dispatchEvent(new Event("online")); });
-    await waitFor(() => expect(more.getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(next.getAttribute("aria-disabled")).toBeNull());
   });
 
   it("makes retry inert and explained while offline after an error", async () => {
@@ -127,15 +127,17 @@ describe("jobs-results loading and recovery", () => {
     expect(screen.getByRole("button", { name: "Try again" }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("retains already loaded jobs after a next-page failure and retries that same offset", async () => {
+  it("keeps the page address and filters after a next-page failure, then retries that same offset", async () => {
     const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 51, nextOffset: 50 });
-    client.setQueryData(["jobs-results", { q: "" }], { pages: [page], pageParams: [0] });
+    client.setQueryData(["jobs-results", { q: "" }, 1], page);
     let reads = 0;
     const fetchMock = routed(() => (reads++ === 0 ? jsonResponse({}, 503) : jsonResponse(resultPage({ jobs: [resultJob(51)], total: 51 }))));
     vi.stubGlobal("fetch", fetchMock); mount();
-    fireEvent.click(screen.getByRole("button", { name: "Load more roles" }));
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    fireEvent.click(screen.getByRole("link", { name: "Next page" }));
     await screen.findByRole("alert");
-    expect(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get("page")).toBe("2");
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
     expect(resultReads(fetchMock).every(url => url.endsWith("offset=50"))).toBe(true);

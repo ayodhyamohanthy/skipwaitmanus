@@ -194,7 +194,16 @@ try {
         }
       });
       const page = await context.newPage();
-      page.on("console", message => { if (closing) return; const diagnostic = consoleDiagnostic(message); if (diagnostic) addDiagnostic(result, diagnostic); });
+      page.on("console", message => {
+        if (closing) return;
+        const diagnostic = consoleDiagnostic(message);
+        if (!diagnostic) return;
+        // The app's QueryCache logs a failed read as "[API Query Error] ...". A read this
+        // harness made fail on purpose (the catalog outage/offline states) is expected,
+        // exactly like its expected http-error and request-failed diagnostics.
+        const fromExpectedFailure = diagnostic.kind === "console-error" && message.text().startsWith("[API Query Error]") && controller.calls.some(call => call.expectedFailure);
+        addDiagnostic(result, fromExpectedFailure ? { ...diagnostic, expected: true } : diagnostic);
+      });
       page.on("pageerror", error => { if (!closing) addDiagnostic(result, { kind: "page-error", expected: false, message: safeMessage(error.message) }); });
       page.on("requestfailed", request => {
         if (closing) return;

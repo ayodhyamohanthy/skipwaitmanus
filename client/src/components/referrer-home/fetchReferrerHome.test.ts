@@ -112,6 +112,48 @@ describe("fetchReferrerHome", () => {
     expect(fallback.access.openReferralsAvailable).toBe(false);
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/company-referrals/access?openReferrals=1"))).toBe(true);
   });
+
+  // BUG-3347: the same bundle/fallback answer carries whether candidate search can be requested at all.
+  it("carries the candidate-search verdict from the bundle and asks for it on the separate fallback", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(bundle({ access: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", referrerSearchAvailable: true } }))));
+    expect((await fetchReferrerHome(async () => null)).access.referrerSearchAvailable).toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => json(bundle({ access: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", referrerSearchAvailable: false } }))));
+    expect((await fetchReferrerHome(async () => null)).access.referrerSearchAvailable).toBe(false);
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("home-bundle")) return json({ error: "Not found" }, 404);
+      if (url.includes("company-referrals/access")) return json({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", referrerSearchAvailable: false });
+      if (url.includes("referrer-preferences")) return json({ preferences: { referralCapacity: 3 } });
+      if (url.includes("inbox")) return json({ requests: [] });
+      return json({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const fallback = await fetchReferrerHome(async () => null);
+    expect(fallback.access.referrerSearchAvailable).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/company-referrals/access?openReferrals=1&referrerSearch=1"))).toBe(true);
+  });
+
+  // D-057 (D-901): a personal-login session needs the in-session work-email step-up before the gated reads; the
+  // home data carries that verdict instead of rejecting on them, so the home page can show the step-up in place.
+  it("carries codeRequired from the bundle", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(bundle({ access: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: true } }))));
+    expect((await fetchReferrerHome(async () => null)).access.codeRequired).toBe(true);
+  });
+
+  it("returns codeRequired without touching the gated inbox reads when the bundle is refused", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("home-bundle")) return json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
+      if (url.includes("company-referrals/access")) return json({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: true });
+      return json({ requests: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const data = await fetchReferrerHome(async () => null);
+    expect(data.access.verified).toBe(true);
+    expect(data.access.codeRequired).toBe(true);
+    expect(data.fresh).toEqual([]);
+    expect(data.completed).toEqual([]);
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.some(url => url.includes("/api/company-referrals/inbox") || url.includes("/api/referrer-preferences"))).toBe(false);
+  });
 });
 
 describe("fetchReferrerHome with a prefetched bundle", () => {
