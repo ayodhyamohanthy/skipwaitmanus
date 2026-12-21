@@ -152,4 +152,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-typos: todo — registered by CEO review (D-999), 2026-12-21.
+- SEARCH-role-typos: todo — registered by CEO review (D-515 stand-in), 2026-12-21, without a decision row: D-999 on main is the `P0-email-code-server` unblock ruling and the register parser still accepts three digits until `PROCESS-decision-id-4digit` lands.
