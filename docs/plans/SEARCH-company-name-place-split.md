@@ -154,5 +154,12 @@ Owns: `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/searc
 
 ## Status
 
-- SEARCH-company-name-place-split: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — row
-  registered by D-979 (CEO review); live evidence above; build pending.
+- SEARCH-company-name-place-split: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — branch
+  agent/queue/search-company-name-place-split; row registered by D-979 (CEO review); live evidence
+  above; build in progress.
+- Evidence — SEARCH-company-name-place-split — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21
+  Branch agent/queue/search-company-name-place-split @ 88d3d924a, merged with origin/main aa9bddfed
+  Red first: 20 failing before the fix in server/locationSearch.test.ts, server/search.test.ts, server/jobExplorerStore.test.ts
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 1633 files passed / 28649 tests passed / 70 skipped / 9 failed (4 known local script flakes, 1 seekerAgentCircles flake passing alone, 4 server/deployTipOnly.test.ts pre-existing main failure from #4214 with fix PR #4216 open) · build 0
+  Live: pending deploy
+  Left out / follow-ups: none

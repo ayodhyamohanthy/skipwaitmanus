@@ -1,0 +1,82 @@
+# OUTCOME-capture-wire: the built outcome-capture sweep and one-tap prompt never run
+
+| Field | Value |
+|---|---|
+| Task / tier | `OUTCOME-capture-wire` / Tier 2 |
+| Lane / branch | `outcome-capture-wire` / `agent/queue/outcome-capture-wire` |
+| Packet | `docs/plans/OUTCOME-capture-wire.md` |
+| Checked | main `aa9bddfed`, D-985 |
+| Depends on | none (`OUTCOME-capture` is done) |
+
+## Why
+
+`OUTCOME-capture` (D-558, PR #3064) built the timed, consented one-tap "any news?" prompt after
+Referred — 14/30/60 days, D-060 one prompt per person per UTC day, stop at the first reported
+outcome, private answer — and its row is `done`. The two pieces that make it run were left outside
+that row's `owns`, and no row or pull request has picked them up:
+
+- **The sweep is never scheduled.** `server/outcomeCapture.ts:112` exports
+  `createOutcomeCaptureSweep` and `:163` `runOutcomeCaptureSweep`, but
+  `server/scheduledJobRegistry.ts:60` (`SCHEDULED_JOBS`) does not import or register it and
+  `shared/scheduledJobs.ts:10` (`SCHEDULED_JOB_NAMES`) does not list it. Nothing else calls the
+  sweep (`grep -rn "runOutcomeCaptureSweep|createOutcomeCaptureSweep"` matches only the module and
+  its test), so no notification row is claimed, no prompt email is sent and no prompt is ever due.
+- **The one-tap prompt is never mounted.** `client/src/components/outcome-capture/OutcomeCapturePrompt.tsx:60`
+  is imported only by its own test. `client/src/pages/conversation/SeekerConversation.tsx:265` and
+  `client/src/pages/conversation/ReferrerConversation.tsx:366` mount `OutcomePanel` when the request
+  is accepted, but not `OutcomeCapturePrompt`, so even a person who opens the conversation sees no
+  prompt.
+
+The row's own status line says so: `docs/plans/FEATURE-map-gaps.md:111` — "Wiring the sweep into
+the scheduled registry and mounting the prompt in the conversations are outside this row's owns;
+1280/390 captures and the live check remain pending." `docs/plans/GOAL_UI_COVERAGE.md:283` already
+claims the prompt is mounted in both conversations, which is drift. Live 21 Dec 2026: the live
+entry bundle `assets/index-C5wxhIhz.js` has no "Any news on your referral" copy and the live API
+(`d9d5eb90d`) has no outcome-capture job.
+
+No open row or pull request covers it: `OUTCOME-capture` is done, `OUTCOME-referrer-notify-wire`
+(D-556) wired the separate outcome-referrer notice, `OUTCOME-tracking` (D-426) is the outcome
+report itself, and open PRs checked 21 Dec 2026 have no outcome-capture wiring.
+
+## What to build (`owns`)
+
+- **`server/scheduledJobRegistry.ts`**: register `outcome-capture-sweep` in `SCHEDULED_JOBS`
+  (hourly `windowMs: 60 * MINUTE`, `leaseMs: 5 * MINUTE`, description ≤ 200 chars) calling
+  `createOutcomeCaptureSweep()`; place it before the two search sweeps that stay last
+  (`board-discovery-sweep`, `jobs-index-sweep`).
+- **`shared/scheduledJobs.ts`**: add `"outcome-capture-sweep"` to `SCHEDULED_JOB_NAMES` in the same
+  position as the registry entry.
+- **`client/src/pages/conversation/SeekerConversation.tsx`**: mount
+  `<OutcomeCapturePrompt key={`capture-${request.id}`} requestId={request.id} viewer="seeker" companyName={company} />`
+  beside the accepted `OutcomePanel` (`:265`), only when the request is accepted/referred.
+- **`client/src/pages/conversation/ReferrerConversation.tsx`**: mount the same prompt with
+  `viewer="referrer"` beside the accepted `OutcomePanel` (`:366`).
+- **Red-first tests**: `server/scheduledJobRegistry.test.ts` (the job is registered, the names
+  match `SCHEDULED_JOB_NAMES`, the window/lease are valid, and with no database it reaches its
+  store and fails visibly rather than skipping as `flag_off`); the pinned job-name list in
+  `server/askExpirySweep.test.ts`; conversation tests (`SeekerConversation.goal.test.tsx` /
+  `ReferrerConversation.goal.test.tsx` or a new `outcomeCapture.mount.test.tsx`) proving the prompt
+  renders for an accepted request and not before acceptance.
+- **Docs**: correct `docs/plans/GOAL_UI_COVERAGE.md:283` (it is mounted after this row) and
+  `docs/plans/FEATURE-map-gaps.md:111` (wiring done), and update this packet's Status.
+- **Proof**: focused Vitest files, `pnpm check`, `pnpm build`, 1280/390 captures of an accepted
+  conversation showing the prompt, and a live readback after deploy (`GET /api/health` plus the
+  admin jobs status naming `outcome-capture-sweep`).
+
+Shares `server/scheduledJobRegistry.ts` and `shared/scheduledJobs.ts` with the open `PUSH-backend`
+row, and `client/src/pages/conversation/ReferrerConversation.tsx` with the open `REFER-packet` and
+`REFER-report-block-entry` rows (and `client/src/pages/conversation/` with `AUDIT-chat-money-guard`);
+whoever lands second merges current main and keeps both changes.
+
+## Never
+
+- Change the 14/30/60-day schedule, the D-060 daily cap, the stop-at-first-outcome rule, the
+  private answer write, the sharing rules (D-426/D-086), the copy or the outcome API.
+- Add a schema, migration, route, switch, environment key, dependency, price, money, login,
+  identity, privacy, legal or ranking-order change.
+- Send a prompt to a suspended person or share an answer with the partner or company.
+
+## Status
+
+- `OUTCOME-capture-wire`: registered by CEO review D-985 on 21 Dec 2026 (main `aa9bddfed`);
+  build not started.
