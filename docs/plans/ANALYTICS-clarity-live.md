@@ -1,4 +1,4 @@
-# ANALYTICS-clarity-live: the Clarity replay is still dark live after ANALYTICS-clarity-release was counted done (D-1033)
+# ANALYTICS-clarity-live: the Clarity replay is still dark live after ANALYTICS-clarity-release was counted done (D-1034)
 
 | Field | Value |
 |---|---|
@@ -8,7 +8,7 @@
 | Status | `owner` — release condition: the owner adds the public Clarity project id as the repository secret `VITE_CLARITY_PROJECT_ID`; then the row returns to `todo` for the live 1280/390 proof |
 | Depends on | none (`ANALYTICS-clarity-release` is done) |
 | Tracked issue | none (D-490 A5, D-481, D-881) |
-| Checked | main `ef8715fd9`, live web `7c7a3e437` (21 Dec 2026 18:29Z), D-1033 |
+| Checked | main `ef8715fd9`, live web `7c7a3e437` (21 Dec 2026 18:29Z), D-1034 |
 
 ## Why
 
