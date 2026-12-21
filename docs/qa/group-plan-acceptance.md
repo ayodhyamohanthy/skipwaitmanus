@@ -140,7 +140,7 @@ Candidate (`/groups/claim`, `/groups/permissions`, `client/src/pages/goal/groups
 
 ### Release and rollback checklist (after the owner's yes)
 
-1. After the owner records the one-line yes to the exact wording below, flip `GROUP_PLAN_ENABLED` to `"true"` in
+1. After the owner records the one-line yes to the exact wording above, flip `GROUP_PLAN_ENABLED` to `"true"` in
    `wrangler.jsonc` vars and `VITE_GROUP_PLAN` to `"true"` in the Pages build env; keep
    `GROUP_DELEGATED_SEND_ENABLED` `"false"` until the owner's separate yes on delegated send. Update the
    `server/configContract.test.ts` pin to `"true"` in the same pull request.
