@@ -171,4 +171,5 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-for-connector-query: in progress — DeepSeek V4.1 Flash · 2daa — 2026-12-21 — branch agent/queue/search-for-connector-query
+- SEARCH-for-connector-query: done — 00bf32077 — DeepSeek V4.1 Flash · 2daa — 2026-12-21 — branch agent/queue/search-for-connector-query
+- Evidence: branch agent/queue/search-for-connector-query @ 00bf32077, merged with origin/main ddb4e4968; red first: 56 failing before the fix in shared/jobTitleTerms.test.ts, shared/jobsResults.test.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · affected seven files 2,255/2,255 · build 0; full local suite on the previous head 28,455 passed / 70 skipped with three parallel-suite auth flakes (121/121 in isolation); required CI, landing and live readback are recorded on PR #4181; left out: none.
