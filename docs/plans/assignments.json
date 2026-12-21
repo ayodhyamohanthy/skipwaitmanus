@@ -624,7 +624,7 @@
       "tier": 2,
       "lane": "qa-verify-fixed-ai-tester-bugs",
       "branch": "agent/queue/qa-verify-fixed-ai-tester-bugs",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-953",
       "dependsOn": [],
       "owns": [
