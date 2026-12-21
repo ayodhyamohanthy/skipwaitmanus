@@ -33696,7 +33696,7 @@
       "tier": 2,
       "lane": "search-careers-refusal-none",
       "branch": "agent/queue/search-careers-refusal-none",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-991",
       "dependsOn": [],
       "epic": "ROADMAP",
