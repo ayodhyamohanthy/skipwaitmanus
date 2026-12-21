@@ -46,4 +46,4 @@ No schema, migration, route, switch, environment key, dependency, price, money, 
 
 ## Status
 
-- SEARCH-discovery-novalue-snak: todo — registered by CEO review (D-085; no new decision row because the register parser rejects D-1000 until PROCESS-decision-id-4digit lands) — 2026-12-21.
+- SEARCH-discovery-novalue-snak: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · b3f2 — 2026-12-21 — branch agent/queue/search-discovery-novalue-snak.
