@@ -39,10 +39,14 @@ permissions:
 
 jobs:
   # P1-deploy-green-gate (#748): nothing deploys until CI has passed on this exact
-  # commit. It waits for CI and refuses on red, cancelled, skipped, missing, still
-  # running at the timeout, a GitHub error, or a commit a newer successful deploy
-  # has already moved past. Manual recovery: dispatch this workflow on main once
-  # main's CI is green (dispatch CI on main first if the tip skipped CI).
+  # commit. It reads that commit's existing CI conclusion rather than requiring a
+  # new run, and it refuses on red, missing, still running at the timeout, a GitHub
+  # error, or a commit a newer successful deploy has already moved past. A cancelled
+  # or skipped CI run reached no verdict, so it does not count either way: a green run
+  # of the same commit still releases it, and a commit whose runs were all cancelled
+  # or skipped is refused with the dispatch that would test it. Manual recovery:
+  # dispatch this workflow on main once main's CI is green (dispatch CI on main first
+  # if the tip skipped CI).
   release-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
