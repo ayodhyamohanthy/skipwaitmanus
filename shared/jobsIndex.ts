@@ -44,6 +44,13 @@ export const JOBS_INDEX_COMPANY_ADDED_ACTION = "jobs_index.company_added";
 export const JOBS_INDEX_SOURCE_ADDED_ACTION = "jobs_index.source_added";
 export const JOBS_INDEX_CHECKED_ACTION = "jobs_index.checked";
 
+/**
+ * D-607: the recorded lane's own attempt record. A board the seed names is read once even while the shared answer
+ * cache still holds an older "no board" for that domain (a company the sweep gave up on before its board was
+ * recorded), and the lane's own answer then keeps it quiet for the same recheck window.
+ */
+export const JOBS_INDEX_RECORDED_CHECKED_ACTION = "jobs_index.recorded_checked";
+
 export const JOBS_INDEX_PROVIDERS = jobCatalogProviderSchema.options;
 export const jobsIndexProviderSchema = jobCatalogProviderSchema;
 export type JobsIndexProvider = z.infer<typeof jobsIndexProviderSchema>;
