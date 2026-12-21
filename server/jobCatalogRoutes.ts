@@ -250,7 +250,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
           snippet: job.snippet, publishedAt: job.publishedAt,
         })),
         nextCursor,
-        ...(cursor === null ? {} : { total: filtered.length }),
+        // Owner, 21 Dec 2026: the first page used to omit the total, so a company with 83 roles answered 50 rows
+        // and nothing said there were more. The page read "50 jobs loaded" with no denominator and a reader could
+        // not tell a complete list from a truncated one. The total is the true count of matching open roles on
+        // every page; the rest stay reachable through nextCursor.
+        total: filtered.length,
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,

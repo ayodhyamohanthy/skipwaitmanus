@@ -302,12 +302,16 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(filtered.body.jobs.every((j: { title: string; level: number }) => /analyst/i.test(j.title) && j.level === 2)).toBe(true);
   });
 
-  it("D-872: a plain company jobs call keeps its six keys and omits total", async () => {
+  it("carries the matching total on a plain call too, so a 50-row page is never mistaken for the whole list", async () => {
+    // Owner, 21 Dec 2026: D-872 kept total opt-in (cursor only) to leave the plain call's six keys untouched, and
+    // the effect was a silent cap - a company with 83 roles answered 50 rows and nothing said there were more.
+    // total is additive, so a consumer that ignores it is unaffected; the owner's instruction supersedes the
+    // opt-in clause. This is the assertion that changed.
     const { app } = appWith({}, [jobRow()]);
     const res = await request(app).get("/api/companies/acme/jobs");
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body).sort()).toEqual(["completeness", "facets", "jobs", "nextCursor", "source", "syncedAt"]);
-    expect(res.body).not.toHaveProperty("total");
+    expect(Object.keys(res.body).sort()).toEqual(["completeness", "facets", "jobs", "nextCursor", "source", "syncedAt", "total"]);
+    expect(res.body.total).toBe(1);
     companyJobsResponseSchema.parse(res.body);
   });
 
@@ -334,7 +338,7 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     companyJobsResponseSchema.parse(filtered.body);
     const filteredPlain = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1");
     expect(filteredPlain.body.jobs).toHaveLength(6);
-    expect(filteredPlain.body).not.toHaveProperty("total");
+    expect(filteredPlain.body.total).toBe(6);
     expect(filtered.body.total).toBe(filteredPlain.body.jobs.length);
   });
 
@@ -633,5 +637,21 @@ describe("a verified source that has written no rows is not complete (owner, 21 
     expect(rowsRes.status).toBe(200);
     expect(rowsRes.body.completeness).toBe("complete");
     expect(rowsRes.body.jobs.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a company with more roles than one page says so (owner, 21 Dec 2026)", () => {
+  it("answers 50 rows with the true total and a cursor to the rest", async () => {
+    const many = Array.from({ length: 83 }, (_, i) => jobRow({ id: i + 1, externalId: String(i + 1) }));
+    const { app } = appWith({}, many);
+    const first = await request(app).get("/api/companies/acme/jobs");
+    expect(first.status).toBe(200);
+    expect(first.body.jobs).toHaveLength(50);
+    expect(first.body.total).toBe(83);
+    expect(first.body.nextCursor).toBe("50");
+    const second = await request(app).get("/api/companies/acme/jobs?cursor=50");
+    expect(second.body.jobs).toHaveLength(33);
+    expect(second.body.total).toBe(83);
+    expect(second.body.nextCursor).toBeNull();
   });
 });
