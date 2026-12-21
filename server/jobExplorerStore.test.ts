@@ -4071,3 +4071,31 @@ describe("SEARCH-place-typo-query (D-960): a misspelled place in the query answe
     expect(result.total).toBe(333);
   });
 });
+
+describe("SEARCH-region-phrase-query (D-958): a trailing region phrase answers the Location filter's jobs", () => {
+  it.each([
+    ["engineer in north america", "engineer", "north america"],
+    ["software engineer in north america", "software engineer", "north america"],
+    ["engineer in south america", "engineer", "south america"],
+    ["engineer in central america", "engineer", "central america"],
+    ["engineer in middle east", "engineer", "middle east"],
+    ["engineer in latin america", "engineer", "latin america"],
+  ] as const)("q=%j answers the same catalog jobs as q=%j&location=%j with splitQuery %j", async (q, role, place) => {
+    const options = () => ({ total: 10, vocabulary: [{ locations: `["${place}"]`, workMode: "hybrid" }] });
+    const splitTest = fixture(options());
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(query({ q }));
+    const explicitTest = fixture(options());
+    const explicit = await explicitTest.store.results(query({ q: role, location: place }));
+    expect(split.splitQuery).toBe(role);
+    expect(split.splitLocation).toBe(place);
+    expect(split.total).toBe(10);
+    expect(explicit.splitQuery).toBeUndefined();
+    expect(explicit.splitLocation).toBeUndefined();
+    expect(explicit.total).toBe(split.total);
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+});
