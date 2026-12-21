@@ -1,4 +1,6 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
+import { reconcileParkedInvoices } from "./billingReviewReconcile";
+import { createDrizzleReconcileStore } from "./billingReviewReconcileStore";
 import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
@@ -154,6 +156,16 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createDailyOpsCheck(),
   },
   { name: "billing-review-retry", description: "Retries durable billing review notifications; expired ambiguous submissions need operator reconciliation", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: () => runBillingReviewOutbox() },
+  {
+    // PAY-invoice-reconcile (owner, 22 Dec 2026): a parked row is a question waiting for an answer, not a verdict.
+    // Invoice #1 was parked at 23:21:05Z and the plan it paid for was granted at 00:00:22Z, and nothing ever went back.
+    // This sweep answers the question again, resolves only rows whose reason is gone, and records the evidence.
+    name: "billing-review-reconcile",
+    description: "Re-checks parked billing rows and resolves only those whose reason is gone, recording the evidence that closed each one",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: () => reconcileParkedInvoices(createDrizzleReconcileStore()),
+  },
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
