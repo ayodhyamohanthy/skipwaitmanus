@@ -28755,7 +28755,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-bare-jobs-query.md",
       "syncedTo": "D-955",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
