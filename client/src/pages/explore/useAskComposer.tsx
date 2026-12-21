@@ -62,6 +62,9 @@ import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReaso
 import type { AskCostRetry, AskResume, AskSentView } from "./AskDrawer";
 import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend";
 import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FIX, UNREADABLE_JOB_LINK_HINT, type AskCostQuote, type LinkHint } from "./findModel";
+import { companyQueryFromLink, pickVerifiedDiscovered } from "./linkCompanyResolve";
+import { captureClientError } from "@/lib/sentry";
+import { fetchUniversalSearch } from "./universalSearch";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
@@ -604,6 +607,47 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // D-781: a forbidden-host link with no resolved company can never match one,
   // so the existing link-block reason carries the honest message before sign-in.
   const unreadableLink = isUnreadableJobLink(url, linkCompany);
+  // SCORECARD-ask-unlisted (owner, 21 Dec 2026): an unmatched link opens the door itself. With a valid
+  // link and no company, ask the same worldwide search the Explore box asks for the name the link implies;
+  // a candidate that search verified becomes this request's company, so the send goes out flagged for
+  // coverage instead of stopping at a list the employer is not on. Nothing verified keeps the honest copy:
+  // no domain is invented here, because the server refuses a pair it cannot verify.
+  const resolvedLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (!DISCOVERED_REQUEST_ENABLED || !isAskPage) return undefined;
+    if (discoverySelection || directoryCompany) return undefined;
+    const query = companyQueryFromLink(url);
+    if (!query) return undefined;
+    const key = `${query}|${url.trim()}`;
+    if (resolvedLink.current === key) return undefined;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      resolvedLink.current = key;
+      void fetchUniversalSearch(query, "", "off", controller.signal)
+        .then(response => {
+          // A directory company in the answer means this is an ordinary directory request: it keeps its
+          // normal shape, its normal copy and its normal send. Only a link for a company we do not hold
+          // is switched into discovered mode (SCORECARD-ask-unlisted, review verdict 1).
+          if (response.companies.length > 0) return;
+          const candidate = pickVerifiedDiscovered(query, response.discovered, url);
+          if (candidate) { setDiscoverySelection(candidate); return; }
+          // A clean answer with no verified candidate is not a failure: the honest copy is the outcome, and
+          // the count is what tells us whether the worldwide search is earning its keep on this path.
+          trackClarityEvent("ask_link_resolve_unresolved");
+        })
+        .catch(error => {
+          // HARDEN-ask-link-resolve (owner, 21 Dec 2026): an answer that is refused or fails the route's
+          // strict schema used to vanish in a bare catch, so schema drift looked like a field that did
+          // nothing. It is a failure we own, so it is reported as one. The person still sees the honest
+          // copy and nothing is guessed: no company is set on this path.
+          if (controller.signal.aborted) return;
+          captureClientError(error, { area: "ask_link_resolve", stage: "search" });
+          trackClarityEvent("ask_link_resolve_failed");
+        });
+    }, 400);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [url, discoverySelection, directoryCompany, isAskPage]);
+
   const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted);
   // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
   // makes no request and changes no check until the release row flips it. On a
