@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import {
   bugIssueBranch,
+  bugIssueBranchHeadQuery,
+  bugIssueOwnBranchPull,
   bugIssueBranchMatches,
   bugIssueTask,
   bugIssueTaskFromBranch,
@@ -191,5 +193,34 @@ describe("PICKER-bug-post-fix-failure: the gates and the text accept the round b
     expect(rendered).toContain(task.branch);
     expect(rendered).toContain("Refs #2178");
     expect(rendered).toContain("Keep the issue open");
+  });
+});
+
+describe("PICKER-bug-fix-lookup: the issue's own branch pull request is looked up by head", () => {
+  const base = "agent/bug/2665-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms";
+  const head = `ayodhyamohanthy:${base}`;
+  const pull = (number: number, ref: string, extra: Record<string, unknown> = {}) => ({
+    number, state: "closed", merged_at: "2026-12-18T00:00:00Z", head: { ref }, merge_commit_sha: "e".repeat(40), body: "", ...extra,
+  });
+
+  it("builds the by-head closed query from the repo owner and branch, and null when it cannot", () => {
+    expect(bugIssueBranchHeadQuery({ repo: "ayodhyamohanthy/skipwaitmanus", branch: base }))
+      .toBe(`/pulls?state=closed&head=${encodeURIComponent(head)}&sort=updated&direction=desc&per_page=100`);
+    expect(bugIssueBranchHeadQuery({ repo: "ayodhyamohanthy/skipwaitmanus", branch: "agent/bug/x+y" }))
+      .toContain(encodeURIComponent("ayodhyamohanthy:agent/bug/x+y"));
+    expect(bugIssueBranchHeadQuery({ repo: "no-owner", branch: base })).toBeNull();
+    expect(bugIssueBranchHeadQuery({ repo: "o/r", branch: "" })).toBeNull();
+  });
+
+  it("takes the issue's own branch PR from the loaded page first, then the by-head lookup; an unreadable lookup is never an empty page", () => {
+    const mention = pull(3987, "agent/queue/qa-scheduled-capture-starvation");
+    const own = pull(3271, base);
+    expect(bugIssueOwnBranchPull({ branch: base, loaded: [mention, own] })).toEqual({ pull: own, unreadable: false });
+    expect(bugIssueOwnBranchPull({ branch: base, loaded: [mention], lookup: [own] })).toEqual({ pull: own, unreadable: false });
+    expect(bugIssueOwnBranchPull({ branch: base, loaded: [mention], lookup: null })).toEqual({ pull: null, unreadable: true });
+    expect(bugIssueOwnBranchPull({ branch: base, loaded: [mention], lookup: { message: "Bad credentials" } })).toEqual({ pull: null, unreadable: true });
+    expect(bugIssueOwnBranchPull({ branch: base, loaded: [mention], lookup: [] })).toEqual({ pull: null, unreadable: false });
+    // GitHub's head filter may return a prefix match; only the exact branch counts.
+    expect(bugIssueOwnBranchPull({ branch: base, lookup: [pull(3271, `${base}-2`)] })).toEqual({ pull: null, unreadable: false });
   });
 });

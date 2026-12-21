@@ -411,7 +411,7 @@ describe("D-510 device prompt orchestration", () => {
     expect(notify).toHaveBeenCalledWith("Google sign-in is not available right now.");
   });
 
-  it("shows why when the One Tap ceremony request cannot reach SkipWait", async () => {
+  it("fails quietly when the background One Tap ceremony request cannot reach SkipWait before any prompt", async () => {
     const { storage } = fixture();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     const notify = vi.fn();
@@ -419,7 +419,12 @@ describe("D-510 device prompt orchestration", () => {
       ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
       navigate: vi.fn(), notify, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
     });
-    expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("still notifies when a picked account's One Tap verify request cannot reach SkipWait", async () => {
+    const { notify } = await oneTapVerifyWith(async () => { throw new TypeError("Failed to fetch"); });
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED));
   });
 
   it("shows why when the Google One Tap script cannot load", async () => {

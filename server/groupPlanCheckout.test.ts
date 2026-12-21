@@ -200,21 +200,25 @@ function createFakeProvider(options: FakeProviderOptions = {}) {
   const createErrors = [...(options.createErrors ?? [])];
   const pageKey = (request: GroupCheckoutRequest, index: number) =>
     `page-${sha256(JSON.stringify({ intent: request.checkoutIntentId, orderId: request.orderId, index, component: request.components[index]?.id ?? "all" })).slice(0, 40)}`;
+  const pageKinds = new Map<string, "checkout_one_time" | "checkout_new">();
+  const kindOf = (component: ProviderComponent | undefined) => component?.kind === "recurring" ? "subscription" as const : "one_time" as const;
   const pagesFor = (request: GroupCheckoutRequest) => {
     if (options.planMode === "split") {
       return request.components.map((component, index) => ({
-        kind: "one_time" as const, components: [component], idempotencyKey: pageKey(request, index),
+        kind: kindOf(component), components: [component], idempotencyKey: pageKey(request, index),
       }));
     }
     return [{
-      kind: "one_time" as const, components: request.components,
+      kind: request.components.length === 1 ? kindOf(request.components[0]) : "one_time" as const, components: request.components,
       idempotencyKey: `page-${sha256(JSON.stringify({ intent: request.checkoutIntentId, orderId: request.orderId, all: request.components.map(component => component.id) })).slice(0, 40)}`,
     }];
   };
   const hostedFor = (request: GroupCheckoutRequest, page: { components: readonly ProviderComponent[]; idempotencyKey: string }) => {
     const hostedPageId = `hp_${sha256(JSON.stringify([page.idempotencyKey, page.components.map(component => component.id)])).slice(0, 20)}`;
+    const kind = kindOf(page.components[0]);
+    pageKinds.set(hostedPageId, kind === "subscription" ? "checkout_new" : "checkout_one_time");
     return {
-      kind: "one_time" as const, hostedPageId, checkoutUrl: `https://checkout.example.test/pay/${hostedPageId}`,
+      kind, hostedPageId, checkoutUrl: `https://checkout.example.test/pay/${hostedPageId}`,
       site: request.site, environment: request.environment, orderId: request.orderId,
       expectedProviderCustomerId: request.customer.id,
       componentIds: page.components.map(component => component.id), idempotencyKey: page.idempotencyKey,
@@ -242,7 +246,8 @@ function createFakeProvider(options: FakeProviderOptions = {}) {
       const nextError = createErrors.shift();
       if (nextError !== undefined) throw nextError;
       if (options.createPages) return options.createPages(request);
-      return pagesFor(request).map(page => hostedFor(request, page));
+      const pages = options.planMode === "real" ? planGroupCheckout(request, SITE).pages : pagesFor(request);
+      return pages.map(page => hostedFor(request, page));
     },
     async retrievePage(binding: { site: string; environment: "test" | "live"; orderId: string; checkoutIntentId: string; hostedPageId: string }, now: Date) {
       calls.retrievePage += 1;
@@ -251,7 +256,7 @@ function createFakeProvider(options: FakeProviderOptions = {}) {
       return {
         site: binding.site, environment: binding.environment, orderId: binding.orderId,
         checkoutIntentId: binding.checkoutIntentId, hostedPageId: binding.hostedPageId,
-        pageType: "checkout_one_time" as const, state: "created" as const,
+        pageType: pageKinds.get(binding.hostedPageId) ?? "checkout_one_time" as const, state: "created" as const,
         expiresAt: new Date(now.getTime() + 60_000),
         checkoutUrl: `https://checkout.example.test/pay/${binding.hostedPageId}`,
         canResume: true, providerCustomerId: null, invoice: null,
@@ -450,15 +455,26 @@ describe("GROUP-checkout local refusals before any provider action", () => {
 });
 
 describe("composition, reservation and provider price boundaries", () => {
-  it("keeps the provider adapter's plan/recurring refusal with zero HTTP, writes or reservation", async () => {
+  it("plans the real plan/recurring composition as a subscription page per plan component (GROUP-qa gap 2)", async () => {
     const world = setup({ provider: { planMode: "real" } });
     const result = await world.service.start({ scope: SCOPE, orderId: ORDER_ID, input: world.input });
-    expect(result).toMatchObject({ ok: false, code: "unsupported_composition", status: 409 });
-    expect(world.providerCalls).toEqual({ plan: 1, verifyPrices: 0, createPages: 0, retrievePage: 0 });
-    expect(world.foundingCalls.reserve).toBe(0);
-    expect(world.storeCalls.insertComponents).toBe(0);
-    expect(world.store.order.state).toBe("quoted");
-    expect(world.store.components).toHaveLength(0);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) return;
+    expect(result.pages).toHaveLength(1);
+    expect(world.providerCalls).toEqual({ plan: 1, verifyPrices: 1, createPages: 1, retrievePage: 0 });
+    expect(world.store.components).toHaveLength(1);
+    expect(world.store.components[0]).toMatchObject({ purpose: "plan", kind: "recurring" });
+  });
+
+  it("plans a plan plus referrals order as one subscription page and one one-time page (GROUP-qa gap 2)", async () => {
+    const quote = makeQuote({ recipients: [{ email: "a@example.com", plan: "early_to_mid", extras: [{ level: "mid", quantity: 2 }] }] });
+    const world = setup({ quote, provider: { planMode: "real" } });
+    const result = await world.service.start({ scope: SCOPE, orderId: ORDER_ID, input: world.input });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) return;
+    expect(result.pages).toHaveLength(2);
+    expect(world.store.components.map(component => `${component.purpose}:${component.kind}`).sort())
+      .toEqual(["plan:recurring", "referrals:one_time"]);
   });
 
   it("refuses a multi-component page before any provider action or reservation", async () => {

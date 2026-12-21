@@ -325,7 +325,6 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "HiBob", domain: "hibob.com", country: "GB" },
   { name: "Armis", domain: "armis.com", country: "US" },
   { name: "Tipalti", domain: "tipalti.com", country: "US" },
-  { name: "Razorpay", domain: "razorpay.com", country: "IN" },
   { name: "Swiggy", domain: "swiggy.com", country: "IN" },
   { name: "Zomato", domain: "zomato.com", country: "IN" },
   { name: "Flipkart", domain: "flipkart.com", country: "IN" },
