@@ -29147,7 +29147,7 @@
       "syncedTo": "D-963",
       "lane": "search-state-code-place-query",
       "branch": "agent/queue/search-state-code-place-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/locationSearch.ts",
