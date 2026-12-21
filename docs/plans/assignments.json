@@ -34986,7 +34986,7 @@
       "tier": 2,
       "lane": "picker-closure-needs-access",
       "branch": "agent/queue/picker-closure-needs-access",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/PICKER-closure-needs-access.md",
