@@ -11,6 +11,8 @@ prompt.
 - Captures: `no-referrer-1280.png` and `no-referrer-390.png`. Both show the invitation link
   `Work at Northstar Labs? Verify your work email to help.` (`href="/refer"`), the policy note and
   `Know someone at Northstar Labs? Share this page so your request reaches them sooner.`
+- URL: both widths stay at the canonical `/jobs/9001-senior-product-designer` (and the probe at
+  `/jobs/9002-staff-product-designer`); no redirect to the listing.
 - Measured: both elements inside the viewport at both widths, no horizontal overflow, no page
   errors, no unmocked API calls; the only optional 404s were the full-description endpoint and the
   device-auto-prompt availability read. The with-referrers probe rendered the invitation with

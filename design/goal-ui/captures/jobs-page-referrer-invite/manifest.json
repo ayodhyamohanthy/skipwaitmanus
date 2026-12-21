@@ -1,6 +1,6 @@
 {
   "kind": "synthetic-jobs-page-referrer-invite-fixture",
-  "generatedAt": "2026-12-21T07:49:18.843Z",
+  "generatedAt": "2026-12-21T07:56:50.047Z",
   "source": "dist/public production build with synthetic API fixtures; no sign-in, request send, payment or real account",
   "fixture": {
     "company": "Northstar Labs",
@@ -18,7 +18,7 @@
       "level": 5,
       "applyUrl": "https://careers.northstarlabs.example/jobs/9001",
       "snippet": "Shape the tools teams use every day, with a small product group and a direct line to customers.",
-      "publishedAt": "2026-12-19T07:49:13.743Z",
+      "publishedAt": "2026-12-19T07:56:45.471Z",
       "referrerPresence": "none",
       "employmentType": "full_time",
       "postedSalary": null
@@ -37,7 +37,7 @@
       "level": 5,
       "applyUrl": "https://careers.northstarlabs.example/jobs/9002",
       "snippet": "Lead product design across two teams, with a clear path from discovery to shipped work.",
-      "publishedAt": "2026-12-16T07:49:13.743Z",
+      "publishedAt": "2026-12-16T07:56:45.471Z",
       "referrerPresence": "present",
       "employmentType": "full_time",
       "postedSalary": null
@@ -58,7 +58,7 @@
           "level": 5,
           "applyUrl": "https://careers.northstarlabs.example/jobs/9001",
           "snippet": "Shape the tools teams use every day, with a small product group and a direct line to customers.",
-          "publishedAt": "2026-12-19T07:49:13.743Z",
+          "publishedAt": "2026-12-19T07:56:45.471Z",
           "referrerPresence": "none",
           "employmentType": "full_time",
           "postedSalary": null
@@ -77,7 +77,7 @@
           "level": 5,
           "applyUrl": "https://careers.northstarlabs.example/jobs/9002",
           "snippet": "Lead product design across two teams, with a clear path from discovery to shipped work.",
-          "publishedAt": "2026-12-16T07:49:13.743Z",
+          "publishedAt": "2026-12-16T07:56:45.471Z",
           "referrerPresence": "present",
           "employmentType": "full_time",
           "postedSalary": null
@@ -127,7 +127,7 @@
       "width": 1280,
       "height": 900,
       "path": "/jobs/9001-senior-product-designer",
-      "finalPath": "/jobs?job=9001",
+      "finalPath": "/jobs/9001-senior-product-designer",
       "file": "no-referrer-1280.png",
       "invitationText": "Work at Northstar Labs? Verify your work email to help.",
       "invitationHref": "/refer",
@@ -166,15 +166,15 @@
       "width": 1280,
       "height": 900,
       "path": "/jobs/9002-staff-product-designer",
-      "finalPath": "/jobs?job=9002",
+      "finalPath": "/jobs/9002-staff-product-designer",
       "invitationText": "Work at Northstar Labs? Verify your work email to help.",
       "invitationHref": "/refer",
       "noteVisible": true,
       "sharePromptVisible": false,
       "unmocked": [],
       "optionalNotFound": [
-        "GET /api/auth/device-auto-prompt/availability",
-        "GET /api/jobs/9002/description"
+        "GET /api/jobs/9002/description",
+        "GET /api/auth/device-auto-prompt/availability"
       ],
       "pageErrors": []
     },
@@ -183,7 +183,7 @@
       "width": 390,
       "height": 844,
       "path": "/jobs/9001-senior-product-designer",
-      "finalPath": "/jobs?job=9001",
+      "finalPath": "/jobs/9001-senior-product-designer",
       "file": "no-referrer-390.png",
       "invitationText": "Work at Northstar Labs? Verify your work email to help.",
       "invitationHref": "/refer",
@@ -222,7 +222,7 @@
       "width": 390,
       "height": 844,
       "path": "/jobs/9002-staff-product-designer",
-      "finalPath": "/jobs?job=9002",
+      "finalPath": "/jobs/9002-staff-product-designer",
       "invitationText": "Work at Northstar Labs? Verify your work email to help.",
       "invitationHref": "/refer",
       "noteVisible": true,
