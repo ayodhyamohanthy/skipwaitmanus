@@ -32,7 +32,6 @@ const PERSONAL_DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"
 const MAX_ATTEMPTS = 5;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
-const DEFAULT_COMPANY = "wipro";
 const INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
 /** Same key WorkEmailSignIn exports as coverageInviteSessionKey; kept local so this goal page reaches no unaudited module (D-241). */
 const COVERAGE_INVITE_SESSION_KEY = "skipwait:company-coverage-invite";
@@ -185,7 +184,7 @@ export default function GoalVerify() {
     ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
     : companies;
   const matchedCompany = companyParam ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam)) : undefined;
-  const selected = companies.find(item => item.slug === company) ?? matchedCompany ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0];
+  const selected = companies.find(item => item.slug === company) ?? matchedCompany;
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
@@ -355,7 +354,7 @@ export default function GoalVerify() {
               {directory.isError ? (
                 <GoalButton variant="primary" touch="large" busy={directory.isFetching} busyLabel="Trying again…" onClick={() => { void directory.refetch(); }}>Try again</GoalButton>
               ) : (
-                <GoalButton variant="primary" touch="large" disabledReason={selected ? undefined : "No company is open for verification yet"} onClick={() => setStep("email")}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
+                <GoalButton variant="primary" touch="large" disabledReason={selected ? undefined : companies.length ? "Pick your company first" : "No company is open for verification yet"} onClick={() => setStep("email")}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
               )}
             </div>
           </Stage>

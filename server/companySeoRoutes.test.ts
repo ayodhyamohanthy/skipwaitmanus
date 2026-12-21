@@ -71,6 +71,23 @@ describe("company SEO routes", () => {
     expect(service.lookup).toHaveBeenCalledWith({ version: 1, kind: "directory", slug: "cedar-labs" });
   });
 
+
+  it("an empty document is never stored, and a document with jobs still is", async () => {
+    // Cache the positive, never the negative (owner, 21 Dec 2026): an empty list is the wrong answer, not a
+    // slower right one, and a cached copy of it is what told a seeker Wiz had no jobs minutes after its sync.
+    const empty = createCompanySeoDocumentSchema(() => T0).parse({
+      ...readyDocument(), state: "empty", jobs: [], sources: [], total: 0, indexable: false,
+    });
+    const emptyApp = appWith(fakeService({ kind: "document", status: 200, document: empty }));
+    const emptyRes = await request(emptyApp.app).get("/api/company-seo/directory/cedar-labs");
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.headers["cache-control"]).toBe("no-store");
+
+    const readyApp = appWith(fakeService({ kind: "document", status: 200, document: readyDocument() }));
+    const readyRes = await request(readyApp.app).get("/api/company-seo/directory/cedar-labs");
+    expect(readyRes.headers["cache-control"]).toBe("public, max-age=60");
+  });
+
   it("normalizes a worldwide host before the service sees it", async () => {
     const service = fakeService();
     const { app } = appWith(service);

@@ -5,6 +5,7 @@ import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
@@ -74,7 +75,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "first-look-release",
-    description: "Opens asks written from a post to the rest of the company once the poster's 48-hour first look lapses without a decision",
+    description: "Opens asks written from a post to the rest of the company once the poster's 24-hour first look lapses without a decision",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createFirstLookRelease(),
@@ -328,6 +329,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: groupPlanJobs.email,
+  },
+  {
+    // OUTCOME-capture-wire (D-558, D-985): the timed 14/30/60-day one-tap "any news?" prompt after Referred.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "outcome-capture-sweep",
+    description: "Sends the timed 14/30/60-day one-tap outcome prompt after Referred, at most one per person per UTC day and stopping at the first reported outcome",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createOutcomeCaptureSweep(),
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

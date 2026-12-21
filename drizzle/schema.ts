@@ -1852,6 +1852,19 @@ export const workEmailOtpRateLimits = mysqlTable("workEmailOtpRateLimits", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("work_email_otp_rate_window_unique").on(table.limiterKey, table.windowStart), index("work_email_otp_rate_expiry_idx").on(table.expiresAt)]);
 
+/** P0-email-code-server (D-491 (6)): the send line written where it can be queried, not only to a console nobody can search.
+ * The address is the table's own one-way fingerprint (`workEmailStorageKeys().write`, `h:<hmac>`), never the address itself. */
+export const workEmailOtpSends = mysqlTable("workEmailOtpSends", {
+  id: int("id").autoincrement().primaryKey(),
+  event: varchar("event", { length: 32 }).notNull(),
+  plane: varchar("plane", { length: 1 }).notNull(),
+  latencyMs: int("latencyMs").notNull(),
+  outcome: varchar("outcome", { length: 32 }).notNull(),
+  requestId: varchar("requestId", { length: 128 }),
+  addressHash: varchar("addressHash", { length: 96 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("work_email_otp_sends_created_idx").on(table.createdAt)]);
+
 export const referrerSlackWebhooks = mysqlTable("referrerSlackWebhooks", {
   id: int("id").autoincrement().primaryKey(),
   referrerId: int("referrerId").notNull().references(() => users.id, { onDelete: "cascade" }),

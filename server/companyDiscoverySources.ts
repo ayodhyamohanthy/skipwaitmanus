@@ -10,10 +10,12 @@ const WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php";
 const entityId = z.string().regex(/^Q\d+$/);
 const statementRank = z.enum(["preferred", "normal", "deprecated"]);
 const itemValue = z.object({ id: entityId }).passthrough();
-const itemMainsnak = z.object({ datavalue: z.object({ value: itemValue }).passthrough() }).passthrough();
+// A novalue/somevalue snak carries no datavalue (e.g. Nvidia's P749 parent claim, D-500): tolerate it
+// here and let ranking skip that claim; any datavalue that is present keeps its strict shape.
+const itemMainsnak = z.object({ datavalue: z.object({ value: itemValue }).passthrough().optional() }).passthrough();
 const itemClaim = z.object({ rank: statementRank.optional(), mainsnak: itemMainsnak }).passthrough();
 const textValue = z.object({ value: z.string() }).passthrough();
-const textMainsnak = z.object({ datavalue: z.object({ value: z.string() }).passthrough() }).passthrough();
+const textMainsnak = z.object({ datavalue: z.object({ value: z.string() }).passthrough().optional() }).passthrough();
 const textClaim = z.object({ rank: statementRank.optional(), mainsnak: textMainsnak }).passthrough();
 const labelValue = z.object({ value: z.string() }).passthrough();
 const sitelink = z.object({ site: z.string().optional(), title: z.string().optional() }).passthrough();

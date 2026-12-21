@@ -121,12 +121,14 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(screen.queryByText(JOINED)).toBeNull();
   });
 
-  it("ignores an unsafe company param and keeps the default company", async () => {
+  it("ignores an unsafe company param and preselects no company (D-997)", async () => {
     window.history.replaceState({}, "", "/verify?company=not%20a%20domain");
     stubApi();
     renderVerify();
-    await screen.findAllByRole("radio");
-    expect(screen.getByRole("radio", { name: /Wipro/ }).getAttribute("aria-checked")).toBe("true");
+    const radios = await screen.findAllByRole("radio");
+    for (const radio of radios) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Pick your company first")).toBeTruthy();
   });
 
   it("keeps the invite key when enrollment fails so the retry still carries it", async () => {

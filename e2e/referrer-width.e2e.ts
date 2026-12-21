@@ -63,6 +63,9 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
         const replies = procedures.map(() => ({ result: { data: { json: null } } }));
         return json(url.searchParams.get("batch") === "1" ? replies : replies[0]);
       }
+      // PERF-first-api-cold-start (D-1024): the shell starts the API container at parse time on a route with no
+      // prefetch of its own. Session-free, reads nothing, writes nothing.
+      if (url.pathname === "/api/health") return json({ ok: true });
       if (url.pathname === "/api/auth/device-auto-prompt/availability") return json({ enabled: false });
       // Released D-408: the signed-out referrer dialog probes its public passkey availability.
       if (url.pathname === "/api/auth/passkey/referrer/availability") return json({ enabled: false });

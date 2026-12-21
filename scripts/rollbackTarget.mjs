@@ -5,6 +5,7 @@
 //   node scripts/rollbackTarget.mjs web-gate     # rollback.yml rollback-web: a deliberate, green older web target
 //   node scripts/rollbackTarget.mjs verify-web   # rollback.yml rollback-web: the build Cloudflare serves is the target
 //   node scripts/rollbackTarget.mjs wait-api     # deploy-pages.yml: wait until the live API runs this SHA or a descendant
+//   node scripts/rollbackTarget.mjs web-target   # deploy-pages.yml: the commit to deploy - the one the live API serves
 //
 // web-gate passes only when the request names the web (web or all), gives the full target
 // SHA twice and a reason, the target is on main, and every CI run of the target on main
@@ -149,6 +150,23 @@ export function apiConverged({ sha, live, isAncestor }) {
   try { return isAncestor(sha, live) === true; } catch { return false; }
 }
 
+/**
+ * web-target: the commit a Pages run should deploy.
+ *
+ * REL-web-follows-api (D-212, owner 21 Dec 2026): the web deploys the commit the live API already serves, so
+ * "the web is never newer than the API" holds by construction instead of by waiting. Before this the Pages
+ * run targeted the tip and then waited up to twelve minutes for the API to reach it; while main merges faster
+ * than CI finishes, the API never reaches the tip, so every Pages run waited and failed closed.
+ *
+ * Fail closed: a run that cannot read the live API's commit has not proved the API's position and must not
+ * write the web. It throws, and the caller exits non-zero before any build or deploy.
+ */
+export async function webTarget({ readLive }) {
+  const sha = await readLive();
+  if (!FULL_SHA.test(sha ?? "")) throw new Error("the live API reports no full commit SHA");
+  return { sha };
+}
+
 /** wait-api: { converged, reason }. Polls readLive() (the live API commitSha, or throws) until it converges or the time is up. */
 export async function waitForApi({ sha, readLive, isAncestor, timeoutMs, intervalMs, now = Date.now, sleep, log = () => {} }) {
   const start = now();
@@ -239,7 +257,31 @@ async function main() {
     process.exit(result.converged ? 0 : 1);
   }
 
-  console.log(`::error::unknown command "${plain(command)}" (use web-gate, verify-web or wait-api)`);
+  if (command === "web-target") {
+    const base = env.API_BASE_URL || LIVE_SITE;
+    let target;
+    try {
+      target = await webTarget({
+        readLive: async () => {
+          const res = await fetch(`${base.replace(/\/$/, "")}/api/health/ready`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } });
+          const body = await res.json().catch(() => null);
+          return liveApiCommit({ status: res.status, body });
+        },
+      });
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      const verdict = `WEB TARGET REFUSED: the live API commit could not be read (${plain(why)}); a web deploy that cannot prove the API's position does not run`;
+      console.log(`::error::${verdict}`);
+      summary(`### ${verdict}`);
+      process.exit(1);
+    }
+    console.log(`web deploy target: ${target.sha} (the commit the live API serves)`);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `sha=${target.sha}\n`);
+    summary(`### WEB TARGET: ${target.sha} (the commit the live API serves)`);
+    process.exit(0);
+  }
+
+  console.log(`::error::unknown command "${plain(command)}" (use web-gate, verify-web, wait-api or web-target)`);
   process.exit(1);
 }
 

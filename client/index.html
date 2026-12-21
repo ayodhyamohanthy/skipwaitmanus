@@ -102,6 +102,13 @@
           window.__swExplore = { at: Date.now(),
             companies: fetch("/api/companies", { credentials: "same-origin" }),
             location: fetch("/api/locations/default", { credentials: "same-origin" }) };
+        } else {
+          // PERF-first-api-cold-start (D-1024, owner 21 Dec 2026): every /api request goes to one Cloudflare
+          // Container that stops when idle, so the first request after a quiet spell pays the start - measured
+          // at up to 8.7 s on /ask. On a route with no prefetch of its own, start the container here, at HTML
+          // parse time, with a read that needs no session and writes nothing; the page's own reads then land on
+          // a container that is already starting instead of being the thing that wakes it. The answer is unused.
+          try { fetch("/api/health", { credentials: "omit", cache: "no-store" }).catch(function () {}); } catch (e) {}
         }
       } catch (e) {}
     </script>

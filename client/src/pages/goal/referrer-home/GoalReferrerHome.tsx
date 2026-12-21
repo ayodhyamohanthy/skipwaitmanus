@@ -31,6 +31,9 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
+/** Same target as the setup done step: the public profile, or the handle step when there is no handle yet. */
+const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
+
 function GoalIntro({ companyName }: { companyName?: string | null }) {
   return (
     <header className="max-w-[720px]">
@@ -91,6 +94,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
         <GoalEmptyState
           title={view.isNew ? "Your first referral request will appear here." : "No referral requests right now."}
           body={view.isNew ? `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.` : "Your queue is clear for now."}
+          action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (
         <ul className="grid gap-2">

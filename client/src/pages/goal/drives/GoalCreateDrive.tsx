@@ -108,6 +108,7 @@ export default function GoalCreateDrive() {
   const [error, setError] = useState<PublishError | null>(null);
   const [result, setResult] = useState<PublicReferralDrive | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   // The retry of a lost response sends the same operation key, so a double tap never creates two drives.
   const idempotencyKey = useRef<string>(newUuid());
 
@@ -190,11 +191,13 @@ export default function GoalCreateDrive() {
   const copyLink = async () => {
     if (!result) return;
     const url = `${window.location.origin}/drive/${result.slug}`;
+    setCopyFailed(false);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch {
       setCopied(false);
+      setCopyFailed(true);
     }
   };
 
@@ -240,6 +243,7 @@ export default function GoalCreateDrive() {
               <GoalButton variant="primary" touch="large" asChild><Link href={drivePath}>Open your drive</Link></GoalButton>
               <GoalButton variant="ghost" onClick={() => { void copyLink(); }}>{copied ? "Link copied" : "Copy drive link"}</GoalButton>
             </div>
+            {copyFailed ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">Copy is unavailable in this browser. Select the drive link and copy it.</p> : null}
           </GoalNextStep>
         </div>
       </main>

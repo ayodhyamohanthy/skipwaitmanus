@@ -329,7 +329,11 @@ describe("D-351: three unit-test shards under the one required check", () => {
 
   it("each shard runs its slice of the full suite, and nothing is excluded", () => {
     const vitest = stepNamed(SHARD_JOB, "Vitest");
-    expect(vitest).toContain(`run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}\n`);
+    // CI-speed (owner, 21 Dec 2026): main and the merge queue run the whole shard; a branch push runs only the
+    // tests its change touches. Both commands are asserted, so neither can be dropped without failing here.
+    expect(vitest).toContain(`pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}\n`);
+    expect(vitest).toContain(`pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/${SHARD_COUNT}`);
+    expect(vitest).toContain('if [ "$FULL_SUITE" = "true" ]');
     // Re-adding an --exclude (or a filter) here hides a red main: the shards
     // together must cover every test file.
     const runnable = ci
@@ -340,7 +344,11 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // The vitest commands in the file are the shard command, with nothing after
     // it, and the CI-docs-light command, which runs only on a verified docs-only diff.
     const vitestLines = runnable.split("\n").filter((line) => line.includes("vitest"));
-    expect(vitestLines).toEqual([`        run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`, LIGHT_VITEST]);
+    expect(vitestLines).toEqual([
+      `            pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`,
+      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/${SHARD_COUNT}`,
+      LIGHT_VITEST,
+    ]);
   });
 
   it("runs the careers-site audit harness only in substantive shard 1 after install", () => {

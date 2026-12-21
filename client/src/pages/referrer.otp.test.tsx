@@ -444,3 +444,102 @@ describe("Referrer compat OTP session (no legacy sessionStorage enrollment key)"
     window.history.pushState({}, "", "/");
   });
 });
+
+// D-990 / D-064: the goal /referrer dialog signs the invited colleague in by work-email code,
+// then the existing enrollment effect POSTs /api/company-referrals/verify-work-email once with
+// the verified work email and the link's invite code, removes the invite key and shows the
+// join-from-invite line. No invite in the link means no invite code and no reward line.
+describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries the coverage invite", () => {
+  const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
+
+  function stubGoalSignInEnrollment({ reward }: { reward?: { rewarded: boolean; tokenCount?: number } } = {}) {
+    const enrollBodies: unknown[] = [];
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/auth/otp/send")) return { ok: true, json: async () => ({ sent: true }) };
+      if (url.endsWith("/api/auth/otp/verify")) return { ok: true, json: async () => ({ signedIn: true }) };
+      if (url.endsWith("/api/auth/password/referrer/sign-in")) return { ok: true, json: async () => ({ ok: true, step: "signed_in", redirectTo: "/referrer-home" }) };
+      if (url.endsWith("/api/auth/passkey/referrer/availability")) return { ok: true, json: async () => ({ enabled: false }) };
+      if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
+      if (url.endsWith("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
+      if (url.endsWith("/verify-work-email")) {
+        enrollBodies.push(JSON.parse(String(init?.body ?? "{}")));
+        return { ok: true, json: async () => ({ verified: true, workEmailDomain: "acme.com", ...(reward ? { reward } : {}) }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return { fetchMock, enrollBodies };
+  }
+
+  async function completeGoalCodeSignIn(email: string) {
+    await screen.findByRole("dialog", { name: "Sign in with your work email." });
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: email } });
+    fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
+    fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify & sign in" }));
+  }
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.pushState({}, "", "/"); });
+
+  it("stores the verified work email and invite code on a goal work-email code sign-in, then redeems the invite once on the next load", async () => {
+    resetReferrerState();
+    authState.isSignedIn = false;
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    const { fetchMock, enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: true, tokenCount: 1 } });
+    renderWithQuery(<Referrer />);
+
+    await completeGoalCodeSignIn("employee@acme.com");
+    await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBe("cov-acme-1");
+    const verify = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/api/auth/otp/verify"));
+    expect(JSON.parse(String(verify?.[1]?.body))).toEqual({ email: "employee@acme.com", code: "123456" });
+    expect(enrollBodies).toEqual([]);
+
+    // The reload after sign-in: the existing enrollment effect redeems the invite once.
+    cleanup();
+    authState.isSignedIn = true;
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]));
+    expect(await screen.findByText(JOINED)).toBeTruthy();
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
+    expect(enrollBodies).toHaveLength(1);
+  });
+
+  it("stores no invite code and posts no reward when the goal work-email code sign-in has no invite", async () => {
+    resetReferrerState();
+    authState.isSignedIn = false;
+    window.history.pushState({}, "", "/referrer?setup=work-email");
+    const { enrollBodies } = stubGoalSignInEnrollment();
+    renderWithQuery(<Referrer />);
+
+    await completeGoalCodeSignIn("employee@acme.com");
+    await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
+
+    cleanup();
+    authState.isSignedIn = true;
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(enrollBodies).toEqual([{ email: "employee@acme.com" }]));
+    expect(screen.queryByText(JOINED)).toBeNull();
+    expect(screen.queryByText(/You joined from an invite/)).toBeNull();
+  });
+
+  it("carries the invite code through the /referrer dialog's work-email password sign-in", async () => {
+    resetReferrerState();
+    authState.isSignedIn = false;
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-pw");
+    stubGoalSignInEnrollment();
+    renderWithQuery(<Referrer />);
+
+    await screen.findByRole("dialog", { name: "Sign in with your work email." });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "employee@acme.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "hunter2pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBe("cov-acme-pw");
+  });
+});

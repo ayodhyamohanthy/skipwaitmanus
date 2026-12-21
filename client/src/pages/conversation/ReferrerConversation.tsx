@@ -33,6 +33,7 @@ import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionP
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { OutcomeCapturePrompt } from "@/components/outcome-capture/OutcomeCapturePrompt";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
@@ -364,6 +365,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
 
         {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
+        {accepted ? <OutcomeCapturePrompt key={`capture-${request.id}`} requestId={request.id} viewer="referrer" companyName={company} /> : null}
         {accepted ? <InsiderPrepNoteCard key={`prep-${request.id}`} requestId={request.id} /> : null}
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
@@ -430,7 +432,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
         </div>
         <p className="mt-4 text-pretty text-g-meta text-g-ink-3">
-          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href="/report" className="underline underline-offset-2">Report or block</Link>
+          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={accepted && !passed ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2">Report or block</Link>
           {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2">Share proof</Link></> : null}
         </p>
       </div>

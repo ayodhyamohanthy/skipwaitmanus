@@ -23,7 +23,16 @@ export function fastTrackAskFields(search: string): FastTrackAskFields {
   return {};
 }
 
-/** /request → /ask keeps the referral-link parameters it was handed. */
+/** The query fields a /request → /ask hand-off may carry; a /jobs search query is never one. */
+export const ASK_HANDOFF_KEYS = ["fast", "referCompany", "referAlias", "post"] as const;
+
+/** /request → /ask keeps only the hand-off parameters it was handed (D-954). */
 export function askRedirectTarget(search: string): string {
-  return `/ask${search || ""}`;
+  const params = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  params.forEach((value, key) => {
+    if ((ASK_HANDOFF_KEYS as readonly string[]).includes(key)) kept.append(key, value);
+  });
+  const query = kept.toString();
+  return query ? `/ask?${query}` : "/ask";
 }

@@ -377,4 +377,25 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Confirm your work email with a code to continue."));
     expect(screen.getByRole("alert").textContent).not.toContain("work_email_code_required");
   });
+
+  it("says plainly when the clipboard rejects or is missing, and keeps the copied label when it resolves", async () => {
+    routes[DRIVE_CREATE_API_PATH] = json(makeDrive({ slug: SLUG }), 201);
+    mountCreate();
+    fillCreateForm();
+    publish();
+    await screen.findByText(`/drive/${SLUG}`);
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy drive link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the drive link and copy it.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
+    vi.stubGlobal("navigator", {});
+    fireEvent.click(screen.getByRole("button", { name: "Copy drive link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the drive link and copy it.")).toBeTruthy();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy drive link" }));
+    expect(await screen.findByRole("button", { name: "Link copied" })).toBeTruthy();
+    expect(screen.queryByText("Copy is unavailable in this browser. Select the drive link and copy it.")).toBeNull();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/drive/${SLUG}`);
+  });
 });
