@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
-import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
+import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
@@ -24,8 +24,7 @@ import { wallJobAskHref } from "@shared/wallJobMarker";
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
-export function jobsAlertFilters(filters: Filters) {
-  const omitted = [
+export function jobsAlertFilters(filters: Filters) {  const omitted = [
     filters.company?.length ? "company" : null,
     filters.level ? "level" : null,
     filters.function ? "function" : null,
@@ -38,6 +37,26 @@ export function jobsAlertFilters(filters: Filters) {
   ]
     .filter((name): name is string => name !== null);
   return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
+}
+
+/** D-1029: a ranked loc page splits the page's jobs by the API's locationMatch, the paged list's own headings. */
+function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
+  jobs: JobsResultsJob[];
+  place: string;
+  locationTotal: number;
+  selectedId: number | null;
+  onSelect(id: number): void;
+}) {
+  const here = jobs.filter(job => job.locationMatch === true);
+  const elsewhere = jobs.filter(job => !here.includes(job));
+  return <>
+    {here.length > 0
+      ? <section className="mt-4"><h2 className="text-g-label text-g-ink">Matching jobs in {place}</h2><div className="mt-2"><JobsResultsList jobs={here} selectedId={selectedId} onSelect={onSelect} /></div></section>
+      : <p data-testid="jobs-ranked-no-match" className="mt-4 text-g-meta text-g-ink-2">{locatedJobsNoMatchSentence(place, locationTotal, elsewhere.length > 0)}</p>}
+    {elsewhere.length > 0
+      ? <section className="mt-4"><h2 className="text-g-label text-g-ink">Matching jobs in other locations</h2><div className="mt-2"><JobsResultsList jobs={elsewhere} selectedId={selectedId} onSelect={onSelect} /></div></section>
+      : null}
+  </>;
 }
 
 export default function JobsResultsPage() {
@@ -61,14 +80,16 @@ export default function JobsResultsPage() {
   // Results wait for that answer (at most the lookup's timeout), so the first list is never worldwide.
   const { location: preferred, settling } = useDefaultedPreferredLocationState();
   const preferredSource = usePreferredLocationSource();
-  const locationTouched = useRef(nav.filters.location !== undefined);
+  // D-1029: a loc= link is a chosen place, so it also counts as touched and the country default never adds
+  // a strict location filter beside it.
+  const locationTouched = useRef(nav.filters.location !== undefined || nav.filters.loc !== undefined);
   const [defaulted, setDefaulted] = useState<string | null>(null);
-  const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
+  const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined && nav.filters.loc === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
   // D-514/D-772: the location is only the connection's country default, not a place the seeker chose.
   const locationDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource === "network";
   useEffect(() => {
-    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
+    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined || nav.filters.loc !== undefined) return;
     locationTouched.current = true;
     try { nav.filter({ ...nav.filters, location: preferred }, true, nav.page); setDefaulted(preferred); }
     catch { /* An unusable saved value leaves the search unfiltered. */ }
@@ -84,6 +105,10 @@ export default function JobsResultsPage() {
   });
   const first = results.data;
   const jobs = first?.jobs ?? [];
+  // D-1029: a loc link is a ranked place; the count line and split need the API's own locationTotal,
+  // so an older answer without it keeps the total line and the flat list.
+  const rankedPlace = nav.filters.loc;
+  const rankedTotal = rankedPlace !== undefined ? first?.locationTotal : undefined;
   // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
   // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
   // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
@@ -235,14 +260,25 @@ export default function JobsResultsPage() {
               Search instead for “{nav.filters.q}”
             </button>
           </p> : null}
-          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.{first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}</p>
+          <p role="status" className="my-4 text-g-meta text-g-ink-2">
+            {rankedPlace !== undefined && rankedTotal !== undefined
+              ? <><GoalNum>{rankedTotal.toLocaleString()}</GoalNum> in {rankedPlace} · <GoalNum>{first.total.toLocaleString()}</GoalNum> across all locations</>
+              : <><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.</>}
+            {first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}
+          </p>
           <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
+          {first.total > 0 && rankedPlace !== undefined && rankedTotal !== undefined ? <p data-testid="jobs-ranked-location" className="mt-3 text-g-meta text-g-ink-2">
+            Showing jobs in {rankedPlace} first.{" "}
+            <GoalButton variant="ghost" flush onClick={() => { const { loc: _loc, ...rest } = nav.filters; changeFilters(rest); }}>Show jobs everywhere</GoalButton>
+          </p> : null}
           {first.total === 0 ? <>
             <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
           </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="min-w-0 gdesk:pr-3">
-              <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
+              {rankedPlace !== undefined && rankedTotal !== undefined
+                ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
+                : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
               {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
             </div>
             {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
