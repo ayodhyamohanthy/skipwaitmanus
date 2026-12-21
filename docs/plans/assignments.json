@@ -34106,6 +34106,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-997 CEO review (D-515 stand-in, referrer journey verify; D-030, D-049, D-057, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 64fe17ae8): client/src/pages/goal/verify/GoalVerify.tsx:34 defines DEFAULT_COMPANY = \"wipro\" and :163 sets selected = companies.find(item => item.slug === company) ?? companies.find(item => item.slug === DEFAULT_COMPANY) ?? companies[0], so the company step (Pick the company you can open a work email at today., :288) opens with Wipro checked (:308-311) and Continue enabled (:328); after Continue the email step says Your Wipro email with placeholder you@wipro.com (:174-176), and a referrer from any other company who types their real email is told This doesn't match Wipro. Wipro emails end in @wipro.com. and has to go Back and pick their company; client/src/pages/verifyGoal.test.tsx:123-130 pins the Wipro default. Fix per packet docs/plans/REFER-verify-company-default.md: in GoalVerify.tsx remove DEFAULT_COMPANY, start const [company, setCompany] = useState(\"\"), derive const selected = companies.find(item => item.slug === company), and disable Continue until a company is picked (disabledReason={selected ? undefined : companies.length ? \"Pick your company first\" : \"No company is open for verification yet\"}); red-first tests in client/src/pages/verifyGoal.test.tsx (no company checked on arrival and Continue disabled with Pick your company first; picking Wipro then Continue still shows Your Wipro email and you@wipro.com; picking another company such as TCS shows Your TCS email and you@tcs.com). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-company-default.md."
+    },
+    {
+      "id": "JOBS-page-referrer-invite",
+      "title": "Job pages show no employee invitation or share prompt for companies with no referrer: add the /refer employee link and the share prompt to the SSR and hydrated job page (D-064, D-439)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-page-referrer-invite.md",
+      "tier": 2,
+      "lane": "jobs-page-referrer-invite",
+      "branch": "agent/queue/jobs-page-referrer-invite",
+      "status": "todo",
+      "syncedTo": "D-997",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/jobs-page-referrer-invite/",
+        "docs/plans/JOBS-page-referrer-invite.md",
+        "docs/plans/tasks/1335-JOBS-page-referrer-invite.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 2f9c8e223, web 1bec87b3a): GET /api/jobs/results?q=stripe answers job 553721 (Account Executive, Strategic Accounts, Platforms, companySlug stripe, referrerPresence none); GET /jobs/553721-account-executive-strategic-accounts-platforms answers 200 with Request a referral and the company link /explore/stripe but no Work at Stripe? Verify your work email link and no Know someone at Stripe share prompt; GET /jobs/536383-finance-systems-integration-engineer (Anthropic, with referrers) also has no employee invitation; GET /explore/stripe answers 200 with referrerPresence none and Work at Stripe? Verify your work email to help. -> /refer; GET /sitemap-jobs.xml lists 38,468 job pages; Google, Microsoft, Stripe and Amazon all answer referrerPresence none. Code read 21 Dec 2026 (main bb24b16bd): functions/jobs/[id].ts:75-99 jobPageMarkup has no employee invitation or share prompt; client/src/pages/jobs/JobsResultsDetail.tsx:13-35 Detail has no employee invitation or share prompt; client/src/pages/explore/CompanyPresence.tsx:21-33 is the shared presence line, no-referrer explainer and share prompt (mounted by CompanyJobs.tsx:174,199); client/src/components/refer/ReferrerVerifyLink.tsx:25-44 is the referrer-aware Work at <Company>? Verify your work email link (signed-out -> /refer); shared/jobsResults.ts:702 already carries referrerPresence and shared/jobPath.ts jobPath(job) gives the canonical /jobs/<id>-<slug> share URL; client/src/test/goalPagesBoundary.test.ts:114 audits JobsResultsDetail.tsx but CompanyPresence.tsx and ReferrerVerifyLink.tsx are not yet on the AUDITED list. Fix per packet docs/plans/JOBS-page-referrer-invite.md: add the employee invitation link to /refer (same copy as shared/companySeoHtml.ts:44-48) to jobPageMarkup and to JobsResultsDetail via ReferrerVerifyLink, and the share prompt via CompanyPresence part=share when referrerPresence is none; add the two AUDITED entries; red-first tests in scripts/jobPageFunction.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/jobs-page-referrer-invite/. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-page-referrer-invite.md. Registered without a new decision row: the 3-digit ID space is exhausted and the register parser rejects D-1000 until PROCESS-decision-id-4digit lands."
     }
   ]
 }
