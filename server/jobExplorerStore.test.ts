@@ -4020,6 +4020,58 @@ describe("SEARCH-company-name-place-split (D-979): a whole company name ending i
   });
 });
 
+describe("SEARCH-place-typo-query (D-960): a misspelled place in the query answers that place's jobs", () => {
+  const typoPlaceResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+      { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+      { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+    ],
+    places: [
+      { kind: "country", id: 1, name: "India", asciiName: "India", aliases: ["India", "IN"], countryCode: "IN", population: 1_400_000_000 },
+      { kind: "country", id: 2, name: "Germany", asciiName: "Germany", aliases: ["Germany", "DE"], countryCode: "DE", population: 83_000_000 },
+      { kind: "region", id: 10, name: "Karnataka", asciiName: "Karnataka", aliases: [], countryCode: "IN", regionCode: "IN.19", population: 0 },
+      { kind: "region", id: 11, name: "Telangana", asciiName: "Telangana", aliases: [], countryCode: "IN", regionCode: "IN.40", population: 0 },
+      { kind: "region", id: 12, name: "Berlin", asciiName: "Berlin", aliases: [], countryCode: "DE", regionCode: "DE.16", population: 0 },
+      { kind: "city", id: 100, name: "Bengaluru", asciiName: "Bengaluru", aliases: ["Bangalore"], countryCode: "IN", regionCode: "IN.19", population: 8_495_492, latitude: 12.97, longitude: 77.59, featureCode: "PPL" },
+      { kind: "city", id: 101, name: "Hyderabad", asciiName: "Hyderabad", aliases: [], countryCode: "IN", regionCode: "IN.40", population: 6_993_262, latitude: 17.38, longitude: 78.47, featureCode: "PPL" },
+      { kind: "city", id: 102, name: "Berlin", asciiName: "Berlin", aliases: [], countryCode: "DE", regionCode: "DE.16", population: 3_426_354, latitude: 52.52, longitude: 13.4, featureCode: "PPLC" },
+    ],
+  })));
+
+  it.each([
+    ["engineer in banglore", "bengaluru", '["Bengaluru"]'],
+    ["engineer in hyderbad", "hyderabad", '["Hyderabad"]'],
+    ["engineer in berln", "berlin", '["Berlin"]'],
+  ] as const)("q=%j answers the same total as q=engineer&location=%j with splitQuery and splitLocation", async (q, place, stored) => {
+    const inline = fixture({ total: 333, vocabulary: [{ locations: stored, workMode: "hybrid" }], places: typoPlaceResolver });
+    inline.execute.mockResolvedValueOnce([[], []]);
+    inline.execute.mockResolvedValueOnce([[], []]);
+    const inlineResult = await inline.store.results(query({ q }));
+    const explicit = fixture({ total: 333, vocabulary: [{ locations: stored, workMode: "hybrid" }], places: typoPlaceResolver });
+    const explicitResult = await explicit.store.results(query({ q: "engineer", location: place }));
+    expect(inlineResult.total).toBe(explicitResult.total);
+    expect(inlineResult.splitQuery).toBe("engineer");
+    expect(inlineResult.splitLocation).toBe(place);
+    expect(explicitResult.splitLocation).toBeUndefined();
+    const statements = inline.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+    expect(statements.filter(statement => statement.params.some(param => /banglore|hyderbad|berln/i.test(String(param))))
+      .every(statement => statement.sql.includes("LOWER(c.name) LIKE") || statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(true);
+  });
+
+  it("keeps q=engineer in bengaluru unchanged", async () => {
+    const test = fixture({ total: 333, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], places: typoPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "engineer in bengaluru" }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result.total).toBe(333);
+  });
+});
+
 describe("SEARCH-region-phrase-query (D-958): a trailing region phrase answers the Location filter's jobs", () => {
   it.each([
     ["engineer in north america", "engineer", "north america"],
