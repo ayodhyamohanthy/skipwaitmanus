@@ -7,7 +7,7 @@
   "lane": "agent-act-best-bets",
   "branch": "agent/queue/agent-act-best-bets",
   "status": "todo",
-  "syncedTo": "D-1006",
+  "syncedTo": "D-1007",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

@@ -5,7 +5,7 @@
 | Task / tier | `AGENT-ACT-best-bets` / Tier 2 |
 | Lane / branch | `agent-act-best-bets` / `agent/queue/agent-act-best-bets` |
 | Packet | `docs/plans/AGENT-ACT-best-bets.md` |
-| Checked | main `783c70885`, D-1006 |
+| Checked | main `783c70885`, D-1007 |
 | Depends on | none |
 
 ## Why
@@ -186,4 +186,4 @@ unchanged.
 
 ## Status
 
-- AGENT-ACT-best-bets: todo — registered by the D-1006 CEO review (docs only); no build yet.
+- AGENT-ACT-best-bets: todo — registered by the D-1007 CEO review (docs only); no build yet.
