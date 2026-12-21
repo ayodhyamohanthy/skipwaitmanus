@@ -34690,7 +34690,7 @@
       "tier": 2,
       "lane": "search-bare-career-stage-query",
       "branch": "agent/queue/search-bare-career-stage-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1018",
       "dependsOn": [],
       "epic": "ROADMAP",
