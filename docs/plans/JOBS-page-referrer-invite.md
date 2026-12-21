@@ -5,7 +5,7 @@
 | Task / tier | `JOBS-page-referrer-invite` / Tier 2 |
 | Lane / branch | `jobs-page-referrer-invite` / `agent/queue/jobs-page-referrer-invite` |
 | Packet | `docs/plans/JOBS-page-referrer-invite.md` |
-| Checked | main `bb24b16bd`, D-999 |
+| Checked | main `e1d3724ae`, D-997 |
 | Depends on | none |
 
 ## Why
@@ -148,4 +148,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- JOBS-page-referrer-invite: todo — registered by CEO review (D-999) — 2026-12-21.
+- JOBS-page-referrer-invite: todo — registered by CEO review — 2026-12-21. The decision row is pending the 4-digit register parser (`PROCESS-decision-id-4digit`): the 3-digit ID space is exhausted (D-998 and D-999 were each claimed by more than one CEO review and the colliding pull requests were closed), and `scripts/nextTaskCore.mjs:909` rejects `D-1000` until that row lands. The row is registered without a new decision row, as `PROCESS-decision-id-4digit` itself was, with `syncedTo: D-997`.
