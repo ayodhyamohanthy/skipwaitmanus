@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-supply-rewards",
   "branch": "agent/queue/agent-act-supply-rewards",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1044",
   "dependsOn": [],
   "epic": "ROADMAP",
