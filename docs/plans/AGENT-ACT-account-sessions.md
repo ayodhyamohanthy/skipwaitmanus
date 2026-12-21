@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-account-sessions` / `agent/queue/agent-act-account-sessions` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `b5dae50c0` (code read and live reads 2026-12-21), D-1005 |
+| Checked | main `b5dae50c0` (code read and live reads 2026-12-21), D-1006 |
 
 ## Why
 
@@ -55,7 +55,7 @@ hides D-930, company bonus report D-978, ...); device sessions are the remaining
 
 The earlier CEO-review PR #4228 proposed this same gap but was closed without merging on 21 Dec
 2026 and no `AGENT-ACT-account-sessions` row exists on main. This packet re-registers the still-open
-gap under fresh decision D-1005, with the current route count and evidence.
+gap under fresh decision D-1006, with the current route count and evidence.
 
 Live evidence, 21 Dec 2026:
 
@@ -219,6 +219,6 @@ money, refund, login method, identity, privacy or legal-text change. The person'
 
 ## Status
 
-- `AGENT-ACT-account-sessions`: registered by CEO review D-1005 on 21 Dec 2026 (main `b5dae50c0`);
+- `AGENT-ACT-account-sessions`: registered by CEO review D-1006 on 21 Dec 2026 (main `b5dae50c0`);
   build not started. Re-registers the still-open gap from PR #4228, which closed without merging; this
   packet and task row 1339 are the first landed registration.
