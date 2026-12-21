@@ -41,6 +41,7 @@
     "client/src/pages/goal/referrer/findCandidates.test.tsx",
     "client/src/pages/referrerHomeGoal.test.tsx",
     "client/src/pages/referrerSetup.test.tsx",
+    "e2e/referrer-width.e2e.ts",
     "docs/plans/UX-persona-geography-fixes.md",
     "docs/plans/tasks/1297-UX-persona-geography-fixes.json",
     "docs/plans/assignments.json",
