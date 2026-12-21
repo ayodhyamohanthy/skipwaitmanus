@@ -573,7 +573,7 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("takes `{ reason, note, suggestedSourceUrl }` (`note` and `suggestedSourceUrl` nullable) with the same four reasons, 280-character note and https source link as the person's own report form");
     expect(line).toContain("enforces the same five-a-day cap and neutral limit sentence");
     expect(line).toContain("answers `201 { ok: true }`");
-    expect(line).toContain("answers 404 when bonus pages are off or the company is unknown or hidden");
+    expect(line).toContain("returns 404 when bonus pages are off or the company is unknown or hidden");
     expect(line).toContain("never records the note or the suggested source link in the activity log");
   });
 
