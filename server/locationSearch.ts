@@ -36,6 +36,17 @@ function isCountryAlias(places: GazetteerIndex, folded: string): boolean {
   return countryAliases(places).some(({ terms }) => terms.includes(folded));
 }
 
+// SEARCH-region-phrase-query (D-958): the multi-word region names the Location filter resolves by raw
+// text ("North America", "South America", "Middle East"). A trailing region phrase splits as the whole
+// place, so "engineer in north america" keeps "north america" as the location instead of reading
+// "america" as the US alias and leaving "in north" in the title query.
+const REGION_PHRASES = new Set([
+  "north america", "south america", "central america", "latin america", "middle east",
+  "southeast asia", "south asia", "east asia", "central asia", "north africa",
+  "sub saharan africa", "eastern europe", "western europe", "northern europe", "southern europe",
+  "asia pacific",
+]);
+
 /** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. D-897: a shared alias group ("bay area" -> San Francisco) is a known place too. D-967: a space-qualified place ("austin tx", "new york ny", "london uk") resolves through the D-856 rewrite. */
 export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): Promise<boolean> {
   const trimmed = phrase.trim();
@@ -357,7 +368,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     const countryName = foldLocation(scoped ?? tail);
     // D-804: a tail longer than three words is still a place when it is an everyday country name
     // ("united states of america"); every other long tail stays unsplit as before.
-    if ((!scoped && size > 3 && !isCountryAlias(places, countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
+    if ((!scoped && size > 3 && !isCountryAlias(places, countryName) && !REGION_PHRASES.has(countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
     // D-837: "in the" is one connector, so "engineer in the united states" and "engineer in the uk"
     // leave neither word in the title query and the two-letter place rule still sees "in".
     const before = tokens.slice(0, -size);
@@ -381,7 +392,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
       JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
       || TECH_WORD_PLACE_ALIASES.has(location)) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
-    const found = location === "remote" || isCountryAlias(places, countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
+    const found = location === "remote" || isCountryAlias(places, countryName) || REGION_PHRASES.has(countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0 || (!scoped && commaQualifiedPlace(places, tail));
     // D-856: a space-separated qualifier ("london uk", "austin tx", "bengaluru india") resolves through
