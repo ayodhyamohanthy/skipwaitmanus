@@ -123,6 +123,28 @@ describe("SuccessFactors admission is per tenant (D-1033)", () => {
     expect(new Set(result.jobs.map(job => job.externalId)).size).toBe(2500);
   });
 
+  it("does not stop on a repeated page while the list is shifting under it (Deloitte 2,356 of 2,442, 22 Dec 2026)", async () => {
+    const total = 75;
+    const rowsFor = (start: number) => Array.from({ length: 25 }, (_, i) => `<tr class="data-row"><td class="colTitle"><span class="jobTitle hidden-phone"><a href="/job/Role-${start + i}/9000${start + i}/" class="jobTitle-link">Role ${start + i}</a></span></td><td class="colLocation"><span class="jobLocation">Bengaluru, IN</span></td><td class="colDate"><span class="jobDate">Dec 21, 2026</span></td></tr>`).join("");
+    const seen: number[] = [];
+    const fetchImpl = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      seen.push(start);
+      // The list shifted between requests, so the page at 25 serves postings we already hold - but it is not the
+      // same page as the one before it, so it is a repeat rather than a portal that ignores startrow.
+      const rows = start === 25 ? rowsFor(0) : rowsFor(start);
+      const body = `<html><body><table><tbody>${rows}</tbody></table><span class="paginationLabel">Results <b>${start + 1} – ${start + 25}</b> of <b>${total}</b></span></body></html>`;
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const result = await fetchSuccessFactorsJobBoard({ provider: "successfactors", boardToken: "southasiacareers.deloitte.com" }, { fetchImpl });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // It reads past the repeat to the portal's total instead of stopping 25 short of it.
+    expect(result.jobs).toHaveLength(75);
+    expect(new Set(result.jobs.map(job => job.externalId)).size).toBe(75);
+    expect(seen.length).toBeGreaterThan(2);
+  });
+
   it("walks pages by startrow until a page adds nothing new", async () => {
     const seen: string[] = [];
     const fetchImpl = (async (url: string) => {
