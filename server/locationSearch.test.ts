@@ -850,3 +850,39 @@ describe("SEARCH-company-name-place-split (D-979): a whole company name ending i
     expect(await companyNameSplitCandidate(phrase, split, index)).toBe(false);
   });
 });
+
+describe("SEARCH-region-phrase-query (D-958): a multi-word region phrase splits as the whole place", () => {
+  it.each([
+    ["engineer in north america", { query: "engineer", location: "north america" }],
+    ["software engineer in north america", { query: "software engineer", location: "north america" }],
+    ["engineer in south america", { query: "engineer", location: "south america" }],
+    ["engineer in central america", { query: "engineer", location: "central america" }],
+    ["engineer in latin america", { query: "engineer", location: "latin america" }],
+    ["engineer in middle east", { query: "engineer", location: "middle east" }],
+    ["engineer in south asia", { query: "engineer", location: "south asia" }],
+    ["engineer in east asia", { query: "engineer", location: "east asia" }],
+    ["engineer in central asia", { query: "engineer", location: "central asia" }],
+    ["engineer in north africa", { query: "engineer", location: "north africa" }],
+    ["engineer in sub-saharan africa", { query: "engineer", location: "sub saharan africa" }],
+    ["engineer in eastern europe", { query: "engineer", location: "eastern europe" }],
+    ["engineer in western europe", { query: "engineer", location: "western europe" }],
+    ["engineer in northern europe", { query: "engineer", location: "northern europe" }],
+    ["engineer in southern europe", { query: "engineer", location: "southern europe" }],
+    ["engineer in asia pacific", { query: "engineer", location: "asia pacific" }],
+    ["engineer in southeast asia", { query: "engineer", location: "southeast asia" }],
+  ] as const)("splits %j into the role and the whole region", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["engineer in america", { query: "engineer", location: "america" }],
+    ["engineer in europe", null],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["social media", null],
+    ["part time", null],
+    ["new grad", null],
+  ] as const)("keeps the control %j unchanged", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
