@@ -35248,7 +35248,7 @@
       "tier": 2,
       "lane": "refer-coverage-invite-sender",
       "branch": "agent/queue/refer-coverage-invite-sender",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1004",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35301,7 +35301,7 @@
       "lane": "search-saved-location-phrases",
       "branch": "agent/queue/search-saved-location-phrases",
       "status": "todo",
-      "syncedTo": "D-1053",
+      "syncedTo": "D-1057",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35322,7 +35322,7 @@
       "lane": "agent-act-safety-reports",
       "branch": "agent/queue/agent-act-safety-reports",
       "status": "todo",
-      "syncedTo": "D-1052",
+      "syncedTo": "D-1058",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
