@@ -232,4 +232,4 @@ proof, open to referrals, safety reports and account deletion are out of scope.
 
 ## Status
 
-- AGENT-ACT-feedback: todo — registered by the D-981 CEO review (docs only); no build yet.
+- AGENT-ACT-feedback: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/agent-act-feedback — registered by the D-981 CEO review (docs only); build started.
