@@ -718,7 +718,7 @@ describe("SEARCH-discovery-novalue-snak (D-500): a novalue claim never degrades 
       search: () => ({ search: ids("Q182477", "Q95") }),
       entities: { entities: { ...NVIDIA_ENTITIES.entities, ...ENTITIES_GOOGLE.entities } },
     });
-    const outcome = await discoverCompanies(`nvidia-google-batch-${Date.now()}`, { fetchImpl });
+    const outcome = await discoverCompanies(`nvidia-batch-${Date.now()}`, { fetchImpl });
     expect(outcome.degraded).toBe(false);
     expect(outcome.companies.map(candidate => candidate.domain)).toEqual(expect.arrayContaining(["nvidia.com", "google.com"]));
   });
