@@ -79,6 +79,50 @@ describe("bugsFromSummary", () => {
     }]));
     expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/")]);
   });
+
+  it("files only the a11y seeker sign-in bug, not the referrer /inbox and /demo-request cascade, when the demo seeker cannot sign in (BUG-4257)", () => {
+    const cascade = "this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)";
+    const bugs = bugsFromSummary(summary([
+      { role: "a11y-public", signIn: { ok: true, status: null }, routes: [] },
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "the repository secrets do not match the live release" }, routes: [] },
+      {
+        role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+          { route: "/inbox", width: 1280, status: 200, fails: [] },
+          { route: "/inbox", width: 1280, status: 200, fails: [cascade] },
+          { route: "/inbox", width: 390, status: 200, fails: [] },
+          { route: "/inbox", width: 390, status: 200, fails: [cascade] },
+          { route: "/demo-request", width: 0, status: null, fails: ["the demo seeker was not signed in (the repository secrets do not match the live release), so no demo request was made"] },
+        ],
+      },
+    ]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("a11y-seeker", "sign-in")]);
+  });
+
+  it("still files a real a11y-referrer /inbox failure and a non-sign-in /demo-request failure", () => {
+    const made = bugsFromSummary(summary([
+      { role: "a11y-seeker", signIn: { ok: true, status: 200 }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: ["button Accept has no accessible name"] },
+      ] },
+    ]));
+    expect(made.map(b => b.key)).toEqual([keyOf("a11y-referrer", "/inbox")]);
+    const mixed = bugsFromSummary(summary([
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "the repository secrets do not match the live release" }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: ["this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)"] },
+        { route: "/inbox", width: 390, status: 200, fails: ["button Accept has no accessible name"] },
+      ] },
+    ]));
+    expect(mixed.map(b => b.key)).toEqual([keyOf("a11y-seeker", "sign-in"), keyOf("a11y-referrer", "/inbox")]);
+    const setup = bugsFromSummary(summary([
+      { role: "a11y-seeker", signIn: { ok: true, status: 200 }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: ["this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)"] },
+        { route: "/demo-request", width: 0, status: null, fails: ["the demo request needs the demo seeker's free-only allowance; nothing was sent or bought"] },
+      ] },
+    ]));
+    expect(setup.map(b => b.key)).toEqual([keyOf("a11y-referrer", "/demo-request")]);
+  });
 });
 
 describe("planIssueActions", () => {
@@ -129,5 +173,18 @@ describe("planIssueActions", () => {
     const clean = summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]);
     expect(planIssueActions({ summary: clean, openIssues: [open(keyOf("run", "no-summary"), 3)], runUrl: RUN }))
       .toEqual([expect.objectContaining({ kind: "close", number: 3 })]);
+  });
+
+  it("keeps the a11y-referrer /inbox and /demo-request issues open when the demo seeker could not sign in (BUG-4257)", () => {
+    const cascade = "this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)";
+    const down = summary([
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "the repository secrets do not match the live release" }, routes: [] },
+      { role: "a11y-referrer", signIn: { ok: true, status: 200 }, routes: [
+        { route: "/inbox", width: 1280, status: 200, fails: [cascade] },
+        { route: "/demo-request", width: 0, status: null, fails: ["the demo seeker was not signed in (the repository secrets do not match the live release), so no demo request was made"] },
+      ] },
+    ]);
+    const actions = planIssueActions({ summary: down, openIssues: [open(keyOf("a11y-referrer", "/inbox"), 4257), open(keyOf("a11y-referrer", "/demo-request"), 4258)], runUrl: RUN });
+    expect(actions.some(action => action.kind === "close")).toBe(false);
   });
 });
