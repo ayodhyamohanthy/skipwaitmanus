@@ -34069,7 +34069,7 @@
       "tier": 2,
       "lane": "agent-act-resume-clear",
       "branch": "agent/queue/agent-act-resume-clear",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-995",
       "dependsOn": [],
       "epic": "ROADMAP",
