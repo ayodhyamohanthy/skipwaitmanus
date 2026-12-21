@@ -34621,15 +34621,98 @@
       "note": "D-1016 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-491, D-490, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 52177a7d5): GET https://skipwait.me/verify answers 200, POST https://skipwait.me/api/work-email/otp/verify signed-out answers 401 Sign in before verifying a work email (route live). Code read 21 Dec 2026 (main 8892c4d56): server/privateReferralRoutes.ts:923-947 answers a rate-limited or locked code check through answerCodeLimit (server/_core/otpCheckAnswer.ts:9,30-38) with 429 Retry-After and { error: \"Too many tries. Wait N seconds, then enter the code again.\", retryAfterSeconds: N } (or \"Too many tries. Try again later.\" with retryAfterSeconds and lockedUntil), while client/src/pages/goal/verify/GoalVerify.tsx:33 hardcodes LOCKED_MESSAGE = \"Too many tries. For your safety, wait 15 minutes, then send a new code.\" and :229 on any 429 sets attempts = MAX_ATTEMPTS (5) and codeError = LOCKED_MESSAGE, ignoring reason.message and reason.retryAfterSeconds; :380,396 disable all six code inputs and the Verify button while locked, so a referrer rate-limited for N seconds (up to 600 s, or a short remaining window) is told 15 minutes and told to send a new code (which the cooldown may refuse) instead of the server's Wait N seconds, then enter the code again, and cannot retry when the server's wait ends without reloading or Change -> Send code; the resend path already keeps the server's words with plain seconds (D-490 A3) and D-491 (3) requires the plain wait sentence; client/src/pages/verifyGoal.test.tsx:235-242 only asserts the alert contains Too many tries and Verify is disabled. Fix per packet docs/plans/REFER-verify-429-wait-copy.md: in client/src/pages/goal/verify/GoalVerify.tsx on a 429 from checkWorkEmailCode show the server's own reason.message (or the plain wait sentence built from reason.retryAfterSeconds when missing) instead of the hardcoded 15-minute LOCKED_MESSAGE; do not set attempts = MAX_ATTEMPTS on a server 429 — keep the code inputs and Verify usable so the person can retry after the server's wait; keep the local five-wrong-attempt lock for wrong codes, the resend path, the receipt retry and every other error message unchanged; red-first client/src/pages/verifyGoal.test.tsx pins the server's words and plain seconds on a 429, that the code inputs and Verify are not permanently disabled by a server 429, and that the wrong-code 5-attempt lock still works. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-429-wait-copy.md."
     },
     {
+      "id": "REFER-door-remaining-entries",
+      "title": "The remaining signed-out referrer pages still ask for the work email before /refer: /referrer-home, /referrer-setup, /queue, /inbox, /referrer/find-candidates, /referrer/wall-link, /verified-history, /drives/new, /drive/:slug, /email-review/:linkToken, /invite, /premium, /conversation/:id, /company/claim, the guide callout, the goal shell Sign in and the seeker sign-in page's Give referrals? links go straight to referrerSignInHref instead of the employer-policy door (D-508, D-511; D-1017)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-remaining-entries.md",
+      "tier": 2,
+      "lane": "refer-door-remaining-entries",
+      "branch": "agent/queue/refer-door-remaining-entries",
+      "status": "todo",
+      "syncedTo": "D-1017",
+      "dependsOn": [
+        "REFER-door-referrer-pages"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/goal/referrer/FindCandidates.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx",
+        "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+        "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/goal/premium/GoalPremium.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/CompanyClaim.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/seeker-sign-in/CheckEmailStep.tsx",
+        "client/src/components/seeker-sign-in/PasswordForm.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerForm.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx",
+        "client/src/pages/inboxGoal.test.tsx",
+        "client/src/pages/goal/referrer/findCandidates.test.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "client/src/pages/goal/verified-history/verifiedHistory.test.tsx",
+        "client/src/pages/goal/drives/referralDrives.test.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+        "client/src/pages/goal/invite/goalInvite.test.tsx",
+        "client/src/pages/premiumGoal.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "client/src/pages/CompanyClaim.test.tsx",
+        "client/src/pages/goal/policy/guideNextStep.test.tsx",
+        "client/src/components/goal/goalAppShell.signOut.test.tsx",
+        "client/src/components/seekerSignIn.test.tsx",
+        "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
+        "design/goal-ui/captures/refer-door-remaining-entries/**",
+        "docs/plans/REFER-door-remaining-entries.md",
+        "docs/plans/tasks/1346-REFER-door-remaining-entries.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "HOLD: do not start before REFER-door-referrer-pages (D-973, in progress on branch agent/queue/refer-door-referrer-pages, PR #4198 open, all checks green, not merged) lands referDoorHref(returnTo); dependsOn is REFER-door-referrer-pages. D-1017 CEO review (D-515 stand-in, referrer supply; D-508 (5), D-511 (1), D-514, D-948, D-973, D-987, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8892c4d56): the remaining signed-out referrer entries still call referrerSignInHref and never show /refer: GoalReferrerHome.tsx:220 (/referrer-home), GoalReferrerSetup.tsx:192 (/referrer-setup), MyCompanyInbox.tsx:307 (/queue), GoalInbox.tsx:151 (/inbox), FindCandidates.tsx:311 (/referrer/find-candidates), GoalWallLink.tsx:85 (/referrer/wall-link), GoalVerifiedHistory.tsx:125 (/verified-history), GoalCreateDrive.tsx:224 (/drives/new), GoalReferralDrive.tsx:163 (/drive/:slug), GoalEmailReviewAction.tsx:311 (/email-review/:linkToken), GoalInvite.tsx:42 (/invite?mode=invite), GoalPremium.tsx:71 (/premium), SeekerConversation.tsx:288 (/conversation/:id), CompanyClaim.tsx:91 (/company/claim), GoalGuidePage.tsx:63 (guide callout), GoalAppShell.tsx:63 (shell Sign in on referrer surfaces), CheckEmailStep.tsx:26, PasswordForm.tsx:100, GoalSeekerEmailCode.tsx:144 and GoalSeekerForm.tsx:251,328 (seeker sign-in page Give referrals? links); live 21 Dec 2026 assets/ReferrerHome-Bqr8DHK3.js renders href: Ze(\"/referrer-home\") and assets/GoalInbox-7Ia3ezPq.js renders href: Q(\"/inbox\"), neither names /refer. D-973 owns neither of these pages; D-987 owns only AskInviteLink.tsx and RequestShare.tsx; REFER-surface-signin-intent (D-721) owns AppShell.tsx and FindCandidates.tsx for the sign-in choice, not the door; REFER-inbox-home-stepup, REFER-queue-email-promise, REFER-queue-routing-unknown, REFER-copy-failure-message, REFER-review-link-dead-end, REFER-email-review-evidence, REFER-home-share-profile-link, ENTRY-wall-link, COMPANY-claim-referrer-path and OUTCOME-capture-wire are different defects on some of the same files. Fix per packet docs/plans/REFER-door-remaining-entries.md: once referDoorHref(returnTo) exists beside referrerSignInHref, replace each referrerSignInHref call above with referDoorHref using the same safe same-origin returnTo path, remove the now-unused import, keep every signed-in gate, passkey link, seeker branch, label and copy unchanged; red-first pins in the listed test files; 1280/390 signed-out captures; no server, API, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. This is not an owner question. Packet docs/plans/REFER-door-remaining-entries.md."
+    },
+    {
+      "id": "SEARCH-bare-career-stage-query",
+      "title": "Bare career-stage phrases (\"fresher\", \"entry level\", \"junior\", \"mid level\") answer 0 jobs in the one search box while /jobs answers the level's full list (D-892, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-bare-career-stage-query.md",
+      "tier": 2,
+      "lane": "search-bare-career-stage-query",
+      "branch": "agent/queue/search-bare-career-stage-query",
+      "status": "todo",
+      "syncedTo": "D-1019",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-bare-career-stage-query.md",
+        "docs/plans/tasks/1346-SEARCH-bare-career-stage-query.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1019 CEO review (D-515 stand-in, seeker journey search; D-892, D-503, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 9fa53de78): GET /api/search?q=fresher&offset=0 answers jobs [], total 0, splitLevel 2, no splitQuery, while GET /api/jobs/results?q=fresher&offset=0 answers total 13842, splitLevel 2; q=entry%20level and q=junior the same 0/0 vs 13842; q=mid%20level 0/0 vs 2069; q=fresher%20engineer answers 20 jobs, total 4975 on both APIs. Code on main b69ed26f7: server/search.ts:1290-1300 sets splitLevel and searchText = stage.query (empty for a bare phrase); rankedSearchJobs (:147-205) and rankedSearchPage (:220-315) reach the general path with query '' and call searchCatalogJobs(candidates, '', ...), whose rankJobTitle(..., '') returns undefined for every row (:132-141), so the answer is 0 jobs; catalogJobQueryParts (:1856-1920) also reaches buildTitleQueryMatch(db, '', ...) and searchRankSql('') returns SQL NULL (:1704), so readCatalogJobPage's where includes rank IS NOT NULL and the SQL page and count are 0 too; the D-892 tests stub searchJobs to return rows and never assert result.jobs for the bare phrase (server/search.test.ts:4739-4754), and the paged test only checks splitLevel/splitQuery/total (:4756-4766); /explore (client/src/pages/explore/UniversalSearchResults.tsx:107,119-133,143) returns only the alert when jobs.length is 0 and the seeAll link and paged list require jobs.length >= SEARCH_JOB_LIMIT (20), so the seeker sees no jobs and no link to /jobs?level=2. Fix per packet docs/plans/SEARCH-bare-career-stage-query.md: add a filter-only branch in catalogJobQueryParts for level !== undefined && !query.trim() (no title predicate, newest first, place-first with a location, same shape as the employment-type branch), skip the searchCatalogJobs title filter in rankedSearchJobs and rankedSearchPage for that case (keeping locationMatch and localTotal), and add red-first tests in server/search.test.ts asserting result.jobs for the bare career-stage cases, the paged case, the SQL where/count for searchCatalogJobPage('', 20, 0, ..., 2) and a location case; keep fresher engineer (splitQuery engineer, splitLevel 2), explicit level filters, exact=1, work-mode/employment-type reads, company searches, typo correction and the D-892 split unchanged. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-bare-career-stage-query.md."
+    },
+    {
       "id": "SEARCH-see-all-count",
-      "title": "The search box's \"See all jobs\" link promises all of them and opens the place-filtered seventh: name the count and the place it opens (D-1018, D-153)",
+      "title": "The search box's \"See all jobs\" link promises all of them and opens the place-filtered seventh: name the count and the place it opens (D-1019, D-153)",
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-see-all-count.md",
       "tier": 2,
       "lane": "search-see-all-count",
       "branch": "agent/queue/search-see-all-count",
       "status": "todo",
-      "syncedTo": "D-1018",
+      "syncedTo": "D-1019",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -34637,10 +34720,10 @@
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/universalSearch.test.tsx",
         "docs/plans/SEARCH-see-all-count.md",
-        "docs/plans/tasks/1346-SEARCH-see-all-count.json",
+        "docs/plans/tasks/1348-SEARCH-see-all-count.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1018 CEO review (D-515 stand-in, seeker search moment; D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 signed out at 1280, /explore?q=dev with the place Bengaluru prints the count line '324 in Bengaluru · 11,800 across all locations', the list heading 'Matching jobs in Bengaluru', the pager '1 2 3 … 236 Next', and then the link 'See all jobs for “dev”' which opens /jobs?q=dev&location=Bengaluru, whose own page says '324 jobs match this search' with pages 1-7 and the Location filter Bengaluru (work-mode facets On-site 275, Hybrid 47, Remote 2 sum to 324). GET /api/jobs/results?q=dev&loc=Bengaluru&offset=0 answers total 11800, locationTotal 324 (the rank-only read the box's pager uses, SearchJobsPaged.tsx:63-70,116,125); GET /api/jobs/results?q=dev&location=Bengaluru&offset=0 answers total 324 (the strict filter read the link's destination uses); GET /api/search?q=dev answers 20 jobs and no total, and ?q=dev&loc=Bengaluru&locationDetails=1&locDefault=1&offset=0 answers total 11800 and locationTotal 324. UniversalSearchResults.tsx:116-158 builds seeAll as /jobs?q=<rankedQuery>&location=<alertLocation> (a place filter) and :162 renders the label 'See all jobs for “<namedLabel>”' with no place and no count, so the link says 'all' over a seventh of the list and the count above it. Fix per packet docs/plans/SEARCH-see-all-count.md: the label names the set it opens — with a ranked place 'See all 324 jobs for “dev” in Bengaluru' (locationTotal from the same answer as the count line), with no place 'See all 11,800 jobs for “dev”' (total), and the numberless 'See all jobs for “dev”' when the answer carries neither; singular '1 job'; every number from a real answer, never estimated (D-086/D-087); the href, the place filter, the counts, the pager and the paged list's own request stay unchanged. Get the count by sending offset=0 with the box's first page (the route already answers total, locationTotal and nextOffset opt-in, shared/search.ts:25-33,136-137) or by reading the answer SearchJobsPaged already loaded; never claim a count the box does not hold. Red-first tests in client/src/pages/explore/universalSearch.test.tsx or wherever seeAll is pinned; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; live check that /explore?q=dev prints 'See all 324 jobs for “dev” in Bengaluru'. Shares client/src/pages/explore/UniversalSearchResults.tsx and universalSearch.ts with the open SEARCH-* and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, route, filter, ranking-order, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/SEARCH-see-all-count.md."
+      "note": "D-1019 CEO review (D-515 stand-in, seeker search moment; D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 signed out at 1280, /explore?q=dev with the place Bengaluru prints the count line '324 in Bengaluru · 11,800 across all locations', the list heading 'Matching jobs in Bengaluru', the pager '1 2 3 … 236 Next', and then the link 'See all jobs for “dev”' which opens /jobs?q=dev&location=Bengaluru, whose own page says '324 jobs match this search' with pages 1-7 and the Location filter Bengaluru (work-mode facets On-site 275, Hybrid 47, Remote 2 sum to 324). GET /api/jobs/results?q=dev&loc=Bengaluru&offset=0 answers total 11800, locationTotal 324 (the rank-only read the box's pager uses, SearchJobsPaged.tsx:63-70,116,125); GET /api/jobs/results?q=dev&location=Bengaluru&offset=0 answers total 324 (the strict filter read the link's destination uses); GET /api/search?q=dev answers 20 jobs and no total, and ?q=dev&loc=Bengaluru&locationDetails=1&locDefault=1&offset=0 answers total 11800 and locationTotal 324. UniversalSearchResults.tsx:116-158 builds seeAll as /jobs?q=<rankedQuery>&location=<alertLocation> (a place filter) and :162 renders the label 'See all jobs for “<namedLabel>”' with no place and no count, so the link says 'all' over a seventh of the list and the count above it. Fix per packet docs/plans/SEARCH-see-all-count.md: the label names the set it opens — with a ranked place 'See all 324 jobs for “dev” in Bengaluru' (locationTotal from the same answer as the count line), with no place 'See all 11,800 jobs for “dev”' (total), and the numberless 'See all jobs for “dev”' when the answer carries neither; singular '1 job'; every number from a real answer, never estimated (D-086/D-087); the href, the place filter, the counts, the pager and the paged list's own request stay unchanged. Get the count by sending offset=0 with the box's first page (the route already answers total, locationTotal and nextOffset opt-in, shared/search.ts:25-33,136-137) or by reading the answer SearchJobsPaged already loaded; never claim a count the box does not hold. Red-first tests in client/src/pages/explore/universalSearch.test.tsx or wherever seeAll is pinned; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; live check that /explore?q=dev prints 'See all 324 jobs for “dev” in Bengaluru'. Shares client/src/pages/explore/UniversalSearchResults.tsx and universalSearch.ts with the open SEARCH-* and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, route, filter, ranking-order, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/SEARCH-see-all-count.md."
     },
     {
       "id": "SEARCH-see-all-same-list",
@@ -34651,10 +34734,10 @@
       "lane": "search-see-all-same-list",
       "branch": "agent/queue/search-see-all-same-list",
       "status": "architect",
-      "syncedTo": "D-1018",
+      "syncedTo": "D-1019",
       "dependsOn": [],
       "epic": "ROADMAP",
-      "note": "D-1018 CEO review (D-441, D-503, D-153, D-437, D-434, D-200, D-085): the same live read that registered SEARCH-see-all-count shows the front door carrying two lists. /explore?q=dev (place Bengaluru) pages 11,800 jobs (pager '1 2 3 … 236 Next') because SearchJobsPaged reads /api/jobs/results with loc only — a rank, no filter (SearchJobsPaged.tsx:63-70,116,125) — while the link below it opens /jobs?q=dev&location=Bengaluru, which the /jobs route reads as a strict filter (324 jobs, pages 1-7). Neither list is wrong; the seeker sees one search answer two numbers. SEARCH-see-all-count fixes the label now (it names the count and place it opens). This row is the deeper unification and needs its packet and a ruling first, so it is registered `architect` (D-109: an agent writes the packet first) and stays P3 until the packet exists: should a place typed or chosen in the search box be a preference (jobs there listed first, D-441's words) or a filter (the /jobs Location box's meaning), and if a preference, does /jobs read loc=<place> from a link while its own Location filter stays strict? When the packet is written it must cover: the box's link, /jobs reading loc additively without changing any existing /jobs link (D-153 zero dead links), the paged list's own heading and count, and EXPLORE-paged-location-copy's no-match sentence (the open row that owns the paged list's copy). No schema, migration, route, filter or ranking-order change until the packet is written and a decision rules the question."
+      "note": "D-1019 CEO review (D-441, D-503, D-153, D-437, D-434, D-200, D-085): the same live read that registered SEARCH-see-all-count shows the front door carrying two lists. /explore?q=dev (place Bengaluru) pages 11,800 jobs (pager '1 2 3 … 236 Next') because SearchJobsPaged reads /api/jobs/results with loc only — a rank, no filter (SearchJobsPaged.tsx:63-70,116,125) — while the link below it opens /jobs?q=dev&location=Bengaluru, which the /jobs route reads as a strict filter (324 jobs, pages 1-7). Neither list is wrong; the seeker sees one search answer two numbers. SEARCH-see-all-count fixes the label now (it names the count and place it opens). This row is the deeper unification and needs its packet and a ruling first, so it is registered `architect` (D-109: an agent writes the packet first) and stays P3 until the packet exists: should a place typed or chosen in the search box be a preference (jobs there listed first, D-441's words) or a filter (the /jobs Location box's meaning), and if a preference, does /jobs read loc=<place> from a link while its own Location filter stays strict? When the packet is written it must cover: the box's link, /jobs reading loc additively without changing any existing /jobs link (D-153 zero dead links), the paged list's own heading and count, and EXPLORE-paged-location-copy's no-match sentence (the open row that owns the paged list's copy). No schema, migration, route, filter or ranking-order change until the packet is written and a decision rules the question."
     }
   ]
 }

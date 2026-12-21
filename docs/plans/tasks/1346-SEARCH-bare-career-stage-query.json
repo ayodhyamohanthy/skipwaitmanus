@@ -1,0 +1,21 @@
+{
+  "id": "SEARCH-bare-career-stage-query",
+  "title": "Bare career-stage phrases (\"fresher\", \"entry level\", \"junior\", \"mid level\") answer 0 jobs in the one search box while /jobs answers the level's full list (D-892, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-bare-career-stage-query.md",
+  "tier": 2,
+  "lane": "search-bare-career-stage-query",
+  "branch": "agent/queue/search-bare-career-stage-query",
+  "status": "todo",
+  "syncedTo": "D-1018",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/search.ts",
+    "server/search.test.ts",
+    "docs/plans/SEARCH-bare-career-stage-query.md",
+    "docs/plans/tasks/1346-SEARCH-bare-career-stage-query.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1018 CEO review (D-515 stand-in, seeker journey search; D-892, D-503, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 9fa53de78): GET /api/search?q=fresher&offset=0 answers jobs [], total 0, splitLevel 2, no splitQuery, while GET /api/jobs/results?q=fresher&offset=0 answers total 13842, splitLevel 2; q=entry%20level and q=junior the same 0/0 vs 13842; q=mid%20level 0/0 vs 2069; q=fresher%20engineer answers 20 jobs, total 4975 on both APIs. Code on main b69ed26f7: server/search.ts:1290-1300 sets splitLevel and searchText = stage.query (empty for a bare phrase); rankedSearchJobs (:147-205) and rankedSearchPage (:220-315) reach the general path with query '' and call searchCatalogJobs(candidates, '', ...), whose rankJobTitle(..., '') returns undefined for every row (:132-141), so the answer is 0 jobs; catalogJobQueryParts (:1856-1920) also reaches buildTitleQueryMatch(db, '', ...) and searchRankSql('') returns SQL NULL (:1704), so readCatalogJobPage's where includes rank IS NOT NULL and the SQL page and count are 0 too; the D-892 tests stub searchJobs to return rows and never assert result.jobs for the bare phrase (server/search.test.ts:4739-4754), and the paged test only checks splitLevel/splitQuery/total (:4756-4766); /explore (client/src/pages/explore/UniversalSearchResults.tsx:107,119-133,143) returns only the alert when jobs.length is 0 and the seeAll link and paged list require jobs.length >= SEARCH_JOB_LIMIT (20), so the seeker sees no jobs and no link to /jobs?level=2. Fix per packet docs/plans/SEARCH-bare-career-stage-query.md: add a filter-only branch in catalogJobQueryParts for level !== undefined && !query.trim() (no title predicate, newest first, place-first with a location, same shape as the employment-type branch), skip the searchCatalogJobs title filter in rankedSearchJobs and rankedSearchPage for that case (keeping locationMatch and localTotal), and add red-first tests in server/search.test.ts asserting result.jobs for the bare career-stage cases, the paged case, the SQL where/count for searchCatalogJobPage('', 20, 0, ..., 2) and a location case; keep fresher engineer (splitQuery engineer, splitLevel 2), explicit level filters, exact=1, work-mode/employment-type reads, company searches, typo correction and the D-892 split unchanged. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-bare-career-stage-query.md."
+}
