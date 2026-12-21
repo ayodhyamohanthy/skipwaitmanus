@@ -167,4 +167,4 @@ environment key, and any change to the person UI, the scoring formula or the per
 
 ## Status
 
-- `AGENT-ACT-trust-score`: todo — registered by CEO review — 21 Dec 2026 (main `379cf475d`). The decision row is pending the 4-digit register parser (`PROCESS-decision-id-4digit`): the 3-digit ID space is exhausted (main’s newest decision is D-998; D-999 is claimed by open PRs), so this row registers without a new decision row, like JOBS-page-referrer-invite (D-998).
+- `AGENT-ACT-trust-score`: in progress — deepseek-v4.1-flash · 3eb4 — 2026-12-21 — branch agent/queue/agent-act-trust-score.
