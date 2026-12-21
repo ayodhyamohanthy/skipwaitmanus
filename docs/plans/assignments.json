@@ -34824,6 +34824,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1022 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-019(e), D-012(3), D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (web 433200ca9, API 010c3e05d), signed in as an unverified account at 390, /referrer prints 'Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.' (client/src/pages/goal/referrer/GoalReferrer.tsx:86, the GoalVerifyGate rendered for access.status === 'unverified' at :458). The resume stays locked until the referrer accepts (D-019(e), D-012(3)): the queue detail says 'Resume and profile shared after acceptance' (client/src/pages/conversation/ReferrerConversation.tsx:376) and 'Identity and resume are shared after you accept' (client/src/pages/MyCompanyInbox.tsx:504), and the sign-in copy was already corrected by UI-referrer-privacy-copy (packet docs/plans/UI-referrer-privacy-copy.md) to 'You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.' (client/src/pages/goal/referrer/GoalOtpSignIn.tsx:117); the regression client/src/components/referrerPrivacyCopy.test.tsx:64-66 covers only ReferrerOtpSignIn, WorkEmailSignIn and GoalOtpSignIn, not GoalReferrer, so the same promise survived on the verify gate. Fix per packet docs/plans/REFER-verify-gate-copy.md: replace the gate sentence with the truthful boundary — the role and note can be reviewed before choosing, the seeker's name and resume stay hidden until the referrer accepts, and resume access after acceptance needs active document access; never promise a forwardable packet before the server supplies it; keep the /verify link, layout, Goal primitives and every handler unchanged; extend the privacy-copy regression to the gate, red-first. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/REFER-verify-gate-copy.md."
+    },
+    {
+      "id": "ANALYTICS-clarity-live",
+      "title": "The consent-gated Clarity replay is still dark live after ANALYTICS-clarity-release was counted done: the owner adds the public project id as the repository secret VITE_CLARITY_PROJECT_ID, then prove the two-choice banner and consent-gated Clarity load at 1280/390 (D-1023)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-clarity-live.md",
+      "tier": 2,
+      "lane": "analytics-clarity-live",
+      "branch": "agent/queue/analytics-clarity-live",
+      "status": "owner",
+      "syncedTo": "D-1023",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/lib/clarity.ts",
+        "client/src/lib/clarityConfig.ts",
+        "client/src/lib/clarity.test.ts",
+        "docs/qa/clarity-live.md",
+        "docs/plans/ANALYTICS-clarity-live.md",
+        "docs/plans/tasks/1354-ANALYTICS-clarity-live.json",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1023 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-481, D-490 A5, D-881, D-715, D-917, D-373 (6), D-434 (3), D-153, D-437, D-200, D-085): live 21 Dec 2026 (web 433200ca9, main 3c6e67f4b): ANALYTICS-clarity-release merged (PR #4215, 2cd97c00c, row status done) with the owner step and post-secret live proof unverified; gh secret list has no VITE_CLARITY_PROJECT_ID; live bundle assets/index-DWuNt-Hq.js carries the Clarity SDK loader but clarityProjectId inlines an empty string (function AS(){const a=\"\".trim();return a.length>0?a:null}), so the cookie banner renders the essential-only notice and Clarity never loads; no open queue row or pull request carries the owner secret or the live proof (D-373 (6)); the packet, FINAL-open-all 5.10/5.11 and the row status carry the stale open/todo state. Row waits at owner for the owner to add the public project id as the GitHub repository secret VITE_CLARITY_PROJECT_ID (clarity.microsoft.com -> Settings -> Overview; D-434 (3)); when added the row returns to todo to prove at 1280 and 390 the bundle carries the id, the two-choice banner appears, Clarity loads only after Accept all with 2xx and no CSP report, Essential only grants no analytics storage, sensitive paths stay excluded, and record the proof in docs/qa/clarity-live.md. Rollback: remove the secret or the deploy-pages.yml line and redeploy. No schema, migration, code switch, dependency, price, money, login, identity, privacy-text, legal-text or API-shape change. Packet docs/plans/ANALYTICS-clarity-live.md."
     }
   ]
 }

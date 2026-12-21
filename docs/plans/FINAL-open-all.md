@@ -348,8 +348,10 @@ token; this switch is a `VITE_*` value read from a repository secret that was ne
   secret `VITE_CLARITY_PROJECT_ID` (clarity.microsoft.com → Settings → Overview), and proves the consent-gated replay
   loads only after "Accept all"; rollback removes the secret or the line. Packet:
   `docs/plans/ANALYTICS-clarity-release.md`.
-  State 21 Dec 2026: the row `ANALYTICS-clarity-release` is open with PR #4215 green (waiting to land once the live
-  release recovers); `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`, so the owner step remains.
+  State 21 Dec 2026: `ANALYTICS-clarity-release` is done (PR #4215 merged `2cd97c00c`; branch `2ae9a90f0`);
+  `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`, and live web `433200ca9` bundle `assets/index-DWuNt-Hq.js`
+  still inlines `""` for the Clarity project id, so the row `ANALYTICS-clarity-live` (D-1023, `owner`) carries the
+  owner secret and the post-secret live proof; once the owner adds the secret the row returns to `todo`.
 
 ### 5.11 December 21 recount: every off switch still has a finishing row or a recorded deliberate-off decision (D-481, D-865)
 
@@ -357,14 +359,15 @@ A recount on main `a8ea85b03` of every switch that is off in production — the 
 `server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
 `.env.example` string switches, the billing env flags (`server/billingSettings.ts`) and the client `VITE_*` flags —
 found no switched-off feature without a finishing row or a recorded deliberate-off decision. No new row is needed.
-The Mixpanel lines in §5.5 and §5.6 are corrected by open PR #4246 (`ANALYTICS-mixpanel-live`), and the Clarity state
-in §5.10 is current (PR #4215 open, no `VITE_CLARITY_PROJECT_ID` secret).
+The Mixpanel lines in §5.5 and §5.6 are corrected by PR #4246 (`ANALYTICS-mixpanel-live`, now done), and the Clarity
+state in §5.10 is current (`ANALYTICS-clarity-release` done `2cd97c00c`; `ANALYTICS-clarity-live`, D-1023, `owner`
+for the missing repository secret and the live proof).
 
 - Finishing rows still open: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner), `PAYFORWARD-ui-release`
   (todo), `FREE-credits-card-release` (owner), `PRIVACY-erasure-release` (owner), `PUSH-notifications` (owner),
   `REACH-dashboard` (owner), `REASONS-coach-release` (owner), `D-057-referrer-continuity.release` (owner) and
   `.employment-release` (todo), `GROUP-release` (owner), `QA-demo-test-billing-release` (owner),
-  `ANALYTICS-clarity-release` (todo, PR #4215), `ANALYTICS-mixpanel-live` (todo, PR #4246).
+  `ANALYTICS-clarity-live` (owner, D-1023).
 - Deliberate off, added to the D-865 list (it named only the code constants and the Worker/Pages switches): the
   billing env flags `HUMAN_REVIEWERS_STAFFED` (`server/billingSettings.ts:32`, D-041, D-046, D-031: human review and
   live sessions are not sold until someone can deliver them), `USD_RECURRING_CONFIRMED` (`:27`, D-005, D-046, D-219:
