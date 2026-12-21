@@ -1,0 +1,25 @@
+{
+  "id": "REFER-claimed-review-ethics",
+  "title": "The claimed review page approves without the official-process confirmation every other accept path requires: add the checkbox to ClaimedReview, send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without it (D-511, D-480, D-019(e))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-claimed-review-ethics.md",
+  "tier": 2,
+  "lane": "refer-claimed-review-ethics",
+  "branch": "agent/queue/refer-claimed-review-ethics",
+  "status": "todo",
+  "syncedTo": "D-970",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/referrer/ClaimedReview.tsx",
+    "client/src/components/referrer/claimedReview.test.tsx",
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "server/privateReferralRoutes.ts",
+    "server/privateReferralRoutes.review.test.ts",
+    "design/goal-ui/captures/refer-claimed-review-ethics/**",
+    "docs/plans/REFER-claimed-review-ethics.md",
+    "docs/plans/tasks/1297-REFER-claimed-review-ethics.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-970 CEO review (D-515 stand-in, referrer journey review/accept; D-511, D-480, D-019(e), D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): client/src/components/referrer/ClaimedReview.tsx:55-100 renders the vouch choice and the Approve referral button but no official-process checkbox; client/src/pages/goal/referrer/GoalReferrer.tsx:399 posts { decision, message, vouchBasis } to /api/company-referrals/:id/review with no ethicsConfirmed; server/privateReferralRoutes.ts:1782-1796 /review accepts an approve with only vouchBasis and no ethicsConfirmed check, while server/privateReferralRoutes.ts:1798-1805 /one-click-review refuses an approve without ethicsConfirmed === true; the queue (MyCompanyInbox.tsx:219,527-531), conversation (ReferrerConversation.tsx:279-290, threadApi.ts:264-271) and email review (GoalEmailReviewAction.tsx:405-430) all show the checkbox and send ethicsConfirmed: true. Live 21 Dec 2026 (API 0b9d70002): /referrer?request=501 with a mocked signed-in verified referrer renders Approve referral with no official-process checkbox. Fix per packet docs/plans/REFER-claimed-review-ethics.md: add the official-process checkbox to ClaimedReview (unchecked by default, Approve referral disabled until vouch and tick, same copy as the other accept steps), send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without ethicsConfirmed === true with the same 400 message as one-click-review; decline stays one step; keep the vouch choice, D-585 phone order, D-019(e) privacy and D-511 vouch rules unchanged; red-first tests in client/src/components/referrer/claimedReview.test.tsx and server/privateReferralRoutes.review.test.ts. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-ethics.md."
+}
