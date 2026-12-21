@@ -1,8 +1,9 @@
 // The Drizzle side of PAY-invoice-reconcile: the narrow store the runner needs, built on the same outbox table.
 import { and, asc, eq } from "drizzle-orm";
+import { resolveBillingEnvironment } from "./chargebeeEnvironment";
 import { bandedFoundingMemberships, billingReviewOutbox, tokenBalances } from "../drizzle/schema";
 import { getDb } from "./db";
-import type { HeldTerm, ReconcileStore } from "./billingReviewReconcile";
+import type { HeldTerm, InvoiceTruth, ReconcileStore } from "./billingReviewReconcile";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -21,7 +22,7 @@ export async function heldTermFor(db: Db, subscriptionId: string): Promise<HeldT
       subscriptionId,
       planId: String(wallet.plan),
       amount: Number.isFinite(amount) ? amount : 0,
-      currency: String((wallet as { subscriptionCurrency?: unknown }).subscriptionCurrency ?? "INR"),
+      currency: String((wallet as { subscriptionCurrency?: unknown }).subscriptionCurrency ?? ""),
     };
   }
   const [membership] = await db.select().from(bandedFoundingMemberships).where(eq(bandedFoundingMemberships.subscriptionId, subscriptionId)).limit(1);
@@ -34,7 +35,33 @@ export async function heldTermFor(db: Db, subscriptionId: string): Promise<HeldT
     subscriptionId,
     planId: String(membership.planId),
     amount: Number.isFinite(amount) ? amount : 0,
-    currency: String((memberWallet as { subscriptionCurrency?: unknown } | undefined)?.subscriptionCurrency ?? "INR"),
+    currency: String((memberWallet as { subscriptionCurrency?: unknown } | undefined)?.subscriptionCurrency ?? ""),
+  };
+}
+
+/**
+ * The provider's own answer for an invoice: what it is attached to now, which is the fact the parked row could not
+ * carry. Read with the same credentials and site selection the rest of billing uses; an unreadable answer returns null
+ * and the row simply stays parked for the reason it was parked for.
+ */
+export async function invoiceTruthFromChargebee(invoiceId: string, env: NodeJS.ProcessEnv = process.env): Promise<InvoiceTruth | null> {
+  const site = resolveBillingEnvironment(env) === "live" ? env.CHARGEBEE_LIVE_SITE : env.CHARGEBEE_SITE;
+  const apiKey = env.CHARGEBEE_API_KEY;
+  if (!site?.trim() || !apiKey) return null;
+  const authorization = `Basic ${Buffer.from(`${apiKey}:`).toString("base64")}`;
+  const response = await fetch(`https://${site}.chargebee.com/api/v2/invoices/${encodeURIComponent(invoiceId)}`, {
+    headers: { Authorization: authorization },
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const invoice = (await response.json().catch(() => ({})))?.invoice as Record<string, unknown> | undefined;
+  if (!invoice || invoice.id !== invoiceId) return null;
+  const total = Number(invoice.total);
+  return {
+    subscriptionId: typeof invoice.subscription_id === "string" && invoice.subscription_id.length > 0 ? invoice.subscription_id : undefined,
+    amount: Number.isFinite(total) ? total : undefined,
+    currency: typeof invoice.currency_code === "string" ? invoice.currency_code.toUpperCase() : undefined,
+    status: typeof invoice.status === "string" ? invoice.status : undefined,
   };
 }
 
@@ -57,14 +84,19 @@ export function createDrizzleReconcileStore(database: () => Promise<Db | null> =
     async heldTerm(subscriptionId) {
       return heldTermFor(await require(), subscriptionId);
     },
+    async invoiceTruth(invoiceId) {
+      await require();
+      return invoiceTruthFromChargebee(invoiceId);
+    },
     async resolve(id, input) {
       const db = await require();
-      // Accepted is terminal for the sender: a resolved row must not also be emailed as an open question.
+      // "resolved" is its own terminal state, not "accepted": accepted means the alert email reached the provider, and
+      // this row never needed one because the question it asked has an answer. The retry job only ever picks up pending
+      // rows, so a resolved row is not emailed as an open question either way.
       await db.update(billingReviewOutbox).set({
-        status: "accepted",
+        status: "resolved",
         resolution: input.note.slice(0, 200),
         resolvedAt: input.at,
-        acceptedAt: input.at,
         updatedAt: input.at,
       }).where(and(eq(billingReviewOutbox.id, id), eq(billingReviewOutbox.status, "pending")));
     },

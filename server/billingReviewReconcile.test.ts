@@ -90,4 +90,64 @@ describe("PAY-invoice-reconcile runner", () => {
     });
     expect(outcome).toEqual({ scanned: 2, resolved: 0, stayed: 0, skipped: 2 });
   });
+
+  // The parked row usually names no subscription - that is why it was parked - so the invoice is read from the provider
+  // at reconcile time. The provider's answer is what makes invoice #1 answerable at all.
+  const NAMELESS_PAYLOAD = JSON.stringify({
+    version: 1, classification: "unapplied", trigger: "subscription",
+    evidence: { reason: "unapplied_event", detail: "unmatched_invoice invoice=1 amount=22900 INR reason=unpriced_amount", eventId: "ev_invoice_1" },
+  });
+
+  it("asks the provider what the invoice is attached to when the row names no subscription", async () => {
+    const resolved: Array<{ note: string; record: string }> = [];
+    const asked: string[] = [];
+    const outcome = await reconcileParkedInvoices({
+      listPending: async () => [row(5, NAMELESS_PAYLOAD)],
+      heldTerm: async () => HELD,
+      invoiceTruth: async invoiceId => { asked.push(invoiceId); return { subscriptionId: "AzqPtjVeO6DFEBGsi", amount: 22900, currency: "INR", status: "paid" }; },
+      resolve: async (_id, input) => { resolved.push({ note: input.note, record: input.record }); },
+      stayParked: async () => { throw new Error("must not stay"); },
+    });
+    expect(asked).toEqual(["1"]);
+    expect(outcome).toEqual({ scanned: 1, resolved: 1, stayed: 0, skipped: 0 });
+    expect(resolved[0].record).toBe("wallet:tokenBalances#42");
+    expect(resolved[0].note).toContain("read from the provider invoice 1");
+  });
+
+  it("stays parked when the provider attaches no subscription either", async () => {
+    const stayed: string[] = [];
+    const outcome = await reconcileParkedInvoices({
+      listPending: async () => [row(6, NAMELESS_PAYLOAD)],
+      heldTerm: async () => HELD,
+      invoiceTruth: async () => ({ amount: 22900, currency: "INR", status: "paid" }),
+      resolve: async () => { throw new Error("must not resolve"); },
+      stayParked: async (_id, input) => { stayed.push(input.reason); },
+    });
+    expect(outcome.stayed).toBe(1);
+    expect(stayed[0]).toBe("no_subscription_on_invoice");
+  });
+
+  it("stays parked when the provider cannot be read, rather than guessing", async () => {
+    const stayed: string[] = [];
+    await reconcileParkedInvoices({
+      listPending: async () => [row(7, NAMELESS_PAYLOAD)],
+      heldTerm: async () => HELD,
+      invoiceTruth: async () => null,
+      resolve: async () => { throw new Error("must not resolve"); },
+      stayParked: async (_id, input) => { stayed.push(input.reason); },
+    });
+    expect(stayed).toEqual(["no_subscription_on_invoice"]);
+  });
+
+  it("resolves when the held record carries no amount, and says the amount was not checked", () => {
+    const decision = decideInvoiceResolution(parkedInvoiceEvidenceOf(INCIDENT_PAYLOAD)!, { ...HELD, amount: 0, currency: "" });
+    expect(decision.status).toBe("resolve");
+    expect(decision.status === "resolve" && decision.note).toContain("carries no amount, so the amount was not checked");
+  });
+
+  it("does not treat an unrecorded currency as a mismatch, and does not pretend it matched", () => {
+    const decision = decideInvoiceResolution(parkedInvoiceEvidenceOf(INCIDENT_PAYLOAD)!, { ...HELD, currency: "" });
+    expect(decision.status).toBe("resolve");
+    expect(decision.status === "resolve" && decision.note).not.toContain("INR matches");
+  });
 });

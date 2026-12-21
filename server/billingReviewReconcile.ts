@@ -26,9 +26,17 @@ export type HeldTerm = {
   field: string;
   subscriptionId: string;
   planId: string;
+  /** The amount the term was sold for, or 0 when the record carries none. 0 means "not recorded", not "free". */
   amount: number;
+  /** The currency the term was sold in, or "" when the record carries none. */
   currency: string;
 };
+
+/**
+ * What the provider says the invoice is attached to now. The parked row usually names no subscription - that is why it
+ * was parked - so the invoice is read at reconcile time rather than trusted from the row.
+ */
+export type InvoiceTruth = { subscriptionId?: string; amount?: number; currency?: string; status?: string };
 
 export type InvoiceResolution =
   | { status: "resolve"; record: string; field: string; subscriptionId: string; note: string }
@@ -62,21 +70,30 @@ export function parkedInvoiceEvidenceOf(payload: string | null | undefined): Par
  * The decision, pure: given what the row says and what we hold now, either resolve it with its evidence or keep it
  * parked with the reason it is still parked for.
  */
-export function decideInvoiceResolution(evidence: ParkedInvoiceEvidence, held: HeldTerm | null): InvoiceResolution {
+export function decideInvoiceResolution(
+  evidence: ParkedInvoiceEvidence,
+  held: HeldTerm | null,
+  options: { subscriptionFrom?: string } = {},
+): InvoiceResolution {
+  const from = options.subscriptionFrom ?? "the parked row";
   if (!evidence.subscriptionId) {
-    return { status: "stay", reason: "no_subscription_on_invoice", note: "the invoice names no subscription, so nothing can match it" };
+    return { status: "stay", reason: "no_subscription_on_invoice", note: "the invoice names no subscription and the provider attaches none, so nothing can match it" };
   }
   if (!held) {
-    return { status: "stay", reason: "subscription_not_held", note: `we do not hold subscription ${evidence.subscriptionId}` };
+    return { status: "stay", reason: "subscription_not_held", note: `invoice names subscription ${evidence.subscriptionId} (from ${from}); we hold no record for it` };
   }
-  if (held.currency.toUpperCase() !== evidence.currency.toUpperCase()) {
+  // A record that carries no amount or currency was never written that field. That is not a difference and it is not a
+  // match either, so the note says which check ran and which field was absent rather than implying it reconciled.
+  const currencyRecorded = held.currency.trim().length > 0;
+  if (currencyRecorded && held.currency.toUpperCase() !== evidence.currency.toUpperCase()) {
     return {
       status: "stay",
       reason: "currency_mismatch",
       note: `paid ${evidence.amount} ${evidence.currency}, term sold in ${held.currency}`,
     };
   }
-  if (held.amount !== evidence.amount) {
+  const amountRecorded = held.amount > 0;
+  if (amountRecorded && held.amount !== evidence.amount) {
     const difference = evidence.amount - held.amount;
     return {
       status: "stay",
@@ -84,12 +101,15 @@ export function decideInvoiceResolution(evidence: ParkedInvoiceEvidence, held: H
       note: `paid ${evidence.amount} ${evidence.currency}, term sold for ${held.amount}: difference ${difference > 0 ? "+" : ""}${difference}`,
     };
   }
+  const amountNote = amountRecorded
+    ? `amount ${held.amount} ${held.currency} matches`
+    : "the held record carries no amount, so the amount was not checked";
   return {
     status: "resolve",
     record: held.record,
     field: held.field,
     subscriptionId: held.subscriptionId,
-    note: `invoice ${evidence.invoiceId} matched ${held.record} on ${held.field}=${held.subscriptionId} for ${held.amount} ${held.currency}`,
+    note: `invoice ${evidence.invoiceId} matched ${held.record} on ${held.field}=${held.subscriptionId} (subscription read from ${from}); ${amountNote}`,
   };
 }
 
@@ -99,6 +119,8 @@ export type ReconcileStore = {
   listPending(limit: number): Promise<Array<{ id: number; payload: string | null }>>;
   /** What we hold for this subscription now, or null. */
   heldTerm(subscriptionId: string): Promise<HeldTerm | null>;
+  /** What the provider says this invoice is attached to now. Absent when the store has no provider read. */
+  invoiceTruth?(invoiceId: string): Promise<InvoiceTruth | null>;
   /** Close the row, recording the evidence that closed it. */
   resolve(id: number, input: { note: string; record: string; field: string; subscriptionId: string; at: Date }): Promise<void>;
   /** Keep it parked, recording why the reason still stands. */
@@ -121,8 +143,19 @@ export async function reconcileParkedInvoices(store: ReconcileStore, options: { 
       outcome.skipped += 1;
       continue;
     }
-    const held = evidence.subscriptionId ? await store.heldTerm(evidence.subscriptionId) : null;
-    const decision = decideInvoiceResolution(evidence, held);
+    // The row is the question, not the answer: it usually names no subscription, so ask the provider what the invoice is
+    // attached to now, and only then ask what we hold for it.
+    let subscriptionId = evidence.subscriptionId;
+    let subscriptionFrom = "the parked row";
+    if (!subscriptionId && store.invoiceTruth) {
+      const truth = await store.invoiceTruth(evidence.invoiceId).catch(() => null);
+      if (truth?.subscriptionId) {
+        subscriptionId = truth.subscriptionId;
+        subscriptionFrom = `the provider invoice ${evidence.invoiceId}`;
+      }
+    }
+    const held = subscriptionId ? await store.heldTerm(subscriptionId) : null;
+    const decision = decideInvoiceResolution({ ...evidence, subscriptionId }, held, { subscriptionFrom });
     if (decision.status === "resolve") {
       await store.resolve(row.id, { note: decision.note, record: decision.record, field: decision.field, subscriptionId: decision.subscriptionId, at: now() });
       outcome.resolved += 1;
