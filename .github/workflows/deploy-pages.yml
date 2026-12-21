@@ -117,7 +117,7 @@ jobs:
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
-      # descendant. Fail closed: no 200 `state: "ready"` answer within 45 minutes (a
+      # descendant. Fail closed: no 200 `state: "ready"` answer within 12 minutes (a
       # timeout, a 5xx, a 401, an HTML body) fails this step, so the Pages deploy below is
       # skipped and the live web keeps the release its API is running.
       - name: Wait for the live API to run this commit
@@ -125,7 +125,12 @@ jobs:
         if: steps.api-changes.outputs.classification == 'runtime'
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          RELEASE_API_WAIT_MINUTES: "45"
+          # DEPLOY-web-api-wait-bound: this step holds a runner for as long as it waits. At 45 minutes, one web
+          # deploy that ran ahead of its API held a slot for three quarters of an hour while 95 runs queued
+          # behind it (run 50685083857, 21 Dec 2026). Twelve minutes covers an API rollout that has started; a
+          # web deploy that gives up fails closed - the live web keeps its release - and the web catch-up
+          # dispatches again once the API has converged, so giving up sooner loses nothing.
+          RELEASE_API_WAIT_MINUTES: "12"
         run: node scripts/rollbackTarget.mjs wait-api
 
       # The Deploy failed issue says why. The notify step below records the failed run on it.
@@ -136,7 +141,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.workflow }}
         run: |
-          msg="API did not converge on ${GITHUB_SHA} within 45 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          msg="API did not converge on ${GITHUB_SHA} within 12 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           echo "::error::${msg}"
           echo "### ${msg}" >> "$GITHUB_STEP_SUMMARY"
           title="Deploy failed: ${WORKFLOW}"
