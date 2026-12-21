@@ -340,9 +340,10 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (!parsed.data.apply) return res.json({ plan });
       if (!parsed.data.planHash) return res.status(400).json({ error: "Preview the list before applying it", plan });
       if (parsed.data.planHash !== plan.planHash) return res.status(409).json({ error: "The list changed since it was previewed. Preview it again.", plan });
-      const result = await applyCompanyImportPlan(plan, parsed.data.rows, importDeps);
+      // COMPANY-import-chunked: one bounded slice per request, and the answer says where to continue.
+      const result = await applyCompanyImportPlan(plan, parsed.data.rows, importDeps, { offset: parsed.data.offset });
       record({ actorUserId: identity.account.id, action: "admin.companies_imported", outcome: "success", resourceType: "company", resourceId: String(result.created.length) });
-      res.status(201).json({ plan, result });
+      res.status(result.done ? 201 : 200).json({ plan, result });
     } catch (error) { failure(res, error, "We could not import these companies"); }
   });
 

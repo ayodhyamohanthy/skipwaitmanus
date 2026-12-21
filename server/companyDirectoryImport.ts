@@ -11,7 +11,7 @@ import { promises as dns } from "node:dns";
 import { eq } from "drizzle-orm";
 import { companies, companyDomains } from "../drizzle/schema";
 import { deriveCompanySlug } from "../shared/companies";
-import type { CompanyImportPlan, CompanyImportPlanRow, CompanyImportRow } from "../shared/companyImport";
+import { COMPANY_IMPORT_APPLY_CHUNK, type CompanyImportPlan, type CompanyImportPlanRow, type CompanyImportRow } from "../shared/companyImport";
 import { getDb } from "./db";
 
 export type CompanyImportDeps = {
@@ -59,24 +59,31 @@ export async function buildCompanyImportPlan(rows: readonly CompanyImportRow[], 
   return { planHash: planHashOf(rows), counts, rows: planRows };
 }
 
-export type CompanyImportResult = { created: number[]; skipped: string[] };
+export type CompanyImportResult = { created: number[]; skipped: string[]; /** Where the next apply request continues. */ nextOffset: number; done: boolean };
 
 /**
  * Writes the rows the plan marked "add", in plan order, one create per row. A row that changed under
  * the plan (its domain or slug was taken meanwhile) is refused by create()'s own unique-key check and
  * comes back in `skipped` rather than failing the whole import.
  */
-export async function applyCompanyImportPlan(plan: CompanyImportPlan, rows: readonly CompanyImportRow[], deps: CompanyImportDeps): Promise<CompanyImportResult> {
+export async function applyCompanyImportPlan(plan: CompanyImportPlan, rows: readonly CompanyImportRow[], deps: CompanyImportDeps, options: { offset?: number; limit?: number } = {}): Promise<CompanyImportResult> {
   if (plan.planHash !== planHashOf(rows)) throw new Error("The list changed since it was previewed");
   const created: number[] = [];
   const skipped: string[] = [];
+  // COMPANY-import-chunked: a bounded slice per request, answering where it stopped. Each row is its own transaction
+  // and takes long enough that a whole list can outlive the edge's request limit, which used to surface as a proxy
+  // error page after half the rows were already written.
+  const limit = Math.max(1, options.limit ?? COMPANY_IMPORT_APPLY_CHUNK);
+  let written = 0;
   // A plain index loop, not `plan.rows.entries()`: the project's target does not downlevel an ArrayIterator,
   // so `for...of` over it fails typecheck (TS2802) and the whole import would never compile.
-  for (let index = 0; index < plan.rows.length; index += 1) {
+  let index = Math.max(0, options.offset ?? 0);
+  for (; index < plan.rows.length && written < limit; index += 1) {
     const planRow = plan.rows[index]!;
     if (planRow.decision !== "add") continue;
     const row = rows[index];
     if (!row) continue;
+    written += 1;
     try {
       const company = await deps.create(row);
       created.push(company.id);
@@ -84,7 +91,7 @@ export async function applyCompanyImportPlan(plan: CompanyImportPlan, rows: read
       skipped.push(planRow.primaryDomain);
     }
   }
-  return { created, skipped };
+  return { created, skipped, nextOffset: index, done: index >= plan.rows.length };
 }
 
 /** Production wiring: MySQL owners, real DNS, and the existing admin create. */

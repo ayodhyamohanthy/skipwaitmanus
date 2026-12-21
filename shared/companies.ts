@@ -10,7 +10,7 @@
 // with these schemas; nothing else defines a company shape.
 import { z } from "zod";
 import { companyTypoFields } from "./companyTypos";
-import { isCorporateEmailDomain } from "./const";
+import { isCompanyDomain } from "./const";
 
 export const COMPANY_SLUG_PATTERN = /^[a-z0-9-]{1,48}$/;
 const DOMAIN_PATTERN = /^(?=.{4,255}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}$/;
@@ -25,7 +25,7 @@ export const companySlugSchema = z.string().regex(COMPANY_SLUG_PATTERN, "Use 1-4
 /** A company email domain: lowercase host, a real TLD, never a personal-mail domain. */
 export const companyDomainSchema = z.string().trim().toLowerCase()
   .regex(DOMAIN_PATTERN, "Enter a company domain like acme.com")
-  .refine(isCorporateEmailDomain, "Personal email domains can't be company domains");
+  .refine(isCompanyDomain, "Personal email domains can't be company domains");
 /** Source-backed company identity is distinct from the stricter work-email eligibility policy. */
 const CONSUMER_MAIL_FAMILY = /^(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)(?:\.[a-z]{2,3}){1,2}$/;
 const discoveredDomainSchema = z.string().trim().toLowerCase()
