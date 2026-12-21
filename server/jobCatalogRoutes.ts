@@ -8,11 +8,12 @@
 
 import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
+import { isDuplicateKeyError } from "./dbErrors";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
@@ -82,6 +83,21 @@ export type JobCatalogRouteDeps = {
  */
 export const CREATE_DEADLINE_MS = 25_000;
 type CreateStep = "company lookup" | "board read" | "insert";
+
+/**
+ * JOBS-source-create-idempotent (owner, 21 Dec 2026): the table carries a unique index on (provider, boardToken),
+ * so a board that is already registered cannot be inserted again. Measured on production (Sentry SKIPWAIT-BACKEND-44,
+ * 7 events 10:50-12:09Z): the Razorpay create reads its board fine (24 roles) and then dies on the insert with
+ * "Duplicate entry 'greenhouse-razorpaysoftwareprivatelimited'". The route answered 500 "Nothing was written",
+ * which is both wrong and unhelpful: the row exists, it just is not the one the admin wants. A duplicate is now a
+ * 409 that names the existing source and the call that removes it.
+ */
+export class JobSourceAlreadyRegisteredError extends Error {
+  constructor(readonly existing: { id: number; companyId: number; status: string } | null) {
+    super(existing ? `board already registered as source ${existing.id}` : "board already registered");
+    this.name = "JobSourceAlreadyRegisteredError";
+  }
+}
 
 /**
  * JOBS-sources-review (D-573 follow-up, owner, Dec 21 2026): an admin attaches a board only after it answers as
@@ -279,6 +295,17 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       }
       return outcome.sent;
     } catch (error) {
+      if (error instanceof JobSourceAlreadyRegisteredError) {
+        void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.create_conflict", outcome: "failure", resourceType: "company_job_source", resourceId: error.existing?.id }).catch(() => undefined);
+        if (res.headersSent) return undefined;
+        return res.status(409).json({
+          error: error.existing
+            ? `This board is already registered as job source ${error.existing.id} (status ${error.existing.status}). Delete that source and create it again to replace it.`
+            : "This board is already registered. Delete the existing source and create it again to replace it.",
+          code: "already_registered",
+          sourceId: error.existing?.id ?? null,
+        });
+      }
       // A create that throws used to reach the client as a Worker exception page, which tells the admin nothing
       // about whether the row was written. Every failure now comes back as JSON with a reason.
       captureServerError(error, { route: "POST /api/admin/job-sources" });
@@ -386,9 +413,18 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       }));
     },
     async createJobSource(input) {
-      const result = await db.insert(companyJobSources).values({ ...input, status: input.status ?? "unverified" });
-      const id = Number((result as Array<{ insertId?: number }>)[0]?.insertId ?? 0);
-      return { id, status: input.status ?? "unverified" };
+      try {
+        const result = await db.insert(companyJobSources).values({ ...input, status: input.status ?? "unverified" });
+        const id = Number((result as Array<{ insertId?: number }>)[0]?.insertId ?? 0);
+        return { id, status: input.status ?? "unverified" };
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        const rows = await db.select({ id: companyJobSources.id, companyId: companyJobSources.companyId, status: companyJobSources.status })
+          .from(companyJobSources)
+          .where(and(eq(companyJobSources.provider, input.provider), eq(companyJobSources.boardToken, input.boardToken)))
+          .limit(1);
+        throw new JobSourceAlreadyRegisteredError(rows[0] ?? null);
+      }
     },
     async deleteJobSource(id) {
       // The source's own rows go first: a replacement board must not inherit the wrong board's jobs, and the

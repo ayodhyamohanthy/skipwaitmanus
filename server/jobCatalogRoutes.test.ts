@@ -10,7 +10,7 @@ import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 import { assignJobLevel } from "../shared/jobLevel";
-import { registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
+import { JobSourceAlreadyRegisteredError, registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 import { captureServerError } from "./sentry";
 
@@ -543,5 +543,30 @@ describe("a create answers with the step it reached when the whole handler runs 
     expect(res.body.step).toBe("board read");
     expect(res.body.error).toContain("Check whether the source was written before retrying");
     expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+});
+
+describe("a board that is already registered answers 409 with the source to remove (SKIPWAIT-BACKEND-44)", () => {
+  const body = { companySlug: "acme", provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/" };
+
+  it("names the existing source and the call that removes it instead of a 500", async () => {
+    const { app, store } = appWith();
+    store.createJobSource.mockRejectedValue(new JobSourceAlreadyRegisteredError({ id: 42, companyId: 10, status: "unverified" }));
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("already_registered");
+    expect(res.body.sourceId).toBe(42);
+    expect(res.body.error).toContain("already registered as job source 42");
+    expect(res.body.error).toContain("Delete that source");
+  });
+
+  it("turns a duplicate insert from the store into that 409, not a 500", async () => {
+    const fixture = createInMemoryDrizzle([[companyJobSources, [
+      { id: 42, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "unverified", lastFetchedAt: null, lastCount: null, etag: null },
+    ]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    await expect(store.createJobSource({ companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" }))
+      .rejects.toBeInstanceOf(JobSourceAlreadyRegisteredError);
   });
 });
