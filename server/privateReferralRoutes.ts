@@ -309,6 +309,21 @@ async function defaultEmploymentChangeGate(userId: number): Promise<{ managed: b
   });
 }
 
+/**
+ * A banded preview that keeps failing is not a retry story, it is a broken allocation read. Failures are counted in
+ * one rolling hour and reported to the error tracker on the fifth, then every fifth, so a client retry can never hide
+ * a rate that a person needs to see. Exported for the test.
+ */
+export const BANDED_QUOTE_FAILURE_ALERT_AFTER = 5;
+const bandedQuoteFailures: number[] = [];
+export function recordBandedQuoteFailure(nowMs: number): { count: number; alert: boolean } {
+  bandedQuoteFailures.push(nowMs);
+  const hourAgo = nowMs - 60 * 60_000;
+  while (bandedQuoteFailures.length > 0 && bandedQuoteFailures[0] < hourAgo) bandedQuoteFailures.shift();
+  const count = bandedQuoteFailures.length;
+  return { count, alert: count % BANDED_QUOTE_FAILURE_ALERT_AFTER === 0 };
+}
+
 export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferralRouteDeps) {
   app.use("/api", (_req, res, next) => {
     const sendJson = res.json.bind(res);
@@ -983,6 +998,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(isValidationError ? 400 : 500).json({ error: message });
     }
   });
+
   // D-132/D-110 (flag ASK_LEVEL_COST): the pre-send cost quote for the compose
   // screen - "This ask costs N credits. You have M. Add K more." The link is
   // normalized exactly as at creation, so the quote always matches the charge.
@@ -1005,7 +1021,22 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         const quoteInput = catalogJobId || opportunityId
           ? { catalogJobId, opportunityId, targetRoleUrl: url ? normalizeTargetRoleUrl(url) : undefined }
           : normalizeTargetRoleUrl(url);
-        const quote = bandedAskQuoteSchema.parse(await (deps.previewBandedAskCost ?? defaultBandedAskQuote)(identity.account.id, quoteInput));
+        // BUG-quote-500: a preview that fails is a retryable condition, not a server fault. The accepted cost this
+        // preview returns is the charge itself, so a degraded price here would be an invented money figure. It is
+        // deliberately NOT retried inside this request: the preview opens a for-update transaction that can create and
+        // reconcile the caller's wallet, and retrying a failed locking transaction inside one request is where a lock
+        // or a duplicate hold would come from. The client's own retry is a fresh request, which is the safe place.
+        let previewed: unknown;
+        try {
+          previewed = await (deps.previewBandedAskCost ?? defaultBandedAskQuote)(identity.account.id, quoteInput);
+        } catch (error) {
+          const { count, alert } = recordBandedQuoteFailure(Date.now());
+          captureServerError(error, { area: "referral_quote", shape: "banded_preview_failed", count });
+          if (alert) captureServerError(new Error("Banded quote preview is failing repeatedly"), { area: "referral_quote", shape: "banded_preview_failing", count });
+          res.set("Retry-After", "30");
+          return res.status(503).json({ error: "We could not price this referral request just now. Try again in a moment." });
+        }
+        const quote = bandedAskQuoteSchema.parse(previewed);
         res.set("Cache-Control", "private, no-store");
         return res.json(quote);
       }
@@ -1017,11 +1048,22 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           }))({ ...(catalogJobId ? { catalogJobId } : {}), ...(opportunityId ? { opportunityId } : {}) })
         : assignJobLevel({ url: normalizeTargetRoleUrl(url) }).level;
       const cost = askLevelCostEnabled() ? creditsForLevel(level) : 1;
-      const summary = (await deps.getCreditSummary?.(identity.account.id, "job_seeker")) as { totalAvailable?: unknown } | undefined;
+      // BUG-quote-500: the price comes from the target role, never from the wallet. A balance we could not read
+      // costs the user the balance line, not the price, so the quote still answers with a numeric cost and a null
+      // balance. A blank balance would read as zero on a money page, so the client says it could not load it.
+      // One second read, and only after a read that came back without a number: a throw is never retried here,
+      // because the summary call opens the same kind of locking transaction the banded preview does.
+      const readSummary = async (): Promise<{ ok: boolean; summary?: { totalAvailable?: unknown } }> => {
+        try {
+          return { ok: true, summary: (await deps.getCreditSummary?.(identity.account.id, "job_seeker")) as { totalAvailable?: unknown } | undefined };
+        } catch { return { ok: false }; }
+      };
+      const first = await readSummary();
+      const summary = first.ok && typeof first.summary?.totalAvailable !== "number" ? (await readSummary()).summary : first.summary;
       const totalAvailable = typeof summary?.totalAvailable === "number" ? summary.totalAvailable : null;
-      if (totalAvailable === null) return res.status(500).json({ error: "We could not load your referral credits" });
+      if (totalAvailable === null) captureServerError(new Error("Ask quote answered without a balance"), { area: "referral_quote", shape: "balance_unknown" });
       res.set("Cache-Control", "private, no-store");
-      res.json({ level, cost, totalAvailable, shortfall: Math.max(0, cost - totalAvailable) });
+      res.json({ level, cost, totalAvailable, shortfall: totalAvailable === null ? null : Math.max(0, cost - totalAvailable) });
     } catch (error) {
       captureServerError(error, { area: "referral_quote" });
       res.status(500).json({ error: "We could not load the referral cost. Try again." });
