@@ -577,6 +577,34 @@ function mainInputsUnchanged(scope) {
   return current;
 }
 
+/**
+ * PICKER-claim-report-tolerance (D-470, D-324): the shared report log moves while any claim, heartbeat or other
+ * scoped write reads GitHub, and another task's report alone used to invalidate every attempt. Adopt the moved
+ * log only when its history since the snapshot is an append of empty, recognized Report markers for task ids
+ * outside this write's scope (the same proof the report path uses in reportParentFor). Creation, same-task,
+ * unknown, file-changing, merge, rewritten or unreadable history still stops the write.
+ */
+function adoptUnrelatedReportAppends(scope) {
+  const previous = decisionRefs.refs.get(REPORTS);
+  if (!previous || !scope?.taskIds?.length) return false;
+  if (tryGit("fetch", "-q", "--no-tags", "origin", `+refs/heads/${REPORTS}:${originRef(REPORTS)}`) === null) return false;
+  const current = tryGit("rev-parse", "--verify", "-q", originRef(REPORTS));
+  if (!current || current === previous) return false;
+  const range = `${previous}..${current}`;
+  if (tryGit("merge-base", "--is-ancestor", previous, current) === null
+    || tryGit("rev-list", "--count", "--merges", range) !== "0") return false;
+  const raw = tryGit("log", "--reverse", `--format=${BRANCH_LOG_FORMAT}`, "--name-only", range);
+  if (raw === null) return false;
+  const changes = parseBranchLog(raw);
+  const scoped = new Set(scope.taskIds);
+  if (!changes.length || changes.some(change => {
+    const marker = parseMarker(change.subject);
+    return change.files.length !== 0 || marker?.verb !== "Report" || !marker.who || scoped.has(marker.id);
+  })) return false;
+  decisionRefs.refs.set(REPORTS, current);
+  return true;
+}
+
 function requireCurrentRefs(scope = null) {
   if (!decisionRefs) fail("STOP: no authoritative decision snapshot; no marker written", 2);
   // Without a scope every decision ref must match (the pre-scope behaviour); with one, only the write's own.
@@ -591,7 +619,8 @@ function requireCurrentRefs(scope = null) {
     return changed;
   };
   const remote = refsFrom(tryGit("ls-remote", "--heads", "origin", ...refPatterns), "refs/heads/");
-  const moved = differs(remote, mainByContent);
+  let moved = differs(remote, mainByContent);
+  if (moved.length === 1 && moved[0] === REPORTS && adoptUnrelatedReportAppends(scope)) moved = [];
   if (moved.length) throw new RefSnapshotChanged("authoritative snapshot changed before write", moved);
   if (mainByContent && remote.get("main") !== decisionRefs.refs.get("main")) {
     const current = remote.has("main") ? mainInputsUnchanged(scope) : null;
