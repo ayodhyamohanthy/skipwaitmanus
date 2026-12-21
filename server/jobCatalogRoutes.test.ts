@@ -102,6 +102,28 @@ describe("POST /api/admin/job-sources reads the board before it is created (D-57
     expect(store.createJobSource).not.toHaveBeenCalled();
   });
 
+  it("answers instead of hanging when the board read never comes back", async () => {
+    // Owner, 21 Dec 2026: Razorpay's board left this request open for five minutes and then killed the Worker, so
+    // the admin could not tell whether the row had been written. The read is bounded and its timeout is a refusal.
+    const readBoard = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ readBoard, boardReadTimeoutMs: 20 });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("did not answer within");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("answers with JSON, not a worker exception, when the board read throws", async () => {
+    const readBoard = vi.fn(async () => { throw new Error("fetch failed"); });
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe("create_failed");
+    expect(res.body.error).toContain("Nothing was written");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
   it("still refuses a non-admin before it reads any board", async () => {
     const readBoard = vi.fn(async () => ({ ok: true, jobs: 1 }));
     const { app } = appWith({ readBoard, resolveIdentity: async () => member });

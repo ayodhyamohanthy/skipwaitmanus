@@ -34556,6 +34556,19 @@
       "dependsOn": [],
       "syncedTo": "D-212",
       "note": "Every Pages run since REL-web-follows-api failed at its first step: the deploy job ran node scripts/rollbackTarget.mjs web-target with no checkout, so it died on Cannot find module three seconds in. Nothing reached the web since 286cd88df."
+    },
+    {
+      "id": "P1-job-source-create-bounded",
+      "title": "P1: creating a job source answers instead of hanging, and the board read is bounded",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/assignments.json",
+      "tier": 1,
+      "lane": "jobs",
+      "branch": "agent/bug/job-source-create-bounded",
+      "status": "in-review",
+      "dependsOn": [],
+      "syncedTo": "D-573",
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
     }
   ]
 }

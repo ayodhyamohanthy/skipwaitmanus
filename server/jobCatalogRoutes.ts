@@ -66,6 +66,8 @@ export type JobCatalogRouteDeps = {
   now?: () => Date;
   /** Reads the board once before a source is created, the same reader the catalog sync uses. */
   readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
+  /** How long a create may wait for the board read. Defaults to BOARD_READ_TIMEOUT_MS. */
+  boardReadTimeoutMs?: number;
 };
 
 /**
@@ -82,6 +84,28 @@ async function readBoardOnce(input: { provider: string; boardToken: string; evid
   const result = read.result;
   if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer" };
   return { ok: true, jobs: result.notModified ? 0 : result.jobs.length };
+}
+
+/**
+ * JOBS-source-create-bounded (owner, 21 Dec 2026): a create that reads a board must answer. Razorpay's board
+ * left POST /api/admin/job-sources open for five minutes and then killed the Worker, so the admin could not
+ * tell whether the row was written. The read is now bounded and its timeout is a plain refusal the admin can
+ * act on, not an exception.
+ */
+export const BOARD_READ_TIMEOUT_MS = 20_000;
+async function readBoardWithin(
+  read: Promise<{ ok: boolean; jobs: number; reason?: string }>,
+  timeoutMs: number,
+): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<{ ok: false; jobs: 0; reason: string }>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, jobs: 0, reason: `the board did not answer within ${Math.round(timeoutMs / 1000)} seconds` }), timeoutMs);
+  });
+  try {
+    return await Promise.race([read, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 const STALE_AFTER_MS = 60 * 60 * 1000; // fetch on open when older than 1 hour
@@ -218,27 +242,44 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     }
     const parsed = createSourceBodySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Invalid job source" });
-    const company = await deps.store.findCompanyBySlug(parsed.data.companySlug);
+    try {
+      return await createSource(parsed.data, identity.account.id, res);
+    } catch (error) {
+      // A create that throws used to reach the client as a Worker exception page, which tells the admin nothing
+      // about whether the row was written. Every failure now comes back as JSON with a reason.
+      captureServerError(error, { route: "POST /api/admin/job-sources" });
+      if (res.headersSent) return undefined;
+      return res.status(500).json({ error: "The job source could not be created. Nothing was written.", code: "create_failed" });
+    }
+  });
+
+  async function createSource(
+    body: z.infer<typeof createSourceBodySchema>,
+    actorUserId: number,
+    res: ExpressResponse,
+  ): Promise<ExpressResponse> {
+    const company = await deps.store.findCompanyBySlug(body.companySlug);
     if (!company) return res.status(404).json({ error: "Unknown company" });
-    const read = await (deps.readBoard ?? readBoardOnce)({
-      provider: parsed.data.provider, boardToken: parsed.data.boardToken, evidenceUrl: parsed.data.evidenceUrl,
-    });
+    const read = await readBoardWithin(
+      (deps.readBoard ?? readBoardOnce)({ provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl }),
+      deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
+    );
     if (!read.ok) {
-      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.create_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
+      void deps.recordActivity?.({ actorUserId, action: "job_source.create_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${parsed.data.provider} board for this token: ${read.reason ?? "no jobs returned"}`,
+        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}`,
         code: "board_unproven",
       });
     }
     // The count the read just produced is recorded with the source, so a board that answered once and never again
     // can be told apart from one that is genuinely empty: lastCount says what it held, lastFetchedAt says when.
     const source = await deps.store.createJobSource({
-      companyId: company.id, provider: parsed.data.provider, boardToken: parsed.data.boardToken, evidenceUrl: parsed.data.evidenceUrl,
+      companyId: company.id, provider: body.provider, boardToken: body.boardToken, evidenceUrl: body.evidenceUrl,
       status: "verified", lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))(),
     });
-    void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.created", outcome: "success", resourceType: "company_job_source", resourceId: source.id }).catch(() => undefined);
-    res.status(201).json({ source: { ...source, jobs: read.jobs } });
-  });
+    void deps.recordActivity?.({ actorUserId, action: "job_source.created", outcome: "success", resourceType: "company_job_source", resourceId: source.id }).catch(() => undefined);
+    return res.status(201).json({ source: { ...source, jobs: read.jobs } });
+  }
 }
 
 /** Default store: drizzle over the 0120 tables. */
