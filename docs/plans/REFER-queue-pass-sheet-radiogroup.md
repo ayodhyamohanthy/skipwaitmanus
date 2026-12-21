@@ -93,7 +93,7 @@ login method, identity, privacy, legal-text or ranking-order change.
 ## Status
 
 - REFER-queue-pass-sheet-radiogroup: todo — registered by CEO review (D-1023) — 2026-12-21.
-- Reopened 22 Dec 2026 (CEO review, D-PENDING): resync PR #4422 (`eb78e99ee`) marked the row
+- Reopened 22 Dec 2026 (CEO review, D-1041): resync PR #4422 (`eb78e99ee`) marked the row
   `done` after its landed report named PR #4373 (`d5f61f383`), the docs-only D-1023 registration
   PR; the fix is not on main (`client/src/pages/MyCompanyInbox.tsx:640` still renders
   `<ul role="radiogroup" aria-label="Pass reason">` over plain `<button>` children), the task row

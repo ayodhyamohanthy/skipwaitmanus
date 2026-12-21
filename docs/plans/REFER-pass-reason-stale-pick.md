@@ -103,4 +103,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 ## Status
 
 - REFER-pass-reason-stale-pick: todo — registered by CEO review (D-1021) — 2026-12-21.
-- Reopened 22 Dec 2026 (CEO review, D-PENDING): RESYNC PR #4420 (`f46e60cc8`) marked the row `done` after its landed report named PR #4369 (`f53f70e31`), the docs-only D-1021 registration PR; the fix is not on main (`client/src/components/goal/GoalPassReasons.tsx:27` still holds `picked` with no reset when `open` changes), the task row JSON and this packet still say `todo`, and no build PR exists. The row is back to `todo` for the build.
+- Reopened 22 Dec 2026 (CEO review, D-1040): RESYNC PR #4420 (`f46e60cc8`) marked the row `done` after its landed report named PR #4369 (`f53f70e31`), the docs-only D-1021 registration PR; the fix is not on main (`client/src/components/goal/GoalPassReasons.tsx:27` still holds `picked` with no reset when `open` changes), the task row JSON and this packet still say `todo`, and no build PR exists. The row is back to `todo` for the build.
