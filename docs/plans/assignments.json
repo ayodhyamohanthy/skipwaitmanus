@@ -34543,6 +34543,19 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1014 CEO review (D-515 stand-in, referrer journey first look; D-220, D-022, D-517 (4), D-038, D-010, D-026, D-153, D-437, D-434, D-200, D-085): D-220 (owner, Oct 25 2026 ~17:48 IST) superseded D-022's 48 h first-look window with 24 h and its Sync cell says code in PR #672, but PR #672 (First look 48h -> 24h (founder rule Oct 25), branch agent/queue/first-look-24h-oct25) was closed unmerged on 2026-11-20T14:43:01Z and no row or PR carries it; code on main 783c70885 still uses 48 hours: shared/companyOpportunities.ts:20 OPPORTUNITY_FIRST_LOOK_HOURS = 48 (comments :9,19; firstLookUntilFrom :31-33; client composer useAskComposer.tsx:224-225 follows the constant), server/db.ts:3345 notification body 'You have the first look for 48 hours', :4158 release notice 'The poster's 48-hour head start on this request lapsed.', comments :2589,2628,3269,3332,3494,3815,4128,4880, server/firstLookRelease.ts:1,4, server/scheduledJobRegistry.ts:77 description, client/src/pages/Ask.tsx:260 'for 48 hours'; tests pin 48 h in server/companyOpportunities.contract.test.ts:119,123, server/db.opportunityFirstLook.test.ts:359,366,369,555 and client/src/pages/ask.test.tsx:261; live 21 Dec 2026 web 528555206 bundle assets/Ask-DubVeAx0.js says 'for 48 hours' and assets/companyOpportunities-66Xbb-QN.js carries k=48, API 379cf475d; docs/plans/FIRSTVISIT-fixes.md:243 claims the preference-routing proof covered 'the poster's 24 h first look' but server/db.preferenceRouting.test.ts:146-150 only asserts result.firstLook === true. Fix per packet docs/plans/REFER-first-look-24h.md: set OPPORTUNITY_FIRST_LOOK_HOURS = 24, update the hardcoded 48-hour copy (server/db.ts:3345,4158, client/src/pages/Ask.tsx:260), comments and the first-look-release job description, and update the tests to 24 h with red-first proof that a first look created at T ends at T+24h, a colleague is excluded at T+24h-1ms and allowed at T+24h+1ms, and the notification says 24 hours; keep the D-038 48 h claim/allocation lapse, the D-517 (4) rules-poster-only rule, the 30-day post TTL and the D-220 semantics unchanged. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-first-look-24h.md."
+    },
+    {
+      "id": "P0-deploy-pages-target-checkout",
+      "title": "P0: the Pages deploy job checks out the repo before it runs the script that resolves its target",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/assignments.json",
+      "tier": 1,
+      "lane": "deploy",
+      "branch": "agent/bug/pages-target-checkout",
+      "status": "in-review",
+      "dependsOn": [],
+      "syncedTo": "D-212",
+      "note": "Every Pages run since REL-web-follows-api failed at its first step: the deploy job ran node scripts/rollbackTarget.mjs web-target with no checkout, so it died on Cannot find module three seconds in. Nothing reached the web since 286cd88df."
     }
   ]
 }
