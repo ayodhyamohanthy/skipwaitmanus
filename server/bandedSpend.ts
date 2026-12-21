@@ -12,7 +12,9 @@ const sourcePrefix = "banded:";
 const cycleIdentity = (key: string) => digest("banded-cycle", key).slice(0, 16);
 
 function activeBand(wallet: WalletRow, now: Date) {
-  return isBandedPlan(wallet.plan) && wallet.subscriptionId !== null &&
+  // GROUP-qa gap 1: a group seat binds its wallet by plan and term dates, not by a provider
+  // subscription id (several seats share one subscription, and tokenBalances.subscriptionId is unique).
+  return isBandedPlan(wallet.plan) &&
     (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing") &&
     wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= now.getTime() &&
     wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > now.getTime()
