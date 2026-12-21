@@ -5,7 +5,7 @@
 | Task / tier | `REFER-queue-phone-decision` / Tier 2 |
 | Lane / branch | `refer-queue-phone-decision` / `agent/queue/refer-queue-phone-decision` |
 | Packet | `docs/plans/REFER-queue-phone-decision.md` |
-| Checked | main `ce2b215ee`, D-1024 |
+| Checked | main `f7130e37f` (code read at `ce2b215ee`), D-1027 |
 | Depends on | none |
 
 ## Why
@@ -119,4 +119,4 @@ touch `MyCompanyInbox.tsx`; whoever lands second merges main and keeps both chan
 
 ## Status
 
-- REFER-queue-phone-decision: todo — registered by CEO review (D-1024), 2026-12-21.
+- REFER-queue-phone-decision: todo — registered by CEO review (D-1027), 2026-12-21.
