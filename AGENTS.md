@@ -884,9 +884,16 @@ Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unch
 
 ## Read what the artefact does, not what it is called
 
-Three defects on 21 Dec 2026 were all the same mistake: a label was trusted over the thing it labelled.
+Four defects on 21 Dec 2026 were all the same mistake: a label was trusted over the thing it labelled,
+and the explanation was written before the state was checked.
 A Pages run's head is not its deploy target (the web deploys the commit the live API served). The
 Workers events view is not the request log (one request appeared as two events 85 ms apart; request
 counts come from the Cloudflare HTTP requests dataset). A report's status is not the row (32 rows
-disagreed with their latest report and the row was right every time). Before naming a defect, read the
-artefact's own output: the resolved target, the HTTP requests row, the merged sha.
+disagreed with their latest report and the row was right every time). A job source that had not synced
+was not stuck: it was not yet due, and the sweep that "skipped" it ran before its due time - the
+ordering rules were explained without first asking whether the row was due at all, and the answer
+needed one comparison of the due threshold against the create time.
+
+Before naming a defect, read the artefact's own output - the resolved target, the HTTP requests row,
+the merged sha - and, for anything that "did not run", check that it was due before explaining why it
+did not.
