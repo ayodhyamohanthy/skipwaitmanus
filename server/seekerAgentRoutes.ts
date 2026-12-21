@@ -92,8 +92,10 @@ import {
   agentResumeSchema,
   agentResumesResponseSchema,
   agentResumeUploadResponseSchema,
+  agentResumeClearResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  type AgentResumeClearResponse,
   agentAtsConsentViewSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
@@ -527,6 +529,13 @@ export type SeekerAgentRouteDeps = {
    * stay single-sourced. Optional so an older caller answers 503 until wired.
    */
   uploadResume?: (userId: number, input: { fileName: string; mimeType: string; buffer: Buffer }) => Promise<{ id: number; fileName: string; mimeType: string; fileSize: number }>;
+  /**
+   * D-443 (2), D-995 (AGENT-ACT-resume-clear): the person's own draft-resume cleanup
+   * (`clearUnattachedResumeUploads`), always on the grant owner's user id; the same
+   * unattached-only delete, saved-profile-resume exclusion and idempotent 0 on replay
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  clearResumes?: (userId: number) => Promise<{ cleared: number }>;
   /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
@@ -3321,6 +3330,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" });
       return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-clear (D-443 (2), D-995): the grant owner's own saved draft resumes ----
+  // Same clearUnattachedResumeUploads call the person's DELETE /api/documents/draft route uses:
+  // only the grant owner's unattached uploads and upload sessions, never the saved profile resume
+  // or a request-attached resume, and a replay clears 0. Needs the `send` scope; the audit detail
+  // carries only the outcome and the cleared count, never a file name, file key or storage path.
+  app.delete("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.resumes_clear");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "denied", detail: AGENT_ERROR.resumeClearScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeClearScope });
+    }
+    if (!deps.clearResumes) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+    }
+    try {
+      const result = await deps.clearResumes(grant.userId);
+      const view: AgentResumeClearResponse = agentResumeClearResponseSchema.parse({ cleared: result.cleared });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "success", detail: `cleared ${view.cleared}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear failed" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
     }
   });
 

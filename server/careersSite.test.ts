@@ -248,6 +248,36 @@ describe("the worldwide jobs lookup reads the board the official page proves", (
   });
 });
 
+describe("SEARCH-careers-refusal-none (D-991): a careers site that refuses our crawler with 403 settles none, not degraded", () => {
+  it("settles none when the robots.txt-listed sitemap answers 403 (Meta) and the lookup answers none", async () => {
+    const { io } = world({
+      "https://example.com/": "<h1>Home</h1>",
+      "https://example.com/robots.txt": "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml",
+      "https://example.com/sitemap.xml": { status: 403 },
+    });
+    expect(await detectCareersSite(example, { io, now: () => T0 })).toMatchObject({ state: "none", careersUrl: null, board: null });
+    resetCareersSiteCache();
+    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).toMatchObject({ state: "none", source: null, jobs: [], total: 0 });
+  });
+
+  it("settles none when the homepage's careers link answers 403 (Uber)", async () => {
+    const { io } = world({
+      "https://example.com/": `<a href="/careers">Careers</a>`,
+      "https://example.com/careers": { status: 403 },
+    });
+    expect(await detectCareersSite(example, { io, now: () => T0 })).toMatchObject({ state: "none", careersUrl: null, board: null });
+  });
+
+  it.each([
+    ["500", { status: 500 }],
+    ["429", { status: 429 }],
+    ["network_error", { fail: "network_error" as const }],
+  ] as const)("keeps the check degraded when the homepage answers %s", async (_label, reply) => {
+    const { io } = world({ "https://example.com/": reply });
+    expect(await detectCareersSite(example, { io, now: () => T0 })).toMatchObject({ state: "degraded", careersUrl: null, board: null });
+  });
+});
+
 describe("the switch (CAREERS_SITE_ENABLED, off until SEARCH-careers-site-release)", () => {
   it("leaves the worldwide jobs lookup unchanged while off: no homepage, sitemap or job-page read", async () => {
     const { io, calls } = world({
