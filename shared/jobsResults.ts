@@ -338,6 +338,27 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
 }
 
 /**
+ * D-971 (SEARCH-company-remote-role-query): "<company> remote <role>" — the words before "remote"
+ * and the role words after it ("stripe remote software engineer" -> company "stripe", query
+ * "stripe software engineer"). The caller confirms the company against its own listed-company
+ * check; this helper never treats every word before "remote" as a company. Null when "remote" has
+ * no words before it, no role word follows it (a bare "stripe remote jobs" phrase is answered by
+ * the job-search-word path), or the leading words contain "in" or a job-search word.
+ */
+export function companyFirstRemoteQuery(query: string): { company: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const at = tokens.findIndex(token => token.toLowerCase() === "remote");
+  if (at <= 0) return null;
+  const company = tokens.slice(0, at);
+  if (company.some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+  let rest = tokens.slice(at + 1);
+  if (rest[0]?.toLowerCase() === "work") rest = rest.slice(1);
+  const role = rest.filter(word => !JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()));
+  if (role.length === 0) return null;
+  return { company: company.join(" "), query: [...company, ...role].join(" ") };
+}
+
+/**
  * D-915 (SEARCH-in-place-remote-query): an "in <place> remote" phrase ("jobs in india remote",
  * "engineer in india remote", "engineer in india remote jobs") — the words before "in" are the role
  * search, the words between "in" and the trailing remote phrase are the place, and the trailing remote

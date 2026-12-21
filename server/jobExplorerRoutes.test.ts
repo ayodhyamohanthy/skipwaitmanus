@@ -1515,3 +1515,17 @@ describe("SEARCH-place-typo-query (D-960): a misspelled place in the query reach
     expect(response.body.total).toBe(333);
   });
 });
+
+describe("SEARCH-company-remote-role-query (D-971): the route passes the company-first remote split through", () => {
+  it("passes splitWorkMode remote and splitQuery with the company kept and no splitLocation", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitQuery: "stripe software engineer" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "stripe remote software engineer" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitQuery).toBe("stripe software engineer");
+    expect(response.body).not.toHaveProperty("splitLocation");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "stripe remote software engineer", offset: 0 });
+  });
+});
