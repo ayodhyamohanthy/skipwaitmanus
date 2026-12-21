@@ -25,4 +25,13 @@ describe("/how-it-works main landmark (A11Y-public-one-main)", () => {
     expect(main.getAttribute("tabindex")).toBe("-1");
     expect(main.contains(h1)).toBe(true);
   });
+
+  it("offers Explore, Jobs, Pricing, Plans and Sign in from the header (D-973)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    render(<GoalHowItWorks />);
+    await screen.findByRole("heading", { level: 1 });
+    for (const name of ["Explore", "Jobs", "Pricing", "Plans", "Sign in"]) {
+      expect(screen.getAllByRole("link", { name }).length, name).toBeGreaterThan(0);
+    }
+  });
 });

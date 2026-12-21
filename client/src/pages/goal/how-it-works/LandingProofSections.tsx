@@ -177,9 +177,14 @@ export function LandingFooter() {
         </div>
       </div>
       <div className="border-t border-g-ink-3/30">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8">
-          <span>skipwait.me</span>
-          <span>{content.global.madeWithCare}</span>
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-[13px] gdesk:px-8">
+          <span className="opacity-60">skipwait.me</span>
+          <nav aria-label="Languages" className="flex flex-wrap items-center gap-3 text-g-ink-inverse/70">
+            <a href="/" hrefLang="en" lang="en" className="hover:text-g-ink-inverse">English</a>
+            <a href="/es" hrefLang="es" lang="es" className="hover:text-g-ink-inverse">Español</a>
+            <a href="/pt-br" hrefLang="pt-BR" lang="pt-BR" className="hover:text-g-ink-inverse">Português (Brasil)</a>
+          </nav>
+          <span className="opacity-60">{content.global.madeWithCare}</span>
         </div>
       </div>
     </footer>

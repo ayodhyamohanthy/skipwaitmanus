@@ -57,4 +57,11 @@ describe("GoalSignIn (goal migration)", () => {
     render(<GoalSignIn />);
     expect(document.querySelector('[data-skipwait-screen="sign-in"]')).toBeTruthy();
   });
+
+  it("gives the sign-in page a focusable main-content skip target (D-973)", () => {
+    const { container } = render(<GoalSignIn />);
+    const main = container.querySelector("main");
+    expect(main?.id).toBe("main-content");
+    expect(main?.getAttribute("tabindex")).toBe("-1");
+  });
 });

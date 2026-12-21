@@ -303,50 +303,50 @@ function SignedInFindCandidates() {
   const aggregateText = useMemo(() => aggregateLine(aggregate), [aggregate]);
   const filterId = useId();
 
-  if (!isLoaded) return <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></main>;
+  if (!isLoaded) return <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>;
   if (!signedIn) {
     return (
-      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/find-candidates")}>Sign in</Link></GoalButton></GoalNextStep></div>
-      </main>
+      </div>
     );
   }
   if (access.status === "checking") {
     return (
-      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>
-      </main>
+      </div>
     );
   }
   if (access.status === "error") {
     return (
-      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalErrorState title="We couldn’t check your work-email verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>
-      </main>
+      </div>
     );
   }
   if (access.status === "code_required") {
     return (
-      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalWorkEmailStepUp access={access.access} /></div>
-      </main>
+      </div>
     );
   }
   if (access.status !== "verified") {
     return (
-      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton></GoalNextStep></div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main data-skipwait-screen="find-candidates" data-testid="goal-find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6 gdesk:px-5">
+    <div data-skipwait-screen="find-candidates" data-testid="goal-find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6 gdesk:px-5">
       <header>
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p>
@@ -421,7 +421,7 @@ function SignedInFindCandidates() {
         )}
         <p className="mt-3 text-g-meta text-g-ink-3">At most {REFERRER_SEARCH_LIMITS.interestsPerDay} interests a day, one live interest per candidate, and an unanswered interest expires after {REFERRER_SEARCH_LIMITS.interestDays} days.</p>
       </section>
-    </main>
+    </div>
   );
 }
 

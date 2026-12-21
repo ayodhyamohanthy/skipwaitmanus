@@ -57,6 +57,13 @@ describe("GoalLandingV9", () => {
     expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
   });
 
+  it("gives the landing a focusable main-content skip target (D-973)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const main = container.querySelector("main");
+    expect(main?.id).toBe("main-content");
+    expect(main?.getAttribute("tabindex")).toBe("-1");
+  });
+
   it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {
     render(<GoalLandingV9 />);
     const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
