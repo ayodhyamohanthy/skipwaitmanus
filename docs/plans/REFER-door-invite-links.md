@@ -1,6 +1,6 @@
 # REFER-door-invite-links: put the employer-policy door on the direct invite and shared-request pages
 
-**Decision:** D-983 (CEO review, D-515 stand-in, referrer supply; 21 Dec 2026).
+**Decision:** D-987 (CEO review, D-515 stand-in, referrer supply; 21 Dec 2026).
 **Row:** `REFER-door-invite-links` · Tier 2 · `docs/plans/tasks/1297-REFER-door-invite-links.json`.
 **Depends on:** `REFER-door-referrer-pages` (D-973), whose registration landed on `main` at
 `a0e7bdc30` (PR #4147) and whose task row remains `todo`. That task adds
@@ -98,7 +98,7 @@ checked 21 Dec 2026 at main `8099c2754`.
 
 ## Status
 
-- `REFER-door-invite-links`: registered by D-983 (CEO review), packet ready, with
+- `REFER-door-invite-links`: registered by D-987 (CEO review), packet ready, with
   `dependsOn: REFER-door-referrer-pages`. That D-973 task is on `main` and `todo`; PR #4147 only
   registered it. Do not start until the helper (`referDoorHref(returnTo)`) lands. The row is `todo`
   and not for this session. This is not an owner question.
