@@ -5,7 +5,7 @@
 | Task / tier | `PERF-phone-budget-2500-next` / Tier 2 |
 | Lane / branch | `perf-phone-budget-2500-next` / `agent/queue/perf-phone-budget-2500-next` |
 | Packet | `docs/plans/PERF-phone-budget-2500-next.md` |
-| Checked | main `47ef8d2ae` (PR #4126 merged as `5e753cf7c`), D-968 |
+| Checked | main `47ef8d2ae` (PR #4126 merged as `5e753cf7c`), D-975 |
 | Depends on | none |
 
 ## Why
@@ -42,4 +42,4 @@ Remaining cold-load boundary on `/explore` (local trace after PR #4126): entry b
 
 ## Status
 
-- PERF-phone-budget-2500-next: todo — registered by D-968 (follow-up to D-941/D-943, PR #4126, 2026-12-21).
+- PERF-phone-budget-2500-next: todo — registered by D-975 (follow-up to D-941/D-943, PR #4126, 2026-12-21).

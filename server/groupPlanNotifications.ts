@@ -22,7 +22,7 @@
  * The notifier is unmounted: GROUP-api composes it with a resolved session/job and the real store once
  * the upstream GROUP-payments settlement exists. Group switches stay off.
  */
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import { z } from "zod";
 import { groupPlanAllocations, groupPlanEmailOutbox } from "../drizzle/schema";
@@ -111,6 +111,8 @@ export interface GroupNotificationStore {
   findActivation(allocationId: string): Promise<GroupActivationOutboxRow | null>;
   insertActivation(input: { allocationId: string; destination: string; now: string }): Promise<{ row: GroupActivationOutboxRow; created: boolean }>;
   listDue(input: { now: string; limit: number }): Promise<readonly GroupActivationOutboxRow[]>;
+  /** Paid allocations with no activation obligation yet (settlement or recovery missed the enqueue). */
+  listPaidWithoutActivation?(input: { limit: number }): Promise<readonly string[]>;
   /** Moves retryable rows at the attempt cap (for example after a crash on the final attempt) to durable review. */
   sweepExhausted(input: { now: string }): Promise<number>;
   claimForSend(input: GroupClaimForSendInput): Promise<GroupClaimForSendResult>;
@@ -149,6 +151,8 @@ export interface GroupActivationStatus {
 
 export interface GroupActivationNotifier {
   enqueuePaidActivation(allocationId: string): Promise<GroupEnqueueResult>;
+  /** Enqueues every paid allocation that has no activation obligation yet (GROUP-qa gap 4). */
+  enqueueMissingPaid(input?: { limit?: number }): Promise<number>;
   runDue(input?: { limit?: number }): Promise<GroupActivationRunSummary>;
   readStatus(allocationId: string): Promise<GroupActivationStatus | null>;
   readReviewQueue(limit?: number): Promise<readonly GroupActivationStatus[]>;
@@ -259,6 +263,18 @@ export function createGroupActivationNotifier(deps: GroupActivationNotificationD
     return { status: inserted.created ? "enqueued" : "exists", allocationId };
   }
 
+  async function enqueueMissingPaid(input: { limit?: number } = {}): Promise<number> {
+    if (!deps.store.listPaidWithoutActivation) return 0;
+    const limit = Math.min(Math.max(Math.trunc(input.limit ?? 25), 1), GROUP_ACTIVATION_MAX_BATCH);
+    const ids = await deps.store.listPaidWithoutActivation({ limit });
+    let enqueued = 0;
+    for (const allocationId of ids) {
+      const result = await enqueuePaidActivation(allocationId);
+      if (result.status === "enqueued") enqueued += 1;
+    }
+    return enqueued;
+  }
+
   async function runDue(input: { limit?: number } = {}): Promise<GroupActivationRunSummary> {
     // Fail loudly before any row is touched, as the other outbound-link jobs do.
     const baseOrigin = origin();
@@ -324,7 +340,7 @@ export function createGroupActivationNotifier(deps: GroupActivationNotificationD
     return (await deps.store.listReview(bounded)).map(describeActivationStatus);
   }
 
-  return { enqueuePaidActivation, runDue, readStatus, readReviewQueue };
+  return { enqueuePaidActivation, enqueueMissingPaid, runDue, readStatus, readReviewQueue };
 }
 
 /* ------------------------------------------------------------------------------------------------ */
@@ -404,6 +420,22 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
         or(isNull(groupPlanEmailOutbox.leaseUntil), lte(groupPlanEmailOutbox.leaseUntil, at)),
       )).orderBy(asc(groupPlanEmailOutbox.nextAttemptAt), asc(groupPlanEmailOutbox.id)).limit(limit);
       return rows.map(decodeOutbox);
+    },
+
+    async listPaidWithoutActivation({ limit }) {
+      const rows = await db.select({ id: groupPlanAllocations.id }).from(groupPlanAllocations)
+        .leftJoin(groupPlanEmailOutbox, and(
+          eq(groupPlanEmailOutbox.allocationId, groupPlanAllocations.id),
+          eq(groupPlanEmailOutbox.purpose, GROUP_ACTIVATION_PURPOSE),
+        ))
+        .where(and(
+          inArray(groupPlanAllocations.state, [...PAID_STATES]),
+          isNotNull(groupPlanAllocations.paidAt),
+          isNotNull(groupPlanAllocations.paymentComponentId),
+          isNull(groupPlanEmailOutbox.id),
+        ))
+        .orderBy(asc(groupPlanAllocations.updatedAt), asc(groupPlanAllocations.id)).limit(limit);
+      return rows.map(row => row.id);
     },
 
     async sweepExhausted({ now }) {

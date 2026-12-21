@@ -46,7 +46,8 @@ export function registerGroupClaimRoutes(app: Express, deps: GroupClaimRouteDeps
     const resolved = await readAllocationForToken(token, { store: deps.store, now: now() });
     // Display only: the payload names ids, never the address, and carries no session or claim state.
     if (!resolved.ok) return noStore(res).status(404).json({ error: refusalMessage[resolved.code] });
-    noStore(res).json({ allocationId: resolved.allocationId, returnPath: CLAIM_RETURN_PATH, signInRequired: true });
+    // The public allocation UUID, never the numeric activation-outbox surrogate (GROUP-qa gap 9).
+    noStore(res).json({ allocationId: resolved.allocationUuid ?? resolved.allocationId, returnPath: CLAIM_RETURN_PATH, signInRequired: true });
   });
 
   app.post("/api/group/claim/:token", express.json({ limit: "2kb" }), async (req, res) => {
@@ -70,6 +71,6 @@ export function registerGroupClaimRoutes(app: Express, deps: GroupClaimRouteDeps
       return noStore(res).status(409).json({ error: refusalMessage[result.code] ?? "This seat cannot be claimed", code: result.code });
     }
     void deps.recordActivity?.({ actorUserId: caller.userId, action: "group.claim.confirmed", outcome: "success", resourceType: "group_allocation", resourceId: String(result.allocationId), metadata: { alreadyClaimed: result.alreadyClaimed } }).catch(() => undefined);
-    noStore(res).json({ ok: true, allocationId: result.allocationId, alreadyClaimed: result.alreadyClaimed });
+    noStore(res).json({ ok: true, allocationId: result.allocationUuid ?? result.allocationId, alreadyClaimed: result.alreadyClaimed });
   });
 }
