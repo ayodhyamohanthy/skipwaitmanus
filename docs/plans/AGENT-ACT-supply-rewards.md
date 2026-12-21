@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-supply-rewards.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `cb809797e`, D-1051 (see Re-sync) |
+| Checked | main `7b99bce3f`, D-1053 (see Re-sync) |
 
 ## Why
 
@@ -138,14 +138,15 @@ rules.
 
 ## Re-sync (D-202)
 
-Re-synced by Freebuff · d9de on 22 Dec 2026 against main `cb809797e`, D-1051. Newer decisions checked:
+Re-synced by Freebuff · d9de on 22 Dec 2026 against main `7b99bce3f`, D-1053. Newer decisions checked:
 
 - D-1044 registers this row and is its governing ruling; the packet already matches it (no scope change).
 - D-1040, D-1043, D-1045, D-1046, D-1047, D-1048 and D-1051 concern the referrer queue pass dialog, the stale pass pick, the conversation accept-step focus and the `REFER-queue-phone-decision` block. None touches this packet, the agent API, the supply-reward summary or `client/public/llms.txt`.
 - D-1049 and D-1050 register `BILLING-banded-plan-label`; D-1039 parks unapplied Chargebee events and matches cancellations to the granted term; D-1041 rules on stored bare location codes; D-1042 makes a registration landing not count as a row landing. None changes this packet.
-- `syncedTo` is D-1051 in `docs/plans/assignments.json` and this row's task file.
+- D-1052 (`ASK-drawer-waiting-heading`) and D-1053 (`REFER-signin-dialog-close-label`) register other rows and do not change this packet.
+- D-1048, D-1050 and D-1051 were later dropped as duplicate rows (PR #4480); the kept IDs are D-1040 to D-1047, D-1049, D-1052 and D-1053. `syncedTo` is D-1053 in `docs/plans/assignments.json` and this row's task file.
 
 ## Status
 
 - Registered by CEO review (D-1044), 21 Dec 2026, main `fcaa46f28`; build pending.
-- Re-synced 22 Dec 2026 by Freebuff · d9de: D-1040 to D-1051 checked; only D-1044 governs this row and the packet matches it; `syncedTo` D-1051 (docs only).
+- Re-synced 22 Dec 2026 by Freebuff · d9de: D-1040 to D-1053 checked; only D-1044 governs this row and the packet matches it; `syncedTo` D-1053 (docs only).
