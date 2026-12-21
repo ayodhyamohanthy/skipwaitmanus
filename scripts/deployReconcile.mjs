@@ -70,11 +70,19 @@ async function newestGreen() {
  */
 async function deployAlreadyHandled(sha, now) {
   const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`);
-  const all = runs.workflow_runs ?? [];
+  const forThisHead = runs.workflow_runs ?? [];
+  // DEPLOY-reconcile-one-outstanding (21 Dec 2026): ask the queue question about every Deploy API run, not only
+  // the ones for this head. GitHub keeps one pending run per concurrency group and a new arrival replaces the
+  // waiting one instead of queueing behind it, so a dispatch while any deploy is outstanding kills that deploy
+  // rather than adding to it: four pending runs died that way between 02:45 and 02:58 on 21 Dec 2026
+  // (50716507818, 50716687277, 50717282845, 50715378541), none of them having started a job. The tick now stops
+  // while one is outstanding, and the staleness window in the shared guard still lets a stuck run be bypassed.
+  const everyRun = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?per_page=20`);
+  const all = everyRun.workflow_runs ?? [];
   // The queue question belongs to the shared guard, so this path and the catch-up cannot drift apart.
   const queue = deployQueueBlocked(all, now);
   if (queue.blocked) return queue.reason;
-  const failedRecently = all.some(run => {
+  const failedRecently = forThisHead.some(run => {
     if (run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
     return Number.isFinite(finished) && now - finished < 30 * 60_000;
