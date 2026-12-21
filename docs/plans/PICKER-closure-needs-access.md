@@ -40,3 +40,29 @@ handing it out. The shape to decide in the build, roughly:
 
 Deciding *who* holds the access. That is the owner's, and the row exists so the board stops pretending every
 claimable row is finishable.
+
+## What was built
+
+- **Fields.** `needsAccess` (non-empty string, at most 80 characters) names the kind, e.g. `admin-session` or
+  `owner-credential`; `needsAccessReason` (non-empty string, at most 500 characters) names what is needed and who is
+  expected to have it. Both are required together: `validateAssignments` refuses one without the other, a blank value
+  or an oversized value.
+- **Picker.** `actionFor` skips such a row with `waits for <needsAccess>: <needsAccessReason>`, so the pick's skipped
+  list and a `--task` refusal say what it waits for. `ownStage` returns null, so a holder does not continue it, and
+  `aheadPick` excludes it from build-ahead (`held`, `parked` and the `withheld` draft refresh), so D-315/D-399 never
+  hand it out either. Clearing the field hands the row out again with no other change.
+- **Board.** `statusBoard` gives the row state `needs-access` and health `owner` ("waits for the owner"), keeps its
+  priority level and open count, and carries `needsAccess` / `needsAccessReason`; `renderBoard` prints
+  `needs <needsAccess>: <needsAccessReason>`.
+- **Live example.** `P0-email-code-server` carries `needsAccess: "admin-session"` and its reason. The reviewer
+  password is the manual credential step, not a row. `P0-email-code-server` closed on 21 Dec 2026 on a live read, so
+  the field stays on the row as the model's example.
+- **Tests.** `scripts/nextTaskNeedsAccess.test.ts`: validation, not handed out as ordinary work with the reason in the
+  pick, next eligible row handed out instead, handed out again once cleared, no build-ahead (unmet dependency and
+  `owner`), `--task` refusal, holder does not continue, board state and text, and the live row carrying the field.
+
+## Status
+
+new-provider-19/deepseekv4.1-flash-1214 · 8455 · 2026-12-22: `needsAccess` + `needsAccessReason` modelled in
+`scripts/nextTaskCore.mjs` and `scripts/nextTaskText.mjs`, live example on `P0-email-code-server`, tests in
+`scripts/nextTaskNeedsAccess.test.ts`; unverified: full CI and live picker run on the merged head.
