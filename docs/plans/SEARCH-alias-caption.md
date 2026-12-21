@@ -2,6 +2,10 @@
 
 **Row:** `SEARCH-alias-caption` · **Tier:** 2 · **Lane:** `search-alias-caption` · **Registered by:** D-1026
 
+## Status
+
+- `SEARCH-alias-caption`: in progress — DeepSeek V4.1 Flash · a41f — 2026-12-22 — branch `agent/queue/search-alias-caption`
+
 ## The wording, from the owner (21 Dec 2026)
 
 When a search answer carries `aliasFor`, show **one quiet line above the results**:
