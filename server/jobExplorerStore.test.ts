@@ -141,6 +141,7 @@ function fixture(options: {
   companies?: object[];
   industries?: object[];
   places?: JobPlaceResolver;
+  discover?: (query: string) => Promise<{ companies: readonly { name: string }[] }>;
 } = {}) {
   const facets = options.facets ?? DEFAULT_FACETS();
   const filtered = new Set(options.filtered ?? []);
@@ -167,7 +168,7 @@ function fixture(options: {
   const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds, presentCompanyIdsAll };
   const readSnapshot = vi.fn(async <T>(read: (source: JobExplorerSnapshot) => Promise<T>): Promise<T> => read(snapshot));
   const database: JobExplorerDatabase = { readSnapshot };
-  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => options.places ?? placeResolver }), execute, presentCompanyIds, presentCompanyIdsAll, readSnapshot };
+  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => options.places ?? placeResolver, discover: options.discover ?? (async () => ({ companies: [] })) }), execute, presentCompanyIds, presentCompanyIdsAll, readSnapshot };
 }
 
 describe("job explorer SQL plan", () => {
@@ -998,6 +999,7 @@ function companySearchFixture(options: {
   facets?: object[][];
   pages?: number;
   places?: JobPlaceResolver;
+  discover?: (query: string) => Promise<{ companies: readonly { name: string }[] }>;
 } = {}) {
   const facets = options.facets ?? DEFAULT_FACETS();
   const filtered = new Set(options.filtered ?? []);
@@ -1023,7 +1025,7 @@ function companySearchFixture(options: {
     presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
   };
   const database: JobExplorerDatabase = { readSnapshot: read => read(snapshot) };
-  const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => options.places ?? placeResolver });
+  const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => options.places ?? placeResolver, discover: options.discover ?? (async () => ({ companies: [] })) });
   return { store, execute };
 }
 
@@ -3430,6 +3432,87 @@ describe("SEARCH-leading-place-space-qualifier (D-967): a place-first query with
   });
 });
 
+describe("SEARCH-state-code-place-query (D-963): a bare USPS state code splits as its US region", () => {
+  const statePlaceResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+      { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+      { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+    ],
+    places: [
+      { kind: "country", id: 301, name: "United States", asciiName: "United States", aliases: ["United States", "US", "USA"], countryCode: "US", population: 330_000_000 },
+      { kind: "region", id: 310, name: "Texas", asciiName: "Texas", aliases: [], countryCode: "US", regionCode: "US.TX", population: 0 },
+      { kind: "region", id: 311, name: "Florida", asciiName: "Florida", aliases: [], countryCode: "US", regionCode: "US.FL", population: 0 },
+      { kind: "region", id: 312, name: "New Jersey", asciiName: "New Jersey", aliases: [], countryCode: "US", regionCode: "US.NJ", population: 0 },
+      { kind: "region", id: 313, name: "Ohio", asciiName: "Ohio", aliases: [], countryCode: "US", regionCode: "US.OH", population: 0 },
+      { kind: "region", id: 314, name: "Michigan", asciiName: "Michigan", aliases: [], countryCode: "US", regionCode: "US.MI", population: 0 },
+      { kind: "region", id: 315, name: "California", asciiName: "California", aliases: [], countryCode: "US", regionCode: "US.CA", population: 0 },
+      { kind: "region", id: 316, name: "Georgia", asciiName: "Georgia", aliases: [], countryCode: "US", regionCode: "US.GA", population: 0 },
+      { kind: "region", id: 317, name: "Washington", asciiName: "Washington", aliases: [], countryCode: "US", regionCode: "US.WA", population: 0 },
+      { kind: "region", id: 318, name: "Massachusetts", asciiName: "Massachusetts", aliases: [], countryCode: "US", regionCode: "US.MA", population: 0 },
+      { kind: "region", id: 319, name: "Illinois", asciiName: "Illinois", aliases: [], countryCode: "US", regionCode: "US.IL", population: 0 },
+      { kind: "region", id: 320, name: "Pennsylvania", asciiName: "Pennsylvania", aliases: [], countryCode: "US", regionCode: "US.PA", population: 0 },
+      { kind: "region", id: 321, name: "North Carolina", asciiName: "North Carolina", aliases: [], countryCode: "US", regionCode: "US.NC", population: 0 },
+      { kind: "city", id: 330, name: "Austin", asciiName: "Austin", aliases: [], countryCode: "US", regionCode: "US.TX", population: 1_000_000, latitude: 30.27, longitude: -97.74, featureCode: "PPL" },
+      { kind: "city", id: 331, name: "Miami", asciiName: "Miami", aliases: [], countryCode: "US", regionCode: "US.FL", population: 450_000, latitude: 25.76, longitude: -80.19, featureCode: "PPL" },
+      { kind: "city", id: 332, name: "Newark", asciiName: "Newark", aliases: [], countryCode: "US", regionCode: "US.NJ", population: 310_000, latitude: 40.74, longitude: -74.17, featureCode: "PPL" },
+      { kind: "city", id: 333, name: "Columbus", asciiName: "Columbus", aliases: [], countryCode: "US", regionCode: "US.OH", population: 900_000, latitude: 39.96, longitude: -83.0, featureCode: "PPL" },
+      { kind: "city", id: 334, name: "Detroit", asciiName: "Detroit", aliases: [], countryCode: "US", regionCode: "US.MI", population: 640_000, latitude: 42.33, longitude: -83.05, featureCode: "PPL" },
+      { kind: "city", id: 335, name: "San Francisco", asciiName: "San Francisco", aliases: [], countryCode: "US", regionCode: "US.CA", population: 800_000, latitude: 37.77, longitude: -122.42, featureCode: "PPL" },
+      { kind: "city", id: 336, name: "Atlanta", asciiName: "Atlanta", aliases: [], countryCode: "US", regionCode: "US.GA", population: 500_000, latitude: 33.75, longitude: -84.39, featureCode: "PPL" },
+      { kind: "city", id: 337, name: "Seattle", asciiName: "Seattle", aliases: [], countryCode: "US", regionCode: "US.WA", population: 750_000, latitude: 47.61, longitude: -122.33, featureCode: "PPL" },
+      { kind: "city", id: 338, name: "Boston", asciiName: "Boston", aliases: [], countryCode: "US", regionCode: "US.MA", population: 690_000, latitude: 42.36, longitude: -71.06, featureCode: "PPL" },
+      { kind: "city", id: 339, name: "Chicago", asciiName: "Chicago", aliases: [], countryCode: "US", regionCode: "US.IL", population: 2_700_000, latitude: 41.88, longitude: -87.63, featureCode: "PPL" },
+      { kind: "city", id: 340, name: "Philadelphia", asciiName: "Philadelphia", aliases: [], countryCode: "US", regionCode: "US.PA", population: 1_600_000, latitude: 39.95, longitude: -75.17, featureCode: "PPL" },
+      { kind: "city", id: 341, name: "Charlotte", asciiName: "Charlotte", aliases: [], countryCode: "US", regionCode: "US.NC", population: 900_000, latitude: 35.23, longitude: -80.84, featureCode: "PPL" },
+    ],
+  })));
+
+  it.each([
+    ["engineer in tx", "tx", '["Austin"]', 834],
+    ["engineer in fl", "fl", '["Miami"]', 4],
+    ["engineer in nj", "nj", '["Newark"]', 14],
+    ["engineer in oh", "oh", '["Columbus"]', 6],
+    ["engineer in mi", "mi", '["Detroit"]', 49],
+    ["engineer in ca", "ca", '["San Francisco"]', 1525],
+    ["engineer in ga", "ga", '["Atlanta"]', 5],
+    ["engineer in wa", "wa", '["Seattle"]', 227],
+    ["engineer in ma", "ma", '["Boston"]', 72],
+    ["engineer in il", "il", '["Chicago"]', 99],
+    ["engineer in pa", "pa", '["Philadelphia"]', 36],
+    ["engineer in nc", "nc", '["Charlotte"]', 23],
+  ] as const)("q=%j searches engineer in %j", async (q, splitLocation, stored, total) => {
+    const test = fixture({ total, vocabulary: [{ locations: stored, workMode: "hybrid" }], places: statePlaceResolver });
+    // ca/ga/ma/il/nc are also gazetteer aliases (Canada, Gabon, Morocco, Israel, New Caledonia), so the
+    // company-alias guard reads listed companies once before the split applies.
+    if (["ca", "ga", "ma", "il", "nc"].includes(splitLocation)) test.execute.mockResolvedValueOnce([[], []]);
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe(splitLocation);
+    expect(result.splitWorkMode).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+  });
+
+  it("keeps a connector and a non-state code as they were", async () => {
+    for (const q of ["engineer in", "engineer or"]) {
+      const test = fixture({ total: 1, places: statePlaceResolver });
+      const result = await test.store.results(query({ q }));
+      expect(result.splitQuery, q).toBeUndefined();
+      expect(result.splitLocation, q).toBeUndefined();
+    }
+    const zz = fixture({ total: 1, places: statePlaceResolver });
+    zz.execute.mockResolvedValueOnce([[], []]);
+    const result = await zz.store.results(query({ q: "engineer in zz" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+});
+
 describe("SEARCH-work-mode-place-query (D-857): a place-first hybrid or onsite phrase reads that work mode in that place", () => {
   const modeFacets = (mode: "hybrid" | "onsite") => {
     const facets = DEFAULT_FACETS();
@@ -3862,5 +3945,77 @@ describe("SEARCH-company-place-jobs-query (D-966): a company and a place read as
     const result = await test.store.results(query({ q }));
     expect(result.splitQuery).toBeUndefined();
     expect(result.splitLocation).toBeUndefined();
+  });
+});
+
+describe("SEARCH-company-name-place-split (D-979): a whole company name ending in a place alias stays whole", () => {
+  const companyNamePlaceResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+      { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+      { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+    ],
+    places: [
+      { kind: "country", id: 1, name: "United States", asciiName: "United States", aliases: ["United States", "US"], countryCode: "US", population: 330_000_000 },
+      { kind: "country", id: 2, name: "India", asciiName: "India", aliases: ["India", "IN"], countryCode: "IN", population: 1_400_000_000 },
+      { kind: "country", id: 3, name: "Falkland Islands", asciiName: "Falkland Islands", aliases: ["Falkland Islands", "FK"], countryCode: "FK", population: 3_500 },
+      { kind: "country", id: 4, name: "Switzerland", asciiName: "Switzerland", aliases: ["Switzerland", "CH"], countryCode: "CH", population: 8_700_000 },
+      { kind: "country", id: 5, name: "United Kingdom", asciiName: "United Kingdom", aliases: ["United Kingdom", "GB"], countryCode: "GB", population: 67_000_000 },
+      { kind: "region", id: 300, name: "Texas", asciiName: "Texas", aliases: [], countryCode: "US", regionCode: "US.TX", population: 0 },
+      { kind: "region", id: 301, name: "Falkland Islands", asciiName: "Falkland Islands", aliases: [], countryCode: "FK", regionCode: "FK.00", population: 0 },
+      { kind: "region", id: 302, name: "North Dakota", asciiName: "North Dakota", aliases: [], countryCode: "US", regionCode: "US.ND", population: 0 },
+      { kind: "region", id: 303, name: "Geneva", asciiName: "Geneva", aliases: [], countryCode: "CH", regionCode: "CH.GE", population: 0 },
+      { kind: "region", id: 304, name: "England", asciiName: "England", aliases: [], countryCode: "GB", regionCode: "GB.ENG", population: 0 },
+      { kind: "region", id: 305, name: "Karnataka", asciiName: "Karnataka", aliases: [], countryCode: "IN", regionCode: "IN.19", population: 0 },
+      { kind: "city", id: 200, name: "Sachse", asciiName: "Sachse", aliases: ["Sachs"], countryCode: "US", regionCode: "US.TX", population: 27_000, latitude: 32.97, longitude: -96.59, featureCode: "PPL" },
+      { kind: "city", id: 201, name: "Stanley", asciiName: "Stanley", aliases: [], countryCode: "FK", regionCode: "FK.00", population: 2_500, latitude: -51.7, longitude: -57.85, featureCode: "PPL" },
+      { kind: "city", id: 202, name: "Fargo", asciiName: "Fargo", aliases: [], countryCode: "US", regionCode: "US.ND", population: 125_000, latitude: 46.88, longitude: -96.79, featureCode: "PPL" },
+      { kind: "city", id: 203, name: "Onex", asciiName: "Onex", aliases: ["One"], countryCode: "CH", regionCode: "CH.GE", population: 19_000, latitude: 46.18, longitude: 6.1, featureCode: "PPL" },
+      { kind: "city", id: 204, name: "London", asciiName: "London", aliases: [], countryCode: "GB", regionCode: "GB.ENG", population: 8_900_000, latitude: 51.5, longitude: -0.12, featureCode: "PPLC" },
+      { kind: "city", id: 205, name: "Bengaluru", asciiName: "Bengaluru", aliases: ["Bangalore"], countryCode: "IN", regionCode: "IN.19", population: 8_495_492, latitude: 12.97, longitude: 77.59, featureCode: "PPL" },
+    ],
+  })));
+
+  const live = [
+    ["goldman sachs", "Goldman Sachs"],
+    ["morgan stanley", "Morgan Stanley"],
+    ["wells fargo", "Wells Fargo"],
+    ["capital one", "Capital One"],
+    ["bank of america", "Bank of America"],
+  ] as const;
+
+  it.each(live)("%j stays whole when discovery names %j", async (typed, companyName) => {
+    const discover = vi.fn(async () => ({ companies: [{ name: companyName }] }));
+    const test = fixture({ total: 1, places: companyNamePlaceResolver, discover });
+    const result = await test.store.results(query({ q: typed }));
+    expect(discover).toHaveBeenCalledWith(typed);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.total).toBe(1);
+  });
+
+  it("still splits the live strings when discovery names no company", async () => {
+    const test = fixture({ total: 1, places: companyNamePlaceResolver, vocabulary: [{ locations: '["Sachs"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "goldman sachs" }));
+    expect(result.splitQuery).toBe("goldman");
+    expect(result.splitLocation).toBe("sachs");
+  });
+
+  it("keeps the real place splits unchanged and does not call discovery for them", async () => {
+    const discover = vi.fn(async () => ({ companies: [] }));
+    const london = fixture({ total: 3, places: companyNamePlaceResolver, discover, vocabulary: [{ locations: '["London"]', workMode: "hybrid" }] });
+    london.execute.mockResolvedValueOnce([[], []]);
+    const londonResult = await london.store.results(query({ q: "london engineer" }));
+    expect(londonResult.splitQuery).toBe("engineer");
+    expect(londonResult.splitLocation).toBe("london");
+    const bengaluru = fixture({ total: 4, places: companyNamePlaceResolver, discover, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    bengaluru.execute.mockResolvedValueOnce([[], []]);
+    const bengaluruResult = await bengaluru.store.results(query({ q: "engineer in bengaluru" }));
+    expect(bengaluruResult.splitQuery).toBe("engineer");
+    expect(bengaluruResult.splitLocation).toBe("bengaluru");
+    expect(discover).not.toHaveBeenCalled();
   });
 });

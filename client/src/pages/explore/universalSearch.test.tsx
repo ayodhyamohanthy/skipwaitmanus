@@ -1066,6 +1066,36 @@ describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on 
   });
 });
 
+describe("SEARCH-state-code-place-query (D-963): a bare USPS state code on /explore", () => {
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "splitLocation">> = {}) => ({
+    status: "ready" as const, query: "engineer in tx", kind: "job-title" as const,
+    suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
+    retry: () => undefined, ...over,
+  });
+
+  it("D-963: maps a state-code answer to splitLocation and splitQuery", async () => {
+    stub(200, answer({
+      query: "engineer in tx", splitLocation: "tx", splitQuery: "engineer",
+      jobs: [job({ id: 41, title: "Backend Engineer", locationMatch: true })], locationResult: { location: "tx", state: "matched", query: "engineer" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("engineer in tx", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitLocation).toBe("tx");
+    expect(result.current.splitQuery).toBe("engineer");
+    expect(result.current.rankedLocation).toBe("tx");
+    expect(result.current.rankedQuery).toBe("engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([41]);
+  });
+
+  it("D-963: a state-code answer lists the state's jobs, keeps the alert and links See all jobs to /jobs?q=engineer&location=tx", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 3000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "engineer in tx", splitLocation: "tx", splitQuery: "engineer", rankedLocation: "tx", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in tx" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “engineer in tx”" }).getAttribute("href")).toBe("/jobs?q=engineer&location=tx");
+    expect(screen.getByRole("button", { name: "Alert me to new matching jobs" })).toBeTruthy();
+  });
+});
+
 describe("SEARCH-career-stage-level-query (D-892): career-stage phrases on /explore", () => {
   const state = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "splitLevel">> = {}) => ({
     status: "ready" as const, query: "fresher engineer", kind: "job-title" as const,
