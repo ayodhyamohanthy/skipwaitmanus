@@ -27,6 +27,7 @@ import {
   jobsResultsPagination,
   readJobsResultsUrl,
   JOB_SEARCH_QUERY_WORDS,
+  isBareJobSearchQuery,
   companyFirstRemoteQuery,
   isBareRemotePhrase,
   isRemoteJobsQuery,
@@ -475,6 +476,30 @@ describe("stripJobSearchWord (SEARCH-role-jobs-query, D-783)", () => {
 
   it.each(["jobs", "careers", "roles", "engineer", "  ", "", "   jobs   "])("leaves %j unchanged", query => {
     expect(stripJobSearchWord(query)).toBeNull();
+  });
+});
+
+describe("isBareJobSearchQuery (SEARCH-bare-jobs-query, D-955)", () => {
+  it.each([
+    "jobs", "vacancies", "openings", "positions", "roles", "hiring", "careers",
+    "job", "role", "opening", "position", "vacancy", "career",
+    "job openings", "open positions", "job vacancies", "open roles", "  Jobs  ",
+  ])("recognises %j as a bare job-search phrase", query => {
+    const words = isBareJobSearchQuery(query);
+    expect(words).not.toBeNull();
+    expect(words!.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    "engineer jobs", "data analyst roles", "jobs in bengaluru", "remote jobs", "stripe careers",
+    "jobs at stripe", "open", "jobs remote", "engineer", "", "  ", "jobs in", "openings engineer",
+  ])("leaves %j alone", query => {
+    expect(isBareJobSearchQuery(query)).toBeNull();
+  });
+
+  it("returns the typed words lowercased", () => {
+    expect(isBareJobSearchQuery("Job Openings")).toEqual(["job", "openings"]);
+    expect(isBareJobSearchQuery("Open Positions")).toEqual(["open", "positions"]);
   });
 });
 
