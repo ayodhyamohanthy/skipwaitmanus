@@ -347,3 +347,29 @@ token; this switch is a `VITE_*` value read from a repository secret that was ne
   `docs/plans/ANALYTICS-clarity-release.md`.
   State 21 Dec 2026: the row `ANALYTICS-clarity-release` is open with PR #4215 green (waiting to land once the live
   release recovers); `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`, so the owner step remains.
+
+### 5.11 December 21 recount: every off switch still has a finishing row or a recorded deliberate-off decision (D-481, D-865)
+
+A recount on main `a8ea85b03` of every switch that is off in production — the `= false` code constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` string switches, the billing env flags (`server/billingSettings.ts`) and the client `VITE_*` flags —
+found no switched-off feature without a finishing row or a recorded deliberate-off decision. No new row is needed.
+The Mixpanel lines in §5.5 and §5.6 are corrected by open PR #4246 (`ANALYTICS-mixpanel-live`), and the Clarity state
+in §5.10 is current (PR #4215 open, no `VITE_CLARITY_PROJECT_ID` secret).
+
+- Finishing rows still open: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner), `PAYFORWARD-ui-release`
+  (todo), `FREE-credits-card-release` (owner), `PRIVACY-erasure-release` (owner), `PUSH-notifications` (owner),
+  `REACH-dashboard` (owner), `REASONS-coach-release` (owner), `D-057-referrer-continuity.release` (owner) and
+  `.employment-release` (todo), `GROUP-release` (owner), `QA-demo-test-billing-release` (owner),
+  `ANALYTICS-clarity-release` (todo, PR #4215), `ANALYTICS-mixpanel-live` (todo, PR #4246).
+- Deliberate off, added to the D-865 list (it named only the code constants and the Worker/Pages switches): the
+  billing env flags `HUMAN_REVIEWERS_STAFFED` (`server/billingSettings.ts:32`, D-041, D-046, D-031: human review and
+  live sessions are not sold until someone can deliver them), `USD_RECURRING_CONFIRMED` (`:27`, D-005, D-046, D-219:
+  legacy USD passes stay one-time and passes are paused; banded sales use Razorpay through Chargebee for both
+  currencies) and `INDIA_GST_REGISTERED` (`:22`, D-007: not GST-registered), and the recorded-but-unsold plan
+  products `REFERRER_PLANS.chargeable: false` (`shared/planFamily.ts:151`, D-219 (7)) and `COMPANY_PLANS.built: false`
+  (`:168`, D-040, D-219 (7)).
+- Not a dark switch: `VITE_PLAN_FAMILY_V2` is absent from the Pages build env and `PLAN_FAMILY_V2_CLIENT` is
+  `import.meta.env.VITE_PLAN_FAMILY_V2 !== "false"` (`client/src/lib/planFamilyFlag.ts:11`), so the banded PlansV2
+  page is on in production; `.env.example`'s `false` is a local example only, and the server helper
+  `planFamilyV2Enabled` (`shared/planFamily.ts:195`) has no callers.

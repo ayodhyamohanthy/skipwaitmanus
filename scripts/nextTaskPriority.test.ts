@@ -231,6 +231,13 @@ describe("an override needs the decision that set it and never lowers a computed
     const tasks = [task("NAMED", { priority: "P3", priorityBy: "D-509" }), task("UNSIGNED", { priority: "P0" })];
     expect(levels(tasks, { register: [recent("D-640", ["NAMED"])] })).toEqual({ NAMED: "P3", UNSIGNED: "P2" });
   });
+
+  it("accepts a four-digit priorityBy decision (D-1000) and resolves its rule", () => {
+    const register = [decision("D-1000", "2026-12-21", ["A"])];
+    expect(validateAssignments({ version: 1, repo: "o/r", tasks: [task("A", { syncedTo: "D-1000", priority: "P0", priorityBy: "D-1000" })] }, () => true, register)).toEqual([]);
+    const tasks = [task("A", { priority: "P0", priorityBy: "D-1000" })];
+    expect(priorities(tasks, { register }).get("A")?.rule).toBe("set by D-1000");
+  });
 });
 
 describe("the picker hands out the highest level with eligible work first (D-509 (2))", () => {
