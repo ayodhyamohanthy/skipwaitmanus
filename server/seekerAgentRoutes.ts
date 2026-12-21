@@ -116,6 +116,8 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentCompanyBonusReportResponseSchema,
+  type AgentCompanyBonusReportResponse,
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
@@ -182,6 +184,9 @@ import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
+import { COMPANY_SLUG_PATTERN } from "../shared/companies";
+import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
+import { bonusPagesEnabled } from "./referralBonusRoutes";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
@@ -630,6 +635,16 @@ export type SeekerAgentRouteDeps = {
       jobFunction: string | null;
       alreadyRecorded: boolean;
     }>;
+  };
+  /**
+   * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
+   * report store (`defaultReferralBonusStore`), always on the grant owner's user id; the
+   * `bonusReportInputSchema`, company-slug rule, unknown/hidden-company 404 and five-a-day cap
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  companyBonusReports?: {
+    enabled?: () => boolean;
+    report: (userId: number, slug: string, input: BonusReportInput) => Promise<"created" | "limited" | "not_found">;
   };
   /**
    * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker referral balance and
@@ -4144,6 +4159,57 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+  });
+
+  // ---- AGENT-ACT-company-bonus-report (D-443 (2), D-978): the grant owner's own bonus-figure reports ----
+  // Same referral-bonus report store, `bonusReportInputSchema`, company-slug rule, unknown/hidden
+  // 404 and five-a-day cap as the person's own POST /api/company-bonuses/:slug/reports. Reporting
+  // needs the existing `send` scope. The audit detail names only the outcome — never the note, the
+  // suggested source link or the company name.
+  const companyBonusReportLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const companyBonusReportsOn = () => (deps.companyBonusReports?.enabled ? deps.companyBonusReports.enabled() : bonusPagesEnabled());
+  const COMPANY_BONUS_REPORT_UNAVAILABLE = "We could not record the report";
+
+  app.post("/api/agent/v1/company-bonuses/:slug/reports", companyBonusReportLimit, async (req, res) => {
+    const action = "agent.company_bonus_report_create";
+    if (!deps.enabled() || !companyBonusReportsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyBonusReportScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyBonusReportScope });
+    }
+    const parsed = bonusReportInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the report and try again" });
+    }
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid slug" });
+      return noStore(res).status(400).json({ error: "Invalid company link" });
+    }
+    if (!deps.companyBonusReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
+    }
+    try {
+      const outcome = await deps.companyBonusReports.report(grant.userId, slug, parsed.data);
+      if (outcome === "not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not_found" });
+        return noStore(res).status(404).json({ error: "This door doesn't lead anywhere" });
+      }
+      if (outcome === "limited") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "limited" });
+        return noStore(res).status(429).json({ error: BONUS_REPORT_LIMIT_MESSAGE });
+      }
+      const view: AgentCompanyBonusReportResponse = agentCompanyBonusReportResponseSchema.parse({ ok: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: "created" });
+      return noStore(res).status(201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
     }
   });
 
