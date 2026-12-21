@@ -89,4 +89,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-queue-pass-button-dialog-state: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- REFER-queue-pass-button-dialog-state: in progress — new-provider-18/deepseekv4.1-flash-1214 · 01e9 — 2026-12-22 — branch agent/queue/refer-queue-pass-button-dialog-state.
