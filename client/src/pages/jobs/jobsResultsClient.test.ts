@@ -45,6 +45,16 @@ describe("jobs-results client boundary", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/results?q=dev&sort=relevant&loc=India&offset=0");
   });
 
+  it("D-1029: reads loc from a /jobs link and sends it as the ranked place", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    const state = readJobsResultsUrl("?q=dev&loc=Bengaluru");
+    expect(state.error).toBeNull();
+    expect(buildJobsResultsSearch(state.filters)).toBe("?q=dev&loc=Bengaluru");
+    await fetchJobsResultsPage({ ...state.filters, offset: 0 }, new AbortController().signal);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/results?q=dev&loc=Bengaluru&offset=0");
+  });
+
   it.each([
     { ...resultPage(), total: "2" },
     { ...resultPage(), invented: true },
