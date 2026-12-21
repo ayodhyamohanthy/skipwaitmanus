@@ -7,7 +7,7 @@
   "lane": "refer-queue-decline-race-copy",
   "branch": "agent/queue/refer-queue-decline-race-copy",
   "status": "todo",
-  "syncedTo": "D-1003",
+  "syncedTo": "D-1013",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

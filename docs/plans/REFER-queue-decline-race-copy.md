@@ -5,7 +5,7 @@
 | Task / tier | `REFER-queue-decline-race-copy` / Tier 2 |
 | Lane / branch | `refer-queue-decline-race-copy` / `agent/queue/refer-queue-decline-race-copy` |
 | Packet | `docs/plans/REFER-queue-decline-race-copy.md` |
-| Checked | main `7e731b89c`, D-1003 |
+| Checked | main `7e731b89c`, D-1013 |
 | Depends on | none |
 
 ## Why
@@ -109,4 +109,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-queue-decline-race-copy: todo — registered by CEO review (D-1003) — 2026-12-21.
+- REFER-queue-decline-race-copy: todo — registered by CEO review (D-1013) — 2026-12-21.
