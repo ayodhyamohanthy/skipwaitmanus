@@ -7,7 +7,7 @@
   "lane": "search-saved-location-phrases",
   "branch": "agent/queue/search-saved-location-phrases",
   "status": "todo",
-  "syncedTo": "D-1053",
+  "syncedTo": "D-1058",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

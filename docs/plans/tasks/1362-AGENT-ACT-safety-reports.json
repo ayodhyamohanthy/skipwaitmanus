@@ -7,7 +7,7 @@
   "lane": "agent-act-safety-reports",
   "branch": "agent/queue/agent-act-safety-reports",
   "status": "todo",
-  "syncedTo": "D-1052",
+  "syncedTo": "D-1057",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
