@@ -113,7 +113,7 @@ redeploy; the sink never loads. No data is stored on our side and there is no se
 
 - ANALYTICS-mixpanel-live: owner — registered by CEO review (D-962) for the remaining owner variable and live proof
   after `ANALYTICS-mixpanel-release` was counted done while the sink stays dark, 2026-12-20.
-- ANALYTICS-mixpanel-live: todo — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — the owner added the
-  repository variable `VITE_MIXPANEL_TOKEN` (`gh variable list` updated 2026-12-20T23:14:18Z), so the row returned to
-  `todo` for the live proof; live web `1bec87b3a` still serves a bundle with an empty token because Deploy Web is
-  held by open incident #4166 (D-212).
+- ANALYTICS-mixpanel-live: in progress — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — branch
+  agent/queue/analytics-mixpanel-live. The owner added the repository variable `VITE_MIXPANEL_TOKEN` (`gh variable list`
+  updated 2026-12-20T23:14:18Z); live web `1bec87b3a` still serves a bundle with an empty token because Deploy Web is
+  held by open incident #4166 (D-212). Live proof waits on a Pages deploy after the variable.
