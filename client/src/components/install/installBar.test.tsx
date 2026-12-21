@@ -384,3 +384,35 @@ describe("permanent phone menu item", () => {
     expect(screen.queryByRole("menuitem", { name: "Add to home screen" })).toBeNull();
   });
 });
+
+describe("install bar over the phone bottom navigation (owner, 21 Dec 2026)", () => {
+  it("lifts itself above the bottom bar by the bar's measured height, not by a :has() rule", async () => {
+    const nav = document.createElement("nav");
+    nav.setAttribute("data-goal-bottom-bar", "");
+    Object.defineProperty(nav, "getBoundingClientRect", {
+      value: () => ({ top: window.innerHeight - 56, bottom: window.innerHeight, height: 56, width: 390, left: 0, right: 390, x: 0, y: window.innerHeight - 56, toJSON: () => ({}) }),
+    });
+    document.body.appendChild(nav);
+    try {
+      beginSecondVisit();
+      installEvent();
+      await flushPaint();
+      await waitFor(() => expect(bar()).not.toBeNull());
+      const anchor = document.querySelector<HTMLElement>("[data-install-bar-anchor]");
+      expect(anchor?.style.bottom).toContain("56px");
+    } finally {
+      nav.remove();
+    }
+  });
+
+  it("keeps the full sentence as the accessible name while showing the short one that cannot clip", async () => {
+    beginSecondVisit();
+    installEvent();
+    await flushPaint();
+    await waitFor(() => expect(bar()).not.toBeNull());
+    const region = bar();
+    expect(region?.getAttribute("aria-label")).toBe(BAR_NAME);
+    // The short copy is what the bar renders; the full sentence stays the accessible name above.
+    expect(region?.querySelector("p")?.textContent).toBe("Save to home screen");
+  });
+});

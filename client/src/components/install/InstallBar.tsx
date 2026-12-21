@@ -32,6 +32,10 @@ import {
 export { MOBILE_INSTALL_BAR };
 
 const BAR_LABEL = "Save SkipWait to your home screen";
+/** SCORECARD-install-bar-copy (owner, 21 Dec 2026): the full sentence truncated to "Save SkipWait to your home scre..."
+ *  at 360 beside Add and Close, and a clipped label is a defect of its own. The bar shows the short form and keeps the
+ *  full sentence as its accessible name, so nothing is lost to a screen reader. */
+const BAR_TEXT = "Save to home screen";
 const INSTALL_ERROR = "Installation didn’t open. You can add SkipWait later from your browser’s menu.";
 
 function rectsIntersect(a: DOMRect, b: DOMRect): boolean {
@@ -150,6 +154,29 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     return () => { body.style.paddingBottom = previous; };
   }, [showing]);
 
+  // SCORECARD-install-bar-nav (owner, 21 Dec 2026): the bar covered the bottom navigation's tab labels at 390 and 360.
+  // The class rule that lifts it above the bar depends on `:has()`, so on any browser without it the bar fell to the
+  // very bottom and sat on the tabs. This measures the bottom bar that is actually on the page and sets the offset
+  // inline, which every browser honours and which cannot drift from the bar's real height.
+  useLayoutEffect(() => {
+    if (typeof document === "undefined" || !showing) return undefined;
+    const node = boxRef.current;
+    if (!node) return undefined;
+    const apply = () => {
+      const bottomBar = document.querySelector<HTMLElement>("[data-goal-bottom-bar]");
+      const rect = bottomBar?.getBoundingClientRect();
+      const height = rect && rect.height > 0 && rect.bottom >= window.innerHeight - 2 ? Math.round(rect.height) : 0;
+      node.style.bottom = height > 0 ? `calc(${height}px + env(safe-area-inset-bottom, 0px))` : "env(safe-area-inset-bottom, 0px)";
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+    };
+  }, [showing]);
+
   const add = async () => {
     if (!mode || busy) return;
     trackClarityEvent("install_bar_add_tapped");
@@ -177,7 +204,7 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
         >
           {showing ? (
             <section aria-label={BAR_LABEL} data-testid="install-bar" className="pointer-events-auto flex h-11 items-center gap-2 border-t border-g-hairline bg-g-surface pl-3 pr-1 motion-safe:animate-g-fade-in motion-reduce:animate-none">
-              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{BAR_LABEL}</p>
+              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{BAR_TEXT}</p>
               <button
                 type="button"
                 aria-label="Add to home screen"
