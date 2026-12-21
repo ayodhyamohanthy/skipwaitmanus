@@ -34220,7 +34220,7 @@
       "tier": 2,
       "lane": "deploy-gate-target-sha",
       "branch": "agent/queue/deploy-gate-target-sha",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34357,6 +34357,28 @@
       "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-609, D-452 (4), D-524, D-503, D-153, D-437, D-434, D-200, D-085): the built Sweden JobTech official feed never runs — code read 21 Dec 2026 (main 6d2f2a349): server/jobSources/officialFeeds.ts:13 exports OFFICIAL_FEED_PROVIDERS = [jobtech], :66 jobTechCatalogJob and :103 fetchJobTechJobs, but grep for fetchJobTechJobs|jobTechCatalogJob matches only the module and its test; shared/jobCatalog.ts:27-35 jobCatalogProviderSchema lists only greenhouse, ashby, lever, workable, personio, teamtailor and recruitee; server/jobSources/greenhouse.ts:159-181 fetchJobBoard dispatches only those seven; server/jobSources/sourceAdmission.ts:54 keeps public_sector_feeds as not_cleared ('per-feed proof missing: UK catalogue discontinued, France route disallowed, NYC terms keyless/agency proof missing, USAJOBS refusals stand; no worldwide ban inferred') although the D-452 (4) review of 19 Dec 2026 in docs/plans/JOBS-engine.md §3.17 cleared Sweden's JobTech JobSearch API (CC0, documented public API, no robots.txt) and only USAJOBS, India's NCS and EU EURES stay uncleared; the company door's 'no referral request where no referrer can exist' is not wired; docs/plans/JOBS-engine.md:302 records that wiring the feed to shared/jobCatalog.ts, the source admission registry (public_sector_feeds) and the company door is outside the JOBS-sources-official-feeds row's owns; that row is done (PR #3421 merged 2026-12-19) and no open row or PR covers the wiring (JOBS-sources-new-providers PR #3408 is the separate Breezy/Pinpoint row; open PRs checked 21 Dec 2026). Fix per packet docs/plans/JOBS-official-feeds-wire.md: add jobtech to jobCatalogProviderSchema; admit jobtech in sourceAdmission.ts (D-452 (4) cleared) and update the public_sector_feeds disposition while USAJOBS/NCS/EURES stay denied; dispatch jobtech in fetchJobBoard to fetchJobTechJobs (employer name from the source row); read a jobtech source through the existing sync lane/gap/back-off path; keep the no-referrer company door; red-first tests in shared/jobCatalog.test.ts, server/jobSources/sourceAdmission.test.ts, server/jobSources/officialFeeds.test.ts and sync.test.ts; update JOBS-engine.md §3.17 Status; live readback after deploy. Never read USAJOBS, NCS or EURES. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Registered without a new decision row because the register is at D-999 and the picker parser rejects D-1000 until PROCESS-decision-id-4digit lands; syncedTo D-999. Packet docs/plans/JOBS-official-feeds-wire.md."
     },
     {
+      "id": "REFER-queue-decline-race-copy",
+      "title": "The /queue decline path shows the accept-race message when a pass is refused: a referrer who passes on a request another employee just accepted is told \"Accept failed ... Nothing was charged to you\" (D-055, D-180, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-decline-race-copy.md",
+      "tier": 2,
+      "lane": "refer-queue-decline-race-copy",
+      "branch": "agent/queue/refer-queue-decline-race-copy",
+      "status": "todo",
+      "syncedTo": "D-1013",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.postRules.test.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-decline-race-copy.md",
+        "docs/plans/tasks/1339-REFER-queue-decline-race-copy.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-055, D-153, D-180, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 7e731b89c): client/src/pages/MyCompanyInbox.tsx:235 maps any one-click-review error containing \"no longer available\" to \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you.\" whatever the decision; review() (:205-238) is the one handler for accept (:427 review(selected.id, \"approved\")), pass with a reason (:428 review(selected.id, \"declined\", reason)) and a rules decline (:429 review(selected.id, \"declined\", undefined, index)), and the server answers 409 {\"error\":\"This referral request is no longer available\"} for a decline exactly as for an accept when another employee accepted the request first (server/db.ts:3598-3606). So a referrer who clicks Pass privately and picks a reason on a request another employee just accepted sees \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you.\" — wrong action named (they passed, not accepted) and a money sentence on a referrer surface that says \"Referrers are never charged.\" (:396; D-055 referrers are never charged, D-180 referral-only words). Tests miss it: client/src/pages/myCompanyInbox.postRules.test.tsx:162-169 only asserts an alert exists and never checks its words, while client/src/pages/myCompanyInbox.pendingStates.test.tsx:107-125 pins the accept-path sentence for an approved attempt. REFER-queue-race-credit-copy (D-638) replaced \"Nothing was charged to your credits\" with \"Nothing was charged to you.\" on the accept path and kept the \"Accept failed\" prefix; it did not split the decline path. No open row or PR covers the decline path (board and open PRs checked 21 Dec 2026). Fix per packet docs/plans/REFER-queue-decline-race-copy.md: in client/src/pages/MyCompanyInbox.tsx make the \"no longer available\" race mapping depend on the decision — for decision === \"approved\" keep the existing pinned sentence \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you.\"; for decision === \"declined\" set a pass-true sentence with no money term, e.g. \"Pass failed - Another employee accepted this request a moment earlier. Nothing changed for you.\"; keep the queue-in-view behaviour, the setPassOpen(false) close and every other error message unchanged; red-first client/src/pages/myCompanyInbox.postRules.test.tsx (a declined rules request whose one-click-review answers 409 \"This referral request is no longer available\" shows the pass-true sentence, not \"Accept failed\" and no \"charged\" word) and keep client/src/pages/myCompanyInbox.pendingStates.test.tsx green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-decline-race-copy.md."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-company-registries-wire.md",
       "syncedTo": "D-999",
@@ -34473,6 +34495,28 @@
       "note": "Owner, 21 Dec 2026, on the measurement: median branch run 10.5 minutes of execution, three unit shards at 6.8/6.4/6.1 and four e2e shards at 5.6 down to 4.7. Branch pushes now run vitest --changed against the diff base, and run the journeys only when the diff can reach the UI; main and merge_group run everything, so the guarantee that production never serves a commit its own CI has not passed is unchanged. Required check names in ruleset 25433342 are untouched."
     },
     {
+      "id": "ASK-careers-page-role-title",
+      "title": "A pasted careers or board page (or a dead job link) shows the page's slogan as the role title on /start and /ask, and the request carries it as its role title: accept a page title only from a job posting (D-153, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-careers-page-role-title.md",
+      "tier": 2,
+      "lane": "ask-careers-page-role-title",
+      "branch": "agent/queue/ask-careers-page-role-title",
+      "status": "todo",
+      "syncedTo": "D-1005",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobLinkPreview.ts",
+        "server/jobLinkPreview.roleTitle.test.ts",
+        "server/referralTitle.test.ts",
+        "docs/plans/ASK-careers-page-role-title.md",
+        "docs/plans/tasks/1342-ASK-careers-page-role-title.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1005 CEO review (D-515 stand-in, seeker journey search/request/pay; D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (web 528555206, API 379cf475d): POST /api/job-link/preview for https://stripe.com/careers answers status fresh, employerConfidence direct-domain, companyDomain stripe.com, roleTitle Stripe Careers | Shape the Future of the Global Economy, fetched true; https://boards.greenhouse.io/robinhood and https://boards.greenhouse.io/robinhood/jobs/999999999 (a dead job id that redirects to https://careers.robinhood.com/) answer roleTitle Robinhood is hiring! Join our team and help us democratize finance for all.; https://careers.microsoft.com/v2/global/en/home.html answers roleTitle Microsoft Careers Stage. Live /ask?jobUrl=https://stripe.com/careers at 1280 and 390 shows 01 · OFFICIAL JOB POSTING ... Matches Stripe's careers site ... From the posting: Stripe Careers | Shape the Future of the Global Economy at Stripe; /ask?jobUrl=https://boards.greenhouse.io/robinhood/jobs/999999999 shows We'll check whether this job link belongs to a Robinhood role before creating your request. From the posting: Robinhood is hiring! Join our team and help us democratize finance for all. at Robinhood; /start shows Company identified: stripe.com · Stripe Careers | Shape the Future of the Global Economy and Company identified: Robinhood · Robinhood is hiring! Join our team and help us democratize finance for all. Code: server/jobLinkPreview.ts:202-219 extractRoleTitle falls back from JSON-LD JobPosting to og:title and <title> for any fetched page, :239 fetches the link (following redirects but keeping only .body) and :241 sets roleTitle = extractRoleTitle(body, companyName); server/referralTitle.ts:26-44 titleFromPreview accepts that roleTitle when status fresh, fetched true and the company matches; server/db.ts:3065 stores it as referralRoleTitle for a link-only request and referralDisplayTitle (server/referralTitle.ts:10) shows it to referrers and the seeker as the request title; client/src/pages/explore/jobLinkPrefill.ts:88 prints From the posting: <roleTitle> at <name>; client/src/pages/goal/start/GoalStart.tsx:180 prints Company identified: ... · <roleTitle>. Fix per packet docs/plans/ASK-careers-page-role-title.md: in server/jobLinkPreview.ts keep the fetcher's final canonicalUrl and accept a role title only from a job posting (a JSON-LD JobPosting title always; the og:title/<title> fallback only when the final URL is a job-posting URL — permittedJobBoardFromUrl(finalUrl)?.isJobUrl, or a numeric/UUID job id segment after a job path word or a gh_jid/jobId/job_id/jid query parameter — and the title is not a careers/board page title such as careers, open roles, open positions, job openings, all jobs, browse jobs, find jobs, search jobs, current openings, join our team, join us, work with us, life at, is hiring, hiring!, talent community, home, stage); otherwise leave roleTitle undefined and keep the company identification, status, fetched, reason and recoveryAction unchanged. Red-first tests in server/jobLinkPreview.roleTitle.test.ts (careers page title rejected, board page title rejected, dead job URL redirecting to the board page rejected, JSON-LD JobPosting still accepted on a careers URL, direct-domain /jobs/2 title Analyst still accepted, gh_jid query job URL accepted) and server/referralTitle.test.ts (no roleTitle returns title_missing). No client copy, schema, migration, route, API shape, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/ASK-careers-page-role-title.md."
+    },
+    {
       "id": "P1-job-source-create-bounded",
       "title": "P1: creating a job source answers instead of hanging, and the board read is bounded",
       "row": "LIVE-OCT22",
@@ -34483,7 +34527,7 @@
       "status": "in-review",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes and then killed the Worker, so no verified source could be created. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON and says nothing was written."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
     }
   ]
 }
