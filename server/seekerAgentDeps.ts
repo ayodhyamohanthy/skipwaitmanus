@@ -3,9 +3,9 @@
 // price with the same helpers as /api/company-referrals/quote (D-137).
 import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
-import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
+import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, clearUnattachedResumeUploads, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -43,6 +43,12 @@ import {
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { defaultReferralBonusStore } from "./referralBonusStore";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
+import { GIVE_FEEDBACK_ENABLED, type FeedbackScreenshotUploadRequest } from "../shared/feedback";
+import { createFeedbackStore } from "./feedbackStore";
+import { createFeedbackScreenshotStore } from "./feedbackScreenshotStore";
+import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
+import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
+import type { FeedbackActor } from "./feedbackStoreTypes";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
@@ -243,7 +249,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "companyBonusReports" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "companyBonusReports" | "feedback" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -308,6 +314,13 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
         .where(and(eq(referralAttachments.ownerId, userId), isNull(referralAttachments.referralRequestId)))
         .orderBy(desc(referralAttachments.createdAt)).limit(25);
     },
+    /**
+     * D-443 (2), D-995 (AGENT-ACT-resume-clear): the same clearUnattachedResumeUploads
+     * call the person's DELETE /api/documents/draft route uses — only the grant
+     * owner's unattached uploads and upload sessions, never the saved profile
+     * resume or a request-attached resume, and a replay clears 0.
+     */
+    clearResumes: async (userId: number) => ({ cleared: (await clearUnattachedResumeUploads(userId)).cleared }),
     /**
      * D-178.read: the same rows the seeker's /requests page lists, scoped to the
      * seeker (`jobSeekerId = userId`). The route whitelists fields and drops
@@ -621,6 +634,48 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
         const company = await store.companyBySlug(slug);
         if (!company || company.status === "hidden") return "not_found";
         return store.createReport(company.id, userId, input, new Date());
+      },
+    },
+    /**
+     * D-443 (2), D-981 (AGENT-ACT-feedback): the person's own product feedback store
+     * (`createFeedbackStore().submit`) and screenshot service, always on the grant owner's own
+     * account row (`users` joined to `canonicalPeople` for the verified email); the strict
+     * submission schema, 20-per-day cap, verified-account vs anonymous choice and idempotent
+     * clientRequestId replay stay single-sourced.
+     */
+    feedback: {
+      enabled: () => GIVE_FEEDBACK_ENABLED,
+      account: async (userId: number) => {
+        const db = await requireDb();
+        const [row] = await db.select({
+          userId: users.id,
+          canonicalPersonId: users.canonicalPersonId,
+          verifiedEmail: canonicalPeople.normalizedVerifiedEmail,
+        }).from(users).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+          .where(eq(users.id, userId)).limit(1);
+        return row ?? null;
+      },
+      submit: async (input, actor, now) => {
+        const db = await requireDb();
+        return createFeedbackStore(db as unknown as Parameters<typeof createFeedbackStore>[0]).submit(input, actor, now);
+      },
+      get screenshots(): FeedbackScreenshotService | null {
+        const provider = configuredFeedbackR2Provider();
+        if (!provider) return null;
+        const store = async () => {
+          const db = await requireDb();
+          return createFeedbackScreenshotStore(db as unknown as Parameters<typeof createFeedbackScreenshotStore>[0], provider);
+        };
+        return {
+          upload: async (input: FeedbackScreenshotUploadRequest, bytes: Uint8Array, mimeType: string, actor: FeedbackActor, now: Date) => {
+            const screenshots = await store();
+            return screenshots.upload(input, bytes, mimeType, actor, now);
+          },
+          adminUrl: async (feedbackId: number) => {
+            const screenshots = await store();
+            return screenshots.adminUrl(feedbackId);
+          },
+        };
       },
     },
     /**

@@ -12,9 +12,11 @@
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
+import { companyImportRequestSchema } from "../shared/companyImport";
+import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
 import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
-import { namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
+import { aliasResolution, namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
@@ -165,6 +167,9 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
         } catch { /* discovery failed: the correction stands, as before */ }
       }
       const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
+      // SEARCH-company-alias-abbreviations: when a shorthand ("JPMC") resolved to a company, the answer says which
+      // one and why, rather than presenting a company the person did not type as if they had.
+      const aliasFor = forgiven.correctedQuery ? null : aliasResolution(forgiven.companies, parsed.data.q);
       const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
       const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
       // Worldwide discovery (D-174-worldwide-discovery): candidates the directory does not hold,
@@ -184,7 +189,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
       }
-      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
+      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(aliasFor ? { aliasFor } : {}), ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
     } catch (error) { failure(res, error, "We could not search companies"); }
   });
 
@@ -322,6 +327,27 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       record({ actorUserId: identity.account.id, action: "admin.company_created", outcome: "success", resourceType: "company", resourceId: company.id });
       res.status(201).json({ company });
     } catch (error) { failure(res, error, "We could not create this company"); }
+  });
+
+  // COMPANY-directory-create-path (D-573, owner, Dec 21 2026): the guarded way to add companies that
+  // have no readable board. A preview names every row with its domain and source; the apply must carry
+  // the plan hash the admin saw, so what is written is exactly what was reviewed. Existing companies
+  // are skipped, never updated, and a domain that does not resolve is rejected in the preview.
+  app.post("/api/admin/companies/import", express.json({ limit: "256kb" }), async (req, res) => {
+    try {
+      const identity = await requireAdmin(req, res); if (!identity) return;
+      const parsed = companyImportRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the import" });
+      const importDeps: CompanyImportDeps = { ...drizzleCompanyImportDeps(), create };
+      const plan = await buildCompanyImportPlan(parsed.data.rows, importDeps);
+      if (!parsed.data.apply) return res.json({ plan });
+      if (!parsed.data.planHash) return res.status(400).json({ error: "Preview the list before applying it", plan });
+      if (parsed.data.planHash !== plan.planHash) return res.status(409).json({ error: "The list changed since it was previewed. Preview it again.", plan });
+      // COMPANY-import-chunked: one bounded slice per request, and the answer says where to continue.
+      const result = await applyCompanyImportPlan(plan, parsed.data.rows, importDeps, { offset: parsed.data.offset });
+      record({ actorUserId: identity.account.id, action: "admin.companies_imported", outcome: "success", resourceType: "company", resourceId: String(result.created.length) });
+      res.status(result.done ? 201 : 200).json({ plan, result });
+    } catch (error) { failure(res, error, "We could not import these companies"); }
   });
 
   app.patch("/api/admin/companies/:id", express.json({ limit: "16kb" }), async (req, res) => {

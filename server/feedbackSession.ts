@@ -14,6 +14,7 @@ const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_DATE_MS = 8_640_000_000_000_000;
 const COOKIE_DOMAIN = "skipwait.feedback.session.v1";
 const ACTOR_DOMAIN = "skipwait.feedback.actor.v1";
+const AGENT_ACTOR_DOMAIN = "skipwait.feedback.agent.v1";
 const errorStatuses = {
   feedback_session_required: 428,
   feedback_session_unavailable: 503,
@@ -101,4 +102,23 @@ export function feedbackActorDigest(
   if (!requestId.success) throw new FeedbackSessionError("invalid_feedback_request_id");
   // A request-specific pseudonym: no account/person/email/IP/session-auth input or common stored browser digest.
   return mac(session.secret, ACTOR_DOMAIN, `${nonce}:${requestId.data}`).toString("hex");
+}
+
+const grantIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * D-443 (2), D-981 (AGENT-ACT-feedback): the agent feedback actor digest is bound to the grant
+ * and the request id, domain-separated from the browser nonce digest. Deterministic per grant and
+ * request id, so an exact retry replays the same feedback and different content under the same
+ * request id conflicts exactly as the person's own route does. Never reads a browser nonce.
+ */
+export function agentFeedbackActorDigest(
+  grantId: number, clientRequestId: string, options: FeedbackSessionOptions = {},
+): string {
+  const session = context(options);
+  const grant = grantIdSchema.safeParse(grantId);
+  if (!grant.success) throw new FeedbackSessionError("invalid_feedback_request_id");
+  const requestId = feedbackScreenshotUploadRequestSchema.shape.clientRequestId.safeParse(clientRequestId);
+  if (!requestId.success) throw new FeedbackSessionError("invalid_feedback_request_id");
+  return mac(session.secret, AGENT_ACTOR_DOMAIN, `${grant.data}:${requestId.data}`).toString("hex");
 }

@@ -906,7 +906,7 @@ export function parseDecisionRegister(markdown) {
     // D-024 is a real row that lost its trailing pipe and some cells; read what is there.
     if (cells.at(-1) === "") cells.pop();
     const id = cells[0] ?? "";
-    if (!/^D-\d{3}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn`);
+    if (!/^D-\d{3,}$/.test(id)) throw new Error(`DECISIONS.md:${line}: row id "${id}" is not D-nnn or D-nnnn`);
     if (seen.has(id)) throw new Error(`DECISIONS.md:${line}: duplicate ${id}`);
     const date = cells[1] ?? "";
     if (!REGISTER_DATE.test(date)) throw new Error(`DECISIONS.md:${line}: date "${date}" is not YYYY-MM or YYYY-MM-DD`);
@@ -941,7 +941,7 @@ export function validateAssignments(doc, packetExists, register = null) {
     if (!STATUSES.includes(t.status)) errors.push(`${at}: status must be one of ${STATUSES.join(", ")}`);
     // D-202: every task that is not done names the newest decision its packet was checked against;
     // done rows keep the stamp they landed under (and may omit it). An unknown entry is a defect.
-    if (t.syncedTo !== undefined && (typeof t.syncedTo !== "string" || !/^D-\d{3}$/.test(t.syncedTo))) errors.push(`${at}: syncedTo must be D-nnn`);
+    if (t.syncedTo !== undefined && (typeof t.syncedTo !== "string" || !/^D-\d{3,}$/.test(t.syncedTo))) errors.push(`${at}: syncedTo must be D-nnn or D-nnnn`);
     else if (register) {
       if (t.syncedTo === undefined) {
         if (t.status !== "done") errors.push(`${at}: syncedTo is required (the newest decision its packet was checked against)`);
@@ -1152,7 +1152,7 @@ function parseBlockEvidence(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
   if (Object.keys(value).sort().join(",") !== "decisions,doneDependencies,version,work" || value.version !== 1) return invalid();
   if (!Array.isArray(value.work) || !Array.isArray(value.decisions) || !Array.isArray(value.doneDependencies)) return invalid();
-  if (!value.decisions.every(id => typeof id === "string" && /^D-\d{3}$/.test(id)) || !value.doneDependencies.every(evidenceId)) return invalid();
+  if (!value.decisions.every(id => typeof id === "string" && /^D-\d{3,}$/.test(id)) || !value.doneDependencies.every(evidenceId)) return invalid();
   const refs = new Set();
   for (const row of value.work) {
     if (!row || typeof row !== "object" || Array.isArray(row) || Object.keys(row).sort().join(",") !== "branch,sha") return invalid();
@@ -1261,11 +1261,13 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // D-942: the report stream is evidence as well as the pull request. The newest report decides the row's
     // landing state for hand-off, and a row whose report and status disagree keeps that disagreement visible
     // instead of being silently counted open or done. Missing reports are not mismatches (most older done rows
-    // predate the log); only an actual latest report counts.
+    // predate the log); only an actual latest report counts. A bug-issue task has no assignment row to mark
+    // done (its status is always "todo"), so a landed bug issue is done through its report and merged fix
+    // and never carries the landed-report-not-done gap (D-972).
     const newestReport = (byTask.get(id) ?? [])[0] ?? null;
     const reportedLanded = newestReport?.status === "landed";
     const reportGap = reportedLanded && task.status !== "done"
-      ? "landed-report-not-done"
+      ? isBugIssueTask(task) ? null : "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded
       ? "done-row-without-landed-report"
       : null;
@@ -1428,6 +1430,10 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   const green = (v, why) => ({ kind: "green", task: v.task, work: v.work, pr: v.pr, from: v.owner, since: workAt(v), why: v.legacyScopeRed ? legacyWhy(v) : why, ...(v.legacyScopeRed ? { legacyScope: true } : {}) });
   // D-202: updating the packet is a docs job on the architect lock; any capable session may take it (D-200).
   const resync = v => ({ kind: "resync", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: v.arch ? holderOf(v.arch, v.task.id) : null, decisions: decisionsSince(register, v.task.syncedTo) });
+  // D-942: a landed report whose assignment row is not done is handed a status re-sync instead of sitting
+  // stale with no holder: a docs edit that marks the row done, never a build, takeover, review, fix or landing.
+  const landedReportStale = v => v.reportGap === "landed-report-not-done";
+  const landedResync = v => ({ kind: "resync", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: v.arch ? holderOf(v.arch, v.task.id) : null, landedReport: true });
   const reportWhy = said => `${said.who} reported it ${said.status}${said.note ? `: ${said.note}` : ""}`;
   const slot = landingSlot(branches, now);
   const slotBusyFor = cl => Boolean(slot.holder && slot.holder !== cl && !slot.quiet);
@@ -1500,11 +1506,13 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   };
 
   const actionFor = v => {
-    if (v.done) return skip(v, "done");
+    if (v.done && !landedReportStale(v)) return skip(v, "done");
     // D-134: while a dependency is not done, nobody is handed any work on the task: no build, takeover, make-green,
     // review, fix, packet or landing. It is reworked or continued once the dependency is live.
     if (unmetOf(v).length) return skip(v, `waits for ${unmetOf(v).join(", ")}`);
     if (v.blockWaitingForEvidence) return gate(`${v.task.id} was reported blocked; waiting for new evidence or 24h`, { blocked: true });
+    // D-942: a latest landed report with the assignment row still not done is re-synced (docs only, D-202's lane).
+    if (landedReportStale(v)) return landedResync(v);
     if (v.open) {
       const said = v.said;
       if (said?.status === "blocked") {
@@ -1647,12 +1655,13 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // a branch somebody is pushing to, or one with a pull request already, is theirs and is passed over.
   const aheadPick = () => {
     const parkedDep = v => unmetOf(v).some(d => byId.get(d)?.task.status === "owner");
-    const held = view.filter(v => (!only || v.task.id === only) && !v.done && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
+    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || landedReportStale(v)) && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
     for (const v of [...held.filter(v => !parkedDep(v)), ...held.filter(parkedDep)]) {
       const ahead = unmetOf(v);
       const writer = v.arch ? holderOf(v.arch, v.task.id) : null;
       const writing = Boolean(writer) && !quiet(archAt(v));
       if (staleOf(v)) { if (!writing) return { ...resync(v), ahead }; continue; }
+      if (landedReportStale(v)) { if (!writing) return { ...landedResync(v), ahead }; continue; }
       if (v.task.status === "architect") { if (!writing) return { kind: "architect", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: writer, ahead }; continue; }
       if (v.pr) continue;
       if (v.info) { if (quiet(workAt(v))) return { kind: "takeover", task: v.task, work: v.work, from: v.owner, since: workAt(v), ahead }; continue; }
@@ -2255,8 +2264,11 @@ const WORK_KINDS = new Set(["build", "takeover", "fix-main", "review", "fix", "g
 /** PICKER-priority (D-509): every open row's level, judged against the board's own view of which rows are done. */
 function levelsOf(view, { register = null, later = null, now = null }) {
   if (!priorityRules) return new Map();
+  // D-942: a landed report whose assignment row is not done yet still takes its row's place in the queue for
+  // its re-sync pick (the same ordering lane as a D-202 out-of-sync row), so it is not counted as done here.
+  const doneIds = new Set(view.filter(v => v.done && v.reportGap !== "landed-report-not-done").map(v => v.task.id));
   return priorityRules.computePriorities({
-    tasks: view.map(v => v.task), doneIds: new Set(view.filter(v => v.done).map(v => v.task.id)), register, later, now,
+    tasks: view.map(v => v.task), doneIds, register, later, now,
   });
 }
 
@@ -2287,16 +2299,47 @@ function withPriority(pick, levels) {
  * 5. `--task` names one row and hands only that row, under the normal rules; the pick says the row's level.
  */
 export function pickNextTask(input) {
-  if (!priorityRules) return pickWithin(input);
+  // D-509: without the rules module there are no levels, and list order is not the order the owner asked for
+  // ("p0 then p1 then p2"). Refuse rather than hand out whatever the file happens to list first.
+  if (!priorityRules) return {
+    kind: "ineligible",
+    reason: "the priority rules module scripts/nextTaskPriority.mjs did not load, so the picker cannot enforce P0 then P1 then P2 (D-509); restore that file and run this again",
+  };
   const view = buildView({
     ...input, prCi: input.prCi ?? new Map(), mergedHeads: input.mergedHeads ?? new Map(),
     reports: input.reports ?? [], openPrs: input.openPrs ?? new Map(),
   });
   const levels = levelsOf(view, input);
   const ordered = { ...input, tasks: priorityRules.byPriority(input.tasks, levels) };
-  if (input.only) return withPriority(pickWithin(ordered), levels);
   const asked = [...(input.avoid ?? [])];
   const levelOf = id => levels.get(id)?.level ?? null;
+  // D-509 (owner, Dec 21 2026: "No p0 then p1 then p2"): a row named with --task never beats the order. If any
+  // level above it has work this session could claim now, the answer is that work, named, not the named row.
+  if (input.only) {
+    const named = ordered.tasks.find(t => t.id === input.only) ?? null;
+    const namedLevel = levelOf(input.only);
+    if (named && namedLevel) {
+      // `only` must not travel into the higher-level probes, or every probe would answer about the named row again.
+      const { only: _named, ...scoped } = ordered;
+      for (const level of priorityRules.PRIORITY_LEVELS.slice(0, priorityRules.priorityRank(namedLevel))) {
+        const avoid = new Set([...asked, ...[...levels.keys()].filter(id => levelOf(id) !== level)]);
+        const higher = pickWithin({ ...scoped, avoid, noAhead: level !== "P0" });
+        if (higher?.kind === "stop") return higher;
+        // "Take X instead" must name work the session could start now. A row this same session already holds comes
+        // back from the probe as its own unfinished work ("continue"), and telling a session to take a row it is
+        // already holding is not an answer: it sent the build-ahead case back to NOT ELIGIBLE forever.
+        const startableNow = higher && higher.kind !== "continue" && !higher.holds;
+        if (startableNow && WORK_KINDS.has(higher.kind) && higher.task && higher.task.id !== input.only) {
+          return {
+            kind: "ineligible", task: named,
+            reason: `${input.only} is ${namedLevel} work, and ${higher.task.id} is ${level} work that is claimable now; the picker hands out P0 then P1 then P2, so ${higher.task.id} comes first (D-509)`,
+            takeInstead: { id: higher.task.id, level },
+          };
+        }
+      }
+    }
+    return withPriority(pickWithin(ordered), levels);
+  }
   const rankOf = id => priorityRules.priorityRank(levelOf(id));
   const present = new Set([...levels.values()].map(p => p.level));
   // What this session still holds, in list order. A higher level handed out first says so (D-085: it stays yours).

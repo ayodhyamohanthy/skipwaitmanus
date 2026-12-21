@@ -28,6 +28,20 @@ const base = {
 };
 
 describe("the owed-deploy decision", () => {
+  it("does not dispatch when production already serves the commit a dispatched run would build", () => {
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves the newest green main commit itself,
+    // so that is the commit to compare production with. Equal shas mean the run would rebuild the live commit,
+    // verify it and report a success nobody can act on - five of those ran on 21 Dec 2026.
+    const decision = decideApiCatchUp({ ...base, newestGreen: LIVE });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toContain("nothing to deploy");
+  });
+
+  it("still dispatches when production is behind the newest green main commit", () => {
+    const decision = decideApiCatchUp({ ...base, newestGreen: HEAD });
+    expect(decision.deploy).toBe(true);
+  });
+
   it("deploys when the live API is behind, an API path changed and the last run was refused", () => {
     expect(decideApiCatchUp(base)).toMatchObject({ deploy: true, notice: false, reason: expect.stringMatching(/server\/db\.ts/) });
   });
@@ -182,10 +196,12 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
   it("lets the newest CI completion decide, per head (D-865)", () => {
-    // The group is keyed by the head sha: the newest CI completion for a head supersedes an older pending
-    // decision for that same head, and a completion for a different head cannot cancel it. The catch-up
-    // itself also skips a head that an earlier run already decided (scripts/catchUpOncePerHead.mjs).
-    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \}\}\n {2}cancel-in-progress: true$/m);
+    // The group is the surface, not the head: a group carrying the head sha is a new group on every push, so
+    // an older queued catch-up is never superseded and every push stacks one more run (measured 21 Dec 2026:
+    // two Deploy API catch-up runs queued at once for two different heads). The catch-up itself still skips a
+    // head that an earlier run already decided (scripts/catchUpOncePerHead.mjs), and that check ignores a
+    // cancelled run, so a head whose only run was cancelled can still be decided.
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);

@@ -28,6 +28,7 @@ import {
   readJobsResultsUrl,
   JOB_SEARCH_QUERY_WORDS,
   isBareJobSearchQuery,
+  companyFirstRemoteQuery,
   isBareRemotePhrase,
   isRemoteJobsQuery,
   leadingPlaceCandidate,
@@ -1173,5 +1174,111 @@ describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () =>
     expect(jobsResultsResponseSchema.parse(base).splitLevel).toBeUndefined();
     expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 11 }).success).toBe(false);
     expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 0 }).success).toBe(false);
+  });
+});
+
+describe("SEARCH-for-connector-query (D-964): a leading connector for after a remote phrase", () => {
+  it.each([
+    ["remote jobs for software engineer", "software engineer"],
+    ["remote work for data analyst", "data analyst"],
+    ["remote for software engineer", "software engineer"],
+    ["remote jobs for stripe", "stripe"],
+    ["remote jobs for Forbes", "Forbes"],
+    ["remote work jobs for data analyst", "data analyst"],
+    ["work remote for engineer", "engineer"],
+    ["work from home for engineer", "engineer"],
+    ["work from home jobs for engineer", "engineer"],
+  ] as const)("reads %j as %j", (query, expected) => {
+    expect(splitLeadingRemote(query)).toEqual({ query: expected, location: "remote" });
+  });
+
+  it.each([
+    ["remote jobs", null],
+    ["remote work jobs", null],
+    ["for software engineer", null],
+    ["remote jobs for", "for"],
+    ["remote work for", "for"],
+    ["remote for", "for"],
+    ["remote software engineer", "software engineer"],
+    ["remote jobs software engineer", "software engineer"],
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["remote jobs Forbes", "Forbes"],
+    ["work from home engineer", "engineer"],
+  ] as const)("keeps %j unchanged", (query, expected) => {
+    expect(splitLeadingRemote(query)).toEqual(expected === null ? null : { query: expected, location: "remote" });
+  });
+
+  it("splits the remote jobs connector query into the Remote work mode and the role", () => {
+    const result = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs for software engineer" }));
+    expect(result.query).toMatchObject({ q: "software engineer", workMode: "remote" });
+    expect(result.query.location).toBeUndefined();
+    expect(result.splitQuery).toBe("software engineer");
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBeUndefined();
+    expect(isRemoteJobsQuery("remote jobs for software engineer")).toBeNull();
+  });
+
+  it.each([
+    ["remote jobs for software engineer", "software engineer"],
+    ["remote jobs for data analyst", "data analyst"],
+    ["remote work for data analyst", "data analyst"],
+  ] as const)("splits %j's title reading as %j", (query, expected) => {
+    const result = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(result.query.q).toBe(expected);
+    expect(result.splitQuery).toBe(expected);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBeUndefined();
+  });
+
+  it("keeps explicit work modes and chosen places typed", () => {
+    const chosenMode = jobsResultsQuerySchema.parse({ q: "remote jobs for software engineer", workMode: "hybrid" });
+    expect(splitLeadingRemoteQuery(chosenMode)).toEqual({ query: chosenMode });
+    const chosenPlace = jobsResultsQuerySchema.parse({ q: "remote jobs for software engineer", location: "london" });
+    expect(splitLeadingRemoteQuery(chosenPlace)).toEqual({ query: chosenPlace });
+  });
+
+  it("keeps the D-783 jobs-for control and leaves a query without for unchanged", () => {
+    expect(stripJobSearchWord("jobs for software engineer")).toEqual({ query: "software engineer", words: ["jobs"] });
+    expect(stripJobSearchWord("for software engineer")).toBeNull();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs software engineer" }))).toMatchObject({
+      query: { q: "software engineer", workMode: "remote" },
+      splitQuery: "software engineer",
+      splitWorkMode: "remote",
+    });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "for software engineer" }))).toEqual({
+      query: jobsResultsQuerySchema.parse({ q: "for software engineer" }),
+    });
+  });
+});
+
+describe("SEARCH-company-remote-role-query (D-971): company-first remote phrase candidate", () => {
+  it.each([
+    ["stripe remote software engineer", "stripe", "stripe software engineer"],
+    ["stripe remote engineer", "stripe", "stripe engineer"],
+    ["stripe remote product manager", "stripe", "stripe product manager"],
+    ["Stripe Remote Engineer", "Stripe", "Stripe Engineer"],
+    ["bank of america remote software engineer", "bank of america", "bank of america software engineer"],
+    ["stripe remote work engineer", "stripe", "stripe engineer"],
+    ["stripe remote jobs engineer", "stripe", "stripe engineer"],
+    ["  stripe   remote   engineer ", "stripe", "stripe engineer"],
+  ] as const)("reads %j as company %j with search %j", (query, company, text) => {
+    expect(companyFirstRemoteQuery(query)).toEqual({ company, query: text });
+  });
+
+  it.each([
+    "remote software engineer",
+    "remote",
+    "stripe remote",
+    "stripe remote work",
+    "stripe remote jobs",
+    "stripe remote roles",
+    "engineer remote",
+    "in remote engineer",
+    "jobs remote engineer",
+    "stripe engineer remote",
+    "remote software engineer at stripe",
+  ])("leaves %j unchanged", query => {
+    expect(companyFirstRemoteQuery(query)).toBeNull();
   });
 });

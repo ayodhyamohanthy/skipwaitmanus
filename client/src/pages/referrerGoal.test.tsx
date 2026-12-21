@@ -2,7 +2,7 @@
 // D-048-K-referrer: goal-only defaults for /referrer and /referrer/impact,
 // preserving work-email OTP, setup, capacity and private impact contracts.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Referrer from "./Referrer";
@@ -28,6 +28,7 @@ vi.mock("wouter", () => ({
 const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json });
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 const ACCESS = { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" };
+const CODE_REQUIRED = { ...ACCESS, codeRequired: true };
 const UNVERIFIED = { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null };
 const PREFS = { preferences: { referralCapacity: 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: false } };
 const renderWithQuery = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -150,6 +151,73 @@ describe("Goal /referrer workspace", () => {
     const link = await screen.findByRole("link", { name: /Verify with a one-time code/ });
     expect(link.getAttribute("href")).toBe("/verify");
     expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/verify-work-email"))).toBe(false);
+  });
+
+  it("shows the in-session work-email step-up in the setup dialog for a code_required session", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.endsWith("/access")) return ok(CODE_REQUIRED);
+      if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok(PREFS);
+      if (path.endsWith("/referrer-preferences")) return ok(PREFS);
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText("Confirm you still work at Acme with a code to your work email.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Set up as a referrer/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Confirm you still work at Acme with a code to your work email.")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Work email")).toBeTruthy();
+    expect(within(dialog).queryByText("Your private profile.")).toBeNull();
+    expect(within(dialog).queryByText("Choose your lane.")).toBeNull();
+    expect(within(dialog).queryByText(/REFERRER SETUP · /)).toBeNull();
+    expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences"))).toBe(false);
+    expect(fetchMock.mock.calls.some(call => call[1]?.method === "PUT")).toBe(false);
+  });
+
+  it("opens the step-up, not the verify step, for a signed-in ?setup=work-email link in a code_required session", async () => {
+    search.value = "setup=work-email";
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.endsWith("/access")) return ok(CODE_REQUIRED);
+      if (path.endsWith("/referrer-preferences")) return ok(PREFS);
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Confirm you still work at Acme with a code to your work email.")).toBeTruthy();
+    expect(within(dialog).queryByText("Verify work email.")).toBeNull();
+    expect(within(dialog).queryByText(/REFERRER SETUP · 2 OF 3/)).toBeNull();
+    expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences"))).toBe(false);
+  });
+
+  it("shows a retryable access error inside the setup dialog and never fetches settings", async () => {
+    const fetchMock = vi.fn(async (_url: string) => { throw new TypeError("Failed to fetch"); });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText("We could not check your verification.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Set up as a referrer/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("We could not check your verification.")).toBeTruthy();
+    const retry = within(dialog).getByRole("button", { name: "Try again" });
+    const before = fetchMock.mock.calls.length;
+    fireEvent.click(retry);
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
+    expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences"))).toBe(false);
+  });
+
+  it("shows a loading state inside the setup dialog while the verdict is in flight", async () => {
+    const fetchMock = vi.fn((url: string) => (String(url).endsWith("/access") ? new Promise(() => {}) : Promise.resolve(ok({}))));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByTestId("goal-skeleton-rows")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Set up as a referrer/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("goal-skeleton-rows")).toBeTruthy();
+    expect(within(dialog).queryByText("Your private profile.")).toBeNull();
+    expect(within(dialog).queryByText("Verify work email.")).toBeNull();
+    expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences"))).toBe(false);
   });
 
   it("surfaces the server rejection of a personal email through the goal OTP form", async () => {

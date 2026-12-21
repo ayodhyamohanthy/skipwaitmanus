@@ -273,15 +273,28 @@ export function isRemoteJobsQuery(query: string): { location: string } | null {
  * words are the title search; a bare phrase stays for isRemoteJobsQuery. D-830: "remote work engineer",
  * "work remote engineer", "remote work jobs engineer" — a leading "remote work" or "work remote" is the
  * place Remote and the remaining words (after an optional job-search word) are the title search.
+ * SEARCH-for-connector-query (D-964): a leading connector "for" after the remote phrase is dropped from
+ * the title reading ("remote jobs for software engineer" -> "software engineer"), while a lone "for"
+ * stays ("remote jobs for").
  */
+function dropLeadingFor(tokens: readonly string[]): string[] {
+  let start = 0;
+  while (start < tokens.length - 1 && tokens[start]?.toLowerCase() === "for") start += 1;
+  return tokens.slice(start);
+}
+
 export function splitLeadingRemote(query: string): { query: string; location: string } | null {
   const phrase = readRemoteWorkPhrase(query);
-  if (phrase) return phrase.length > 0 ? { query: phrase.join(" "), location: "remote" } : null;
+  if (phrase) {
+    const remaining = dropLeadingFor(phrase);
+    return remaining.length > 0 ? { query: remaining.join(" "), location: "remote" } : null;
+  }
   const prefix = splitRemoteWorkPrefix(query);
   if (prefix) {
     let rest = prefix.rest;
     if (rest.length === 0) return null;
     if (REMOTE_PREFIX_WORDS.has(rest[0]!.toLowerCase())) rest = rest.slice(1);
+    rest = dropLeadingFor(rest);
     if (rest.length === 0) return null;
     return { query: rest.join(" "), location: prefix.location };
   }
@@ -289,6 +302,7 @@ export function splitLeadingRemote(query: string): { query: string; location: st
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "remote") return null;
   let rest = tokens.slice(1);
   if (REMOTE_PREFIX_WORDS.has(rest[0]!.toLowerCase())) rest = rest.slice(1);
+  rest = dropLeadingFor(rest);
   if (rest.length === 0) return null;
   return { query: rest.join(" "), location: tokens[0]! };
 }
@@ -321,6 +335,27 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
   const leading = splitLeadingRemote(remote);
   if (!leading || /^in(\s|$)/i.test(leading.query)) return null;
   return { place, query: leading.query };
+}
+
+/**
+ * D-971 (SEARCH-company-remote-role-query): "<company> remote <role>" — the words before "remote"
+ * and the role words after it ("stripe remote software engineer" -> company "stripe", query
+ * "stripe software engineer"). The caller confirms the company against its own listed-company
+ * check; this helper never treats every word before "remote" as a company. Null when "remote" has
+ * no words before it, no role word follows it (a bare "stripe remote jobs" phrase is answered by
+ * the job-search-word path), or the leading words contain "in" or a job-search word.
+ */
+export function companyFirstRemoteQuery(query: string): { company: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const at = tokens.findIndex(token => token.toLowerCase() === "remote");
+  if (at <= 0) return null;
+  const company = tokens.slice(0, at);
+  if (company.some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+  let rest = tokens.slice(at + 1);
+  if (rest[0]?.toLowerCase() === "work") rest = rest.slice(1);
+  const role = rest.filter(word => !JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()));
+  if (role.length === 0) return null;
+  return { company: company.join(" "), query: [...company, ...role].join(" ") };
 }
 
 /**

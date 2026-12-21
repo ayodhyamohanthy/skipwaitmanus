@@ -77,10 +77,13 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
     expect(typeof started[AUTH_HOLDER]?.at).toBe("number");
   });
 
-  it("starts nothing on other routes even when this browser signed someone in", () => {
+  it("starts nothing session-bearing on other routes even when this browser signed someone in", () => {
+    // PERF-first-api-cold-start (D-1024): a route with no prefetch of its own now starts the API container with one
+    // session-free read, so "nothing" became "nothing but the warm ping". The assertions that matter are unchanged -
+    // no requests holder, no auth.me prefetch, no session cookie on the call.
     for (const url of ["https://skipwait.me/", "https://skipwait.me/requests/12", "https://skipwait.me/conversation/4201"]) {
       const { calls, started } = boot(url, { signedIn: true });
-      expect(calls, url).toEqual([]);
+      expect(calls, url).toEqual([{ url: "/api/health", credentials: "omit" }]);
       expect(started[HOLDER], url).toBeUndefined();
       expect(started[AUTH_HOLDER], url).toBeUndefined();
     }
@@ -101,6 +104,18 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
     const inbox = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
     expect(inbox.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle?parts=inbox"]);
     expect(inbox.started[HOLDER]).toBeUndefined();
+  });
+
+  it("starts the API container on a route with no prefetch, with no session and nothing to read (PERF-first-api-cold-start)", () => {
+    // Every /api request goes to one Cloudflare Container that stops when idle; the first request after a quiet
+    // spell pays the start (measured at up to 8.7 s on /ask). Starting it at HTML parse time means the page's own
+    // reads land on a container that is already starting instead of being the thing that wakes it.
+    const ask = boot("https://skipwait.me/ask");
+    expect(ask.calls).toEqual([{ url: "/api/health", credentials: "omit" }]);
+    // A route that already starts its own reads does not pay for a second one.
+    expect(boot("https://skipwait.me/explore").calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
+    expect(boot("https://skipwait.me/requests").calls.map(call => call.url)).toContain(AUTH_ME);
+    expect(boot("https://skipwait.me/requests").calls.map(call => call.url)).not.toContain("/api/health");
   });
 });
 
