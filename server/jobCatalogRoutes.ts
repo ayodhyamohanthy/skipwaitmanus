@@ -58,6 +58,9 @@ export type JobCatalogStore = {
   createJobSource(input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified"; lastCount?: number; lastFetchedAt?: Date }): Promise<{ id: number; status: "verified" | "unverified" }>;
   /** Removes a source and the catalog rows it wrote, so a wrong board can be replaced instead of kept forever. */
   deleteJobSource(id: number): Promise<{ deleted: boolean; jobs: number }>;
+  /** Re-verifies a source that already exists: the board answered, so the row stops being unverified in place. */
+  markSourceVerified(id: number, proof: { lastCount: number; lastFetchedAt: Date }): Promise<StoredJobSource | null>;
+  findSourceById(id: number): Promise<StoredJobSource | null>;
 };
 
 export type JobCatalogRouteDeps = {
@@ -317,6 +320,71 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
   });
 
   /**
+   * JOBS-source-verify (owner, 21 Dec 2026): a source created before verify-on-create sits unverified forever, and
+   * neither create (the unique index refuses a second row) nor delete-then-create (it throws the row's history away)
+   * can fix it. This is the missing verb: re-read the board, and only if it answers, mark that row verified with the
+   * count and the time it answered. A failed read leaves the row exactly as it was and says why.
+   */
+  app.post("/api/admin/job-sources/:id/verify", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.verify_denied", outcome: "denied" }).catch(() => undefined);
+      return res.status(403).json({ error: "Admin only" });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
+    const progress: { step: CreateStep } = { step: "company lookup" };
+    const deadlineMs = deps.createDeadlineMs ?? CREATE_DEADLINE_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<{ timedOut: true }>((resolve) => { timer = setTimeout(() => resolve({ timedOut: true }), deadlineMs); });
+    try {
+      const outcome = await Promise.race([
+        verifySource(id, identity.account.id, res, progress).then((sent) => ({ sent })),
+        deadline,
+      ]);
+      if ("timedOut" in outcome) {
+        void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.verify_timeout", outcome: "failure", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+        if (res.headersSent) return undefined;
+        return res.status(504).json({
+          error: `The job source verify did not finish within ${Math.round(deadlineMs / 1000)} seconds; it was still at the ${progress.step} step. Nothing was changed.`,
+          code: "verify_timeout",
+          step: progress.step,
+        });
+      }
+      return outcome.sent;
+    } catch (error) {
+      captureServerError(error, { route: "POST /api/admin/job-sources/:id/verify" });
+      if (res.headersSent) return undefined;
+      return res.status(500).json({ error: "The job source could not be verified. Nothing was changed.", code: "verify_failed" });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+
+  async function verifySource(id: number, actorUserId: number, res: ExpressResponse, progress: { step: CreateStep }): Promise<ExpressResponse> {
+    const source = await deps.store.findSourceById(id);
+    if (!source) return res.status(404).json({ error: "Unknown job source" });
+    progress.step = "board read";
+    const read = await readBoardWithin(
+      (deps.readBoard ?? readBoardOnce)({ provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl }),
+      deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
+    );
+    if (!read.ok) {
+      void deps.recordActivity?.({ actorUserId, action: "job_source.verify_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(422).json({
+        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        code: "board_unproven",
+      });
+    }
+    progress.step = "insert";
+    const updated = await deps.store.markSourceVerified(id, { lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))() });
+    if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    void deps.recordActivity?.({ actorUserId, action: "job_source.verified", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+    return res.json({ source: { ...updated, jobs: read.jobs } });
+  }
+
+  /**
    * JOBS-source-delete (owner, 21 Dec 2026): a source could be created and never removed, and the catalog read
    * took the first row the database happened to return, so a wrong board (Talkdesk verified against an empty
    * Ashby board while its real board is Greenhouse talkdesk2 with 44 roles) was permanent. The delete removes the
@@ -426,6 +494,19 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
         throw new JobSourceAlreadyRegisteredError(rows[0] ?? null);
       }
     },
+    async findSourceById(id) {
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+    },
+    async markSourceVerified(id, proof) {
+      await db.update(companyJobSources).set({ status: "verified", lastCount: proof.lastCount, lastFetchedAt: proof.lastFetchedAt, verifiedAt: proof.lastFetchedAt }).where(eq(companyJobSources.id, id));
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+    },
     async deleteJobSource(id) {
       // The source's own rows go first: a replacement board must not inherit the wrong board's jobs, and the
       // page lists every catalog row a company has regardless of which source wrote it.
@@ -517,6 +598,8 @@ export function registerJobCatalogRoutesWithDrizzle(
       listCatalogJobs: async (companyId) => (await store()).listCatalogJobs(companyId),
       createJobSource: async (input) => (await store()).createJobSource(input),
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
+      markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
+      findSourceById: async (id) => (await store()).findSourceById(id),
     },
     maybeRefresh: createJobCatalogRefresher(),
   });

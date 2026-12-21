@@ -5,7 +5,7 @@
 | Task / tier | `REFER-pass-reason-digit-shortcut` / Tier 2 |
 | Lane / branch | `refer-pass-reason-digit-shortcut` / `agent/queue/refer-pass-reason-digit-shortcut` |
 | Packet | `docs/plans/REFER-pass-reason-digit-shortcut.md` |
-| Checked | main `b69ed26f7`, D-1017 |
+| Checked | main `b69ed26f7`, D-1019 |
 | Depends on | none |
 
 ## Why
@@ -130,4 +130,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-pass-reason-digit-shortcut: todo — registered by CEO review (D-1017) — 2026-12-21.
+- REFER-pass-reason-digit-shortcut: todo — registered by CEO review (D-1019) — 2026-12-21.

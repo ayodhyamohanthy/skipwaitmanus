@@ -51,6 +51,12 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
     listCatalogJobs: vi.fn(async (companyId: number) => rows.filter((r) => r.companyId === companyId)),
     createJobSource: vi.fn(async (input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified" }) => ({ id: 9, status: input.status ?? ("unverified" as const), ...input })),
     deleteJobSource: vi.fn(async (id: number) => ({ deleted: id === 5, jobs: 0 })),
+    findSourceById: vi.fn(async (id: number) => id === 5
+      ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "unverified" as const, lastFetchedAt: null, lastCount: null }
+      : null),
+    markSourceVerified: vi.fn(async (id: number, proof: { lastCount: number; lastFetchedAt: Date }) => id === 5
+      ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" as const, lastFetchedAt: proof.lastFetchedAt, lastCount: proof.lastCount }
+      : null),
   };
   const app = express();
   app.use(express.json());
@@ -568,5 +574,48 @@ describe("a board that is already registered answers 409 with the source to remo
     const store = await createDrizzleJobCatalogStore();
     await expect(store.createJobSource({ companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" }))
       .rejects.toBeInstanceOf(JobSourceAlreadyRegisteredError);
+  });
+});
+
+describe("POST /api/admin/job-sources/:id/verify re-verifies a row that already exists (owner, 21 Dec 2026)", () => {
+  it("reads the board and marks the existing row verified with the count and the time", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(200);
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.source.jobs).toBe(24);
+    expect(readBoard).toHaveBeenCalledWith({ provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/" });
+    expect(store.markSourceVerified).toHaveBeenCalledWith(5, { lastCount: 24, lastFetchedAt: new Date("2026-10-25T11:30:00Z") });
+  });
+
+  it("leaves the row untouched and says why when the board does not answer", async () => {
+    const readBoard = vi.fn(async () => ({ ok: false, jobs: 0, reason: "http_404" }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("The source is unchanged");
+    expect(store.markSourceVerified).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a source that is not there, and refuses a non-admin without reading anything", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 1 }));
+    const { app } = appWith({ readBoard });
+    expect((await request(app).post("/api/admin/job-sources/999/verify").send({})).status).toBe(404);
+    expect(readBoard).not.toHaveBeenCalled();
+    const member = appWith({ readBoard, resolveIdentity: async () => ({ account: { id: 2, role: "user" as const } }) });
+    expect((await request(member.app).post("/api/admin/job-sources/5/verify").send({})).status).toBe(403);
+    expect(readBoard).not.toHaveBeenCalled();
+  });
+
+  it("answers with the step it reached instead of hanging when the whole verify runs past its deadline", async () => {
+    const readBoard = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ readBoard, createDeadlineMs: 20, boardReadTimeoutMs: 60_000 });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(504);
+    expect(res.body.code).toBe("verify_timeout");
+    expect(res.body.step).toBe("board read");
+    expect(store.markSourceVerified).not.toHaveBeenCalled();
   });
 });
