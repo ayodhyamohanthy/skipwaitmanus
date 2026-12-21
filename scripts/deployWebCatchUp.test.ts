@@ -142,6 +142,6 @@ describe("superseded Deploy Web incidents (D-982)", () => {
     expect(PAGES).toContain("compareCommitsWithBasehead");
     expect(PAGES).toContain('name="git-commit"');
     expect(PAGES).toContain("if (status === 'success')");
-    expect(PAGES).toContain("matching.length > 0");
+    expect(PAGES).toContain("remaining.length > 0");
   });
 });

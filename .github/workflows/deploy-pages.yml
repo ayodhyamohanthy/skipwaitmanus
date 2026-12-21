@@ -230,7 +230,8 @@ jobs:
                 || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
               // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
               // open (#3846 and #3847); a success closes every one of them, not only the first.
-              let matching = open.filter(ours);
+              const matching = open.filter(ours);
+              let remaining = matching;
               const liveCommit = await liveCommitOf();
               if (liveCommit) {
                 const superseded = [];
@@ -243,10 +244,10 @@ jobs:
                   console.log('Closed superseded #' + issue.number);
                   superseded.push(issue.number);
                 }
-                matching = matching.filter(issue => !superseded.includes(issue.number));
+                remaining = matching.filter(issue => !superseded.includes(issue.number));
               }
               if (status === 'success') {
-                for (const issue of matching) {
+                for (const issue of remaining) {
                   await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
                   await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
                   console.log('Closed #' + issue.number);
@@ -260,9 +261,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (matching.length > 0) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
-                  console.log('Updated #' + matching[0].number);
+                if (remaining.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: remaining[0].number, body });
+                  console.log('Updated #' + remaining[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);
