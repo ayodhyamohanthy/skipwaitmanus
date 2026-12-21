@@ -31,7 +31,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, pages = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -40,6 +40,8 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async compare(base: string, head: string) { gate(`compare ${base}...${head}`); const v = compares[`${base}...${head}`] ?? (head === "main" ? "identical" : "behind"); return typeof v === "string" ? cmp(v) : v; },
     async ciRuns(sha: string) { gate(`runs ${sha}`); return runs; },
     async ciJobs(id: number) { gate(`jobs ${id}`); return jobsOf[id] ?? []; },
+    async commitTree(sha: string) { gate(`tree ${sha}`); return sha in trees ? trees[sha] : `tree-${sha}`; },
+    async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
     async contents(p: string, ref: string) { gate(`contents ${p}@${ref}`); return `${p}@${ref}` in schema ? schema[`${p}@${ref}`] : sameSchema(p); },
@@ -862,5 +864,87 @@ describe("require-green-release: the CI-completion trigger releases", () => {
   it("does not treat a workflow_run as evidence of a commit's CI", () => {
     const run = { id: 9, name: "Deploy API", path: ".github/workflows/deploy-api.yml", event: "workflow_run", head_branch: "main", head_sha: sha, status: "completed", conclusion: "success", run_attempt: 1 };
     expect(ciVerdict({ sha, runs: [run], jobsByRun: new Map() }).state).toBe("missing");
+  });
+});
+
+describe("a commit whose own CI never reached a verdict is released on the same tree", () => {
+  // 21 Dec 2026: three deploys were refused across both surfaces because each commit's only CI run was
+  // cancelled by the next push. The tree is the bytes that ship, so a green run of a different commit on the
+  // identical tree is the evidence the gate was missing. It may only ever replace "nothing tested this
+  // commit": a red, failed, missing or running run still refuses or waits exactly as before.
+  const evaluate = (gh: ReturnType<typeof fake>) => evaluateRelease({ gh, sha: T, target: "api", runId: "999" });
+  const cancelled = (id = 11) => run({ id, conclusion: "cancelled" });
+  const greenRun = (extra: Partial<Run> = {}) => run({ id: 12, head_sha: NEWER, ...extra });
+
+  it("passes on a green run of another commit with the identical tree, naming the run and the tested commit", async () => {
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("green");
+    expect(v.reason).toContain("CI run 12");
+    expect(v.reason).toContain(NEWER);
+    expect(v.reason).toContain("tree-1");
+    expect(v.reason).toContain("byte-identical");
+  });
+
+  it("refuses when the identical tree's green run has a failed job", async () => {
+    const gh = fake({
+      runs: [cancelled()],
+      trees: { [T]: "tree-1", [NEWER]: "tree-1" },
+      greenRuns: [greenRun()],
+      jobsOf: { 12: jobs({ "unit + component + route tests": { conclusion: "failure" } }, NEWER) },
+    });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("cancelled or skipped");
+  });
+
+  it("refuses when that run's jobs did not run on its own commit", async () => {
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, T) } });
+    expect((await evaluate(gh)).state).toBe("red");
+  });
+
+  it("refuses when the other commit's tree differs", async () => {
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1", [NEWER]: "tree-2" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("cancelled or skipped");
+  });
+
+  it("never turns a red verdict into a pass, even on an identical tree", async () => {
+    const gh = fake({
+      runs: [run({ id: 11, conclusion: "failure" })],
+      trees: { [T]: "tree-1", [NEWER]: "tree-1" },
+      greenRuns: [greenRun()],
+      jobsOf: { 11: jobs({ "production build": { conclusion: "failure" } }), 12: jobs({}, NEWER) },
+    });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("red");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("never turns a pending run into a pass", async () => {
+    const gh = fake({ runs: [run({ id: 11, status: "in_progress", conclusion: null })], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("pending");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("never turns a missing run into a pass", async () => {
+    const gh = fake({ runs: [], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    expect((await evaluate(gh)).state).toBe("missing");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("does not look at the tree when the commit's own CI already decided", async () => {
+    const gh = fake({ runs: [run()], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()] });
+    expect((await evaluate(gh)).state).toBe("green");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("reads no more than ten green runs before refusing", async () => {
+    const many = Array.from({ length: 14 }, (_, i) => greenRun({ id: 100 + i, head_sha: String(i).padStart(40, "b") }));
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1" }, greenRuns: many, jobsOf: {} });
+    expect((await evaluate(gh)).state).toBe("red");
+    expect(gh.calls.filter(c => c.startsWith("tree ")).length).toBeLessThanOrEqual(11);
   });
 });

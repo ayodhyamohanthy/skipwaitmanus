@@ -17,7 +17,9 @@
 //     tests a merge ref, not this commit) is completed and succeeded in its newest attempt,
 //     and in each one the jobs "typecheck", "unit + component + route tests" and
 //     "production build" succeeded on this commit. An older green run never hides a newer
-//     red one: a failed run must itself be re-run green.
+//     red one: a failed run must itself be re-run green. A commit whose runs were all cancelled or
+//     skipped may still release on a green CI run of a different commit on main carrying the identical
+//     tree sha - the same bytes, actually tested - and the pass names that run and that commit.
 //   - Production does not already run a newer commit (a stale rerun would roll it back):
 //     refs/tags/api-runtime for the API, the newest successful Pages deploys for the Web.
 // There is no switch that skips it. A commit that skipped CI ([skip ci]) gets a CI run by
@@ -98,6 +100,9 @@ const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
 // A run that reached a real conclusion still decides, and the newest real conclusion still wins: an older
 // green never hides a newer red.
 const NO_VERDICT = new Set(["cancelled", "skipped"]);
+// How many green CI runs on main the same-tree search looks at, newest first, before refusing. Bounded
+// because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
+const SAME_TREE_CANDIDATES = 10;
 
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
 export function ciVerdict({ sha, runs, jobsByRun }) {
@@ -107,7 +112,7 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
   if (running) return { state: "pending", reason: `${runName(running)} is ${running.status}` };
   const decided = own.filter(r => !NO_VERDICT.has(r.conclusion ?? ""));
   if (!decided.length) {
-    return { state: "red", reason: `every CI run of ${sha} was cancelled or skipped (${own.map(runName).join(", ")}), so nothing ever tested this commit; dispatch the CI workflow on ${RELEASE_BRANCH} for ${sha}, then re-run this workflow` };
+    return { state: "red", untested: true, reason: `every CI run of ${sha} was cancelled or skipped (${own.map(runName).join(", ")}), so nothing ever tested this commit; dispatch the CI workflow on ${RELEASE_BRANCH} for ${sha}, then re-run this workflow` };
   }
   // Newest by run id, never by array order: GitHub returns runs newest first, but the gate must not depend
   // on that ordering to keep "an older green never hides a newer red" true.
@@ -135,6 +140,37 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
   }
   const skippedRuns = own.length - decided.length;
   return { state: "green", reason: `${runName(latest)}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}${skippedRuns ? ` (${skippedRuns} cancelled or skipped CI run${skippedRuns === 1 ? "" : "s"} of this commit reached no verdict and did not count)` : ""}` };
+}
+
+/**
+ * The substitute evidence for a commit whose own CI never reached a verdict: a green CI run of a *different*
+ * commit on main whose tree is byte-identical to this one. Exact tree sha equality only - not a merge base,
+ * not a subset, not an equivalent diff - because the same tree is the same bytes and that is the only thing
+ * that makes the substitution honest.
+ *
+ * It never decides anything on its own. The caller asks only after ciVerdict has reported that the target's
+ * own runs all reached no verdict, so a red, failed, missing or still-running run refuses or waits exactly as
+ * before. The pass names the run id and the tested commit, so the deploy log says which commit's tests the
+ * release is standing on.
+ */
+export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
+  const target = await gh.commitTree(sha);
+  if (!target) return null;
+  const green = (await gh.greenMainRuns(SAME_TREE_CANDIDATES))
+    .filter(r => r.status === "completed" && r.conclusion === "success" && r.head_sha !== sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, SAME_TREE_CANDIDATES);
+  for (const r of green) {
+    if ((await gh.commitTree(r.head_sha)) !== target) continue;
+    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
+  }
+  return null;
 }
 
 // GitHub's compare base...head, exactly as GitHub reports it: a known status and whole, non-negative
@@ -191,7 +227,10 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
   const runs = await gh.ciRuns(sha);
   const jobsByRun = new Map();
   for (const r of releaseRuns(sha, runs)) if (r.status === "completed" && r.conclusion === "success") jobsByRun.set(r.id, await gh.ciJobs(r.id));
-  const ci = ciVerdict({ sha, runs, jobsByRun });
+  let ci = ciVerdict({ sha, runs, jobsByRun });
+  // Only the untested case may look for another commit's green run on the same tree; nothing else is
+  // turned into a pass this way.
+  if (ci.untested) ci = (await sameTreeVerdict({ gh, sha, jobsByRun })) ?? ci;
   if (ci.state !== "green") return ci;
   if (recovery) {
     const drift = await schemaDrift(gh, sha, workflowSha);
@@ -287,6 +326,13 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
     },
     async ciRuns(sha) {
       return list((await get(`/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
+    async commitTree(sha) {
+      return text((await get(`/commits/${sha}`))?.commit?.tree?.sha, "commit tree sha");
+    },
+    // Green CI runs on main, newest first, for the same-tree search. The caller bounds how many it reads.
+    async greenMainRuns(limit) {
+      return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
     },
     async ciJobs(runId) {
       return list((await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`))?.jobs, "jobs").map(parseJob);
