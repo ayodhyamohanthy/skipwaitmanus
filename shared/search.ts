@@ -132,6 +132,8 @@ export const searchResponseSchema = z
     splitLevel: jobLevelSchema.optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
+    /** SEARCH-company-alias-abbreviations: the shorthand the query resolved through, so the page can say so. */
+    aliasFor: z.object({ query: z.string().max(SEARCH_QUERY_MAX), slug: z.string(), name: z.string() }).optional(),
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
     total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     /** SEARCH-location-total (D-788): the count of matching open jobs in the ranked location; present only when `offset` was sent with a location. */
