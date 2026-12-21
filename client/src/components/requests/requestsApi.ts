@@ -71,6 +71,8 @@ const referralRequestSchema = z.object({
   unreadMessageCount: z.coerce.number().int().min(0).catch(0),
   createdAt: z.string(),
   updatedAt: z.string(),
+  // FIRSTVISIT-inbox-alerts: latest anonymous pass time on this request; never who passed.
+  passedAt: z.string().nullish().transform(value => value ?? null),
   attachmentCount: z.coerce.number().int().min(0).catch(0),
   expiresAt: z.string().nullish(),
 });

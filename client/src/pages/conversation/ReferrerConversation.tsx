@@ -30,8 +30,11 @@ import { InsiderPrepNoteCard } from "@/components/referrer/InsiderPrepNoteCard";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
+import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
@@ -112,6 +115,8 @@ export type ReferrerConversationProps = {
   /** REFER-honest-vouch: the referrer's explicit answer to "How do you know this person?" (D-511). */
   onAccept: (vouchBasis: VouchBasis) => Promise<void>;
   onPass: (reason: string, passReason: string) => Promise<void>;
+  /** D-517 (4): decline naming the rule the seeker did not follow; null is "Not a fit for this role". */
+  onDeclineRule?: (index: number | null) => Promise<void>;
   onMarkReferred: (referenceId?: string) => Promise<void>;
   onExtendReferredDeadline: () => Promise<void>;
   onStepBack: () => Promise<void>;
@@ -221,6 +226,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </p>
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
         <AtsProofBadge requestId={request.id} viewer="referrer" reported={accepted && ["intro_made", "interview", "offer", "closed"].includes(request.status)} />
+        {accepted && request.status !== "closed" ? <AtsSubmitCard requestId={request.id} /> : null}
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
@@ -234,6 +240,11 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
             ) : null}
+            {deciding ? (
+              <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
+            ) : null}
+            {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
+            {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
@@ -301,6 +312,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           </GoalNextStep>
           {deciding && phone ? (
             <GoalSheet open={confirm === "pass"} onOpenChange={next => { if (!next) close(); }} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={busy} onDecline={index => { void run(() => props.onDeclineRule?.(index) ?? Promise.resolve(), "We could not record your decision"); }} />
               <div role="radiogroup" aria-label="Pass reason" className="mt-3">
                 {PASS_REASON_OPTIONS.map(option => (
                   <button
@@ -345,7 +357,9 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 const picked = PASS_REASONS.find(option => option.code === code);
                 if (picked) void run(() => props.onPass(picked.value, picked.code), "We could not record your decision");
               }}
-            />
+            >
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={busy} onDecline={index => { void run(() => props.onDeclineRule?.(index) ?? Promise.resolve(), "We could not record your decision"); }} />
+            </GoalPassReasons>
           ) : null}
         </div>
 
@@ -417,6 +431,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
         <p className="mt-4 text-pretty text-g-meta text-g-ink-3">
           {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href="/report" className="underline underline-offset-2">Report or block</Link>
+          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2">Share proof</Link></> : null}
         </p>
       </div>
     </GoalAppShell>

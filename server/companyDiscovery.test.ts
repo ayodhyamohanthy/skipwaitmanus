@@ -662,3 +662,29 @@ describe("SEARCH-find-every-company (D-431): a company whose name is also a word
     expect(callKinds(prefix)).not.toContain("extlinks");
   });
 });
+
+describe("company discovery second route: Wikipedia when Wikidata fails or throttles (D-609)", () => {
+  const wikiFetch = (wikidataStatus: number) => vi.fn(async (url: string) => {
+    const parsed = new URL(url);
+    const action = parsed.searchParams.get("action");
+    if (action === "wbsearchentities" || action === "wbgetentities") return { ok: false, status: wikidataStatus, json: async () => ({}) };
+    if (action === "opensearch") return json([parsed.searchParams.get("search"), ["Acme Corporation"], [""], [""]]);
+    if (action === "query" && parsed.searchParams.get("prop") === "extlinks") {
+      return json({ query: { pages: [{ title: "Acme Corporation", extlinks: [{ url: "https://www.acme.com/" }] }] } });
+    }
+    throw new Error(`unexpected url ${url}`);
+  });
+
+  it.each([503, 429])("reads Wikipedia when Wikidata answers %s", async status => {
+    const fetchImpl = wikiFetch(status);
+    const outcome = await discoverCompanies(`acme-corporation-${status}-${Date.now()}`, { fetchImpl, nowMs: 60_000_000 });
+    expect(outcome).toEqual({ companies: [{ name: "Acme Corporation", domain: "acme.com", source: "wikidata" }], degraded: false });
+    expect(callKinds(fetchImpl)).toEqual(expect.arrayContaining(["opensearch", "extlinks"]));
+  });
+
+  it("keeps the degraded answer when both Wikidata and Wikipedia fail", async () => {
+    const fetchImpl: DiscoveryFetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+    const outcome = await discoverCompanies(`both-sources-down-${Date.now()}`, { fetchImpl, nowMs: 61_000_000 });
+    expect(outcome).toMatchObject({ companies: [], degraded: true, reason: "upstream" });
+  });
+});

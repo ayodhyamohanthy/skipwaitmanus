@@ -1,0 +1,115 @@
+# PERF-jobs-lcp
+
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-jobs-lcp · **Synced to:** D-747 · **Refs:** #3528 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+
+## Why
+
+Signed-in live QA as the demo network-public account found `/jobs` at 390px outside the slow-4G budgets (issue #3528, release API `cf8a4695`, web `cf8a4695`, run 50448562678):
+
+| Measure | Live | Budget |
+|---|---|---|
+| LCP | 4232 ms | 4000 ms |
+| commit usable | 6480 ms | 5000 ms |
+
+The seeker's jobs page is the first step of the request journey. A slow first paint delays the
+one next step on phones; D-438 sets LCP at or below 4.0 s and the primary action usable at or
+below 5.0 s on slow 4G (`QA-slow-network`, done).
+
+No queue row measures `/jobs` itself today: `PERF-explore-lcp` covers `/explore`,
+`PERF-requests-usable` covers `/requests`, `PERF-signin-lcp` covers `/sign-in`, and
+`PERF-jobs-results-latency` (done) measured only `/api/jobs/results` and `/api/jobs/:id`.
+
+Facts on `3089ebd43`:
+
+- `client/src/App.tsx:140` lazy-loads `JobExplorer` and `:364` routes `/jobs` to it.
+  `scripts/routePreload.ts:22` preloads `src/pages/JobExplorer.tsx` and
+  `src/pages/jobs/JobsResultsPage.tsx` for `/jobs`; its comment (:18-21) records #2880:
+  "without hints the heading waited two sequential slow-4G round trips after the entry".
+- `scripts/prerender-public-pages.tsx:299-300` serves `jobs.html` with the static snapshot
+  `Browse roles worth a referral.`, and `:472` notes the `/jobs` snapshot never renders the
+  landing's SW Instrument Sans headline.
+- `client/src/pages/jobs/JobsResultsPage.tsx` loads its one page with
+  `useQuery({ queryKey: ["jobs-results", nav.filters, nav.page], enabled: !nav.error && online && !awaitingDefault })`,
+  where `awaitingDefault = defaultApplies && (settling || Boolean(preferred))`: D-514 has the first
+  list wait for the defaulted preferred location answer (at most the lookup's timeout). The same
+  render mounts `useWallJobMarkers(...)` for the listed posting links, `BestBets`,
+  `JobsResultsFilters` (its facets from that first page) and, while `results.isPending`, a
+  `GoalSkeletonRows` loading state.
+- This is the hypothesis to prove or replace with a local slow-4G A/B capture before changing code:
+  the cause of 4232 ms and 6480 ms is not yet measured here.
+
+**D-744 (19 Dec 2026) measures the cause and rules the fix.** Live `https://skipwait.me/jobs`
+answered TTFB 1.21–1.27 s (cold 3.41 s) and 39,241 B of HTML: on main `680d18ecf`,
+`functions/jobs/index.ts` `onRequest` (after P0-jobs-page-fallback, PR #3571) starts the shell fetch and
+then `await`s `readResults(...)` on `/api/jobs/results`, rendering `renderJobsListPage` only after the
+slower of the two (the API). That wait is the TTFB overrun; the local build with the `/jobs` shell was
+already GREEN at 390 and 1280. The ruled fix is the streaming one: send the shell HTML immediately
+(`transfer-encoding: chunked`) and inject the server-rendered list in a later chunk when
+`/api/jobs/results` answers, keeping the whole no-JS list and the same visible page, title, canonical,
+page links and `cache-control`; an unreadable API answer keeps today's fallback. The block is cleared by
+D-742's wider owns.
+
+## What
+
+- Reproduce locally at 390 on a production build with slow-4G throttling, recording the LCP
+  element, its start time, the usable primary action and the request waterfall (including
+  `/api/jobs/results`, the D-514 location lookup, and every marker, facet, font and script
+  request). Keep the capture in `docs/qa/perf-jobs-lcp.md`.
+- Then make the smallest change that brings `/jobs` LCP inside 4000 ms and its primary action
+  usable inside 5000 ms without changing any visible content, layout, copy, URL or
+  keyboard/screen-reader behavior:
+  - if the measured bottleneck is a lazy page level or a module graph, change only the `/jobs`
+    preload graph in `scripts/routePreload.ts` (keep every other route's graph and its schema
+    checks unchanged);
+  - if it is the shared stylesheet or the entry, split only the first-paint rules for existing
+    `/jobs` without changing tokens or component appearance;
+  - if the first list waits on a request it does not need for the first paint (for example the D-514
+    defaulted-location answer or the wall job markers), load only that part after the first paint
+    without changing what a seeker sees once it answers;
+  - if it needs a new dependency or a paid service, stop and report.
+- No new dependency, environment key, service, price, schema or switch. No copy or visual change.
+- Cover the changed modules with the existing focused route-preload, prerender-output and `/jobs`
+  tests; add a regression where the graph or first paint changes (red first).
+
+## Owns
+
+`scripts/routePreload.ts`, `scripts/routePreload.test.ts`, `scripts/prerender-public-pages.tsx`,
+`scripts/prerenderOutput.test.ts`, `client/src/pages/JobExplorer.tsx`, `client/src/pages/jobs/**`,
+`docs/plans/PERF-jobs-lcp.md`, `docs/qa/perf-jobs-lcp.md`,
+`design/goal-ui/captures/perf-jobs-lcp/**`
+
+Widened by D-742 (19 Dec 2026) for the measured streaming fix: `functions/jobs/index.ts`,
+`shared/jobsListPageHtml.ts`, `shared/jobsListPageHtml.test.ts`,
+`scripts/jobsListPageFunction.test.ts` and `docs/plans/assignments.json`. Red-first tests for the
+streamed shell and the injected list belong in `shared/jobsListPageHtml.test.ts` and
+`scripts/jobsListPageFunction.test.ts` (plus `scripts/prerenderOutput.test.ts` where the prerender
+output changes).
+
+## Acceptance
+
+- Local slow-4G A/B at 390 on a production build, several paired runs of `/jobs`: LCP under
+  4000 ms and the primary action usable under 5000 ms, with no regression on the listing, filters,
+  pagination, the job drawer or the wall markers at 1280 and 390; keyboard and screen-reader
+  behavior unchanged; method and numbers in `docs/qa/perf-jobs-lcp.md`.
+- The D-744 streaming fix must keep the whole no-JS list in the HTML sent for `/jobs` (50 job links and
+  the numbered page links), the same visible page, title, canonical and `cache-control`, and must keep the
+  existing fallback when `/api/jobs/results` does not answer. Measure the streamed response's TTFB and the
+  complete, filled page's LCP and commit-usable time at 390 (software thinned slow 4G) and 1280.
+- Required CI green on the pull request head, merged with the latest main.
+- After deploy, a signed-in live QA network-public run at 390 on a web release containing the merge
+  shows `/jobs` LCP at or below 4000 ms and the primary action usable at or below 5000 ms; the QA
+  filer closes #3528 on that pass (D-409). Only that closure counts as live proof.
+
+## Status
+
+- 19 Dec 2026: registered by CEO review D-738 (Kimi k3.1 pro · 6381) under D-200; docs-only carrier.
+- PERF-jobs-lcp: in progress — takeover DeepSeek V4.1 Flash 1214 · 04d6 — 2026-12-19 — branch `agent/queue/perf-jobs-lcp`, merged current origin/main `2eca8b0e8` (D-744/D-746/D-747 re-syncs; D-731..D-751 checked, none changes this row). Implemented the D-744 streaming fix in `functions/jobs/index.ts` and `shared/jobsListPageHtml.ts`: page 1 GET streams the rewritten shell head (title, canonical, social tags, `/jobs` preload graph) immediately, then injects the server-rendered list, closing root, ItemList JSON-LD and shell tail when `/api/jobs/results` answers; pages past the end and HEAD keep the full render; a failed API after the shell closes the shell without the list and an unreadable shell or pre-shell API failure keeps the `context.next()` fallback. Red-first `shared/jobsListPageHtml.test.ts` and `scripts/jobsListPageFunction.test.ts` (4 new streaming tests failed on the old code, then passed); focused `shared/jobsListPageHtml`, `scripts/jobsListPageFunction`, `scripts/prerenderOutput` and `scripts/routePreload` 115/115; `pnpm check` and scope-check pass. Local slow-4G capture through the real `onRequest` (`docs/qa/perf-jobs-lcp.md`, `design/goal-ui/captures/perf-jobs-lcp/results.json`): 390 TTFB 160–168 ms, LCP 1772–2188 ms, commit 3475–3478 ms; 1280 TTFB 160–163 ms, LCP 1740–3784 ms, commit 3480–4420 ms; all GREEN. PR #3618 open with auto-merge; exact-head CI/landing and the signed-in live QA network-public run at 390 (closes #3528) remain unverified; switches unchanged.
+- 19 Dec 2026: re-synced to D-744 (UNBLOCK ruling by Claude Code · 8972): the measured live cause and the streaming fix are recorded above, the owns widened by D-742 are listed above, and D-743 (`JOBS-1930-location-country-region`, owning `server/jobSources/greenhouse.ts` and `server/jobPlaces.ts`) leaves this packet's rule unaffected. `syncedTo: D-744`.
+- 19 Dec 2026: re-synced to D-746 (DeepSeek V4.1 Flash 1214 · d1ed): D-746 moves `D-057-referrer-continuity.release` to `owner` and registers `D-057-referrer-continuity.qa-matrix`; it touches no switch, owns, prerequisite or acceptance gate of `PERF-jobs-lcp`, so this packet is unchanged. `syncedTo: D-746`.
+- 19 Dec 2026: re-synced to D-747 (Claude Sonnet 4.5 · b607): D-745 registers the owner row `AUTH-reset-two-emails` (password reset dashboard step after `AUTH-reset-link-preflight`) and D-747 registers the Tier 2 row `JOBS-1930-location-multi-city` (owning `server/jobSources/greenhouse.ts` and `server/jobSources/greenhouse.test.ts`); neither touches a switch, own, prerequisite or acceptance gate of `PERF-jobs-lcp`, and neither file is in this packet's owns, so the rule is unaffected. `syncedTo: D-747`.
+
+## Unblock ruling (D-742, 19 Dec 2026)
+
+The blocked report on this row is cleared (D-742). The row's own measurement (branch `agent/queue/perf-jobs-lcp`, head `0da998557`, `docs/qa/perf-jobs-lcp.md`) shows the local production build with the `/jobs` shell (PR #3531) is GREEN at 390 (LCP 3144–3180 ms, commit 3143–3176 ms) and 1280 (LCP 3124–3164, commit 3121–3160); the live overrun is the `/jobs` Pages Function's 1.45–1.55 s TTFB waiting for `/api/jobs/results` before sending the HTML plus the 364 KB Brotli entry. The fix is to stream the shell immediately and inject the server-rendered list when the API answers, keeping the no-JS list and the same visible page. `owns` is widened to add `functions/jobs/index.ts`, `shared/jobsListPageHtml.ts`, `shared/jobsListPageHtml.test.ts`, `scripts/jobsListPageFunction.test.ts` and `docs/plans/assignments.json`. `P0-jobs-page-fallback` (PR #3571) merged, so `functions/jobs/index.ts` is free. Keep the visible page, the no-JS list, the 1280/390 checks and the live QA closure (D-409).
+
+- 20 Dec 2026: follow-up row `PERF-jobs-lcp-live` registered by CEO review D-925 — the live QA acceptance is not met. The 20 Dec 12:33 UTC run 50625460050 on web `cb156940` (contains #3618, #3271 and #2877) still reports `/jobs` LCP 7,564 ms > 4,000 and commit usable 7,561 ms > 5,000 (issue #3633, open; `network-public` at 390). The 19 Dec 05:23 UTC run 50448562678 on web `cf8a4695` also failed (LCP 4,232 / commit 6,480 ms). Its fresh branch `agent/queue/perf-jobs-lcp-live`: measure the live 390 waterfall (document, the 1,173,685-byte entry, CSS, 29 preload chunks, the `/api/jobs/results` read) on a production build and live, fix the remaining measured cause, and close only when the QA filer closes #3633 on a matching live pass (D-409). The pending `AUTH-one-tap-auto-silent` row removes the unprompted One Tap error toast from the slow-4G capture; do not change `/jobs` content, copy, filters, URL or accessible names.

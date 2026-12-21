@@ -85,9 +85,17 @@ const isBugTask = task => task?.bugIssue === true && Number.isSafeInteger(task.i
 const bugRef = task => `Refs #${task.issueNumber}`;
 const bugTitle = task => isBugTask(task) ? `FIX BUG #${task.issueNumber} — ${task.title}` : `BUILD ${task.id} — ${task.title}`;
 const bugAssociation = task => `This is live issue work for ${bugRef(task)}. Keep the issue open until a later matching QA run proves the merged fix; never use \`Fixes #${task.issueNumber}\`, \`Closes #${task.issueNumber}\` or another closing keyword.`;
+// PICKER-bug-post-fix-failure (D-512, D-548): a re-offered issue is the next round after a landed fix that still failed QA.
+const bugRoundLine = task => {
+  const round = Number.isSafeInteger(task?.round) ? task.round : task?.bugRound;
+  return Number.isSafeInteger(round) && round >= 1
+    ? `Round ${round} fix: an earlier fix landed, but matching live QA still failed on a release containing its merge commit, so this issue is handed out again on ${task.branch}. Reproduce the failure named in the QA filer's newest comment first.`
+    : null;
+};
 
 function bugWorkSteps(task, who) {
   return [
+    ...(bugRoundLine(task) ? [bugRoundLine(task)] : []),
     bugAssociation(task),
     `Read the issue at ${task.issueUrl ?? `https://github.com/ayodhyamohanthy/skipwaitmanus/issues/${task.issueNumber}`} and the current packet ${task.packet}; reproduce the reported behavior twice before editing. Treat the issue as evidence, not approval to change owner-reserved product rules.`,
     `Implement the smallest root-cause fix on ${task.branch}, add a focused regression, and run the applicable checks plus the full gate after merging current origin/main.`,

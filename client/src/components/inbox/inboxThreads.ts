@@ -21,6 +21,7 @@ const askingRowSchema = z.object({
   referrerId: z.number().int().nullable().optional().transform(value => value ?? null),
   queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullish(),
   referrerMessage: z.string().nullish(),
+  passedAt: z.union([z.string(), z.date()]).nullish(),
   unreadMessageCount: z.number().int().nonnegative().optional().transform(value => value ?? 0),
   updatedAt: timestamp,
 });
@@ -105,7 +106,7 @@ export function askingThread(row: AskingRow): InboxThread {
       : !pending && row.referrerMessage
         ? row.referrerMessage
         : pending
-          ? row.queueStatus === "waiting_for_coverage" ? "Waiting for coverage" : row.queueStatus === "held_for_credit" ? `${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send it` : row.queueStatus === "available_for_review" ? "Available for review" : "Waiting for a referrer to accept"
+          ? row.passedAt ? "A verified employee passed; open to other employees" : row.queueStatus === "waiting_for_coverage" ? "Waiting for coverage" : row.queueStatus === "held_for_credit" ? `${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send it` : row.queueStatus === "available_for_review" ? "Available for review" : "Waiting for a referrer to accept"
           : getJobSeekerReferralState({ status: row.status, referrerId: row.referrerId }).label;
   return {
     key: `asking-${row.id}`,

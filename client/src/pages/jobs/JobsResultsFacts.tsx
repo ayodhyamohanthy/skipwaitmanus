@@ -1,5 +1,5 @@
 import { GoalNum } from "@/components/goal";
-import type { JobsResultsJob } from "@shared/jobsResults";
+import { jobsResultsPostingAge, type JobsResultsJob } from "@shared/jobsResults";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 
 export function JobsResultsPresence({ presence, companyName }: { presence: JobsResultsJob["referrerPresence"]; companyName?: string }) {
@@ -7,7 +7,9 @@ export function JobsResultsPresence({ presence, companyName }: { presence: JobsR
 }
 
 export function JobsResultsDate({ date }: { date: string | null }) {
-  return date ? <span>Posted <GoalNum><time dateTime={date}>{new Date(date).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })}</time></GoalNum></span> : <span>Posting date unavailable</span>;
+  if (!date) return null;
+  const age = jobsResultsPostingAge(date);
+  return age ? <span>Posted <GoalNum><time dateTime={date}>{age}</time></GoalNum></span> : null;
 }
 
 /** The posting's own salary fields, never converted or estimated (JOBS-filters-more, D-501). */

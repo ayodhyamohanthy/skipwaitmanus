@@ -3,15 +3,22 @@
 // Send interest. FICTIONAL candidates and companies only; no identity appears on a card.
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReferrerSearchContract from "@shared/referrerSearch";
-import { FindCandidates } from "./FindCandidates";
+import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
+import { FindCandidates, FindCandidatesEntry } from "./FindCandidates";
 
-const { auth, state } = vi.hoisted(() => ({
+const { auth, state, access } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true, getToken: async () => "test-token" },
   state: { searchOn: true },
+  access: { current: null as unknown as ReferrerAccessState },
 }));
+const VERIFIED_ACCESS = { verified: true, domain: "acme.example", companyName: "Acme", companyInitials: "A" };
+const UNVERIFIED_ACCESS = { verified: false, domain: "", companyName: null, companyInitials: null };
+const CODE_REQUIRED_ACCESS = { ...VERIFIED_ACCESS, codeRequired: true };
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => access.current }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@shared/referrerSearch", async importOriginal => ({
   ...await importOriginal<typeof ReferrerSearchContract>(),
@@ -34,16 +41,19 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   const route = routes[path];
   return route ? route(init) : new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
 });
+const defaultFetch = fetchMock.getMockImplementation()!;
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 beforeEach(() => {
   auth.isLoaded = true; auth.isSignedIn = true; state.searchOn = true;
+  access.current = { status: "verified", access: VERIFIED_ACCESS };
   routes = {
     "/api/referrer-search/aggregate": json({ aggregate: AGGREGATE }),
     "/api/referrer-search/candidates": json({ cards: [CARD], nextCursor: null, aggregate: AGGREGATE }),
     "/api/referrer-search/interests": json({ interests: [] }),
   };
-  fetchMock.mockClear();
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(defaultFetch);
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -123,5 +133,75 @@ describe("FindCandidates", () => {
     fetchMock.mockImplementation(async () => { throw new TypeError("offline"); });
     render(<FindCandidates />);
     expect(await screen.findByText("You're offline. Connect to find candidates.")).toBeTruthy();
+  });
+
+  it("signed out, the gate links the work-email sign-in returning to find candidates and fetches nothing (D-030, D-721)", () => {
+    auth.isSignedIn = false;
+    render(<FindCandidates />);
+    const link = screen.getByRole("link", { name: "Sign in" });
+    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer%2Ffind-candidates");
+    expect(screen.getByText("Sign in with your work email to find opted-in candidates at your company.")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the company count and a working Find candidates link on the referrer-home/verify entry", async () => {
+    render(<FindCandidatesEntry getToken={async () => "test-token"} />);
+    await waitFor(() => expect(screen.getByTestId("find-candidates-entry").textContent).toContain("4 people want to work at your company"));
+    expect(screen.getByRole("heading", { name: "Find people who want a referral at your company." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find candidates" }).getAttribute("href")).toBe("/referrer/find-candidates");
+  });
+
+  it("hides the entry and makes no request while the switch is off", () => {
+    state.searchOn = false;
+    const { container } = render(<FindCandidatesEntry getToken={async () => "test-token"} />);
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("hides the entry and makes no request when the server says the viewer cannot search (BUG-3347)", () => {
+    const { container } = render(<FindCandidatesEntry getToken={async () => "test-token"} available={false} />);
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a code_required personal-login session sees the in-session work-email step-up and fetches no search route (D-057)", async () => {
+    access.current = { status: "code_required", access: CODE_REQUIRED_ACCESS };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><FindCandidates /></QueryClientProvider>);
+    expect(await screen.findByText(/Confirm you still work at Acme with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
+    expect(screen.queryByText("We couldn’t load candidates")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByLabelText("Role or title")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
+  });
+
+  it("a signed-in unverified account sees the /verify card and fetches no search route", () => {
+    access.current = { status: "unverified", access: UNVERIFIED_ACCESS };
+    render(<FindCandidates />);
+    const link = screen.getByRole("link", { name: "Verify your work email" });
+    expect(link.getAttribute("href")).toBe("/verify");
+    expect(screen.queryByText("We couldn’t load candidates")).toBeNull();
+    expect(screen.queryByLabelText("Role or title")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
+  });
+
+  it("shows the loading state while the referrer verdict is checking and fetches no search route", () => {
+    access.current = { status: "checking" };
+    render(<FindCandidates />);
+    expect(screen.getByText("Find people who want a referral at your company.")).toBeTruthy();
+    expect(screen.queryByLabelText("Role or title")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
+  });
+
+  it("shows a retryable access error when the referrer verdict check fails and fetches no search route", () => {
+    const retry = vi.fn();
+    access.current = { status: "error", error: new Error("We could not check your work-email verification."), retrying: false, retry };
+    render(<FindCandidates />);
+    expect(screen.getByText("We could not check your work-email verification.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("Role or title")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
   });
 });

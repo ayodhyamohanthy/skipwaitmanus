@@ -287,7 +287,7 @@ export async function runSafetyQa({
       if (!parsed.success) fail("blocked_request_send_failed");
       requestId = parsed.data.requestId;
       if (parsed.data.notifiedEmployees !== undefined && parsed.data.notifiedEmployees !== 0) fail("blocked_referrer_notified");
-      try { await visible(page.getByRole("heading", { name: "Ask sent to Wipro.", exact: true })); } catch { fail("blocked_request_confirmation_missing"); }
+      try { await visible(page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true })); } catch { fail("blocked_request_confirmation_missing"); }
       await capture(page, VIEWPORTS[0], "block", "ask-sent");
     } finally {
       await page.close().catch(() => {});

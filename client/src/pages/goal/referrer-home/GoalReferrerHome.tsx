@@ -2,10 +2,11 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
@@ -13,14 +14,17 @@ import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
+import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { GoalImpactCard } from "./GoalImpactCard";
+import { ReferrerBonusTracker } from "@/components/bonus/referrerBonus";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -102,7 +106,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
                   <span className="min-w-0 flex-1">
                     <RequestTitle item={item} />
                     <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
-                      <span data-testid="goal-referrer-row-ref">Ref-<GoalNum>{1000 + item.id}</GoalNum></span>{" · "}
+                      {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
                       {displayJobFunction(item.jobFunction) ?? companyName}
                       {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
                       {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
@@ -191,11 +195,17 @@ function Metric({ label, value }: { label: ReactNode; value: string | number }) 
 export default function GoalReferrerHome() {
   useGoalPageTitle("referrerHome");
   const { isSignedIn, userId, getToken } = useAuth();
+  const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
+  const referrerAccess = useReferrerAccess();
   const queryKey = ["referrer-home", userId ?? null] as const;
   const home = useQuery({ queryKey, queryFn: () => fetchReferrerHome(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
+  // D-057 (D-901): once the in-session work-email code is confirmed, re-read the home now this session passes the gate.
+  useEffect(() => {
+    if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
+  }, [referrerAccess.status, home.data?.access.codeRequired, home.refetch]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -207,7 +217,7 @@ export default function GoalReferrerHome() {
         <GoalIntro />
         <div className="mt-6 max-w-[640px]">
           <GoalNextStep reason="Sign in with your work email to review referral requests for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant="primary" touch="large" asChild><Link href={referrerSignInHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
           </GoalNextStep>
         </div>
       </main>
@@ -217,6 +227,13 @@ export default function GoalReferrerHome() {
   const nowMs = Date.now();
   const view = home.data ? deriveReferrerHome(home.data, nowMs) : null;
   const company = view?.company ?? null;
+  // D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; never the
+  // load error and its retry that can never pass the session gate.
+  const stepUpAccess = referrerAccess.status === "code_required"
+    ? referrerAccess.access
+    : home.data?.access.codeRequired
+      ? home.data.access
+      : null;
   const setPaused = (paused: boolean) => { if (!pause.isPending && online) pause.mutate(paused); };
   const nextStep = view?.atCapacity
     ? { reason: "Your referral capacity is full. Raise it in referral settings to receive new requests.", href: "/referrer-setup", label: "Review referral settings" }
@@ -230,11 +247,13 @@ export default function GoalReferrerHome() {
 
   return (
     <main data-skipwait-screen="referrer-home" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
-      <GoalIntro companyName={view?.verified ? company?.name ?? "work email" : undefined} />
+      <GoalIntro companyName={stepUpAccess ? undefined : view?.verified ? company?.name ?? "work email" : undefined} />
       {!online ? <OfflineNotice /> : null}
 
       <div className="mt-6 max-w-[760px]">
-        {home.isPending ? (
+        {stepUpAccess ? (
+          <GoalWorkEmailStepUp access={stepUpAccess} />
+        ) : home.isPending ? (
           <>
             <GoalNextStep reason="We are checking your verified access and referral queue.">
               <GoalButton variant="primary" touch="large" asChild><Link href="/queue">Open referral queue</Link></GoalButton>
@@ -305,6 +324,12 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
 
+            {/* ENTRY-live-pages (D-891): the verified referrer's own history and drive composer. */}
+            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-2">
+              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px]">Verified work history</Link>
+              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</Link>
+            </p>
+
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
               <aside className="grid content-start gap-4">
@@ -338,6 +363,7 @@ export default function GoalReferrerHome() {
                   ) : null}
                   <p className="mt-3 text-g-meta text-g-ink-3">Never ranked. Never public.</p>
                 </section>
+                <ReferrerBonusTracker companyName={company?.name ?? home.data?.access.companyName ?? home.data?.access.domain ?? "Your company"} />
                 <TrustScoreCard role="referrer" />
                 <GoalImpactCard companyDomain={home.data?.access.domain ?? ""} verifiedAt={home.data?.verifiedAt ?? null} />
                 <GoalButton variant="ghost" busy={pause.isPending} busyLabel={view.paused ? "Resuming…" : "Pausing…"} disabledReason={!online ? "Reconnect to update your referral settings." : undefined} onClick={() => setPaused(!view.paused)}>
@@ -354,6 +380,11 @@ export default function GoalReferrerHome() {
                 <OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} />
               </div>
             ) : null}
+            {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off.
+                BUG-3347: the server's referrerSearchAvailable verdict gates the mount so an ineligible (demo/sandbox/operator/
+                unlisted) referrer never requests the aggregate route that answers 403. Kept below the request list and
+                capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
+            <FindCandidatesEntry className="mt-6" getToken={getToken} available={home.data?.access.referrerSearchAvailable === true} />
           </>
         )}
       </div>

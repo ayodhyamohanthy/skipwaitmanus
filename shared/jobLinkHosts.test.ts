@@ -2,7 +2,7 @@
 // application form one path segment below it. The catalog stores the posting page; a pasted link in
 // either form, and a row still holding the form until the next hourly sync, name the same job.
 import { describe, expect, it } from "vitest";
-import { canonicalJobApplyUrl, jobApplyUrlCounterpart, sameJobApplyUrl } from "./jobLinkHosts";
+import { canonicalJobApplyUrl, jobApplyUrlCounterpart, permittedJobBoardFromUrl, sameJobApplyUrl } from "./jobLinkHosts";
 
 const ASHBY_POSTING = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
 const LEVER_POSTING = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
@@ -41,6 +41,53 @@ describe("jobApplyUrlCounterpart", () => {
     "not a url",
   ])("has no counterpart for %s", value => {
     expect(jobApplyUrlCounterpart(value)).toBeNull();
+  });
+});
+
+// START-catalog-preview (D-754): the preview looks a permitted board job up in the catalog by
+// provider + board token + external id, so the parser must carry the job id for Ashby, Lever and
+// Greenhouse without guessing one for a board root or a malformed path.
+describe("permittedJobBoardFromUrl job identity", () => {
+  it("reads the Ashby board token and job id from a posting page or its application form", () => {
+    expect(permittedJobBoardFromUrl("https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8")).toMatchObject({
+      provider: "ashby", boardToken: "zapier", isJobUrl: true, externalId: "b942f43e-6684-47f5-8caf-36af4cbfa7e8",
+    });
+    expect(permittedJobBoardFromUrl("https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8/application")).toMatchObject({
+      provider: "ashby", boardToken: "zapier", isJobUrl: true, externalId: "b942f43e-6684-47f5-8caf-36af4cbfa7e8",
+    });
+    expect(permittedJobBoardFromUrl("https://jobs.ashbyhq.com/zapier")).toMatchObject({ provider: "ashby", boardToken: "zapier", isJobUrl: false });
+    expect(permittedJobBoardFromUrl("https://jobs.ashbyhq.com/zapier")).not.toHaveProperty("externalId");
+  });
+
+  it("reads the Lever board token and job id from a posting page or its apply form", () => {
+    expect(permittedJobBoardFromUrl("https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d")).toMatchObject({
+      provider: "lever", boardToken: "palantir", isJobUrl: true, externalId: "f10a06c2-0589-4b4b-8a4d-04deac23c82d",
+    });
+    expect(permittedJobBoardFromUrl("https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d/apply")).toMatchObject({
+      provider: "lever", boardToken: "palantir", isJobUrl: true, externalId: "f10a06c2-0589-4b4b-8a4d-04deac23c82d",
+    });
+    expect(permittedJobBoardFromUrl("https://jobs.eu.lever.co/palantir/abc/apply")).toMatchObject({
+      provider: "lever", boardToken: "palantir", isJobUrl: true, externalId: "abc",
+    });
+    expect(permittedJobBoardFromUrl("https://jobs.lever.co/palantir")).not.toHaveProperty("externalId");
+  });
+
+  it("reads the Greenhouse job id from a job page or embed application form", () => {
+    expect(permittedJobBoardFromUrl("https://job-boards.greenhouse.io/anthropic/jobs/5514560008")).toMatchObject({
+      provider: "greenhouse", boardToken: "anthropic", isJobUrl: true, externalId: "5514560008",
+    });
+    expect(permittedJobBoardFromUrl("https://boards.greenhouse.io/embed/job_app?for=acme&token=5512345")).toMatchObject({
+      provider: "greenhouse", boardToken: "acme", isJobUrl: true, externalId: "5512345",
+    });
+    expect(permittedJobBoardFromUrl("https://job-boards.greenhouse.io/anthropic")).not.toHaveProperty("externalId");
+    expect(permittedJobBoardFromUrl("https://boards.greenhouse.io/embed/job_app?for=acme")).not.toHaveProperty("externalId");
+  });
+
+  it("does not invent a job id for other boards or malformed paths", () => {
+    expect(permittedJobBoardFromUrl("https://apply.workable.com/acme/j/ABC123")).not.toHaveProperty("externalId");
+    expect(permittedJobBoardFromUrl("https://jobs.ashbyhq.com/zapier/b942f43e/extra")).not.toHaveProperty("externalId");
+    expect(permittedJobBoardFromUrl("https://jobs.lever.co/palantir/abc/extra")).not.toHaveProperty("externalId");
+    expect(permittedJobBoardFromUrl("https://job-boards.greenhouse.io/anthropic/jobs/5514560008/extra")).not.toHaveProperty("externalId");
   });
 });
 

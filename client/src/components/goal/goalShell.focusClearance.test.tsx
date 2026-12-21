@@ -45,4 +45,33 @@ describe("GoalShell focus clearance (#642)", () => {
     expect(media, "a (width < 40.0625rem) media query").toBeTruthy();
     expect(media![1]).toMatch(/html:has\(\[data-goal-bottom-bar\]\)\s*\{[^}]*scroll-padding-bottom:/);
   });
+
+  it("marks the sticky top bar with data-goal-topbar, and its tall state only while the credits balance error shows", () => {
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
+    const header = document.querySelector("[data-goal-topbar]");
+    expect(header?.tagName).toBe("HEADER");
+    expect(header?.hasAttribute("data-goal-topbar-tall")).toBe(false);
+    cleanup();
+
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} active="find" credits={{ state: "error", onRetry: () => {} }}><p>content</p></GoalShell>);
+    const tall = document.querySelector("[data-goal-topbar]");
+    expect(tall?.tagName).toBe("HEADER");
+    expect(tall?.hasAttribute("data-goal-topbar-tall")).toBe(true);
+  });
+
+  it("scopes scroll-padding-top to the shell top bar under keyboard focus and uses its height, including the phone balance-error height", () => {
+    const css = readFileSync(join(__dirname, "..", "..", "index.css"), "utf8");
+    // Base rule: the 56px (3.5rem) top bar plus any safe-area inset, scoped to the shell header and keyboard focus.
+    expect(css).toMatch(/html:has\(\[data-goal-topbar\]\):has\(:focus-visible\)\s*\{[^}]*scroll-padding-top:\s*calc\(3\.5rem \+ env\(safe-area-inset-top,\s*0px\)\)/);
+    // Phone balance-error state: the 88px (5.5rem) bar plus any safe-area inset.
+    const media = css.match(/@media\s*\(width\s*<\s*40\.0625rem\)\s*\{([\s\S]*?)\n\}/);
+    expect(media, "a (width < 40.0625rem) media query").toBeTruthy();
+    expect(media![1]).toMatch(/html:has\(\[data-goal-topbar-tall\]\):has\(:focus-visible\)\s*\{[^}]*scroll-padding-top:\s*calc\(5\.5rem \+ env\(safe-area-inset-top,\s*0px\)\)/);
+    // Bottom-bar clearance (SHELL-focus-clearance) stays exactly as it was.
+    expect(media![1]).toMatch(/html:has\(\[data-goal-bottom-bar\]\)\s*\{[^}]*scroll-padding-bottom:\s*calc\(3\.5rem \+ env\(safe-area-inset-bottom,\s*0px\)\)/);
+    // Nothing applies scroll-padding-top without the shell top-bar selector and keyboard-focus gate.
+    const blocks = Array.from(css.matchAll(/([^{}\n][^{}]*)\{([^{}]*scroll-padding-top:[^{}]*)\}/g));
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const [, selector] of blocks) expect(selector).toMatch(/html:has\(\[data-goal-topbar(?:-tall)?\]\):has\(:focus-visible\)/);
+  });
 });

@@ -59,6 +59,10 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/company/claim",
   "/company/dashboard/:slug",
   "/forgot-password",
+  "/groups/claim",
+  "/groups/claim/:token",
+  "/groups/permissions",
+  "/groups",
   "/guidelines",
   "/help",
   "/how-employees-refer-candidates",
@@ -100,6 +104,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
+  "/referrer/find-candidates",
   "/referrer-home",
   "/referrer-setup",
   "/referrer/impact",
@@ -202,6 +207,13 @@ const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
  * https://*.clarity.ms and https://c.bing.com. The visitor's choice still decides analytics storage.
  */
 const CLARITY_HOSTS = "https://*.clarity.ms https://c.bing.com";
+/**
+ * D-715: Mixpanel's documented hosts — the snippet at https://cdn.mxpnl.com and the ingestion
+ * endpoints https://api-js.mixpanel.com (track) and https://api.mixpanel.com (batch/pixel). The
+ * script is fetched only after the visitor accepts analytics, but the CSP must allow it then.
+ */
+const MIXPANEL_SCRIPT_HOSTS = "https://cdn.mxpnl.com";
+const MIXPANEL_CONNECT_HOSTS = "https://api-js.mixpanel.com https://api.mixpanel.com";
 const CSP_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -211,8 +223,8 @@ const CSP_POLICY = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
-  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
-  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
+  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_SCRIPT_HOSTS}`,
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");

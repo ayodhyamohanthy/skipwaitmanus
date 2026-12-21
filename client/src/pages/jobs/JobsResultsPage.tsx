@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
-import type { JobsResultsFilters as Filters, JobsResultsJob } from "@shared/jobsResults";
+import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
+import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
 import { JobsResultsDetail } from "./JobsResultsDetail";
 import { JobsResultsList } from "./JobsResultsList";
+import { JobsResultsPagination } from "./JobsResultsPagination";
 import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
@@ -58,24 +60,103 @@ export default function JobsResultsPage() {
   const [defaulted, setDefaulted] = useState<string | null>(null);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  // D-514/D-772: the location is only the connection's country default, not a place the seeker chose.
+  const locationDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource === "network";
   useEffect(() => {
     if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
     locationTouched.current = true;
-    try { nav.filter({ ...nav.filters, location: preferred }, true); setDefaulted(preferred); }
+    try { nav.filter({ ...nav.filters, location: preferred }, true, nav.page); setDefaulted(preferred); }
     catch { /* An unusable saved value leaves the search unfiltered. */ }
   }, [preferred, nav]);
-  const results = useInfiniteQuery({
-    queryKey: ["jobs-results", nav.filters],
-    initialPageParam: 0,
-    queryFn: ({ signal, pageParam }) => fetchJobsResultsPage({ ...nav.filters, offset: pageParam }, signal),
-    getNextPageParam: page => page.nextOffset ?? undefined,
+  // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
+  const results = useQuery({
+    queryKey: ["jobs-results", nav.filters, nav.page],
+    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, locationDefault),
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
   });
-  const first = results.data?.pages[0];
-  const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
+  const first = results.data;
+  const jobs = first?.jobs ?? [];
+  // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
+  // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
+  // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
+  const splitQuery = first?.splitQuery;
+  const splitWorkMode = first?.splitWorkMode;
+  const splitLocation = first?.splitLocation;
+  const splitPlaceOnly = first?.splitPlaceOnly === true;
+  const splitEmploymentType = first?.splitEmploymentType;
+  const splitLevel = first?.splitLevel;
+  // D-772/D-770/D-811: a leading "remote" or a hybrid/onsite phrase is the Work mode filter; an inline
+  // place is the Location filter; the box shows the split words and the address carries
+  // ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
+  // D-777/D-796/D-811: a bare work-mode phrase comes back with splitWorkMode only; clear the words and apply it.
+  // D-798: "remote in india" / "hybrid jobs in india" comes back with splitWorkMode and splitLocation but no
+  // splitQuery; clear the words.
+  const nextQuery = splitQuery ?? (splitWorkMode ? "" : undefined);
+  useEffect(() => {
+    if (splitEmploymentType || splitLevel !== undefined) return;
+    if (nextQuery === undefined || (!splitLocation && !splitWorkMode)) return;
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
+    const nextLocation = splitLocation ?? undefined;
+    if (nav.filters.q === nextQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: nextQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [nextQuery, splitWorkMode, splitLocation, splitEmploymentType, splitLevel, nav]);
+  // D-783: the server stripped a job-search word ("engineer jobs", "data analyst roles") and answered the
+  // kept words. Mirror them into the box and URL once, keeping the page and every other filter, so the
+  // alert, paging and filters use the words actually searched.
+  useEffect(() => {
+    if (!splitQuery || splitLocation || splitWorkMode || splitLevel !== undefined) return;
+    if (nav.filters.q === splitQuery) return;
+    try { nav.filter({ ...nav.filters, q: splitQuery }, true, nav.page); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitQuery, splitWorkMode, splitLocation, splitLevel, nav]);
+  // D-795: the whole query was job-search words plus a place ("jobs in Bengaluru"); clear the box and
+  // apply the Location filter once. A remote place clears the box and sets Work mode Remote through
+  // splitWorkMode above.
+  useEffect(() => {
+    if (!splitPlaceOnly || splitWorkMode === "remote" || !splitLocation || splitLevel !== undefined) return;
+    if (nav.filters.q === "" && nav.filters.location === splitLocation) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: "", location: splitLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitPlaceOnly, splitWorkMode, splitLocation, splitLevel, nav]);
+  // D-812: a bare employment-type phrase ("full-time", "contract jobs") is the Employment type filter;
+  // clear the words and apply the filter once, keeping a split place or work mode the server returned.
+  useEffect(() => {
+    if (!splitEmploymentType) return;
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
+    const nextLocation = splitLocation ?? nav.filters.location;
+    if (nav.filters.q === "" && nav.filters.employmentType === splitEmploymentType
+      && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: "", employmentType: splitEmploymentType, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitEmploymentType, splitWorkMode, splitLocation, nav]);
+  // D-892: a career-stage phrase ("fresher engineer", "entry level jobs", "mid level engineer") is the
+  // Level filter plus the remaining words; apply both once, keeping a split place or work mode.
+  useEffect(() => {
+    if (splitLevel === undefined) return;
+    const nextQuery = splitQuery ?? "";
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
+    const nextLocation = splitLocation ?? nav.filters.location;
+    if (nav.filters.q === nextQuery && nav.filters.level === splitLevel
+      && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: nextQuery, level: splitLevel, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitLevel, splitQuery, splitWorkMode, splitLocation, nav]);
+  // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
+  const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
+  const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
+  // A page past the end shows the last page: replace the address with it and load that page.
+  const pastEnd = first !== undefined && nav.page > jobsResultsPageCount(first.total);
+  useEffect(() => {
+    if (pastEnd && first) nav.goToPage(jobsResultsPageCount(first.total), true);
+  }, [pastEnd, first, nav]);
   // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
   const jobMarkers = useWallJobMarkers(jobs.map(job => job.applyUrl));
   // A link to one role carries an id the loaded page may not hold: ask for that role directly rather than telling a
@@ -94,15 +175,15 @@ export default function JobsResultsPage() {
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
     try {
-      nav.filter(filters); setNotice("");
+      // D-773: a new query starts fresh; exact=1 belongs only to the typed words the person chose to search exactly.
+      const next = filters.q !== nav.filters.q ? { ...filters, exact: undefined } : filters;
+      nav.filter(next); setNotice("");
       if (nav.filters.location && !filters.location) savePreferredLocation("");
     }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
   };
-  const paste = () => {
-    try { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); }
-    catch { setNotice("We could not save your progress on this device. Open the referral form and paste your job link to continue."); }
-  };
+  // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
+  const paste = () => { go("/start"); };
   const request = (job: JobsResultsJob) => {
     if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
     // A job with a live post asks through that post (its first look, or the poster alone with rules).
@@ -111,7 +192,7 @@ export default function JobsResultsPage() {
     try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
   };
-  const retry = () => { if (online) void (results.isFetchNextPageError ? results.fetchNextPage() : results.refetch()); };
+  const retry = () => { if (online) void results.refetch(); };
   const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
   const paused = !online || results.fetchStatus === "paused";
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
@@ -134,16 +215,21 @@ export default function JobsResultsPage() {
         {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
-          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "role" : "roles"} match this search.</p>
+          {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">
+            Showing results for <strong className="font-semibold text-g-ink">{first.correctedQuery}</strong>.{" "}
+            <button type="button" onClick={() => changeFilters({ ...nav.filters, exact: "1" })} className="inline-flex min-h-11 items-center text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+              Search instead for “{nav.filters.q}”
+            </button>
+          </p> : null}
+          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.{first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}</p>
           <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
-          {jobs.length === 0 ? <>
+          {first.total === 0 ? <>
             <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
-          </> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="min-w-0 gdesk:pr-3">
               <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
-              {results.hasNextPage ? <GoalButton variant="outline" touch="large" className="mt-4 w-full" disabledReason={paused ? "Connect to load more roles" : results.isFetching ? "Loading more roles" : undefined} onClick={() => { void results.fetchNextPage(); }}>Load more roles</GoalButton> : null}
-              {results.isFetchingNextPage && !paused ? <div role="status" aria-label="Loading more roles"><GoalSkeletonRows density="queue" count={3} /></div> : null}
+              {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
             </div>
             {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
               {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
@@ -151,7 +237,7 @@ export default function JobsResultsPage() {
               {directJob.isError || !online ? <>
                 <div>We could not load this role. It may still be open.</div>
                 <GoalButton variant="outline" touch="large" className="mt-4" onClick={() => { void directJob.refetch(); }}>Try again</GoalButton>
-              </> : directJob.data === null ? (results.hasNextPage ? "This selected job is not in the loaded results yet. Load more roles or choose another job." : "This job is not in these results. Choose another role or reset your search.") : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
+              </> : directJob.data === null ? "This job is not in these results. Choose another role or reset your search." : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
             </div> : null}
           </div>}
         </> : null}

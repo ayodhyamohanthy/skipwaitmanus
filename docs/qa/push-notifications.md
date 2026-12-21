@@ -104,19 +104,20 @@ permission, missing-capture or failed summary.
 4. **Canonical live `mode=push` run** after the switch-on deploy: release identity, `/api/push/state` available, demo seeker/referrer Settings consent at 1280/390/320 with captures; no subscription, no provider send.
 5. **Flip and watch:** set only `WEB_PUSH_ENABLED=true` after items 1–4 and required CI; verify all seven release lights, exact live SHAs/readiness and the capture readback; then run the 24-hour Sentry/receipt watch as monitoring (D-497). Rollback is `WEB_PUSH_ENABLED=false`.
 
-### Off-baseline readback — 2026-12-18 (release row, `WEB_PUSH_ENABLED=false`)
+### Off-baseline readback — 2026-12-21 (release row, `WEB_PUSH_ENABLED=false`)
 
-Measured from this workstation against live skipwait.me on API `443e9dbf5` and web `fa1d3e1e5`; these are the same answers the gate battery in [`docs/BUGFREE_GATE.md` §6.7](../BUGFREE_GATE.md) will re-read on every deploy:
+Measured from this workstation against live skipwait.me on API `d9d5eb90d` and web `1bec87b3a` (the 2026-12-18 read on API `443e9dbf5`, web `fa1d3e1e5` returned the same answers); these are the same answers the gate battery in [`docs/BUGFREE_GATE.md` §6.8](../BUGFREE_GATE.md) will re-read on every deploy:
 
 | Probe | Answer |
 |---|---|
 | `GET /api/push/state` | 200, `Cache-Control: private, no-store`, `{"version":1,"state":"unavailable","reason":"disabled"}` |
 | `POST /api/push/subscriptions` (same-origin, signed out) | 503 `{"version":1,"state":"unavailable","reason":"disabled"}` — fails closed on the switch before auth, storage or provider work |
 | `POST /api/push/preferences` (same-origin, signed out) | 503 `{"version":1,"state":"unavailable","reason":"disabled"}` |
-| `DELETE /api/push/subscriptions/:id` (same-origin, signed out) | 401 `{"error":"Sign in to manage notifications on this device"}` — the authenticated off path stays available after rollback |
+| `DELETE /api/push/subscriptions/:id` (same-origin, signed out, valid JSON body) | 401 `{"error":"Sign in to manage notifications on this device"}` — the authenticated off path stays available after rollback |
 | `POST /api/push/subscriptions` (cross-origin) | 403 `{"error":"Use the SkipWait app to change notifications"}` |
-| `POST /api/push/preview` (same-origin, signed out) | `{"version":1,"kind":"generic"}` — the fixed fallback, with no identity, database or provider read |
+| `POST /api/push/preview` (same-origin, signed out, valid shape) | 200 `{"version":1,"kind":"generic"}` — the fixed fallback, with no identity, database or provider read |
+| `POST /api/push/preview` (cross-origin) | 403 `{"error":"Use the SkipWait app to open notifications"}` |
 | `/api/health` and `/api/health/ready` | 200, `schemaReconciled: true`, state `ready` |
 
-Nothing above is activation proof: it shows the off path is honest and closed. Items 1–5 remain the release's own evidence, and the founder-gated three (keys, Privacy, real devices) are unchanged.
+Mutations use the shared `isTrustedAuthPost` guard: a JSON `Content-Type` and same-origin `Origin` are required, so a curl probe without them returns 403 before the route body runs (a form POST or cross-origin JSON is refused). Nothing above is activation proof: it shows the off path is honest and closed. Items 1–5 remain the release's own evidence, and the founder-gated three (keys, Privacy, real devices) are unchanged.
 

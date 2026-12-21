@@ -84,6 +84,9 @@ describe("goal /developers", () => {
     expect(primaries()[0].getAttribute("href")).toBe("/connect-assistant");
     expect(screen.getByRole("link", { name: "Build an app" }).getAttribute("href")).toBe("/developer-console");
     expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("Open to every account")).toBeTruthy();
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
   });
 
   it("documents exactly the live MCP tools, the endpoint and the approval rule", async () => {
@@ -92,8 +95,33 @@ describe("goal /developers", () => {
     for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(within(table).getByText(tool)).toBeTruthy();
     expect(within(table).getAllByRole("row")).toHaveLength(DOCUMENTED_MCP_TOOLS.length + 1);
     expect(document.body.textContent).toContain(MCP_ENDPOINT);
-    expect(document.body.textContent).toContain("You approve every ask before it is sent");
+    // D-711: the copy states the live rule (approval by default; opt-in auto-send within the grant's limits)
+    // and the live grant REST surface, never the old universal approval claims.
+    expect(document.body.textContent).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(document.body.textContent).toContain("REST surface");
+    expect(document.body.textContent).not.toContain("You approve every send");
+    expect(document.body.textContent).not.toContain("Every ask it drafts waits for your approval");
+    expect(document.body.textContent).not.toContain("You approve every ask before it is sent");
+    expect(document.body.textContent).not.toContain("sent only after you approve it");
+    expect(document.body.textContent).not.toContain("Same tools, same limits");
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
+  });
+
+  // COPY-credit-words-pages (D-173, D-180, D-153, D-787): the public page speaks in referral words,
+  // never SkipWait's old "credit(s)" unit or the noun "ask".
+  it("speaks in referral words, never credits or the noun ask", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    expect(text).not.toMatch(/\ban ask\b|every ask|draft ask|spray asks/i);
+    expect(text).toContain("A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.");
+    expect(text).toContain("Same open-request slots and costs");
+    expect(text).toContain("Quality checks on every referral request");
+    expect(text).toContain("Bulk or spray requests");
+    expect(text).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(text).toContain(MCP_ENDPOINT);
+    for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(text).toContain(tool);
   });
 
   // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and
@@ -173,6 +201,8 @@ describe("goal /developer-console: app", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Trackwise");
     expect(screen.getByText("sw_app_test1")).toBeTruthy();
     expect(screen.getByTestId("goal-client-secret").textContent).toBe("Not issued yet");
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
     fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: " https://example.test/hooks " } });
     fireEvent.click(screen.getByRole("button", { name: "Save webhook" }));
     await waitFor(() => expect(server.calls.find(call => call.method === "PUT")).toEqual({ url: "/api/developer-apps/1/webhook", method: "PUT", body: { webhookUrl: "https://example.test/hooks" } }));

@@ -1,0 +1,94 @@
+{
+  "task": "EXPLORE-directory-chunk",
+  "decision": "D-590",
+  "fixture": "companies-520.json (520 fictional companies)",
+  "measuredAt": "2026-12-18T17:29:44.597Z",
+  "beforeBase": "https://skipwait.me",
+  "afterBase": "local Vite from the branch",
+  "results": [
+    {
+      "phase": "before",
+      "file": "before-1280.png",
+      "fullPage": false,
+      "width": 1280,
+      "initial": {
+        "documentHeight": 28062,
+        "companyRows": 520,
+        "domNodes": 3395,
+        "howItGoesTop": 27765,
+        "showMoreButtons": 0,
+        "summary": "520 companies",
+        "overflow": 0
+      },
+      "errors": []
+    },
+    {
+      "phase": "before",
+      "file": "before-390.png",
+      "fullPage": false,
+      "width": 390,
+      "initial": {
+        "documentHeight": 34608,
+        "companyRows": 520,
+        "domNodes": 3395,
+        "howItGoesTop": 34203,
+        "showMoreButtons": 0,
+        "summary": "520 companies",
+        "overflow": 0
+      },
+      "errors": []
+    },
+    {
+      "phase": "after",
+      "file": "after-1280.png",
+      "fullPage": true,
+      "width": 1280,
+      "initial": {
+        "documentHeight": 2246,
+        "companyRows": 24,
+        "domNodes": 358,
+        "howItGoesTop": 1949,
+        "showMoreButtons": 1,
+        "summary": "520 companies",
+        "overflow": 0
+      },
+      "errors": [],
+      "clicks": 21,
+      "final": {
+        "documentHeight": 27986,
+        "companyRows": 520,
+        "domNodes": 3333,
+        "howItGoesTop": 27689,
+        "showMoreButtons": 0,
+        "summary": "520 companies",
+        "overflow": 0
+      }
+    },
+    {
+      "phase": "after",
+      "file": "after-390.png",
+      "fullPage": true,
+      "width": 390,
+      "initial": {
+        "documentHeight": 2787,
+        "companyRows": 24,
+        "domNodes": 358,
+        "howItGoesTop": 2382,
+        "showMoreButtons": 1,
+        "summary": "520 companies",
+        "overflow": 0
+      },
+      "errors": [],
+      "clicks": 21,
+      "final": {
+        "documentHeight": 34475,
+        "companyRows": 520,
+        "domNodes": 3333,
+        "howItGoesTop": 34070,
+        "showMoreButtons": 0,
+        "summary": "520 companies",
+        "overflow": 0
+      }
+    }
+  ]
+}

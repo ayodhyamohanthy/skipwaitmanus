@@ -46,7 +46,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Prep](plans/NETWORK-growth-and-zero-begging.md) off.
 - [Reach](plans/REACH-dashboard.md): client off; proof pending.
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: auto-merge on green CI; no review/model gate. QA secrets: Actions.
-- [Candidate contracts](plans/REFERRER-search.md): off.
+- [Candidate contracts](plans/REFERRER-search.md): released.
 - [Inbox](plans/FINAL-open-all.md): D-516, off/unverified.
 
 ## How to ship
@@ -61,6 +61,5 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 ## Group Plan
 
-Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
-[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
-Orders built, unmounted.
+Referrals, later seats, institution-only 10%, verified-payment activation/emails.
+[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 terms. Dark; orders and buyer `/groups` UI behind `VITE_GROUP_PLAN = false`.

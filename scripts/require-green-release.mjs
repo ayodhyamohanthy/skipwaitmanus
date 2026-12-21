@@ -47,6 +47,9 @@ export const RELEASE_BRANCH = "main";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const REQUIRED_JOBS = Object.freeze(["typecheck", "unit + component + route tests", "production build"]);
 const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
+// The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
+// decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
+const DEPLOY_EVENTS = new Set(["push", "workflow_dispatch", "workflow_run"]);
 const TARGETS = new Set(["api", "web"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const MAX_API_ERRORS = 5;
@@ -59,7 +62,11 @@ export function contextProblem({ sha, ref, event, target, recovery = false }) {
   if (!TARGETS.has(target)) return `unknown target "${target}" (use --target api or --target web)`;
   if (!FULL_SHA.test(sha ?? "")) return `no full commit SHA to release (got "${sha ?? ""}")`;
   if (recovery && event !== "workflow_dispatch") return `a recovery runs only from a manual dispatch of ${RELEASE_BRANCH}, never from a ${event} run`;
-  if (!RELEASE_EVENTS.has(event)) return `a ${event} run never releases; only a push to ${RELEASE_BRANCH} or a manual dispatch of ${RELEASE_BRANCH} does`;
+  // DEPLOY-on-ci-completion (20 Dec 2026): a run started by CI completing on main is the strongest form of
+  // this gate's own condition - the trigger only fires once that commit's CI has concluded success, and
+  // resolve-target refuses a CI run that did not. It used to be refused outright, which is why every deploy
+  // run from the new trigger failed while the old push trigger was already gone.
+  if (!DEPLOY_EVENTS.has(event)) return `a ${event} run never releases; only a push to ${RELEASE_BRANCH}, a manual dispatch of ${RELEASE_BRANCH} or CI completing on ${RELEASE_BRANCH} does`;
   if (ref !== `refs/heads/${RELEASE_BRANCH}`) return `releases run from ${RELEASE_BRANCH} only; this run is on ${ref}`;
   return null;
 }
@@ -82,27 +89,49 @@ export function releaseRuns(sha, runs) {
 
 const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
 
+// A cancelled or skipped run reached no verdict about the commit. On main, cancel-in-progress supersedes CI
+// runs constantly (commit 2880bd2c's only CI run was cancelled by the next push at 23:47 on 20 Dec 2026),
+// and treating that as red refused a deploy for a reason that had nothing to do with the commit's code.
+// A run that reached a real conclusion still decides, and the newest real conclusion still wins: an older
+// green never hides a newer red.
+const NO_VERDICT = new Set(["cancelled", "skipped"]);
+
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
 export function ciVerdict({ sha, runs, jobsByRun }) {
   const own = releaseRuns(sha, runs);
   if (!own.length) return { state: "missing", reason: `no CI run of ${sha} on ${RELEASE_BRANCH} yet` };
   const running = own.find(r => r.status !== "completed");
   if (running) return { state: "pending", reason: `${runName(running)} is ${running.status}` };
-  const failed = own.find(r => r.conclusion !== "success");
-  if (failed) return { state: "red", reason: `${runName(failed)} concluded ${failed.conclusion ?? "without a result"}; re-run that run until it passes` };
-  for (const r of own) {
+  const decided = own.filter(r => !NO_VERDICT.has(r.conclusion ?? ""));
+  if (!decided.length) {
+    return { state: "red", reason: `every CI run of ${sha} was cancelled or skipped (${own.map(runName).join(", ")}), so nothing ever tested this commit; dispatch the CI workflow on ${RELEASE_BRANCH} for ${sha}, then re-run this workflow` };
+  }
+  // Newest by run id, never by array order: GitHub returns runs newest first, but the gate must not depend
+  // on that ordering to keep "an older green never hides a newer red" true.
+  const latest = decided.reduce((newest, r) => (r.id > newest.id ? r : newest));
+  if (latest.conclusion !== "success") return { state: "red", reason: `${runName(latest)} concluded ${latest.conclusion ?? "without a result"}; re-run that run until it passes` };
+  {
+    const r = latest;
     const jobs = jobsByRun.get(r.id);
     if (!jobs) return { state: "pending", reason: `the jobs of ${runName(r)} are not read yet` };
     for (const name of REQUIRED_JOBS) {
       const named = jobs.filter(j => j.name === name);
-      if (!named.length) return { state: "red", reason: `${runName(r)} has no "${name}" job` };
+      // A name that is absent is a mismatch between what this gate requires and what the workflow produces,
+      // not a wait: the job will never appear on a run that has already completed. Refuse at once and print
+      // both lists, because the fix is a rename on one side or the other and nobody should have to guess
+      // which. (On 20 Dec 2026 the workflow's jobs were renamed and re-sharded repeatedly in one night.)
+      if (!named.length) {
+        const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
+        return { state: "red", reason: `${runName(r)} has no "${name}" job, and a completed run never gains one; required: ${REQUIRED_JOBS.join(", ")}; found: ${found}` };
+      }
       const open = named.find(j => j.status !== "completed");
       if (open) return { state: "pending", reason: `"${name}" in ${runName(r)} is ${open.status}` };
       const bad = named.find(j => j.conclusion !== "success" || j.head_sha !== sha);
       if (bad) return { state: "red", reason: `"${name}" in ${runName(r)} ${bad.head_sha !== sha ? `ran on ${bad.head_sha}` : `concluded ${bad.conclusion ?? "without a result"}`}` };
     }
   }
-  return { state: "green", reason: `${own.map(runName).join(", ")}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}` };
+  const skippedRuns = own.length - decided.length;
+  return { state: "green", reason: `${runName(latest)}: ${REQUIRED_JOBS.join(", ")} succeeded on ${sha}${skippedRuns ? ` (${skippedRuns} cancelled or skipped CI run${skippedRuns === 1 ? "" : "s"} of this commit reached no verdict and did not count)` : ""}` };
 }
 
 // GitHub's compare base...head, exactly as GitHub reports it: a known status and whole, non-negative
@@ -216,15 +245,38 @@ const parseRun = r => ({
 const parseJob = j => ({ name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha") });
 
 /** The GitHub REST reads the gate makes (no writes). */
-export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch }) {
-  const get = async (path, { missingOk = false } = {}) => {
+// A read that can hang is a gate that can hang, and a gate that hangs for sixteen minutes makes a green
+// board meaningless. Every call is bounded: a 20 s timeout, at most READ_ATTEMPTS tries, backoff between
+// them, and then it throws so the caller refuses loudly instead of waiting.
+const READ_ATTEMPTS = 3;
+const READ_BACKOFF_MS = [250, 1_000];
+// Worth another try: a timeout, a network failure, a rate limit, or a server error. A 404 (when allowed),
+// a 401 or a 422 is an answer, not a hiccup, and retrying it only wastes the gate's minutes.
+const retryable = status => status === undefined || status === 429 || status >= 500;
+
+export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+  const once = async (path, missingOk) => {
     const res = await fetchImpl(`${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`, {
       headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       signal: AbortSignal.timeout(20_000),
     });
     if (missingOk && res.status === 404) return null;
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${path.split("?")[0]}`);
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
     return res.json();
+  };
+  const get = async (path, { missingOk = false } = {}) => {
+    let last;
+    for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+      try {
+        return await once(path, missingOk);
+      } catch (error) {
+        last = error;
+        if (!retryable(error?.status)) break;
+        if (attempt < READ_ATTEMPTS - 1) await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+      }
+    }
+    const why = last instanceof Error ? last.message : String(last);
+    throw new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`);
   };
   return {
     async compare(base, head) {

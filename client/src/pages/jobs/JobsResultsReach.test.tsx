@@ -138,7 +138,7 @@ describe("explicit company resolutions from released /jobs", () => {
       return jsonResponse(params.get("offset") === "50" ? resultPage({ jobs: [resultJob(51)], total: 51 }) : resultPage({ jobs: firstJobs, total: 51, nextOffset: 50 }));
     });
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Load more roles" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Page 2" }));
     await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
     fireEvent.click(within(screen.getByRole("list", { name: "Job results" })).getByRole("button", { name: /^Details for Platform Engineer 51/ }));
     failRead = true;

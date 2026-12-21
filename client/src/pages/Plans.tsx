@@ -52,7 +52,7 @@ export default function Plans() {
   const checkout = useKitCheckout({ role: isReferrer ? "referrer" : "job_seeker", currency, isSignedIn, getToken, openSignIn });
 
   useEffect(() => {
-    applySeo({ title: "Plans and credits", description: PAID_PLANS_SENTENCE, path: "/plans" });
+    applySeo({ title: "Plans and pricing", description: PAID_PLANS_SENTENCE, path: "/plans" });
   }, []);
 
   useEffect(() => {

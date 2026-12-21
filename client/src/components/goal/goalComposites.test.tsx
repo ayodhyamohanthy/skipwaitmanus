@@ -15,7 +15,7 @@ import { GoalDrawer } from "./GoalDrawer";
 import { GoalSheet } from "./GoalSheet";
 import { GoalButton } from "./GoalButton";
 import { GoalErrorState, GoalSkeletonRows } from "./GoalStates";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 
 afterEach(cleanup);
@@ -67,7 +67,8 @@ describe("GoalShell", () => {
     const hrefs = navs.flatMap(nav => Array.from(nav.querySelectorAll("a")).map(a => a.getAttribute("href")));
     expect(hrefs).not.toContain("/queue");
     for (const link of screen.getAllByTestId("goal-give-referral")) {
-      expect(link.getAttribute("href")).toBe(referrerSignInHref());
+      expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+      expect(link.getAttribute("href")).toBe("/refer");
     }
   });
 

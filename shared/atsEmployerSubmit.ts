@@ -3,12 +3,12 @@ import { z } from "zod";
 /**
  * Employer-authorized ATS submission contracts (D-179, D-553 (3b); packet docs/plans/ATS-employer-submit.md,
  * row ATS-EMPLOYER-contracts). Pure schemas and truthful copy only: no route, network call, credential or money
- * path. ATS_EMPLOYER_SUBMIT_ENABLED is false; false is the one-line rollback at every row.
+ * path. ATS_EMPLOYER_SUBMIT_ENABLED is on since ATS-EMPLOYER-release; false is the one-line rollback at every row.
  *
  * Only Greenhouse and Ashby document a referral attributed to the referring employee (see the capability matrix).
  * Lever and Workable expose a source tag only and are never labeled an attributed referral.
  */
-export const ATS_EMPLOYER_SUBMIT_ENABLED = false;
+export const ATS_EMPLOYER_SUBMIT_ENABLED = true;
 export const ATS_EMPLOYER_PROVIDERS = ["greenhouse", "ashby", "lever", "workable"] as const;
 export const atsEmployerProviderSchema = z.enum(ATS_EMPLOYER_PROVIDERS);
 export type AtsEmployerProvider = z.infer<typeof atsEmployerProviderSchema>;

@@ -198,7 +198,7 @@ function AppView({ app, showDetails, working, error, onOpenDetails, onSubmitForR
         <p className="mt-2 text-g-meta text-g-ink-2">Events are not sent yet. When they are, each one is signed: verify the signature header before trusting it.</p>
         <GoalButton variant="outline" size="sm" className="mt-3" busy={working} busyLabel="Saving…" disabledReason={!online ? "You're offline" : undefined} onClick={() => onSaveWebhook(webhook.trim())}>Save webhook</GoalButton>
       </section>
-      <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Limits:</span> per user, the same open-request limits as the skipwait.me app, and 120 requests/min per token. Members on Land and Concierge can connect; each ask still needs their own approval.</p>
+      <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Limits:</span> per user, the same open-request limits as the skipwait.me app, and 120 requests/min per token. Assistant access needs no plan: every account can connect, and each referral request still needs your own approval.</p>
     </>
   );
 }

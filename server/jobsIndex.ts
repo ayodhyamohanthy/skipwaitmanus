@@ -254,14 +254,36 @@ export async function admitIndexedSource(tx: Writer, input: JobsIndexRegistratio
   return "added";
 }
 
+/** Total attempts for a rolled-back lock error (1213/1205): the sweep admits three boards at once. */
+export const JOBS_INDEX_LOCK_RETRY_ATTEMPTS = 5;
+/** Total attempts for a duplicate-key race: one retry reads the committed winner. */
+export const JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS = 2;
+const LOCK_RETRY_MIN_DELAY_MS = 10;
+const LOCK_RETRY_MAX_DELAY_MS = 80;
+
+/** Bounded jittered backoff between lock retries: 10-80 ms, so three-way collisions do not repeat in lockstep. */
+export function lockRetryDelayMs(random: () => number = Math.random): number {
+  const value = random();
+  const jitter = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+  return LOCK_RETRY_MIN_DELAY_MS + Math.floor(jitter * (LOCK_RETRY_MAX_DELAY_MS - LOCK_RETRY_MIN_DELAY_MS + 1));
+}
+
 /**
  * MySQL store. A concurrent admission of the same board or domain loses on a unique key and rolls back whole;
  * one retry then reads the committed winner, so a replay adds nothing and never leaves half a company. A deadlock
- * or lock timeout on the cap's locking read rolls back whole too and is retried the same way.
+ * or lock timeout on the cap's locking read rolls back whole too and is retried with a bounded jittered backoff,
+ * because the sweep admits three boards at once and immediate retries can collide again.
  */
-export function createDrizzleJobsIndexStore(deps: { db?: () => Promise<Db | null>; dailyLimit?: number } = {}): JobsIndexStore {
+export function createDrizzleJobsIndexStore(deps: {
+  db?: () => Promise<Db | null>;
+  dailyLimit?: number;
+  sleep?: (ms: number) => Promise<void>;
+  random?: () => number;
+} = {}): JobsIndexStore {
   const resolveDb = deps.db ?? getDb;
   const dailyLimit = deps.dailyLimit ?? JOBS_INDEX_DAILY_ADDITION_LIMIT;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const random = deps.random ?? Math.random;
   return {
     async registerSource(input) {
       const db = await resolveDb();
@@ -274,7 +296,16 @@ export function createDrizzleJobsIndexStore(deps: { db?: () => Promise<Db | null
           const limit = Math.min(input.dailyLimit ?? dailyLimit, JOBS_INDEX_CAP_CEILING);
           return await db.transaction(tx => admitIndexedSource(tx, input, now, limit));
         } catch (error) {
-          if (!(isDuplicateKeyError(error) || isRolledBackLockError(error)) || attempt >= 2) throw error;
+          if (isDuplicateKeyError(error)) {
+            if (attempt < JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS - 1) continue;
+            throw error;
+          }
+          if (isRolledBackLockError(error)) {
+            if (attempt >= JOBS_INDEX_LOCK_RETRY_ATTEMPTS - 1) throw error;
+            await sleep(lockRetryDelayMs(random));
+            continue;
+          }
+          throw error;
         }
       }
     },

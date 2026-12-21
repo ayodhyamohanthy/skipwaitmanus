@@ -225,3 +225,48 @@ describe("structured employment type and salary (JOBS-search-scale, section 4.4)
     expect(job).not.toHaveProperty("salaryMin");
   });
 });
+
+describe("Lever second route: the public board page (D-609)", () => {
+  const page = `<html><body>
+    <div class="posting" data-qa-posting-id="lever-1">
+      <div class="posting-apply" data-qa="btn-apply"><a href="https://jobs.lever.co/acme/lever-1">Apply</a></div>
+      <a class="posting-title" href="https://jobs.lever.co/acme/lever-1"><h5 data-qa="posting-name">Engineer</h5>
+      <div class="posting-categories"><span class="small-category-label workplaceTypes">Hybrid&nbsp;—&nbsp;</span><span class="small-category-label commitment">Full-time</span><span class="small-category-label location">London, UK</span></div></a>
+    </div>
+    <div class="posting" data-qa-posting-id="lever-2">
+      <a class="posting-title" href="https://jobs.lever.co/acme/lever-2"><h5 data-qa="posting-name">Designer</h5>
+      <div class="posting-categories"><span class="small-category-label workplaceTypes">On-site&nbsp;—&nbsp;</span><span class="small-category-label commitment">Contract</span><span class="small-category-label location">Berlin</span></div></a>
+    </div>
+  </body></html>`;
+  it("reads the public board page postings when the postings API fails", async () => {
+    const calls: string[] = [];
+    const result = await fetchLeverJobBoard({ provider: "lever", boardToken: "acme" }, { skipCrawlDelay: true, fetchImpl: async url => {
+      const parsed = new URL(String(url));
+      calls.push(parsed.href);
+      if (parsed.hostname === "api.lever.co") return new Response("api down", { status: 503 });
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      if (parsed.hostname === "jobs.lever.co" && parsed.pathname === "/acme") return new Response(page);
+      return new Response("missing", { status: 404 });
+    } });
+    expect(result).toMatchObject({
+      ok: true, notModified: false, etag: null,
+      jobs: [
+        { externalId: "lever-1", title: "Engineer", locations: ["London, UK"], workMode: "hybrid", employmentType: "full_time",
+          applyUrl: "https://jobs.lever.co/acme/lever-1" },
+        { externalId: "lever-2", title: "Designer", locations: ["Berlin"], workMode: "onsite",
+          applyUrl: "https://jobs.lever.co/acme/lever-2" },
+      ],
+    });
+    expect(calls.some(url => url.startsWith("https://jobs.lever.co/acme"))).toBe(true);
+  });
+
+  it("fails instead of using an empty or unreadable board page", async () => {
+    const result = await fetchLeverJobBoard({ provider: "lever", boardToken: "acme" }, { skipCrawlDelay: true, fetchImpl: async url => {
+      const parsed = new URL(String(url));
+      if (parsed.hostname === "api.lever.co") return new Response("api down", { status: 503 });
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      return new Response("<html><body>Loading jobs...</body></html>");
+    } });
+    expect(result).toMatchObject({ ok: false, reason: "http_error", status: 503 });
+  });
+});

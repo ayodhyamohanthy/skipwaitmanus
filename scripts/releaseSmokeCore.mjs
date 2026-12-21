@@ -129,13 +129,46 @@ export function checkCatalog(response) {
   return result(name, true, `${CATALOG_KEYS.length} keys`);
 }
 
-export function checkSitemap(response) {
+/** The live origin whose sitemap index children must stay same-origin (D-545, D-598). */
+export const SITEMAP_ORIGIN = "https://skipwait.me";
+
+function sitemapChildLocs(body) {
+  const locs = [];
+  const re = /<loc>\s*([^<]*?)\s*<\/loc>/gi;
+  let match;
+  while ((match = re.exec(body))) locs.push(match[1]);
+  return locs;
+}
+
+export function checkSitemap(response, origin = SITEMAP_ORIGIN) {
   const name = "/sitemap.xml answers";
   const failed = transportFailed(name, response);
   if (failed) return failed;
   if (response.status !== 200) return result(name, false, statusDetail(response));
-  if (!/<urlset[\s>]/.test(String(response.body))) return result(name, false, "no <urlset>");
-  return result(name, true, "status 200");
+  const body = String(response.body);
+  if (/<urlset[\s>]/.test(body)) return result(name, true, "status 200");
+  if (!/<sitemapindex[\s>]/.test(body)) return result(name, false, "no <urlset>");
+  const locs = sitemapChildLocs(body);
+  if (!locs.length) return result(name, false, "no child sitemap");
+  let expectedHost;
+  try {
+    expectedHost = new URL(origin).host;
+  } catch {
+    expectedHost = new URL(SITEMAP_ORIGIN).host;
+  }
+  for (const raw of locs) {
+    const loc = raw.trim();
+    if (!/^https?:\/\//i.test(loc)) return result(name, false, "invalid sitemap child");
+    let url;
+    try {
+      url = new URL(loc);
+    } catch {
+      return result(name, false, "invalid sitemap child");
+    }
+    if (url.host !== expectedHost) return result(name, false, "foreign sitemap child");
+    if (!loc.endsWith(".xml")) return result(name, false, "non-XML sitemap child");
+  }
+  return result(name, true, `status 200, sitemap index (${locs.length} children)`);
 }
 
 export function checkSignedOut(response) {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // D-086.ui packet §5.2: the line and the list render the server's public
 // payload only. Switch off, loading, error, offline and "none" render nothing;
-// every figure is a GoalNum; the help links use referrerSignInHref().
+// every figure is a GoalNum; the signed-out help links use the referrer door /refer (D-948).
 import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,14 +18,15 @@ import {
   demandFewLine,
   demandHelpLine,
 } from "@shared/companyDemand";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
-const flag = vi.hoisted(() => ({ publicOn: false, events: [] as string[] }));
+const flag = vi.hoisted(() => ({ publicOn: false, events: [] as string[], access: { status: "signed-out" } as { status: string; access?: Record<string, unknown> } }));
 vi.mock("@shared/companyDemand", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/companyDemand")>();
   return { ...actual, get COMPANY_DEMAND_PUBLIC_ENABLED() { return flag.publicOn; } };
 });
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: (event: string) => flag.events.push(event) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => flag.access }));
 
 import { CompanyDemandLine } from "./CompanyDemandLine";
 import { CompanyDemandList } from "./CompanyDemandList";
@@ -33,7 +34,7 @@ import { CompanyDemandList } from "./CompanyDemandList";
 const COMPANY = "Acme";
 const FORBIDDEN = [/credit/i, /\bask\b/i, /\bwaiting\b/i, /\bopen\b/i, /not open yet/i, /suggest/i];
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); flag.publicOn = false; flag.events = []; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); flag.publicOn = false; flag.events = []; flag.access = { status: "signed-out" }; });
 
 function renderInRouter(ui: ReactElement) {
   const location = memoryLocation({ path: "/explore", record: true });
@@ -121,17 +122,32 @@ describe("CompanyDemandLine", () => {
     expect(sentence).not.toMatch(/[0-9]/);
   });
 
-  it("the one help link is the work-email sign-in and reports one Clarity event", async () => {
+  it("the one help link is the referrer door /refer and reports one Clarity event", async () => {
     flag.publicOn = true;
     respond(200, detail({ state: "count", people: 12 }));
     renderInRouter(<CompanyDemandLine {...lineProps} />);
     const line = await screen.findByTestId("company-demand-line");
     const links = within(line).getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute("href")).toBe(referrerSignInHref());
+    expect(links[0].getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(links[0].getAttribute("href")).toBe("/refer");
     expect(screen.getByTestId("demand-help-line").textContent).toBe(demandHelpLine(COMPANY));
     await userEvent.click(links[0]);
     expect(flag.events).toEqual(["demand_help_clicked"]);
+  });
+
+  it("follows the signed-in referrer verdict on the help link (D-940)", async () => {
+    flag.publicOn = true;
+    respond(200, detail({ state: "count", people: 12 }));
+    flag.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
+    const unverified = renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
+    const line = await screen.findByTestId("company-demand-line");
+    expect(within(line).getByRole("link").getAttribute("href")).toBe("/verify");
+    unverified.unmount();
+    flag.access = { status: "verified", access: { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } };
+    renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
+    const verifiedLine = await screen.findByTestId("company-demand-line");
+    expect(within(verifiedLine).getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
   });
 
   it("renders no bonus line (D-374: drop the bonus lead)", async () => {
@@ -208,9 +224,24 @@ describe("CompanyDemandList", () => {
     const seeker = screen.getByRole("link", { name: /Request a referral with a job link/ });
     expect(seeker.getAttribute("href")).toBe("/ask");
     const employee = screen.getByRole("link", { name: /Verify your work email to help people asking there/ });
-    expect(employee.getAttribute("href")).toBe(referrerSignInHref());
+    expect(employee.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(employee.getAttribute("href")).toBe("/refer");
     await userEvent.click(employee);
     expect(flag.events).toEqual(["demand_help_clicked"]);
+  });
+
+  it("follows the signed-in referrer verdict on the demand-list employee line (D-940)", async () => {
+    flag.publicOn = true;
+    respond(200, { companies: [countEntry("acme", "Acme", 5)] });
+    flag.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
+    const unverified = renderInRouter(<CompanyDemandList />);
+    await screen.findByTestId("company-demand-list");
+    expect(screen.getByRole("link", { name: /Verify your work email to help people asking there/ }).getAttribute("href")).toBe("/verify");
+    unverified.unmount();
+    flag.access = { status: "verified", access: { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } };
+    renderInRouter(<CompanyDemandList />);
+    await screen.findByTestId("company-demand-list");
+    expect(screen.getByRole("link", { name: "Share a role" }).getAttribute("href")).toBe("/post-opportunity");
   });
 
   it("renders no total, no number below 3 and none of the retired wording", async () => {

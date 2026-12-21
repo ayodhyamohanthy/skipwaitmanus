@@ -35,15 +35,50 @@ export const adminRetry = (count: number, error: Error) => !(error instanceof Ad
 
 const truthy = z.union([z.boolean(), z.number()]).transform(value => Boolean(value));
 
+/** D-054: aggregate server-side activation funnel; optional so an older API answer still parses. */
+export const activationFunnelStepSchema = z.object({
+  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
+  label: z.string(),
+  measured: z.boolean(),
+  count: z.number().int().nonnegative().nullable(),
+  conversionPct: z.number().int().nonnegative().nullable(),
+});
+/** D-937: valid job-link preview counts by closed source and device labels; optional for older API answers. */
+export const activationFunnelVisitCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: z.enum(["direct", "internal", "search", "social", "referral", "unknown"]), count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: z.enum(["desktop", "mobile", "tablet", "unknown"]), count: z.number().int().nonnegative() })),
+});
+export const activationFunnelSchema = z.object({
+  windowDays: z.number().int().positive(),
+  generatedAt: z.string(),
+  steps: z.array(activationFunnelStepSchema),
+  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
+});
+
 export const flowHealthSchema = z.object({
   health: z.object({
     funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
     coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })),
+    /** Optional so an older API answer still parses; absent or null means the funnel was not measured. */
+    activationFunnel: activationFunnelSchema.nullable().optional(),
   }),
   /** D-018 aggregate baseline, a sibling of `health`; absent or null when the server did not measure it. */
   baseline: flowBaselineSchema.nullable().optional(),
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>["health"];
+
+/**
+ * ADMIN-revenue-banded (D-604): aggregate fulfilled banded plan and extra-referral purchases
+ * (currency totals, plan-vs-referral split and plan split). Totals only — no person or invoice data.
+ * Optional at the edge so an older API answer still parses.
+ */
+export const bandedRevenueSchema = z.object({
+  totalsByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  byKind: z.array(z.object({ kind: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  byPlan: z.array(z.object({ planId: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+});
+export type BandedRevenue = z.infer<typeof bandedRevenueSchema>;
 
 export const safetyReportSchema = z.object({
   id: z.number(),

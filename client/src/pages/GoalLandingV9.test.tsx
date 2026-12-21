@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GoalLandingV9 from "./GoalLandingV9";
 import GoalHowItWorks from "./goal/how-it-works/GoalHowItWorks";
-import { GLOBAL_LANDING } from "@shared/landingContent";
+import { resetLandingWordmarksCacheForTests } from "./goal/home/HeroLogoSlot";
+import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH } from "@shared/landingContent";
 
-afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.resetModules(); });
+afterEach(() => { cleanup(); resetLandingWordmarksCacheForTests(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules(); });
+
+const wordmarksResponse = (present: readonly string[]) =>
+  new Response(JSON.stringify({ wordmarks: GLOBAL_LANDING.wordmarks.map(slug => ({ slug, present: present.includes(slug) })) }), { status: 200, headers: { "content-type": "application/json" } });
 
 describe("GoalLandingV9", () => {
   it("mounts the cookie consent banner when no choice is stored", () => {
@@ -14,27 +18,59 @@ describe("GoalLandingV9", () => {
     expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
   });
 
-  it("renders the owner-approved globe hero with the link-first bar and the band in pictures (Dec 7 concept, D-508)", () => {
+  it("renders the owner-approved globe hero with the unified field and the band in pictures (Dec 7 concept, D-508)", () => {
     const { container } = render(<GoalLandingV9 />);
     expect(container.querySelector("h1")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
-    expect(screen.getByRole("button", { name: GLOBAL_LANDING.barCommitLink })).toBeTruthy();
+    expect(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit })).toBeTruthy();
     expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
     expect(screen.getByText(GLOBAL_LANDING.rules[0].label)).toBeTruthy();
   });
 
-  it("offers the Try: presets under the link-first bar only while Search is chosen (SEARCH-dual-bar-chips, D-477)", () => {
+  it("holds the neutral slot text and names no company when no wordmark has a verified referrer (LANDING-hero-referrer-presence, D-592)", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe(LANDING_WORDMARKS_PATH);
+      return wordmarksResponse([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<GoalLandingV9 />);
+    const slot = () => container.querySelector('[data-testid="hero-logo-slot"]');
+    // Before the read answers the slot holds the neutral text, never a company wordmark.
+    expect(slot()?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+    expect(slot()?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(LANDING_WORDMARKS_PATH, expect.any(Object)));
+    await waitFor(() => expect(slot()?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany));
+    expect(slot()?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+    expect(slot()?.getAttribute("data-shown")).toBe(GLOBAL_LANDING.slotNeutralCompany);
+  });
+
+  it("rotates only the wordmarks whose company has a verified referrer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => wordmarksResponse(["openai"])));
+    const { container } = render(<GoalLandingV9 />);
+    await waitFor(() => expect(container.querySelector('[data-testid="hero-logo-slot"] .sw-company-wordmark.sw-active')?.getAttribute("data-company")).toBe("openai"));
+    const slot = container.querySelector('[data-testid="hero-logo-slot"]');
+    expect(slot?.querySelector('[data-testid="hero-company-name"]')).toBeNull();
+    expect(slot?.getAttribute("data-shown")).toBe("openai");
+    expect(slot?.querySelectorAll(".sw-company-wordmark.sw-active")).toHaveLength(1);
+  });
+
+  it("keeps the owner-approved h1 wording unchanged", () => {
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
+  });
+
+  it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {
     render(<GoalLandingV9 />);
     const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
-    // D-508: the bar opens on Job link; the presets belong to the Beta search, never to a pasted link.
     expect(screen.queryByRole("group", { name: "Try a search" })).toBeNull();
-    fireEvent.click(screen.getByTestId("landing-bar-tab-search"));
+    fireEvent.change(input, { target: { value: "Engineer" } });
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
     expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
-    expect(input.value).toBe("Engineer in Bengaluru");
+    // SEARCH-try-chips (D-758): a preset opens its destination instead of filling the literal label.
+    expect(window.location.pathname + window.location.search).toBe("/explore?q=Engineer&location=Bengaluru");
     expect(screen.getByTestId("landing-bar").getAttribute("data-mode")).toBe("search");
-    fireEvent.click(screen.getByTestId("landing-bar-tab-link"));
+    window.history.replaceState(null, "", "/");
+    fireEvent.change(input, { target: { value: "https://stripe.com/jobs/listing/12345" } });
     expect(screen.queryByRole("group", { name: "Try a search" })).toBeNull();
   });
 

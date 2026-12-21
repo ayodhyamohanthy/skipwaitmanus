@@ -31,6 +31,12 @@ export type ReferrerAccessResponse = {
    * servers or answers that did not ask, and the home then shows no card section.
    */
   openReferralsAvailable?: boolean;
+  /**
+   * BUG-3347: true only when this verified referrer can use candidate search (listed
+   * company, not a sandbox or operator account). Present only when the server checked
+   * it; the home mounts no entry and makes no aggregate request otherwise.
+   */
+  referrerSearchAvailable?: boolean;
 };
 
 /**
@@ -45,6 +51,8 @@ export const referrerAccessResponseSchema = z.object({
   codeRequired: z.boolean().optional(),
   // Absent unless the server computed the open-referrals verdict for this answer.
   openReferralsAvailable: z.boolean().optional(),
+  // Absent unless the server computed the candidate-search verdict for this answer.
+  referrerSearchAvailable: z.boolean().optional(),
   ...companyIdentityFieldsSchema.shape,
 }).transform((access): ReferrerAccessResponse => ({
   verifiedCompanyAccess: access.verifiedCompanyAccess,
@@ -54,6 +62,7 @@ export const referrerAccessResponseSchema = z.object({
   // Round-trips unchanged: present only when the server sent it, and never true for an unverified answer.
   ...(access.codeRequired === undefined ? {} : { codeRequired: access.verifiedCompanyAccess && access.codeRequired }),
   ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.verifiedCompanyAccess && access.openReferralsAvailable }),
+  ...(access.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: access.verifiedCompanyAccess && access.referrerSearchAvailable }),
 }));
 
 /** The one verified-referrer predicate: the server granted access for a company domain. */

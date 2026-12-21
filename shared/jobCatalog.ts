@@ -12,6 +12,17 @@ export const JOB_CATALOG_ENABLED = true;
 
 export const JOB_CATALOG_PAGE_SIZE = 50;
 
+/** Maximum places one catalog job carries in the public results contract (jobsResultsJobSchema, D-761). */
+export const JOB_CATALOG_MAX_LOCATIONS = 20;
+
+/**
+ * A job's places capped to the public contract maximum (D-761). The board's order is kept and the first places
+ * win, so a stored row can never carry more places than the results contract accepts.
+ */
+export function clampCatalogLocations(locations: readonly string[]): string[] {
+  return locations.slice(0, JOB_CATALOG_MAX_LOCATIONS);
+}
+
 /** Catalog providers supported by the existing and D-465 source readers. */
 export const jobCatalogProviderSchema = z.enum([
   "greenhouse",
@@ -88,10 +99,14 @@ export const companyJobsResponseSchema = z
   .object({
     jobs: z.array(catalogJobSchema).max(JOB_CATALOG_PAGE_SIZE),
     nextCursor: z.string().nullable().optional(),
+    /** D-872: present only when the caller sent `cursor`; the number of open jobs matching the same filters. */
+    total: z.number().int().nonnegative().optional(),
     facets: catalogFacetsSchema,
     source: companyJobSourceSchema.nullable(),
     syncedAt: z.string().datetime().nullable(),
     completeness: catalogCompletenessSchema,
+    /** D-753: the place the server applied for a `preferLocation` request, and how many other matching places exist. */
+    preferredLocation: z.object({ place: z.string().min(1).nullable(), others: z.number().int().nonnegative() }).strict().optional(),
   })
   .strict();
 export type CompanyJobsResponse = z.infer<typeof companyJobsResponseSchema>;
