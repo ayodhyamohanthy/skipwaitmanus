@@ -1,0 +1,1119 @@
+{
+  "origin": "http://127.0.0.1:4181",
+  "api": "https://skipwait.me",
+  "slug": "wipro",
+  "results": [
+    {
+      "label": "before",
+      "width": 390,
+      "sample": 1,
+      "status": 200,
+      "ttfbMs": 1539,
+      "responseEndMs": -1,
+      "lcpMs": 2596,
+      "lcpElement": "P:A referral is used only when a verified employee can see you",
+      "commitMs": 5241,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 9268,
+      "preloads": 126,
+      "text": "Skip to main content | Sign in | Give a referral | Work email only | All companies | WI | Engineering \u00b7 Data \u00b7 Operations | How to get a referral at Wipro | Your next step | One request to a verified employee of this company. | Ask for a referral | 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. | Claim this company if you work here. | \u00b7 | Work at Wipro? Verify your work email | WHAT ASKERS CAN EXPECT HERE \u2013 FROM REAL ",
+      "waterfall": [
+        {
+          "url": "/explore/wipro",
+          "method": "GET",
+          "start": 8,
+          "end": 1684,
+          "bytes": 27030
+        },
+        {
+          "url": "/assets/index-Dcs4uLdK.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 3877,
+          "bytes": 159942
+        },
+        {
+          "url": "/assets/index-BWKv4ELx.css",
+          "method": "GET",
+          "start": 1612,
+          "end": 2520,
+          "bytes": 39218
+        },
+        {
+          "url": "/assets/ExploreCompany-DVDs_8f2.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2065,
+          "bytes": 14347
+        },
+        {
+          "url": "/assets/GoalNum-DJLFCuPz.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 1769,
+          "bytes": 165
+        },
+        {
+          "url": "/assets/passwordAuth-BsWSeJAs.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 1804,
+          "bytes": 1514
+        },
+        {
+          "url": "/assets/schemas-oaDGV8tF.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2425,
+          "bytes": 24072
+        },
+        {
+          "url": "/assets/seo-CVOvvim9.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2381,
+          "bytes": 19263
+        },
+        {
+          "url": "/assets/moneyCopy-CtYCEAVp.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2088,
+          "bytes": 3879
+        },
+        {
+          "url": "/assets/referral-WPYz5tUA.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2245,
+          "bytes": 1124
+        },
+        {
+          "url": "/assets/feedback-Dp_CYM_b.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2358,
+          "bytes": 3671
+        },
+        {
+          "url": "/assets/index-CmHYn8MO.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2417,
+          "bytes": 101
+        },
+        {
+          "url": "/assets/GoalAppShell-Bdt5dyo_.js",
+          "method": "GET",
+          "start": 1612,
+          "end": 2613,
+          "bytes": 5970
+        },
+        {
+          "url": "/assets/useReferrerAccess-Kj-jTbgF.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 2561,
+          "bytes": 467
+        },
+        {
+          "url": "/assets/usePersistFn-ZHYeb7sU.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 2591,
+          "bytes": 147
+        },
+        {
+          "url": "/assets/referrerData-BA9RarM7.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 2657,
+          "bytes": 5410
+        },
+        {
+          "url": "/assets/companies-DP_fKlGU.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 2688,
+          "bytes": 1619
+        },
+        {
+          "url": "/assets/jobFunctions-aqn2LlNE.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 2883,
+          "bytes": 453
+        },
+        {
+          "url": "/assets/useCreditBalance-npfJB118.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3296,
+          "bytes": 13148
+        },
+        {
+          "url": "/assets/referDoorContent-DqaLvMk4.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3243,
+          "bytes": 667
+        },
+        {
+          "url": "/assets/share-2-p5Rl_knQ.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3309,
+          "bytes": 344
+        },
+        {
+          "url": "/assets/index-DCmL_yaE.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3505,
+          "bytes": 10335
+        },
+        {
+          "url": "/assets/useOnlineStatus-ycLOaqGX.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3415,
+          "bytes": 198
+        },
+        {
+          "url": "/assets/x-KVwS1RHP.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3431,
+          "bytes": 136
+        },
+        {
+          "url": "/assets/InstallPrompt-DKqwLnwy.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3520,
+          "bytes": 3171
+        },
+        {
+          "url": "/assets/appBadge-DT1T5kNO.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3490,
+          "bytes": 310
+        },
+        {
+          "url": "/assets/arrow-left-Dppn6a58.js",
+          "method": "GET",
+          "start": 1613,
+          "end": 3572,
+          "bytes": 146
+        },
+        {
+          "url": "/assets/billingCatalog-Ct_za5zu.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3610,
+          "bytes": 1878
+        },
+        {
+          "url": "/assets/iso-R23DDzPX.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3655,
+          "bytes": 91
+        },
+        {
+          "url": "/assets/earlyBirdOffer-Dkw7Mz10.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3670,
+          "bytes": 488
+        },
+        {
+          "url": "/assets/subscriptionManagement-CDm86bgB.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3699,
+          "bytes": 1306
+        },
+        {
+          "url": "/assets/GoalNextStep-Q9CQBhkp.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3739,
+          "bytes": 243
+        },
+        {
+          "url": "/assets/ReferrerVerifyLink-Bkh6qY-A.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3775,
+          "bytes": 408
+        },
+        {
+          "url": "/assets/GoalWorkEmailStepUp-Dpj3nPyj.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3842,
+          "bytes": 2036
+        },
+        {
+          "url": "/assets/emailSignIn-BRwHXuuc.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3835,
+          "bytes": 533
+        },
+        {
+          "url": "/assets/GoalField-BMj3mZvt.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3857,
+          "bytes": 660
+        },
+        {
+          "url": "/assets/check-_ycnZUGn.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3958,
+          "bytes": 122
+        },
+        {
+          "url": "/assets/circle-alert-ClBUAYR_.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 3959,
+          "bytes": 173
+        },
+        {
+          "url": "/assets/badge-check-Bd7Xkhya.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4027,
+          "bytes": 198
+        },
+        {
+          "url": "/assets/mail-DIkv7Rps.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4028,
+          "bytes": 180
+        },
+        {
+          "url": "/assets/companyDemand-DTlOdWRw.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4036,
+          "bytes": 532
+        },
+        {
+          "url": "/assets/useCompanyDemand-B0D9RDt2.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4040,
+          "bytes": 364
+        },
+        {
+          "url": "/assets/companyDirectory-DIwMYmXE.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4065,
+          "bytes": 1209
+        },
+        {
+          "url": "/assets/explorePrefetch-CNJXXqfV.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4090,
+          "bytes": 172
+        },
+        {
+          "url": "/assets/companyOpportunities-D57i2iuW.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4149,
+          "bytes": 685
+        },
+        {
+          "url": "/assets/companyOpportunities-DC7v3sFa.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4158,
+          "bytes": 655
+        },
+        {
+          "url": "/assets/opportunityAskRules-B5pVYaRD.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4179,
+          "bytes": 1304
+        },
+        {
+          "url": "/assets/flags-jWgtPbII.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4187,
+          "bytes": 149
+        },
+        {
+          "url": "/assets/companySignalCopy-CdJSSmKw.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4209,
+          "bytes": 344
+        },
+        {
+          "url": "/assets/jobCatalog-BGMVGa9F.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4247,
+          "bytes": 561
+        },
+        {
+          "url": "/assets/jobLocation-BHiBTAb1.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4307,
+          "bytes": 605
+        },
+        {
+          "url": "/assets/jobLevel-CeQ9pCTE.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4315,
+          "bytes": 161
+        },
+        {
+          "url": "/assets/GoalStates-CW3_1_cW.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4337,
+          "bytes": 524
+        },
+        {
+          "url": "/assets/GoalJobTitleLink-BXDHZoSQ.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4345,
+          "bytes": 416
+        },
+        {
+          "url": "/assets/deviceNative-BOXGwqxG.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4367,
+          "bytes": 727
+        },
+        {
+          "url": "/assets/referrerPresenceCopy-BMNQA5TN.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4405,
+          "bytes": 206
+        },
+        {
+          "url": "/assets/useLocationDefault-DRnXTNbx.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4464,
+          "bytes": 885
+        },
+        {
+          "url": "/assets/locationDefault-BEfo6LH_.js",
+          "method": "GET",
+          "start": 1614,
+          "end": 4473,
+          "bytes": 567
+        },
+        {
+          "url": "/assets/wallJobMarker-CsQZNHOp.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4495,
+          "bytes": 632
+        },
+        {
+          "url": "/assets/jobLinkHosts-Cbu0e3zA.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4503,
+          "bytes": 632
+        },
+        {
+          "url": "/assets/referralUrl-BHB0_eCF.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4532,
+          "bytes": 1344
+        },
+        {
+          "url": "/assets/WarmFirstSection-CplUK5-8.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4577,
+          "bytes": 3734
+        },
+        {
+          "url": "/assets/warmPathFinder-D1BnBjNV.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4645,
+          "bytes": 3125
+        },
+        {
+          "url": "/assets/ownEmployer-C0LveyVx.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4638,
+          "bytes": 398
+        },
+        {
+          "url": "/assets/warmPathDomains-BkUSp3zf.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4653,
+          "bytes": 142
+        },
+        {
+          "url": "/assets/index-X-Bu2FOJ.js",
+          "method": "GET",
+          "start": 1615,
+          "end": 4712,
+          "bytes": 9101
+        },
+        {
+          "url": "/assets/referralCircles-B9OAvzFE.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4697,
+          "bytes": 1006
+        },
+        {
+          "url": "/assets/CareersPageLink-Csimdv2z.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4743,
+          "bytes": 1655
+        },
+        {
+          "url": "/assets/jobLinkPrefill-DwiZg--s.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4803,
+          "bytes": 1518
+        },
+        {
+          "url": "/assets/journeyDimensions-SVSA8Uh8.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4810,
+          "bytes": 750
+        },
+        {
+          "url": "/assets/referralBonus-DViuMFX6.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4817,
+          "bytes": 1144
+        },
+        {
+          "url": "/assets/referralOutcomes-DGYgwT9J.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4854,
+          "bytes": 1080
+        },
+        {
+          "url": "/assets/outcomesApi-0DWGqLwp.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4877,
+          "bytes": 2012
+        },
+        {
+          "url": "/assets/companySeo-DlhDvsEX.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4922,
+          "bytes": 4527
+        },
+        {
+          "url": "/assets/lock-keyhole-D4AIWPdQ.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4960,
+          "bytes": 201
+        },
+        {
+          "url": "/assets/arrow-right-CzX-bmMp.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4968,
+          "bytes": 144
+        },
+        {
+          "url": "/assets/calendar-days-DypLsSvK.js",
+          "method": "GET",
+          "start": 1616,
+          "end": 4974,
+          "bytes": 250
+        },
+        {
+          "url": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "method": "GET",
+          "start": 2554,
+          "end": 3062,
+          "bytes": 17421
+        },
+        {
+          "url": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "method": "GET",
+          "start": 2560,
+          "end": 3145,
+          "bytes": 16873
+        },
+        {
+          "url": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "method": "GET",
+          "start": 2560,
+          "end": 3206,
+          "bytes": 17245
+        },
+        {
+          "url": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "method": "GET",
+          "start": 2560,
+          "end": 3249,
+          "bytes": 17025
+        },
+        {
+          "url": "/assets/CompanySeoLoading-BXZ8mrSs.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5097,
+          "bytes": 2297
+        },
+        {
+          "url": "/assets/AppToaster-DvNAZ7KM.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5097,
+          "bytes": 820
+        },
+        {
+          "url": "/assets/goalToaster-B4t_XiP7.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5097,
+          "bytes": 234
+        },
+        {
+          "url": "/assets/DeviceAutoPrompt-ChAxWAM0.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5154,
+          "bytes": 4405
+        },
+        {
+          "url": "/assets/browserSupportsWebAuthn-Bhlk1eaM.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5147,
+          "bytes": 125
+        },
+        {
+          "url": "/assets/journeyEvents-P9zltQr0.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5148,
+          "bytes": 527
+        },
+        {
+          "url": "/assets/seekerReturnTo-D07mJSbD.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5182,
+          "bytes": 268
+        },
+        {
+          "url": "/assets/referrerPasskeys-Ct3YhfkX.js",
+          "method": "GET",
+          "start": 4000,
+          "end": 5243,
+          "bytes": 147
+        },
+        {
+          "url": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "start": 4046,
+          "end": 5387,
+          "bytes": 46
+        },
+        {
+          "url": "/assets/InstallBar-BJWBM5gc.js",
+          "method": "GET",
+          "start": 4071,
+          "end": 5297,
+          "bytes": 1823
+        },
+        {
+          "url": "/api/company-bonuses",
+          "method": "GET",
+          "start": 5203,
+          "end": 5530,
+          "bytes": 24
+        },
+        {
+          "url": "/api/companies/wipro/outcomes",
+          "method": "GET",
+          "start": 5203,
+          "end": 5642,
+          "bytes": 44
+        },
+        {
+          "url": "/api/companies/wipro/reply-signal",
+          "method": "GET",
+          "start": 5203,
+          "end": 6077,
+          "bytes": 66
+        },
+        {
+          "url": "/api/companies/wipro/response-signal",
+          "method": "GET",
+          "start": 5203,
+          "end": 6100,
+          "bytes": 46
+        },
+        {
+          "url": "/api/companies/wipro/opportunities",
+          "method": "GET",
+          "start": 5203,
+          "end": 5919,
+          "bytes": 31
+        },
+        {
+          "url": "/api/careers-site?name=Wipro&domain=wipro.com",
+          "method": "GET",
+          "start": 5203,
+          "end": 5883,
+          "bytes": 141
+        },
+        {
+          "url": "/api/company-seo/directory/wipro",
+          "method": "GET",
+          "start": 5203,
+          "end": 6032,
+          "bytes": 504
+        },
+        {
+          "url": "/api/companies/wipro",
+          "method": "GET",
+          "start": 5203,
+          "end": 6227,
+          "bytes": 301
+        },
+        {
+          "url": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "method": "GET",
+          "start": 5243,
+          "end": 5568,
+          "bytes": 21845
+        },
+        {
+          "url": "/assets/CompanyAskDrawer-CP8jS4Xl.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 5809,
+          "bytes": 2141
+        },
+        {
+          "url": "/assets/useAskComposer-BJ8pAwS1.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6131,
+          "bytes": 26131
+        },
+        {
+          "url": "/assets/GoalVerifiedMark-CksgoHW_.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6047,
+          "bytes": 282
+        },
+        {
+          "url": "/assets/GoalDrawer-DLTCghpI.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6085,
+          "bytes": 1004
+        },
+        {
+          "url": "/assets/clipboard-paste-BgmRKueG.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6204,
+          "bytes": 236
+        },
+        {
+          "url": "/assets/RequestShareSheet-Djp34kAW.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6273,
+          "bytes": 5052
+        },
+        {
+          "url": "/assets/companyResponseTime-C6e-poOA.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6243,
+          "bytes": 935
+        },
+        {
+          "url": "/assets/companyResponseTimeApi-DABLAsYk.js",
+          "method": "GET",
+          "start": 5256,
+          "end": 6265,
+          "bytes": 1082
+        },
+        {
+          "url": "/assets/askInviteApi-BUePOchQ.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6288,
+          "bytes": 846
+        },
+        {
+          "url": "/assets/askInvites-BP0wyf9V.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6362,
+          "bytes": 499
+        },
+        {
+          "url": "/assets/requestSharingApi-MsWuDT_N.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6392,
+          "bytes": 2144
+        },
+        {
+          "url": "/assets/whyMe-DW0GGKhX.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6399,
+          "bytes": 224
+        },
+        {
+          "url": "/assets/GoalFilterChip-DGVy4JwJ.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6422,
+          "bytes": 425
+        },
+        {
+          "url": "/assets/workItems-DiCs18jj.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6428,
+          "bytes": 179
+        },
+        {
+          "url": "/assets/vouchEvidence-DCebjy45.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6453,
+          "bytes": 2236
+        },
+        {
+          "url": "/assets/OpenToReferralsPrompt-CrF0ZIxo.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6573,
+          "bytes": 7765
+        },
+        {
+          "url": "/assets/openToReferrals-BytmmdvK.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6580,
+          "bytes": 1385
+        },
+        {
+          "url": "/assets/acceptedAskCost-COPdYJAT.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6566,
+          "bytes": 537
+        },
+        {
+          "url": "/assets/supplyReward-Durx2Q99.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6587,
+          "bytes": 598
+        },
+        {
+          "url": "/assets/askNote-iBWa-nYK.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6595,
+          "bytes": 122
+        },
+        {
+          "url": "/assets/trash-2-nMY3ktP-.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6609,
+          "bytes": 229
+        },
+        {
+          "url": "/assets/PostRulesGate-Bm4tzmqM.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6722,
+          "bytes": 1064
+        },
+        {
+          "url": "/assets/info-CGUIk7VL.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6729,
+          "bytes": 161
+        },
+        {
+          "url": "/assets/lock-B8oBavyZ.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6737,
+          "bytes": 174
+        },
+        {
+          "url": "/assets/file-text-MKeHw4aO.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6745,
+          "bytes": 201
+        },
+        {
+          "url": "/assets/openAskSlots-WE-PUDjc.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6752,
+          "bytes": 735
+        },
+        {
+          "url": "/assets/verifyApi-B7Arr6wF.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6767,
+          "bytes": 799
+        },
+        {
+          "url": "/assets/askPrefill-BB3vdbhW.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6879,
+          "bytes": 957
+        },
+        {
+          "url": "/assets/extensionHandoff-CQ0P9S4_.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6933,
+          "bytes": 4399
+        },
+        {
+          "url": "/assets/discoveryHandoff-BZ0vMCdT.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6902,
+          "bytes": 390
+        },
+        {
+          "url": "/assets/resumeUpload-BFpU9mHb.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6917,
+          "bytes": 1019
+        },
+        {
+          "url": "/assets/ResumeAutofillBanner-CryMbBJ0.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6946,
+          "bytes": 2066
+        },
+        {
+          "url": "/assets/seekerSetup-DlQI9o1f.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 6939,
+          "bytes": 665
+        },
+        {
+          "url": "/assets/plansCatalogApi-Fh9PlPkK.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 7037,
+          "bytes": 430
+        },
+        {
+          "url": "/assets/goalFlags-DxsgeO6s.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 7060,
+          "bytes": 42
+        },
+        {
+          "url": "/assets/referralPacket-Cj95D24b.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 7083,
+          "bytes": 1745
+        },
+        {
+          "url": "/assets/findModel-yqb6C15W.js",
+          "method": "GET",
+          "start": 5259,
+          "end": 7089,
+          "bytes": 1248
+        },
+        {
+          "url": "/assets/WebPushControls-CQya3c8Z.js",
+          "method": "GET",
+          "start": 5302,
+          "end": 7128,
+          "bytes": 4400
+        },
+        {
+          "url": "/assets/circle-check-C1VL7qmc.js",
+          "method": "GET",
+          "start": 5303,
+          "end": 7118,
+          "bytes": 154
+        },
+        {
+          "url": "/assets/webPush-BtgW-QhX.js",
+          "method": "GET",
+          "start": 5303,
+          "end": 7224,
+          "bytes": 6220
+        },
+        {
+          "url": "/api/auth/device-auto-prompt/availability",
+          "method": "GET",
+          "start": 5614,
+          "end": 8691,
+          "bytes": 41
+        },
+        {
+          "url": "/assets/InstalledAppBadge-DKtTM952.js",
+          "method": "GET",
+          "start": 7233,
+          "end": 7389,
+          "bytes": 625
+        },
+        {
+          "url": "/assets/inboxThreads-B1Y5e1SH.js",
+          "method": "GET",
+          "start": 7233,
+          "end": 7406,
+          "bytes": 2299
+        },
+        {
+          "url": "/api/auth/one-tap/ceremony",
+          "method": "POST",
+          "start": 8694,
+          "end": 8860,
+          "bytes": 5
+        }
+      ]
+    },
+    {
+      "label": "before",
+      "width": 390,
+      "sample": 2,
+      "status": 200,
+      "ttfbMs": 581,
+      "responseEndMs": -1,
+      "lcpMs": 2292,
+      "lcpElement": "P:A referral is used only when a verified employee can see you",
+      "commitMs": 4277,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 8288,
+      "preloads": 126,
+      "text": "Skip to main content | Sign in | Give a referral | Work email only | All companies | WI | Engineering \u00b7 Data \u00b7 Operations | How to get a referral at Wipro | Your next step | One request to a verified employee of this company. | Ask for a referral | 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. | Claim this company if you work here. | \u00b7 | Work at Wipro? Verify your work email | WHAT ASKERS CAN EXPECT HERE \u2013 FROM REAL "
+    },
+    {
+      "label": "before",
+      "width": 390,
+      "sample": 3,
+      "status": 200,
+      "ttfbMs": 557,
+      "responseEndMs": -1,
+      "lcpMs": 2276,
+      "lcpElement": "P:A referral is used only when a verified employee can see you",
+      "commitMs": 4232,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 8244,
+      "preloads": 126,
+      "text": "Skip to main content | Sign in | Give a referral | Work email only | All companies | WI | Engineering \u00b7 Data \u00b7 Operations | How to get a referral at Wipro | Your next step | One request to a verified employee of this company. | Ask for a referral | 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. | Claim this company if you work here. | \u00b7 | Work at Wipro? Verify your work email | WHAT ASKERS CAN EXPECT HERE \u2013 FROM REAL "
+    },
+    {
+      "label": "before",
+      "width": 1280,
+      "sample": 1,
+      "status": 200,
+      "ttfbMs": 572,
+      "responseEndMs": -1,
+      "lcpMs": 2284,
+      "lcpElement": "P:A referral is used only when a verified employee can see you",
+      "commitMs": 4272,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 8324,
+      "preloads": 126,
+      "text": "Skip to main content | skipwait.me | BETA | Find | Referrals offered | Ask | Refer | My Referrals | Inbox | Claim offer | BETA | More | Sign in | Wipro | All companies | WI | Engineering \u00b7 Data \u00b7 Operations | How to get a referral at Wipro | Your next step | One request to a verified employee of this company. | Ask for a referral | 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. | Claim this company if you work here. |"
+    },
+    {
+      "label": "before",
+      "width": 1280,
+      "sample": 2,
+      "status": 200,
+      "ttfbMs": 549,
+      "responseEndMs": -1,
+      "lcpMs": 2260,
+      "lcpElement": "P:A referral is used only when a verified employee can see you",
+      "commitMs": 4235,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 8246,
+      "preloads": 126,
+      "text": "Skip to main content | skipwait.me | BETA | Find | Referrals offered | Ask | Refer | My Referrals | Inbox | Claim offer | BETA | More | Sign in | Wipro | All companies | WI | Engineering \u00b7 Data \u00b7 Operations | How to get a referral at Wipro | Your next step | One request to a verified employee of this company. | Ask for a referral | 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. | Claim this company if you work here. |"
+    },
+    {
+      "label": "before",
+      "width": 1280,
+      "sample": 3,
+      "status": 200,
+      "ttfbMs": 543,
+      "responseEndMs": -1,
+      "lcpMs": 2308,
+      "lcpElement": "P:A referral is used only when a verified employee can see you",
+      "commitMs": 4261,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 8271,
+      "preloads": 126,
+      "text": "Skip to main content | skipwait.me | BETA | Find | Referrals offered | Ask | Refer | My Referrals | Inbox | Claim offer | BETA | More | Sign in | Wipro | All companies | WI | Engineering \u00b7 Data \u00b7 Operations | How to get a referral at Wipro | Your next step | One request to a verified employee of this company. | Ask for a referral | 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. | Claim this company if you work here. |"
+    }
+  ]
+}
