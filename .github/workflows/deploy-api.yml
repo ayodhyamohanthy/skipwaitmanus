@@ -42,7 +42,7 @@ concurrency:
 permissions:
   contents: write
   issues: write
-  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748), and resolve-target
+  # The release gate reads the CI runs of the commit being released (P1-deploy-green-gate, #748), and resolve-target
   # cancels the Deploy API runs waiting behind it (DEPLOY-supersede-queued).
   actions: write
 
@@ -169,7 +169,7 @@ jobs:
           fi
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
-  # passed on this exact commit. Every job needs this one, directly or through
+  # passed on the commit being released. Every job needs this one, directly or through
   # migrate-db; it waits for CI and refuses on red, cancelled, skipped, missing,
   # still running at the timeout, a GitHub error, or a commit production has
   # already moved past. Manual recovery: dispatch this workflow on main once
@@ -188,7 +188,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # DEPLOY-newest-tested: the gate judges the commit this run will actually ship.
-          GITHUB_SHA: ${{ needs.resolve-target.outputs.target }}
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api
 
   reviewer-reset-preflight:
@@ -268,6 +268,7 @@ jobs:
       - name: Re-check green CI before migrating
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
       - name: Re-check reviewer reset before migrating
         env:
@@ -348,6 +349,7 @@ jobs:
         if: steps.changes.outputs.classification == 'runtime'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
 
       - name: Re-check reviewer reset before deploying
