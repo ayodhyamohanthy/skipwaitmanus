@@ -2247,7 +2247,12 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
     const inviteCode = input.inviteCode?.trim();
     if (inviteCode) {
       const invitation = (await tx.select().from(companyCoverageInvitations).where(eq(companyCoverageInvitations.inviteCode, inviteCode)).limit(1).for("update"))[0];
-      if (invitation?.status === "active" && invitation.inviterUserId !== input.userId && invitation.companyDomain === domain) {
+      // D-956: a listed company's registered domains are one company (D-363, D-828); the invitation's
+      // exact domain expands to its listed family, and an unlisted domain stays a singleton.
+      const invitationFamily = invitation?.status === "active" && invitation.inviterUserId !== input.userId
+        ? await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain)
+        : undefined;
+      if (invitation && invitationFamily?.domains.includes(domain)) {
         if (SUPPLY_REWARD_V2_ENABLED) {
           // D-473 §8.2: the v2 path records a pending grant (unlocked by the employee's first decision). The
           // legacy one-credit path below is the instant rollback and runs untouched while the switch is off.
@@ -6078,7 +6083,9 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
   return db.transaction(async tx => {
     const invitation = (await tx.select().from(companyCoverageInvitations).where(eq(companyCoverageInvitations.inviteCode, inviteCode)).limit(1))[0];
     if (!invitation || invitation.status !== "active") return { rewarded: false as const, reason: "unavailable" as const };
-    if (invitation.inviterUserId === joinerUserId || invitation.companyDomain !== workEmailDomain) {
+    // D-956: match the joiner's work-email domain against the invitation company's listed domain family.
+    const invitationFamily = invitation.inviterUserId === joinerUserId ? undefined : await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain);
+    if (!invitationFamily?.domains.includes(workEmailDomain)) {
       await tx.update(companyCoverageInvitations).set({ status: "ineligible" }).where(eq(companyCoverageInvitations.id, invitation.id));
       return { rewarded: false as const, reason: "ineligible" as const };
     }

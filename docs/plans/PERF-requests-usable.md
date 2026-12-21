@@ -72,3 +72,5 @@ first-paint waterfall `PERF-signed-in-route-preload` fixed for `/inbox` and `/re
   merged fix (`4461798d`, `127a2977`, API `d5e4f71d` · web `53298aa8`, run 50233007217; D-576), so
   issue #2665 returns to normal bug ownership on `agent/bug/2665-…`; this row stays done and its live
   acceptance remains open through #2665.
+
+- 20 Dec 2026: follow-up row `PERF-requests-usable-live` registered by CEO review D-925 — the matching post-fix live QA still fails `/requests` at 390: run 50625460050 (API `47fb0d20` / web `cb156940`, which contains #3271 and #2891) reports LCP 7,748 ms > 4,000 and commit usable 6,960 ms > 5,000 on issue #2665 (open), and run 50448562678 (web `cf8a4695`) reported 5,924 / 5,522 ms. Its fresh branch `agent/queue/perf-requests-usable-live`: measure the live 390 waterfall (document, 1,173,685-byte entry, CSS, 25 preload chunks, the `/requests` reads) on a production build and live, fix the remaining measured cause, and close only when the QA filer closes #2665 on a matching live pass (D-409).
