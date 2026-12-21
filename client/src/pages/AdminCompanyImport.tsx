@@ -32,24 +32,35 @@ export default function AdminCompanyImport() {
     setMessage("");
     try {
       const rows = JSON.parse(text);
-      const response = await fetch("/api/admin/companies/import", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows, apply, planHash: apply && plan ? plan.planHash : undefined }),
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        setMessage(body?.error ?? "That did not work");
-        if (body?.plan) setPlan(body.plan as Plan);
-        return;
+      // COMPANY-import-chunked: the route writes a bounded slice per request and answers where it stopped, so the
+      // screen keeps asking until the list is done instead of one long request that the edge can cut off mid-list.
+      const previewed = apply && plan ? plan.planHash : undefined;
+      let offset = 0;
+      let created = 0;
+      let skipped = 0;
+      for (let round = 0; round < 100; round += 1) {
+        const response = await fetch("/api/admin/companies/import", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rows, apply, planHash: previewed, offset }),
+        });
+        const body = await response.json();
+        if (!response.ok) {
+          setMessage(body?.error ?? "That did not work");
+          if (body?.plan) setPlan(body.plan as Plan);
+          return;
+        }
+        setPlan(body.plan as Plan);
+        if (!apply) return;
+        created += body?.result?.created?.length ?? 0;
+        skipped += body?.result?.skipped?.length ?? 0;
+        const next = Number(body?.result?.nextOffset);
+        if (body?.result?.done || !Number.isFinite(next) || next <= offset) break;
+        offset = next;
+        setMessage(`Adding companies… ${created + skipped} of ${rows.length}`);
       }
-      setPlan(body.plan as Plan);
-      if (apply) {
-        const created = body?.result?.created?.length ?? 0;
-        const skipped = body?.result?.skipped?.length ?? 0;
-        setMessage(`Added ${created} companies${skipped ? `, ${skipped} changed while the list was open and were left alone` : ""}.`);
-      }
+      setMessage(`Added ${created} companies${skipped ? `, ${skipped} changed while the list was open and were left alone` : ""}.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "That did not work");
     } finally {

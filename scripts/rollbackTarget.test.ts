@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REQUIRED_JOBS } from "./require-green-release.mjs";
-import { apiConverged, deployedCommitProblem, evaluateWebTarget, liveApiCommit, pageCommit, runWebGate, verifyWeb, waitForApi, webRecoveryProblem } from "./rollbackTarget.mjs";
+import { apiConverged, deployedCommitProblem, evaluateWebTarget, liveApiCommit, pageCommit, runWebGate, verifyWeb, waitForApi, webRecoveryProblem, webTarget } from "./rollbackTarget.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -164,6 +164,18 @@ describe("the web waits for its API", () => {
     expect(clock).toBe(60_000);
   });
 
+  // REL-web-follows-api (owner, 21 Dec 2026): the Pages run deploys the commit the live API serves, so the web
+  // is never newer than the API by construction. It fails closed when the API's commit cannot be read.
+  it("takes the live API's commit as the web deploy target", async () => {
+    expect(await webTarget({ readLive: async () => NEWER })).toEqual({ sha: NEWER });
+  });
+
+  it("refuses rather than guessing when the API's commit is unreadable or malformed", async () => {
+    await expect(webTarget({ readLive: async () => { throw new Error("the health endpoint answered HTTP 503"); } })).rejects.toThrow(/HTTP 503/);
+    await expect(webTarget({ readLive: async () => "not-a-sha" })).rejects.toThrow(/no full commit SHA/);
+    await expect(webTarget({ readLive: async () => "" })).rejects.toThrow(/no full commit SHA/);
+  });
+
   it("gives up after the timeout and says the API did not converge", async () => {
     let clock = 0;
     const r = await waitForApi({ sha: T, readLive: async () => { throw new Error("HTTP 503 without JSON"); }, isAncestor, timeoutMs: 45 * 60_000, intervalMs: 30_000, now: () => clock, sleep: async (ms: number) => { clock += ms; } });
@@ -255,6 +267,48 @@ describe("wait-api as a process", () => {
   });
 });
 
+function targetCli(base: string, extra: Record<string, string> = {}) {
+  const out = path.join(root, `.web-target-test-${process.pid}.out`);
+  const env: Record<string, string> = { PATH: process.env.PATH ?? "", API_BASE_URL: base, GITHUB_OUTPUT: out, ...extra };
+  return new Promise<{ code: number | null; out: string; written: string }>(resolve => {
+    const child = spawn(process.execPath, ["scripts/rollbackTarget.mjs", "web-target"], { cwd: root, env });
+    let text = "";
+    child.stdout.on("data", d => { text += d; });
+    child.stderr.on("data", d => { text += d; });
+    child.on("close", code => {
+      let written = "";
+      try { written = readFileSync(out, "utf8"); } catch { written = ""; }
+      try { require("node:fs").unlinkSync(out); } catch { /* nothing written */ }
+      resolve({ code, out: text, written });
+    });
+  });
+}
+
+describe("web-target as a process", () => {
+  it("writes the API's commit to the step output", async () => {
+    const s = await serveApi(() => ({ status: 200, body: { ok: true, state: "ready", commitSha: NEWER } }));
+    try {
+      const { code, out, written } = await targetCli(s.base);
+      expect(out).toContain(`web deploy target: ${NEWER}`);
+      expect(written).toContain(`sha=${NEWER}`);
+      expect(code).toBe(0);
+    } finally { s.close(); }
+  });
+
+  it.each([
+    ["a 503", () => ({ status: 503, body: { ok: false, state: "validating", commitSha: NEWER } })],
+    ["an HTML body", () => ({ status: 200, body: "<html>oops</html>" })],
+  ])("refuses on %s and writes no target", async (_label, answer) => {
+    const s = await serveApi(answer as () => { status: number; body: unknown });
+    try {
+      const { code, out, written } = await targetCli(s.base);
+      expect(out).toContain("WEB TARGET REFUSED");
+      expect(written).toBe("");
+      expect(code).toBe(1);
+    } finally { s.close(); }
+  });
+});
+
 // deploy-pages.yml: only the checkout and the API wait belong to this row.
 function deployJob() {
   const text = readFileSync(path.join(root, ".github/workflows/deploy-pages.yml"), "utf8");
@@ -271,19 +325,34 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
   const steps = deployJob();
   const at = (re: RegExp) => steps.findIndex(s => re.test(s));
 
-  it("checks out the full history the classifier and the ancestry check diff", () => {
-    expect(steps[0]).toMatch(/uses: actions\/checkout@v4\n {8}with:\n {10}fetch-depth: 0/);
+  it("resolves the API's commit first and checks that commit out with full history", () => {
+    // REL-web-follows-api (owner, 21 Dec 2026): the web deploys what the API serves, so the target is resolved
+    // before the checkout and the checkout uses it.
+    expect(steps[0]).toMatch(/node scripts\/rollbackTarget\.mjs web-target/);
+    expect(steps[0]).toMatch(/^ {8}id: target$/m);
+    expect(steps[1]).toMatch(/uses: actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ steps\.target\.outputs\.sha \}\}\n {10}fetch-depth: 0/);
   });
 
-  it("classifies the push and waits only when it changed API paths, before the deploy", () => {
+  it("keeps the API wait as a backstop against the resolved target, before the deploy", () => {
     const classify = at(/bash scripts\/classify-api-changes\.sh/);
     const wait = at(/node scripts\/rollbackTarget\.mjs wait-api/);
     const deploy = at(/wrangler pages deploy/);
     expect(classify).toBeGreaterThanOrEqual(0);
     expect(steps[classify]).toMatch(/BEFORE_SHA: \$\{\{ github\.event\.before \}\}/);
-    expect(steps[wait]).toMatch(/if: steps\.api-changes\.outputs\.classification == 'runtime'/);
+    // The target is already the API's commit, so the wait converges on the first poll unless the API moved
+    // backwards during this run - a rollback. It therefore always runs, never gated on the push's paths.
+    expect(steps[wait]).not.toMatch(/^ {8}if:/m);
+    expect(steps[wait]).toMatch(/EXPECTED_SHA: \$\{\{ steps\.target\.outputs\.sha \}\}/);
     expect(steps[wait]).toMatch(/RELEASE_API_WAIT_MINUTES: "12"/);
     expect([classify < wait, wait < deploy]).toEqual([true, true]);
+  });
+
+  it("builds, verifies and records the resolved target, not the tip", () => {
+    const build = at(/pnpm build/);
+    const verify = at(/Verify live site carries the deployed commit/);
+    expect(steps[build]).toMatch(/VITE_GIT_COMMIT_SHA: \$\{\{ steps\.target\.outputs\.sha \}\}/);
+    expect(steps[verify]).toMatch(/EXPECTED_SHA: \$\{\{ steps\.target\.outputs\.sha \}\}/);
+    expect(steps[verify]).not.toMatch(/github\.sha/);
   });
 
   it("fails closed: a failed wait stops the job before any production write and records why", () => {
@@ -297,7 +366,8 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
     expect(steps[deploy]).not.toMatch(/^ {8}if:/m);
     expect(record).toBeGreaterThan(wait);
     expect(steps[record]).toMatch(/^ {8}if: failure\(\)/m);
-    expect(steps[record]).toMatch(/API did not converge/);
+    expect(steps[record]).toMatch(/TARGET_SHA: \$\{\{ steps\.target\.outputs\.sha \}\}/);
+    expect(steps[record]).toMatch(/REL-rollback-skew/);
     expect(steps[record]).toMatch(/NOT deployed/);
     expect(steps[record]).not.toMatch(/wrangler pages deploy/);
     // The old fail-open shape is gone: nothing deploys and then fails afterwards.

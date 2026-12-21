@@ -135,6 +135,21 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     trackClarityEvent("install_bar_shown");
   }, [showing]);
 
+  // SCORECARD-install-bar-space (owner, 21 Dec 2026): the bar is fixed, so it used to sit on top of the page's own
+  // content and, on a page with a bottom bar, on top of that too. While it is showing the page reserves its height
+  // (plus the bottom bar's, plus the safe area) so nothing is ever covered, and the reservation is removed the
+  // moment the bar closes.
+  useLayoutEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    if (!showing) return undefined;
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    const bottomBar = document.querySelector("[data-goal-bottom-bar]");
+    const bottomBarHeight = bottomBar ? Math.round(bottomBar.getBoundingClientRect().height) : 0;
+    body.style.paddingBottom = `calc(2.75rem + ${bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`;
+    return () => { body.style.paddingBottom = previous; };
+  }, [showing]);
+
   const add = async () => {
     if (!mode || busy) return;
     trackClarityEvent("install_bar_add_tapped");

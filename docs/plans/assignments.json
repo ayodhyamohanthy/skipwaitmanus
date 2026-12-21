@@ -34429,6 +34429,70 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-055, D-030, D-049, D-057, D-494, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8cbd28744): a seeker with a waiting referral request at a company with no referrer sends one colleague link /referrer?company=<domain>&invite=<code> (ReferralRequest.tsx:291-299; CoverageInviteBanner.tsx:8-13), and /api/company-referrals/verify-work-email fulfils the invitation and rewards the inviter only when the body carries inviteCode (server/privateReferralRoutes.ts:962-978, fulfillCompanyCoverageInvitation at :974); GoalReferrer.tsx:340 parses inviteCode from the URL but passes it only to GoalSignInDialog (:481), which renders only when !isSignedIn (:481); a signed-in unverified colleague (access.status === \"unverified\", :458) gets GoalVerifyGate (:83-91), which links to /verify with no company or invite code; GoalVerify.tsx:239 calls enrollWorkEmail(email.trim(), proof, fetchToken) and verifyApi.ts:69-70 posts { email, receipt } with no inviteCode; GoalVerify.tsx:34,142,163 also preselects Wipro and ignores any company query param. Fix per packet docs/plans/REFER-coverage-invite-signed-in.md: show the existing ReferralCoverageInviteBanner and carry the invite code and company into the signed-in unverified path (the existing skipwait:company-coverage-invite session key and a safe company query param to /verify); in GoalVerify.tsx/verifyApi.ts read the invite code and company, preselect the matching listed company, include inviteCode in the verify-work-email body once and remove the invite key after a successful enrollment; a link without invite stores no invite code and pays no reward; keep the OTP/password/passkey flows, the D-030/D-049/D-057/D-494 sign-in rule, the server domain-family/idempotency rules and D-997's no-default-company behavior unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx and client/src/pages/goal/verify/verifyGoal.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-coverage-invite-signed-in.md."
+    },
+    {
+      "id": "AGENT-ACT-best-bets",
+      "title": "An agent acting for a seeker cannot read the person's best bets: the /api/best-bets route is session-only and the agent API has no best-bets route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-best-bets.md",
+      "tier": 2,
+      "lane": "agent-act-best-bets",
+      "branch": "agent/queue/agent-act-best-bets",
+      "status": "todo",
+      "syncedTo": "D-1007",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentBestBets.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-best-bets.md",
+        "docs/plans/tasks/1341-AGENT-ACT-best-bets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-456, D-475, D-539, D-497, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: GET https://skipwait.me/api/best-bets answers 401 Sign in to see your best bets. (session-only); GET /api/agent/v1/best-bets and /api/agent/v1/best-bets/1 answer 404 Not found; control GET /api/agent/v1/credits answers 401 This agent key is not valid; GET /explore answers 200. Code on main 783c70885: shared/bestBets.ts:11 BEST_BETS_ENABLED=true, :12 BEST_BETS_PATH=/api/best-bets, :14 at most 10 bets, :74-91 strict bestBetSchema (canReferNow, reason) and bestBetsResponseSchema ({ profilePrompt, bets }), :94 bestBetsQuerySchema takes no filters; server/bestBets.ts:23 getBestBets(userId) deterministic ranking from the saved profile; server/bestBetsRoutes.ts:15-33 session-only GET /api/best-bets (404 off before identity/read, 401 Sign in to see your best bets., 400 Best bets takes no filters., 200 strict schema no-store, 503 We could not load your best bets. Try again.) registered at server/_core/index.ts:340; client/src/components/home/BestBets.tsx:29-51 fetches it with the session token and renders Your best bets on /explore (client/src/pages/Explore.tsx:400); the grant surface (server/seekerAgentRoutes.ts, 101 /api/agent/v1/* routes) has no best-bets route; shared/seekerAgents.ts:666-768 has no best-bets error; server/seekerAgentDeps.ts:252 has no best-bets dep; client/public/llms.txt:51,66 do not mention it. No open row or PR covers it; MATCH-best-bets (D-456, D-539) and MATCH-best-bets-release (D-497) built/released the person route; no decision keeps best bets person-only. Fix per packet docs/plans/AGENT-ACT-best-bets.md: add GET /api/agent/v1/best-bets behind deps.enabled() and BEST_BETS_ENABLED (404 off before identity/read), agentGuard(req, res, agent.best_bets_read) and a 30/min limiter, any live grant (read-only, no scope), 400 AGENT_ERROR.bestBetsQuery on any query filter before store work, deps.bestBets.load(grant.userId) wired to getBestBets, 200 no-store through bestBetsResponseSchema, 503 AGENT_ERROR.bestBetsUnavailable on missing dep/store failure, and an audit event with outcome and at most the bet count only, never a title, company, location, URL, reason or profile field; add bestBetsQuery and bestBetsUnavailable to AGENT_ERROR; red-first server/seekerAgentBestBets.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No new scope, switch, environment key, MCP tool, schema, migration, dependency, price, money, login, identity, privacy or legal-text change; /api/best-bets, getBestBets and BestBets stay unchanged. Packet docs/plans/AGENT-ACT-best-bets.md."
+    },
+    {
+      "id": "AGENT-ACT-ats-proof",
+      "title": "The seeker's ATS receipt upload has no agent path: add GET and POST /api/agent/v1/requests/:requestId/ats-proof on the existing grant surface, reusing the person's verifier, owner scope, accepted-request rule, block check, digest uniqueness and four-field record (D-443, D-179, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-ats-proof.md",
+      "tier": 2,
+      "lane": "agent-act-ats-proof",
+      "branch": "agent/queue/agent-act-ats-proof",
+      "status": "todo",
+      "syncedTo": "D-1008",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/atsReferralProof.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentAtsProof.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-ats-proof.md",
+        "docs/plans/tasks/1343-AGENT-ACT-ats-proof.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1008 CEO review (agent readiness, D-443; D-179, D-475, D-541, D-544, D-863, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c): GET https://skipwait.me/api/agent/v1/requests with a well-formed unknown swa_ key answers 401 This agent key is not valid (agent API live, key checked); GET/POST https://skipwait.me/api/agent/v1/requests/1/ats-proof answer 404 Not found (no agent route); GET https://skipwait.me/api/company-referrals/1/ats-proof with the same Bearer answers 401 Sign in to view this receipt status (session only). Code read 21 Dec 2026 (main a18e50931): shared/atsReferralProof.ts:7 ATS_RECEIPT_PROOF_ENABLED = true (released by ATS-CONFIRM-release, D-544), :97-103 atsReferralProofStatusSchema; server/atsReferralProof.ts:580-700 mounts GET/POST /api/company-referrals/:requestId/ats-proof with deps.resolveIdentity(req) (session only), the seeker-only accepted-request rule, block check, DKIM/DNS verification, four-field record and digest uniqueness; client/src/components/requests/AtsProofBadge.tsx:23,85,114 is the seeker's optional .eml upload (up to 1 MB) on the accepted conversation; the grant surface has the ATS consent routes (AGENT-ACT-ats-consent, D-863) but no receipt-proof route, client/public/llms.txt names no ATS receipt path, and no queue row or pull request covers it. Fix per packet docs/plans/AGENT-ACT-ats-proof.md: add GET /api/agent/v1/requests/:requestId/ats-proof (any live grant; same status view) and POST /api/agent/v1/requests/:requestId/ats-proof (needs the send scope; raw .eml up to 1 MB with Content-Type message/rfc822; same verifier, owner scope, accepted-request rule, block check, digest uniqueness and four-field record) behind the agent switch and ATS_RECEIPT_PROOF_ENABLED (404 before identity, parse or store work when off), with an explicit route-level limiter; map the person's refusals and errors with the same statuses and plain messages; audit detail names only the outcome/state, never raw email bytes, addresses, URLs, headers or signatures; update client/public/llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentAtsProof.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-ats-proof.md."
+    },
+    {
+      "id": "P0-ci-branch-touched-paths",
+      "title": "P0: a branch push runs the tests its change touches, so a green branch takes minutes not eleven",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/assignments.json",
+      "tier": 1,
+      "lane": "ci-speed",
+      "branch": "agent/queue/ci-touched-paths",
+      "status": "in-review",
+      "dependsOn": [],
+      "syncedTo": "D-082",
+      "note": "Owner, 21 Dec 2026, on the measurement: median branch run 10.5 minutes of execution, three unit shards at 6.8/6.4/6.1 and four e2e shards at 5.6 down to 4.7. Branch pushes now run vitest --changed against the diff base, and run the journeys only when the diff can reach the UI; main and merge_group run everything, so the guarantee that production never serves a commit its own CI has not passed is unchanged. Required check names in ruleset 25433342 are untouched."
     }
   ]
 }
