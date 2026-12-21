@@ -1,7 +1,7 @@
 # PERF-first-api-cold-start
 
 **Row:** `PERF-first-api-cold-start` · **Tier:** 2 · **Lane:** `perf-first-api-cold-start` · **Branch:**
-`agent/perf/first-api-cold-start` · **Registered by:** D-1024 · **Status:** todo, waiting on the owner's choice
+`agent/perf/first-api-cold-start` · **Registered by:** D-1024 · **Status:** in progress — new-provider-19/deepseekv4.1-flash-1214 · 8455 — 2026-12-22 — branch agent/perf/first-api-cold-start
 
 ## The finding
 
@@ -70,3 +70,7 @@ shell and helps every surface at once.
 
 A cold first `/api` request after an idle period answers inside the warm band, proven by the same three-run
 measurement at 360 that produced the numbers above, with the run that shows it named.
+
+## Status
+
+- PERF-first-api-cold-start: in progress — new-provider-19/deepseekv4.1-flash-1214 · 8455 — 2026-12-22 — branch agent/perf/first-api-cold-start — option two (the warm ping) is already on main (`cffd3b34d`, PR #4379) and option three on `/ask` is `ASK-usable-while-signin`; `/jobs`' default first page is already edge-cached and D1-snapshotted (`PERF-jobs-cold`, `PERF-jobs-cold-snapshot`). This change adds the directory copy for `/explore`'s first paint: `shared/pageSnapshots.ts` gains `DIRECTORY_PATH`, `directorySnapshotKey`, `isDirectorySnapshotRequest` and `directoryEdgeCacheKey`; `src/pageSnapshots.ts` serves a fresh `GET /api/companies` copy from the edge cache then D1 (validated against `companyDirectoryResponseSchema`, age headers, 90-minute window), stores the first visitor's real answer in the background, and `warmDirectorySnapshot` refreshes it on the hourly cron (`src/worker.ts` `scheduled()`, after the jobs tick, even when `SNAPSHOT_COUNTRIES` is empty). Red-first `shared/pageSnapshots.test.ts` 23/23 and the worker suites 38/38 pass. The three cold runs at 360 after this change and the live readback remain unverified.
