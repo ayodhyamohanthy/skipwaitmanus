@@ -158,6 +158,19 @@ describe("company directory contract", () => {
     expect(adminCompanyUpdateSchema.safeParse({ addDomains: ["wipro.co.in"], removeDomains: ["wipro.in"] }).success).toBe(true);
   });
 
+  it("a pathological name cannot make the slug regexes do polynomial work (CodeQL js/polynomial-redos)", () => {
+    // The real failure mode, not a theoretical one: a name that is a long run of separators. Before the input was
+    // bounded this took long enough to pin a request thread; now the worst case is a 256-character scan.
+    const startedAt = Date.now();
+    expect(deriveCompanySlug("-".repeat(5_000))).toBe("");
+    expect(deriveCompanySlug("_".repeat(5_000))).toBe("");
+    expect(deriveCompanySlug(" -".repeat(4_000))).toBe("");
+    expect(deriveCompanySlug(`${"-".repeat(3_000)}Acme Corp`)).toBe("acme-corp");
+    expect(deriveCompanySlug(`Acme Corp${"-".repeat(3_000)}`)).toBe("acme-corp");
+    expect(deriveCompanySlug("a".repeat(5_000))).toBe("a".repeat(48));
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+  });
+
   it("derives slugs and initials for admin-created companies", () => {
     expect(deriveCompanySlug("Go Neutrinos")).toBe("go-neutrinos");
     expect(deriveCompanySlug("  Tata Consultancy Services (TCS) ")).toBe("tata-consultancy-services-tcs");
