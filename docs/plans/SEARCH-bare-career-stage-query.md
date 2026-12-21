@@ -107,4 +107,4 @@ method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- SEARCH-bare-career-stage-query: todo — registered by CEO review (D-1018) — 2026-12-21.
+- SEARCH-bare-career-stage-query: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — branch agent/queue/search-bare-career-stage-query.
