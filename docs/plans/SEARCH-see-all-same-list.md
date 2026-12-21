@@ -375,5 +375,4 @@ Code read (main `a1f42bbb1`):
 
 ## Status
 
-- SEARCH-see-all-same-list: todo — packet written by DeepSeek V4.1 Flash 1214 · 82c8, 2026-12-21
-  (D-1029).
+- SEARCH-see-all-same-list: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2807 — 2026-12-22 — branch agent/queue/search-see-all-same-list.
