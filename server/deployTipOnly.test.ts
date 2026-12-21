@@ -31,42 +31,34 @@ describe("DEPLOY-tip-only", () => {
 });
 
 /**
- * DEPLOY-newest-tested (19 Dec, live run 1229): the resolve step's verdict reader was spliced into
- * `node -e` as a shell-quoted JSON literal, which the shell flattened into a string, so the first
- * candidate crashed the whole step with "want.every is not a function" and every later job was
- * skipped - no deploy at all. The list is an env var now, parsed as JSON, and this runs the real
- * script out of the workflow against the three answers it must give.
+ * DEPLOY-newest-tested-at-execution (21 Dec 2026): the resolution asks CI which main commit it last passed,
+ * in one API read, instead of walking back 60 commits looking for a green one. The walk stopped short of the
+ * newest green commit whenever merges outran CI, fell back to the run's own sha, and the release gate then
+ * waited its full 45 minutes on a CI run that never started (run 50705848703, target 0de747971, its CI run
+ * 50705064284 queued for 2705 s). This runs the reader out of the workflow against the answers it must give.
  */
-describe("DEPLOY-newest-tested: the candidate verdict reader", () => {
-  const script = /REQUIRED_CHECKS="\$required" node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
-  const REQUIRED = ["typecheck", "unit + component + route tests", "production build", "e2e journeys"];
-  const verdict = (checkRuns: unknown, required: string[] = REQUIRED) =>
+describe("DEPLOY-newest-tested: the resolution takes the newest commit CI passed", () => {
+  const script = /actions\/workflows\/ci\.yml\/runs\?branch=main&status=success&per_page=1"[\s\S]*?node -e '([\s\S]*?)'\)/.exec(workflow)?.[1];
+  const read = (answer: unknown) =>
     execFileSync(process.execPath, ["-e", script as string], {
-      input: JSON.stringify({ check_runs: checkRuns }),
-      env: { ...process.env, REQUIRED_CHECKS: JSON.stringify(required) },
+      input: typeof answer === "string" ? answer : JSON.stringify(answer),
       encoding: "utf8",
     }).trim();
 
-  it("reads the required list from the environment as JSON, never spliced into the script", () => {
-    expect(script, "the workflow must keep the verdict reader in a node -e").toBeTruthy();
-    expect(script).toContain('JSON.parse(process.env.REQUIRED_CHECKS||"[]")');
-    expect(script).not.toContain("$required");
+  it("asks CI for the newest successful run on main and splices no check list into the script", () => {
+    expect(script, "the workflow must keep the resolution reader in a node -e").toBeTruthy();
+    expect(workflow).toContain("/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
+    expect(script).not.toContain("REQUIRED_CHECKS");
   });
 
-  it("answers green only when every required check ran and passed", () => {
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })))).toBe("green");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "skipped" })))).toBe("green");
+  it("prints the newest successful run's commit", () => {
+    expect(read({ workflow_runs: [{ head_sha: "abc123", conclusion: "success" }, { head_sha: "def456" }] })).toBe("abc123");
   });
 
-  it("answers red on a failure, a cancellation or a required check that never ran", () => {
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: name === "e2e journeys" ? "failure" : "success" })))).toBe("red");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: name === "typecheck" ? "cancelled" : "success" })))).toBe("red");
-    expect(verdict(REQUIRED.slice(1).map((name) => ({ name, conclusion: "success" })))).toBe("pending");
-  });
-
-  it("answers pending while a check is still running, and never crashes on an empty list", () => {
-    expect(verdict([{ name: "typecheck", conclusion: null }])).toBe("pending");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })), [])).toBe("pending");
+  it("prints nothing when CI reports no successful run, so the step falls back to this run's commit", () => {
+    expect(read({ workflow_runs: [] })).toBe("");
+    expect(read({})).toBe("");
+    expect(read("not json")).toBe("");
   });
 });
 
