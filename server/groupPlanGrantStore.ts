@@ -211,12 +211,16 @@ export function createGroupPlanGrantStore(db: GroupPlanDb): GroupPlanGrantStore 
           receipts,
           async applyGrant(plan: Extract<GroupGrantPlan, { status: "grant" }>, now: Date) {
             const owner = requireWallet();
-            const sameTerm = owner.subscriptionId === plan.term.subscriptionId
-              && owner.subscriptionCurrentTermStart?.getTime() === plan.term.start.getTime();
+            const sameTerm = (owner.subscriptionId === plan.term.subscriptionId || owner.subscriptionId === null)
+              && owner.subscriptionCurrentTermStart?.getTime() === plan.term.start.getTime()
+              && owner.subscriptionCurrentTermEnd?.getTime() === plan.term.end.getTime()
+              && owner.plan === planOf(allocation.plan);
             if (!sameTerm) {
+              // GROUP-qa gap 1: the shared group subscription id is never stored on a candidate wallet
+              // (tokenBalances.subscriptionId is unique); the seat term is bound by plan and term dates.
               const changed = await tx.update(tokenBalances).set({
                 plan: planOf(allocation.plan),
-                subscriptionId: plan.term.subscriptionId, subscriptionStatus: "active", subscriptionCurrency: plan.currency,
+                subscriptionId: null, subscriptionStatus: "active", subscriptionCurrency: plan.currency,
                 subscriptionCurrentTermStart: plan.term.start, subscriptionCurrentTermEnd: plan.term.end, updatedAt: now,
               }).where(and(eq(tokenBalances.id, owner.id), eq(tokenBalances.userId, owner.userId),
                 owner.subscriptionId === null ? isNull(tokenBalances.subscriptionId) : eq(tokenBalances.subscriptionId, owner.subscriptionId)));
