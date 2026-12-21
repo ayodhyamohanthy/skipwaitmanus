@@ -232,7 +232,12 @@ export default function MyCompanyInbox() {
       if (recovered) { accepted(recovered); return; }
       // A declined attempt closes the sheet so the poster sees the plain error beside the request.
       if (decision === "declined") setPassOpen(false);
-      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you." : message);
+      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed";
+      setError(message.includes("no longer available")
+        ? decision === "approved"
+          ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you."
+          : "Pass failed - Another employee accepted this request a moment earlier. Nothing changed for you."
+        : message);
     }
     finally { setWorking(false); }
   };
