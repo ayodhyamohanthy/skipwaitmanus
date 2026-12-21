@@ -42,8 +42,9 @@ concurrency:
 permissions:
   contents: write
   issues: write
-  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748).
-  actions: read
+  # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748), and resolve-target
+  # cancels the Deploy API runs waiting behind it (DEPLOY-supersede-queued).
+  actions: write
 
 jobs:
   # DEPLOY-tip-only: a push to main starts one run per commit, and this workflow
@@ -76,6 +77,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # DEPLOY-supersede-queued: a run waiting behind this one would ship the same commit or skip, and it
+      # holds a runner slot the queue needs - on 21 Dec 2026 the Actions queue was 46 deep with nine
+      # docs-only CI runs in front of it. Because this run resolves its target from the live tip, every
+      # waiting run is superseded the moment this one starts. Only waiting runs are cancelled: the run in
+      # flight is never touched, because its migrate-db and source-retirement steps must finish.
+      - name: Supersede queued deploys
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          ids=$(curl -sS --max-time 20 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy-api.yml/runs?per_page=20" \
+            | CURRENT_RUN_ID="$CURRENT_RUN_ID" node scripts/deploySupersedeQueued.mjs)
+          if [ -z "$ids" ]; then echo "no waiting Deploy API run to supersede"; fi
+          for id in $ids; do
+            echo "cancelling superseded Deploy API run $id"
+            curl -sS --max-time 20 -o /dev/null -w "cancel %{http_code}\n" -X POST \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel"
+          done
       - id: tip
         env:
           # On the workflow_run path this run is triggered by CI finishing, and github.sha is the
@@ -97,12 +124,19 @@ jobs:
           # the tip until a commit has every required check green keeps the guarantee exactly as it is — the
           # commit deployed has passed its own CI — and makes production converge on main instead of trailing.
           required='["typecheck","unit + component + route tests","production build","e2e journeys"]'
-          # The walk starts at the commit CI just passed on, so a workflow_run deploy resolves to its
-          # own commit; it still walks back as the safety net for a commit whose checks are missing.
-          start=$HEAD_SHA
-          if ! git merge-base --is-ancestor "$start" origin/main 2>/dev/null; then start=$(git rev-parse origin/main); fi
+          # DEPLOY-resolve-once-at-execution: the walk starts at the LIVE TIP, not at the commit this run was
+          # queued for. A dispatched run waits for a runner and main moves while it waits, so anchoring on its
+          # own sha shipped whatever was newest when it was dispatched: run 50682440121 deployed 9b410c914
+          # while main was already bc9625c8a, and production trailed main by the dispatch wait plus CI latency
+          # (measured 21 Dec 2026: the newest green commit sat 14 first-parent merges behind the tip).
+          # Anchoring on the tip ships the newest commit whose own CI is green at the moment this job runs: the
+          # same guarantee (nothing untested ships) with production converging on main instead of trailing it.
+          # The walk depth covers the whole CI lag, so a tip that is still testing does not push the target
+          # below the newest green commit; the first green candidate wins, so the usual cost is a handful of
+          # API reads.
+          start=$(git rev-parse origin/main)
           target=""
-          for candidate in $(git rev-list --first-parent -n 25 "$start"); do
+          for candidate in $(git rev-list --first-parent -n 60 "$start"); do
             verdict=$(curl -sS --max-time 20 \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \
@@ -112,7 +146,7 @@ jobs:
             if [ "$verdict" = "green" ]; then target=$candidate; break; fi
           done
           if [ -z "$target" ]; then
-            echo "::warning::no commit among the newest 25 on main has green CI yet; falling back to this run's commit"
+            echo "::warning::no commit among the newest 60 on main has green CI yet; falling back to this run's commit"
             target=$HEAD_SHA
           fi
           echo "deploy target: $target"
