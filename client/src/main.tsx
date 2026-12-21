@@ -25,6 +25,7 @@ import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
 import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
+import { drainUnusedPrefetch } from "./lib/prefetchDrain";
 
 // PERF-phone-budget-2500 (issue 2239): the install, push and badge UI is not needed for the first
 // paint; loading it on demand keeps it out of the entry bundle.
@@ -220,4 +221,4 @@ function revealAfterFirstCommit() {
   const observer = new MutationObserver(() => { observer.disconnect(); revealWhenFontsReady(); });
   observer.observe(rootEl, { childList: true });
 }
-void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit()});
+void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000)});
