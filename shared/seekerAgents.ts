@@ -622,6 +622,14 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
 /**
+ * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
+ * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
+ * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
+ */
+export const agentCompanyBonusReportResponseSchema = z.strictObject({ ok: z.literal(true) });
+export type AgentCompanyBonusReportResponse = z.infer<typeof agentCompanyBonusReportResponseSchema>;
+
+/**
  * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker credit summary as the
  * agent route returns it — the same `CreditSummary` fields the person's `/api/credits/summary`
  * answers (dates ISO strings), plus the optional fail-open open-ask `slots`; never a user id,
@@ -731,6 +739,8 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-978 (AGENT-ACT-company-bonus-report): reporting a wrong company referral-bonus figure needs the `send` scope. */
+  companyBonusReportScope: "This agent cannot report company bonus figures",
   /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
   landedJourneyScope: "This agent cannot send your thank-you",
   /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */
