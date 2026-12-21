@@ -177,6 +177,12 @@ export async function fetchJobBoard(
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
   }
+  if (source.provider === "jobtech") {
+    // JobTech has no host-style board token: the source row carries the employer
+    // name in boardToken, which the JobSearch API filters by.
+    const { fetchJobTechJobs } = await import("./officialFeeds");
+    return fetchJobTechJobs(source.boardToken, opts);
+  }
   return { ok: false, reason: "invalid_input" };
 }
 
