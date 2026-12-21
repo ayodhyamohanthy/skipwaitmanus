@@ -127,3 +127,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 ## Status
 
 - REFER-verify-429-wait-copy: todo — registered by CEO review (D-1016) — 2026-12-21.
+- Reopened 22 Dec 2026 (CEO review, D-1042): reconciliation PR #4364 (`3bb51e243`) marked the row `done` after its landed report named PR #4344 (`b69ed26f7`), the docs-only D-1016 registration PR; the fix is not on main (`client/src/pages/goal/verify/GoalVerify.tsx:34,253` still hardcodes the 15-minute `LOCKED_MESSAGE` on a 429), the task row JSON and this packet still say `todo`, and no build PR exists. The row is back to `todo` for the build.
