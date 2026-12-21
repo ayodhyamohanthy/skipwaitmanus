@@ -331,15 +331,6 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: groupPlanJobs.email,
   },
   {
-    // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
-    // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
-    name: "open-referrals-sweep",
-    description: "Closes open referral interests after 14 days and emails each seeker at most one interest notice per UTC day; nothing while the OPEN switch is off",
-    windowMs: 60 * MINUTE,
-    leaseMs: 10 * MINUTE,
-    run: createOpenReferralsSweep(),
-  },
-  {
     // OUTCOME-capture-wire (D-558, D-985): the timed 14/30/60-day one-tap "any news?" prompt after Referred.
     // Sits before the two top-tier search sweeps so those remain last.
     name: "outcome-capture-sweep",
@@ -347,6 +338,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createOutcomeCaptureSweep(),
+  },
+  {
+    // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
+    // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
+    name: "open-referrals-sweep",
+    description: "Closes open referral interests after 14 days and emails each seeker at most one interest notice per UTC day; nothing while the OPEN switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createOpenReferralsSweep(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
