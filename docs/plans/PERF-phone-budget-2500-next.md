@@ -42,4 +42,4 @@ Remaining cold-load boundary on `/explore` (local trace after PR #4126): entry b
 
 ## Status
 
-- PERF-phone-budget-2500-next: todo — registered by D-975 (follow-up to D-941/D-943, PR #4126, 2026-12-21).
+- PERF-phone-budget-2500-next: in progress — DeepSeek V4.1 Flash · 0fb1 — 2026-12-21 — branch agent/queue/perf-phone-budget-2500-next
