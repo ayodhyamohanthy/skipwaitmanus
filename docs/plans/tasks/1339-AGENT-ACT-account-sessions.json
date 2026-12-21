@@ -1,0 +1,28 @@
+{
+  "id": "AGENT-ACT-account-sessions",
+  "title": "An agent acting for a signed-in person cannot list the person's signed-in devices or sign one out: the session routes are session-only and the agent API has no account-sessions route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-account-sessions.md",
+  "tier": 2,
+  "lane": "agent-act-account-sessions",
+  "branch": "agent/queue/agent-act-account-sessions",
+  "status": "todo",
+  "syncedTo": "D-1005",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/accountSessions.ts",
+    "server/accountSessions.test.ts",
+    "server/_core/index.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentAccountSessions.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-account-sessions.md",
+    "docs/plans/tasks/1339-AGENT-ACT-account-sessions.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1005 CEO review (agent readiness, D-443; D-141, D-178, D-153, D-437, D-547, D-434, D-200, D-085): code read 21 Dec 2026 (main b5dae50c0): the live signed-in Settings -> Account surface Where you're signed in (client/src/pages/goal/settings/accountPanels.tsx:12-40, mounted at AccountSection.tsx:88,172; settingsApi.ts:225-234 calls GET /api/account/sessions, DELETE /api/account/sessions/:id and POST /api/account/sessions/revoke-others) is session-only (server/accountSessions.ts:117-195, deps.resolveIdentity at :120; 401 Sign in to manage your sessions without a session; WorkOS hosted sessions via listOwnSessions :29-40, describeUserAgent :20-27, LAG_NOTE :54; wiring server/_core/index.ts:317-323), while the agent grant surface has no session route (server/seekerAgentRoutes.ts registers 101 /api/agent/v1/* routes, none for account sessions; server/seekerAgentDeps.ts carries no session source; shared/seekerAgents.ts AGENT_ERROR has no sessions scope; client/public/llms.txt:51,66 names no session route and unlike account deletion, payment receipts, WhatsApp alerts and safety reports does not declare device sessions person-only). Live 21 Dec 2026: GET /api/account/sessions, DELETE /api/account/sessions/1 and POST /api/account/sessions/revoke-others with no session 401 Sign in to manage your sessions; GET /api/agent/v1/account/sessions and POST /api/agent/v1/account/sessions/1/revoke 404 Not found; control GET /api/agent/v1/me with the unknown swa_ bearer 401 This agent key is not valid. Fix per packet docs/plans/AGENT-ACT-account-sessions.md: export the minimal shared list/revoke helpers from server/accountSessions.ts (same listOwnSessions ownership check, revokeOtherSessionProofs, WorkOS revokeSession and account.session_revoked record; person routes unchanged); add GET /api/agent/v1/account/sessions (any live grant, { sessions: [{ id, device, lastActive, signedInAt }], note: LAG_NOTE }, never a current flag, userAgent, IP, email or WorkOS subject) and POST /api/agent/v1/account/sessions/:sessionId/revoke (send scope, 403 sessionsScope without it, owner-only 404 sessionNotAvailable for unknown/other/ended ids, 200 { revoked: 1, pendingProofsCancelled, note: LAG_NOTE }, 503 sessionManagementUnavailable when the session service is unavailable) behind deps.enabled(), agentGuard and a 30/min route limiter, with audit events that carry no device label, user-agent, IP, email or subject id; leave Sign out everywhere else out of the agent API (no current device); wire accountSessions in server/seekerAgentDeps.ts and share the lazy WorkOS client and listWorkosSubjectsForUser in server/_core/index.ts; add strict response schemas and AGENT_ERROR.sessionsScope/sessionNotAvailable/sessionManagementUnavailable in shared/seekerAgents.ts; red-first tests in server/seekerAgentAccountSessions.test.ts; document the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts. No schema, migration, new scope, switch, environment key, dependency, price, money, refund, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-ACT-account-sessions.md. Re-registers the gap from closed PR #4228 (closed without merging; no row on main) as fresh D-1005 and task 1339."
+}
