@@ -35284,6 +35284,7 @@
         "scripts/prerender-public-pages.tsx",
         "client/src/pages/CompanyClaim.tsx",
         "scripts/agentReadPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
         "client/src/pages/CompanyClaim.test.tsx",
         "docs/plans/QUALITY-newer-routes-identity.md",
         "docs/plans/tasks/1363-QUALITY-newer-routes-identity.json",

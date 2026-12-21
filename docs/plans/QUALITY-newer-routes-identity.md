@@ -58,6 +58,9 @@ D-153 truth, D-437 10/10). No open row or pull request covers it (board and open
 - **`scripts/agentReadPublicPages.test.ts`**: extend `ENTRY` with the four routes and add the plain-fetch
   assertions (own title, canonical, h1, facts, matching JSON-LD, `noindex, follow`, absent from the
   sitemap); keep the existing 15-route assertions green.
+- **`scripts/prerenderOutput.test.ts`**: list nested prerendered HTML files (a directory walk, so the
+  new nested entry pages `/company/claim`, `/referrer/find-candidates` and `/referrer/wall-link` count);
+  keep the shell-file exclusions and every other assertion unchanged.
 - **`client/src/pages/CompanyClaim.test.tsx`** (red first): rendering `/company/claim` sets
   `document.title` to "Claim your company · skipwait.me" and the canonical to
   `https://skipwait.me/company/claim`; the dashboard route sets its own title and noindex, not the home
