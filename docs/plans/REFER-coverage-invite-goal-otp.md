@@ -129,4 +129,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-coverage-invite-goal-otp: todo — registered by CEO review (D-990) — 2026-12-21.
+- REFER-coverage-invite-goal-otp: in progress — DeepSeek V4.1 Flash 1214 · cb01 — 2026-12-21 — branch agent/queue/refer-coverage-invite-goal-otp.
