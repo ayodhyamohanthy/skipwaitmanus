@@ -109,4 +109,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-queue-decline-race-copy: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/refer-queue-decline-race-copy
+- REFER-queue-decline-race-copy: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/refer-queue-decline-race-copy — built: `client/src/pages/MyCompanyInbox.tsx` now maps the "no longer available" race by decision — approved keeps the pinned "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you."; declined answers "Pass failed - Another employee accepted this request a moment earlier. Nothing changed for you." (no money term); red-first tests: `client/src/pages/myCompanyInbox.postRules.test.tsx` (decline refused asserts Pass failed, no "Accept failed", no "charged", keeps the request and Accept & connect) and `client/src/pages/myCompanyInbox.pendingStates.test.tsx` (new pass-race case beside the pinned accept-race case); 10 myCompanyInbox suites 81 tests pass, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass.
