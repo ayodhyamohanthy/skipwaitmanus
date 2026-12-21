@@ -35407,6 +35407,27 @@
         "docs/DECISIONS.md"
       ],
       "note": "D-470/D-324 picker defect repair (D-372, D-202, D-085): measured 22 Dec 2026 21:59Z-22:45Z, claim attempts on the shared clone and on a fresh full clone of main 782f40d68 each ended after three snapshot rereads in 'STOP: authoritative refs kept changing' (exit 2), while reports landed on agent/reports/log every 1-5 minutes; last claim/heartbeat marker on origin was ~99 minutes old. requireCurrentRefs (scripts/next-task.mjs:580-603) compares the whole shared report log exactly for every scoped write, so another task's report appended during the 1.5-2 minute read invalidates the write; reportParentFor (:1419-1445, D-372) already tolerates this for the report command only. Fix per packet docs/plans/PICKER-claim-report-tolerance.md: add adoptUnrelatedReportAppends(scope) and call it in requireCurrentRefs when the only moved scoped ref is agent/reports/log: fetch the log, prove append-only history (fast-forward, no merges) of file-free recognized Report markers with a non-empty who and a task id outside scope.taskIds, then adopt the new sha; creation, same-task, unknown, file-changing, merge, rewritten or unreadable history still throws RefSnapshotChanged. Red-first cases in scripts/nextTaskAuthoritativeRefs.test.ts (claim proceeds while another task's reports keep arriving; same-task report still stops; non-report commit still stops). No product, route, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-claim-report-tolerance.md."
+    },
+    {
+      "id": "JOBS-successfactors-partial-completeness",
+      "title": "A SuccessFactors read that fails after page 0 or stops on the 400-page guard or the two-changed-page stop before the portal's own total is returned as complete, so the catalog publishes a truncated list instead of failing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-successfactors-partial-completeness.md",
+      "tier": 2,
+      "lane": "jobs-successfactors-partial-completeness",
+      "branch": "agent/queue/jobs-successfactors-partial-completeness",
+      "status": "todo",
+      "syncedTo": "D-1041",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobSources/successFactors.ts",
+        "server/jobSources/successFactors.test.ts",
+        "docs/plans/JOBS-successfactors-partial-completeness.md",
+        "docs/plans/tasks/1359-JOBS-successfactors-partial-completeness.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change."
     }
   ]
 }
