@@ -5,7 +5,7 @@
 | Task / tier | `JOBS-official-feeds-wire` / Tier 2 |
 | Lane / branch | `jobs-official-feeds-wire` / `agent/queue/jobs-official-feeds-wire` |
 | Packet | `docs/plans/JOBS-official-feeds-wire.md` |
-| Checked | main `6d2f2a349`, D-997 |
+| Checked | main `6d2f2a349`, D-999 |
 | Depends on | none (`JOBS-sources-official-feeds` is done) |
 
 ## Why
@@ -78,5 +78,5 @@ main and keeps both changes.
 
 ## Status
 
-- `JOBS-official-feeds-wire`: registered by CEO review D-997 on 21 Dec 2026 (main `6d2f2a349`);
+- `JOBS-official-feeds-wire`: registered by CEO review D-999 on 21 Dec 2026 (main `6d2f2a349`);
   build not started.
