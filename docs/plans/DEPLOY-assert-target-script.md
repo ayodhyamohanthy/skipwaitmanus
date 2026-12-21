@@ -96,4 +96,4 @@ change.
 
 ## Status
 
-- DEPLOY-assert-target-script: todo — registered by CEO review (D-1030), 2026-12-21.
+- DEPLOY-assert-target-script: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · dab6 — 2026-12-22 — branch agent/queue/deploy-assert-target-script
