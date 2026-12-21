@@ -53,6 +53,9 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
     deleteJobSource: vi.fn(async (id: number) => ({ deleted: id === 5, jobs: 0 })),
     findSourceById: vi.fn(async (id: number) => id === 5
       ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "unverified" as const, lastFetchedAt: null, lastCount: null }
+      : id === 9
+      // The row a create just made: never synced, which is what the publish step reads back to start from.
+      ? { id: 9, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified" as const, lastFetchedAt: null, lastCount: 24 }
       : null),
     markSourceVerified: vi.fn(async (id: number, proof: { lastCount: number; lastFetchedAt: Date }) => id === 5
       ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" as const, lastFetchedAt: proof.lastFetchedAt, lastCount: proof.lastCount }
@@ -84,7 +87,7 @@ describe("POST /api/admin/job-sources reads the board before it is created (D-57
     expect(res.status).toBe(201);
     expect(store.createJobSource).toHaveBeenCalledWith({
       companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
-      status: "verified", lastCount: 24, lastFetchedAt: new Date("2026-10-25T11:30:00Z"),
+      status: "verified", lastCount: 24, lastFetchedAt: null,
     });
     expect(res.body.source.status).toBe("verified");
     expect(res.body.source.jobs).toBe(24);
@@ -408,17 +411,40 @@ describe("POST /api/admin/job-sources (D-174-job-catalog)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("registers a source as verified only because the board answered, and records what it held", async () => {
+  it("registers a source as verified only because the board answered, and records what it held without claiming a fetch", async () => {
     // JOBS-sources-review: this used to assert "unverified - verification is a human step". The sync reads only
     // verified and failing sources and no route could verify one, so a source attached here was never fetched at all.
+    // PERF-source-never-synced: lastFetchedAt is now null here on purpose. The proof read the board; it did not
+    // publish its jobs, and stamping lastFetchedAt made the source read as fetched-and-quiet (three hours' wait)
+    // and sort behind every never-fetched and busy board, so a verified source could sit empty for hours.
     const { app, store } = appWith();
     const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
     expect(res.status).toBe(201);
     expect(res.body.source.status).toBe("verified");
     expect(store.createJobSource).toHaveBeenCalledWith({
       companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
-      status: "verified", lastCount: 3, lastFetchedAt: new Date("2026-10-25T11:30:00Z"),
+      status: "verified", lastCount: 3, lastFetchedAt: null,
     });
+  });
+
+  it("publishes the board the proof just read, through the sweep's own write path (PERF-source-never-synced)", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app, store, maybeRefresh } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(201);
+    // The proof read the board; publishing it is what stops a new source sitting verified and empty until the sweep.
+    expect(store.findSourceById).toHaveBeenCalledWith(9);
+    expect(maybeRefresh).toHaveBeenCalledTimes(1);
+    expect(maybeRefresh).toHaveBeenCalledWith(expect.objectContaining({ id: 9, boardToken: "acme", lastFetchedAt: null }));
+  });
+
+  it("publishes on verify too, and publishes nothing while the catalog switch is off", async () => {
+    const verified = appWith();
+    expect((await request(verified.app).post("/api/admin/job-sources/5/verify")).status).toBe(200);
+    expect(verified.maybeRefresh).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
+    const off = appWith({ enabled: false });
+    expect((await request(off.app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" })).status).toBe(201);
+    expect(off.maybeRefresh).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown field in the body", async () => {

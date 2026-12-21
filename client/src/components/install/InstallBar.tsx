@@ -162,16 +162,29 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     if (typeof document === "undefined" || !showing) return undefined;
     const node = boxRef.current;
     if (!node) return undefined;
+    // Measure the bar's TOP, not its height (owner, 21 Dec 2026). The bar's bottom edge must equal the bottom
+    // navigation's top edge at every width. Deriving it from the height alone was right at 360 and 390 by
+    // coincidence and wrong at 320, where the tab bar is 56 tall but the bar landed at the viewport bottom and
+    // covered the tabs: the height rule also dropped the offset whenever the bar's bottom was not already flush
+    // with the viewport, which is exactly the case a shorter screen produces.
     const apply = () => {
       const bottomBar = document.querySelector<HTMLElement>("[data-goal-bottom-bar]");
       const rect = bottomBar?.getBoundingClientRect();
-      const height = rect && rect.height > 0 && rect.bottom >= window.innerHeight - 2 ? Math.round(rect.height) : 0;
-      node.style.bottom = height > 0 ? `calc(${height}px + env(safe-area-inset-bottom, 0px))` : "env(safe-area-inset-bottom, 0px)";
+      const offset = rect && rect.height > 0 ? Math.max(0, Math.round(window.innerHeight - rect.top)) : 0;
+      node.style.bottom = offset > 0 ? `calc(${offset}px + env(safe-area-inset-bottom, 0px))` : "env(safe-area-inset-bottom, 0px)";
     };
     apply();
+    // The navigation can mount after the bar on a cold load, so re-measure once the frame has painted and
+    // whenever the navigation changes size.
+    const frame = window.requestAnimationFrame(apply);
+    const bottomBar = document.querySelector<HTMLElement>("[data-goal-bottom-bar]");
+    const observer = typeof ResizeObserver === "function" && bottomBar ? new ResizeObserver(apply) : null;
+    if (observer && bottomBar) observer.observe(bottomBar);
     window.addEventListener("resize", apply);
     window.addEventListener("orientationchange", apply);
     return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener("resize", apply);
       window.removeEventListener("orientationchange", apply);
     };

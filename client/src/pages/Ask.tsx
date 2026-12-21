@@ -1,9 +1,10 @@
 // The ask composer as a page, redesigned to the doctrine (D-048-p3-live-review-find;
 // contract proposed in docs/plans/GOAL_UI_MIGRATION.md): the W1 drawer's
 // anatomy at full width under the goal line ("Get referred.", or "Get referred
-// at <Company>." once the ask's company resolves). While sign-in resolves,
-// an auth-loading frame renders instead of the composer (packet item 5) — a
-// signed-out visitor never sees a form that cannot send yet. The cost line
+// at <Company>." once the ask's company resolves). While sign-in resolves the
+// form is usable and only the commit waits (owner, 21 Dec 2026; packet item 5's
+// rule — a send under an unresolved identity is never offered — kept whole).
+// The cost line
 // and the refund rules sit inside the single "Your next step" block beside
 // one black Send ask from the first moment (no drip pricing), with the full
 // money sentence beside them. The form, draft, caps and the live send come
@@ -109,24 +110,22 @@ export default function Ask() {
   const sent = composer.sent;
   const companyName = composer.discoveredCompany?.name ?? company?.name;
   const goalLine = companyName ? `Get referred at ${companyName}.` : "Get referred.";
-  // While sign-in resolves, the composer must not render (packet item 5): the
-  // signed-out form exists for reading, but a send under an unresolved
-  // identity is never offered — the frame says what is happening instead.
-  if (!isLoaded) {
-    return (
-      <GoalAppShell active="find" pageTitle="Ask for a referral">
-        <div data-skipwait-screen="ask-auth-loading" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6" aria-busy="true">
-          <p role="status" className="text-g-body text-g-ink-2">Checking sign-in — one moment.</p>
-        </div>
-      </GoalAppShell>
-    );
-  }
+  // While sign-in resolves the form renders and only the commit waits (owner, 21 Dec 2026): the job link, the
+  // resume block and the reasons do not depend on who is signed in, so they are usable from the first paint;
+  // the send button, the cost line and the "you'll sign in" copy do, so they wait for the answer and say what
+  // is being checked instead of guessing. Packet item 5 still holds: no send is offered under an unresolved
+  // identity. Measured on the live site, this state held for up to 9.2 s (a cold API container start), and an
+  // empty frame with no way back was the worst version of it.
+  const authPending = !isLoaded;
   return (
     <GoalAppShell active="find" pageTitle="Ask for a referral">
       <div data-skipwait-screen="ask" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <Link href={company ? `/explore/${company.slug}` : "/explore"} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
           <ArrowLeft aria-hidden="true" className="size-4" />{company ? company.name : "All companies"}
         </Link>
+        {authPending ? (
+          <p role="status" data-testid="ask-auth-pending" className="mt-4 text-g-body text-g-ink-2">Checking sign-in — fill this in now; sending waits for it.</p>
+        ) : null}
 
         {sent ? (
           <div className="mt-8" role="status">
@@ -157,12 +156,12 @@ export default function Ask() {
               ) : null}
               <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
-              {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
+              {!authPending && !composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
             </div>
             <SkippyEntry className="mt-3" />
 
             <div className="mt-8 grid gap-6">
-              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} />
+              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} authPending={authPending} />
               {composer.postRules.length > 0 ? (
                 <PostRulesGate
                   rules={composer.postRules}
@@ -175,10 +174,10 @@ export default function Ask() {
             </div>
 
             <div className="mt-8">
-              <GoalNextStep reason={composer.cost.detail}>
+              <GoalNextStep reason={authPending ? "Sending waits until sign-in is checked." : composer.cost.detail}>
                 {/* Packet item 5: the page says which file is attached before sending. */}
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
-                <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{composer.cost.line}</p>
+                <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{authPending ? "The cost and your balance show once sign-in is checked." : composer.cost.line}</p>
                 <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
                 {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
@@ -191,7 +190,9 @@ export default function Ask() {
                     {composer.draftState === "saved" ? "Draft saved" : "Save draft"}
                   </GoalButton>
                 ) : null}
-                {composer.topUp ? (
+                {authPending ? (
+                  <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" disabledReason="Checking sign-in">Checking sign-in…</GoalButton>
+                ) : composer.topUp ? (
                   <GoalButton asChild variant="primary" touch="large" className="max-gdesk:w-full">
                     <Link href={composer.topUp?.href ?? ADD_CREDITS_HREF} onClick={composer.onTopUp}>{ADD_CREDITS_LABEL}</Link>
                   </GoalButton>
@@ -217,7 +218,7 @@ export default function Ask() {
   );
 }
 
-function AskFields({ composer, company, companies, getToken }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null> }) {
+function AskFields({ composer, company, companies, getToken, authPending }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null>; authPending?: boolean }) {
   const linkId = useId();
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
@@ -271,7 +272,7 @@ function AskFields({ composer, company, companies, getToken }: { composer: AskCo
           hint={{ icon: Lock, text: composer.resumeView ? "Shared after a referrer accepts" : "Add the resume you want a referrer to see", tone: "muted" }}
           error={composer.resumeError || undefined}
         >
-          {!composer.signedIn ? (
+          {!composer.signedIn && !authPending ? (
             <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
           ) : composer.resumeView ? (
             <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline bg-g-surface-sunken py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
