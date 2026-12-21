@@ -10477,7 +10477,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-job-title-word-company.md",
       "syncedTo": "D-802",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
