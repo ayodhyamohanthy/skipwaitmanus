@@ -510,6 +510,23 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         console.error("[Chargebee] subscription entitlement error", error);
         return res.status(500).json({ error: "Subscription synchronization retry required" });
       }
+      // PAY-event-log (owner, 22 Dec 2026): a subscription changing state leaves a trace in the activity log, not only
+      // in the current state. If a customer disputes a cancellation, the moment it changed is the evidence, and until
+      // this row existed the only thing we held was what the wallet says now. One row per event, applied, parked or
+      // dropped, carrying the provider's event id and the outcome so a support read can follow the thread.
+      const eventOutcome = obligations.subscription as { status?: string; reason?: string } | undefined;
+      record({
+        action: "billing.subscription_event",
+        outcome: eventOutcome?.status === "applied" ? "success" : "failure",
+        resourceType: "chargebee_subscription",
+        resourceId: subscription.subscriptionId,
+        metadata: {
+          eventId: subscription.eventId,
+          eventType: subscription.eventType,
+          status: eventOutcome?.status ?? "unknown",
+          reason: eventOutcome?.reason ?? null,
+        },
+      });
       // D-067: an event that was recorded and granted nothing because of its plan reaches a human.
       // A retired Pro/Max item price, or a wallet/intent still stored as Pro/Max (plan_retired), is
       // cancelled and refunded in Chargebee. Any other price skipwait.me cannot place (unsupported_plan,
