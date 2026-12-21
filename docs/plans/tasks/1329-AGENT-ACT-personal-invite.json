@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-personal-invite",
+  "title": "An agent acting for a signed-in person cannot get their personal invite link: the /share personal invite link route is session-only and the agent API has no personal-invite route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-personal-invite.md",
+  "tier": 2,
+  "lane": "agent-act-personal-invite",
+  "branch": "agent/queue/agent-act-personal-invite",
+  "status": "todo",
+  "syncedTo": "D-983",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentPersonalInvite.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-personal-invite.md",
+    "docs/plans/tasks/1329-AGENT-ACT-personal-invite.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-983 CEO review (agent readiness, D-443; D-561, D-450, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9bf2822d1): the live signed-in action on /share (client/src/App.tsx:283 -> client/src/pages/ShareHub.tsx:2-5 -> client/src/pages/goal/seeker-small/GoalShareHub.tsx:87-94) gets the person's personal invite link from GET /api/personal-invites/me and offers Copy link, email invite and social shares; /invite reads the same route (client/src/components/referrer-home/referrerData.ts:389-390, GoalInvite.tsx:105); server/privateReferralRoutes.ts:1535-1546 checks the session identity only (401 Sign in to create your personal invite link; 503 when dep missing; 200 { invite, locked: false } no-store) and is wired to db.getOrCreatePersonalReferralInvite (server/_core/index.ts:420), which returns the caller's own row or inserts r<userId>-<8 hex> once (server/db.ts:6215-6228; unique inviterUserId drizzle/schema.ts:2065-2070; D-561 issues it to every account, D-450 keeps the 1-and-1 friend reward). Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/personal-invites/me 401 Sign in to create your personal invite link; GET /api/agent/v1/personal-invite, /api/agent/v1/personal-invites and /api/agent/v1/invite each 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid; GET /share 200. The grant surface (server/seekerAgentRoutes.ts, 97 /api/agent/v1/* routes) has no personal-invite route; the existing invite-link route (POST /api/agent/v1/requests/:requestId/invite-link, D-895) is a waiting request's one-time invite link on a different store; shared/seekerAgents.ts has no schema or error; server/seekerAgentDeps.ts:244 has no personal-invite dep; client/public/llms.txt:51,66 do not mention the personal invite link; no open row or PR covers it and no decision rules it person-only. Fix per packet docs/plans/AGENT-ACT-personal-invite.md: add GET /api/agent/v1/personal-invite behind deps.enabled(), agentGuard and a route-level rate limit, any live grant, calling the same getOrCreatePersonalReferralInvite for grant.userId, 200 no-store { invite: { inviteCode } } via a strict shared schema, 503 AGENT_ERROR.personalInviteUnavailable on missing dep/store failure, audit event without the code; wire personalInvite in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPersonalInvite.test.ts; document the route in client/public/llms.txt and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools unchanged. Packet docs/plans/AGENT-ACT-personal-invite.md."
+}

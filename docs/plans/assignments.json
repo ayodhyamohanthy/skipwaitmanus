@@ -10259,6 +10259,29 @@
       "epic": "D-212"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-bug-post-fix-evidence.md",
+      "syncedTo": "D-993",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PICKER-bug-post-fix-evidence",
+      "title": "Bug-issue fix evidence is read only from the newest 100 closed PRs, so #2665, #3632 and #3633 — still failing 390 slow-4G QA on releases containing their merged fixes — read done and are never re-offered",
+      "lane": "picker-bug-post-fix-evidence",
+      "branch": "agent/queue/picker-bug-post-fix-evidence",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskBugPostFix.test.ts",
+        "scripts/nextTaskBugIssues.test.ts",
+        "docs/plans/PICKER-bug-post-fix-evidence.md",
+        "docs/plans/tasks/1290-PICKER-bug-post-fix-evidence.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-993 CEO review (D-515 stand-in, open bug/incident issues focus; D-512, D-548, D-409, D-324, D-373 (6), D-437, D-434, D-200, D-085): scheduled Live QA run 50625460050 (2026-12-20T12:31:17Z, head 90126bb31, first network run after D-848 c62622195) failed its network job on release API 47fb0d2009d57b06c929d75656ef3399380457b7, web cb156940c7b8b99cb02c63b44bb9074c69a4988f; summary.json: /jobs 390 LCP 7564 ms, commit usable 7561 ms (#3633 open, bug+automated); /explore/wipro 390 commit usable 5613 ms, LCP 2752 ms (#3632 open); /requests 390 LCP 7748 ms, commit usable 6960 ms (#2665 open); /, /explore, /sign-in, /offline pass; QA filer comments at 12:33:44-45Z say Still failing with Release API 47fb0d20 web cb156940. Merged fixes are ancestors of both release SHAs: PR #3618 c3da55d03, #3620 2cdd8b182, #3625 e6587d164, #3659 62cb2d068, #3668 b44544221 (PERF-jobs-cold), #2877 c3254be37 (PERF-explore-lcp), #2891 6906d1615 (PERF-requests-usable), #3271 346dd7056 (BUG-2665 data reads). Picker board on main eac9ceaab lists BUG-2665, BUG-3632, BUG-3633 as done and origin has no -r1 round branch; the same --claim handed this session the CEO review because nothing was left. Cause: scripts/next-task.mjs:1506 reads closed PRs only from /pulls?state=closed&sort=updated&direction=desc&per_page=100 (one page) and augmentBugIssueTasks (:1046) builds mergedPulls from it; on 20 Dec the page held PRs #3909-#4063 so #2665 own fix PR #3271 (merged 2026-12-18T13:32:22Z) is absent, bugIssueFixEvidence (scripts/nextTaskCore.mjs:296-303) falls back to merged PR #3987 that mentions #2665 (files docs/plans/QA-scheduled-capture-starvation.md, scripts/live-qa* only), postFixFailureProven (:328-339) sees no deployed path and returns false so no round is created (:1107-1118). #3632 own-branch PR #3643 changed only docs and QA scripts (QA-automated-testers.md, live-qa-network.mjs, liveQaNetwork.test.ts) and #3633 open PR #3644 says Superseded: PR #3641 (scripts/workflow only); both count as merged fix evidence (bugFixLanded :1234-1235) and stay done. Fix per packet: find each open bug issue own merged branch PR(s) directly by head (or complete closed scan), fail closed on unreadable reads; prefer own-branch fix over a mentioning PR; a merged PR naming the issue or superseded note counts only when it changed a deployed path (client/shared for web, server/functions/shared for API); a merged own-branch PR that changed no deployed path is not a fix and, with the newest QA comment Still failing, re-offers the next fresh round branch agent/bug/<n>-r<k>-<slug> instead of done; pending/pre-fix/unreadable/ambiguous comments keep today state. Red-first tests in scripts/nextTaskBugPostFix.test.ts and scripts/nextTaskBugIssues.test.ts; existing tests unchanged. Shares scripts/next-task.mjs with open PR #3750 PICKER-concurrent-work; whoever lands second merges main and keeps both. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or UX change."
+    },
+    {
       "id": "QA-ai-explorer",
       "title": "A daily AI exploratory tester walks skipwait.me like a seeker and referrer and files UX and functional bugs (D-409)",
       "row": "D-212",
@@ -28148,9 +28171,11 @@
         "docs/plans/ANALYTICS-mixpanel-live.md",
         "docs/qa/mixpanel-live.md",
         "docs/plans/FINAL-open-all.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/lib/mixpanel.ts",
+        "client/src/lib/mixpanel.test.ts"
       ],
-      "note": "D-962 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-823, D-865, D-715, D-481, D-373 (6), D-434 (3), D-153, D-437, D-085): ANALYTICS-mixpanel-release is done (9fd32b473, PR #3905 31497ed1d) and its rows status says the owner step and live arrival proof remain unverified, but the repository has no VITE_MIXPANEL_TOKEN Actions variable (gh api repos/ayodhyamohanthy/skipwaitmanus/actions/variables lists only SKIPWAIT_DB_HOST/NAME/PORT/USER, SKIPWAIT_NEWDB_HOST/USER and VITE_GOOGLE_ONE_TAP_CLIENT_ID) and live web cb156940c (which already contains 31497ed1d) serves assets/index-Dqhz9G6U.js whose Mixpanel token reader inlines an empty string, so mixpanelToken() is null and initMixpanel() never loads cdn.mxpnl.com; no open row carries the owner variable or the live proof (FINAL-open-all.md 5.6 and D-865 counted the done row as the finishing row). Parked at owner with the release condition: create or confirm the Mixpanel project and add its public project token (never the project secret) as the GitHub repository variable VITE_MIXPANEL_TOKEN under Settings -> Secrets and variables -> Actions -> Variables; then this row returns to todo. On the deployed exact head at 1280 and 390 prove the bundle carries the token, the SDK loads only after Accept all, landing_view, signup_start, signup_complete and first_qualified_action are sent with source, device, experiment and channel labels, Essential only and withdrawal opt out, and no email, token, free text or person id is in any event; record proof in docs/qa/mixpanel-live.md; arrival in the Mixpanel dashboard is the owner confirmation or labelled unverified. Rollback: clear the variable or remove the workflow line and redeploy (the sink never loads). No schema, migration, switch constant, dependency, price, money, login, identity, privacy-text, legal-text or API-shape change. Update 21 Dec 2026: the owner added the repository variable VITE_MIXPANEL_TOKEN (gh variable list shows it updated 2026-12-20T23:14:18Z), so the release condition is met and the row returns to todo for the live proof. Live web 1bec87b3a still serves a bundle whose Mixpanel token reader inlines an empty string because no Pages deploy has shipped a build after the variable was added (incident #4166 holds the deploy); once the Pages deploy runs on a head after 2026-12-20T23:14:18Z, prove the bundle carries the token and the consent-gated SDK load and four journey events at 1280/390, record proof in docs/qa/mixpanel-live.md, and label Mixpanel dashboard arrival as the owner confirmation or unverified."
+      "note": "D-962 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-823, D-865, D-715, D-481, D-373 (6), D-434 (3), D-153, D-437, D-085): ANALYTICS-mixpanel-release is done (9fd32b473, PR #3905 31497ed1d) and its rows status says the owner step and live arrival proof remain unverified, but the repository has no VITE_MIXPANEL_TOKEN Actions variable (gh api repos/ayodhyamohanthy/skipwaitmanus/actions/variables lists only SKIPWAIT_DB_HOST/NAME/PORT/USER, SKIPWAIT_NEWDB_HOST/USER and VITE_GOOGLE_ONE_TAP_CLIENT_ID) and live web cb156940c (which already contains 31497ed1d) serves assets/index-Dqhz9G6U.js whose Mixpanel token reader inlines an empty string, so mixpanelToken() is null and initMixpanel() never loads cdn.mxpnl.com; no open row carries the owner variable or the live proof (FINAL-open-all.md 5.6 and D-865 counted the done row as the finishing row). Parked at owner with the release condition: create or confirm the Mixpanel project and add its public project token (never the project secret) as the GitHub repository variable VITE_MIXPANEL_TOKEN under Settings -> Secrets and variables -> Actions -> Variables; then this row returns to todo. On the deployed exact head at 1280 and 390 prove the bundle carries the token, the SDK loads only after Accept all, landing_view, signup_start, signup_complete and first_qualified_action are sent with source, device, experiment and channel labels, Essential only and withdrawal opt out, and no email, token, free text or person id is in any event; record proof in docs/qa/mixpanel-live.md; arrival in the Mixpanel dashboard is the owner confirmation or labelled unverified. Rollback: clear the variable or remove the workflow line and redeploy (the sink never loads). No schema, migration, switch constant, dependency, price, money, login, identity, privacy-text, legal-text or API-shape change. Update 21 Dec 2026: the owner added the repository variable VITE_MIXPANEL_TOKEN (gh variable list shows it updated 2026-12-20T23:14:18Z), so the release condition is met and the row returns to todo for the live proof. Live web 1bec87b3a still serves a bundle whose Mixpanel token reader inlines an empty string because no Pages deploy has shipped a build after the variable was added (incident #4166 holds the deploy); once the Pages deploy runs on a head after 2026-12-20T23:14:18Z, prove the bundle carries the token and the consent-gated SDK load and four journey events at 1280/390, record proof in docs/qa/mixpanel-live.md, and label Mixpanel dashboard arrival as the owner confirmation or unverified. Update 21 Dec 2026 (local proof): the sink loaded the Mixpanel library directly and called window.mixpanel.init on load, but the library expects the snippet array stub (window.mixpanel with __SV and _i = [[token, options, name]]); without it the library logged \"mixpanel\" object not initialized and sent nothing. Fixed in client/src/lib/mixpanel.ts with a red-first test in client/src/lib/mixpanel.test.ts; local proof at 1280/390 with the real library and api-js.mixpanel.com intercepted in docs/qa/mixpanel-live.md (consent gate, signup_start, landing_view with labels, Essential only and withdrawal silent). Live proof still waits on a Pages deploy after the variable (incident #4166)."
     },
     {
       "row": "ROADMAP",
@@ -29053,6 +29078,33 @@
         "design/goal-ui/captures/start-catalog-preview/**"
       ],
       "note": "D-754 CEO review (D-094, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed-out /start with the Zapier Ashby link from /jobs (https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8, catalog job 413749) shows \"Company identified as zapier.com; we couldn't verify this page is still open. Check the link before sending.\" and /ask shows no \"From the posting\" line; POST /api/job-link/preview answers status unreachable, employerConfidence verified, companyDomain zapier.com, companyName Zapier, fetched false, reason \"Company identified from its verified job board. We have not checked this posting.\"; the Palantir Lever link answers the same; a Greenhouse catalog link answers fresh with roleTitle \"Research Operations, Security Labs\" and /ask shows \"From the posting: Research Operations, Security Labs at Anthropic\". In the first 100 catalog jobs 35 are Ashby and 1 Lever. previewJobLink (server/jobLinkPreview.ts:235-240) only fetches direct domains and Greenhouse boards. Fix: parse the link with permittedJobBoardFromUrl (shared/jobLinkHosts.ts), look up the verified companyJobSources row by provider + board token and the catalogJobs row by (sourceId, externalId) through the existing unique index catalog_jobs_source_external_unique (no migration, no full scan), and answer status fresh, employerConfidence verified, the catalog company domain/name, roleTitle, fetched false and a truthful reason (\"This role is listed in our job catalog.\" / \"Continue to your resume.\"); a closed catalog job is reported closed; unknown links and forbidden hosts keep today's answer and are never fetched. Client jobLinkPrefill.ts and GoalStart.tsx treat a catalog-listed preview as usable and show the role title. Update docs/SYSTEM_MAP.md line 28. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "START-jobs-request-handoff",
+      "title": "A Request a referral on /jobs opens /start headed 'Paste the job link.' with the link already filled, needs a second Continue, and leaks the /jobs search query into /ask — open the ask composer directly and strip the stale query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/START-jobs-request-handoff.md",
+      "tier": 2,
+      "syncedTo": "D-954",
+      "lane": "start-jobs-request-handoff",
+      "branch": "agent/queue/start-jobs-request-handoff",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/JobsResultsLayout.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/pages/jobs/jobsResultsClient.test.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/fastTrackHandoff.ts",
+        "client/src/lib/fastTrackHandoff.test.ts",
+        "design/goal-ui/captures/start-jobs-request-handoff/",
+        "docs/plans/START-jobs-request-handoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-954 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 on web efbf0817f, API 922309ef6, signed out at 390 and 1280: /jobs?q=engineer -> first Details -> Request a referral navigates to https://skipwait.me/start with heading 'Paste the job link.', input already holding https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8, 'Draft saved on this device · just now', 'Company identified: Zapier · Sr. Backend Engineer'; pressing Continue lands on https://skipwait.me/ask?q=engineer (plain /start Continue lands on /ask with no query); instrumented history is /jobs?q=engineer&location=India&job=413749 -> /start -> /request -> /ask?q=engineer with location.search empty on /start. Code: JobsResultsPage.tsx:139-142 request() calls prepareJobsResultsReferral(job.applyUrl) then go('/start'); JobsResultsDetail.tsx:40 calls onRequest; GoalStart.tsx:113 sends Continue to /request; App.tsx:201-203 renders <Redirect to={askRedirectTarget(window.location.search)} /> whose to is evaluated when App renders; fastTrackHandoff.ts:27-29 askRedirectTarget forwards every query key; /explore rows open the ask drawer in place and landing job-link search goes straight to /ask?jobUrl=..., so /jobs is the outlier. Fix: request(job) opens the composer directly (the in-place ask drawer with the job preselected or a direct /ask navigation carrying the job with handoff prepared), leaving wallJobAskHref and the Paste a job link /start button unchanged; /request reads the current search at navigation time and forwards only fast, referCompany, referAlias and post, never the jobs q/location/job/filters; red-first tests in JobsResultsPage.test.tsx, fastTrackHandoff.test.ts and a /request route test. Packet docs/plans/START-jobs-request-handoff.md."
     },
     {
       "id": "JOBS-list-updated-line",
@@ -31913,6 +31965,28 @@
       "note": "D-877 CEO review (seeker journey, search; D-503, D-816, D-793, D-804, D-770, D-759, D-837, D-829, D-815, D-813, D-795, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20new%20york,%20ny answers total 3 with no split while ?q=engineer&location=new%20york,%20ny answers 1019; ?q=engineer%20in%20san%20francisco,%20ca 3 vs 1790; ?q=engineer%20in%20london,%20uk 2 vs 269; ?q=engineer%20in%20austin,%20tx 4 vs 201; ?q=engineer%20in%20toronto,%20on 16 vs 233; ?q=engineer%20in%20sydney,%20nsw 0 vs 68; ?q=engineer%20in%20seattle,%20wa 8 vs 507; ?q=engineer%20in%20dublin,%20ie 57 and ?q=engineer%20in%20london,%20united%20kingdom 269 split because ie and united kingdom are gazetteer terms. Code on main 2c2736f95: server/locationSearch.ts:216-243 splitTrailingLocation checks places.search(scoped ?? tail, { exact: true, limit: 1 }) against the gazetteer's own terms only and never applies the everyday country names (withCountryQualifiers, D-793) or the state/province codes (US_STATE_CODES/PROVINCE_CODES in server/jobPlaces.ts, D-816); server/jobExplorerStore.ts and server/search.ts call splitTrailingLocation. Fix: in server/locationSearch.ts splitTrailingLocation resolve a comma-qualified tail through the same qualifier rules the typeahead and the place resolver use — the everyday country names (withCountryQualifiers, D-793) and the state/province codes (US_STATE_CODES/PROVINCE_CODES from server/jobPlaces.ts, D-816) — so engineer in New York, NY returns { query: engineer, location: new york, ny }, engineer in San Francisco, CA { query: engineer, location: san francisco, ca }, engineer in London, UK { query: engineer, location: london, uk }, and engineer in Austin, TX, Toronto, ON, Sydney, NSW and Seattle, WA split the same way; keep the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio), the D-756/D-762/D-778/D-793/D-804/D-816 suggestions and every existing split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts with the open LOC-typeahead-state-qualified, LOC-typeahead-country-short-names and SEARCH-abbreviation-place-alias rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-qualified-place-split.md. Done 2026-12-20 (new-provider-19/deepseekv4.1-flash-1214 · a289): duplicate of D-850 (SEARCH-place-postal-qualifier, PR #3965, merge 649503406) — the comma-qualified place split already landed on main in server/locationSearch.ts commaQualifiedPlace (withCountryQualifiers/withRegionQualifiers) with tests in server/locationSearch.test.ts (187 pass), server/jobExplorerStore.test.ts (332 pass) and server/search.test.ts (414 pass); no code change needed. Live API 47fb0d200 predates D-850, so the live symptom clears on the next deploy."
     },
     {
+      "id": "SEARCH-region-phrase-query",
+      "title": "Region phrase queries fail: \"engineer in north america\" answers 5 jobs and \"software engineer in north america\" 0 while the Location filter has 24 and 9 because the splitter reads \"america\" as the US alias and leaves \"in north\" in the query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-region-phrase-query.md",
+      "tier": 2,
+      "lane": "search-region-phrase-query",
+      "branch": "agent/queue/search-region-phrase-query",
+      "status": "todo",
+      "syncedTo": "D-958",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-region-phrase-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-958 CEO review (D-503, D-804, D-815, D-829, D-837, D-850, D-856, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 649503406 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20north%20america answers total 5 with splitQuery engineer in north and splitLocation america while ?q=engineer&location=north%20america answers 24; ?q=software%20engineer%20in%20north%20america 0 vs ?q=software%20engineer&location=north%20america 9; ?q=engineer%20in%20south%20america 5 (splitQuery engineer in south, splitLocation america) vs location=south%20america 2; ?q=engineer%20in%20central%20america 6 vs location=central%20america 2; ?q=engineer%20in%20middle%20east 1 (splitQuery engineer in middle, splitLocation east) vs location=middle%20east 2; ?q=engineer%20in%20latin%20america 1 vs location=latin%20america 1; ?q=engineer%20in%20south%20asia 0 (splitLocation asia), ?q=engineer%20in%20east%20asia 0, ?q=engineer%20in%20north%20africa 0 (splitLocation africa) and ?q=engineer%20in%20southeast%20asia 0; GET /api/search?q=engineer%20in%20north%20america&locationDetails=1&typos=1&offset=0 answers kind job-title, total 0, locationResult {location america, state none, query engineer in north} while ?q=engineer&loc=North%20America&locationDetails=1&typos=1&offset=0 answers locationResult {location North America, state matched}, locationTotal 24; /jobs?q=engineer%20in%20north%20america renders 5 jobs match this search. and /jobs?q=software%20engineer%20in%20north%20america 0 jobs match this search. Code: splitTrailingLocation (server/locationSearch.ts) tries the longest tail first, north america is not a gazetteer place or country alias, so the loop falls to the 1-word tail america which isCountryAlias accepts (server/jobPlaces.ts:82-85, US includes America), leaving in north in the query; east and asia are exact gazetteer names (server/data/gazetteer.json). No open row or PR covers region phrases in the inline split: SEARCH-common-word-place-split (D-829, done) guards single common words; LOC-inline-country-alias (D-804, done) adds everyday country names; SEARCH-in-the-place-query (D-837, done) handles in the; SEARCH-place-postal-qualifier (D-850/D-856, done) handles San Francisco, CA and London UK; SEARCH-leading-place-query (D-815, done) handles a leading place; JOBS-1930-location-apac-uganda (open) covers the Location filter's bare region codes, not the inline split. In server/locationSearch.ts, add a reviewed REGION_PHRASES set (north america, south america, central america, latin america, middle east, southeast asia, south asia, east asia, central asia, north africa, sub-saharan africa, eastern europe, western europe, northern europe, southern europe, asia pacific) and accept a tail whose folded words are in it as the place in splitTrailingLocation, so engineer in north america -> {query engineer, location north america}; software engineer in north america -> {query software engineer, location north america}; engineer in south america -> location south america; engineer in central america -> location central america; engineer in middle east -> location middle east; engineer in latin america -> location latin america; engineer in south asia -> location south asia; engineer in east asia -> location east asia; engineer in north africa -> location north africa; engineer in southeast asia -> location southeast asia; keep the D-758/D-789/D-810/D-829 guards, the two-letter rule, in the (D-837), the comma/postal qualifiers (D-850/D-856), the leading-place split (D-815) and every existing split unchanged. Red-first tests in server/locationSearch.test.ts (the region phrases above; controls engineer in america -> {query engineer, location america}, engineer in europe unsplit, Engineer in Bengaluru, engineer Raleigh, social media, part time, new grad; existing fixtures unchanged), server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts (q=engineer in north america answers the same catalog jobs as q=engineer&location=north america and returns splitQuery engineer, splitLocation north america; q=software engineer in north america, q=engineer in middle east and q=engineer in south america likewise; existing fixtures unchanged), server/search.test.ts (q=engineer in north america has no locationResult.query engineer in north/location america split and answers locationResult {location north america, state matched, query engineer} with the catalog's North America jobs on the fixture; q=engineer in middle east likewise; existing fixtures unchanged). Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "REFER-home-public-ref",
       "title": "The referrer home waiting list shows a sequential Ref-<1000+id> instead of the server's HMAC public ref the queue shows: parse publicRef on the home inbox row and render the server's R-XXXXX ref (D-089, D-153)",
       "row": "ROADMAP",
@@ -31932,6 +32006,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-879 CEO review (D-515 stand-in, referrer journey focus; D-089, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 583ae51dd): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:107 renders Ref-<GoalNum>{1000 + item.id}</GoalNum> (Ref-1031 for request 31) while server/privateReferralRoutes.ts:1630 loadInbox adds publicRef: publicAskRef(id) to every inbox row and server/askRef.ts:5,17 publicAskRef returns the HMAC R-XXXXX ref instead of the sequential database id, which leaks volume and ordering; the queue detail pane shows it (client/src/pages/MyCompanyInbox.tsx:58,485 refId={preview?.publicRef ?? item.publicRef}); the approved comp uses R-8F3K2 (design/goal-ui/pick/referral-queue.html); docs/KIT_V4_AUDIT.md:224 flagged the Ref-#### suffix. Cause: client/src/components/referrer-home/referrerData.ts:29-48 inboxRowSchema has no publicRef field, so Zod strips the server ref, and client/src/pages/referrerHomeGoal.test.tsx:172,399,405,407-408,422,426-427 pins Ref-1031 for id 31. Fix: add optional publicRef to inboxRowSchema; render item.publicRef in the goal-referrer-row-ref span and omit the ref when absent (never 1000 + item.id); keep the ref first and visible at 390; red-first tests in client/src/pages/referrerHomeGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Done 2026-12-20 (new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · be52): inboxRowSchema in client/src/components/referrer-home/referrerData.ts now parses optional publicRef (regex ^R-[0-9A-HJKMNP-TV-Z]{5}$, absent or malformed -> undefined) and GoalReferrerHome.tsx renders item.publicRef first in goal-referrer-row-ref, omitting the ref when absent and never deriving 1000 + item.id; red-first referrerHomeGoal.test.tsx plus the same-row pin in referrerHome.test.tsx updated (62/62 focused pass); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build green; full local vitest 27228 passed / 70 skipped / 7 failed (3 known macOS host git-hook/path script tests, the red-main supplyReward clock test covered by PR #4009, 2 load flakes that pass alone); exact-head CI and signed-in live readback pending deploy."
+    },
+    {
+      "id": "REFER-home-share-profile-link",
+      "title": "The referrer home's first-time empty state says \"Share your profile when you are ready.\" but offers no link to the profile or share page; the only \"Share my profile\" link is on the setup done step",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-home-share-profile-link.md",
+      "tier": 2,
+      "lane": "refer-home-share-profile-link",
+      "branch": "agent/queue/refer-home-share-profile-link",
+      "status": "todo",
+      "syncedTo": "D-992",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "design/goal-ui/captures/refer-home-share-profile-link/",
+        "docs/plans/REFER-home-share-profile-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-992 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-153, D-430, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 96c5f032c): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:87-92 renders GoalEmptyState title Your first referral request will appear here. body Referral requests for <Company> now reach you privately. Share your profile when you are ready. with no action or link; the only Share my profile link in the product is on the setup done step (GoalReferrerSetup.tsx:161: <Link href={profileHandle ? /p/<handle> : /profile?focus=handle}>Share my profile</Link>); client/src/components/referrer-home/referrerData.ts:295-298 fetchProfileHandle(getToken) already reads /api/profile/me for the handle; client/src/pages/referrerHomeGoal.test.tsx:306-307 pins the empty-state copy and referrerSetup.test.tsx:114,145 pins the setup link; /referrer-home signed out redirects to sign-in (title Get referred by a verified employee — skipwait.me), so the signed-in empty state is evidenced by the component tests. Fix: in client/src/pages/goal/referrer-home/GoalReferrerHome.tsx, add a Share my profile link beside the first-time empty-state body (same target as setup: /p/<handle> when the handle is known, else /profile?focus=handle), carrying profileHandle: string | null on ReferrerHomeData/ReferrerHomeView from the existing fetchProfileHandle read (fail-soft null, never blocking the empty state); keep the existing title, body copy and data-testid goal-empty-state contract; red-first tests in client/src/pages/referrerHomeGoal.test.tsx; 1280/390 captures in design/goal-ui/captures/refer-home-share-profile-link/. Shares client/src/pages/goal/referrer-home/GoalReferrerHome.tsx with the todo REFER-queue-email-promise row if still open; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "EXPLORE-company-jobs-more",
@@ -33548,6 +33644,53 @@
       "note": "D-973 CEO review (D-515 stand-in, referrer journey; D-508, D-511, D-514, D-948, D-940, D-030, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 9b410c914): GET https://skipwait.me/ serves /referrer for the footer Join as a referrer and the crawler-only For employees link; /how-it-works serves /referrer for Join as a referrer; /wall serves /post-opportunity and /referrer; /referrer and /verify each serve /referrer for Verify a work email (a self-link on /referrer). Code read 21 Dec 2026 (main 240866bf6): GoalReferrer.tsx:345 auto-opens GoalSignInDialog (:132 Sign in with your work email) for every signed-out visitor, :450 Set up as a referrer and :433 GoalCapacityPanel onSignIn open it, :459 renders it; GoalReferrerImpact.tsx:95 signed-out Sign in with work email calls referrerSignInHref(/referrer/impact); GoalVerify.tsx:263-267 signed-out Sign in to verify calls referrerSignInHref(current); GoalPostOpportunity.tsx:100,191 signed-out CTA calls referrerSignInHref(/post-opportunity) while signed-in unverified stays /verify (D-919); GoalWall.tsx:225 links /post-opportunity; LandingProofSections.tsx:119 links /referrer; landing footer and explore lists link /referrer in shared/landingContent.ts:68,226, landingContentEs.ts:60,122 and landingContentPtBr.ts:60,122; snapshots link /referrer at scripts/prerender-public-pages.tsx:308,312,328,412,416. REFER-door-entries (D-948) is done and covered only the company-page, demand-line, worldwide/loading and shell entries. Fix per packet docs/plans/REFER-door-referrer-pages.md: add referDoorHref in client/src/lib/referrerSignIn.ts; let PolicyCheck.tsx pass a safe returnTo to referrerSignInHref; route signed-out GoalReferrer, GoalReferrerImpact, GoalVerify and GoalPostOpportunity through /refer; point the landing footer/explore lists (en/es/pt-br), LandingProofSections and the prerendered snapshot CTAs at /refer; red-first tests in referrerSignIn.test.ts, referDoor.test.tsx, referrerGoal.test.tsx, referrer.otp.test.tsx, verifyGoal.test.tsx, goalPostOpportunity.test.tsx, GoalLanding.test.tsx, home.snapshotParity.test.tsx, landingContent tests and prerenderPublicPages.test.ts. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-door-referrer-pages.md."
     },
     {
+      "id": "REFER-door-invite-links",
+      "title": "The direct seeker-to-referrer invite and shared-request pages still ask for the work email before /refer: /r/:token and /request-share/:token go straight to referrerSignInHref instead of the employer-policy door (D-508, D-511; D-987)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-door-invite-links.md",
+      "tier": 2,
+      "lane": "refer-door-invite-links",
+      "branch": "agent/queue/refer-door-invite-links",
+      "status": "todo",
+      "syncedTo": "D-987",
+      "dependsOn": [
+        "REFER-door-referrer-pages"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/AskInviteLink.test.tsx",
+        "client/src/pages/RequestShare.tsx",
+        "client/src/pages/RequestShare.test.tsx",
+        "design/goal-ui/captures/refer-door-invite-links/**",
+        "docs/plans/REFER-door-invite-links.md",
+        "docs/plans/tasks/1297-REFER-door-invite-links.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "HOLD: do not start before REFER-door-referrer-pages (D-973, task on main and todo at a0e7bdc30) lands referDoorHref(returnTo); dependsOn is REFER-door-referrer-pages. PR #4147 registered that task but did not implement the helper. D-987 CEO review (D-515 stand-in, referrer supply; D-508 (5), D-511 (1), D-514, D-948, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 8099c2754): /r/:token renders \"Sign in with a verified work email at {companyName} to take this referral request.\" with a \"Use your company email\" link to referrerSignInHref('/r/:token') (client/src/pages/AskInviteLink.tsx:96-101) and a second signInHref link on the work_email claim error (:176,249); /request-share/:token renders \"Use your work email at {companyName} to continue.\" with a \"Continue with work email\" link to referrerSignInHref('/request-share/:token') (client/src/pages/RequestShare.tsx:152,183); neither page shows the D-508 (5) employer-policy question. D-948 landed and covered only the company-page invitation, worldwide page, loading fallback, demand line/list and shell \"Give a referral\"; the D-973 REFER-door-referrer-pages task (on main, todo) owns neither of these pages; UNFURL-invite-links owns functions/r/[token].ts only. Register Tier 2 row REFER-door-invite-links (packet docs/plans/REFER-door-invite-links.md, syncedTo D-987, dependsOn REFER-door-referrer-pages): once referDoorHref(returnTo) exists beside referrerSignInHref, route SignInAction's link, the /r retry link and RequestShare's signed-out CTA through /refer with a safe same-origin returnTo back to the current token path; red-first tests in AskInviteLink.test.tsx and a new RequestShare.test.tsx; no server, API, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. This is not an owner question. Packet docs/plans/REFER-door-invite-links.md."
+    },
+    {
+      "id": "SEARCH-careers-refusal-none",
+      "title": "A careers site that refuses our crawler with 403 (Meta's robots-listed sitemap, Uber's careers link) keeps the company's board lookup degraded forever, so its public door answers 503 on every visit (D-500, D-452 (4), D-834)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-careers-refusal-none.md",
+      "tier": 2,
+      "lane": "search-careers-refusal-none",
+      "branch": "agent/queue/search-careers-refusal-none",
+      "status": "todo",
+      "syncedTo": "D-991",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/careersSite.ts",
+        "server/careersSite.test.ts",
+        "docs/plans/SEARCH-careers-refusal-none.md",
+        "docs/plans/tasks/1298-SEARCH-careers-refusal-none.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-991 CEO review (seeker journey, worldwide company doors; D-500, D-452 (4), D-834, D-797, D-430, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API d9d5eb90da9d8a0d5356e5fbb7339b7af5721f92, web 1bec87b3a29da86596e3085d0322b3ff0c1e2241, main 73a547c5d): GET /api/careers-site?name=Meta%20Platforms&domain=meta.com answers careersUrl null, checkedAt null; GET /api/discovered-companies/jobs?name=Meta%20Platforms&domain=meta.com answers state degraded; GET /api/company-seo/worldwide/meta.com answers 503 state unavailable checkedAt null sources []; GET /companies/meta.com answers 503 with 'We couldn’t reach Meta Platforms’s careers board just now, so we can’t say yet which jobs it lists.'; Uber uber.com answers the same (careers-site checkedAt null, worldwide door 503 unavailable, /companies/uber.com 503). Cause: server/careersSite.ts:116-118 transientRead still counts http_error 403 transient, so read() sets transient=true (:181) when a robots.txt-listed sitemap answers 403 (Meta www.meta.com/sitemap/www_meta_com_sitemap.xml.gz), or a homepage careers link answers 403 (jobs.uber.com/en/), and :264 returns state degraded when no careers page or board was found; degraded is never remembered (:318, server/discoveredCompanyJobs.ts:166), backoffIo (:73-96) keeps returning a synthetic 403 for the host for an hour that transientRead still calls transient, lookupDiscoveredCompanyJobs (:251-253) answers degraded, server/companySeoSources.ts:274 maps degraded to unavailable read_failed, and the door shows the D-834 unavailable copy (shared/companySeoHtml.ts:61-63) forever instead of the honest empty copy (:64). D-500/D-452 (4): a host that answers 403 is left alone and never retried around; server/jobSources/officialCareers.ts:8,15-18 already lists 403 in REFUSED_OR_MISSING and nothingToReadHere. Reproduced with detectCareersSite + careerIo on main 73a547c5d: meta.com and uber.com both state degraded with the 403 reads logged. Fix per packet docs/plans/SEARCH-careers-refusal-none.md: drop status 403 from transientRead in server/careersSite.ts (keep network_error, over_cap, undefined, >=500 and 429 transient; keep backoffIo unchanged); red-first tests in server/careersSite.test.ts (robots-listed sitemap 403 -> none, careers link 403 -> none, 500/429/network_error still degraded, existing robots 403 and host backoff tests unchanged); after deploy live readback of /api/careers-site, /api/discovered-companies/jobs, /api/company-seo/worldwide and /companies/meta.com + uber.com answering settled none/empty 200. No schema, migration, switch, environment key, dependency, provider, price, money, login, identity, privacy, legal or ranking-order change; no new source read and no blocked host retried around. Packet docs/plans/SEARCH-careers-refusal-none.md."
+    },
+    {
       "id": "AGENT-ACT-company-bonus-report",
       "title": "An agent acting for a signed-in person cannot report a wrong company referral-bonus figure: the report route is session-only and the agent API has no company-bonuses route (D-443)",
       "row": "ROADMAP",
@@ -33704,6 +33847,31 @@
       "note": "Fixes incident: #4166\nD-977 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-212, D-376, D-520 (5), D-509, D-370, D-166, D-942, D-200, D-085): incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages)) opened 2026-12-20T23:30:25Z when Deploy Web run 50685083857 (head 0e26cfb76, created 21:54:56Z) was cancelled in Wait for the live API to run this commit after about 43m41s of its 45-minute RELEASE_API_WAIT_MINUTES budget; it is light 7 red on live web 1bec87b3a and API d9d5eb90d while main was 7d776ed02, and --claim printed 'Live release 1bec87b3 has red lights 7'. No row in docs/plans/assignments.json carries 'Fixes incident: #4166', so scripts/nextTaskCore.mjs:2147-2155 releaseFixTasks returns no repair and the picker hands no repair while D-212 and D-376 hold landings. Deploy Web 50692579415 (head 2880bd2c3) failed its release gate at 23:48:56Z because commit 2880bd2c3's only CI run 50692579408 was cancelled, and .github/workflows/ci.yml:11-15 still gives each main commit its own concurrency group. The queue gate no longer refuses branch names (scripts/queue-gate.mjs:140-151, founder 20 Dec 2026), so these fixes were pushed on fix/* branches with no row: PR #4168 fix/web-api-wait-bound (97c52a04c) merged 00:37:26Z as 45c9c31d3 (RELEASE_API_WAIT_MINUTES 45->12, rollbackTarget.mjs, rollbackTarget.test.ts), PR #4169 fix/ci-queue-concurrency (merged 01:37:33Z as 1109d451a: ci.yml group ci-${{ github.head_ref || github.ref_name }} and ciMarkerSkip.test.ts pin), PR #4179 fix/release-gate-cancelled-runs (merged 00:45:19Z as 9110c138a: require-green-release.mjs cancelled/skipped as no verdict decided by newest run id, requireGreenRelease.test.ts, deploy-pages.yml comment). Task: all three fixes are on main by 01:37:33Z; on agent/queue/deploy-incident-4166 verify them with git show and focused tests, restore anything missing (bound the wait to 12 minutes with fail-closed kept; share one main CI concurrency group with cancel-in-progress false and the ciMarkerSkip pin; ignore cancelled/skipped CI runs with the newest real conclusion deciding and all-cancelled refused with the dispatch instruction; update deploy-pages.yml comments/message and tests), or if all three are on main verify them with git show, focused tests, the next Deploy Web run, closed incident #4166 and green light 7; red-first tests, full focused gate, land as the registered repair for #4166 and report landed. No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-4166.md."
     },
     {
+      "id": "AGENT-ACT-personal-invite",
+      "title": "An agent acting for a signed-in person cannot get their personal invite link: the /share personal invite link route is session-only and the agent API has no personal-invite route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-personal-invite.md",
+      "tier": 2,
+      "lane": "agent-act-personal-invite",
+      "branch": "agent/queue/agent-act-personal-invite",
+      "status": "todo",
+      "syncedTo": "D-983",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentPersonalInvite.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-personal-invite.md",
+        "docs/plans/tasks/1329-AGENT-ACT-personal-invite.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-983 CEO review (agent readiness, D-443; D-561, D-450, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9bf2822d1): the live signed-in action on /share (client/src/App.tsx:283 -> client/src/pages/ShareHub.tsx:2-5 -> client/src/pages/goal/seeker-small/GoalShareHub.tsx:87-94) gets the person's personal invite link from GET /api/personal-invites/me and offers Copy link, email invite and social shares; /invite reads the same route (client/src/components/referrer-home/referrerData.ts:389-390, GoalInvite.tsx:105); server/privateReferralRoutes.ts:1535-1546 checks the session identity only (401 Sign in to create your personal invite link; 503 when dep missing; 200 { invite, locked: false } no-store) and is wired to db.getOrCreatePersonalReferralInvite (server/_core/index.ts:420), which returns the caller's own row or inserts r<userId>-<8 hex> once (server/db.ts:6215-6228; unique inviterUserId drizzle/schema.ts:2065-2070; D-561 issues it to every account, D-450 keeps the 1-and-1 friend reward). Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/personal-invites/me 401 Sign in to create your personal invite link; GET /api/agent/v1/personal-invite, /api/agent/v1/personal-invites and /api/agent/v1/invite each 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid; GET /share 200. The grant surface (server/seekerAgentRoutes.ts, 97 /api/agent/v1/* routes) has no personal-invite route; the existing invite-link route (POST /api/agent/v1/requests/:requestId/invite-link, D-895) is a waiting request's one-time invite link on a different store; shared/seekerAgents.ts has no schema or error; server/seekerAgentDeps.ts:244 has no personal-invite dep; client/public/llms.txt:51,66 do not mention the personal invite link; no open row or PR covers it and no decision rules it person-only. Fix per packet docs/plans/AGENT-ACT-personal-invite.md: add GET /api/agent/v1/personal-invite behind deps.enabled(), agentGuard and a route-level rate limit, any live grant, calling the same getOrCreatePersonalReferralInvite for grant.userId, 200 no-store { invite: { inviteCode } } via a strict shared schema, 503 AGENT_ERROR.personalInviteUnavailable on missing dep/store failure, audit event without the code; wire personalInvite in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentPersonalInvite.test.ts; document the route in client/public/llms.txt and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools unchanged. Packet docs/plans/AGENT-ACT-personal-invite.md."
+    },
+    {
       "id": "REFER-report-block-entry",
       "title": "The referrer's conversation \"Report or block\" link drops the ask: an accepted referrer cannot block the seeker from the UI or attach the thread to a safety report (D-278 seeker-side only)",
       "row": "ROADMAP",
@@ -33724,6 +33892,114 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-984 CEO review (referrer journey safety; D-278, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9b2c34d69): ReferrerConversation.tsx:433 renders the footer Report or block link as bare href=/report for every state while the seeker side SeekerConversation.tsx:269 carries /report?request=<id> only when isAccepted(request); the component already computes accepted = isAccepted(request) && !steppedBack at :168. GoalReport.tsx:69-73,139 reads ?request= and only then renders the Also block this person toggle (:247-253) and sends referralRequestId (:176); without it the page shows NO_CONTEXT_BLOCK_NOTE (:55) and live /report still says With a conversation open, you can also block the person. Server already supports either participant: blocksRoutes.ts:77-85 defaultFindCounterpart accepts jobSeekerId or referrerId, POST /api/blocks :168-222 blocks by referralRequestId; db.ts:1279-1328 createSafetyReport accepts either participant (:1296-1299) and snapshots up to 50 messages (:1316-1327). No other client block entry exists: only GoalReport.tsx:154 posts /api/blocks; Settings privacyPanels.tsx:25-45 only lists and removes via settingsApi.ts:192-196. D-278 CONV-report-entry landed the seeker side only and its packet s9 deferred the referrer side; D-048-p3-conversation and D-048-K-kit are done so the goal conversation page is live and the gap remains. Fix per packet docs/plans/REFER-report-block-entry.md: change ReferrerConversation.tsx:433 to href={accepted && !passed ? `/report?request=${request.id}` : /report} reusing accepted (:168) and passed; red-first tests in new client/src/pages/conversation/referrerReportEntry.test.tsx for approved/intro_made/interview/offer/closed -> /report?request=601, pending/claimed-not-accepted/steppedBack/passed/withdrawn/declined -> /report and no user id or reference in href; extend e2e/report-from-conversation.e2e.ts with the referrer href and toggle assertion without changing seeker steps or block-last. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-report-block-entry.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-capture-wire.md",
+      "syncedTo": "D-985",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "OUTCOME-capture-wire",
+      "title": "Outcome capture never runs: register the 14/30/60-day outcome-capture sweep in the scheduled job registry and mount the one-tap prompt in the seeker and referrer conversations (D-558)",
+      "lane": "outcome-capture-wire",
+      "branch": "agent/queue/outcome-capture-wire",
+      "owns": [
+        "server/scheduledJobRegistry.ts",
+        "server/scheduledJobRegistry.test.ts",
+        "shared/scheduledJobs.ts",
+        "server/askExpirySweep.test.ts",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/conversation/outcomeCapture.mount.test.tsx",
+        "docs/plans/OUTCOME-capture-wire.md",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-985 CEO review (D-515 stand-in, D-481 final-version list focus; D-558, D-426, D-086, D-060, D-153, D-437, D-434, D-200, D-085): the built outcome-capture feature never runs — code read 21 Dec 2026 (main aa9bddfed): server/outcomeCapture.ts:112 exports createOutcomeCaptureSweep and :163 runOutcomeCaptureSweep, but server/scheduledJobRegistry.ts:60 SCHEDULED_JOBS does not import or register it and shared/scheduledJobs.ts:10 SCHEDULED_JOB_NAMES does not list it (grep for runOutcomeCaptureSweep|createOutcomeCaptureSweep matches only the module and its test), so no notification row is claimed, no prompt email is sent and no prompt is ever due; client/src/components/outcome-capture/OutcomeCapturePrompt.tsx:60 is imported only by its own test, and client/src/pages/conversation/SeekerConversation.tsx:265 and ReferrerConversation.tsx:366 mount OutcomePanel when accepted but not OutcomeCapturePrompt, so the one-tap prompt never renders; docs/plans/FEATURE-map-gaps.md:111 records that wiring the sweep into the scheduled registry and mounting the prompt in the conversations are outside the OUTCOME-capture row's owns and pending, while docs/plans/GOAL_UI_COVERAGE.md:283 already claims the prompt is mounted (drift); the OUTCOME-capture row is done (PR #3064) and no open row or PR covers the wiring (OUTCOME-referrer-notify-wire D-556 is the separate notice; open PRs checked 21 Dec 2026); live 21 Dec 2026 entry bundle assets/index-C5wxhIhz.js has no 'Any news on your referral' copy. Fix per packet docs/plans/OUTCOME-capture-wire.md: register outcome-capture-sweep in SCHEDULED_JOBS and SCHEDULED_JOB_NAMES (hourly windowMs 60*MINUTE, leaseMs 5*MINUTE, description <=200 chars, before board-discovery-sweep and jobs-index-sweep) calling createOutcomeCaptureSweep(); mount OutcomeCapturePrompt with viewer seeker/referrer beside the accepted OutcomePanel in both conversations; red-first tests in server/scheduledJobRegistry.test.ts, server/askExpirySweep.test.ts and the conversation tests; correct GOAL_UI_COVERAGE.md:283 and FEATURE-map-gaps.md:111; 1280/390 captures and live readback after deploy. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/OUTCOME-capture-wire.md."
+    },
+    {
+      "id": "AGENT-ACT-feedback",
+      "title": "An agent acting for a person cannot send product feedback: Give Feedback is live on three entries but the grant API has no feedback route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-feedback.md",
+      "tier": 2,
+      "lane": "agent-act-feedback",
+      "branch": "agent/queue/agent-act-feedback",
+      "status": "todo",
+      "syncedTo": "D-981",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/feedbackSession.ts",
+        "server/feedbackIdentity.ts",
+        "server/feedbackSession.test.ts",
+        "server/feedbackIdentity.test.ts",
+        "server/seekerAgentFeedback.test.ts",
+        "shared/seekerAgents.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-feedback.md",
+        "docs/plans/tasks/1329-AGENT-ACT-feedback.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-981 CEO review (agent readiness, D-443; D-444, D-472, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 0b9d700029, main 47ef8d2ae): with a well-formed unknown swa_ grant bearer, POST https://skipwait.me/api/feedback answers 400 Check your feedback and try again. (the route ignores the grant bearer and treats the call as an anonymous visitor), GET https://skipwait.me/api/agent/v1/feedback answers 404 Not found, and the control GET https://skipwait.me/api/agent/v1/requests answers 401 This agent key is not valid. On main 47ef8d2ae: shared/feedback.ts:4 GIVE_FEEDBACK_ENABLED = true; :5 the five FEEDBACK_TYPES; :153-162 feedbackSubmissionSchema; client/src/components/goal/GoalFeedbackModal.tsx:182,218,247 calls /api/feedback/session, /api/feedback/screenshot and /api/feedback; entries client/src/components/AccountMenu.tsx:229,258, client/src/components/goal/GoalMoreMenu.tsx:119,142 and client/src/pages/goal/settings/AppSection.tsx:25,30; server/feedbackRoutes.ts:120,125,149 mount the routes with deps.resolveIdentity(req) only and feedbackActorFor (server/feedbackIdentity.ts:23), which needs the browser acknowledged nonce digest (feedbackActorDigest, server/feedbackSession.ts:94); createFeedbackStore().submit (server/feedbackStore.ts:97,110-112) keeps the 20-per-24h canonical-person cap, the verified-account contact rule, the idempotent clientRequestId replay, the content-conflict check and the bound screenshot upload; the grant surface (server/seekerAgentRoutes.ts:269,813, 85 /api/agent/v1/* routes) has no feedback route; AGENT_SCOPES (shared/seekerAgents.ts:35) is lookup, draft, send; server/mcpServer.ts:33 has no feedback tool; client/public/llms.txt:51,66 do not name feedback; docs/plans/AGENT-ACT-dms.md:80 wrongly lists feedback among actions covered by other rows or open pull requests (no row or PR covers it). Fix per packet docs/plans/AGENT-ACT-feedback.md: export agentFeedbackActorDigest(grantId, clientRequestId, options) from server/feedbackSession.ts and agentFeedbackActor(...) from server/feedbackIdentity.ts (same secret and clock, distinct domain skipwait.feedback.agent.v1, 64 lowercase hex, deterministic per grant and request id, never the browser nonce digest); add an optional feedback dep (enabled, account, submit, screenshots) to SeekerAgentRouteDeps and wire it in createSeekerAgentSourceDeps() in server/seekerAgentDeps.ts to the same createFeedbackStore, createFeedbackScreenshotStore, configuredFeedbackR2Provider and the grant owner's users + canonicalPeople.normalizedVerifiedEmail; add POST /api/agent/v1/feedback and POST /api/agent/v1/feedback/screenshot behind both switches, agentGuard, the existing send scope and a route-level rate limit, reusing feedbackSubmissionSchema and the feedback result schemas, mapping FeedbackStoreError to the same statuses and plain messages as the person route, recording audit events with only the public reference, and adding AGENT_ERROR.feedbackScope; update client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts; red-first tests in server/seekerAgentFeedback.test.ts, server/feedbackSession.test.ts and server/feedbackIdentity.test.ts (submit as the grant owner with a verified email, anonymous submission, replay and conflict, missing verified email, scope refusal, both switches off 404 before any store work, invalid body, screenshot magic-byte and 5 MB limits, rate limit, audit detail with no body text or email). No new scope, switch, environment key, MCP tool, schema, migration, dependency, price, money, login, identity, privacy or legal-text change; the person's own feedback routes and store stay unchanged. Packet docs/plans/AGENT-ACT-feedback.md."
+    },
+    {
+      "id": "QUEUE-deploy-web-reconcile",
+      "title": "The live web is hours behind main and the open Deploy Web incident keeps the No open incident light red because only the API has a clock-based reconcile: reconcile the live web with main on the same clock and close a superseded Deploy Web incident (D-890, D-388, D-827, D-212)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUEUE-deploy-web-reconcile.md",
+      "tier": 2,
+      "lane": "queue-deploy-web-reconcile",
+      "branch": "agent/queue/queue-deploy-web-reconcile",
+      "status": "todo",
+      "syncedTo": "D-982",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/deployReconcile.mjs",
+        "scripts/deployReconcile.test.ts",
+        ".github/workflows/deploy-reconcile.yml",
+        "scripts/deployWebCatchUp.mjs",
+        "scripts/deployWebCatchUp.test.ts",
+        ".github/workflows/deploy-pages.yml",
+        "docs/plans/QUEUE-deploy-web-reconcile.md",
+        "docs/plans/tasks/1300-QUEUE-deploy-web-reconcile.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-982 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-890, D-388, D-827, D-212, D-520, D-200, D-085): live 21 Dec 2026 (main 429a4cd37, 02:18Z): https://skipwait.me/ serves git-commit 1bec87b3a (last successful Deploy Web run 2026-12-20T21:48:25Z) while main is 429a4cd37 and 78 web-path files changed between them; https://skipwait.me/api/health serves d9d5eb90d; Deploy Web runs since 1bec87b3a are cancelled/failed/in_progress/pending (run 50708653927, head 517447baa, 01:37Z, stuck in release-gate waiting for CI on 517447baa, queued since 01:37Z; run 50712968122, head 2b3f3afde, pending); incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages), opened 2026-12-20T23:30:25Z for the cancelled run on 0e26cfb76) is open and holds light 7 red. Code read 21 Dec 2026: scripts/deployReconcile.mjs:19,25,60-100 reads the live commit from /api/health and dispatches only deploy-api.yml (DEPLOY_WORKFLOW); .github/workflows/deploy-reconcile.yml:55-62 runs it on CI completion and a */10 clock; the web's only catch-up is event-only (scripts/deployWebCatchUp.mjs:46-57 requires ciConclusion === success and ciHead === mainTip; .github/workflows/deploy-web-catch-up.yml:12-16 fires only on workflow_run: CI completed); .github/workflows/deploy-pages.yml:26-28 has concurrency: group: deploy-pages, cancel-in-progress: false so each push replaces the pending run; :198-235 closes a Deploy failed incident only on a success run. Fix per packet docs/plans/QUEUE-deploy-web-reconcile.md: extend the clock reconcile to the web (read the live web commit from the git-commit meta tag, find the newest green main commit with web-path changes since live, dispatch deploy-pages.yml when behind and no Deploy Web run for that commit is queued/running; keep every Deploy Web gate unchanged), and close a Deploy failed: Deploy Web incident when the live web is healthy and carries a commit newer than the incident's commit (superseded), not only on a success run; red-first tests in scripts/deployReconcile.test.ts and scripts/deployWebCatchUp.test.ts. No live product, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/QUEUE-deploy-web-reconcile.md."
+    },
+    {
+      "id": "AGENT-ACT-resume-clear",
+      "title": "An agent acting for a seeker cannot clear the person's saved draft resume: DELETE /api/documents/draft is session-only and the agent API has no resume clear route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-clear.md",
+      "tier": 2,
+      "lane": "agent-act-resume-clear",
+      "branch": "agent/queue/agent-act-resume-clear",
+      "status": "todo",
+      "syncedTo": "D-995",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentResumesClear.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-clear.md",
+        "docs/plans/tasks/1333-AGENT-ACT-resume-clear.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-995 CEO review (agent readiness, D-443; D-846, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main ca06a5912): the live signed-in action Clear and start new on /start (client/src/pages/goal/start/GoalStart.tsx:130) calls clearAndStartNew (:63), which while signed in calls DELETE /api/documents/draft and shows We could not clear the saved resume. Try again. on refusal; the route (server/privateReferralRoutes.ts:804-807) checks the session identity only (401 Sign in to clear your private draft; 503 Draft cleanup is temporarily unavailable; 200 { cleared } no-store; records document.draft_cleared with only the cleared count) and is wired to db.clearUnattachedResumeUploads (server/_core/index.ts:420), which deletes the owner's unattached referralAttachments rows while keeping the saved profile resume (notProfileResume server/db.ts:1008), deletes the owner's resumeUploadSessions rows and answers { cleared, fileKeys } (server/db.ts:1590-1598; repeat clears 0). The agent grant surface only covers GET /api/agent/v1/resumes and POST /api/agent/v1/resumes (server/seekerAgentRoutes.ts:3265,3280, send scope, AGENT_ERROR.resumeScope; deps listResumes/uploadResume at server/seekerAgentDeps.ts:304,480) and has no clear route. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: DELETE /api/documents/draft 401 Sign in to clear your private draft; DELETE /api/agent/v1/resumes 404 Not found; DELETE /api/agent/v1/resumes/1 404 Not found; control GET /api/agent/v1/resumes 401 This agent key is not valid. shared/seekerAgents.ts has resume schemas (:523-539) and AGENT_ERROR.resumeScope (:725) but no clear schema/error; client/public/llms.txt:51,66 do not mention a clear path; no open row or PR covers it (AGENT-ACT-resume-upload D-846 covers upload/list only) and no decision keeps draft clear person-only. Fix per packet docs/plans/AGENT-ACT-resume-clear.md: add DELETE /api/agent/v1/resumes behind deps.enabled(), agentGuard and resumeLimit, requiring the send scope (403 AGENT_ERROR.resumeClearScope otherwise), calling deps.clearResumes wired to db.clearUnattachedResumeUploads for grant.userId, 200 no-store { cleared } via agentResumeClearResponseSchema, 503 AGENT_ERROR.resumeClearUnavailable on missing dep/store failure, idempotent replay returning { cleared: 0 }, audit event with outcome and count only (no file names or file keys); red-first tests in server/seekerAgentResumesClear.test.ts; document the route in client/public/llms.txt:51,66 and pin it in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools and profile resume unchanged. Packet docs/plans/AGENT-ACT-resume-clear.md."
     }
   ]
 }
