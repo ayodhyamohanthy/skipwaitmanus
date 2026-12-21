@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-resume-clear.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `ca06a5912`, D-993 |
+| Checked | main `ca06a5912`, D-995 |
 
 ## Why
 
@@ -129,4 +129,4 @@ key, and any change to the person UI.
 
 ## Status
 
-- Registered by D-993 (CEO review, 21 Dec 2026, main `ca06a5912`); build pending.
+- Registered by D-995 (CEO review, 21 Dec 2026, main `ca06a5912`); build pending.
