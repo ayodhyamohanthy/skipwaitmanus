@@ -127,7 +127,7 @@ open `/ask` or `/requests` and read the card themselves.
 - **`scripts/llmsTxt.test.ts`**: add a pin test beside the company-suggestions one (`:513-523`) for
   the new path, its honest rules and the updated acting line.
 - **This packet**: Status line and evidence.
-- **`docs/plans/tasks/1334-AGENT-ACT-trust-score.json`** and
+- **`docs/plans/tasks/1336-AGENT-ACT-trust-score.json`** and
   **`docs/plans/assignments.json`**: row state only.
 
 No schema, migration, route for the person UI, switch, environment key, dependency, price, money,
