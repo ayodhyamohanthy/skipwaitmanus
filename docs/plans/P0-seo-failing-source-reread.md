@@ -45,3 +45,20 @@ No other files are in this row.
 ## Status
 
 - P0-seo-failing-source-reread: done — 80cf18cfc — Claude Code · ec9f — 2026-12-19 — branch agent/queue/p0-seo-failing-source-reread — `readDirectory` validates provider and board first, then for a `failing` source runs the same single guarded `readFresh` the stale-copy path uses (null/throw → `source_failing`, fresh jobs → `evidenceFromBoard` → healthy or `unsupported_source`); unverified, Ashby, stale-copy and unsupported-provider branches unchanged. Red-first 6 failing in `server/companySeoSources.test.ts` (confirmed red before the fix; off-board fresh job drops to healthy empty exactly as the stale-copy path does), then 7 SEO suites 218/218; `pnpm check`, design-token audit, migration lint, deploy-trigger check, `pnpm build`, scope-check (4 owned paths) green; full local vitest 24,136 passed / 59 skipped with 9 unrelated environment-only failing files (6 script/server suites break on this worktree's path with spaces, 2 known missing git-hook-dir tests, and one route test that passes alone; all 7 runnable files pass 159/159 in a no-space clone). Live readback of the 12 slugs follows after deploy.
+- P0-seo-failing-source-reread: registered — DeepSeek V4.1 Flash · 8698 — 2026-12-19 — registered after live readback of API `f487c305d` showed the 12 slugs still 503 because their catalog source rows are `failing` and `readDirectory` returns `source_failing` before the on-open read; fix, tests and live readback pending.
+
+## Independent measurement from the landing audit, 19 Dec 2026
+Read one company at a time from `GET /api/companies/<slug>/jobs` over all 645 listed companies at 03:08 IST:
+- 599 verified, 28 with no source, **18 failing**. All 18 are Greenhouse, and every one last succeeded on 17 Dec
+  between 09:00 and 17:00 UTC, so all sit 1 to 3 days stale: none under 6 hours, none older than 3 days. No Lever
+  or Ashby source was failing.
+- The same read heals them. That route refreshes a source stale for over an hour, at most once a minute per source
+  (`server/jobCatalogRoutes.ts:117-125`). The sweep recovered all 18 within three minutes (pinterest 21:38:12Z,
+  elastic 21:36:42Z, turing 21:39:15Z), and a re-read of the full list at 03:10 IST showed 0 failing, 617 verified,
+  with real job lists on the pages.
+- What it means for this row: the boards are alive and answer a live read, so per-company source reselection is not
+  the fix and the page path refusing before it reads is. It also shows that the 20-hour failing retry is what turns
+  one bad sync into a multi-day 503 window.
+- One line worth considering beside this row: have the page path trigger the same on-open refresh the jobs route
+  already uses, so the stored status is repaired rather than only worked around on the page.
+- Method note: the sweep itself changed the state it measured, by triggering those refreshes.
