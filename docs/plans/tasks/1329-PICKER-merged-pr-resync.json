@@ -1,0 +1,26 @@
+{
+  "id": "PICKER-merged-pr-resync",
+  "title": "SEARCH-api-paging is still todo while its own branch PR #3638 merged and no landed report exists: consult a task row's own branch PR after D-926 and D-972 and hand a verification re-sync, not a build (D-983)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-merged-pr-resync.md",
+  "tier": 2,
+  "lane": "picker-merged-pr-resync",
+  "branch": "agent/queue/picker-merged-pr-resync",
+  "status": "todo",
+  "syncedTo": "D-983",
+  "dependsOn": [
+    "PICKER-bug-fix-lookup",
+    "PICKER-landed-report-resync"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PICKER-merged-pr-resync.md",
+    "docs/plans/tasks/1329-PICKER-merged-pr-resync.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-983 CEO review (D-515 stand-in, open bug/incident issues focus; D-972, D-926, D-942, D-748, D-200, D-085): read 21 Dec 2026 (main 9bf2822d1): SEARCH-api-paging is status todo, branch agent/queue/search-api-paging, packet docs/plans/SEARCH-api-paging.md, syncedTo D-748; its own branch PR #3638 merged 2026-12-19T14:10:00Z and no landed report exists for it; the row's packet still owes its live MCP and llms checks. D-972's re-sync pick (PR #4202 open) only sees a latest landed report, so it does not catch this row; D-926's exact-branch pull lookup (packet in progress by Claude Code · 8972; row todo) covers bug issues only; issue #3396 is covered by merged #3398, #3469 and #3638 but its API carrier row is stale. Register Tier 2 row PICKER-merged-pr-resync depending on PICKER-bug-fix-lookup and PICKER-landed-report-resync: use D-926's exact-branch PR lookup for task rows and hand a verification re-sync (never a build) when the row's own branch PR merged while the row is not done, verify the row's remaining live acceptance before marking done, fail closed on an unreadable lookup, and keep bug-issue and D-972 behavior; red-first scripts/nextTask.test.ts cases for the SEARCH-api-paging case, a merged PR whose live acceptance remains open, and an unreadable lookup; merge current main when landing second. No product, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-merged-pr-resync.md."
+}
