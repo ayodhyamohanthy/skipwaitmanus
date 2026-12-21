@@ -5,7 +5,7 @@
 | Task / tier | `REFER-coverage-invite-goal-otp` / Tier 2 |
 | Lane / branch | `refer-coverage-invite-goal-otp` / `agent/queue/refer-coverage-invite-goal-otp` |
 | Packet | `docs/plans/REFER-coverage-invite-goal-otp.md` |
-| Checked | main `240866bf6`, D-975 |
+| Checked | main `240866bf6`, D-990 |
 | Depends on | none |
 
 ## Why
@@ -129,4 +129,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-coverage-invite-goal-otp: todo — registered by CEO review (D-975) — 2026-12-21.
+- REFER-coverage-invite-goal-otp: todo — registered by CEO review (D-990) — 2026-12-21.
