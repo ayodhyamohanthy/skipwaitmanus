@@ -34925,7 +34925,7 @@
       "tier": 2,
       "lane": "perf-first-api-cold-start",
       "branch": "agent/perf/first-api-cold-start",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/PERF-first-api-cold-start.md",
