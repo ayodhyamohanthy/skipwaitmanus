@@ -78,5 +78,6 @@ on a success run; open PRs checked 21 Dec 2026.
 
 ## Status
 
-- `QUEUE-deploy-web-reconcile`: registered by CEO review D-982 on 21 Dec 2026 (main `429a4cd37`);
-  build not started.
+- `QUEUE-deploy-web-reconcile`: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — branch
+  agent/queue/queue-deploy-web-reconcile; registered by CEO review D-982 on 21 Dec 2026 (main
+  `429a4cd37`); build in progress.
