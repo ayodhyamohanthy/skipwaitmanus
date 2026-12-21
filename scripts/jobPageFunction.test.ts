@@ -73,15 +73,74 @@ describe("functions/jobs/[id]", () => {
     const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
     expect(posting["@type"]).toBe("JobPosting");
     expect(posting.title).toBe("Senior Software Engineer");
-    expect(posting.description).toBe(JOB.snippet);
+    expect(posting.description).toBe("Build reliable systems </script><script>alert(1)</script> Read the full description on Acme’s careers site.");
     expect(posting.datePosted).toBe("2026-12-10");
     expect(posting.employmentType).toBe("FULL_TIME");
+    expect(posting.directApply).toBe(false);
     expect(posting.hiringOrganization).toMatchObject({ "@type": "Organization", name: "Acme", url: "https://skipwait.me/explore/acme" });
     expect(posting.jobLocation).toEqual([
-      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Bengaluru" } },
-      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Remote" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Bengaluru", addressCountry: "IN" } },
     ]);
+    expect(posting.jobLocationType).toBeUndefined();
+    expect(posting.applicantLocationRequirements).toBeUndefined();
     expect(posting.baseSalary).toMatchObject({ "@type": "MonetaryAmount", currency: "USD", value: { minValue: 1000, maxValue: 2000, unitText: "MONTH" } });
+  });
+
+  it("emits a country address and an applicant country for each label of a remote role", async () => {
+    const remote = jobsResultsJobSchema.parse({
+      ...JOB, id: 93, title: "Staff Engineer", locations: ["United States", "United Kingdom", "Canada"], workMode: "remote",
+    });
+    const { ctx } = context("93-staff-engineer", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    expect(posting.jobLocation).toEqual([
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "US" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "GB" } },
+      { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "CA" } },
+    ]);
+    expect(posting.jobLocationType).toBe("TELECOMMUTE");
+    expect(posting.applicantLocationRequirements).toEqual([
+      { "@type": "Country", name: "United States" },
+      { "@type": "Country", name: "United Kingdom" },
+      { "@type": "Country", name: "Canada" },
+    ]);
+    expect(posting.directApply).toBe(false);
+  });
+
+  it("emits no JobPosting block and no TELECOMMUTE claim when a remote role resolves no country", async () => {
+    const remote = jobsResultsJobSchema.parse({ ...JOB, id: 94, title: "Remote Role", locations: ["Remote"], workMode: "remote" });
+    const { ctx } = context("94-remote-role", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    expect(html).toContain("<h1>Remote Role</h1>");
+    expect(html).toContain("Remote");
+    expect(html).not.toContain('data-skipwait-jsonld="job-posting"');
+    expect(html).not.toContain("TELECOMMUTE");
+  });
+
+  it("emits no JobPosting block for a remote role with no location", async () => {
+    const remote = jobsResultsJobSchema.parse({ ...JOB, id: 95, title: "Anywhere Role", locations: [], workMode: "remote" });
+    const { ctx } = context("95-anywhere-role", { api: new Response(JSON.stringify({ job: remote })) });
+    const html = await (await run(ctx)).text();
+    expect(html).toContain("<h1>Anywhere Role</h1>");
+    expect(html).not.toContain('data-skipwait-jsonld="job-posting"');
+    expect(html).not.toContain("TELECOMMUTE");
+  });
+
+  it("cuts a 400-character snippet on a word boundary in both the page and the markup", async () => {
+    const midWord = ("Build reliable systems. ".repeat(14) + "Build " + "You will own how these agents are built, evaluated, and mon").slice(0, 400);
+    expect(midWord).toHaveLength(400);
+    expect(midWord.endsWith("mo")).toBe(true);
+    const job = jobsResultsJobSchema.parse({ ...JOB, id: 96, title: "Snippet Role", snippet: midWord });
+    const { ctx } = context("96-snippet-role", { api: new Response(JSON.stringify({ job })) });
+    const html = await (await run(ctx)).text();
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="job-posting">(.*?)<\/script>/.exec(html);
+    const posting = JSON.parse(ld?.[1] ?? "null") as Record<string, unknown>;
+    const expected = `${midWord.slice(0, midWord.lastIndexOf(" "))} Read the full description on Acme’s careers site.`;
+    expect(posting.description).toBe(expected);
+    expect(String(posting.description).endsWith("Read the full description on Acme’s careers site.")).toBe(true);
+    expect(String(posting.description)).not.toContain("mon");
+    expect(html).toContain(expected);
   });
 
   it("gives two roles their own title, description and canonical", async () => {
