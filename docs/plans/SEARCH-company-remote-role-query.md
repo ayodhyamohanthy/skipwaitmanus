@@ -126,4 +126,4 @@ changes.
 
 ## Status
 
-- SEARCH-company-remote-role-query: todo — registered by CEO review (D-971), 2026-12-21.
+- SEARCH-company-remote-role-query: in progress — DeepSeek V4.1 Flash · 8ae5 — 2026-12-21 — branch agent/queue/search-company-remote-role-query.
