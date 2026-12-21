@@ -43,7 +43,9 @@ describe("useJobsResultsNavigation on /jobs", () => {
     expect(result.current.selectedId).toBe(7);
     expect(result.current.page).toBe(2);
     expect(window.location.pathname).toBe("/jobs");
-    expect(window.location.search).toBe("?job=7&page=2");
+    // buildJobsResultsSearch sets page before job (shared/jobsResults.ts), so the address carries the builder's
+    // order, not the input's. Pinned here so nobody "fixes" it back to the order this test happened to visit.
+    expect(window.location.search).toBe("?page=2&job=7");
   });
 });
 
