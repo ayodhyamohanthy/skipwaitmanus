@@ -6,7 +6,7 @@
 | Lane / branch | `refer-home-share-profile-link` / `agent/queue/refer-home-share-profile-link` |
 | Depends on | none (shares `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx` with the todo `REFER-queue-email-promise` row if still open; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured on 20 Dec 2026; D-064, D-153, D-430) |
-| Checked | main `96c5f032c` (live API `4834fab27`, web `e2f7ca72c`, 20 Dec 2026), D-959 |
+| Checked | main `96c5f032c` (live API `4834fab27`, web `e2f7ca72c`, 20 Dec 2026), D-992 |
 
 ## Why
 
@@ -94,4 +94,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-home-share-profile-link: todo — registered by CEO review (D-959), 2026-12-20.
+- REFER-home-share-profile-link: todo — registered by CEO review (D-992), 2026-12-20.
