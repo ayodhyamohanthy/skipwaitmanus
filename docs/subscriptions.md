@@ -4,10 +4,30 @@ Every agent session should read this before proposing a paid plan, adding a seco
 
 Maintained by hand from the owner's own inventory (his message of 22 Oct 2026, resent with additions on 6 Dec 2026) and from live checks recorded in Instinct's notes. Where a limit or an expiry was never established, it says **unknown** rather than guessing. Nothing here is a price we pay: every entry is free, student, startup or credit-funded unless it says otherwise.
 
-**Two rules.**
+**Three rules.**
 
-1. **Never propose a paid plan, an upgrade, an add-on or a card on file when an entry below already covers the need.** If the free tier is genuinely exhausted, say so and say what it costs, and let the owner decide.
+1. **Never propose a paid plan, an upgrade, an add-on or a card on file when an entry below already covers the need.** If the free tier is genuinely exhausted, say what ran out, what it would cost, and what the alternative inside this list is, and let the owner decide.
 2. **Check this file before saying a tool is unavailable.** If it is listed here, we have access to it; the work is finding the credential or the account, not buying something.
+3. **If it is genuinely not here, a free student or startup route comes first, and the request goes to Instinct, not to the owner.**
+
+## When the tool you need is not on this list
+
+Work down these steps in order. Do not skip to a purchase, and do not ask the owner for something we can get ourselves.
+
+1. **Look again under a different name.** The same capability is often listed as a different product: session replay is Clarity, not "a replay tool"; error monitoring is Sentry; email is ZeptoMail, not "a sender"; device QA is BrowserStack; disposable inboxes are testmail; the analytics sink is Mixpanel. Search this file for the job, not the brand.
+2. **Check whether a free student or startup route exists for it.** The owner holds the routes that make this possible:
+   - **GitHub Student Developer Pack**, on his ANITS student email, which is where BrowserStack, testmail, Polypane, Honeybadger, LambdaTest and the design licences come from.
+   - **Microsoft for Startups**, which carried the Azure credits, and the same programme's partner offers.
+   - **AWS Activate** via NVIDIA Inception, $10,000 active, which also covers Bedrock model access.
+   - **NVIDIA Inception**, whose perk list is the standard route to other vendors' startup tiers (Google Cloud, DeepInfra, and the rest).
+   - **Cloudflare startup credits**, which fund every Worker, Pages and container we run.
+   - **The Claude Startups partner offers page**, which is where ClickHouse, ElevenLabs and the rest came from.
+
+   For a new tool: check the vendor's own student or startup page first, then the offers list, then ask Instinct. Most vendors in our category have a free student or startup tier, and the owner has both kinds of proof of status.
+3. **Bring the gap to Instinct, not to him.** Instinct runs a standing watch for free credits and student and startup offers, keeps the running list, and can apply on his behalf where he has given standing permission. Say what the tool would do, why the listed ones do not cover it, and what the free route is. Instinct decides with him whether it is worth applying for.
+4. **Paid is never the answer without him.** Not a trial that needs a card, not a plan that needs an upgrade, not an add-on. If the only route is paid, say so in one line with the price and stop there.
+
+A tool we add this way gets a row in this file in the same PR: service, what it gives us, plan and limits, expiry (or unknown), and the one line on what to use it for.
 
 ## Monitoring and errors
 
@@ -89,8 +109,6 @@ Maintained by hand from the owner's own inventory (his message of 22 Oct 2026, r
 | **Linear** | Issue tracking, and the bug board the owner points at | Free/startup plan | 2027-04-07 | Bugs and queue rows. Our access is an OAuth connection, not an API key |
 | **Fin (ex-Intercom)**, **DocSend** | Support and document sharing | Discount-only offers, not free plans | n/a | Dropped deliberately. Do not propose them |
 
-## Before you propose anything
+## Keeping this file true
 
-- Search this file for the job you are about to solve. A monitoring, analytics, QA, email, auth, payment, credit or design tool is almost certainly already here.
-- A free tier that has run out is a fact to report, not a reason to buy. Say what ran out, what it would cost, and what the alternative inside this list is.
-- If you add a tool, add a row here in the same PR: service, what it gives us, plan and limits, expiry (or unknown), and the one line on what to use it for.
+Expiries move, tiers change, and a credit that was live in October may be spent by December. When you check a service and the row here is wrong, fix the row in the same PR as the work that told you. When you claim a new free route, add its row here. Unknown is always better than a guess.
