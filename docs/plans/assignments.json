@@ -623,12 +623,10 @@
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
-      "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
+      "branch": "agent/queue/p0-email-code-production-sample",
       "status": "todo",
-      "syncedTo": "D-525",
-      "dependsOn": [
-        "QA-test-inbox-signin"
-      ],
+      "syncedTo": "D-980",
+      "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
         "server/_core/otpLogin.ts",
@@ -644,7 +642,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Back to todo by D-525, Dec 16 2026: Testmail inbox proof passed (Live QA inbox-signin run 49722682450, 8/8) and the owner authorized one sanitized production otp_send read through the PR #2634 reader with existing deployment credentials; if the token lacks Workers Observability Read, name that one owner click and report blocked. Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
+      "note": "Fresh carrier by D-980 (CEO review, D-373 (6)): the old branch agent/queue/p0-email-code-live-acceptance-20261211 merged PR #2634 (2026-12-16T18:10:26Z), so the picker counted this row done and never handed out the remaining step. Remaining: run the authorized sanitized production otp_send read through server/_core/otpSendLog.ts (PR #2634) with the existing deployment credentials and record only event, plane, latencyMs, outcome and a safe requestId; if the token lacks Account > Workers Observability > Read, name that one owner click and report blocked. The Testmail inbox proof already passed (Live QA inbox-signin run 49722682450, 8/8), so the QA-test-inbox-signin dependency edge is dropped. D-525 returned the row to todo on the owner authorization; D-491/D-516/D-518 unchanged. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
@@ -28713,6 +28711,32 @@
       "note": "D-748 CEO review (D-612, D-639, D-394, D-434, D-200, D-085): live GET https://skipwait.me/api/search?q=engineer (main ad87dff45, API 2026-12-19) answers 200, kind job-title, 20 jobs and only the keys catalogState, companies, discovered, jobLink, jobs, kind, query — no total, no nextOffset; ?q=engineer&offset=20 and &page=2 answer 400 Invalid search because searchQuerySchema is z.strictObject at shared/search.ts:25 with no offset; searchResponseSchema caps jobs at SEARCH_JOB_LIMIT = 20 (shared/search.ts:20,94); rankedSearchJobs reads SEARCH_JOB_LIMIT * 5 candidates and slices 20 (server/search.ts:127-143) with candidateLimit bounded to 200 (server/search.ts:635). GET /api/jobs/results?q=engineer&offset=0 answers total 11707, 50 jobs, nextOffset 50; offset=50 answers nextOffset 100 (shared/jobsResults.ts:11-13,206-210). Public MCP search_referrals query engineer answers 10 jobs, no total; offset 50 is refused (isError) because searchArgs is strict (server/publicMcp.ts:28,47-50,125); the filtered path returns total but slices jobs to 10 with no nextOffset (server/publicMcp.ts:170-171). llms.txt documents paging only for /api/jobs/results (line 55), offers /api/search?q= with no paging (line 52) and says the MCP gives the same public answers (line 66). Issue #3396 (open) reports the 20-job cap; D-612/D-639 paged /jobs and /explore through /api/jobs/results while the search box keeps the first 20 (UniversalSearchResults.tsx:86-92). No open row or PR covers paging on /api/search. Add opt-in offset (0..1,000,000, integer or numeric string, jobsResults bounds) to strict searchQuerySchema and total/nextOffset to searchResponseSchema only when offset is sent (nextOffset = offset + jobs returned when more match, else null), so plain GET /api/search?q= keeps exactly today's 7 keys and 20 jobs (client parses strictly at client/src/pages/explore/universalSearch.ts:35); answer the 20 jobs at offset in the same ranked order with total the full eligible match count and bounded candidate reads; pass offset as a trailing optional argument through server/searchRoutes.ts; accept optional offset (no default) in strict MCP searchArgs and its input schema, pass it on both paths and return total and nextOffset (10-job steps, no skipped job) only when offset is sent, keeping the plain answer's total undefined (server/publicMcp.test.ts:99-105); document paging in client/public/llms.txt; red-first tests in server/search.test.ts and server/publicMcp.test.ts; keep every existing fixture unchanged. Shares shared/search.ts and server/searchRoutes.ts with SEARCH-universal, server/search.ts and server/search.test.ts with SEARCH-universal, P0-title-search, JOBS-url-any, LOC-typeahead and SEARCH-description-words, and client/public/llms.txt with LOC-typeahead, AUDIT-status-page, OPS-seo-summary, COMPANY-reply-signal-sandbox-exclusion and AGENT-ACT-job-alerts; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order or /explore or /jobs change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-bare-jobs-query.md",
+      "syncedTo": "D-955",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-bare-jobs-query",
+      "title": "A bare \"jobs\" or \"vacancies\" query answers 0 jobs while the catalog has 38,443: answer a query made only of job-search words as the unfiltered jobs list on /api/jobs/results, /api/search, /jobs and /explore",
+      "lane": "search-bare-jobs-query",
+      "branch": "agent/queue/search-bare-jobs-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/SEARCH-bare-jobs-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-955 CEO review (D-503, D-783, D-795, D-772, D-777, D-796, D-811, D-812, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 5535f48ba, main a063d1696) GET /api/jobs/results?q=jobs answers total 0 and ?q=vacancies 0, while ?offset=0 answers 38,443, ?location=India 2,984 and ?workMode=remote 4,706; ?q=openings 8 (title matches), ?q=positions 1, ?q=roles 4, ?q=hiring 12; GET /api/search?q=jobs answers kind job-title, total 0 and ?q=vacancies 0; /jobs?q=jobs and /jobs?q=vacancies render No jobs match this search. Code: shared/jobsResults.ts:300-303 (JOB_SEARCH_QUERY_WORDS), :332-346 (stripJobSearchWord returns null when tokens.length < 2 or kept.length === 0, D-783); server/jobExplorerStore.ts:822,838,853; server/search.ts:979; client/src/pages/jobs/JobsResultsPage.tsx:84-109. Fix: add a pure isBareJobSearchQuery(query) in shared/jobsResults.ts recognising a query made only of job-search words (one word or a short phrase such as jobs, job openings, open positions, job vacancies) and returning the typed words; keep stripJobSearchWord unchanged for role queries; in server/jobExplorerStore.ts answer a bare job-search phrase (when no company of that name exists) as the unfiltered jobs list, keeping the chosen location, workMode, employmentType, level, function, posted, postedSalary, referrer, industry, company and sort filters and no splitLocation; use the same helper in server/search.ts so the one search box answers the jobs list (kind job-title, the jobs, total, nextOffset when offset is sent) keeping loc and locationDetails; apply it on /jobs (JobsResultsPage.tsx) so the page shows the list without a dead end. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and client/src/pages/jobs/JobsResultsPage.tsx with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-bare-jobs-query.md."
+    },
+    {
       "id": "JOBS-india-readable-boards",
       "title": "Add Indian readable boards first and keep the recorded lane running after a ladder-host throttle",
       "row": "ROADMAP",
@@ -29113,6 +29137,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-759 CEO review (D-514, D-441, D-728, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed out at 390 /explore?q=Engineer%20in%20Bengaluru shows Alert me to new matching jobs / Sign in to save “Engineer in Bengaluru” in India, 1 in Bengaluru · 1 across all locations, Matching jobs in Bengaluru / Application Engineer, Bengaluru, and See all jobs for “Engineer in Bengaluru” linking to /jobs?q=Engineer+in+Bengaluru&location=India (1 job matches this search). GET /api/search?q=Engineer+in+Bengaluru&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: Bengaluru, state: matched} and 20 jobs; GET /api/jobs/results?q=Engineer%20in%20Bengaluru&loc=Bengaluru answers total 1; GET /api/jobs/results?q=Engineer&loc=Bengaluru answers total 11706, locationTotal 334. searchLocationResultSchema (shared/search.ts:93-96) carries only location and state; SearchJobsPaged is given query={state.query.trim()} and location={rankedLocation} (UniversalSearchResults.tsx:109), seeAll uses q: state.query.trim() and the explicit location (:89-91), and the alert uses filters={{ query: state.query, location: location || null }} (:84). Fix: add an optional query to locationResult (the words the server actually searched when it split an inline place; absent when no split), expose it in universalSearch.ts, and use the split words and place for SearchJobsPaged, the See all jobs link and the alert offer, so Engineer in Bengaluru shows the 334 Engineer jobs in Bengaluru and the link opens /jobs?q=Engineer&location=Bengaluru; no split leaves every value as today. Red-first tests in server/search.test.ts, universalSearch.test.tsx, SearchJobsPaged.test.tsx and UniversalSearchResults tests; 1280/390 captures in design/goal-ui/captures/search-split-query-handoff/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-state-code-place-query",
+      "title": "Bare USPS state codes in the location typeahead and the inline search splitter resolve to foreign cities/countries or nothing: \"tx\" suggests Chengdu, \"ca\" Canada, \"ga\" Gabon, \"wa\" Wa Ghana, \"ma\" Morocco, \"il\" Israel, \"pa\" Panama, \"nc\" New Caledonia; \"engineer in tx\" answers 0 jobs on /explore and 9 text matches on /jobs while Texas has 834, \"fl\" 0/156 vs 4, \"nj\" 0/5 vs 14, \"oh\" 0/1 vs 6, \"mi\" 0/308 vs 49 — read a bare two-letter USPS state code as its US region in the typeahead and the inline splitter",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-state-code-place-query.md",
+      "tier": 2,
+      "syncedTo": "D-963",
+      "lane": "search-state-code-place-query",
+      "branch": "agent/queue/search-state-code-place-query",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-state-code-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-963 CEO review (seeker journey, search and location typeahead; D-628, D-850, D-856, D-862, D-816, D-793, D-804, D-837, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5deb95e5b, API 47fb0d200, web cb156940c): GET /api/locations?q=tx answers Chengdu, Chelyabinsk, Cheboksary; fl Philadelphia, Vladivostok, Florianopolis; nj New York City, N Djamena, Neijiang; oh Oslo, Kohat, Sohar; mi Istanbul, Cairo, Fuzhou; ca Canada; ga Gabon; wa Wa, Upper West, Ghana; ma Morocco; il Israel; pa Chongqing, Panama; nc New Caledonia; GET /api/search?q=engineer%20in%20tx&locationDetails=1 answers kind job-title, jobs [], no locationResult (same fl, nj, oh, mi); GET /api/jobs/results?q=engineer%20in%20tx answers total 9 with no splitQuery/splitLocation (first Staff Field Solutions Engineer (SD/TX) [Dallas, TX, US], Staff Software Engineer, Customer Care Platforms [Menlo Park, CA]) while q=engineer&location=texas answers 834; fl 156 (first Flight Test Engineering Intern, Fluid System Engineer) vs florida 4; nj 5 vs new jersey 14; oh 1 vs ohio 6; mi 308 (first FedRamp Migration Factory, Mid Level Data Engineer) vs michigan 49; vt/wv/wy 0 with no split; the codes that do split (ca 1554, ga 43, wa 879, ma 72, il 99, pa 37, nc 23, tn 75, az 143) split only because the code collides with a gazetteer place (Canada, Gabon, Wa Ghana, Morocco, Israel, Panama, New Caledonia) and the matcher matches the raw state code text. Cause: server/locationSearch.ts:226-251 splitTrailingLocation accepts a tail only as an exact gazetteer place or country alias (:245-247); server/locationSearch.ts:63-69 withCountryQualifiers and :96-111 withRegionQualifiers (D-793, D-816) rewrite a comma qualifier only, so findLocationSuggestions handles Austin, TX and tx alone suggests foreign places; server/jobPlaces.ts:81-101 already holds the US/CA/AU postal codes. Fix: in server/locationSearch.ts, read a bare two-letter USPS state code (50 states + DC, from the same regionPostalCode/regionNamesByCode table D-816 uses) as that US region: findLocationSuggestions suggests the state first (Texas, United States for tx; Florida, United States for fl; New Jersey, United States for nj; Ohio, United States for oh; Michigan, United States for mi; California, United States for ca; Georgia, United States for ga; Washington, United States for wa; Massachusetts, United States for ma; Illinois, United States for il; Pennsylvania, United States for pa; North Carolina, United States for nc; Vermont, United States for vt; West Virginia, United States for wv; Wyoming, United States for wy), keeping the existing country/city suggestions after it; splitTrailingLocation splits a bare state-code tail as the location (engineer in tx -> engineer + tx) and resolves it to the US region so the matcher returns the state jobs (Texas 834, Florida 4, New Jersey 14, Ohio 6, Michigan 49, California 1525, Georgia 5, Washington 227, Massachusetts 72, Illinois 99, Pennsylvania 36, North Carolina 23); keep the comma-qualified (D-850), space-qualified (D-856), short country names (D-854), bare multi-word places (D-862), the D-793/D-804/D-816/D-837/D-829/D-789 rules and every existing fixture unchanged; a code that is not a US state code stays as today; a qualifier word that is a job-title, employment-type, career-stage or common-word place alias is never read as a state code; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/jobExplorerRoutes.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-state-code-place-query.md."
     },
     {
       "id": "P0-jobs-results-remote-503",
@@ -29722,7 +29770,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-role-remote-place-query.md",
       "syncedTo": "D-957",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -32977,6 +33025,41 @@
       "note": "D-941 CEO review (D-515 stand-in, open bug/incident issues focus; D-409, D-451, D-478, D-521, D-543, D-751, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main b22d4e2a8, API/web bee08b7d4): gh issue view 2239 is OPEN, labelled bug, opened 2026-12-06, body lists six routes over the 2500 ms phone speed budget at 390 px (/, /explore 7859.6 ms, /requests 7172.8, /referrer-home 7002.5, /queue 7285.0, /inbox 6972.7; PR #2216 CI 47663209357) and asks for a focused trace/micro-measurement and a fix carrier for the worst route (/explore); GROWTH-perf-budget is marked done by the picker via merged PR #2216 (the benchmark); PERF-explore-lcp (D-521, Refs #2566), PERF-jobs-lcp (D-751) and PERF-signin-lcp (D-543) target the 4000 ms live-QA LCP budget; no open row mentions #2239 or the 2500 ms budget. Fix per packet docs/plans/PERF-phone-budget-2500.md: reproduce the 2500 ms baseline on current main with a focused trace/micro-measurement of the cold-load boundary (no assumption about the cause, no rerun of the same slow baseline merely to seek green), fix the worst route (/explore) first and then the remaining routes, keep real data readiness, authentication/privacy and the 2500 ms target unchanged, and close issue #2239 only when a matching valid CI sample meets the target on all six routes; keep the PERF-*-lcp rows and GROWTH-perf-budget unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-phone-budget-2500.md."
     },
     {
+      "id": "PERF-phone-budget-2500-next",
+      "title": "The six phone routes are still above the 2500 ms budget after the entry-bundle and static-serving cuts (CI sample: home 4739.5, explore 4390.3, requests 4504.4, referrer-home 5328.4, queue 5552.5, inbox 4787.3 ms): cut the remaining route-chunk graph, fonts and API round trips",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-phone-budget-2500-next.md",
+      "tier": 2,
+      "lane": "perf-phone-budget-2500-next",
+      "branch": "agent/queue/perf-phone-budget-2500-next",
+      "status": "todo",
+      "syncedTo": "D-975",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PERF-phone-budget-2500-next.md",
+        "docs/plans/assignments.json",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "e2e/perfBudget.e2e.ts",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/Explore.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "server/_core/staticAssets.ts",
+        "server/_core/vite.ts",
+        "client/src/App.tsx",
+        "client/src/main.tsx",
+        "client/src/_core/auth.tsx",
+        "client/index.html",
+        "docs/qa/perf-phone-budget-2500-next.md"
+      ],
+      "note": "D-975 follow-up to D-941/D-943 (issue #2239, phone speed budget): PR #4126 (5e753cf7c, head e6a74ec7b) cut the cold-load boundary roughly in half but all six routes are still above 2500 ms. CI perf-budget sample on e6a74ec7b (artifact perf-budget-50683001225-1-shard1) against main (perf-budget-50672817098-1-shard1): / 9347.1 -> 4739.5 ms, /explore 10277.2 -> 4390.3 ms, /requests 9893.0 -> 4504.4 ms, /referrer-home 10207.9 -> 5328.4 ms, /queue 9872.0 -> 5552.5 ms, /inbox 9481.2 -> 4787.3 ms. Local production-build measurement (390x844, Slow 4G 150 ms/200 KB/s/93.75 KB/s, 4x CPU, cache disabled): /explore 9581 -> 3991 ms, / 9044 -> 4397 ms. What PR #4126 changed: clean URLs + brotli/gzip static serving (server/_core/staticAssets.ts); entry bundle 1,059,910 B -> 548,740 B raw (166 KB gzip) via lazy-loading the signed-in shell, toaster, device prompt, install/push/badge UI, company SEO fallback and job-path redirect; route flags and cookie-consent helpers split out of schema modules; zod jitless via zod/v4/core; landing font preloads removed from explore.html; /explore prefetch; boot-time beforeinstallprompt capture. Remaining /explore boundary: entry 151 KB compressed (2.2 s), route-chunk preload graph ~176 KB (67 modulepreloads: schemas 24 KB, seo 19 KB, useCreditBalance 13 KB, Explore 6.5 KB, GoalAppShell 6.2 KB, referrerData 5.7 KB, extensionHandoff 4.7 KB, moneyCopy 4.2 KB, feedback 4 KB, reach/BestBets/jobsResults ~3 KB each), four Instrument Sans weights 69 KB + JetBrains Mono 22 KB, CSS 39 KB, and the auth.me then /api/companies + /api/locations/default round trips; the local server's strict CSP blocks the inline prefetch scripts that production Pages allows. Task: reproduce the six-route CI perf-budget sample on current main, cut the remaining critical path worst route first (/queue, /referrer-home, /inbox, /, /requests, /explore) across the route-chunk preload graph, the font payload, the API round trips and the entry bundle's remaining large modules, keep real data readiness, authentication/privacy, the 2500 ms target and the PERF-*-lcp rows unchanged, and close issue #2239 only when a matching valid CI sample meets 2500 ms on all six routes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-phone-budget-2500-next.md."
+    },
+    {
       "id": "BOARD-landed-report-status",
       "title": "163 landed reports still have non-done assignment rows (including BOARD-landed-rows-resync and FREE-credits-card-release-resync), and ANALYTICS-funnel-visit is done with only a review report: make landing truth durable in the register and report stream so a latest-landed task is never handed as open",
       "row": "ROADMAP",
@@ -33146,7 +33229,7 @@
       "lane": "group-qa-gaps",
       "branch": "agent/queue/group-qa-gaps",
       "status": "done",
-      "syncedTo": "D-968",
+      "syncedTo": "D-975",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -33428,6 +33511,31 @@
       "note": "D-978 CEO review (agent readiness read, D-443; D-374, D-099, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9110c138a): the employer referral-programme fact on /explore/:slug (D-374, live with BONUS_PAGES_ENABLED=true in wrangler.jsonc:105 and VITE_BONUS_PAGES=true in .github/workflows/deploy-pages.yml:104) is fetched client-side only by CompanyBonusLine (client/src/pages/explore/CompanyBonusLine.tsx:12-35, ExploreCompany.tsx:117) from GET /api/company-bonuses; the SSR company HTML (shared/companyPageHtml.ts:84-112,138-166; functions/explore/[slug].ts:39-44 reads company, jobs and opportunities only) carries no bonus fact, so a plain fetch of GET https://skipwait.me/explore/google on 21 Dec 2026 contains no referral-programme or bonus text; the public read endpoints GET /api/company-bonuses and GET /api/company-bonuses/:slug (server/referralBonusRoutes.ts:101-127, public max-age=300, bonusListResponseSchema and bonusDetailResponseSchema in shared/referralBonus.ts:43-69) are disallowed by client/public/robots.txt:27-35 (only /api/search, /api/companies, /api/jobs and /api/locations allowed) and unlisted in client/public/llms.txt:51; live 21 Dec 2026 GET /api/company-bonuses answers 200 {\"bonuses\":[]} (no figure is published today, so the omission is latent until the first admin upsert). Fix per packet docs/plans/AGENT-READ-company-bonus.md: add an optional bonus argument to companyPageMarkup/renderCompanyPage in shared/companyPageHtml.ts rendering the same figure, scope note, source link, checked date and REFERRAL_BONUS_HONESTY sentence; read GET /api/company-bonuses/:slug in functions/explore/[slug].ts with bonusDetailResponseSchema and pass it only when published, isFresh and sourceHostAllowed (fail-open to null); add Allow: /api/company-bonuses to client/public/robots.txt and list both public endpoints plus the HTML fact sentence in client/public/llms.txt; red-first tests in shared/companyPageHtml.test.ts, scripts/companyPageFunction.test.ts, scripts/robotsTxt.test.ts and scripts/llmsTxt.test.ts. No switch, environment key, schema, migration, new API route, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-READ-company-bonus.md."
     },
     {
+      "id": "REFER-claimed-review-ethics",
+      "title": "The claimed review page approves without the official-process confirmation every other accept path requires: add the checkbox to ClaimedReview, send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without it (D-511, D-480, D-019(e))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-claimed-review-ethics.md",
+      "tier": 2,
+      "lane": "refer-claimed-review-ethics",
+      "branch": "agent/queue/refer-claimed-review-ethics",
+      "status": "todo",
+      "syncedTo": "D-970",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "server/privateReferralRoutes.ts",
+        "server/privateReferralRoutes.review.test.ts",
+        "design/goal-ui/captures/refer-claimed-review-ethics/**",
+        "docs/plans/REFER-claimed-review-ethics.md",
+        "docs/plans/tasks/1297-REFER-claimed-review-ethics.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-970 CEO review (D-515 stand-in, referrer journey review/accept; D-511, D-480, D-019(e), D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): client/src/components/referrer/ClaimedReview.tsx:55-100 renders the vouch choice and the Approve referral button but no official-process checkbox; client/src/pages/goal/referrer/GoalReferrer.tsx:399 posts { decision, message, vouchBasis } to /api/company-referrals/:id/review with no ethicsConfirmed; server/privateReferralRoutes.ts:1782-1796 /review accepts an approve with only vouchBasis and no ethicsConfirmed check, while server/privateReferralRoutes.ts:1798-1805 /one-click-review refuses an approve without ethicsConfirmed === true; the queue (MyCompanyInbox.tsx:219,527-531), conversation (ReferrerConversation.tsx:279-290, threadApi.ts:264-271) and email review (GoalEmailReviewAction.tsx:405-430) all show the checkbox and send ethicsConfirmed: true. Live 21 Dec 2026 (API 0b9d70002): /referrer?request=501 with a mocked signed-in verified referrer renders Approve referral with no official-process checkbox. Fix per packet docs/plans/REFER-claimed-review-ethics.md: add the official-process checkbox to ClaimedReview (unchecked by default, Approve referral disabled until vouch and tick, same copy as the other accept steps), send ethicsConfirmed: true from GoalReferrer.tsx, and have /review refuse an approve without ethicsConfirmed === true with the same 400 message as one-click-review; decline stays one step; keep the vouch choice, D-585 phone order, D-019(e) privacy and D-511 vouch rules unchanged; red-first tests in client/src/components/referrer/claimedReview.test.tsx and server/privateReferralRoutes.review.test.ts. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-claimed-review-ethics.md."
+    },
+    {
       "id": "DEPLOY-incident-4166",
       "title": "P0: Deploy Web run 50685083857 was cancelled 43m41s into the 45-minute API wait (incident #4166, live release red light 7), main CI runs pile up cancelled, Deploy Web 50692579415 refuses a commit whose CI run was cancelled and no registered repair row exists: register the #4166 repair to bound the web wait, share one main CI concurrency group and treat cancelled CI as no verdict",
       "row": "QUEUE",
@@ -33451,7 +33559,7 @@
         "docs/plans/tasks/1298-DEPLOY-incident-4166.json",
         "docs/plans/assignments.json"
       ],
-      "note": "Fixes incident: #4166\nD-977 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-212, D-376, D-520 (5), D-509, D-370, D-166, D-942, D-200, D-085): incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages)) opened 2026-12-20T23:30:25Z when Deploy Web run 50685083857 (head 0e26cfb76, created 21:54:56Z) was cancelled in Wait for the live API to run this commit after about 43m41s of its 45-minute RELEASE_API_WAIT_MINUTES budget; it is light 7 red on live web 1bec87b3a and API d9d5eb90d while main was 7d776ed02, and --claim printed 'Live release 1bec87b3 has red lights 7'. No row in docs/plans/assignments.json carries 'Fixes incident: #4166', so scripts/nextTaskCore.mjs:2147-2155 releaseFixTasks returns no repair and the picker hands no repair while D-212 and D-376 hold landings. Deploy Web 50692579415 (head 2880bd2c3) failed its release gate at 23:48:56Z because commit 2880bd2c3's only CI run 50692579408 was cancelled, and .github/workflows/ci.yml:11-15 still gives each main commit its own concurrency group. The queue gate no longer refuses branch names (scripts/queue-gate.mjs:140-151, founder 20 Dec 2026), so these fixes were pushed on fix/* branches with no row: PR #4168 fix/web-api-wait-bound (97c52a04c) merged 00:37:26Z as 45c9c31d3 (RELEASE_API_WAIT_MINUTES 45->12, rollbackTarget.mjs, rollbackTarget.test.ts), PR #4169 fix/ci-queue-concurrency (head 10d249f1a, open: ci.yml group ci-${{ github.head_ref || github.ref_name }} and ciMarkerSkip.test.ts pin), PR #4179 fix/release-gate-cancelled-runs (head c0a1a67fe, open: require-green-release.mjs cancelled/skipped as no verdict decided by newest run id, requireGreenRelease.test.ts, deploy-pages.yml comment). Task: on agent/queue/deploy-incident-4166 take over the three fixes together, rebuilding on the row branch only what is still missing on main (bound the wait to 12 minutes with fail-closed kept; share one main CI concurrency group with cancel-in-progress false and the ciMarkerSkip pin; ignore cancelled/skipped CI runs with the newest real conclusion deciding and all-cancelled refused with the dispatch instruction; update deploy-pages.yml comments/message and tests), or if all three are on main verify them with git show, focused tests, the next Deploy Web run, closed incident #4166 and green light 7; red-first tests, full focused gate, land as the registered repair for #4166 and report landed. No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-4166.md."
+      "note": "Fixes incident: #4166\nD-977 CEO review (D-515 stand-in, board's red/blocked/re-sync rows focus; D-212, D-376, D-520 (5), D-509, D-370, D-166, D-942, D-200, D-085): incident #4166 (Deploy failed: Deploy Web (Cloudflare Pages)) opened 2026-12-20T23:30:25Z when Deploy Web run 50685083857 (head 0e26cfb76, created 21:54:56Z) was cancelled in Wait for the live API to run this commit after about 43m41s of its 45-minute RELEASE_API_WAIT_MINUTES budget; it is light 7 red on live web 1bec87b3a and API d9d5eb90d while main was 7d776ed02, and --claim printed 'Live release 1bec87b3 has red lights 7'. No row in docs/plans/assignments.json carries 'Fixes incident: #4166', so scripts/nextTaskCore.mjs:2147-2155 releaseFixTasks returns no repair and the picker hands no repair while D-212 and D-376 hold landings. Deploy Web 50692579415 (head 2880bd2c3) failed its release gate at 23:48:56Z because commit 2880bd2c3's only CI run 50692579408 was cancelled, and .github/workflows/ci.yml:11-15 still gives each main commit its own concurrency group. The queue gate no longer refuses branch names (scripts/queue-gate.mjs:140-151, founder 20 Dec 2026), so these fixes were pushed on fix/* branches with no row: PR #4168 fix/web-api-wait-bound (97c52a04c) merged 00:37:26Z as 45c9c31d3 (RELEASE_API_WAIT_MINUTES 45->12, rollbackTarget.mjs, rollbackTarget.test.ts), PR #4169 fix/ci-queue-concurrency (merged 01:37:33Z as 1109d451a: ci.yml group ci-${{ github.head_ref || github.ref_name }} and ciMarkerSkip.test.ts pin), PR #4179 fix/release-gate-cancelled-runs (merged 00:45:19Z as 9110c138a: require-green-release.mjs cancelled/skipped as no verdict decided by newest run id, requireGreenRelease.test.ts, deploy-pages.yml comment). Task: all three fixes are on main by 01:37:33Z; on agent/queue/deploy-incident-4166 verify them with git show and focused tests, restore anything missing (bound the wait to 12 minutes with fail-closed kept; share one main CI concurrency group with cancel-in-progress false and the ciMarkerSkip pin; ignore cancelled/skipped CI runs with the newest real conclusion deciding and all-cancelled refused with the dispatch instruction; update deploy-pages.yml comments/message and tests), or if all three are on main verify them with git show, focused tests, the next Deploy Web run, closed incident #4166 and green light 7; red-first tests, full focused gate, land as the registered repair for #4166 and report landed. No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-4166.md."
     }
   ]
 }

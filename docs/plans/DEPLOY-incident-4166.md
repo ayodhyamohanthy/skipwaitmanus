@@ -8,7 +8,7 @@ Fixes incident: #4166
 | Lane / branch | `deploy-incident-4166` / `agent/queue/deploy-incident-4166` |
 | Depends on | none |
 | Tracked issue | incident #4166 (`Deploy failed: Deploy Web (Cloudflare Pages)`, open, light 7 red) |
-| Checked | main `7d776ed02` at review, `842ba5b52` after PR #4168 merged (21 Dec 2026), D-977 |
+| Checked | main `7d776ed02` at review, `627e2292c` on 21 Dec 2026 after all three fixes merged, D-977 |
 
 ## Why
 
@@ -28,17 +28,17 @@ The queue has no registered repair for it:
   a standalone `Fixes release: <40-hex>` or `Fixes incident: #<n>` line naming the observed incident
   (`releaseLandingHold`, `:2109-2114`). No row in `docs/plans/assignments.json` carries `Fixes incident: #4166`, so
   the picker has no repair to hand out and auto-land touches no pull request while the release is red (D-212, D-376).
-- Three fixes for the same incident were pushed on `fix/*` branches with no row in `docs/plans/assignments.json`:
+- Three fixes for the same incident were pushed on `fix/*` branches with no row in `docs/plans/assignments.json`; all three merged on main by 01:37:33Z while incident #4166 stays open and live web/API remain `1bec87b3a`/`d9d5eb90d`:
   - PR #4168 `fix/web-api-wait-bound` (head `97c52a04c`) **merged 2026-12-21T00:37:26Z as `45c9c31d3`**: it sets
     `RELEASE_API_WAIT_MINUTES` `"45"` → `"12"` in `.github/workflows/deploy-pages.yml` with its comment and failure
     message, `scripts/rollbackTarget.mjs` header comment and `scripts/rollbackTarget.test.ts` pin;
-  - PR #4169 `fix/ci-queue-concurrency` (head `10d249f1a`, open) changes `.github/workflows/ci.yml:11-15` to
+  - PR #4169 `fix/ci-queue-concurrency` **merged 2026-12-21T01:37:33Z as `1109d451a`**: it changes `.github/workflows/ci.yml:11-15` to
     `group: ci-${{ github.head_ref || github.ref_name }}` so main shares one group with `cancel-in-progress: false`
-    and updates the `scripts/ciMarkerSkip.test.ts:267-273` pin; checks were still running at ~00:40Z;
-  - PR #4179 `fix/release-gate-cancelled-runs` (head `c0a1a67fe`, open) makes `scripts/require-green-release.mjs`
+    and updates the `scripts/ciMarkerSkip.test.ts:267-273` pin;
+  - PR #4179 `fix/release-gate-cancelled-runs` **merged 2026-12-21T00:45:19Z as `9110c138a`**: it makes `scripts/require-green-release.mjs`
     treat `cancelled` and `skipped` CI runs as no verdict (the newest real conclusion decides by run id; all-cancelled
     or skipped still refuses and names the dispatch), with `scripts/requireGreenRelease.test.ts` and the
-    `.github/workflows/deploy-pages.yml` release-gate comment; all jobs passed except the unit aggregate at ~00:40Z.
+    `.github/workflows/deploy-pages.yml` release-gate comment, with all CI checks green.
 - The queue gate no longer refuses branch names: the founder's 20 Dec 2026 instruction removed the queue row
   requirement from the merge path (`scripts/queue-gate.mjs:140-151` returns 0 for every pull request before reading
   the branch), so the `fix/*` PRs pass that check. The real gaps are the missing registered repair (`releaseFixTasks`
@@ -55,8 +55,10 @@ The queue has no registered repair for it:
 ## What to build (`owns`)
 
 One registered incident repair on `agent/queue/deploy-incident-4166`. Before editing, read current main and PRs #4168,
-#4169 and #4179; never revert a landed fix. Rebuild on this row branch only what is still missing and verify the whole
-set:
+#4169 and #4179; never revert a landed fix. All three merged on main by 01:37:33Z (`45c9c31d3`, `9110c138a`,
+`1109d451a`): first `git show` them and run the focused tests; restore anything missing from those commits, and if a fix
+is absent or reverted, land that missing piece on this row branch as the registered #4166 repair. Then verify the live
+recovery and close the row:
 
 1. **Bound the web deploy's API wait (PR #4168, on main `45c9c31d3`).** Verify `.github/workflows/deploy-pages.yml`
    has `RELEASE_API_WAIT_MINUTES: "12"` in the `Wait for the live API to run this commit` step with the 12-minute
@@ -127,11 +129,11 @@ merged.
   created 23:06:44Z, failed 23:48:56Z at `Require green CI on this exact commit`); CI run `50692579408` (head
   `2880bd2c3`, created 23:06:44Z, cancelled 23:48:25Z); main CI runs queued/in progress at ~00:10Z on `44653a1ad`,
   `8f4b3a928`, `07cb3256c`, `e5a5719c4` and `22bc6a1c1`.
-- PR #4168 (`fix/web-api-wait-bound`, merged `45c9c31d3`, 00:37:26Z); PR #4169 (`fix/ci-queue-concurrency`, head
-  `10d249f1a`); PR #4179 (`fix/release-gate-cancelled-runs`, head `c0a1a67fe`).
+- PR #4168 (`fix/web-api-wait-bound`, merged `45c9c31d3`, 00:37:26Z); PR #4179 (`fix/release-gate-cancelled-runs`,
+  merged `9110c138a`, 00:45:19Z); PR #4169 (`fix/ci-queue-concurrency`, merged `1109d451a`, 01:37:33Z).
 - Live reads 21 Dec 2026 ~00:09Z: `GET https://skipwait.me/api/health` (`commitSha
   d9d5eb90da9d8a0d5356e5fbb7339b7af5721f92`); `GET https://skipwait.me/` (`git-commit
-  1bec87b3a29da86596e3085d0322b3ff0c1e2241`). Main at review `7d776ed02`, after #4168 merged `842ba5b52`.
+  1bec87b3a29da86596e3085d0322b3ff0c1e2241`). Main at review `7d776ed02`, `627e2292c` after all three fixes merged.
 - Code on main `7d776ed02`: `.github/workflows/ci.yml:11-15`, `.github/workflows/deploy-pages.yml:24-26,41-45,118-139`,
   `scripts/queue-gate.mjs:73-88,140-151`, `scripts/nextTaskCore.mjs:925,2109-2115,2147-2155`,
   `scripts/ciMarkerSkip.test.ts:267-273`, `scripts/rollbackTarget.test.ts:285`.
