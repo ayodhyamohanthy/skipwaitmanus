@@ -42,4 +42,4 @@ Red-first `goalEmailReview.test.tsx` fails before and passes after; affected ema
 
 ## Status
 
-- REFER-review-link-dead-end: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/refer-review-link-dead-end.
+- REFER-review-link-dead-end: done — c0eb22719 — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/refer-review-link-dead-end. Client-only on `GoalEmailReviewAction.tsx`: the error state always shows **Open My Company Inbox** (`/inbox`) beside **Try again** with the exact server reason; the missing-token state gets the same next step; the step-up unverified message offers `referrerSignInHref(returnTo)` ("Verify your work email") and a failed access read offers `/inbox` beside Try again. Red-first tests in `goalEmailReview.test.tsx` and `goalEmailReview.stepUp.test.tsx` (6 new cases); 1280/390 captures and proof in `design/goal-ui/captures/refer-review-link-dead-end/`; `pnpm check`, `pnpm build` and required CI green; live readback pending.
