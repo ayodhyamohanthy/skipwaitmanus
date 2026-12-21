@@ -94,6 +94,8 @@ describe("renderJobsListPage", () => {
 });
 
 describe("streamed /jobs page (D-744)", () => {
+  const MODULE_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
+
   it("splits the rewritten shell at the opening root so the head can be sent before the API answers", () => {
     const parts = splitJobsListShell(SHELL, 1);
     expect(parts).not.toBeNull();
@@ -121,6 +123,23 @@ describe("streamed /jobs page (D-744)", () => {
     expect(streamed?.body).toContain("childNodes.length>1");
     expect(streamed?.body).not.toContain("<title>");
     expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
+  });
+
+  it("D-925: starts the app entry module in the first chunk before the root so a slow API cannot hold module execution", () => {
+    const parts = splitJobsListShell(MODULE_SHELL, 1);
+    expect(parts).not.toBeNull();
+    const start = '<script>import("/assets/index-AbC123.js");</script>';
+    expect(parts?.head).toContain(start);
+    expect(parts?.head.indexOf(start)).toBeLessThan(parts?.head.indexOf('<div id="root">') ?? -1);
+    expect(parts?.head.endsWith('<div id="root">')).toBe(true);
+    // The no-JS list still arrives whole in the second chunk, and the shell without an entry is unchanged.
+    const streamed = renderJobsListStream(MODULE_SHELL, page(), { q: "Engineer" }, null, 1);
+    expect(streamed?.head).toContain(start);
+    expect(streamed?.body).toContain("data-skipwait-snapshot=\"jobs\"");
+    expect(splitJobsListShell(SHELL, 1)?.head).not.toContain("import(");
+    // A foreign or repeated module script is not started.
+    expect(splitJobsListShell(SHELL.replace("<head>", '<head><script type="module" src="https://cdn.example/x.js"></script>'), 1)?.head).not.toContain("import(");
+    expect(splitJobsListShell(SHELL.replace("<head>", '<head><script type="module" src="/assets/a.js"></script><script type="module" src="/assets/b.js"></script>'), 1)?.head).not.toContain("import(");
   });
 });
 

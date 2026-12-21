@@ -135,6 +135,39 @@ export function renderJobsListPage(shell: string, response: JobsResultsResponse,
 export type JobsListShellParts = { readonly head: string; readonly tail: string };
 export type JobsListStreamParts = { readonly head: string; readonly body: string };
 
+const MODULE_SCRIPT_TYPE = /\btype="module"/i;
+const MODULE_SCRIPT_SRC = /\bsrc="([^"]*)"/i;
+const ENTRY_MODULE_SRC = /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/;
+
+/** D-925: the shell's app entry module URL when it names exactly one same-origin asset, or null. */
+export function streamedEntryModule(shell: string): string | null {
+  const sources: string[] = [];
+  const tagPattern = /<script\b[^>]*>/gi;
+  let match = tagPattern.exec(shell);
+  while (match !== null) {
+    const tag = match[0];
+    if (MODULE_SCRIPT_TYPE.test(tag)) {
+      const src = MODULE_SCRIPT_SRC.exec(tag)?.[1];
+      if (src !== undefined) sources.push(src);
+    }
+    match = tagPattern.exec(shell);
+  }
+  const [only, ...rest] = sources;
+  return only !== undefined && rest.length === 0 && ENTRY_MODULE_SRC.test(only) ? only : null;
+}
+
+/**
+ * D-925 (Refs #3633): module scripts run only after the document has been parsed, and the streamed
+ * /jobs response stays open until /api/jobs/results answers (up to the 2.5 s read timeout and its
+ * 6 s retry). This inline classic script in the first chunk starts the same app entry module as soon
+ * as its graph loads, so React mounts and the primary action becomes usable while the API is still
+ * pending. The deferred module tag later resolves to the already-evaluated module and runs it once.
+ */
+export function streamEntryStartScript(shell: string): string {
+  const entry = streamedEntryModule(shell);
+  return entry === null ? "" : `<script>import(${JSON.stringify(entry)});</script>`;
+}
+
 /**
  * Split the rewritten /jobs shell at the empty #root: the head chunk (through the opening root tag)
  * can be sent immediately, and the tail closes the document after the list is injected.
@@ -145,7 +178,7 @@ export function splitJobsListShell(shell: string, page: number): JobsListShellPa
   const match = /<div id="root">\s*<\/div>/.exec(rewritten);
   if (!match) return null;
   return {
-    head: `${rewritten.slice(0, match.index)}<div id="root">`,
+    head: `${rewritten.slice(0, match.index)}${streamEntryStartScript(rewritten)}<div id="root">`,
     tail: rewritten.slice(match.index + match[0].length),
   };
 }

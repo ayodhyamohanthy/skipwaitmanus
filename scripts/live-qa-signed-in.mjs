@@ -36,7 +36,10 @@ export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900
 /** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
 export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
 
-const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
+// D-1024 measured a cold /api/trpc/auth.me at up to 8.7 s (the container sleeps after 10 min idle), and the signed-in
+// header renders the Account menu only after auth.me resolves. A 5 s wait filed false "Account menu is not visible"
+// bugs on /plans, /billing and /suggest-company (issues #4402-#4404) whenever the API was cold or rolling out.
+const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 15_000, MAX_LINE = 300;
 
 /** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
@@ -76,7 +79,7 @@ export async function checkAccountMenu(page, captureMenu) {
   try {
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
-    failure = "Sign out menu item did not become visible within 5000 ms";
+    failure = `Sign out menu item did not become visible within ${ACCOUNT_MENU_TIMEOUT_MS} ms`;
   }
   try {
     await captureMenu();
@@ -267,10 +270,20 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
               if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
               if (!(role === "seeker" && NO_ACCOUNT_MENU.includes(route))) {
                 const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
-                const menuError = await checkAccountMenu(page, async () => {
+                const captureMenu = async () => {
                   await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
                   current.accountMenuCapture = path.relative(io.outDir, menuFile);
-                });
+                };
+                let menuError = await checkAccountMenu(page, captureMenu);
+                // BUG-4402: a deploy can restart the API container while the run is in flight, so auth.me can hang and
+                // the page renders signed-out past the wait. Reload the route once and check again before failing it.
+                if (menuError === "button Account menu is not visible") {
+                  await visit(page, role, route, viewport, current, io, redact);
+                  if (!current.navigationError) {
+                    if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
+                    menuError = await checkAccountMenu(page, captureMenu);
+                  }
+                }
                 if (menuError) current.accountMenuError = menuError;
               }
             }

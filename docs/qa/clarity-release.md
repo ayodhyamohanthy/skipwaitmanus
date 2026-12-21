@@ -48,7 +48,7 @@ repository secret `VITE_CLARITY_PROJECT_ID` (Settings → Secrets and variables 
 The id is public (it is embedded in the page); never put it in the repo, `.env.example`, a workflow
 file or the Worker. No agent can read the owner's Clarity project or add the repository secret.
 Until the secret exists the Pages build keeps expanding it empty and Clarity never loads (the live banner offers
-"Accept all" because the Mixpanel token is configured, not because Clarity is; D-1033).
+"Accept all" because the Mixpanel token is configured, not because Clarity is; D-1034).
 
 ## Live proof once the secret is set and the Pages deploy runs on the exact head
 
