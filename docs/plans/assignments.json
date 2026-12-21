@@ -30700,7 +30700,7 @@
       "tier": 2,
       "lane": "search-leading-place-space-qualifier",
       "branch": "agent/queue/search-leading-place-space-qualifier",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-967",
       "dependsOn": [],
       "epic": "ROADMAP",
