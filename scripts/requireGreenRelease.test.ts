@@ -613,26 +613,34 @@ describe("deploy-api.yml release target", () => {
   const wf = workflow("deploy-api.yml");
 
   it("passes the resolved target to all three gate invocations and leaves GITHUB_SHA to the workflow", () => {
-    const gates = [...wf.jobs.keys()].flatMap(job => wf.steps(job)).filter(s => has(s, /require-green-release\.mjs --target api/));
-    expect(gates.map(s => s.name)).toEqual([
-      "Require green CI on this exact commit",
-      "Re-check green CI before migrating",
-      "Re-check green CI before deploying",
+    const gates = [...wf.jobs.keys()].flatMap(job => wf.steps(job).filter(s => has(s, /require-green-release\.mjs --target api/)).map(s => ({ job, s })));
+    expect(gates.map(({ job, s }) => `${job}: ${s.name}`)).toEqual([
+      "release-gate: Require green CI on this exact commit",
+      "migrate-db: Re-check green CI before migrating",
+      "deploy: Re-check green CI before deploying",
     ]);
-    for (const s of gates) {
-      expect(has(s, /^ {10}RELEASE_TARGET_SHA: \$\{\{ needs\.resolve-target\.outputs\.target \}\}$/)).toBe(true);
+    for (const { job, s } of gates) {
+      const producer = job === "migrate-db" ? "source-retirement" : "resolve-target";
+      expect(has(s, new RegExp(`^ {10}RELEASE_TARGET_SHA: \\$\\{\\{ needs\\.${producer}\\.outputs\\.target \\}\\}$`))).toBe(true);
       expect(has(s, /^\s+GITHUB_SHA:/)).toBe(false);
     }
+    // GitHub Actions exposes outputs only through direct needs. migrate-db already needs source-retirement,
+    // which resolves the target, so that job publishes it without adding a dependency edge to migrate-db.
+    const sourceJob = (wf.jobs.get("source-retirement") ?? []).join("\n");
+    expect(sourceJob).toContain("      target: ${{ steps.before.outputs.target }}");
+    const before = wf.steps("source-retirement").find(s => s.name === "- id: before");
+    expect(before && has(before, /^ {10}HEAD_SHA: \$\{\{ needs\.resolve-target\.outputs\.target \}\}$/)).toBe(true);
+    expect(before && has(before, /echo "target=\$HEAD_SHA" >> "\$GITHUB_OUTPUT"/)).toBe(true);
   });
 });
 
 describe("deploy-api.yml migrations", () => {
   it("apply only after the release gate passed, never merely before the deploy job", () => {
     const wf = workflow("deploy-api.yml");
-    expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight", "resolve-target"]);
+    // DEPLOY-newest-tested: every job that reads resolve-target's output must need it. migrate-db reads the
+    // same target through source-retirement, which it already needs.
+    expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight"]);
     expect(wf.needs("reviewer-reset-preflight")).toEqual(["release-gate"]);
-    // DEPLOY-newest-tested / DEPLOY-gate-target-sha: source-retirement, migrate-db and deploy read
-    // needs.resolve-target.outputs.target, and GitHub Actions exposes a job's outputs only to jobs that list it in needs.
     expect(wf.needs("source-retirement")).toEqual(["release-gate", "resolve-target"]);
     expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
   });

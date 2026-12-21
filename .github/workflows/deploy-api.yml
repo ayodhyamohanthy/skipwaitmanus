@@ -220,6 +220,8 @@ jobs:
       contents: read
     outputs:
       mode: ${{ steps.retirement.outputs.mode }}
+      # DEPLOY-gate-target-sha: publish the resolved target for migrate-db, which already needs this job.
+      target: ${{ steps.before.outputs.target }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -234,6 +236,7 @@ jobs:
           HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
         run: |
           set -euo pipefail
+          echo "target=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           if printf '%s' "$PUSH_BEFORE" | grep -Eq '^[a-f0-9]{40}$'; then
             echo "BEFORE_SHA=$PUSH_BEFORE" >> "$GITHUB_ENV"
           else
@@ -251,7 +254,7 @@ jobs:
   # MySQL before any API image ships, so code can never run ahead of its tables.
   # A failure here fails the run and the deploy job never starts.
   migrate-db:
-    needs: [release-gate, source-retirement, reviewer-reset-preflight, resolve-target]
+    needs: [release-gate, source-retirement, reviewer-reset-preflight]
     if: needs.source-retirement.outputs.mode == 'normal'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -268,7 +271,8 @@ jobs:
       - name: Re-check green CI before migrating
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }}
+          # DEPLOY-gate-target-sha: source-retirement already needs resolve-target and publishes its target.
+          RELEASE_TARGET_SHA: ${{ needs.source-retirement.outputs.target }}
         run: node scripts/require-green-release.mjs --target api --once
       - name: Re-check reviewer reset before migrating
         env:
