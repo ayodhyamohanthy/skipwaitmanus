@@ -765,4 +765,8 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), D-1007 (AGENT-ACT-best-bets): best bets takes no filters. */
+  bestBetsQuery: "Best bets takes no filters.",
+  /** D-443 (2), D-1007 (AGENT-ACT-best-bets): the best-bets store is unavailable right now. */
+  bestBetsUnavailable: "We could not load your best bets. Try again.",
 } as const;

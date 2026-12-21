@@ -41,6 +41,7 @@ import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToRefer
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
+import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -688,6 +689,16 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), D-1007 (AGENT-ACT-best-bets): the grant owner's own deterministic best bets
+   * (`getBestBets` in server/bestBets.ts), the same ranked list and strict response the person's
+   * `/api/best-bets` route returns, always on the grant owner's user id. Optional so an older
+   * caller answers 503 until wired; `enabled` defaults to BEST_BETS_ENABLED.
+   */
+  bestBets?: {
+    enabled: () => boolean;
+    load: (userId: number) => Promise<BestBetsResponse>;
   };
   /**
    * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
@@ -4619,6 +4630,35 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-best-bets (D-443 (2), D-1007): the grant owner's own deterministic best bets ----
+  // Same getBestBets ranking and strict response the person's /api/best-bets route returns: any live
+  // grant reads the grant owner's own list; no filters, no charge, no credit movement. The audit
+  // detail names at most the bet count, never a title, company, location, URL, reason or profile field.
+  const bestBetsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/best-bets", bestBetsLimit, async (req, res) => {
+    const action = "agent.best_bets_read";
+    if (!deps.enabled() || !(deps.bestBets?.enabled?.() ?? BEST_BETS_ENABLED)) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!bestBetsQuerySchema.safeParse(req.query).success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.bestBetsQuery });
+    }
+    if (!deps.bestBets) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.bestBetsUnavailable });
+    }
+    try {
+      const view = bestBetsResponseSchema.parse(await deps.bestBets.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `bets ${view.bets.length}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.bestBetsUnavailable });
     }
   });
 
