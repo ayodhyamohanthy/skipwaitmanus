@@ -592,9 +592,15 @@ describe.each([
         // gate can - and it is the only condition this job carries.
         expect(conditions).toEqual(["    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'"]);
       } else if (file === "deploy-api.yml" && job === "release-gate") {
-        // DEPLOY-tip-only: the gate itself is skipped when main has moved past this run's commit, so a stale queued
-        // run costs seconds instead of a full build; a manual dispatch is never skipped.
-        expect(conditions).toEqual(["    if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-tip-only: the gate itself is skipped when production already carries the resolved target, so a stale
+        // queued run costs seconds instead of a full build. DEPLOY-noop-is-not-a-deploy (21 Dec 2026): a dispatched
+        // run obeys the same decision - the dispatch exemption that used to sit here is what let five runs build the
+        // commit production already served and report success.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "deploy") {
+        // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
+        // resolve-target had already decided production was current still deployed - the same commit, again.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);
@@ -652,7 +658,10 @@ describe("deploy-api.yml migrations", () => {
     expect(preflight).toContain('run: node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"');
     const migrate = wf.jobs.get("migrate-db") ?? [];
     expect(migrate.filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.source-retirement.outputs.mode == 'normal'"]);
-    expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual([]);
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job's only condition is the resolve-target decision,
+    // never a skipped gate: a run that owes nothing must not reach production, and one that owes something must not
+    // be blocked by anything but that decision.
+    expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
   });
 });
 
