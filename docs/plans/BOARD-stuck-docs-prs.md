@@ -121,7 +121,7 @@ never force-push). Auto-merge lands each on green CI.
 | #3995 | D-877 → D-962 | fixed, pushed `1460f019d`; `FINAL-open-all.md` conflict resolved by keeping main's 21 Dec Mixpanel text and applying the PR's row reference with D-962 |
 | #3993 | D-880 → D-961 | fixed, pushed `a71f3c371` |
 | #3992 | D-878 → D-960 | fixed, pushed `9f721ad20` |
-| #3988 | D-877 → D-959 | fixed, pushed `9dc0a3783` |
+| #3988 | D-877 → D-992 | fixed, pushed `9dc0a3783` |
 | #3983 | D-875 | fixed, pushed `cd0bda92b` |
 | #3976 | D-877 → D-958 | fixed, pushed `1d525e90c` |
 | #3974 | D-871 → D-957 | fixed, pushed `b6eb773b6` |
