@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
@@ -24,6 +24,13 @@ describe("pagePreloadFiles", () => {
   it("walks only static imports, handling cycles and collecting each module and stylesheet once", () => {
     expect(pagePreloadFiles(manifest, PAGE)).toEqual({
       modules: ["assets/Explore-a.js", "assets/GoalField-b.js", "assets/check-d.js", "assets/useAskComposer-c.js", "assets/vendor-shared.js"],
+      styles: ["assets/Explore-a.css", "assets/field.css", "assets/composer.css"],
+    });
+  });
+
+  it("skips named shared manifest chunks without dropping the page or its other dependencies (PERF-requests-usable-live)", () => {
+    expect(pagePreloadFiles(manifest, PAGE, new Set(), { skipManifestPrefixes: ["_GoalField"] })).toEqual({
+      modules: ["assets/Explore-a.js", "assets/useAskComposer-c.js", "assets/check-d.js", "assets/vendor-shared.js"],
       styles: ["assets/Explore-a.css", "assets/field.css", "assets/composer.css"],
     });
   });
@@ -275,6 +282,11 @@ describe("ROUTE_SHELL_MODULES", () => {
     // in the indexable PUBLIC_ROUTES (nor in the sitemap), so a shell route still has no snapshot to collide with.
     const indexable = PUBLIC_ROUTES.map(route => route.route);
     for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(indexable, route).not.toContain(route);
+  });
+
+  it("skips only the two measured shared chunks for /requests (PERF-requests-usable-live)", () => {
+    expect(ROUTE_SHELL_SKIP_SHARED_CHUNKS).toEqual({ "/requests": ["_seo-", "_schemas-", "_useCreditBalance-", "_index-", "_feedback-", "_InstallPrompt-", "_referrerData-"] });
+    for (const route of Object.keys(ROUTE_SHELL_SKIP_SHARED_CHUNKS)) expect(ROUTE_SHELL_MODULES[route], route).toBeDefined();
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
