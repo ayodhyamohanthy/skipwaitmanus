@@ -131,7 +131,7 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
           <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
           <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email.</h2>
         </div>
-        <GoalOtpSignIn />
+        <GoalOtpSignIn inviteCode={inviteCode} />
       </section>
     </div>
   );
