@@ -35160,7 +35160,7 @@
       "tier": 2,
       "lane": "billing-banded-plan-label",
       "branch": "agent/queue/billing-banded-plan-label",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1053",
       "dependsOn": [],
       "epic": "ROADMAP",
