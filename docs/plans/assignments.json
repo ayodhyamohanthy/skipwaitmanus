@@ -29055,6 +29055,33 @@
       "note": "D-754 CEO review (D-094, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed-out /start with the Zapier Ashby link from /jobs (https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8, catalog job 413749) shows \"Company identified as zapier.com; we couldn't verify this page is still open. Check the link before sending.\" and /ask shows no \"From the posting\" line; POST /api/job-link/preview answers status unreachable, employerConfidence verified, companyDomain zapier.com, companyName Zapier, fetched false, reason \"Company identified from its verified job board. We have not checked this posting.\"; the Palantir Lever link answers the same; a Greenhouse catalog link answers fresh with roleTitle \"Research Operations, Security Labs\" and /ask shows \"From the posting: Research Operations, Security Labs at Anthropic\". In the first 100 catalog jobs 35 are Ashby and 1 Lever. previewJobLink (server/jobLinkPreview.ts:235-240) only fetches direct domains and Greenhouse boards. Fix: parse the link with permittedJobBoardFromUrl (shared/jobLinkHosts.ts), look up the verified companyJobSources row by provider + board token and the catalogJobs row by (sourceId, externalId) through the existing unique index catalog_jobs_source_external_unique (no migration, no full scan), and answer status fresh, employerConfidence verified, the catalog company domain/name, roleTitle, fetched false and a truthful reason (\"This role is listed in our job catalog.\" / \"Continue to your resume.\"); a closed catalog job is reported closed; unknown links and forbidden hosts keep today's answer and are never fetched. Client jobLinkPrefill.ts and GoalStart.tsx treat a catalog-listed preview as usable and show the role title. Update docs/SYSTEM_MAP.md line 28. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
+      "id": "START-jobs-request-handoff",
+      "title": "A Request a referral on /jobs opens /start headed 'Paste the job link.' with the link already filled, needs a second Continue, and leaks the /jobs search query into /ask — open the ask composer directly and strip the stale query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/START-jobs-request-handoff.md",
+      "tier": 2,
+      "syncedTo": "D-954",
+      "lane": "start-jobs-request-handoff",
+      "branch": "agent/queue/start-jobs-request-handoff",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/JobsResultsLayout.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/pages/jobs/jobsResultsClient.test.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/fastTrackHandoff.ts",
+        "client/src/lib/fastTrackHandoff.test.ts",
+        "design/goal-ui/captures/start-jobs-request-handoff/",
+        "docs/plans/START-jobs-request-handoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-954 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 on web efbf0817f, API 922309ef6, signed out at 390 and 1280: /jobs?q=engineer -> first Details -> Request a referral navigates to https://skipwait.me/start with heading 'Paste the job link.', input already holding https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8, 'Draft saved on this device · just now', 'Company identified: Zapier · Sr. Backend Engineer'; pressing Continue lands on https://skipwait.me/ask?q=engineer (plain /start Continue lands on /ask with no query); instrumented history is /jobs?q=engineer&location=India&job=413749 -> /start -> /request -> /ask?q=engineer with location.search empty on /start. Code: JobsResultsPage.tsx:139-142 request() calls prepareJobsResultsReferral(job.applyUrl) then go('/start'); JobsResultsDetail.tsx:40 calls onRequest; GoalStart.tsx:113 sends Continue to /request; App.tsx:201-203 renders <Redirect to={askRedirectTarget(window.location.search)} /> whose to is evaluated when App renders; fastTrackHandoff.ts:27-29 askRedirectTarget forwards every query key; /explore rows open the ask drawer in place and landing job-link search goes straight to /ask?jobUrl=..., so /jobs is the outlier. Fix: request(job) opens the composer directly (the in-place ask drawer with the job preselected or a direct /ask navigation carrying the job with handoff prepared), leaving wallJobAskHref and the Paste a job link /start button unchanged; /request reads the current search at navigation time and forwards only fast, referCompany, referAlias and post, never the jobs q/location/job/filters; red-first tests in JobsResultsPage.test.tsx, fastTrackHandoff.test.ts and a /request route test. Packet docs/plans/START-jobs-request-handoff.md."
+    },
+    {
       "id": "JOBS-list-updated-line",
       "title": "Result lists never say when they were last updated: /jobs and /explore search results show no 'Updated X min ago' line and the APIs return no list-level freshness time (D-452 (8))",
       "row": "ROADMAP",
