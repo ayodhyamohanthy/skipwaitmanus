@@ -32,12 +32,13 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
 const claimBy = (who: string, id: string, hoursAgo = 1, merged = false): Branch =>
   ({ tipMs: NOW - hoursAgo * HOUR, tipSha: "a".repeat(40), merged, markers: [{ verb: "Claim", id, who }] });
 type Report = { id: string; status: string; who: string; at: number; note: string };
-type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister> };
+type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister>; prFacts?: [string, Record<string, unknown>][] };
 const pick = (tasks: ReturnType<typeof task>[], opts: PickOpts = {}) =>
   pickNextTask({
     tasks, mainCi: opts.ci ?? green, branches: new Map(opts.branches ?? []), openPrs: opts.prs === null ? null : new Map(opts.prs ?? []),
     prCi: new Map((opts.prCi ?? []).map(([b, state]) => [b, { state, ...(state === "green" ? { sha: "a".repeat(40) } : {}), at: new Map(opts.prCiAt ?? []).get(b) }])), reports: opts.reports ?? [],
     mergedHeads: opts.merged === null ? null : new Map((opts.merged ?? []).map(([b, shas]) => [b, new Set(shas)])),
+    prFacts: new Map(opts.prFacts ?? []),
     now: NOW, claimant: opts.claimant ?? null, register: opts.register ?? [],
   });
 type Outcome = { kind: string; id: string | null };
@@ -2331,6 +2332,59 @@ describe("D-942: the latest report and the assignment row agree", () => {
   it("does not invent a report gap for an old done row that never had a report", () => {
     const rows = board([row("A", { status: "done" })], []);
     expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+});
+
+describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request merged is verified, never rebuilt", () => {
+  const merge = "b".repeat(40);
+  const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
+  const apiPaging = () => {
+    const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
+      ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
+      ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
+    if (!found) throw new Error("SEARCH-api-paging row missing from assignments.json");
+    return { ...(found as Record<string, unknown>), status: "todo" };
+  };
+
+  it("hands SEARCH-api-paging as a verification re-sync, not a build, when its own branch PR merged", () => {
+    const row = apiPaging();
+    const picked = pick([row as ReturnType<typeof task>], { prFacts: [[String(row.branch), { ownBranchPull: mergedPull(3638) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "SEARCH-api-paging" }, mergedBranchPr: { number: 3638, mergeSha: merge } });
+    expect(picked.kind).not.toBe("build");
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("verification re-sync");
+    expect(text).toContain("#3638");
+    expect(text).toContain("live acceptance");
+  });
+
+  it("keeps a merged PR whose live acceptance is still open as a verification re-sync and never marks the row done from the PR alone", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001, mergeSha: merge } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("A merged pull request alone never marks the row done");
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    expect(text).toContain("otherwise leave the row open with the remaining leg recorded");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: mergedPull(4001) }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "verify (merged PR)", health: "progress" });
+  });
+
+  it("keeps today's state on an unreadable lookup and never invents a verification re-sync", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: { unreadable: true } }]] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: { unreadable: true } }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo" });
+  });
+
+  it("keeps bug-issue rows on their bug path and ignores a task-style own-branch fact there", () => {
+    const bug = task("BUG-9", { bugIssue: true, issueNumber: 9, row: "PICKER-bug-issues" });
+    const picked = pick([bug], { prFacts: [[bug.branch, { ownBranchPull: mergedPull(77) }]] });
+    expect(picked).not.toHaveProperty("mergedBranchPr");
+  });
+
+  it("hands the verification re-sync ahead of its dependencies without build hand-off when nothing else is free", () => {
+    const picked = pick([task("A", { dependsOn: ["LATER"] }), task("LATER", { status: "owner" })], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4002) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4002 }, ahead: ["LATER"] });
   });
 });
 

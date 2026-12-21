@@ -281,6 +281,19 @@ const resyncSteps = (pick, who, register = null) => {
   ]);
 };
 
+/** D-986: a row whose own branch pull request merged while it is not done is verified by a re-sync, never rebuilt. */
+const mergedPrResyncSteps = (pick, who) => {
+  const pr = pick.mergedBranchPr;
+  return steps([
+    `git fetch origin && git worktree add ${worktreeDirFor(`architect-${slugOf(pick.lock)}`, who)} ${pick.lockExists ? pick.lock : `-b ${pick.lock} origin/main`} ${REUSE}. Never force-push this branch: its first commit is the claim.`,
+    `This is a verification re-sync (D-986), never a build: pull request #${pr.number} from this row's own branch ${pick.task.branch} merged (merge ${pr.mergeSha.slice(0, 9)}) while the row is still "${pick.task.status}" with no landed report. Do not rebuild the row or push to ${pick.task.branch}.`,
+    `Read ${pick.task.packet} and verify the remaining live acceptance it names against the merged pull request #${pr.number} and the live site; record what passed and what did not in the packet Status section. A merged pull request alone never marks the row done.`,
+    `In docs/plans/assignments.json, set ${pick.task.id}'s "status" to "done" only when every remaining live acceptance leg is verified, preserving its "syncedTo", "owns", "note" and every other field; otherwise leave the row open with the remaining leg recorded. When you mark it done, also set its packet Status line to "done — <sha>".`,
+    `Land the packet edit like any docs change: a pull request with every check green on that exact commit (D-082; a conflict-free docs change uses focused checks, Oct 23). ${keepAlive(who)}`,
+    report(pick.task, who),
+  ]);
+};
+
 /** D-202: the register block every pick opens with — the newest decisions, then the stop rule. */
 const DECISIONS_SUMMARISED = 10;
 const DECISION_SUMMARY_MAX = 160;
@@ -445,12 +458,19 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       ...aheadLines(pick),
       architectSteps(pick, who, claimed),
     ]) + take;
-    case "resync": return head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [
-      `A decision newer than this task's stamp (${pick.task.syncedTo ?? "none"}) names it: no build, takeover, review, fix or landing until the packet is re-synced. Lock ${pick.lock}; any capable session may take it (D-202, D-200).`,
-      ...holding(pick),
-      ...aheadLines(pick),
-      resyncSteps(pick, who, register),
-    ]) + take;
+    case "resync": return pick.mergedBranchPr
+      ? head(`VERIFY ${pick.task.id} — ${pick.task.title}`, [
+        `Pull request #${pick.mergedBranchPr.number} from its own branch merged while the row is still "${pick.task.status}": this is a verification re-sync, never a build, takeover, review, fix or landing. Lock ${pick.lock}; any capable session may take it (D-986, D-200).`,
+        ...holding(pick),
+        ...aheadLines(pick),
+        mergedPrResyncSteps(pick, who),
+      ]) + take
+      : head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [
+        `A decision newer than this task's stamp (${pick.task.syncedTo ?? "none"}) names it: no build, takeover, review, fix or landing until the packet is re-synced. Lock ${pick.lock}; any capable session may take it (D-202, D-200).`,
+        ...holding(pick),
+        ...aheadLines(pick),
+        resyncSteps(pick, who, register),
+      ]) + take;
     case "takeover": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `TAKE OVER ${pick.task.id} — ${pick.task.title}`, [
       `Half-built and quiet: nobody has pushed to ${pick.work} since ${new Date(pick.since).toISOString()} (queue rule 2, D-085; started by ${pick.from ?? "unknown"}).${pick.why ? ` ${pick.why}.` : ""}`,
       isBugTask(pick.task) ? bugAssociation(pick.task) : `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
@@ -480,7 +500,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         case "green": return head(`CONTINUE: MAKE GREEN ${pick.task.id} — ${pick.task.title}`, [intro, `Pull request ${pick.pr} has red CI.`, greenSteps(pick, who)]);
         case "land": return head(`CONTINUE: LAND ${pick.task.id} — ${pick.task.title}`, [intro, pick.packet ? `Packet pull request ${pick.pr} on ${pick.work} (D-190). You must not have written this packet: its writer never lands it.` : `Pull request ${pick.pr}.`, landSteps(pick, who)]);
         case "architect": return head(`CONTINUE: WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, architectSteps({ ...pick, lockExists: true }, who, true)]);
-        case "resync": return head(`CONTINUE: RESYNC ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, resyncSteps({ ...pick, lockExists: true }, who, register)]);
+        case "resync": return head(pick.mergedBranchPr ? `CONTINUE: VERIFY ${pick.task.id} — ${pick.task.title}` : `CONTINUE: RESYNC ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, pick.mergedBranchPr ? mergedPrResyncSteps({ ...pick, lockExists: true }, who) : resyncSteps({ ...pick, lockExists: true }, who, register)]);
         case "unblock": return head(`CONTINUE: UNBLOCK ${pick.task.id} — ${pick.task.title}`, [intro, `${pick.report.who} reported it ${pick.report.status}${pick.report.note ? `: ${pick.report.note}` : ""}. Lock ${pick.lock}.`, unblockSteps(pick, who)]);
         default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), ...emptyPullLines(pick), resumeSteps(pick.task, who, pick.work)]);
       }

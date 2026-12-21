@@ -1328,6 +1328,46 @@ async function loadBugIssueTasks(repo) {
 const originRef = name => `refs/remotes/origin/${name}`;
 
 /**
+ * D-986 (PICKER-merged-pr-resync): a todo task row's own branch pull request, found the D-926 way (the closed pull
+ * request list it already has, else the exact by-head read). A merged pull request is recorded on the row's prFacts
+ * as `ownBranchPull` so the picker hands a verification re-sync instead of a build; a failed lookup is recorded as
+ * unreadable and never invents one. An open pull request, or a branch already known merged from the local refs, is
+ * left to today's reads.
+ */
+async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, prFacts, branches, mergedHeads }) {
+  const openBranches = new Set((openPullList ?? []).map(pull => pull?.head?.ref).filter(ref => typeof ref === "string"));
+  const mergedPullOf = pull => pull?.merged_at && typeof pull?.head?.ref === "string" && /^[0-9a-f]{40}$/.test(String(pull.merge_commit_sha ?? "")) && Number.isSafeInteger(pull.number)
+    ? { state: "merged", number: pull.number, mergeSha: pull.merge_commit_sha }
+    : null;
+  const todo = tasks.filter(task => task && task.status === "todo" && task.bugIssue !== true && typeof task.branch === "string" && task.branch.length > 0);
+  const lookups = new Map();
+  const ownPull = async branch => {
+    if (!lookups.has(branch)) {
+      const info = branches.get(branch);
+      const knownMerged = Boolean(info?.merged && info.emptyLanding !== true)
+        || Boolean(info?.tipSha && mergedHeads?.get(branch)?.has(info.tipSha))
+        || Boolean(mergedHeads?.has(branch));
+      if (knownMerged || openBranches.has(branch) || prFacts.get(branch)?.prState === "open") {
+        lookups.set(branch, { pull: null, unreadable: false, skip: true });
+      } else {
+        const query = bugIssueBranchHeadQuery({ repo, branch });
+        let lookup;
+        if (query) { try { lookup = await github(repo, query); } catch { lookup = null; } }
+        lookups.set(branch, bugIssueOwnBranchPull({ branch, loaded: Array.isArray(closedFirst) ? closedFirst : [], lookup }));
+      }
+    }
+    return lookups.get(branch);
+  };
+  await mapConcurrent(todo, 4, async task => {
+    const found = await ownPull(task.branch);
+    if (found.skip) return;
+    const merged = found.pull ? mergedPullOf(found.pull) : null;
+    if (merged) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: merged });
+    else if (found.unreadable) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: { unreadable: true } });
+  });
+}
+
+/**
  * PICKER-path-tier-review (D-353 (1)): for each open pull request of a task, the paths its tip changed against main and
  * whether the CI review gate already clears that tip, read with the gate's own functions (changedPathsOf,
  * reviewGateViolation) so the picker and CI never disagree. Any failure leaves the paths unknown (the declared tier then
@@ -1618,6 +1658,9 @@ async function state({ withRelease = false } = {}) {
       prNumber: pull.number, prUrl: pull.html_url, prState: "open", superseded: supersededText(body), body,
     });
   }
+  // D-986: consult each todo task row's own branch pull request (exact head, the D-926 lookup) for a merged PR the
+  // local refs and the closed page missed; a merged PR is handed as a verification re-sync, never rebuilt.
+  await augmentTaskBranchPulls({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts, branches, mergedHeads });
   // D-548: bug issues read their own branch's PR state and merged-fix evidence; a proven post-fix QA failure moves
   // the issue to a fresh round branch so a closed superseded carrier is never reopened or pushed to.
   const bugDoc = { ...effectiveDoc, tasks: await augmentBugIssueTasks({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts }) };
