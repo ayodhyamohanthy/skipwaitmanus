@@ -3,6 +3,7 @@ import { Link, useLocation, useRoute } from "wouter";
 import { SeekerSignIn } from "@/components/SeekerSignIn";
 import { CompanyResponseSignalView } from "@/components/explore/CompanyResponseSignal";
 import { BadgeCheck } from "lucide-react";
+import { PublicHeader } from "@/components/nav/PublicNav";
 import { useAuth } from "@/_core/auth";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import content from "../../../design/goal-ui/content.json";
@@ -51,7 +52,17 @@ export default function CompanyClaim() {
     void call<Dashboard>(`dashboard/${encodeURIComponent(params.slug)}`).then(value => { if (active) setDashboard(value); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : copy.error); });
     return () => { active = false; };
   }, [isDashboard, isSignedIn, params?.slug]);
-  if (!companyClaimVisible()) return <main className="page-content"><h1>Page not available</h1><Link href="/for-companies">For companies</Link></main>;
+  // SCORECARD-employer-claim (owner, 21 Dec 2026): the employer's first page was a bespoke marketing
+  // frame - its own header, an all-caps eyebrow, three stacked benefit cards, a "what we never show you"
+  // block, and the work-email form last. It now sits on the one public reading frame, with the next step
+  // (verify the work email) first and the explanation below it. Same words, same API, no new promise.
+  if (!companyClaimVisible()) return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
+    <PublicHeader width="reading" current="/company/claim" />
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-5 py-10 outline-none">
+      <h1 className="text-g-display font-semibold tracking-[-0.03em]">Page not available</h1>
+      <p className="mt-3 text-g-body text-g-ink-2"><Link href="/for-companies" className="underline decoration-g-control-edge underline-offset-[3px]">{copy.label}</Link></p>
+    </main>
+  </div>;
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError("");
     try {
@@ -66,29 +77,45 @@ export default function CompanyClaim() {
   };
   const company = dashboard?.company;
   const signal = dashboard?.signal;
-  return <div className="company-claim-site">
-    <header className="company-claim-header"><Link href="/">skipwait.me</Link><Link href="/for-companies">{copy.label}</Link></header>
-    <main className="company-claim-main">
-      <p className="company-claim-label">{isDashboard ? copy.dashboard : copy.label}</p>
-      <h1>{company?.name ?? (isDashboard ? copy.dashboard : copy.title)}</h1>
+  return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink" data-testid="company-claim">
+    <PublicHeader width="reading" current="/company/claim" />
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 outline-none">
+      <p className="font-g-mono text-g-badge uppercase tracking-[0.14em] text-g-ink-3">{isDashboard ? copy.dashboard : copy.label}</p>
+      <h1 className="mt-2 max-w-[620px] text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{company?.name ?? (isDashboard ? copy.dashboard : copy.title)}</h1>
+      {!isDashboard ? <p className="mt-3 max-w-[560px] text-g-body leading-[1.6] text-g-ink-2">{copy.intro}</p> : null}
+
+      {/* The next step comes first: the employer's one action on this page is verifying the work email. */}
+      <section className="mt-8 rounded-g-tile border border-g-hairline bg-g-surface p-5">
+        {!isSignedIn ? <div>
+          <p className="text-g-body leading-[1.6] text-g-ink-2">{copy.signin}</p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Want to give referrals instead? <Link href={referrerSignInHref()} className="font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Verify your work email</Link></p>
+          <div className="mt-4"><SeekerSignIn returnTo={window.location.pathname} /></div>
+        </div> : isDashboard ? <div>
+          {!dashboard && !error ? <p role="status" className="text-g-body text-g-ink-2">{copy.loading}</p> : null}
+          {company ? <p className="flex items-center gap-1.5 text-g-meta font-medium text-g-ink"><BadgeCheck size={16} aria-hidden="true" />{company.domain} verified · {copy.period}</p> : null}
+          {signal?.state === "shown" ? <dl className="mt-4 grid grid-cols-3 gap-3">{[[signal.answeredThisMonth, copy.answered], [`${signal.usualFirstReplyDays} days`, copy.reply], [signal.referrersInside, copy.employees]].map(([value, label]) => <div key={String(label)} className="rounded-g-control border border-g-hairline px-3 py-2"><dt className="sr-only">{label}</dt><dd className="text-g-heading font-semibold text-g-ink">{value}</dd><dd className="text-g-meta text-g-ink-2">{label}</dd></div>)}</dl> : signal ? <p className="mt-3 text-g-body text-g-ink-2">{copy.insufficient}</p> : null}
+          {company ? <div className="mt-4"><CompanyResponseSignalView data={signal} /><p className="mt-3 text-g-meta"><Link href={`/explore/${company.slug}`} className="underline decoration-g-control-edge underline-offset-[3px]">{copy.back}</Link></p></div> : null}
+        </div> : <form onSubmit={submit} className="flex flex-col gap-3">
+          {token ? <p className="text-g-body leading-[1.6] text-g-ink-2">{copy.confirmNote}</p> : <><label htmlFor="claim-work-email" className="text-g-small font-medium text-g-ink">{copy.emailLabel}</label><input id="claim-work-email" type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" className="h-11 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus-visible:outline-3 focus-visible:outline-g-ink focus-visible:outline-offset-2" /></>}
+          <button className="inline-flex h-11 w-full items-center justify-center rounded-g-control bg-g-ink px-4 text-g-small font-semibold text-g-surface transition-opacity disabled:opacity-50 sm:w-auto" disabled={busy || sent} type="submit">{token ? copy.confirm : copy.send}</button>
+          {sent ? <p role="status" className="text-g-body text-g-ink-2">{copy.sent}</p> : null}
+        </form>}
+        {error ? <p role="alert" className="mt-3 text-g-body text-g-ink">{error}</p> : null}
+      </section>
+
       {!isDashboard ? <>
-        <p className="company-claim-intro">{copy.intro}</p>
-        <h2>{copy.benefitsTitle}</h2>
-        <div className="company-claim-benefits">{copy.benefits.map(item => <section key={item.title}><h3>{item.title}</h3><p>{item.body}</p></section>)}</div>
-        <h2>{copy.privacyTitle}</h2><p>{copy.privacy}</p>
-      </> : null}
-      {!isSignedIn ? <section className="company-claim-signin"><p>{copy.signin}</p><p><span>Want to give referrals instead?</span> <Link href={referrerSignInHref()} className="font-semibold text-g-ink underline underline-offset-2">Verify your work email</Link></p><SeekerSignIn returnTo={window.location.pathname} /></section> : isDashboard ? <>
-        {!dashboard && !error ? <p role="status">{copy.loading}</p> : null}
-        {company ? <p className="company-claim-verified"><BadgeCheck size={16} />{company.domain} verified · {copy.period}</p> : null}
-        {signal?.state === "shown" ? <div className="company-claim-kpis"><div><strong>{signal.answeredThisMonth}</strong><span>{copy.answered}</span></div><div><strong>{signal.usualFirstReplyDays} days</strong><span>{copy.reply}</span></div><div><strong>{signal.referrersInside}</strong><span>{copy.employees}</span></div></div> : signal ? <p className="company-claim-empty">{copy.insufficient}</p> : null}
-        {company ? <><h2>{copy.publicTitle}</h2><CompanyResponseSignalView data={signal} /><Link href={`/explore/${company.slug}`}>{copy.back}</Link><p>{copy.thin}</p><h2>{copy.peopleTitle}</h2><p>{copy.people}</p><small>{copy.footer}</small></> : null}
-      </> : <form onSubmit={submit} className="company-claim-form">
-        {token ? <p>{copy.confirmNote}</p> : <><label htmlFor="claim-work-email">{copy.emailLabel}</label><input id="claim-work-email" type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></>}
-        <button className="company-claim-primary" disabled={busy || sent} type="submit">{token ? copy.confirm : copy.send}</button>
-        {sent ? <p role="status">{copy.sent}</p> : null}
-      </form>}
-      {error ? <p role="alert">{error}</p> : null}
-      {!isDashboard ? <small>{copy.fine}</small> : null}
+        <h2 className="mt-10 text-g-heading font-semibold text-g-ink">{copy.benefitsTitle}</h2>
+        <ul className="mt-3 flex flex-col gap-3">{copy.benefits.map(item => <li key={item.title} className="rounded-g-tile border border-g-hairline bg-g-surface px-4 py-3"><p className="text-g-small font-semibold text-g-ink">{item.title}</p><p className="mt-1 text-g-body leading-[1.6] text-g-ink-2">{item.body}</p></li>)}</ul>
+        <h2 className="mt-10 text-g-heading font-semibold text-g-ink">{copy.privacyTitle}</h2>
+        <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">{copy.privacy}</p>
+        <p className="mt-6 text-g-meta text-g-ink-3">{copy.fine}</p>
+      </> : company ? <div className="mt-8">
+        <h2 className="text-g-heading font-semibold text-g-ink">{copy.publicTitle}</h2>
+        <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">{copy.thin}</p>
+        <h2 className="mt-8 text-g-heading font-semibold text-g-ink">{copy.peopleTitle}</h2>
+        <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">{copy.people}</p>
+        <p className="mt-6 text-g-meta text-g-ink-3">{copy.footer}</p>
+      </div> : null}
     </main>
   </div>;
 }

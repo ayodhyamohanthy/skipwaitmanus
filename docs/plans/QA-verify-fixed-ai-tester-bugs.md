@@ -37,3 +37,7 @@ No code, schema, migration, switch, environment key, dependency, price, money, l
 ## Sources
 
 Issues #3148, #3150, #3152, #3164 (open, labels `bug,ai-tester`, 19 Dec 2026); `client/src/components/auth/DeviceAutoPrompt.tsx`; `scripts/autoLand.mjs`; `client/src/components/push/WebPushControls.tsx`; `scripts/nextTaskCore.mjs`; `docs/DECISIONS.md` D-409, D-591, D-633, D-953.
+
+## Status
+
+- QA-verify-fixed-ai-tester-bugs: done — bec7442d9 — new-provider-19/deepseekv4.1-flash-1214 · 2d69 — 2026-12-21 — branch agent/queue/qa-verify-fixed-ai-tester-bugs. Verified all four issues on current main `6387222b9` and live release `528555206` (API and web), recorded every check in `docs/qa/fixed-ai-tester-bugs-verification.md`, and added a current-release re-verification comment to each issue; all four were already closed on 2026-12-19 by the D-703 verification, none still reproduces, docs-only.
