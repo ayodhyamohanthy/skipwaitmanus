@@ -35093,7 +35093,7 @@
       "lane": "agent-act-supply-rewards",
       "branch": "agent/queue/agent-act-supply-rewards",
       "status": "todo",
-      "syncedTo": "D-1039",
+      "syncedTo": "D-1044",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35194,6 +35194,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1042 CEO review (D-515 stand-in, board's re-sync rows focus; D-942, D-972, D-986, D-202, D-200, D-085): the D-942/D-972 landed-report guard (scripts/nextTaskCore.mjs:1313-1318,1481) treats the newest report with status landed as the row's landing, and a CEO review session reports its docs-only registration PR as landed on the new row (report 404f12627: PR #4369 merged as f53f70e31 registered D-1021 and Tier 2 row REFER-pass-reason-stale-pick, docs-only), so the picker hands a landedResync that sets the row done while the fix is not on main. Four rows are falsely done on main fcaa46f28: REFER-pass-reason-stale-pick (RESYNC PR #4420 f46e60cc8 after registration PR #4369; GoalPassReasons.tsx:27 still holds picked with no reset when open changes), REFER-queue-pass-sheet-radiogroup (RESYNC PR #4422 94e438a6d after registration PR #4373; MyCompanyInbox.tsx:640 still renders role=radiogroup over plain buttons; open PR #4450 reopens it), REFER-verify-429-wait-copy (reconciliation PR #4364 3bb51e243 after registration PR #4344; GoalVerify.tsx:34,253 still hardcodes the 15-minute LOCKED_MESSAGE on a 429), and AGENT-ACT-ats-proof (reconciliation PR #4364 after registration PR #4294; server/seekerAgentRoutes.ts has the D-863 ATS consent routes at :3590 and no /api/agent/v1/requests/:requestId/ats-proof route); REFER-queue-phone-decision is still todo with the same registration landed report (013f84efc, PR #4389) and will be falsely resynced next. Fix per packet docs/plans/PICKER-landed-registration-resync.md: in scripts/nextTaskCore.mjs add a pure isRegistrationLanding(report) helper (status landed and note matching /\\bregistered D-\\d+\\b/i) and exclude it from reportedLanded so a registration landing leaves the row a normal open build (no landed-report-not-done gap, no landedResync) and a done row with only a registration landing shows done-row-without-landed-report; keep every build landing and the five D-942 cases unchanged; red-first scripts/nextTask.test.ts cases. The three falsely closed rows are reopened to todo in the CEO review PR that registers this row; REFER-queue-pass-sheet-radiogroup is reopened by PR #4450. No product, copy, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-registration-resync.md."
+    },
+    {
+      "id": "ASK-drawer-waiting-heading",
+      "title": "The company-page ask drawer says a waiting request was \"sent to\" the company while no employee can see it yet: use the saved wording when waitingForCoverage is true (D-439, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-drawer-waiting-heading.md",
+      "tier": 2,
+      "lane": "ask-drawer-waiting-heading",
+      "branch": "agent/queue/ask-drawer-waiting-heading",
+      "status": "todo",
+      "syncedTo": "D-1052",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/askDrawer.invite.test.tsx",
+        "docs/plans/ASK-drawer-waiting-heading.md",
+        "docs/plans/tasks/1359-ASK-drawer-waiting-heading.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-439, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web 5851a8095, API 709cceb70): GET https://skipwait.me/api/search?q=wipro answers referrerPresence \"none\"; GET https://skipwait.me/explore/wipro 200 has data-company-seo-primary href=\"/explore/wipro?open=1\" (shared/companySeoHtml.ts:126 companySeoRedirectPath(identity, { open: \"1\" })); ExploreCompany.tsx:124 reads params.has(\"open\") and :193 mounts CompanyAskDrawer, which renders AskDrawer; AskDrawer.tsx:226 sets title \"Referral request sent\" and :229 renders \"Referral request sent to {sent.company}.\" unconditionally while the detail line says \"It's waiting in {company}'s pool for verified employees who join, so nothing was spent.\" (useAskComposer.tsx:217-220); the /ask page for the same waiting state says \"Referral request saved for {company}.\" (Ask.tsx:132); live chunk assets/useAskComposer-B37e3WlA.js carries the unconditional \"Referral request sent to \" string; askDrawer.invite.test.tsx:76 pins the wrong copy for waitingForCoverage: true. Fix per packet docs/plans/ASK-drawer-waiting-heading.md: in client/src/pages/explore/AskDrawer.tsx use the waiting wording (title \"Referral request saved\", heading \"Referral request saved for {sent.company}.\") when sent.waitingForCoverage is true and keep the sent wording for a delivered request; red-first client/src/pages/explore/askDrawer.invite.test.tsx; keep SentInviteOffer, RequestShareSheet, Track this request and every other state unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-drawer-waiting-heading.md."
     },
     {
       "id": "AGENT-ACT-account-sessions",
