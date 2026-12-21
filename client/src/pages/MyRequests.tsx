@@ -307,6 +307,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slots = requestsQuery.data?.slots ?? null;
   const loadError = requestsQuery.isError && !requestsQuery.isFetching ? requestsQuery.error.message : "";
   const ready = !showSkeleton && !loadError && requestsQuery.isSuccess;
+  // BUG-4356: the next-step block and its Skippy paragraph (the page's LCP) need only the requests read;
+  // render them as soon as it resolves instead of waiting for the open-referrals inbox read or the
+  // skeleton hold, which the tabs below still wait for.
+  const nextStepReady = !loadError && requestsQuery.isSuccess;
   const nowMs = Date.now();
   const active = requests.filter(request => !isClosedRequest(request));
   const closed = requests.filter(isClosedRequest);
@@ -353,7 +357,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   } else if (ready) {
     body = openToReferralsEnabled ? (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div role="tablist" aria-label="Your referral requests" className="mx-4 mt-3 flex gap-1 overflow-x-auto border-b border-g-hairline gdesk:mx-5">
           {OPEN_REFERRAL_TABS.map(tab => (
@@ -411,7 +414,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
       </>
     ) : (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div className="px-1 gdesk:px-2">
           {active.length > 0 ? (
@@ -457,6 +459,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
     <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {ready ? <GroupProposalEntry /> : null}
+      {nextStepReady ? <NextStep requests={requests} /> : null}
       {body}
       <TrustScoreCard role="seeker" />
     </main>,

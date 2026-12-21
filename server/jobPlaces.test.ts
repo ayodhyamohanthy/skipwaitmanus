@@ -349,6 +349,51 @@ describe("job place resolution", () => {
     expect(places.matcher("Sydney, NSW")(["Sydney, NSW"])).toBe(true);
     expect(places.matcher("Sydney, NSW")(["Melbourne"])).toBe(false);
   });
+  // D-1036 (owner, 22 Dec 2026): "IN" was resolving to Indiana, so a Deloitte posting at "Delhi CEC, IN" read as a
+  // US job. Live before the fix: ?location=Indiana and ?location=United%20States each answered 35 Indian jobs.
+  it("D-1036: a trailing code that is also a country is the country, not the US state", () => {
+    const base = fixture();
+    const places = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: base.places,
+    })));
+    // The venue name is unknown to the gazetteer but starts with a city in India, so the code after it is the country.
+    const venue = places.resolve(["Bengaluru Eco space, IN"]);
+    expect(venue.placeIds).toContain(1269750);
+    expect(venue.placeIds).not.toContain(4921868);
+    // A US venue whose code is also a country code stays the US state.
+    expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).toContain(1004);
+    expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).not.toContain(6251999);
+    expect(places.resolve(["Fulton County, GA"]).placeIds).toContain(1003);
+    expect(places.resolve(["Fulton County, GA"]).placeIds).not.toContain(614540);
+    // A code that names no country is still the state it abbreviates.
+    expect(places.resolve(["Austin, TX"]).placeIds).toContain(1002);
+    expect(places.resolve(["Austin, TX"]).placeIds).not.toContain(1269750);
+  });
+
+  it("D-1036: a bare ambiguous code names both places and is never defaulted to the state", () => {
+    const base = fixture();
+    const places = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: [...base.places, city(4259418, "Indianapolis", "Indianapolis", "US", "US.IN")],
+    })));
+    expect(places.matcher("IN")(["Bengaluru, IN"])).toBe(true);
+    expect(places.matcher("IN")(["Indianapolis, IN"])).toBe(true);
+    // Filtering the state by name stays the state: the Indian postings are not Indiana's.
+    expect(places.matcher("Indiana")(["Bengaluru, IN"])).toBe(false);
+    expect(places.matcher("Indiana")(["Indianapolis, IN"])).toBe(true);
+    // And a country filter stays the country.
+    expect(places.matcher("India")(["Bengaluru, IN"])).toBe(true);
+    expect(places.matcher("India")(["Indianapolis, IN"])).toBe(false);
+    expect(places.matcher("United States")(["Bengaluru, IN"])).toBe(false);
+    // D-1036: the filter offers both names, labelled, and never the bare code.
+    const offered = places.options?.("IN") ?? [];
+    expect(offered.map(option => option.label)).toEqual(["India", "Indiana, United States"]);
+    expect(offered.every(option => option.label !== "IN")).toBe(true);
+    expect(places.options?.("IN")?.length).toBe(2);
+    expect(places.options?.("India")?.map(option => option.label)).toEqual(["India"]);
+  });
+
   it("keeps country ancestry when a city has no region and rejects empty inputs", () => {
     const places = resolver();
     const paris = places.resolve(["Paris, France"]);
