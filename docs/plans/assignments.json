@@ -2102,7 +2102,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-short-role-word-substring.md",
       "syncedTo": "D-961",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
