@@ -109,3 +109,4 @@ login method, identity, privacy, legal-text or ranking-order change.
   `picked` in component state with no reset when `open` changes, so Cancel and reopen keeps the old
   reason checked and Pass enabled), the task row JSON and this packet still say `todo`, and no
   build branch or PR exists. The row is back to `todo` for the build.
+- REFER-pass-reason-stale-pick: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · dab6 — 2026-12-22 — branch agent/queue/refer-pass-reason-stale-pick
