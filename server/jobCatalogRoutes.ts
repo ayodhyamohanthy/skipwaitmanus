@@ -516,6 +516,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       ),
       listCatalogJobs: async (companyId) => (await store()).listCatalogJobs(companyId),
       createJobSource: async (input) => (await store()).createJobSource(input),
+      deleteJobSource: async (id) => (await store()).deleteJobSource(id),
     },
     maybeRefresh: createJobCatalogRefresher(),
   });
