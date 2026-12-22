@@ -36240,7 +36240,7 @@
       "tier": 2,
       "lane": "refer-appshell-door",
       "branch": "agent/queue/refer-appshell-door",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1121",
       "dependsOn": [],
       "epic": "ROADMAP",
