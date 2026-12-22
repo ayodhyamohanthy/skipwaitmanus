@@ -190,6 +190,10 @@ export async function fetchJobBoard(
     const { fetchSuccessFactorsJobBoard } = await import("./successFactors");
     return fetchSuccessFactorsJobBoard(source, opts);
   }
+  if (source.provider === "workday") {
+    const { fetchWorkdayJobBoard } = await import("./workday");
+    return fetchWorkdayJobBoard(source, opts);
+  }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }

@@ -72,6 +72,25 @@ export const D524_DISPOSITIONS: readonly SourceAdmission[] = [
  * withdrawn rather than grandfathered.
  */
 export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] as const;
+
+/**
+ * Workday is admitted per career site, never as a provider (same rule as SuccessFactors, D-1033). A Workday token is
+ * the host plus one path segment, because one tenant hosts several career sites.
+ *
+ * accenture.wd103.myworkdayjobs.com/AccentureCareers, measured 22 Dec 2026: robots.txt lists the four career sites on
+ * the host and allows each by path (`Allow: /AccentureCareers/`), disallowing only `/refreshFacet/`; the search endpoint
+ * and the posting pages answer unauthenticated. The read is limited to the search endpoint and posting pages - no
+ * apply, no account, no form submission, nothing behind a login. If a site's robots change, its admission is withdrawn.
+ */
+export const ADMITTED_WORKDAY_TARGETS = ["accenture.wd103.myworkdayjobs.com/AccentureCareers"] as const;
+export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
+
+/** Admitted only on an exact host+site match: no suffix match, no wildcard, no bare host, no extra segment. */
+export function workdayTargetAdmitted(target: { host: string; site: string | null }): boolean {
+  if (!target.site) return false;
+  const wanted = `${target.host}/${target.site}`.toLowerCase();
+  return (ADMITTED_WORKDAY_TARGETS as readonly string[]).some(entry => entry.toLowerCase() === wanted);
+}
 export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
@@ -112,6 +131,8 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   const key = keyOf(provider);
   // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
+  // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.
+  if (key === "workday") return typeof host === "string" && (ADMITTED_WORKDAY_TARGETS as readonly string[]).some(entry => entry.toLowerCase() === host.toLowerCase());
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";
