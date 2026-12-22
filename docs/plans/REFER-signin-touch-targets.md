@@ -56,7 +56,7 @@ Code read (main `0d3961778`):
   text-g-label text-g-ink">{point.title}</summary>` (the same five points on `/refer`).
 - The repo's 44px mechanisms: `GoalIconButton` is `size-9` on desktop and `max-gdesk:size-11` (44px)
   on phones (`client/src/components/goal/GoalIconButton.tsx:27`); `GoalButton` is `max-gdesk:h-11`
-  (44px) on phones (`client/src/components/goal/GoalButton.tsx:44`); `GoalFilterChip` carries `g-hit`,
+  (44px) on phones (`client/src/components/goal/GoalButton.tsx:54`); `GoalFilterChip` carries `g-hit`,
   whose `::after` expands the hit area to `--g-touch: 44px` (`client/src/index.css:406,473-474`).
   None of the controls above carries `g-hit`, `min-h-11` or a 44px phone size.
 
@@ -136,8 +136,8 @@ login method, identity, privacy, legal-text or ranking-order change.
 - Code read 22 Dec 2026 (main `0d3961778`): `client/src/pages/goal/referrer/GoalReferrer.tsx:131,188`;
   `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:142,159,162`;
   `client/src/components/refer/ReferrerFears.tsx:33`; `client/src/components/refer/ReferDoorBand.tsx:34`;
-  `client/src/components/goal/GoalIconButton.tsx:27`; `client/src/components/goal/GoalButton.tsx:44`;
-  `client/src/components/goal/GoalFilterChip.tsx:11`; `client/src/index.css:406,473-474`.
+  `client/src/components/goal/GoalIconButton.tsx:27`; `client/src/components/goal/GoalButton.tsx:54`;
+  `client/src/components/goal/GoalFilterChip.tsx:13`; `client/src/index.css:406,473-474`.
 - `docs/design/DEVICE_PRINCIPLES.md` §1 rule 2 (owner, 21 Dec 2026); D-437, D-153, D-434, D-200, D-085.
 
 ## Status
