@@ -64,6 +64,8 @@ async function signOut(page: Page): Promise<void> {
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await signOut(page);
   await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
+  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
   await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
