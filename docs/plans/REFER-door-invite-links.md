@@ -98,6 +98,4 @@ checked 21 Dec 2026 at main `8099c2754`.
 
 ## Status
 
-- `REFER-door-invite-links`: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2d69 — 2026-12-21 — branch agent/queue/refer-door-invite-links. Started ahead of its dependency (D-315): `REFER-door-referrer-pages` is still in progress and `referDoorHref` is not on main yet; red-first tests are pushed, the page changes wait for the helper to land.
-
-- `REFER-door-invite-links`: taken over by Freebuff · 7031; built-ahead draft kept current (origin/main merged, typecheck and build green).
+- `REFER-door-invite-links`: in progress — DeepSeek V4.1 Flash · 2daa — 2026-12-22 — branch agent/queue/refer-door-invite-links. Taken over from new-provider-19/deepseekv4.1-flash-1214 · 2d69 as a built-ahead draft (D-315): `REFER-door-referrer-pages` is still in progress and `referDoorHref` is not on main yet; red-first tests are pushed, the page changes wait for the helper to land.
