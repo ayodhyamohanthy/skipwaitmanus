@@ -14,7 +14,7 @@ import type { Page, TestInfo } from "playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { openDevice, platformOf, setSessionStatus } from "./deviceCloud";
+import { deviceFor, openDevice, setSessionStatus } from "./deviceCloud";
 import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY } from "../../scripts/liveQaJourneyContracts.mjs";
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
@@ -75,9 +75,9 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
 test.describe.configure({ mode: "serial" });
 
 test("seeker asks for a referral and the referrer accepts it", async ({}, info) => {
-  const platform = platformOf(info.project.name);
+  const device = deviceFor(info.project.name);
   const build = (process.env.DEVICE_BUILD_NAME ?? "").trim() || `skipwait-devices-${process.env.GITHUB_RUN_ID ?? "local"}`;
-  const browser = await openDevice(platform, `ask-and-accept ${platform}`, process.env);
+  const browser = await openDevice(device, `ask-and-accept ${device.device}`, process.env);
   const context = await browser.newContext();
   const page = await context.newPage();
   const reasons = [

@@ -81,6 +81,16 @@ The owner's end goal: "all global jobs to be able to be fetched freely be it by 
 
 The owner: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No row waits for a calendar date, a number of days, a watch period, a pilot window, the go-live gate or a second release word. A release row flips its switch as soon as its own proof passes on the exact commit, and is done when the flip is verified live. The 24-hour Sentry watch follows the flip as monitoring and keeps nothing open; the rollback is the switch. Required CI, each row's proof, the money, privacy and identity rules and the owner's reserved list (D-434 (3)) are unchanged.
 
+## Real devices for every session (owner, 23 Dec 2026)
+
+Device testing goes through the BrowserStack leg, not container Chrome alone. The owner: "every session to use BrowserStack for testing, not just this leg", and "multiple devices, not one of each".
+
+- **What runs there.** The two journeys that matter, on real devices against `https://skipwait.me`: a seeker searching a company and sending a referral ask, then a referrer opening the queue and accepting it. They are the repo's own Playwright tests (`e2e/devices/production-journeys.devices.ts`, config `playwright.devices.config.ts`); BrowserStack Automate is only the browser (`e2e/devices/deviceCloud.ts`), so there is no second driver to keep in step.
+- **How to trigger it.** `.github/workflows/live-qa-devices-live.yml` runs itself after every successful Deploy Web on `main` (the `quick` tier: one large iPhone and one large Android phone), nightly at 01:17 IST (the `full` tier: small and large iPhone, small and large Android, and a tablet), and by hand from Actions with `tier=quick` or `tier=full`. Devices are resolved from the provider's own list on every run (`scripts/browserstack-devices.mjs resolve`), so a plan that renames a device never leaves the config guessing.
+- **Never per pull request.** There is no `push` or `pull_request` trigger: the plan's minutes are for production and a device pass would slow merges. A pull request's evidence stays the CI suite; a journey is called verified on devices only once this leg has run on it.
+- **No money.** `scripts/browserstack-devices.mjs` reads the plan before any session exists and refuses the run without a free parallel slot and enough minutes for that tier's sessions; sessions run one at a time, so a run needs one slot and one wave per device. Missing or rejected credentials fail closed with a plain message (D-428). No top-up, no paid plan, no extra parallel slot (D-065).
+- **What stays manual.** The share sheet, paste and the native passkey prompt need a native context and stay in the manual dispatch (`live-qa-devices.yml`).
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.

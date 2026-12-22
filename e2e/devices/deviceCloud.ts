@@ -3,34 +3,51 @@
 // production-journeys.devices.ts are ordinary Playwright tests: the same runner, the same assertions and the same
 // helpers the repo's other live journeys use. There is no second WebDriver driver to keep in step.
 //
+// The devices come from `e2e/devices/devices.json`, which `scripts/browserstack-devices.mjs resolve` writes from the
+// provider's own device list, so a plan that changes a device name never leaves this file guessing. Without that file
+// the two devices a deploy checks are used.
+//
 // Privacy (packet docs/plans/FINAL-open-all.md 4.1): the run asks the provider to mask typed values and cookies and to
 // keep video, console, network and device logs off. The runner cannot verify the provider's artifacts; the packet
 // requires that confirmation in the provider before the first dispatch.
 import { chromium, webkit, type Browser, type BrowserType, type Page } from "playwright";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
-export type DevicePlatform = "ios-safari" | "android-chrome";
-
-type DeviceProfile = {
+export type DeviceEntry = {
+  id: string;
   engine: "webkit" | "chromium";
   browser: string;
   os: string;
-  osVersion: string;
+  osVersion?: string;
   device: string;
 };
 
-/**
- * The two device profiles this leg runs. They are the pair the retired WebDriver runner used (D-482), so a device
- * change is one edit here. Both are real devices on BrowserStack Automate: iOS Safari through the WebKit engine and
- * Android Chrome through Chromium.
- */
-export const DEVICES: Record<DevicePlatform, DeviceProfile> = {
-  "ios-safari": { engine: "webkit", browser: "safari", os: "ios", osVersion: "18", device: "iPhone 16" },
-  "android-chrome": { engine: "chromium", browser: "chrome", os: "android", osVersion: "13.0", device: "Samsung Galaxy S23 Ultra" },
-};
+/** The quick pair: one large phone per platform, the shapes most people hold. A deploy checks these. */
+export const QUICK_DEVICES: DeviceEntry[] = [
+  { id: "ios-large", engine: "webkit", browser: "safari", os: "ios", osVersion: "18", device: "iPhone 16" },
+  { id: "android-large", engine: "chromium", browser: "chrome", os: "android", osVersion: "13.0", device: "Samsung Galaxy S23 Ultra" },
+];
 
-export function platformOf(projectName: string): DevicePlatform {
-  if (projectName === "ios-safari" || projectName === "android-chrome") return projectName;
-  throw new Error(`device run: unknown platform project "${projectName}"`);
+const DEVICES_FILE = path.join(process.cwd(), "e2e", "devices", "devices.json");
+
+/** The devices this run uses: the resolved list when the workflow wrote one, else the quick pair. */
+export function loadDevices(file = DEVICES_FILE): DeviceEntry[] {
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    const devices = Array.isArray(parsed?.devices) ? parsed.devices : [];
+    const valid = devices.filter((entry: DeviceEntry) => entry && typeof entry.id === "string" && typeof entry.device === "string");
+    if (valid.length) return valid;
+  } catch {
+    /* No resolved list: the quick pair is the documented default. */
+  }
+  return QUICK_DEVICES;
+}
+
+export function deviceFor(projectName: string, devices: DeviceEntry[] = loadDevices()): DeviceEntry {
+  const found = devices.find(entry => entry.id === projectName);
+  if (!found) throw new Error(`device run: unknown platform project "${projectName}"`);
+  return found;
 }
 
 /** Fail closed on a missing credential before the provider is contacted (D-428). Names only, never values. */
@@ -42,18 +59,17 @@ export function browserStackCredentials(env: NodeJS.ProcessEnv = process.env): {
   return { username, accessKey };
 }
 
-/** The Automate capabilities for one session. `buildName` groups a deploy's two device sessions in the dashboard. */
-export function deviceCapabilities(platform: DevicePlatform, sessionName: string, env: NodeJS.ProcessEnv = process.env) {
-  const profile = DEVICES[platform];
+/** The Automate capabilities for one session. `buildName` groups a run's device sessions in the dashboard. */
+export function deviceCapabilities(device: DeviceEntry, sessionName: string, env: NodeJS.ProcessEnv = process.env) {
   const { username, accessKey } = browserStackCredentials(env);
   const buildName = (env.DEVICE_BUILD_NAME ?? "").trim() || `skipwait-devices-${env.GITHUB_RUN_ID ?? "local"}`;
   return {
     "browserstack.username": username,
     "browserstack.accessKey": accessKey,
-    browser: profile.browser,
-    os: profile.os,
-    os_version: profile.osVersion,
-    device: profile.device,
+    browser: device.browser,
+    os: device.os,
+    ...(device.osVersion ? { os_version: device.osVersion } : {}),
+    device: device.device,
     realMobile: "true",
     project: "skipwait-live-devices",
     buildName,
@@ -70,12 +86,12 @@ export function deviceCapabilities(platform: DevicePlatform, sessionName: string
 
 /** One real device session. The caller owns `browser.close()`. */
 export async function openDevice(
-  platform: DevicePlatform,
+  device: DeviceEntry,
   sessionName: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Browser> {
-  const engine: BrowserType = DEVICES[platform].engine === "webkit" ? webkit : chromium;
-  const capabilities = deviceCapabilities(platform, sessionName, env);
+  const engine: BrowserType = device.engine === "webkit" ? webkit : chromium;
+  const capabilities = deviceCapabilities(device, sessionName, env);
   const wsEndpoint = `wss://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(capabilities))}`;
   // A real device can queue behind other sessions on a small plan, so the connect gets its own generous budget.
   return engine.connect(wsEndpoint, { timeout: 240_000 });
