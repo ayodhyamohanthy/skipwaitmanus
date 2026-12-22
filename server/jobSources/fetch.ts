@@ -27,7 +27,7 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** A reader's own sentence about what it could not read, where a bare reason would hide it. */ detail?: string; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 

@@ -77,7 +77,7 @@ export type JobCatalogRouteDeps = {
   maybeRefresh: (source: CatalogSourceRow) => void;
   now?: () => Date;
   /** Reads the board once before a source is created, the same reader the catalog sync uses. */
-  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
+  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>;
   /** How long a create may wait for the board read. Defaults to BOARD_READ_TIMEOUT_MS. */
   boardReadTimeoutMs?: number;
   /** How long the whole create may take before it answers with the step it reached. Defaults to CREATE_DEADLINE_MS. */
@@ -114,13 +114,15 @@ export class JobSourceAlreadyRegisteredError extends Error {
  * only "verified" and "failing", and no route could verify one, so an attached board was never fetched. Reading
  * the board here keeps the evidence requirement instead of trusting the admin: a wrong token fails at the door.
  */
-async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }> {
   const read = await readOneSource({
     id: 0, companyId: 0, provider: input.provider, boardToken: input.boardToken, evidenceUrl: input.evidenceUrl,
     status: "unverified", lastFetchedAt: null, etag: null, lastCount: null,
   } as CatalogSourceRow);
   const result = read.result;
-  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer" };
+  // D-1111: a reader that can say what it saw says it here, so the admin's refusal is diagnosable.
+  const detail = (result as { detail?: string }).detail;
+  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer", ...(detail ? { detail } : {}) };
   return { ok: true, jobs: result.notModified ? 0 : result.jobs.length };
 }
 
@@ -132,11 +134,11 @@ async function readBoardOnce(input: { provider: string; boardToken: string; evid
  */
 export const BOARD_READ_TIMEOUT_MS = 20_000;
 async function readBoardWithin(
-  read: Promise<{ ok: boolean; jobs: number; reason?: string }>,
+  read: Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>,
   timeoutMs: number,
-): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+): Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<{ ok: false; jobs: 0; reason: string }>((resolve) => {
+  const timeout = new Promise<{ ok: false; jobs: 0; reason: string; detail?: string }>((resolve) => {
     timer = setTimeout(() => resolve({ ok: false, jobs: 0, reason: `the board did not answer within ${Math.round(timeoutMs / 1000)} seconds` }), timeoutMs);
   });
   try {
@@ -387,7 +389,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId, action: "job_source.verify_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}. The source is unchanged.`,
         code: "board_unproven",
       });
     }
@@ -434,7 +436,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${next.provider} board: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        error: `The board did not answer as a ${next.provider} board: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}. The source is unchanged.`,
         code: "board_unproven",
       });
     }
@@ -497,7 +499,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId, action: "job_source.create_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}`,
+        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}`,
         code: "board_unproven",
       });
     }
