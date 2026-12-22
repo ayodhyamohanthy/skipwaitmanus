@@ -30,7 +30,7 @@ export type GuardedFetchFailure =
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
 export type GuardedTextResult = { ok: true; text: string; bytes: number } | GuardedFetchFailure;
-type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch; signal?: AbortSignal };
+export type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch; signal?: AbortSignal };
 
 // RFC 9110 §8.8.3: one entity-tag, not a wildcard/list. No trimming, decoding or
 // weak-prefix case folding: the stored VARCHAR(255) and outgoing bytes must match.
