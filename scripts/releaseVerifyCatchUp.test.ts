@@ -127,6 +127,14 @@ describe("decideVerifyCatchUp", () => {
     expect(decideVerifyCatchUp(base)).toMatchObject({ verify: false, notice: false, sha: null, reason: expect.stringMatching(/already has green release\/verified/) });
   });
 
+  it("REL-web-target-verify: verifies at the deployed web target, not the run head", () => {
+    const TARGET = "d".repeat(40);
+    const webHead = "e".repeat(40);
+    expect(decideVerifyCatchUp({ ...base, expectedWebSha: TARGET, webVerified: null })).toMatchObject({ verify: true, sha: TARGET });
+    expect(decideVerifyCatchUp({ ...base, expectedWebSha: TARGET, webVerified: { state: "success", sha: TARGET } })).toMatchObject({ verify: false });
+    expect(decideVerifyCatchUp({ ...base, expectedWebSha: TARGET, webVerified: { state: "success", sha: webHead } })).toMatchObject({ verify: true, sha: TARGET });
+  });
+
   it("skips when web and API are the same commit with one green status", () => {
     expect(decideVerifyCatchUp({ ...base, expectedApiSha: WEB, apiVerified: null })).toMatchObject({ verify: false, reason: expect.stringMatching(/already has green/) });
   });
