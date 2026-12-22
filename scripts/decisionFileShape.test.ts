@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // fields and a bold one-line title. This does not read the 970 rows still in docs/DECISIONS.md; it guards the files
 // that replace them, so a lane that invents a different shape fails here rather than at merge time.
 const dir = join(process.cwd(), "docs", "decisions");
-const files = readdirSync(dir).filter(name => name.endsWith(".md") && name !== "README.md");
+const files = readdirSync(dir).filter(name => /^D-\d+\.md$/.test(name));
 
 describe("decision files", () => {
   it("has at least one decision written as a file", () => {
@@ -30,5 +30,14 @@ describe("decision files", () => {
     expect(file).toBe(`${fields.id}.md`);
     // The title is the decision itself, in bold, on the first line of the body.
     expect(body.split("\n")[0]).toMatch(/^\*\*.+\*\*$/);
+  });
+});
+
+describe("the generated index", () => {
+  // Rule 4 in docs/decisions/README.md: the index is generated, never hand-edited, so a stale index fails here
+  // rather than drifting away from the files it lists.
+  it("matches what the decision files generate", async () => {
+    const { generateIndex } = await import("./decisions-index.mjs");
+    expect(readFileSync(join(dir, "INDEX.md"), "utf8")).toBe(generateIndex(dir));
   });
 });

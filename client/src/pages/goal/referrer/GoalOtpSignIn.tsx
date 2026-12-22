@@ -157,9 +157,14 @@ export function GoalOtpSignIn({ onSignedIn, inviteCode = "", passwordEveryoneEna
         <ReferrerFears />
         {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={passkeySignedIn} /> : null}
         {remembered ? <button type="button" className="g-hit mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
-        {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
-        {passwordEveryoneEnabled ? <button type="button" className="g-hit mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
+        {/* REFER-signin-dialog-phone-action (D-1088): on a phone the dialog scrolls, so the
+            primary action stays pinned to the bottom of its scrollport while ReferrerFears
+            keeps its place beside the work-email field (D-511). Desktop keeps the original flow. */}
+        <div data-testid="referrer-signin-action-footer" className="sticky bottom-0 z-10 -mx-6 -mb-6 mt-4 border-t border-g-hairline bg-g-surface px-6 pb-6 pt-4 gdesk:static gdesk:z-auto gdesk:mx-0 gdesk:mb-0 gdesk:mt-0 gdesk:border-t-0 gdesk:bg-transparent gdesk:p-0">
+          {error ? <p role="alert" className={`${ERROR_CLASS} mb-3 gdesk:mb-0 gdesk:mt-3`}>{error}</p> : null}
+          <div className="gdesk:mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
+          {passwordEveryoneEnabled ? <button type="button" className="g-hit mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
+        </div>
       </div>
     );
   }
