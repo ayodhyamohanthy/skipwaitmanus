@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests } from "./sourceAdmission";
 import {
   WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
   parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
@@ -7,7 +8,19 @@ import {
 
 // The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
 // wait an earlier test set on purpose.
-beforeEach(() => resetWorkdayThrottleForTests());
+// No Workday tenant is admitted in production (22 Dec 2026: the host serves a Cloudflare managed challenge to our
+// client), so the reader's tests admit the target under test through the seam and put the production list back after.
+const ACCENTURE = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
+beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
+afterEach(() => setAdmittedWorkdayTargetsForTests(null));
+
+describe("workday admission", () => {
+  it("admits no tenant in production, because none answers our client today", () => {
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([]);
+    setAdmittedWorkdayTargetsForTests(null);
+    await expect(fetchWorkdayJobBoard({ provider: "workday", boardToken: ACCENTURE })).resolves.toEqual({ ok: false, reason: "invalid_input" });
+  });
+});
 
 const TARGET = workdayTargetOf("accenture.wd103.myworkdayjobs.com/AccentureCareers")!;
 const posting = (n: number, location = "Bengaluru") => ({
