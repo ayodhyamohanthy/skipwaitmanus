@@ -378,17 +378,36 @@ describe("directory company door with the feature on", () => {
     expect(dom.body.textContent).not.toContain("successful careers check");
     expect(empty.containerFetch.mock.calls[0][0].url).toBe("https://skipwait.me/api/company-seo/worldwide/cedarworks.com");
 
+    // COMPANY-seo-thin-page (owner, 22 Dec 2026): an unavailable document is the company's own thin page, not the
+    // "Company information unavailable" error page. It answers 200 no-store and keeps the action on it.
     const unavailableDeps = makeDeps({ containerFetch: vi.fn(async () => jsonResponse(unavailable(), 503)) });
     const unavailableResponse = await handleCompanySeoEdge(new Request(requestUrl), unavailableDeps.deps);
-    expect(unavailableResponse.status).toBe(503);
+    expect(unavailableResponse.status).toBe(200);
     expect(unavailableResponse.headers.get("cache-control")).toBe("no-store");
-    expect(unavailableResponse.headers.get("retry-after")).toBe("60");
+    expect(unavailableResponse.headers.get("retry-after")).toBeNull();
     const unavailableDom = parse(await unavailableResponse.text());
     expect(unavailableDom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
     expect(unavailableDom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
     expect(unavailableDom.body.textContent).not.toContain("Check your connection");
     expect(unavailableDom.querySelector('[role="alert"] a')?.getAttribute("href")).toBe("/explore/cedarworks");
     expect(unavailableDom.querySelector("h1")?.textContent).toBe("How to get a referral at Cedarworks");
+  });
+
+  // The live defect of 22 Dec: /explore/deel answered 503 "Company information unavailable" for hours. The container
+  // had already changed to answer a known-but-ungathered company with its own thin page on a 200, and the edge still
+  // treated that 200 as a mismatched document and replaced it with the error page.
+  it("renders the container's thin page when the unavailable document arrives on a 200", async () => {
+    const { deps } = makeDeps({ containerFetch: vi.fn(async () => jsonResponse(unavailable(), 200)) });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("retry-after")).toBeNull();
+    const dom = parse(await response.text());
+    expect(dom.querySelector("h1")?.textContent).toBe("How to get a referral at Cedarworks");
+    expect(dom.querySelector('[data-company-seo-state="unavailable"]')).not.toBeNull();
+    expect(dom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    expect(dom.body.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now");
+    expect(dom.body.textContent).not.toContain("We couldn’t load this company’s current jobs.");
   });
 
   it("renders a hidden/unknown company as a real 404 with noindex, not home-page HTML", async () => {
@@ -462,9 +481,9 @@ describe("directory company door with the feature on", () => {
       }),
     });
     const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("retry-after")).toBe("60");
+    expect(response.headers.get("retry-after")).toBeNull();
     const dom = parse(await response.text());
     expect(dom.querySelector('[data-company-seo-state="unavailable"]')).not.toBeNull();
     expect(dom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
