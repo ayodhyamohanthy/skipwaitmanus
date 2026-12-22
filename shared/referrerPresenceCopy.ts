@@ -17,3 +17,15 @@ export function referrerPresenceLabel(presence: ReferrerPresence, companyName?: 
 export function noReferrerYetExplainer(companyName: string): string {
   return `Send your request now. It goes to verified ${companyName} employees as they join SkipWait, and nothing is spent until one can see it.`;
 }
+
+/**
+ * The line directly above the ask on a company page whose referrers have not joined yet (P0, 22 Dec 2026).
+ * The hero used to say "One request to a verified employee of this company." whether or not one existed,
+ * which invited a person to spend a request on somebody who was not there. This states the fact and the
+ * consequence; the longer explainer under the jobs heading says where the request goes.
+ */
+export function noReferrerAskReason(companyName: string): string {
+  const name = companyName.trim();
+  const who = name ? `${name} employee` : "employee";
+  return `No verified ${who} has joined yet. Your request waits at no cost until one does.`;
+}
