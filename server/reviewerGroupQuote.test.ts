@@ -96,3 +96,31 @@ describe("a reviewer signs in and opens the Group Plan quote they were sent", ()
     expect(response.status).toBe(401);
   });
 });
+
+describe("a reviewer lands on the Group Plan link they were sent", () => {
+  const signInWith = (returnTo: string) => signIn(app()).send({ email: "seeker@reviewer.skipwait.me", password: "seeker-pass-1", returnTo });
+
+  it("returns the quote link instead of the role landing", async () => {
+    const response = await signInWith("/groups/quote/10000000-0000-4000-8000-000000000033");
+    expect(response.status).toBe(200);
+    expect(response.body.redirectTo).toBe("/groups/quote/10000000-0000-4000-8000-000000000033");
+  });
+
+  it.each([
+    ["an absolute URL", "https://evil.example/groups/x"],
+    ["a protocol-relative path", "//evil.example/groups/x"],
+    ["a non-group path", "/admin"],
+    ["a traversal", "/groups/../admin"],
+    ["empty", ""],
+  ])("keeps the role landing for %s", async (_label, returnTo) => {
+    const response = await signInWith(returnTo);
+    expect(response.status).toBe(200);
+    expect(response.body.redirectTo).toBe("/plans");
+  });
+
+  it("still answers 404 with the switch off, link or no link", async () => {
+    vi.stubEnv("REVIEWER_LOGIN_ENABLED", "");
+    const response = await signInWith("/groups/quote/10000000-0000-4000-8000-000000000033");
+    expect(response.status).toBe(404);
+  });
+});
