@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+// D-1121: class contracts only; actual 320/390 hit rectangles and desktop parity need browser proof.
+import React from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PublicHeader } from "./PublicNav";
+import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
+import { LandingFooter } from "@/pages/goal/how-it-works/LandingProofSections";
+import { GoalBreadcrumbs } from "@/pages/goal/policy/GoalPolicyPage";
+import { GoalGuidePage } from "@/pages/goal/policy/GoalGuidePage";
+import CookieConsent from "@/components/CookieConsent";
+import { GUIDES, relatedGuides } from "@/content/guides";
+import { GOAL_FOOTER_COLS } from "@shared/landingContent";
+import { publicRoute } from "@shared/publicRoutes";
+
+vi.mock("@microsoft/clarity", () => ({ default: { consentV2: vi.fn() } }));
+vi.mock("@/lib/clarity", () => ({ isClarityActive: () => false }));
+vi.mock("@/lib/mixpanel", () => ({ initMixpanel: vi.fn(), optOutMixpanel: vi.fn() }));
+
+const FRAME_LINKS = [
+  ["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"],
+  ["/cancellations", "Cancellations"], ["/shipping", "Shipping"], ["/about", "About"],
+  ["/contact", "Contact"], ["/support", "Support"], ["/guidelines", "Guidelines"],
+] as const;
+
+function expectMinimumBox(link: HTMLElement) {
+  expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining([
+    "inline-flex", "min-h-11", "min-w-11", "items-center", "gdesk:min-h-0", "gdesk:min-w-0",
+  ]));
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.stubEnv("VITE_CLARITY_PROJECT_ID", "test-project");
+  vi.stubEnv("VITE_MIXPANEL_TOKEN", "");
+});
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  vi.unstubAllEnvs();
+});
+
+describe("public chrome phone touch targets (D-1121)", () => {
+  it("gives the logo a 44px phone height without changing its desktop size or accessible home link", () => {
+    render(<PublicHeader />);
+    const logo = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(logo.getAttribute("href")).toBe("/");
+    const image = within(logo).getByRole("img", { name: "skipwait.me" });
+    expect(image.className).toBe("h-4 w-auto gdesk:h-5");
+    expect(logo.className.split(/\s+/)).toEqual(expect.arrayContaining([
+      "inline-flex", "min-h-11", "items-center", "gdesk:min-h-0",
+    ]));
+  });
+
+  it("gives all policy footer links both minimum dimensions, including narrow Terms and About", () => {
+    render(<GoalStaticFrame><p>Page content</p></GoalStaticFrame>);
+    const nav = within(screen.getByRole("navigation", { name: "Policies" }));
+    expect(nav.getAllByRole("link").map(link => [link.getAttribute("href"), link.textContent])).toEqual(FRAME_LINKS);
+    for (const [, label] of FRAME_LINKS) expectMinimumBox(nav.getByRole("link", { name: label }));
+  });
+
+  it("gives every landing footer column link both minimum dimensions without changing its name, href or order", () => {
+    // Use real wouter links so className cannot disappear through a test-only Link mock.
+    render(<LandingFooter />);
+    for (const column of GOAL_FOOTER_COLS) {
+      const nav = within(screen.getByRole("navigation", { name: column.title }));
+      expect(nav.getAllByRole("link").map(link => [link.getAttribute("href"), link.textContent])).toEqual(column.links);
+      for (const [, label] of column.links) expectMinimumBox(nav.getByRole("link", { name: label }));
+    }
+  });
+
+  it("expands only the breadcrumb Home hit area without turning the current page into a link", () => {
+    render(<GoalBreadcrumbs path="/privacy" />);
+    const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    expect(trail.getAllByRole("link")).toHaveLength(1);
+    const home = trail.getByRole("link", { name: "Home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(trail.getByText("Privacy & trust").closest("li")?.getAttribute("aria-current")).toBe("page");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
+  it("expands every related-reading link while preserving its accessible title, href and sibling summary", () => {
+    const guide = GUIDES.find(candidate => candidate.route === "/what-is-skipwait");
+    const route = publicRoute("/what-is-skipwait");
+    if (!guide || !route) throw new Error("Missing registered what-is-skipwait guide");
+    render(<GoalGuidePage guide={guide} route={route} />);
+    const nav = within(screen.getByRole("navigation", { name: "Other guides" }));
+    const related = relatedGuides(guide);
+    expect(related.length).toBeGreaterThan(0);
+    expect(nav.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(related.map(sibling => sibling.route));
+    for (const sibling of related) {
+      const siblingRoute = publicRoute(sibling.route);
+      if (!siblingRoute) throw new Error(`Missing registered guide ${sibling.route}`);
+      const link = nav.getByRole("link", { name: siblingRoute.title });
+      expect(link.nextElementSibling?.textContent).toBe(sibling.summary);
+      expect(link.className.split(/\s+/)).toContain("g-hit");
+    }
+  });
+
+  it.each([
+    ["Essential only", "essential"],
+    ["Accept all", "all"],
+  ] as const)("keeps both slim bar choices equal 44px hit targets and saves %s unchanged", (label, choice) => {
+    render(<CookieConsent variant="bar" />);
+    const notice = within(screen.getByRole("dialog", { name: "Cookie choices" }));
+    const buttons = notice.getAllByRole("button");
+    expect(buttons.map(button => button.textContent)).toEqual(["Essential only", "Accept all"]);
+    expect(new Set(buttons.map(button => button.className)).size).toBe(1);
+    expect(notice.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+    for (const button of buttons) {
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "h-8"]));
+    }
+    fireEvent.click(notice.getByRole("button", { name: label }));
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe(choice);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    render(<CookieConsent variant="bar" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the unconfigured bar's sole acknowledgement slim and enlarged, saving only essential consent", () => {
+    vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
+    render(<CookieConsent variant="bar" />);
+    const notice = within(screen.getByRole("dialog", { name: "Cookie notice" }));
+    expect(notice.getAllByRole("button")).toHaveLength(1);
+    const button = notice.getByRole("button", { name: "Got it" });
+    expect(notice.queryByRole("button", { name: "Accept all" })).toBeNull();
+    expect(button.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "h-8"]));
+    fireEvent.click(button);
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

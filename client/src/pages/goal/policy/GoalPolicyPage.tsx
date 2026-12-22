@@ -44,7 +44,7 @@ export function GoalBreadcrumbs({ path }: { path: string }) {
           return (
             <li key={crumb.path} className="flex items-center gap-1" aria-current={isLast ? "page" : undefined}>
               {index > 0 ? <span aria-hidden="true">/</span> : null}
-              {isLast ? <span className="text-g-ink-2">{crumb.label}</span> : <a href={crumb.path} className="underline-offset-2 hover:text-g-ink hover:underline">{crumb.label}</a>}
+              {isLast ? <span className="text-g-ink-2">{crumb.label}</span> : <a href={crumb.path} className="g-hit underline-offset-2 hover:text-g-ink hover:underline">{crumb.label}</a>}
             </li>
           );
         })}

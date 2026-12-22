@@ -43,7 +43,7 @@ export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/s
         <div className="mx-auto max-w-3xl px-5 py-8">
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
             {FRAME_FOOTER.map(item => (
-              <a key={item.href} href={item.href} className="transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">
+              <a key={item.href} href={item.href} className="inline-flex min-h-11 min-w-11 items-center gdesk:min-h-0 gdesk:min-w-0 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">
                 {item.label}
               </a>
             ))}

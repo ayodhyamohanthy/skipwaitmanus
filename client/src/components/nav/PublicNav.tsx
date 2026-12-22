@@ -101,7 +101,7 @@ export function PublicHeader({
   return (
     <header lang={lang} className={cn("border-b border-g-hairline bg-g-surface", className)}>
       <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-1.5", width === "reading" ? "max-w-3xl" : "max-w-[1120px] gdesk:px-8")}>
-        <a href="/" aria-label="skipwait.me home" className="inline-flex shrink-0 items-center">
+        <a href="/" aria-label="skipwait.me home" className="inline-flex min-h-11 shrink-0 items-center gdesk:min-h-0">
           <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-4 w-auto gdesk:h-5" />
         </a>
         <nav aria-label="Site" className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-0">

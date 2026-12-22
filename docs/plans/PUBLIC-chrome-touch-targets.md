@@ -149,4 +149,4 @@ made 44px tall; the landing globe's SVG company cards (`LandingGlobe.tsx`, 30-35
 
 ## Status
 
-- PUBLIC-chrome-touch-targets: todo — registered by CEO review (D-1121) — 2026-12-22.
+- PUBLIC-chrome-touch-targets: in progress — GPT-6.1 Sol · 615a — 2026-12-22 — branch `agent/queue/public-chrome-touch-targets`; proof pending.

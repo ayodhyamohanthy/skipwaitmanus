@@ -114,7 +114,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           <ul className="mt-3 grid gap-3">
             {related.map(sibling => (
               <li key={sibling.route}>
-                <a href={sibling.route} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
+                <a href={sibling.route} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
                 <span className="block text-g-meta text-g-ink-2">{sibling.summary}</span>
               </li>
             ))}
