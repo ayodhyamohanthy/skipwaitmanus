@@ -455,6 +455,37 @@ describe("POST /api/admin/job-sources (D-174-job-catalog)", () => {
     const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", surprise: true });
     expect(res.status).toBe(400);
   });
+
+  // JOBS-empty-admission (owner, 22 Dec 2026): verified means "this board answered as this company's". A proof read
+  // that returns no postings cannot tell a genuinely empty board from a wrong tenant or a page the reader cannot
+  // parse, and a row written that way serves an empty company for as long as the employer stays quiet, with no
+  // alert (a zero read is a success). The re-point route already refused this way; the create path now answers the same.
+  it("refuses a create whose board answered with zero postings, and writes nothing", async () => {
+    const { app, store, maybeRefresh } = appWith({ readBoard: async () => ({ ok: true, jobs: 0 }) });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "careers_page", boardToken: "acme.example", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_empty");
+    // The count travels with the refusal, so an admin can see what the board actually returned.
+    expect(res.body.jobs).toBe(0);
+    expect(store.createJobSource).not.toHaveBeenCalled();
+    expect(maybeRefresh).not.toHaveBeenCalled();
+  });
+
+  it("refuses to verify a row whose board now answers with zero postings", async () => {
+    const { app, store } = appWith({ readBoard: async () => ({ ok: true, jobs: 0 }) });
+    const res = await request(app).post("/api/admin/job-sources/5/verify");
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_empty");
+    expect(res.body.jobs).toBe(0);
+    expect(store.markSourceVerified).not.toHaveBeenCalled();
+  });
+
+  it("still creates a source when the board answered with at least one posting", async () => {
+    const { app } = appWith({ readBoard: async () => ({ ok: true, jobs: 1 }) });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(201);
+    expect(res.body.source.jobs).toBe(1);
+  });
 });
 
 describe("job catalog error reporting (PR #650 review finding)", () => {

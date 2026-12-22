@@ -424,6 +424,16 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         code: "board_unproven",
       });
     }
+    // JOBS-empty-admission (owner, 22 Dec 2026): verifying a row is the same claim the create makes - this board is
+    // this company's - so a zero-posting read cannot prove it here either. The row is left exactly as it was.
+    if (read.jobs < 1) {
+      void deps.recordActivity?.({ actorUserId, action: "job_source.verify_empty_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(422).json({
+        error: `The ${source.provider} board answered but returned 0 postings, so it does not prove this source is wired. The source is unchanged; retry once the board lists at least one role.`,
+        code: "board_empty",
+        jobs: read.jobs,
+      });
+    }
     progress.step = "insert";
     const updated = await deps.store.markSourceVerified(id, { lastCount: read.jobs, lastFetchedAt: (deps.now ?? (() => new Date()))() });
     if (!updated) return res.status(404).json({ error: "Unknown job source" });
@@ -549,6 +559,20 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       return res.status(422).json({
         error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}`,
         code: "board_unproven",
+      });
+    }
+    // JOBS-empty-admission (owner, 22 Dec 2026): a proof read that returns no postings is not proof of a wired
+    // source. Verified means "this board answered as this company's", and a zero-posting read cannot tell a board
+    // that is genuinely empty from a token that points at the wrong tenant or at a page our reader cannot parse.
+    // Written verified, that row then serves an empty company for as long as the employer stays quiet, and nothing
+    // alerts on it: a zero read is a success, not a failure. The re-point route already refuses this way
+    // (code "board_empty"); the create path now answers the same, and the count is in the refusal either way.
+    if (read.jobs < 1) {
+      void deps.recordActivity?.({ actorUserId, action: "job_source.create_empty_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
+      return res.status(422).json({
+        error: `The ${body.provider} board answered but returned 0 postings, so it does not prove this company is wired to it. Nothing was written; retry once the board lists at least one role, or register a different board.`,
+        code: "board_empty",
+        jobs: read.jobs,
       });
     }
     // The count the read just produced is recorded with the source, so a board that answered once and never again
