@@ -14,17 +14,17 @@ const realRegister = () => mergeDecisionRegister([...parseDecisionRegister(read(
 
 describe("decision files join the picker register", () => {
   it("parses a docs/decisions/D-<id>.md file into the table entry shape", () => {
-    const entry = parseDecisionFile(read("docs/decisions/D-082.md"));
-    expect(entry.id).toBe("D-082");
-    expect(entry.number).toBe(82);
-    expect(entry.date).toBe("2026-10-20");
-    expect(entry.title).toContain("Nothing reaches main unless everything is green.");
-    expect(entry.affects).toBeNull();
+    const entry = parseDecisionFile(read("docs/decisions/D-1090.md"));
+    expect(entry.id).toBe("D-1090");
+    expect(entry.number).toBe(1090);
+    expect(entry.date).toBe("2026-12-22");
+    expect(entry.title).toContain("BILLING-review-outbox-read");
+    expect(entry.affects).toEqual(["PAY-billing-review-outbox-read"]);
   });
 
   it("reads a clean affects list as task ids and prose as none", () => {
     expect(parseDecisionFile(read("docs/decisions/D-1093.md")).affects).toEqual(["REFER-queue-pass-sheet-radiogroup"]);
-    expect(parseDecisionFile(read("docs/decisions/D-120.md")).affects).toBeNull();
+    expect(parseDecisionFile("---\nid: D-1234\ndate: 2026-12-22\nstatus: active\naffects: —\n---\n**Title**").affects).toBeNull();
   });
 
   it("rejects a file with no front matter, a bad id, a bad date or no title", () => {
