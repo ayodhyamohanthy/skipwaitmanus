@@ -673,3 +673,38 @@ describe("Chargebee webhook GROUP-payments dispatch", () => {
     expect(applyPaymentRefund).not.toHaveBeenCalled();
   });
 });
+
+describe("a paid plan invoice takes the subscription's own status (21 Dec Rs 229 case)", () => {
+  it("binds the plan as cancelled, never as a blind active, when the delivery carries a cancelled subscription", async () => {
+    // The real founder purchase, replayed: pay_UETpPSpAvAIuUq, customer 16Bl2NVeO6kTE2cDy, subscription
+    // AzqPtjVeO6DFEBGsi, skipwait_early_to_mid_monthly-INR, invoice #1, 22900 INR - paid at 04:50 and cancelled
+    // at 05:14. Binding that as "active" leaves the account looking subscribed forever with nothing to correct it.
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    const app = express(); app.use(express.json());
+    const resolveHostedPage = vi.fn(async () => ({ hostedPageId: "hp_229", passThruContent: "bp_229", pageState: "succeeded", paid: true }));
+    const applySubscriptionEvent = vi.fn(async () => ({ status: "applied" }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const recordActivity = vi.fn(async () => undefined);
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), resolveHostedPage, fulfillPayment, applySubscriptionEvent, recordActivity });
+    const payload = {
+      id: "ev_16Bl2NVeO6l702cEJ", event_type: "payment_succeeded",
+      content: {
+        transaction: { id: "pay_UETpPSpAvAIuUq", amount: 22900, currency_code: "INR", customer_id: "16Bl2NVeO6kTE2cDy" },
+        invoice: { id: "1", subscription_id: "AzqPtjVeO6DFEBGsi", total: 22900, currency_code: "INR" },
+        subscription: { id: "AzqPtjVeO6DFEBGsi", status: "cancelled", currency_code: "INR", customer_id: "16Bl2NVeO6kTE2cDy", subscription_items: [{ item_price_id: "skipwait_early_to_mid_monthly-INR" }] },
+      },
+    };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    // The plan arm is the last call: its eventId is prefixed "paid:".
+    expect(applySubscriptionEvent).toHaveBeenLastCalledWith(expect.objectContaining({
+      eventId: "paid:ev_16Bl2NVeO6l702cEJ",
+      subscriptionId: "AzqPtjVeO6DFEBGsi",
+      eventType: "payment_succeeded",
+      status: "cancelled",
+      currency: "INR",
+    }));
+    expect(fulfillPayment).not.toHaveBeenCalled();
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.plan_payment_fulfilled", metadata: expect.objectContaining({ subscriptionStatus: "cancelled" }) }));
+  });
+});
