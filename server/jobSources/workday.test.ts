@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
-  WORKDAY_PAGE_SIZE, fetchWorkdayJobBoard, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdaySearchBody,
-  workdaySearchUrl, workdayTargetOf,
+  WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
+  workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdaySearchBody, workdaySearchUrl,
+  workdayTargetOf,
 } from "./workday";
+
+// The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
+// wait an earlier test set on purpose.
+beforeEach(() => resetWorkdayThrottleForTests());
 
 const TARGET = workdayTargetOf("accenture.wd103.myworkdayjobs.com/AccentureCareers")!;
 const posting = (n: number, location = "Bengaluru") => ({
@@ -124,4 +129,87 @@ describe("Workday reader pages until a short page and never on total", () => {
   it("sends the search body the issue measured", () => {
     expect(workdaySearchBody("design", 20)).toBe('{"appliedFacets":{},"limit":20,"offset":20,"searchText":"design"}');
   });
+
+describe("Workday throttling is a rate signal, not an error to retry", () => {
+  const token = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
+  const host = "accenture.wd103.myworkdayjobs.com";
+
+  it("honours the provider's Retry-After, and makes no request at all while the host is inside its wait", async () => {
+    resetWorkdayThrottleForTests();
+    let calls = 0;
+    const throttled = (async () => {
+      calls += 1;
+      return new Response("slow down", { status: 429, headers: { "retry-after": "2" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const first = await fetchWorkdayJobBoard({ provider: "workday", boardToken: token }, { fetchImpl: throttled });
+    expect(first).toMatchObject({ ok: false, status: 429 });
+    expect(calls).toBe(1);
+    expect(workdayHostReadyAt(host)).toBeGreaterThan(Date.now());
+
+    // The next sweep inside the wait makes zero requests, and still reports a throttle rather than a hard failure.
+    const second = await fetchWorkdayJobBoard({ provider: "workday", boardToken: token }, { fetchImpl: throttled });
+    expect(second).toMatchObject({ ok: false, status: 429 });
+    expect(calls).toBe(1);
+  });
+
+  it("never retries inside the request that earned the 429", async () => {
+    resetWorkdayThrottleForTests();
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      if (calls === 2) return new Response("slow down", { status: 429 });
+      return new Response(JSON.stringify({ total: 0, jobPostings: full }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: token }, { fetchImpl });
+    expect(result).toMatchObject({ ok: false, status: 429 });
+    expect(calls).toBe(2);
+  });
+
+  it("backs off exponentially with jitter when no Retry-After is sent, and clears on a good read", async () => {
+    resetWorkdayThrottleForTests();
+    const first = noteWorkdayThrottle(host, null, 1_000_000);
+    expect(first).toBeGreaterThan(1_000_000);
+    const second = noteWorkdayThrottle(host, null, 1_000_000);
+    expect(second - 1_000_000).toBeGreaterThan(first - 1_000_000);
+    clearWorkdayThrottle(host);
+    expect(workdayHostReadyAt(host)).toBe(0);
+  });
+
+  it("keeps the wait per host, so one tenant's refusal does not silently pass to another employer", async () => {
+    resetWorkdayThrottleForTests();
+    noteWorkdayThrottle(host, 60_000);
+    expect(workdayHostReadyAt("other.wd1.myworkdayjobs.com")).toBe(0);
+    expect(workdayHostReadyAt(host)).toBeGreaterThan(0);
+  });
+});
+
+describe("Workday does not re-read a board that has nothing new at the top", () => {
+  it("stops after the first page when every posting on it is already known", async () => {
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, knownExternalIds: full.map((_, i) => `R00${i + 1}`) },
+    );
+    expect(calls).toBe(1);
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
+  });
+
+  it("walks the whole board when the first page carries an id it has never seen", async () => {
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ total: 2000, jobPostings: calls === 1 ? full : [posting(99)] }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, knownExternalIds: full.slice(1).map((_, i) => `R00${i + 2}`) },
+    );
+    expect(calls).toBe(2);
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE + 1);
+  });
+});
 });

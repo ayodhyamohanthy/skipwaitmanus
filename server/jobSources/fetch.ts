@@ -25,7 +25,7 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
@@ -35,6 +35,16 @@ type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?
 // RFC 9110 §8.8.3: one entity-tag, not a wildcard/list. No trimming, decoding or
 // weak-prefix case folding: the stored VARCHAR(255) and outgoing bytes must match.
 const jobSourceEtagSchema = z.string().max(255).regex(/^(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"$/);
+/** RFC 9110 §10.2.3 Retry-After: delay-seconds or an HTTP date. Null when absent or unreadable. */
+export function parseRetryAfterMs(value: string | null | undefined, nowMs: number = Date.now()): number | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) return Math.min(Number(raw) * 1000, 60 * 60_000);
+  const at = Date.parse(raw);
+  if (!Number.isFinite(at)) return null;
+  return Math.min(Math.max(0, at - nowMs), 60 * 60_000);
+}
+
 export function parseJobSourceEtag(value: string | null | undefined): string | null {
   const parsed = jobSourceEtagSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
@@ -212,7 +222,10 @@ async function fetchGuardedBytes(
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
-    return { ok: false, reason: "http_error", status: response.status };
+    // A refusal that names its own wait is the provider telling us our rate is wrong. Keep that number: the reader
+    // honours it rather than guessing, and never retries inside the request that earned it.
+    const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+    return { ok: false, reason: "http_error", status: response.status, ...(retryAfterMs === null ? {} : { retryAfterMs }) };
   }
   const declared = Number(response.headers.get("content-length") || 0);
   if (declared > opts.maxBytes) {
