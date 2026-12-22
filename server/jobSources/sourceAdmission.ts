@@ -112,6 +112,30 @@ export const ADMITTED_WORKDAY_TARGETS = [] as const;
  * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
  */
 export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com", "careers.capgemini.com"] as const;
+
+/**
+ * JOBS-radancy (owner, 22 Dec 2026): admitted per host, the same rule as every other tenant-based provider.
+ *
+ * www.careers.ford.com, measured 22 Dec 2026: robots.txt allows the site and names its sitemap; the search page
+ * /en/search-jobs is server-rendered and reports 810 results over 54 pages, about 15 postings a page, with title, city
+ * and posting URL in the list itself; a posting page answers 200 with a schema.org JobPosting block and no challenge.
+ * India roles are among them (Chennai, India). The read is limited to the search pages and, when a date is wanted,
+ * the posting pages - no apply, no account, no form. If Ford's robots changes to disallow the search path, the
+ * admission is withdrawn rather than grandfathered.
+ */
+//
+// jobs.intuit.com, measured 22 Dec 2026 23:02-23:40 IST: Radancy's other template. /search-jobs answers 200 and
+// server-renders its list - data-total-results="599", data-total-pages="40", rows carrying the posting path
+// (/job/mountain-view/sr-staff-software-engineer/27595/102181804480), the title and a job-location element. No
+// challenge, no login, no form; the read is the search pages only. Intuit's live board is the same family as Ford's
+// with a different markup shape, which the reader now names per host instead of hardcoding one template.
+export const ADMITTED_RADANCY_HOSTS = ["www.careers.ford.com", "jobs.intuit.com"] as const;
+export type AdmittedRadancyHost = (typeof ADMITTED_RADANCY_HOSTS)[number];
+
+/** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
+export function radancyHostAdmitted(host: string): boolean {
+  return (ADMITTED_RADANCY_HOSTS as readonly string[]).includes(host);
+}
 export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
@@ -187,6 +211,8 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   if (key === "workday") return typeof host === "string" && admittedWorkdayTargets.some(entry => entry.toLowerCase() === host.toLowerCase());
   // JOBS-sitemap: the same per-host rule, asked about the host the sitemap lives on.
   if (key === "sitemap") return typeof host === "string" && sitemapHostAdmitted(host.toLowerCase());
+  // JOBS-radancy: the same per-host rule again.
+  if (key === "radancy") return typeof host === "string" && radancyHostAdmitted(host.toLowerCase());
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";

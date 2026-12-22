@@ -46,6 +46,9 @@ export const jobCatalogProviderSchema = z.enum([
   // JOBS-sitemap (owner, 22 Dec 2026): a career site whose own JSON endpoint sits on a robots-disallowed path but
   // which publishes its postings in /sitemap.xml; the token is the host. Admitted per host - see sourceAdmission.
   "sitemap",
+  // JOBS-radancy (owner, 22 Dec 2026): a Radancy career site - search page pagination, postings on /en/job/ paths -
+  // admitted per host; the token is the host. See sourceAdmission.
+  "radancy",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
