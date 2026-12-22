@@ -5,7 +5,7 @@
 | Task / tier | `REFER-pass-sheet-scroll` / Tier 2 |
 | Lane / branch | `refer-pass-sheet-scroll` / `agent/queue/refer-pass-sheet-scroll` |
 | Packet | `docs/plans/REFER-pass-sheet-scroll.md` |
-| Checked | main `40b0c3351`, D-1092 |
+| Checked | main `41b0e698d`, D-1104 |
 | Depends on | none |
 
 ## Why
@@ -119,6 +119,33 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 - Playwright measurement on the dev server at 390x844, 360x780, 320x568 and 1280x900 with the exact
   `GoalSheet` classes and a 5-rule + 7-reason pass sheet.
 
+## Re-sync (D-1104)
+
+Re-synced 22 Dec 2026 against main `41b0e698d`, D-1104 (D-202). Newer decisions read:
+D-1093, D-1094, D-1095, D-1096, D-1098, D-1099, D-1101, D-1102, D-1103, D-1104.
+
+- **D-1093** is the unblock ruling for `REFER-queue-pass-sheet-radiogroup` (the pass sheet's
+  `role="group"` fix, PR #4461): it changes the sheet's role attribute only; height, `max-height`
+  and scrolling are untouched. Unaffected.
+- **D-1094** registers `REFER-dialog-background-inert` for the `/referrer` sign-in and setup
+  dialogs (custom modals, not `GoalSheet`). Unaffected.
+- **D-1095** admits SmartRecruiters as a catalog provider (`JOBS-smartrecruiters`). Unaffected.
+- **D-1096** records the deferred one-file-per-task-row migration and `scripts/rebaseAssignmentRows.mjs`;
+  it changes how rows are stored, not this packet's fix, owns or acceptance. Unaffected.
+- **D-1098** is this row's registration decision; its evidence, rating and fix match this packet. No change.
+- **D-1099** retires `SEARCH-jobs-workday` under D-469. Unaffected.
+- **D-1101** (`AUTH-email-link-return`) carries the seeker's `returnTo` in the emailed sign-in link
+  and moves the signed-out ask draft to a one-hour device store; it touches the seeker sign-in path and
+  `askPrefill`, not `GoalSheet` or the pass sheets. Unaffected.
+- **D-1102** (production behind main opens an issue) is the live-behind monitor; it does not change the
+  pass sheet or this packet. Unaffected.
+- **D-1103** (a verified job source can be re-pointed only by a proof-gated re-verify) is board discovery
+  and the jobs index; it does not change `GoalSheet` or this packet. Unaffected.
+- **D-1104** (`ASK-role-title-slogan`) is the seeker/`/ask` job-link role title; it does not touch
+  `GoalSheet` or the pass sheets. Unaffected.
+
+No code, scope, owns or acceptance change; `syncedTo` set to `D-1104`.
+
 ## Status
 
-- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22.
+- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22; re-synced to D-1104.
