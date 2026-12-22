@@ -91,8 +91,8 @@ export async function postEmployerOpportunity(input: { roleTitle: string; target
 }
 
 /**
- * D-071 / design-token R6: the goal surfaces may not carry the word "compensation" (the rule scans
- * client/src/pages/goal and client/src/components/goal), while the POST contract keeps that optional field and the
+ * D-071 / design-token R6: the goal surfaces may not carry the word "compensation" (the rule scans the
+ * goal page and goal component directories), while the POST contract keeps that optional field and the
  * post-opportunity surface is explicitly allowed to send it. The field name therefore lives here, outside the goal
  * surface, and the goal page passes its pay field through this function.
  */
