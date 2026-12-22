@@ -84,9 +84,12 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   res.set("Cache-Control","no-store");
   if(!deps.dbPing)return res.status(200).json({ok:true,dbRoundTripMs:null});
   if(latencyCache&&Date.now()-latencyCache.at<30_000)return res.status(200).json(latencyCache.body);
-  const samples:number[]=[];let lowerCaseTableNames:number|null=null;
-  try{for(let i=0;i<3;i++){const t=Date.now();const v=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);samples.push(Date.now()-t);if(typeof v==="number")lowerCaseTableNames=v}}catch{}
-  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples,lowerCaseTableNames};
+  const samples:number[]=[];
+  // A-11 (D-100.authz-admin-money): the ping's return value is the server's own
+  // lower_case_table_names setting. It stays internal: an anonymous caller reads
+  // the round trip only, never a description of the database.
+  try{for(let i=0;i<3;i++){const t=Date.now();await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);samples.push(Date.now()-t)}}catch{}
+  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples};
   latencyCache={at:Date.now(),body};
   res.status(200).json(body);
  });
