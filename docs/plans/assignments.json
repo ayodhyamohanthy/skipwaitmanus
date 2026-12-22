@@ -35288,11 +35288,7 @@
         "client/src/pages/CompanyClaim.test.tsx",
         "docs/plans/QUALITY-newer-routes-identity.md",
         "docs/plans/tasks/1363-QUALITY-newer-routes-identity.json",
-        "docs/plans/assignments.json",
-        "server/companySeoService.ts",
-        "server/companySeoRoutes.ts",
-        "server/companySeoService.test.ts",
-        "server/companySeoRoutes.test.ts"
+        "docs/plans/assignments.json"
       ],
       "note": "D-PENDING CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live API/web 2b5aa0659): plain HTTP fetches of /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link each return the home shell <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and the landing og:title; the hydrated /company/claim tab title stays the landing title (CompanyClaim.tsx never calls applySeo), while /circles, /referrer/find-candidates and /referrer/wall-link set their own titles after hydration; shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the four routes, scripts/prerender-public-pages.tsx entrySnapshots() has six routes, and scripts/agentReadPublicPages.test.ts covers 15 public/entry routes; QUALITY-public-agent-read (D-528) gave the earlier 15 routes their own HTML facts/title/canonical/JSON-LD but these four released routes were added later and missed it. Fix per packet docs/plans/QUALITY-newer-routes-identity.md: add the four routes to ENTRY_ROUTES (noindex, not in sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; call applySeo for /company/claim in CompanyClaim.tsx (and set a title/noindex for /company/dashboard/:slug so it never claims the home canonical); extend scripts/agentReadPublicPages.test.ts with the four routes and add a red-first CompanyClaim.test.tsx title/canonical test. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/QUALITY-newer-routes-identity.md."
     },

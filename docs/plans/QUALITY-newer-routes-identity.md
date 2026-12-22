@@ -67,19 +67,9 @@ D-153 truth, D-437 10/10). No open row or pull request covers it (board and open
   canonical.
 - **This packet**, **`docs/plans/tasks/1363-QUALITY-newer-routes-identity.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
-- **MAKE GREEN (22 Dec 2026, D-082)**: the 60s company SEO directory cache answered a cached miss as
-  `not_found` for a company added after the cache was read, which failed `e2e/referral-title.e2e.ts` at 390
-  on main and on this branch. **`server/companySeoRoutes.ts`** now exposes `fresh()` on the directory cache
-  and passes it as `loadDirectoryFresh`; **`server/companySeoService.ts`** confirms a lookup miss against
-  one fresh directory read before answering `not_found`, so a just-added listed company is never told
-  "This door doesn't lead anywhere". Pinned red-first in **`server/companySeoService.test.ts`** (a cached
-  miss for a newly added slug resolves; an unknown slug still 404s after one fresh read) and
-  **`server/companySeoRoutes.test.ts`** (`fresh()` bypasses the TTL and seeds the cache). It moves only
-  on a cache miss; no response shape, route, API or verdict changes.
 
-No other files are owned. No server (beyond the MAKE GREEN fresh-read confirmation), API shape, schema,
-migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text
-or ranking-order change.
+No other files are owned. No server, API shape, schema, migration, route, switch, environment key,
+dependency, price, money, login, identity, privacy, legal-text or ranking-order change.
 
 ## 10/10 precheck (D-437)
 
@@ -162,4 +152,4 @@ re-sync; it is a docs-only packet and stamp update.
 
 ## Status
 
-- QUALITY-newer-routes-identity: done — 5725a1b26 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 81e0 — 2026-12-22 — branch agent/queue/quality-newer-routes-identity. `shared/publicRoutes.ts` `ENTRY_ROUTES` now declares `/company/claim`, `/circles`, `/referrer/find-candidates` and `/referrer/wall-link` (truthful titles, descriptions 125-159 chars); `scripts/prerender-public-pages.tsx` `entrySnapshots()` writes each route's own h1, facts, title, description, canonical, WebPage/breadcrumb JSON-LD and `noindex, follow`; `client/src/pages/CompanyClaim.tsx` calls `applySeo` for `/company/claim` (title, description, canonical, `noindex, follow`) and for `/company/dashboard/:slug` (own title, `noindex, nofollow`, `canonicalUrl: null`). Red-first: the four new snapshot tests and both `CompanyClaim.test.tsx` SEO tests failed before (6 failures, 28 pass), and pass after (34/34); focused `agentReadPublicPages` + `CompanyClaim` + `prerenderPublicPages` + `seoRouteCoverage` 83/83, `prerenderOutput` 48/48; `pnpm check`, design-token audit, migration lint, deploy triggers, queueJsonCanonical, taskRows and `pnpm build` pass; built `dist/public/company/claim.html`, `circles.html`, `referrer/find-candidates.html` and `referrer/wall-link.html` each carry their own title, canonical and `noindex, follow`. Live plain-HTTP readback after deploy remains. MAKE GREEN (22 Dec 2026): `server/companySeoRoutes.ts` exposes the directory cache's `fresh()` and `server/companySeoService.ts` confirms a cached miss with one fresh read before `not_found` (red-first `server/companySeoService.test.ts` 404 then pass; `companySeoService` + `companySeoRoutes` 48/48; `pnpm check` green); no response shape change.
+- QUALITY-newer-routes-identity: done — 5725a1b26 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 81e0 — 2026-12-22 — branch agent/queue/quality-newer-routes-identity. `shared/publicRoutes.ts` `ENTRY_ROUTES` now declares `/company/claim`, `/circles`, `/referrer/find-candidates` and `/referrer/wall-link` (truthful titles, descriptions 125-159 chars); `scripts/prerender-public-pages.tsx` `entrySnapshots()` writes each route's own h1, facts, title, description, canonical, WebPage/breadcrumb JSON-LD and `noindex, follow`; `client/src/pages/CompanyClaim.tsx` calls `applySeo` for `/company/claim` (title, description, canonical, `noindex, follow`) and for `/company/dashboard/:slug` (own title, `noindex, nofollow`, `canonicalUrl: null`). Red-first: the four new snapshot tests and both `CompanyClaim.test.tsx` SEO tests failed before (6 failures, 28 pass), and pass after (34/34); focused `agentReadPublicPages` + `CompanyClaim` + `prerenderPublicPages` + `seoRouteCoverage` 83/83, `prerenderOutput` 48/48; `pnpm check`, design-token audit, migration lint, deploy triggers, queueJsonCanonical, taskRows and `pnpm build` pass; built `dist/public/company/claim.html`, `circles.html`, `referrer/find-candidates.html` and `referrer/wall-link.html` each carry their own title, canonical and `noindex, follow`. Live plain-HTTP readback after deploy remains. MAKE GREEN (22 Dec 2026): main's `P0-company-seo-directory-cache` (PR #4524, `eb81f4772`) landed the company SEO fresh-read confirmation that fixes the red `e2e/referral-title` test; this branch merges that fix and carries no duplicate server change.
