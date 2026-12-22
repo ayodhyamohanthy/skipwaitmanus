@@ -1,5 +1,12 @@
 # SkipWait decision register (single source of truth)
 
+> **FROZEN for appends (22 Dec 2026).** Do not add a row to the table below. A new decision is a new file,
+> `docs/decisions/D-<id>.md`, following `docs/decisions/README.md`; the table is being moved into that layout one row
+> at a time and every existing row stays readable here until it is moved. Two lanes appending to this one table is what
+> cost four green CI runs and zero merges on 22 Dec, and the fix is that two lanes never touch the same bytes. Owner
+> direction: fix the register today, not as a someday row.
+
+
 ## Owner direction - FIFO queue order (October 31, 2026, 11:54 IST)
 
 At 11:53 IST the owner instructed "No go by priority queue only", then at 11:54 IST clarified "FIFO always". Oldest queued work first, not opportunistic coordinator selection or an automatic new-feature jump. Keep both Claude seats and other sessions productive within that order, existing role eligibility, ownership and holds. Inspect actual unfinished acceptance; report a picker/order conflict through Instinct before the affected dispatch, without silently overriding gates or taking another holder's work. Preserve already-started work during a routing correction. No product, spending, production, migration, settings, ownership, review or CI change is granted. Sources: `phonemsg-01M68A1QZGARZGJNSVWG9NEBZY`, `phonemsg-01M68A28FYPYGJSQ7X9FBV64JS`. See `AGENTS.md` and `docs/BUILD_CONTINUITY.md`. This dated source record is not a numbered-register collision or a claim of picker enforcement/session acknowledgment.
