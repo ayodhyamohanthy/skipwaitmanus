@@ -120,6 +120,22 @@ export function resolveCompanySeoIdentity(lookup: CompanySeoLookup, records: rea
   return createCompanySeoResolver(records)(lookup);
 }
 
+/**
+ * P0-company-seo-resolver-cpu: one validated resolver per directory view. The directory cache hands back
+ * the same records array for its whole TTL, so the slug and domain indexes are built once per view and
+ * rebuilt when a new view replaces it; the old array and its resolver are released with it.
+ */
+export function createCompanySeoResolverCache(): (records: readonly CompanySeoDirectoryRecord[]) => CompanySeoResolver {
+  const resolvers = new WeakMap<readonly CompanySeoDirectoryRecord[], CompanySeoResolver>();
+  return records => {
+    const cached = resolvers.get(records);
+    if (cached) return cached;
+    const resolver = createCompanySeoResolver(records);
+    resolvers.set(records, resolver);
+    return resolver;
+  };
+}
+
 const opportunityIdSchema = z.string().max(16).regex(/^[1-9][0-9]{0,15}$/)
   .refine(value => Number.isSafeInteger(Number(value)) && String(Number(value)) === value, "Expected a canonical positive safe-integer opportunity id");
 export const companySeoActionContextSchema = z.strictObject({ open: z.literal("1").optional(), post: opportunityIdSchema.optional() });

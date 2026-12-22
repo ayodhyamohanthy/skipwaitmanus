@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import {
   COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
-  companySeoRedirectPath, createCompanySeoResolver, resolveCompanySeoIdentity,
+  companySeoRedirectPath, createCompanySeoResolverCache, resolveCompanySeoIdentity,
   type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage,
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
@@ -121,6 +121,8 @@ const lookupOf = (identity: CompanySeoIdentity): CompanySeoLookup => identity.ki
 
 export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const now = deps.now ?? (() => Date.now());
+  // P0-company-seo-resolver-cpu: one validated resolver per directory view, rebuilt when the view is replaced.
+  const resolverFor = createCompanySeoResolverCache();
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
   const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
   const refreshFailures = new Map<string, number>();
@@ -145,7 +147,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
 
   async function stillCurrent(target: CompanySeoTarget): Promise<boolean> {
     const isCurrent = (view: CompanySeoDirectoryView): boolean => {
-      const current = targetOf(resolveCompanySeoIdentity(lookupOf(target.identity), view.records), view);
+      const current = targetOf(resolverFor(view.records)(lookupOf(target.identity)), view);
       return current !== null && sameIdentity(current.identity, target.identity)
         && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
     };
@@ -298,14 +300,14 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         record({ event: "lookup", outcome: "unreadable" });
         return { kind: "unreadable" };
       }
-      let resolution = resolveCompanySeoIdentity(lookup, view.records);
+      let resolution = resolverFor(view.records)(lookup);
       let target = targetOf(resolution, view);
       if (!target && deps.loadDirectoryFresh) {
         // P0-company-seo-directory-cache: the cached directory view can lag a newly listed company by its TTL;
         // a miss re-reads the directory once before answering not_found.
         try {
           const fresh = await deps.loadDirectoryFresh();
-          const freshResolution = resolveCompanySeoIdentity(lookup, fresh.records);
+          const freshResolution = resolverFor(fresh.records)(lookup);
           const freshTarget = targetOf(freshResolution, fresh);
           if (freshTarget) { view = fresh; resolution = freshResolution; target = freshTarget; }
         } catch { /* keep the cached miss */ }
@@ -324,7 +326,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     /** One page of current, indexable publications; identity is re-resolved for every entry. */
     async publications(cursor: string | null): Promise<CompanySeoPublicationPage> {
       const view = await deps.loadDirectory();
-      const resolve = createCompanySeoResolver(view.records);
+      const resolve = resolverFor(view.records);
       const nowMs = now();
       const page = await deps.store.listCurrent(cursor, COMPANY_SEO_PUBLICATION_LIMIT, nowMs);
       const publications: CompanySeoPublication[] = [];
