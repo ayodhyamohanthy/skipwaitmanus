@@ -10,6 +10,8 @@ import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 import {
   GoalAppShell,
   GoalButton,
@@ -138,6 +140,12 @@ export default function MyCompanyInbox() {
   const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
   const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // QUALITY-referrer-routes-identity (D-PENDING): /queue keeps its registry route's title, description,
+  // canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/queue");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
 
   const companyFetch = async <T extends object>(path: string, init?: RequestInit): Promise<T & { error?: string }> => {
     const token = await getToken();
@@ -521,8 +529,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       ] as (ReactNode | null)[]).filter(entry => entry !== null) as ReactNode[]}
       phoneBack={{ href: "/queue", label: "Referral queue" }}
       phonePosition={<GoalNum>{index + 1} / {count}</GoalNum>}
+      dockPlacement="start"
       dock={item.status === "pending" ? (
-        <section aria-labelledby="queue-decision-next-step" className="m-3 border border-g-hairline px-3 py-3 gdesk:m-4 gdesk:px-4">
+        <section aria-labelledby="queue-decision-next-step" className="border border-g-hairline px-3 py-3 gdesk:px-4">
           <h2 id="queue-decision-next-step" className="mb-3 text-g-heading text-g-ink">Your next step</h2>
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>

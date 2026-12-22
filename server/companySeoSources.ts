@@ -104,6 +104,13 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
       if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
       return [`https://${host}/search/?q=&startrow=0`];
     }
+    // SEARCH-jobs-workday: a Workday token is a host plus one site segment, and the public board is that site's own
+    // search page. The token is already checked by SAFE_TOKEN above, so only the shape of the two parts is checked.
+    case "workday": {
+      const [host, site, ...rest] = token.split("/");
+      if (rest.length || !site || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return [];
+      return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
+    }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
   }
 }

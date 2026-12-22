@@ -1,0 +1,292 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests } from "./sourceAdmission";
+import {
+  WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
+  parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
+  workdaySearchBody, workdaySearchUrl, workdayTargetOf,
+} from "./workday";
+
+// The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
+// wait an earlier test set on purpose.
+// No Workday tenant is admitted in production (22 Dec 2026: the host serves a Cloudflare managed challenge to our
+// client), so the reader's tests admit the target under test through the seam and put the production list back after.
+const ACCENTURE = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
+beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
+afterEach(() => setAdmittedWorkdayTargetsForTests(null));
+
+describe("workday admission", () => {
+  it("admits no tenant in production, because none answers our client today", async () => {
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([]);
+    setAdmittedWorkdayTargetsForTests(null);
+    await expect(fetchWorkdayJobBoard({ provider: "workday", boardToken: ACCENTURE })).resolves.toEqual({ ok: false, reason: "invalid_input" });
+  });
+});
+
+const TARGET = workdayTargetOf("accenture.wd103.myworkdayjobs.com/AccentureCareers")!;
+const posting = (n: number, location = "Bengaluru") => ({
+  title: `Product Designer ${n}`,
+  externalPath: `/job/Bengaluru/Product-Designer_${14969240 + n}`,
+  postedOn: "Posted 18 Days Ago",
+  bulletFields: [`R00${n}`, location],
+});
+
+describe("Workday token shape (D-1025, widened additively)", () => {
+  it("reads a host plus one site segment", () => {
+    expect(workdayTargetOf("accenture.wd103.myworkdayjobs.com/AccentureCareers")).toEqual({
+      host: "accenture.wd103.myworkdayjobs.com", site: "AccentureCareers", tenant: "accenture",
+    });
+  });
+
+  it("still reads a bare host, so a provider that needs only a host is unchanged", () => {
+    expect(workdayTargetOf("accenture.wd103.myworkdayjobs.com")).toEqual({
+      host: "accenture.wd103.myworkdayjobs.com", site: null, tenant: "accenture",
+    });
+  });
+
+  it("refuses a scheme, a deeper path, a trailing slash, a port and a query rather than cleaning them up", () => {
+    for (const bad of [
+      "https://accenture.wd103.myworkdayjobs.com/AccentureCareers",
+      "accenture.wd103.myworkdayjobs.com/AccentureCareers/job",
+      "accenture.wd103.myworkdayjobs.com/",
+      "accenture.wd103.myworkdayjobs.com:443",
+      "accenture.wd103.myworkdayjobs.com/AccentureCareers?x=1",
+      "not a host",
+      "",
+    ]) expect(workdayTargetOf(bad)).toBeNull();
+  });
+
+  it("has no search URL without a site, because the site cannot be guessed from the host", () => {
+    expect(workdaySearchUrl(TARGET)).toBe("https://accenture.wd103.myworkdayjobs.com/wday/cxs/accenture/AccentureCareers/jobs");
+    expect(workdaySearchUrl(workdayTargetOf("accenture.wd103.myworkdayjobs.com")!)).toBeNull();
+  });
+
+  it("builds the posting page the issue measured, and refuses a path that is not a posting", () => {
+    expect(workdayPostingUrl(TARGET, "/job/Bengaluru/Product-Designer_14969243"))
+      .toBe("https://accenture.wd103.myworkdayjobs.com/en-US/AccentureCareers/job/Bengaluru/Product-Designer_14969243");
+    expect(workdayPostingUrl(TARGET, "/refreshFacet/x")).toBeNull();
+    expect(workdayPostingUrl(TARGET, "/job/../../admin")).toBeNull();
+  });
+});
+
+describe("Workday postings", () => {
+  it("maps one posting: req id from bulletFields, location, and the posting page as the apply URL", () => {
+    expect(workdayJobOf(TARGET, posting(1))).toEqual({
+      externalId: "R001", title: "Product Designer 1", rawLocation: "Bengaluru", locations: ["Bengaluru"],
+      workMode: "unknown", department: null,
+      applyUrl: "https://accenture.wd103.myworkdayjobs.com/en-US/AccentureCareers/job/Bengaluru/Product-Designer_14969241",
+      snippet: "", publishedAt: null,
+    });
+  });
+
+  it("never invents a date from \"Posted 18 Days Ago\", and never invents a location", () => {
+    const job = workdayJobOf(TARGET, { title: "Designer", externalPath: "/job/X/Designer_R00361731", postedOn: "Posted 18 Days Ago", bulletFields: ["R00361731"] })!;
+    expect(job.publishedAt).toBeNull();
+    expect(job.locations).toEqual([]);
+    expect(job.rawLocation).toBeNull();
+  });
+
+  it("drops a posting with no title or no path instead of guessing one", () => {
+    expect(workdayJobOf(TARGET, { externalPath: "/job/X/Y_1", bulletFields: ["1"] })).toBeNull();
+    expect(workdayJobOf(TARGET, { title: "Designer", bulletFields: ["1"] })).toBeNull();
+  });
+
+  it("rejects a payload that is not a Workday search response", () => {
+    expect(workdayPagePostings({ total: 0 })).toBeNull();
+    expect(workdayPagePostings(null)).toBeNull();
+    expect(workdayPagePostings({ jobPostings: [] })).toEqual([]);
+  });
+});
+
+describe("Workday reader pages until a short page and never on total", () => {
+  const respond = (pages: Array<{ total: number; postings: ReturnType<typeof posting>[] }>) => {
+    let call = 0;
+    const seen: string[] = [];
+    const fetchImpl = (async (url: string, init: { body?: string }) => {
+      seen.push(String(init?.body ?? ""));
+      const page = pages[Math.min(call, pages.length - 1)];
+      call += 1;
+      return new Response(JSON.stringify({ total: page.total, jobPostings: page.postings }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    return { fetchImpl, bodies: () => seen };
+  };
+
+  it("keeps paging when total says 0 but the page is full", async () => {
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    const { fetchImpl, bodies } = respond([{ total: 0, postings: full }, { total: 0, postings: [posting(99)] }]);
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE + 1);
+    expect(bodies()).toHaveLength(2);
+    expect(bodies()[1]).toContain(`"offset":${WORKDAY_PAGE_SIZE}`);
+  });
+
+  it("stops on a short page even when total is the 2000 cap", async () => {
+    const { fetchImpl, bodies } = respond([{ total: 2000, postings: [posting(1), posting(2)] }]);
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
+    expect(result.ok && result.jobs).toHaveLength(2);
+    expect(bodies()).toHaveLength(1);
+  });
+
+  it("refuses a source that is not an admitted host and site before any request", async () => {
+    let called = 0;
+    const fetchImpl = (async () => { called += 1; return new Response("{}", { status: 200 }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    for (const boardToken of [
+      "expedia.wd108.myworkdayjobs.com/External",
+      "accenture.wd103.myworkdayjobs.com/AccentureLeadershipCareers",
+      "accenture.wd103.myworkdayjobs.com",
+      "evil.example.com/AccentureCareers",
+    ]) expect(await fetchWorkdayJobBoard({ provider: "workday", boardToken }, { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(called).toBe(0);
+  });
+
+  it("sends the search body the issue measured", () => {
+    expect(workdaySearchBody("design", 20)).toBe('{"appliedFacets":{},"limit":20,"offset":20,"searchText":"design"}');
+  });
+
+describe("Workday throttling is a rate signal, not an error to retry", () => {
+  const token = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
+  const host = "accenture.wd103.myworkdayjobs.com";
+
+  it("honours the provider's Retry-After, and makes no request at all while the host is inside its wait", async () => {
+    resetWorkdayThrottleForTests();
+    let calls = 0;
+    const throttled = (async () => {
+      calls += 1;
+      return new Response("slow down", { status: 429, headers: { "retry-after": "2" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const first = await fetchWorkdayJobBoard({ provider: "workday", boardToken: token }, { fetchImpl: throttled });
+    expect(first).toMatchObject({ ok: false, status: 429 });
+    expect(calls).toBe(1);
+    expect(workdayHostReadyAt(host)).toBeGreaterThan(Date.now());
+
+    // The next sweep inside the wait makes zero requests, and still reports a throttle rather than a hard failure.
+    const second = await fetchWorkdayJobBoard({ provider: "workday", boardToken: token }, { fetchImpl: throttled });
+    expect(second).toMatchObject({ ok: false, status: 429 });
+    expect(calls).toBe(1);
+  });
+
+  it("never retries inside the request that earned the 429", async () => {
+    resetWorkdayThrottleForTests();
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      if (calls === 2) return new Response("slow down", { status: 429 });
+      return new Response(JSON.stringify({ total: 0, jobPostings: full }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: token }, { fetchImpl });
+    expect(result).toMatchObject({ ok: false, status: 429 });
+    expect(calls).toBe(2);
+  });
+
+  it("backs off exponentially with jitter when no Retry-After is sent, and clears on a good read", async () => {
+    resetWorkdayThrottleForTests();
+    const first = noteWorkdayThrottle(host, null, 1_000_000);
+    expect(first).toBeGreaterThan(1_000_000);
+    const second = noteWorkdayThrottle(host, null, 1_000_000);
+    expect(second - 1_000_000).toBeGreaterThan(first - 1_000_000);
+    clearWorkdayThrottle(host);
+    expect(workdayHostReadyAt(host)).toBe(0);
+  });
+
+  it("keeps the wait per host, so one tenant's refusal does not silently pass to another employer", async () => {
+    resetWorkdayThrottleForTests();
+    noteWorkdayThrottle(host, 60_000);
+    expect(workdayHostReadyAt("other.wd1.myworkdayjobs.com")).toBe(0);
+    expect(workdayHostReadyAt(host)).toBeGreaterThan(0);
+  });
+});
+
+describe("Workday does not re-read a board that has nothing new at the top", () => {
+  it("stops after the first page when every posting on it is already known", async () => {
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, knownExternalIds: full.map((_, i) => `R00${i + 1}`) },
+    );
+    expect(calls).toBe(1);
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
+  });
+
+  it("walks the whole board when the first page carries an id it has never seen", async () => {
+    const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ total: 2000, jobPostings: calls === 1 ? full : [posting(99)] }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, knownExternalIds: full.slice(1).map((_, i) => `R00${i + 2}`) },
+    );
+    expect(calls).toBe(2);
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE + 1);
+  });
+});
+
+describe("Workday posting facts come from the posting page's JSON-LD, never from the list", () => {
+  // The block Accenture's own page served on 22 Dec 2026 for Product-Designer_14969243.
+  const PAGE = `<html><head><script type="application/ld+json">${JSON.stringify({
+    "@context": "http://schema.org", "@type": "JobPosting", title: "Product Designer", datePosted: "2026-12-11",
+    identifier: { "@type": "PropertyValue", name: "Product Designer", value: "14969243" },
+    jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "India", addressLocality: "Bengaluru, BDC10A" } },
+  })}</script></head><body></body></html>`;
+
+  it("reads title, posted date, country, city and req id out of one block", () => {
+    expect(parseWorkdayPostingJsonLd(PAGE)).toEqual({
+      title: "Product Designer", postedAt: "2026-12-11", country: "India", locality: "Bengaluru, BDC10A", reqId: "14969243",
+    });
+  });
+
+  it("returns null rather than a partial answer when the page carries no JobPosting block", () => {
+    expect(parseWorkdayPostingJsonLd("<html><body>Sign in to continue</body></html>")).toBeNull();
+    expect(parseWorkdayPostingJsonLd('<script type="application/ld+json">{"@type":"Organization","name":"Accenture"}</script>')).toBeNull();
+    expect(parseWorkdayPostingJsonLd('<script type="application/ld+json">not json</script>')).toBeNull();
+  });
+
+  it("never claims a country or a city the page did not state", () => {
+    const sparse = `<script type="application/ld+json">{"@type":"JobPosting","title":"Designer"}</script>`;
+    expect(parseWorkdayPostingJsonLd(sparse)).toEqual({ title: "Designer", postedAt: null, country: null, locality: null, reqId: null });
+  });
+});
+
+describe("Workday spacing and budget, because the limit is a short window per client", () => {
+  const full = () => Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+
+  it("holds the host's minimum interval between two requests instead of firing back to back", async () => {
+    const slept: number[] = [];
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 0, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, maxPages: 2, sleep: async ms => { slept.push(ms); } },
+    );
+    expect(calls).toBe(2);
+    expect(slept).toHaveLength(1);
+    expect(slept[0]).toBeGreaterThan(0);
+    expect(slept[0]).toBeLessThanOrEqual(3_000);
+  });
+
+  it("stops at its page budget and says the read is not the whole board, rather than returning a truncated list as complete", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, pageBudget: 3, sleep: async () => undefined },
+    );
+    expect(result).toEqual({ ok: false, reason: "budget_exhausted" });
+    expect(calls).toBe(3);
+  });
+
+  it("does not spend a budget stop on a board that simply ends", async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ total: 0, jobPostings: [posting(1)] }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, pageBudget: 3, sleep: async () => undefined },
+    );
+    expect(result.ok).toBe(true);
+  });
+});
+});

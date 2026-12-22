@@ -145,6 +145,10 @@ async function withDatabase(run: (fixture: Fixture) => Promise<void>) {
         acceptedAt timestamp(3) NULL,
         providerMessageId varchar(255) NULL,
         lastError varchar(80) NULL,
+        -- PAY-invoice-reconcile (0180): the evidence that closed a parked row, and when. This fixture builds the table
+        -- by hand rather than by running drizzle/deploy, so every column the schema writes has to be listed here too.
+        resolution varchar(200) NULL,
+        resolvedAt timestamp(3) NULL,
         createdAt timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         UNIQUE KEY billing_review_obligation_unique (obligationKey),
         INDEX billing_review_due_idx (status, nextAttemptAt, id)
