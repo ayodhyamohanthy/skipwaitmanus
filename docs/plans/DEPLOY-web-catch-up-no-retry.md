@@ -8,7 +8,11 @@
 | Dependencies | None |
 | Authority | D-019 restoration, D-200 packet registration, D-212 incident repair, D-370 required CI, D-497 release proof without date gates |
 
-## 1. What is not the defect
+## Status
+
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 9623 — 23 Dec 2026 — [#4365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4365) merged as `d355b02b8`; the timer dispatched Pages, but recovery without a push remains unverified (§3).
+
+## 1. Which commit to verify
 
 The web deploys the commit the live API served when its Pages run started (`REL-web-follows-api`,
 owner 21 Dec 2026), and `deploy-pages.yml` resolves that target itself, builds it and verifies the
@@ -18,12 +22,10 @@ deployed, and a web commit behind main's tip is the design rather than drift. Me
 correctly served `433200ca9`. A first reading of that as "a green deploy that did not deploy" was
 wrong, and this packet replaces it.
 
-## 2. The defect
+## 2. Original failure on 21 Dec 2026
 
-`deploy-web-catch-up.yml` raises itself **only** on a CI completion on `main`. When it runs and finds
-that main has moved on, it skips with "main moved on to `<tip>`; that commit's own CI decides" — but
-if that tip's CI has already completed, nothing raises the workflow again, and the live web can stay
-behind a green API until an unrelated push to main completes CI.
+Before #4365, `deploy-web-catch-up.yml` ran only on CI completion on `main`. When main moved
+and the new tip's CI had already finished, a skip could leave the web behind the API until another push.
 
 Measured 21 Dec 2026:
 
@@ -31,25 +33,36 @@ Measured 21 Dec 2026:
 - no Deploy Web run of any kind after **50810817545** (13:26);
 - at 19:26 IST the API served `663880d9e` and the web served `433200ca9`, with main still on `169cbe2dc`.
 
-## 2b. The step that decides nothing, and why
+## 2b. How retries work now
 
-The first step of `deploy-web-catch-up.yml` is **`Decide this head once`** (`scripts/catchUpOncePerHead.mjs`,
-D-865): it lists this workflow's runs for the event's `head_sha` and skips when **any** earlier run exists
-for that head, ignoring only a cancelled one. It cannot tell a decision that acted from a decision that
-skipped. So on 21 Dec 2026 the 13:53 run skipped head `169cbe2dc` ("main moved on"), and run **50816707942**
-at 13:59 skipped at that guard: `Decide this head once` succeeded and
-`Decide whether the live web is owed a deploy`, `Report the decision` and `Dispatch Deploy Web on main` all
-read **skipped**. The head was spent, so no later catch-up for it can ever deploy, and the pair cannot
-converge for that head. The guard's intent is right - one head once carried three dispatch batches - so the
-fix is in its meaning: a run that skipped does not consume the head, or the skip re-arms on a timer.
+At 13:59 UTC, run **50816707942** skipped before `Decide whether the live web is owed a deploy`.
+Since #4365, `scripts/catchUpOncePerHead.mjs` ignores completed runs that skipped that step. A run
+that reached the step and decided to skip dispatch still counts, as does a run in progress (D-865).
+The `*/20 * * * *` schedule bypasses `Decide this head once` and evaluates the deploy again.
+Both triggers use `scripts/deployWebCatchUp.mjs`, which can select an earlier green commit when
+the tip is red (D-1106). Pages still resolves its own target from the API and runs its release checks.
 
-## 3. What done looks like
+## 3. Verify recovery without a push
 
-A skipped catch-up re-arms itself **on its own timer as well as on a CI completion**, because the next
-occurrence may have no merge available to break the deadlock: a system that can only be unstuck by a
-human pushing is the thing this row exists to remove. It is proven by the pair converging **with no
-push**: the run id, the two shas, and the time between them. No change to the release gate, the
-required checks, or the rule that the web follows the API.
+1. Record the skipped run, its reason, the live web `git-commit` and the verified API commit
+   (`refs/tags/api-runtime` and a matching, uncached `/api/health/ready` response).
+2. Check the next scheduled run's decision and dispatch steps. Follow the resulting Pages run to
+   `Verify live site carries the deployed commit`. Read `release/web-target` for that run or its
+   `SYNC OK` log, then compare the canonical web marker with the API commit (D-1085).
+3. Record the run IDs, both SHAs and elapsed time. Check `main` push events across the whole
+   interval, including docs pushes. Close only when the web catches up without a push or manual dispatch.
+
+**Readback on `c5538972f` (times UTC, 22 Dec 2026).** [CI catch-up](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962210265)
+skipped because a deploy was active. The [timer](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962656321/job/157328617421)
+then saw web `3d4472641` behind green candidate `bdc8d831f` and dispatched at 03:24:41.
+[Pages](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962827085/job/157333508689)
+passed verification at 03:35:29, 10m48s later. Pushes [392abb73a](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962844440)
+and [0d3961778](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50963609446) occurred during that interval.
+
+At 21:49:31 the [CI-triggered decision](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51178527751/job/158066648625)
+skipped dispatch because the web commit was unreadable. At 21:53:12 the API was ready on
+`7eee15126`, matching `api-runtime`. The homepage returned HTTP 500 (Cloudflare 1101) at both
+1280 and 390 with no commit marker ([incident #4804](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4804)).
 
 ## 4. The shape of the mistake, recorded
 
