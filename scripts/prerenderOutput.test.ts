@@ -215,7 +215,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
     expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
-    for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
+    for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html" && name !== "referrer-home.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
     }
     for (const file of ROUTE_SHELL_FILES) {
@@ -229,6 +229,13 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     expect(signIn).toContain("<title>Sign in — skipwait.me</title>");
     expect(signIn).toContain('<meta name="robots" content="noindex, follow" />');
     expect(signIn).toContain('<link rel="canonical" href="https://skipwait.me/sign-in" />');
+    // QUALITY-referrer-routes-identity (D-PENDING): /referrer-home.html replaces its bare shell with its own entry page.
+    const referrerHome = readFileSync(path.join(dist, "referrer-home.html"), "utf8");
+    expect(referrerHome).not.toContain('data-skipwait-snapshot="landing"');
+    expect(referrerHome).toContain('data-skipwait-snapshot="referrer-home"');
+    expect(referrerHome).toContain("<title>Referrer home — skipwait.me</title>");
+    expect(referrerHome).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(referrerHome).toContain('<link rel="canonical" href="https://skipwait.me/referrer-home" />');
   });
 
   it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {

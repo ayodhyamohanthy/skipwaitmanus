@@ -162,3 +162,33 @@ describe("four released routes added later get their own plain HTML (QUALITY-new
     expect(SITEMAP_STATIC_ROUTES.map(entry => entry.path), `${routePath} stays out of the sitemap`).not.toContain(routePath);
   });
 });
+
+describe("the referrer journey's queue, home and setup get their own plain HTML (QUALITY-referrer-routes-identity)", () => {
+  it.each([
+    ["/queue", "Help the right person get referred.", "Names and resumes stay hidden until you accept"],
+    ["/referrer-home", "Getting referral requests in your DMs? Send them your SkipWait link.", "Referrers are never paid"],
+    ["/referrer-setup", "Getting referral requests in your DMs? Send them your SkipWait link.", "Change or pause them at any time"],
+  ])("serves %s with its own title, canonical, h1, facts, JSON-LD and noindex, out of the sitemap", (routePath, h1, fact) => {
+    const route = routeFor(routePath);
+    expect(route, `${routePath} declared in ENTRY_ROUTES`).toBeDefined();
+    expect(route.description.length, `${routePath} description <= 160 chars`).toBeLessThanOrEqual(160);
+    const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+    const title = route.seoTitle ?? `${route.title} — skipwait.me`;
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).not.toContain("<title>shell</title>");
+    expect(html).toContain(`<link rel="canonical" href="https://skipwait.me${routePath}" />`);
+    expect(html).toMatch(/<h1[^>]*>/);
+    expect(html).toContain(h1);
+    expect(html).toContain(fact);
+    expect(html).toContain('data-skipwait-snapshot=');
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
+    const blocks = jsonLd(html);
+    expect(blocks.find(block => block["@type"] === "WebPage"), `${routePath} WebPage JSON-LD`).toMatchObject({
+      "@context": "https://schema.org", "@type": "WebPage",
+      "@id": `https://skipwait.me${routePath}#webpage`, url: `https://skipwait.me${routePath}`,
+      name: route.title, description: route.description,
+    });
+    expect(blocks.some(block => block["@type"] === "BreadcrumbList"), `${routePath} breadcrumb JSON-LD`).toBe(true);
+    expect(SITEMAP_STATIC_ROUTES.map(entry => entry.path), `${routePath} stays out of the sitemap`).not.toContain(routePath);
+  });
+});

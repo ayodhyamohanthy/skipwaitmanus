@@ -451,6 +451,20 @@ export function entrySnapshots(): PublicSnapshot[] {
       route: "/referrer/wall-link",
       markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
+    // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
+    // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
+    {
+      route: "/queue",
+      markup: `<main data-skipwait-snapshot="queue"><h1>Help the right person get referred.</h1><p>Read one private referral request. Accept only when you can help through your company’s official process.</p><p>Requests for your company arrive here. Names and resumes stay hidden until you accept; passing is private and always okay.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/referrer-home">Referrer home</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+    },
+    {
+      route: "/referrer-home",
+      markup: `<main data-skipwait-snapshot="referrer-home"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
+    },
+    {
+      route: "/referrer-setup",
+      markup: `<main data-skipwait-snapshot="referrer-setup"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Choose the roles you can review and a monthly limit that fits your time.</p><p>Pick the areas and levels you can assess, a monthly request limit and whether to get new-request emails. Change or pause them at any time.</p><p><a href="/referrer-home">Referrer home</a> · <a href="/queue">Open referral queue</a> · <a href="/verify">Verify your work email</a> · <a href="/support">Support</a></p></main>`,
+    },
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);
     if (!route) throw new Error(`prerender: ${snapshot.route} is not declared in @shared/publicRoutes`);

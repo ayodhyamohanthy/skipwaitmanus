@@ -1,0 +1,24 @@
+{
+  "id": "ADMIN-demand-available",
+  "title": "The D-064 corridor list shows verified referrers, not how many are available now: a company whose only referrer is paused or at capacity reads as covered in \"Waiting demand by company\" while its waiting requests are still uncovered (D-064, D-018, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-demand-available.md",
+  "tier": 2,
+  "lane": "admin-demand-available",
+  "branch": "agent/queue/admin-demand-available",
+  "status": "todo",
+  "syncedTo": "D-1092",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/flowBaseline.ts",
+    "shared/flowBaseline.ts",
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "server/flowBaseline.test.ts",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-demand-available.md",
+    "docs/plans/tasks/1373-ADMIN-demand-available.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-018, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 0d3961778): server/flowBaseline.ts:220 builds each demand row with verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 and no available count, while the coverage table beside it computes availableReferrers and pausedOrFull with isOpenReferrer (server/flowBaseline.ts:100-101) and GoalFlowBaselinePanel.tsx:99 renders the demand table head [\"Company\", \"Waiting asks\", \"Oldest waiting\", \"Verified referrers\"] under the subtitle \"choose a corridor from this, never from a guess\" (:96); the flow-health \"Company coverage gaps\" table also excludes the company because listCoverageGaps filters verifiedCoverage === 0 (shared/flowBaseline.ts:264) and countVerifiedCoverageByDomain counts verified referrers (:175-184); the existing fixture shows the case (server/flowBaseline.test.ts:165: beta.com verifiedReferrers: 1, availableReferrers: 0, pausedOrFull: 1, waitingAsks: 1). Fix per packet docs/plans/ADMIN-demand-available.md: add availableReferrers and pausedOrFull to demandRows (server/flowBaseline.ts:220) and the demand schema (shared/flowBaseline.ts:73-74), show Available now and Paused or full in the Waiting demand by company table (GoalFlowBaselinePanel.tsx:99), red-first server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx; keep the sort, slice, demandSummary and every other table unchanged. No server route, API shape beyond the additive baseline fields, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-demand-available.md."
+}
