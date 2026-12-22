@@ -1,0 +1,274 @@
+{
+  "signedIn": {
+    "id": "9",
+    "name": "Quiet Falcon",
+    "email": "rao.verma@example.com",
+    "role": "user"
+  },
+  "sessionStorage": {
+    "skipwait_signed_in_welcome_v1": "9"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/access",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "verifiedCompanyAccess": true,
+        "workEmailDomain": "quillmint.example",
+        "companyName": "Quillmint",
+        "companyInitials": "Q"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/inbox",
+      "match": "prefix",
+      "status": 200,
+      "body": {
+        "requests": [
+          {
+            "id": 7,
+            "publicRef": "R-8F3K2",
+            "jobTitle": "Product Designer",
+            "targetRoleUrl": "https://careers.quillmint.example/jobs/4482",
+            "companyDomain": "quillmint.example",
+            "companyName": "Quillmint",
+            "companyInitials": "Q",
+            "jobFunction": "Design",
+            "askStrength": "strong",
+            "status": "pending",
+            "savedAt": null,
+            "createdAt": "2026-10-20T08:00:00.000Z",
+            "updatedAt": "2026-10-20T08:00:00.000Z",
+            "attachmentCount": 2,
+            "isClaimedByYou": false,
+            "expiresAt": null
+          },
+          {
+            "id": 8,
+            "publicRef": "R-K2M9P",
+            "jobTitle": "Frontend Engineer",
+            "targetRoleUrl": null,
+            "companyDomain": "quillmint.example",
+            "companyName": "Quillmint",
+            "companyInitials": "Q",
+            "jobFunction": "Engineering",
+            "askStrength": "good",
+            "status": "pending",
+            "savedAt": null,
+            "createdAt": "2026-10-18T08:00:00.000Z",
+            "updatedAt": "2026-10-18T08:00:00.000Z",
+            "attachmentCount": 1,
+            "isClaimedByYou": false,
+            "expiresAt": "2026-10-23T08:00:00.000Z"
+          },
+          {
+            "id": 9,
+            "publicRef": "R-4WQ7D",
+            "jobTitle": "Data Analyst",
+            "targetRoleUrl": null,
+            "companyDomain": "quillmint.example",
+            "companyName": "Quillmint",
+            "companyInitials": "Q",
+            "jobFunction": "Data",
+            "askStrength": "basic",
+            "status": "approved",
+            "savedAt": null,
+            "createdAt": "2026-10-15T08:00:00.000Z",
+            "updatedAt": "2026-10-15T08:00:00.000Z",
+            "attachmentCount": 0,
+            "isClaimedByYou": true,
+            "expiresAt": null
+          }
+        ],
+        "scope": "new",
+        "hasEverReviewed": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/7/preview",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "request": {
+          "id": 7,
+          "publicRef": "R-8F3K2",
+          "candidateName": null,
+          "candidateMessage": "I shipped Quillmint's internal design system audit across 14 products last year.\nTwo of your open roles list Figma token migration, which I led at my current company.\nI can start interviews within a week and have a referral-ready portfolio.",
+          "targetRoleUrl": "https://careers.quillmint.example/jobs/4482",
+          "companyDomain": "quillmint.example",
+          "companyName": "Quillmint",
+          "companyInitials": "Q",
+          "attachments": [
+            {
+              "id": 1,
+              "fileName": "locked.pdf",
+              "mimeType": "application/pdf",
+              "fileSize": 1200
+            },
+            {
+              "id": 2,
+              "fileName": "locked-2.pdf",
+              "mimeType": "application/pdf",
+              "fileSize": 900
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/7/evidence",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "requestId": 7,
+        "pinnedWork": [
+          {
+            "title": "Checkout reconciliation case study",
+            "kind": "case_study",
+            "source": "Portfolio",
+            "url": "https://portfolio.quillmint.example/checkout"
+          },
+          {
+            "title": "Design system audit",
+            "kind": "project",
+            "source": "Portfolio",
+            "url": null
+          }
+        ],
+        "pastEmployers": [
+          {
+            "companyName": "Northwind Past Labs",
+            "emailDomain": "acmepast.example",
+            "verifiedAt": "2026-12-18T00:00:00.000Z"
+          }
+        ],
+        "aiBrief": {
+          "state": "ready",
+          "brief": {
+            "matched": [
+              {
+                "requirement": "Builds TypeScript web services",
+                "evidence": "Resume shows six years building TypeScript services and payment APIs."
+              },
+              {
+                "requirement": "Works with SQL data stores",
+                "evidence": "Resume lists SQL and a billing reconciliation service."
+              }
+            ],
+            "gaps": [
+              "The job post does not show a requirement this resume fails to address."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/7/pre-accept-question",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "state": "unavailable"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/referrer/home",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "home": {
+          "routing": {
+            "state": "active"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/referrer-preferences",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "preferences": {
+          "notifyNewAsk": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/credits/summary",
+      "match": "prefix",
+      "status": 200,
+      "body": {
+        "summary": {
+          "totalAvailable": 0
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/preferences",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "preferences": {
+          "timeZone": "UTC",
+          "dateFormat": "dmy",
+          "language": "en"
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "match": "prefix",
+      "status": 200,
+      "body": {
+        "notifications": [],
+        "unreadCount": 0
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/passkey/availability",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "enabled": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/skippie/access",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "available": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/signup-language",
+      "match": "exact",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    }
+  ]
+}
