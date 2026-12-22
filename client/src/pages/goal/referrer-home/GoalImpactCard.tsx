@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalErrorState, GoalNum, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalErrorState } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { fetchImpactCard } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { trackClarityEvent } from "@/lib/clarity";

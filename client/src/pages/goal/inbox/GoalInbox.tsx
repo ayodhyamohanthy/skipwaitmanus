@@ -9,15 +9,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LockKeyhole } from "lucide-react";
 import { useAuth, useUser } from "@/_core/auth";
-import {
-  GoalButton,
-  GoalFilterChip,
-  GoalListSection,
-  GoalNextStep,
-  GoalSearchInput,
-  GoalSkeletonRows,
-  useOnlineStatus,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
+import { GoalListSection } from "@/components/goal/GoalListRow";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalSearchInput } from "@/components/goal/GoalSearchInput";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import {
   buildInboxThreads,
   fetchAskingRows,

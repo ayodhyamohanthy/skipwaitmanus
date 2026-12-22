@@ -712,6 +712,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout, refund or plan change stay person-only");
   });
 
+  it("documents the agent verified-history routes and the truthful acting sentence (D-443, D-1074)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own verified work history and creating or revoking its share link through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/verified-history/share/revoke"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/verified-history`");
+    expect(line).toContain("`/verified-history/share`");
+    expect(line).toContain("`/verified-history/share/revoke`");
+    expect(line).toContain("`GET /api/agent/v1/verified-history` returns the grant owner's own verified work history and share state");
+    expect(line).toContain("`POST /api/agent/v1/verified-history/share` needs the `send` scope");
+    expect(line).toContain("`expiresInDays` 7, 30 or 90 (default 30)");
+    expect(line).toContain("409 `no_verified_history`");
+    expect(line).toContain("`POST /api/agent/v1/verified-history/share/revoke` needs the `send` scope");
+    expect(line).toContain("the share link shows only employer names and verified date ranges, expires and can be revoked at once");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never an employer name, verified date, share URL or token");
+  });
+
   it("documents the agent developer-apps routes and the truthful acting sentence (D-443, D-929)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

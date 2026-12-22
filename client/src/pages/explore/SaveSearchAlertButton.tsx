@@ -9,7 +9,8 @@ import { Bell } from "lucide-react";
 import type { WorkMode } from "@shared/jobCatalog";
 import { ALERTS_DIGEST_ENABLED, savedJobSearchKey, type SavedJobAlert } from "@shared/seekerJobAlerts";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { JOB_ALERT_SAVE_ERROR, createSavedJobAlert, fetchSavedJobAlerts, savedJobAlertsKey } from "@/components/alerts/savedJobAlertsApi";
 

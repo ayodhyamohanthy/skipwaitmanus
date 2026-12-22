@@ -17,6 +17,7 @@
  * how the step is enforced after the fact when a merge forgets it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { decisionFilesIn, mergeDecisionRegister, parseDecisionRegister } from "./nextTaskCore.mjs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
@@ -26,18 +27,25 @@ const PENDING = /^\| D-PENDING \|/;
 const decisionId = n => `D-${String(n).padStart(3, "0")}`;
 
 /** Every id in a register, in file order, and the next free number above them. */
-export function registerIds(text) {
-  const ids = String(text ?? "").split("\n").flatMap(line => {
-    const m = ROW_ID.exec(line);
-    return m ? [Number(m[1])] : [];
-  });
+export function registerIds(text, files = []) {
+  // decisions files (docs/decisions/README.md): a decision is a file now, and the migration moves rows in
+  // batches, so an id assigned from the table alone takes a number a file already holds. A malformed register
+  // still has ids to count, so the assigner falls back to reading them off the lines.
+  let ids;
+  try { ids = mergeDecisionRegister([...parseDecisionRegister(text), ...(Array.isArray(files) ? files : [])]).map(entry => entry.number); }
+  catch {
+    ids = String(text ?? "").split("\n").flatMap(line => {
+      const m = ROW_ID.exec(line);
+      return m ? [Number(m[1])] : [];
+    }).concat((Array.isArray(files) ? files : []).map(entry => Number(entry?.number)).filter(Number.isSafeInteger));
+  }
   const highest = ids.reduce((max, n) => (n > max ? n : max), 0);
   return { ids, next: highest + 1 };
 }
 
 /** The register with each `| D-PENDING |` row given the next free id, in file order. */
-export function assignPendingIds(text) {
-  const { next } = registerIds(text);
+export function assignPendingIds(text, files = []) {
+  const { next } = registerIds(text, files);
   let assigned = 0;
   const lines = String(text ?? "").split("\n").map(line => {
     if (!PENDING.test(line)) return line;
@@ -63,7 +71,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     }
     console.log(`${DECISIONS} has no pending decision id.`);
   } else {
-    const { text, assigned, ids } = assignPendingIds(before);
+    const { text, assigned, ids } = assignPendingIds(before, decisionFilesIn());
     if (assigned === 0) {
       console.log(`${DECISIONS} has no pending decision id.`);
     } else {

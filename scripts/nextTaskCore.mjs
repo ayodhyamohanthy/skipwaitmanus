@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 // Keep the legacy standalone core usable by queue/scope fixture consumers.
 // Missing provenance support may NEVER admit an external claim or history.
 let resolveTaskProvenance;
@@ -955,6 +956,59 @@ export function parseDecisionRegister(markdown) {
   });
   if (!entries.length) throw new Error("DECISIONS.md: no decision rows found");
   return entries;
+}
+
+/**
+ * decisions files (docs/decisions/README.md, 22 Dec 2026): a decision is `docs/decisions/D-<id>.md` with four
+ * front-matter fields (id, date, status, affects) and a bold title on the first body line. Read one into the
+ * same entry shape parseDecisionRegister returns, so the table and the files are one register.
+ */
+export function parseDecisionFile(text) {
+  const raw = String(text ?? "");
+  const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw);
+  if (!front) throw new Error("decision file has no front matter");
+  const field = key => new RegExp(`^${key}:\\s*(.*)$`, "m").exec(front[1])?.[1]?.trim() ?? "";
+  const id = field("id");
+  if (!/^D-\d{3,}$/.test(id)) throw new Error(`decision file id "${id}" is not D-nnn or D-nnnn`);
+  const date = field("date");
+  if (!REGISTER_DATE.test(date)) throw new Error(`${id}: date "${date}" is not YYYY-MM or YYYY-MM-DD`);
+  const body = raw.slice(front[0].length);
+  const bold = /\*\*([\s\S]+?)\*\*/.exec(body.split(/\r?\n/)[0] ?? "")?.[1];
+  const title = stripInlineMarkdown(bold ?? "").slice(0, TITLE_MAX);
+  if (!title) throw new Error(`${id} has no title`);
+  return { id, number: Number(id.slice(2)), date, title, affects: parseAffectsField(field("affects")) };
+}
+
+/** The task ids in a decision file's `affects:` front matter: a clean comma list of task ids, else none. */
+function parseAffectsField(text) {
+  const clean = String(text ?? "").trim();
+  if (!clean || clean === "—") return null;
+  if (/^none\b/i.test(clean)) return [];
+  const tokens = clean.split(",").map(segment => segment.trim()).filter(Boolean);
+  if (!tokens.length) return null;
+  const isTaskId = token => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(token) && /[A-Z0-9]/.test(token) && !/\.(md|markdown|json|ya?ml|ts|tsx|mjs|js|css|sh)$/i.test(token);
+  return tokens.every(isTaskId) ? tokens : null;
+}
+
+/** The table rows and the moved decision files as one register, in id order; a duplicate id throws. */
+/**
+ * The decision files in `dir`, parsed. The picker reads the same files at a pinned commit
+ * (scripts/next-task.mjs readDecisionRegister); this is the working-tree reader the id scripts share, so what a
+ * decision file is has one definition.
+ */
+export function decisionFilesIn(dir = "docs/decisions") {
+  let names;
+  try { names = readdirSync(dir); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  return names.filter(name => /^D-\d{3,}\.md$/.test(name)).sort().map(name => parseDecisionFile(readFileSync(`${dir}/${name}`, "utf8")));
+}
+
+export function mergeDecisionRegister(entries) {
+  const seen = new Set();
+  for (const entry of entries) {
+    if (seen.has(entry.id)) throw new Error(`duplicate ${entry.id} in the decision register`);
+    seen.add(entry.id);
+  }
+  return [...entries].sort((a, b) => a.number - b.number);
 }
 
 /** Every problem with the task list, or [] when it is valid. register: parseDecisionRegister output. */

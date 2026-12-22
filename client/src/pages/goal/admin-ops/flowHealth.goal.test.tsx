@@ -69,7 +69,7 @@ const BASELINE = {
   expiries: { total: 21, last7Days: 5 },
   decisionLatency: { sampleSize: 18, medianHours: 6, p90Hours: 100 },
   coverage: [{ companyDomain: "acme.example", verifiedReferrers: 4, availableReferrers: 3, pausedOrFull: 1, waitingAsks: 11 }],
-  demand: [{ companyDomain: "acme.example", waitingAsks: 11, oldestWaitingDays: 3, verifiedReferrers: 4 }],
+  demand: [{ companyDomain: "acme.example", waitingAsks: 11, oldestWaitingDays: 3, verifiedReferrers: 4, availableReferrers: 3, pausedOrFull: 1 }],
   externalReferrers: { activeLast7Days: 7, activeInWindow: 14, excludedOperatorDomains: ["skipwait.me"] },
   subscribers: { paid: 3, trialing: 0, byPlan: [{ plan: "momentum", count: 2 }] },
   referredWithin7DaysPct: 15,
@@ -224,12 +224,32 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
       demandSummary: { totalCompanies: 15, shownCompanies: 12 },
       demand: Array.from({ length: 12 }, (_, index) => ({
         companyDomain: `demand${String(index + 1).padStart(2, "0")}.example`,
-        waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0,
+        waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0,
       })),
     };
     stub({ health: reply({ health: HEALTH, baseline: truncated }) });
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeTruthy();
+  });
+
+  it("shows Available now and Paused or full in the Waiting demand by company table (D-1092)", async () => {
+    const paused = {
+      ...BASELINE,
+      demand: [
+        { companyDomain: "beta.example", waitingAsks: 2, oldestWaitingDays: 4, verifiedReferrers: 1, availableReferrers: 0, pausedOrFull: 1 },
+        { companyDomain: "acme.example", waitingAsks: 1, oldestWaitingDays: 3, verifiedReferrers: 4, availableReferrers: 3, pausedOrFull: 1 },
+      ],
+    };
+    stub({ health: reply({ health: HEALTH, baseline: paused }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const region = await screen.findByRole("region", { name: "Waiting demand by company" });
+    const table = within(region).getByRole("table", { name: "Waiting demand by company" });
+    expect(within(table).getByRole("columnheader", { name: "Available now" })).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: "Paused or full" })).toBeTruthy();
+    const betaRow = within(table).getByText("beta.example").closest("tr")!;
+    expect(within(betaRow).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["beta.example", "2", "4 d", "1", "0", "1"]);
+    const acmeRow = within(table).getByText("acme.example").closest("tr")!;
+    expect(within(acmeRow).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["acme.example", "1", "3 d", "4", "3", "1"]);
   });
 
   it("shows no demand slice note when every waiting-demand company fits", async () => {
