@@ -412,3 +412,44 @@ read for a precondition that is itself a build.
   merged branch pull requests), `PUSH-notifications` (owner), `REACH-dashboard` (owner), `REASONS-coach-release`
   (owner), `D-057-referrer-continuity.release` (owner), `.employment-release` (todo), `GROUP-release` (owner),
   `QA-demo-test-billing-release` (owner), `ANALYTICS-clarity-live` (owner, D-1034).
+
+### 5.13 December 23 recount: no dark switch, and every owner-row precondition is owner-only (D-481, D-1126)
+
+A recount on main `c528fe8c7` of the same switch set §5.11 and §5.12 covered — the `= false` constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` string switches, the `server/billingSettings.ts` flags and the client `VITE_*` flags — again finds
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. The only `false` values in
+production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design) and `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN`
+(`GROUP-release`, owner). The off code constants are `AGENT_PAYMENT_GRANTS_ENABLED` (`AGENT-PAY-release`, owner),
+`WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+(`PAYFORWARD-ui-release`, todo), `CREDIT_PACKS_ON_SALE` and `PASS_SALES_ENABLED` (deliberate off, D-219),
+`REVERSE_TRIAL_ON_OFFER` (deliberate off, D-051), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD`
+(`FREE-credits-card-build` todo then `FREE-credits-card-release` owner), `ERASURE_COMPLETION_ENABLED`
+(`PRIVACY-erasure-release`, owner), `WEB_PUSH_ENABLED` (`PUSH-notifications`, owner), `REACH_TELEMETRY_ENABLED`
+(`REACH-dashboard`, owner), `REASONS_COACH_ENABLED` (`REASONS-coach-release`, owner),
+`REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` (`D-057-referrer-continuity.release` owner and
+`.employment-release` todo), `REFERRER_PURCHASES_ENABLED` (deliberate off, D-219 (7)) and
+`REFERRER_ACCEPT_REWARDS_ENABLED` (deliberate off, D-055). The switches added since the Dec 22 recount
+(`TRUST_SCORING_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `COMPANY_SEO_ENABLED`, `COMPANY_DEMAND_PUBLIC_ENABLED`,
+`COMPANY_JOBS_ENABLED`) are all `true`.
+
+**The owner-row precondition check §5.12 asked for: every remaining precondition is owner-only.** Reading the packet
+of each of the 19 `owner` rows: `JOBS-index-seed-boards-5` (Firecrawl credits), `PRIVACY-erasure-release` (the
+founder's Clarity/Sentry/Chargebee disposition and the disposable test account), `ALERTS-whatsapp-release` (Meta
+WhatsApp Business Cloud API account, credentials, template, budget cap and Privacy wording),
+`AGENT-PAY-release` (`AGENT-release` is now live — `SKIPPIE_AGENT_ENABLED` and `SKIPPIE_AGENT_AUTOSEND_ENABLED` are
+`true` in `wrangler.jsonc`, and the live `/api/agent/v1/*` routes answer 401 — so the remaining condition is the
+owner's real-money authorization and the Chargebee TEST-site proof path), `PUSH-notifications` (the three
+VAPID/encryption keys, the Privacy review and real-device proof), `REACH-dashboard` (the one owner-reserved Privacy
+sentence in packet §6a), `REASONS-coach-release` (the dated sole-provider/funding/data terms, the five coach-only
+keys and the switch word), `GROUP-release` (activation authority and the exact sales/consent wording),
+`D-057-referrer-continuity.release` (real WorkOS password/inbox and Google attestations), `GROWTH-assistant-listings`
+(the founder submits in the company's name), `EXTENSION-store-publish` (the $5 Chrome Web Store fee),
+`BILLING-checkout-host` (a live checkout on `billing.skipwait.me` and Razorpay's written approval),
+`QA-verify-fixed-bug-issues` (the Google account picker on Android), `QA-demo-test-billing-release` (the TEST-site
+secrets and webhook endpoint; its build dependency `QA-demo-test-billing-parts` is done), `LEGAL-banded-plans-copy`
+(owner legal text), `AUTH-reset-two-emails` (the WorkOS Password reset URL and switching off the WorkOS reset email),
+`FREE-credits-card-release` (the flip alone; its build row `FREE-credits-card-build` is todo and in progress),
+`P1-job-source-create-bounded` (one admin session POST for a slow board; the bounded read, 422 timeout and 500 JSON
+are merged and unit-tested) and `ANALYTICS-clarity-live` (the public Clarity project id secret). No owner row has a
+build precondition left; no new row is needed.
