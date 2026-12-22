@@ -5,7 +5,7 @@
 | Task / tier | `REFER-signin-dialog-close-label` / Tier 2 |
 | Lane / branch | `refer-signin-dialog-close-label` / `agent/queue/refer-signin-dialog-close-label` |
 | Packet | `docs/plans/REFER-signin-dialog-close-label.md` |
-| Checked | main `2928e24cf`, D-1129 |
+| Checked | main `8bb870ac8`, D-1130 |
 | Depends on | none |
 
 ## What changed
@@ -27,6 +27,9 @@ Keep the employer-policy step before work-email sign-in (D-508, D-511).
   work-email step opened directly with `?setup=work-email`. Closing restores the overview
   and focus to the setup button (D-153, D-437, D-1094). `client/src/pages/referrer.otp.test.tsx`
   and `client/src/pages/referrerGoal.test.tsx` scope the name checks to each dialog.
+
+### Earlier evidence — `69853ebe2` (GPT-6.3 Astra · 10b8, takeover `2cef5e2f9`)
+
 - Substituting “Close sign in” for “Close setup” in memory failed four tests, including both
   changed cases. The real component passed all 83 tests across the two suites, referrer touch
   targets, login rules and sign-in. No runtime, login method, API, schema or switch changes.
@@ -40,4 +43,4 @@ Keep the employer-policy step before work-email sign-in (D-508, D-511).
 
 ## Status
 
-- REFER-signin-dialog-close-label: done — `75d911ebc` removed the affected dialog (D-973). GPT-6.3 Astra · 10b8 — 2026-12-23 — [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539), takeover `2cef5e2f9`, preserves the route and checks the remaining setup label. Signed-in checks ran locally; live checks covered the public path and deployed bundle.
+- REFER-signin-dialog-close-label: done — `75d911ebc` removed the sign-in dialog (D-973). GPT-6.3 Astra (Xingchi 4) · c3e1 — 2026-12-23 — takeover `d62fa6fac`, [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539) checks pending.

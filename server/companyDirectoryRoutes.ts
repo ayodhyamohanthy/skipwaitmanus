@@ -15,7 +15,7 @@ import express, { type Express, type Request, type Response } from "express";
 import { companyImportRequestSchema } from "../shared/companyImport";
 import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
-import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { LANDING_PRESENCE_COMPANIES, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
 import { aliasResolution, namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
@@ -166,7 +166,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   // no person, count or availability. A directory outage answers the existing sanitised 503.
   app.get(LANDING_WORDMARKS_PATH, async (_req, res) => {
     try {
-      const wordmarks = await Promise.all(GLOBAL_LANDING.wordmarks.map(async slug => ({
+      const wordmarks = await Promise.all(LANDING_PRESENCE_COMPANIES.map(async slug => ({
         slug,
         present: (await getOne(slug))?.referrerPresence === "present",
       })));
