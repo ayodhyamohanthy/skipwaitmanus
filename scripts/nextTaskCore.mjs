@@ -2443,6 +2443,66 @@ function withPriority(pick, levels) {
  *    held P0 row's build-ahead counts as P0.
  * 5. `--task` names one row and hands only that row, under the normal rules; the pick says the row's level.
  */
+/**
+ * PICKER-git-queue (coordinator, 22:57 22 Dec 2026): "the picker reads its task queue from GitHub over the API, so
+ * when the allowance is gone every agent waits. Point that read at git instead, which costs nothing and cannot run
+ * out." This is the degraded pick: it uses only what git already holds - the task list read from the list ref, the
+ * branches and their claim markers from `git ls-remote`, the dependency rows in the list itself - and nothing from
+ * GitHub's API. A claim it hands out is still pushed to origin, which is git and free.
+ *
+ * It is deliberately narrower than the real picker, because three things the real picker knows are missing here:
+ * open pull requests, merged pull request heads and main's CI. A row whose branch is already on origin may be in
+ * review, landed or abandoned, and git alone cannot tell those apart - so this pick only ever hands out a row with
+ * no branch on origin at all, where none of those can be true. It never hands out a landing, a review, a takeover
+ * or a fix-main, all of which need CI to judge. Order is tier then list order, since the level rules rank rows
+ * against pull-request state that is not available here.
+ */
+// Match only GitHub's canonical merge subjects from this repository owner's branch. A match
+// withholds a fresh build: it is not proof that the old PR delivered anything or met live acceptance.
+export function gitOnlyMergedBranches(mergeSubjects, repo) {
+  const owner = repo.split("/", 1)[0];
+  const merged = new Set();
+  for (const subject of mergeSubjects.split("\n")) {
+    const match = /^Merge pull request #[1-9][0-9]* from ([^/\s]+)\/(agent\/[^\s]+)$/.exec(subject);
+    if (match?.[1] === owner) merged.add(match[2]);
+  }
+  return merged;
+}
+
+export function pickGitOnly({ tasks, branches, mergedBranches = new Set(), avoid = new Set(), only = null }) {
+  const done = new Set(tasks.filter(t => t.status === "done").map(t => t.id));
+  const ordered = tasks
+    .map((task, at) => ({ task, at }))
+    .sort((a, b) => (a.task.tier ?? 9) - (b.task.tier ?? 9) || a.at - b.at)
+    .map(entry => entry.task);
+  const why = [];
+  for (const task of ordered) {
+    if (only && task.id !== only) continue;
+    if (task.status !== "todo") { if (only) why.push(`${task.id} is ${task.status}, not open work`); continue; }
+    if (avoid.has(task.id)) { if (only) why.push(`${task.id} is on this session's avoid list`); continue; }
+    const waiting = (task.dependsOn ?? []).filter(id => !done.has(id));
+    if (waiting.length) { if (only) why.push(`${task.id} waits on ${waiting.join(", ")}`); continue; }
+    // A branch on origin means the row may be claimed, in review, landed or abandoned: git cannot tell which, so it
+    // is not handed out as fresh work. Only a row nobody has pushed a branch for is safe to hand out here.
+    if (task.branch && branches?.has?.(task.branch)) { if (only) why.push(`${task.id} already has ${task.branch} on origin`); continue; }
+    if (mergedBranches.has(task.branch)) { if (only) why.push(`${task.id} has a merge for ${task.branch} in origin/main; verify the earlier work rather than starting a new build`); continue; }
+    return {
+      kind: "build",
+      task,
+      work: task.branch,
+      gitOnly: true,
+      reason: "GitHub is unreadable, so this pick comes from git alone: the task list, the branches and their claim markers, and main's merge history. " + `${task.id} has no branch on origin and no recorded merge from its exact branch. No PR or release state was verified`,
+    };
+  }
+  return {
+    kind: "none",
+    gitOnly: true,
+    reason: only
+      ? `${only} cannot be handed out from git alone: ${why.join("; ") || "it is not open work"}`
+      : "no fresh row found from git alone: open rows already have a branch or recorded merge, wait on a dependency, or are waiting on the owner",
+  };
+}
+
 export function pickNextTask(input) {
   // D-509: without the rules module there are no levels, and list order is not the order the owner asked for
   // ("p0 then p1 then p2"). Refuse rather than hand out whatever the file happens to list first.
