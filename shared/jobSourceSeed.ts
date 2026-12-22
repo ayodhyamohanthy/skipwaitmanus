@@ -131,6 +131,40 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-23T04:12:00.000Z",
     status: "verified",
   },
+  // JOBS-source-batch-3 (owner, 23 Dec 2026): the other ATS families that publish public JSON - smartrecruiters,
+  // workable, recruitee and teamtailor - read through their own feeds with no key. All four already have readers on
+  // main (smartRecruiters.ts; workable/teamtailor/recruitee in careerBoards.ts), so these are seed rows, not code.
+  // Measured 23 Dec 2026 04:57-04:58 IST:
+  //   Swiggy           smartrecruiters/swiggy      133 postings, every one Bengaluru or Mumbai
+  //   Alex             recruitee/alex                3
+  //   All4Running      recruitee/all4running          2
+  // The families are thin in this directory: of 85 employer slugs read across the four feeds, only these three carry
+  // postings and are already in the company directory. The bigger hits found (Shine teamtailor 12, Unacademy 3,
+  // Instahyre 3, Whatfix 1, InterviewBit 1, Upstox 1) have no company row yet, so they wait for the directory source.
+  {
+    companySlug: "swiggy",
+    provider: "smartrecruiters",
+    boardToken: "swiggy",
+    evidenceUrl: "https://careers.smartrecruiters.com/swiggy",
+    verifiedAt: "2026-12-23T04:57:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "alex",
+    provider: "recruitee",
+    boardToken: "alex",
+    evidenceUrl: "https://alex.recruitee.com",
+    verifiedAt: "2026-12-23T04:58:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "all4running",
+    provider: "recruitee",
+    boardToken: "all4running",
+    evidenceUrl: "https://all4running.recruitee.com",
+    verifiedAt: "2026-12-23T04:58:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   {
     companySlug: "stripe",
