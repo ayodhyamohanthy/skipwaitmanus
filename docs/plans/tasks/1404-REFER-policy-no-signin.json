@@ -1,0 +1,26 @@
+{
+  "id": "REFER-policy-no-signin",
+  "title": "Remove the remaining header Sign in on /refer when an employee answers No to the employer-policy question",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-policy-no-signin.md",
+  "tier": 2,
+  "lane": "refer-policy-no-signin",
+  "branch": "agent/queue/refer-policy-no-signin",
+  "status": "todo",
+  "syncedTo": "D-1131",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/ReferDoor.tsx",
+    "client/src/components/refer/PolicyCheck.tsx",
+    "client/src/components/goal/GoalStaticFrame.tsx",
+    "client/src/components/nav/PublicNav.tsx",
+    "client/src/pages/referDoor.test.tsx",
+    "client/src/components/goal/goalStaticFrame.test.tsx",
+    "design/goal-ui/captures/refer-policy-no-signin/**",
+    "docs/plans/REFER-policy-no-signin.md",
+    "docs/plans/tasks/1404-REFER-policy-no-signin.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 supply review, L1 (D-1131): enforce D-508 (5) and D-511 across the whole door. Keep the other answers, work-email links and safe returnTo unchanged. Red-first document and keyboard checks, then 1280/390/320 live proof. No login rule change."
+}
