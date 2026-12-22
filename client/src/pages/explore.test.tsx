@@ -425,7 +425,7 @@ describe("Explore company door (goal, W2)", () => {
     stubDirectory(directory);
     renderWithQuery(<ExploreCompany />);
     await heroName();
-    expect(screen.getByText("No verified Wipro employee has joined yet. Your request waits at no cost until one does.")).toBeTruthy();
+    expect(screen.getByText("Your request stays private while it waits, and nothing is spent until an employee can see it.")).toBeTruthy();
     expect(screen.queryByText("One request to a verified employee of this company.")).toBeNull();
   });
 

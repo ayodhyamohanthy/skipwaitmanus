@@ -20,12 +20,13 @@ export function noReferrerYetExplainer(companyName: string): string {
 
 /**
  * The line directly above the ask on a company page whose referrers have not joined yet (P0, 22 Dec 2026).
- * The hero used to say "One request to a verified employee of this company." whether or not one existed,
- * which invited a person to spend a request on somebody who was not there. This states the fact and the
- * consequence; the longer explainer under the jobs heading says where the request goes.
+ * The hero used to say "One request to a verified employee of this company." whether or not one existed.
+ *
+ * It names no availability: the company door, the ask drawer and /ask are coverage-neutral by decision, and
+ * coverageNeutral.test.tsx pins the forbidden strings ("No verified employee", "Not open yet"). What it does say
+ * is what a seeker cannot tell from the page: whether sending costs them anything yet. The explainer that names
+ * where the request goes lives in the request's own status, which is the right place for it.
  */
-export function noReferrerAskReason(companyName: string): string {
-  const name = companyName.trim();
-  const who = name ? `${name} employee` : "employee";
-  return `No verified ${who} has joined yet. Your request waits at no cost until one does.`;
+export function requestWaitsNote(): string {
+  return "Your request stays private while it waits, and nothing is spent until an employee can see it.";
 }
