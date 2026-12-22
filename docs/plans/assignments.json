@@ -19798,7 +19798,7 @@
       "tier": 1,
       "lane": "group-quote",
       "branch": "agent/queue/group-quote-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
@@ -19810,7 +19810,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency.",
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency. Verified 22 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main 6598c4b2f: PR #2716 (head ba542ebdb) merged as ca9a97e11, both ancestors of main and of live API e623838a9 and web a1ab409da; exact-head CI run 49862401786 success; server/groupPlanQuote.test.ts 46/46 on main; quoteGroupPlan exported at server/groupPlanQuote.ts:243 and called from server/groupPlanRoutes.ts:609; GROUP_PLAN_ENABLED false (wrangler.jsonc:101), VITE_GROUP_PLAN false (deploy-pages.yml:136); live /api/health/ready ready, /api/health schemaReconciled true, /api/group-plans/orders, /api/group-plans/orders/1/quote, /api/group/claim/x and /api/group-plans answer 404. Marked done.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
