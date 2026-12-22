@@ -9,8 +9,8 @@
 import { createHash } from "node:crypto";
 import {
   COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
-  companySeoRedirectPath, createCompanySeoResolverCache, resolveCompanySeoIdentity,
-  type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage,
+  companySeoRedirectPath, createCompanySeoResolverCache,
+  type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage, type CompanySeoResolution,
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
 import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
@@ -108,7 +108,7 @@ export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanyS
 }
 
 /** The target a resolution names, or null when it is not one this service may describe. */
-export function targetOf(resolution: ReturnType<typeof resolveCompanySeoIdentity>, view: CompanySeoDirectoryView): CompanySeoTarget | null {
+export function targetOf(resolution: CompanySeoResolution, view: CompanySeoDirectoryView): CompanySeoTarget | null {
   if (resolution.status === "candidate") return { kind: "worldwide", identity: { kind: "worldwide", domain: resolution.domain } };
   if (resolution.status !== "resolved" || resolution.identity.kind !== "directory") return null;
   const company = view.bySlug.get(resolution.identity.slug);
@@ -121,7 +121,7 @@ const lookupOf = (identity: CompanySeoIdentity): CompanySeoLookup => identity.ki
 
 export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const now = deps.now ?? (() => Date.now());
-  // P0-company-seo-resolver-cpu: one validated resolver per directory view, rebuilt when the view is replaced.
+  // The directory cache gives readers the same immutable records until its next successful refresh.
   const resolverFor = createCompanySeoResolverCache();
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
   const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
