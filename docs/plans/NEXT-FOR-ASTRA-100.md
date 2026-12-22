@@ -610,6 +610,90 @@ Files: `shared/groupPlanSeatChange.ts`, `shared/groupPlanSeatChange.test.ts`.
 
 ---
 
+## Group 9 — The universal search box and the explore surfaces
+
+What exists already: `/api/search` answers titles, title plus city, companies and job links, and the
+empty-city notice ships from an explicit API field. The slices below are the parts a person touches
+around that answer.
+
+### 9.1 `SEARCH-recent` — P1, lane `search-recent`
+
+Outcome: the box remembers what the person searched for on this device, so a second search is one tap.
+
+Files: `shared/searchRecent.ts`, `shared/searchRecent.test.ts`.
+
+    [ -e shared/searchRecent.ts ] || echo MISSING
+
+### 9.2 `SEARCH-suggestion` — P1, lane `search-suggestion`
+
+Outcome: typing three letters offers the role or company the person means, and Enter takes the first
+one, with the keyboard path working.
+
+Files: `shared/searchSuggestion.ts`, `shared/searchSuggestion.test.ts`.
+
+    [ -e shared/searchSuggestion.ts ] || echo MISSING
+
+### 9.3 `SEARCH-refinement` — P1, lane `search-refinement`
+
+Outcome: after a search, the person can narrow by city or remote without retyping the role.
+
+Files: `shared/searchRefinement.ts`, `shared/searchRefinement.test.ts`.
+
+    [ -e shared/searchRefinement.ts ] || echo MISSING
+
+---
+
+## Group 10 — Request and referral lifecycle, and the public pages
+
+What exists already: `client/src/components/RequestStatusTimeline.tsx` shows the status timeline, so it
+is not re-created here.
+
+### 10.1 `REQUEST-follow-up` — P1, lane `request-follow-up`
+
+Outcome: a person waiting on a request knows whether a follow-up has gone out and when the next one
+will, instead of refreshing.
+
+Files: `shared/requestFollowUp.ts`, `shared/requestFollowUp.test.ts`.
+
+    [ -e shared/requestFollowUp.ts ] || echo MISSING
+
+### 10.2 `REQUEST-reminder` — P1, lane `request-reminder`
+
+Outcome: a request that has gone quiet nudges the referrer once, politely, and stops after that.
+
+Files: `shared/requestReminder.ts`, `shared/requestReminder.test.ts`.
+
+    [ -e shared/requestReminder.ts ] || echo MISSING
+
+### 10.3 `PUBLIC-page-meta` — P1, lane `public-page-meta`
+
+Outcome: every public page has a title, a description and a canonical address a search engine and a
+share preview both read correctly.
+
+Files: `shared/publicPageMeta.ts`, `shared/publicPageMeta.test.ts`.
+
+    [ -e shared/publicPageMeta.ts ] || echo MISSING
+
+### 10.4 `PUBLIC-language-switch` — P1, lane `public-language-switch`
+
+Outcome: a visitor can change language on a public page and the page stays on the same content in the
+new language, with the switch labelled for a screen reader.
+
+Files: `client/src/components/public/LanguageSwitch.tsx`, `client/src/components/public/languageSwitch.test.tsx`.
+
+    [ -e client/src/components/public/LanguageSwitch.tsx ] || echo MISSING
+
+### 10.5 `PUBLIC-page-faq` — P1, lane `public-page-faq`
+
+Outcome: a public page answers the three questions a person actually asks before signing up, in the
+page rather than in a support link.
+
+Files: `shared/publicPageFaq.ts`, `shared/publicPageFaq.test.ts`.
+
+    [ -e shared/publicPageFaq.ts ] || echo MISSING
+
+---
+
 ## Cut in the second pass, with the reason
 
 - `ADMIN-money-format` — a formatter with no feature behind it. Money on the admin screens can format
