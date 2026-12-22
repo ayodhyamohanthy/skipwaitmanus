@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { companyDirectoryResponseSchema } from "../shared/companies";
-import { attachCompanyIdentities, createCompanyDirectory, isOpenReferrer } from "./companyDirectory";
+import { attachCompanyIdentities, createCompanyDirectory, directoryVersionTag, isOpenReferrer } from "./companyDirectory";
 import { planDomainChanges, CompanyInputError } from "./companyDirectoryAdmin";
 import { seedCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord, type ReferrerCandidate } from "./companyDirectorySource";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -36,6 +36,29 @@ const domains: CompanyDomainRecord[] = [
   { companyId: 1, domain: "acme.co.uk", isPrimary: false },
   { companyId: 2, domain: "beta.io", isPrimary: true },
 ];
+
+// PERF-companies-etag: the tag is what lets a 304 stand for the exact body, so it must move on every input change.
+describe("the public list version tag", () => {
+  it("is stable for the same rows and independent of their order", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toBe(directoryVersionTag([beta, acme], [...domains].reverse()));
+  });
+
+  it.each([
+    ["an edited company", () => directoryVersionTag([{ ...acme, name: "ACME Ltd" }, beta], domains)],
+    // Production hashes only the listed records, so hiding one removes it from the hashed set.
+    ["a hidden company", () => directoryVersionTag([beta], domains.filter(row => row.companyId !== 1))],
+    ["a renamed slug", () => directoryVersionTag([{ ...acme, slug: "acme-inc" }, beta], domains)],
+    ["a new domain", () => directoryVersionTag([acme, beta], [...domains, { companyId: 2, domain: "beta.dev", isPrimary: false }])],
+    ["a removed domain", () => directoryVersionTag([acme, beta], domains.filter(row => row.domain !== "acme.co.uk"))],
+    ["a primary flip", () => directoryVersionTag([acme, beta], domains.map(row => row.domain === "acme.co.uk" ? { ...row, isPrimary: true } : row))],
+  ])("changes on %s", (_label, changed) => {
+    expect(changed()).not.toBe(directoryVersionTag([acme, beta], domains));
+  });
+
+  it("is a quoted strong validator", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toMatch(/^"[a-f0-9]{64}"$/);
+  });
+});
 
 describe("company directory availability", () => {
   it("opens a company for one verified, unpaused, unsuspended referrer with free capacity", async () => {
