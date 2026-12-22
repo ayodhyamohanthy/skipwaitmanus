@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "refer-otp-landing-repeat",
   "branch": "agent/queue/refer-otp-landing-repeat",
-  "status": "todo",
-  "syncedTo": "D-1041",
+  "status": "done",
+  "syncedTo": "D-1071",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
