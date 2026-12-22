@@ -12,7 +12,7 @@ import { rateLimit } from "express-rate-limit";
 import { parse as parseCookieHeader } from "cookie";
 import { z } from "zod";
 import * as db from "../db";
-import { randomUUID, scryptSync } from "node:crypto";
+import { randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { isSecureRequest } from "./cookies";
 import { isTrustedAuthPost } from "./authPostGuard";
 import { DEVICE_AUTO_PROMPT_ENABLED } from "@shared/deviceAutoPrompt";
@@ -34,6 +34,13 @@ import { registerPasswordAuthRoutes, type PasswordRouteOptions } from "./passwor
 import { createPasswordWorkosClient } from "./passwordWorkosClient";
 import { passwordEmailStanding } from "../passwordAccountLookup";
 import { USE_PASSWORD_SIGN_IN_PATH } from "@shared/passwordAuth";
+/** Constant-time compare for the bootstrap admin secret; an unset secret never matches. */
+function adminSecretMatches(header: string | undefined): boolean {
+  const expected = process.env.ADMIN_SMOKE_SECRET;
+  if (!expected || !header) return false;
+  const a = Buffer.from(header), b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export { resolveWorkosOpenId };
 
@@ -502,11 +509,14 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
     registerSeekerEmailCodeRoutes(app);
     registerPasswordAuthRoutes(app, { ...deps.password, client: passwordClient });
     app.get("/api/auth/workos/admin-diagnostic/:id",(req,res)=>{
-      if(process.env.ENABLE_ADMIN_BOOTSTRAP!=="true"||req.header("x-admin-secret")!==process.env.ADMIN_SMOKE_SECRET)return res.status(404).send("Not found");
+      // A-4 (D-100.authz-admin-money): the secret must be configured, and the header is
+      // compared in constant time, exactly like runtime-diagnostic below. An unset secret
+      // used to accept a request that carried no header at all.
+      if(process.env.ENABLE_ADMIN_BOOTSTRAP!=="true"||!process.env.ADMIN_SMOKE_SECRET||!adminSecretMatches(req.header("x-admin-secret")))return res.status(404).send("Not found");
       const diagnostic=authDiagnostics.get(req.params.id);return diagnostic?res.set("Cache-Control","no-store").json(diagnostic):res.status(404).send("Not found");
     });
     app.get("/api/auth/workos/runtime-diagnostic",(req,res)=>{
-      if(process.env.ENABLE_ADMIN_BOOTSTRAP!=="true"||!process.env.ADMIN_SMOKE_SECRET||req.header("x-admin-secret")!==process.env.ADMIN_SMOKE_SECRET)return res.status(404).send("Not found");
+      if(process.env.ENABLE_ADMIN_BOOTSTRAP!=="true"||!process.env.ADMIN_SMOKE_SECRET||!adminSecretMatches(req.header("x-admin-secret")))return res.status(404).send("Not found");
       return res.set("Cache-Control","no-store").json({workosApiKeyPresent:Boolean(process.env.WORKOS_API_KEY)});
     });
 
