@@ -76,7 +76,7 @@ reordering the trust copy.
   containing `Send my code` and `Sign in with password instead`; the footer carries the phone sticky
   classes and the desktop reset; the error alert renders inside the footer when `send` fails. (The
   layout itself is proved by the 320/390/1280 captures below, not by jsdom.)
-- **This packet**, **`docs/plans/tasks/1369-REFER-signin-dialog-phone-action.json`** and
+- **This packet**, **`docs/plans/tasks/1370-REFER-signin-dialog-phone-action.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
 No login method, sign-in page, server, route, API shape, schema, migration, switch, environment key,
