@@ -747,6 +747,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never an employer name, verified date, share URL or token");
   });
 
+  it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own referral-reward summary through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/supply-rewards"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/supply-rewards`");
+    expect(line).toContain("`GET /api/agent/v1/supply-rewards` returns the grant owner's own summary");
+    expect(line).toContain("`{ summary }`");
+    expect(line).toContain("verifiedReferrersBroughtIn, pendingFirstDecisionCount, peopleHelpedByThem, activeRewardRequestsRemaining, nextExpiresAt, monthlyCompaniesUnlocked and monthlyCompaniesCap");
+    expect(line).toContain("three-per-company, three-companies-a-month and 90-day rules");
+    expect(line).toContain("any live grant, read-only");
+    expect(line).toContain("no invitation, employee or per-grant identity");
+    expect(line).toContain("no cash value, not refundable, transferable or convertible");
+    expect(line).toContain("when the supply-reward switch is off it returns 404");
+    expect(line).toContain("claiming or changing rewards stays in the person's own signed-in session");
+  });
+
   it("documents the agent developer-apps routes and the truthful acting sentence (D-443, D-929)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
