@@ -414,6 +414,28 @@ describe("MySQL jobs-index store", () => {
   const lockError = (errno: number) =>
     new DrizzleQueryError("select count(*) from `operationalActivityLogs` for update", [], Object.assign(new Error("lock"), { errno }));
 
+  it("still retries a duplicate-key race after a deadlock retry has already been spent", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const racing = {
+      ...fixture.db,
+      transaction: async <T>(run: (tx: typeof fixture.db) => Promise<T>): Promise<T> => {
+        attempts += 1;
+        if (attempts === 1) throw lockError(1213);
+        if (attempts === 2) {
+          // The deadlock retry starts before the winner commits, then loses on the unique key.
+          await storeOf(fixture).registerSource(registration());
+          throw new DrizzleQueryError("insert into `companies`", [], Object.assign(new Error("Duplicate entry"), { code: "ER_DUP_ENTRY", errno: 1062 }));
+        }
+        return fixture.db.transaction(run);
+      },
+    };
+    await expect(storeOf(fixture, racing).registerSource(registration())).resolves.toBe("already_indexed");
+    expect(attempts).toBe(3);
+    expect(fixture.rows(companies)).toHaveLength(1);
+    expect(fixture.rows(companyJobSources)).toHaveLength(1);
+  });
+
   it("retries a deadlock victim on the cap's locking read, and the retry counts the committed winner", async () => {
     const fixture = empty();
     let attempts = 0;
