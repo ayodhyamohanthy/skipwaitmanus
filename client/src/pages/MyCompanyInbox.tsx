@@ -41,7 +41,7 @@ import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "./goal/sign-in/ReferrerPasskeySignIn";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
@@ -321,7 +321,7 @@ export default function MyCompanyInbox() {
       {/* D-838: a referrer passkey device leads with the passkey; the work-email action is its outline fallback. */}
       <div className="flex flex-wrap items-center gap-3 px-5 pb-6 max-gdesk:px-4">
         <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
-          <a href={referrerSignInHref("/queue")}>Use company email</a>
+          <a href={referDoorHref("/queue")}>Use company email</a>
         </GoalButton>
         <ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} />
       </div>

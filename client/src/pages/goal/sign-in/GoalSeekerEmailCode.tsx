@@ -10,7 +10,7 @@ import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { apiFetch } from "@/lib/apiFetch";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { EMAIL_LINK_VERIFY_PATH, PASSWORD_EVERYONE_ENABLED, SEEKER_PASSWORD_SAVE_PATH } from "@shared/emailSignIn";
 import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
@@ -141,7 +141,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
         </button>
       ) : null}
       <FormError text={error} />
-      {workEmail ? <p className="text-g-meta text-g-crimson"><a href={referrerSignInHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a></p> : null}
+      {workEmail ? <p className="text-g-meta text-g-crimson"><a href={referDoorHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a></p> : null}
       {!online ? <p role="status" className="text-g-meta text-g-ink-2">{OFFLINE_REASON}</p> : null}
       <GoalButton type="submit" variant={fallbackPrimary ? "outline" : "primary"} className="w-full" busy={busy} busyLabel="Sending…"
         disabledReason={!online ? OFFLINE_REASON : cleanEmail ? undefined : "Enter your email"}>Email me a sign-in link</GoalButton>

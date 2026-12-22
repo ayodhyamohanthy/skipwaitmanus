@@ -3,7 +3,7 @@
 // referrer verdict and the seeker's spendable credits — and renders nothing
 // else. Unmoved surfaces keep AppShell until their own packet.
 import { useLocation } from "wouter";
-import { isReferrerSurfacePath, referrerSignInHref } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
@@ -60,7 +60,7 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       account={{
         initials: isSignedIn && isLoaded ? initialsOf(user) : "",
         // B8 (D-490): a signed-out visitor gets a Sign in control (never a dead-end avatar); referrer surfaces keep work-email sign-in.
-        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referrerSignInHref() : "/sign-in"} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
+        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referDoorHref() : "/sign-in"} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
         identity: isSignedIn && isLoaded ? signedInIdentityOf(user, access) : null,
       }}
       welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
