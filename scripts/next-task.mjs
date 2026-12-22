@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -851,6 +851,12 @@ export async function github(repo, reqPath, {
   sleepAsync = ms => new Promise(r => setTimeout(r, ms)),
   allowWaitOnRateLimit = true,
 } = {}) {
+  // PICKER-git-queue proof (coordinator, 22:57 22 Dec 2026): "prove it by running the picker with the API forced to
+  // fail". This is the seam for that run and for the regression: every read fails the way an exhausted allowance
+  // fails, while git keeps working, which is exactly the state a spent allowance leaves a session in.
+  if (process.env.NEXT_TASK_SIMULATE_API_FAILURE === "1") {
+    throw new GithubRateLimitError("GitHub reads are unavailable: simulated failure (NEXT_TASK_SIMULATE_API_FAILURE=1)", { resetEpochSec: null, remaining: 0, limit: 5000, waitMs: null });
+  }
   // D-109: any token raises GitHub's limit from 60 reads an hour; `gh auth token` covers agents signed in with the GitHub CLI.
   const resolvedToken = token !== undefined ? token : githubTokenOf();
   if (cacheDir && !prunedThisProcess) {
@@ -1664,7 +1670,9 @@ async function state({ withRelease = false } = {}) {
   const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
+  let githubFailed = false;
   const noteGithubError = e => {
+    githubFailed = true;
     if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
     console.error(`next-task: ${e.message}`);
   };
@@ -1705,8 +1713,23 @@ async function state({ withRelease = false } = {}) {
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
   } catch (e) { noteGithubError(e); }
-  if (rateLimitErr && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
-    throw rateLimitErr;
+  // Any failed read that leaves the picture incomplete degrades, not only a spent allowance: a 401, a proxy refusal
+  // and an exhausted hour all leave a session with no way to read the queue, and the queue is in git.
+  if ((rateLimitErr || githubFailed) && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
+    // PICKER-git-queue (coordinator, 22:57 22 Dec 2026): "the picker reads its task queue from GitHub over the API,
+    // so when the allowance is gone every agent waits. Point that read at git instead, which costs nothing and
+    // cannot run out." The queue is in git already - the task list, the branches, the claim markers - so a session
+    // can still be handed untouched work with no API read at all. What the API would have told us (open pull
+    // requests, merged heads, main's CI) is missing here, so the pick stays narrow: nothing in review, nothing to
+    // land, nothing that needs CI to judge (scripts/nextTaskCore.mjs, pickGitOnly). Set NEXT_TASK_NO_GIT_QUEUE=1 to
+    // get the old stop back.
+    if (process.env.NEXT_TASK_NO_GIT_QUEUE === "1" && rateLimitErr) throw rateLimitErr;
+    return {
+      doc: effectiveDoc, register, later, mainCi, openPrs: null, mergedHeads: null,
+      landedEvidence: new Map(), landedUnblocks: new Map(), prCi: new Map(), prFacts: new Map(), prBehind: new Map(),
+      branches: loadBranches(effectiveDoc.tasks), release: null, reports: loadReports({ tasks: effectiveDoc.tasks }),
+      degraded: rateLimitErr ?? new Error("GitHub reads are unavailable (rate limit, authentication or network); the queue was read from git"),
+    };
   }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
@@ -2039,8 +2062,37 @@ async function runCommand(args) {
     if (args.task) delete args.task;
   };
   for (let attempt = 1; attempt <= 6; attempt++) {
-    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
+    const loaded = await state({ withRelease: true });
+    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release, degraded } = loaded;
     const now = Date.now();
+    if (degraded) {
+      // The shared allowance is spent: hand out work from git alone and say plainly what is not being judged.
+      const degradedAvoid = avoidSetOf(args.avoid);
+      const degradedWho = args.claim ? sanitizeName(args.requested ?? args.claim) : null;
+      const gitPick = pickGitOnly({ tasks: doc.tasks, branches, avoid: degradedAvoid, only: args.task });
+      console.log("GITHUB UNREADABLE - GIT-ONLY QUEUE");
+      console.log(`next-task: ${degraded.message}\n`);
+      if (gitPick.kind === "none" || !args.claim || !CLAIMABLE.includes(gitPick.kind)) {
+        console.log(renderPick(gitPick, { who: degradedWho ?? "<your session name>", date, claimed: false, register, requestedTask: args.task }));
+        if (gitPick.reason) console.log(`\n${gitPick.reason}`);
+        process.exitCode = gitPick.kind === "none" ? EXIT.none : 0;
+        return;
+      }
+      let degradedClaimed = false;
+      try {
+        degradedClaimed = claim(gitPick, degradedWho, branches);
+      } catch (error) {
+        fail(`the claim push failed (${error?.message ?? String(error)}); nothing was claimed`, 1);
+      }
+      console.log(renderPick(gitPick, { who: degradedWho, date, claimed: degradedClaimed, register }));
+      console.log(`\n${gitPick.reason}`);
+      if (degradedClaimed) {
+        console.log(`${renderResumeCommand(degradedWho)}\n`);
+        saveSession({ model: modelOfSession(args.requested ?? degradedWho), name: degradedWho, at: new Date(now).toISOString() });
+        return;
+      }
+      fail("another session pushed first; run again", 4);
+    }
     // PICKER-short-session (D-401): chosen once per run, on the first loaded state; every retry keeps that name.
     // An agent loop's own name (PICKER-durable-session) was already taken in main, so it is never replaced here.
     if (args.claim && !args.named) {
