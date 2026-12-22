@@ -5,9 +5,9 @@
 | Task / tier | `JOBS-country-default-ranked` / Tier 2 |
 | Lane / branch | `jobs-country-default-ranked` / `agent/queue/jobs-country-default-ranked` |
 | Packet | `docs/plans/JOBS-country-default-ranked.md` |
-| Checked | main `e623838a9`, D-1118 |
+| Checked | main `e623838a9`, D-1122 |
 | Depends on | none |
-| Priority | P1 by D-1118 (D-509) |
+| Priority | P1 by D-1122 (D-509) |
 
 ## Why
 
@@ -32,7 +32,7 @@ Cause, code read on main `e623838a9`:
 
 ## What to build (`owns`)
 
-**The rule (D-1118): a guessed place orders the list; a chosen place filters it.**
+**The rule (D-1122): a guessed place orders the list; a chosen place filters it.**
 
 1. **`client/src/pages/jobs/JobsResultsPage.tsx`**
    - The default effect (`:86-95`): when the place came from the connection (`preferredSource === "network"`, i.e. `skipwait:preferred-location-source` is `network`, or `settling` filled it), write it to `loc` — `nav.filter({ ...nav.filters, loc: preferred }, true, nav.page)` — and record it as the defaulted place. When it came from a person's own choice (`source` `typed`), keep today's strict `location`, unchanged.
@@ -46,7 +46,7 @@ Cause, code read on main `e623838a9`:
    - `client/src/pages/jobs/JobsResultsStates.test.tsx`: the defaulted line says "first" and names the connection country only when that is the source.
    - `shared/jobsListPageHtml.test.ts`: `?company=stripe&loc=India` renders "44 in India · 716 across all locations" plus the two-headed list, and `?company=stripe` (no place) still renders the 716 total — the pair that proves a crawler and a person now read the same total.
 5. **This packet**: Status line and the measured before/after.
-6. **`docs/plans/tasks/1382-JOBS-country-default-ranked.json`** and **`docs/plans/assignments.json`** via `node scripts/taskRows.mjs --write`.
+6. **`docs/plans/tasks/1384-JOBS-country-default-ranked.json`** and **`docs/plans/assignments.json`** via `node scripts/taskRows.mjs --write`.
 
 No API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change: `loc`, `locationTotal` and `locDefault` already ship.
 
@@ -74,8 +74,8 @@ The ranked path adds a place predicate to the page query. Record `/api/jobs/resu
 
 - Live reads 22 Dec 2026 (`a1ab409da`): `/jobs?company=stripe` server HTML 716 and browser 44 at 393×852; `/api/jobs/results` totals 716 / 44 / 716 + `locationTotal` 44; catalog 42,569 and 5,998 in India; `/explore/stripe` "50 of 716" + "See all 716 jobs"; `client/public/llms.txt`; `/jobs?company=stripe&location=India` server HTML 44.
 - Code read main `e623838a9`: `client/src/pages/jobs/JobsResultsPage.tsx:78,86-95,247-248,265,271`; `client/src/pages/jobs/jobsResultsClient.ts:25-33`; `client/src/lib/useLocationDefault.ts:1-12`; `shared/jobsListPageHtml.ts:30,76-98`; `server/searchRoutes.ts:55`.
-- D-1118, D-514, D-441, D-612, D-639, D-1029, D-443, D-153, D-434, D-437, D-447.
+- D-1122, D-514, D-441, D-612, D-639, D-1029, D-443, D-153, D-434, D-437, D-447.
 
 ## Status
 
-- JOBS-country-default-ranked: todo — registered by CEO review (D-1118) — 2026-12-22.
+- JOBS-country-default-ranked: todo — registered by CEO review (D-1122) — 2026-12-22.
