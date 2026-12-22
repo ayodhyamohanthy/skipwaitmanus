@@ -34616,7 +34616,7 @@
       "tier": 2,
       "lane": "refer-verify-429-wait-copy",
       "branch": "agent/queue/refer-verify-429-wait-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1016",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35347,7 +35347,7 @@
       "lane": "agent-act-account-sessions",
       "branch": "agent/queue/agent-act-account-sessions",
       "status": "done",
-      "syncedTo": "D-1073",
+      "syncedTo": "D-1076",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
