@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GOAL_PAGE } from "./goal/email-review/GoalEmailReviewAction";
 import EmailReviewAction from "./EmailReviewAction";
 
@@ -107,7 +107,7 @@ describe("EmailReviewAction with a code_required session (D-057)", () => {
     authState.isSignedIn = false;
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderPage();
-    const href = referrerSignInHref("/email-review/" + "t".repeat(48));
+    const href = referDoorHref("/email-review/" + "t".repeat(48));
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
     expect(signIn.getAttribute("href")).toBe(href);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Use your company email.");

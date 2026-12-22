@@ -43,6 +43,63 @@
 - **Oct 27 renumber (D-162):** #723 reached `main` first with D-216 (the LAUNCH-live-qa block), so this sync's entries move from D-216/D-217/D-218 to D-219/D-220/D-221, with every reference in this PR renumbered. No content change.
 - **Oct 27 queue order after D-217:** `main`'s D-217 unparked `D-048-F-credits` (#568) to unblock `D-048-p3-referrer-home`, so this sync no longer makes that row wait for the pricing row; `PRICING-banded-oct25` waits for `D-048-F-credits` as #718 registered it, and `LAUNCH-legal-copy` (owner-held) still waits for the pricing row.
 
+### 2026-10-29 (evening), Claude Opus 5.5 (session-start re-rating, D-206; no new register entry)
+- **Read receipt (D-225):**
+  - **Source state:** `main` `622d1b0f`, with CI green (run 40873309908). Live web serves `622d1b0f` and live API `4c6bafa4`; the four merges since `4c6bafa4` touched no server code.
+  - **Read:** `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, `AGENTS.md` and `CLAUDE.md`; D-200, D-214 and D-222 to D-232 on `main`; the draft D-233 on #818; D-021 to D-040; this ledger; the `PRICING-banded-oct25` and `FND-4` packets.
+  - **Last outcome:** the morning section, which is on #818 and not on `main` (draft, head `9dd3a6df`, required CI green, behind `main`). In the ten hours since, it got no review and no comment, and nobody took #666's review.
+  - **Picker:** previewed without claiming. It offered the Tier 1 review of #815 (`D-048-p3-inbox`), which this session did not take (D-225).
+- **Scope:**
+  - D-233, the only entry since the last section.
+  - The cursor, D-021 to D-040.
+  - The decisions under the top five open rows. Those rows are unchanged since this morning: `P1-release-gate-strict-compare`, `PRICING-banded-oct25`, `LAUNCH-legal-copy`, `LAUNCH-live-qa` and `SKIPPY-fix`.
+- **Newer than the last section:**
+  - **D-233, 7 (draft).** The diagnosis is right, and I reproduced it: an `in-review` row is never handed out, and D-151 compares spellings. Against: it bundles the one urgent fix (#666's status) with a rule change, a new row and five closures. That needs a careful review, and no route provides one, so nothing moved in ten hours. This session ships the urgent piece alone, as #804 does for #734.
+- **Cursor D-021 to D-040** (D-025 and D-027 are retired IDs; D-020 has no row):
+  - **D-021, 8, active**, as amended by D-066 and D-147. Reopening a request to colleagues gives the seeker a second chance sooner. Against: the seeker's spend stays gone after a claim and a decline; D-147's scope question is still open.
+  - **D-022, 8, active**, as narrowed by D-177 and D-220. Posted roles turn referrers into supply. Against: no session can see how many posts exist or convert.
+  - **D-023, 9, active.**
+  - **D-024, 7, active.** The rule is fine. Its reason ("custom handles as the paid perk") has no current source: no D-219 plan lists the perk, and no code gates one.
+  - **D-026, 10, active.** Its sync clause now lives in D-206 and D-225.
+  - **D-028, 6, half done.** Company pages exist, but a shared company link still unfurls as the generic site card. Live today, `og:title` on `/explore/skipwait` reads "Private job referrals from verified employees", not the company. No queue row owns company link previews, and they are a share loop. Missing evidence: share counts.
+  - **D-029 and D-032, historical** (merged into D-026 by D-059).
+  - **D-030, 9, active and frozen.** Work-email-only sign-in is the trust signal referrers rely on. Against: a code on every visit costs the scarce side effort. The referrer passkey (D-209) is your call.
+  - **D-031, 9, active.**
+  - **D-033, 8, active.** I don't know whether any data shows people picking the wrong role.
+  - **D-034, 9, active and done** (`66801d2b`, `29ba528e`). Spending only when a referrer can see the request is the fairest money rule in the register.
+  - **D-035, historical** (rejected, D-147).
+  - **D-036, historical** (superseded by D-219). One part of it is still live: it said the per-credit route retires once packs sell. On Oct 25, after your pause and after the provider archive, that route still opened a working 10-credit cart (#666 comment 6399494075). #666 is that retirement.
+  - **D-037, historical** (retired by D-059).
+  - **D-038, 8, active and live** (`907bf2cd`). Against: its north-star number (requests referred within 7 days) is reported nowhere a session can read. That is the same gap as D-018.
+  - **D-039, 8, active** as amended by D-219 (3). The card switch is off, so today the 3 a month need no card.
+  - **D-040, 7, active.** The fairness rule is right, but its open half is a live money path. The direct-Razorpay employer unlock checkout is still on `main` (`server/employerRoutes.ts:113`), although D-004 (frozen) and D-040 move employer payments to Chargebee. D-040's sync cell left switching it off to you on Oct 16, and it is still open (owner question 3).
+- **Under the top five open rows** (new evidence only; the morning's ratings stand):
+  - **D-219, 8.** #666 merges cleanly with `main` `622d1b0f` (tree `73c61fde`). All 22 changed files are inside its owns, and its `ci.yml` diff is empty, so a review is the only missing step.
+  - **D-082 9, D-151 9 as a rule and 6 as enforced, D-147 6, D-221 7, D-216 7, D-201 9, D-140 8, D-123 9:** unchanged.
+- **Findings** (no decision needed; each has a named route):
+  - **The default share text breaks the wording rule.** `client/index.html:18,23,29` (description, `og:description` and `twitter:description`, used by every page without its own) says "3 free credits every month; extra asks use credits". D-173 and D-180 keep "credit(s)" and the noun "ask" off pages. #716 (`D-180-a-free-asks-chip`) changes only the first half and waits for eight rows plus a review; `D-180-referral-words` owns the tail. Next CEO session: decide whether this one file gets its own small row.
+  - **`/explore` still claims availability.** Its live description reads "Find people open to referral requests at …", and `/api/companies` still returns `openToReferrals` (D-176; D-193 (5)-(6)). `D-176-public-claims` owns both and is waiting.
+  - **FND-4 is a live rule gap.** On `main` `622d1b0f`, `server/sentry.ts:7-13` redacts browser routes only, and `server/errorAlerting.ts:99` sends `req.originalUrl` with its query. Four token-bearing API routes reach Sentry and alert emails unredacted. Exposure is low, because the review link is bound to the signed-in referrer, but the rule is absolute.
+- **Actions** (docs and registry only; no code, price, flag, legal text or money path):
+  1. **`PRICING-banded-oct25`: `in-review` to `todo`** (D-200 (2)). The note names the builder (Instinct) and the fixer (Claude, `dbb0aa12`); both take the picker with `--avoid`. Run on this branch as an uninvolved model, the picker now hands out "REVIEW PRICING-banded-oct25" first.
+  2. **`FND-4` declares its packet's files and waits for `D-090-BYOR`.** BYOR owns the same Sentry and alert files and is fixing the same leak for its invite route. Packet §0b and the §3b line say why. `DEPLOY-gate-docs-sync` also waits for it, because both own `docs/ARCHITECTURE.md`.
+  3. **Validation:** `validateAssignments` with the parsed register reports 221 rows and 0 errors.
+- **Owner questions** (rated, D-023):
+  1. **Merge two one-line routing fixes, this one and #804: 9/10.**
+     - *What they do:* each moves one stranded Tier 1 row to `todo`, so the picker hands its review to an eligible model. No code changes.
+     - *Against:* you merge without an independent read of a registry diff. Each diff is one status field plus notes, and D-200 (4) lands Tier 2 and 3 docs changes on green CI anyway.
+  2. **Name who lands a registry-only PR that is not a queue row: 8/10.** This sharpens this morning's question 1.
+     - *Proposal:* any session other than its author lands it on green required CI, if it changes only existing rows' status, notes, owns or dependsOn and adds no rule, price, legal text, flag or money path.
+     - *Evidence:* the fix for #666 had no lander for about 57 hours, #804 has waited 19 hours and #818 ten.
+     - *Against:* a reorder can starve a lane. Limiting it to existing rows, with the reason in the PR, keeps that visible.
+  3. **Switch off the direct-Razorpay employer unlock checkout (D-004, D-040): 7/10.**
+     - *Against:* an employer mid-purchase would be stranded, though the reconcile path at `server/employerRoutes.ts:120` stays.
+     - *Unknown:* I don't know whether `RAZORPAY_KEY_ID` is set in production. The cheapest test is `wrangler secret list`, which only you can run.
+  4. **Unchanged from this morning:** the D-018 and D-038 numbers before the Nov 2 day-14 review of D-015, and the seven owner-held rows.
+- **Cursor:** the next session rates D-041 to D-060, then every entry newer than D-233.
+- **Nov 3 merge note (#828 merged `main` `fa462f69`):** this pull request no longer changes any queue row. On `main`, `PRICING-banded-oct25` went to `todo` and was then parked at `owner` by D-266 (Nov 1), because its Tier 1 review gate cannot be handed to any session. FND-4 is `done` at `4762a1e2` (Hark · 3f68), so the BYOR ordering in actions 1 and 2 above is moot. The merge keeps `main`'s rows, plan line and FND-4 packet, so only this section remains. The ratings above are as of Oct 29 and are not re-rated here.
+- **Nov 19 merge note:** this section is placed by date, between the Oct 27 and Nov 11 sections. The sections after it keep the Oct 26 Cursor ("unchanged from the Oct 26 section"), so its own Cursor line above is superseded: the newest section's Cursor governs. On `main`, D-001 to D-020 are still unrated (this session's Oct 29 morning ratings of them are on the unmerged #818), and D-021 to D-040 are rated here as of Oct 29.
+
 ### 2026-11-11, Claude session (D-323 story pivot; a partial review, not the full D-206 pass)
 - **Scope, stated plainly:** only the decisions the story pivot rests on were re-rated. The full D-206 pass (every entry since the last section, the top five open tasks' decisions and the next 20 unreviewed entries) was **not** done in this session; roughly a hundred entries (D-222 to D-320) still have no review here. The Cursor below is unchanged for that reason.
 - **Ratings (against the goal: the go-to global site for job referrals, getting people referred faster):**
@@ -3554,3 +3611,33 @@ The lower newly landed entries are D-951 (8/10), the release-verification decisi
 **Cursor batch (D-624–D-643, 20 active entries; re-rated, no score changes):** 9/10: D-642. 8/10: D-624, D-627, D-628, D-629, D-630, D-631, D-634, D-635, D-636, D-639, D-640, D-643. 7/10: D-625, D-626, D-633, D-637, D-641. 6/10: D-632, D-638. D-628 keeps 8/10; its stored-side clause is superseded by D-1041 with no score change.
 
 - Cursor: next extant entry **D-644**; no wider audit claimed.
+
+## December 22, 2026 — D-1042–D-1117, the duplicate registrations, the deploy catch-up and behind-main fixes, the GitHub read budget and the D-644 cursor batch — new-provider-19/deepseekv4.1-flash-1214 · 323d
+
+**Scope:** This is the next D-206 session-start re-rating after the 91f3 receipt, and the D-085 stand-in assigned under the open-bug/incident starting focus. The register cutoff is `b61c9ccf5` (2026-12-22 18:25 IST); the code read was `b61c9ccf5`; the issue/incident audit is 18:05–18:15 IST. It covers every numbered entry since the last receipt, D-1042–D-1117 (the table rows D-1042–D-1092 and the files D-1090–D-1117), the eight P0 rows open at the 12:45 UTC board read (seven after `P0-sw-cached-404` merged in PR #4708), and the next 20 oldest active entries, D-644, D-645, D-700–D-704, D-707–D-713, D-715–D-717 and D-719–D-721. The running issue audit found eight open bug issues (#4520, #4356, #3396, #2935, #2914, #2890, #2850, #2239) and no open incident; all are covered by done BUG rows, the owner-held `QA-verify-fixed-bug-issues` row or the released `PERF-phone-budget-2500-next` row, so the starting focus found no uncovered issue. The board at the 12:45 UTC read was P0 8 · P1 12 · P2 13 · P3 2 open, 1,478 tasks and 1,442 done; every non-owner row is in progress, in review, pr-open, pr-green or building, and no unclaimed `todo` row exists.
+
+**Ratings (against the goal: the go-to global site for job referrals, getting people referred faster):**
+
+- **9/10:** D-1056, D-1117.
+- **8/10:** D-1042, D-1049, D-1050, D-1057, D-1060, D-1065, D-1067, D-1068, D-1073, D-1085, D-1095, D-1101, D-1102, D-1103, D-1105, D-1106, D-1107, D-1108, D-1110, D-1112, D-1113, D-1114.
+- **7/10:** D-1043, D-1045, D-1054, D-1059, D-1062, D-1063, D-1064, D-1066, D-1069, D-1070, D-1072, D-1075, D-1076, D-1078, D-1079, D-1082, D-1086, D-1088, D-1090, D-1091, D-1093, D-1096, D-1097, D-1098, D-1099, D-1100, D-1104, D-1111.
+- **6/10:** D-1044, D-1046, D-1047, D-1051, D-1052, D-1053, D-1055, D-1058, D-1061, D-1071, D-1074, D-1080, D-1084, D-1089, D-1092, D-1094.
+- **5/10:** D-1077, D-1081, D-1083, D-1087.
+
+**Duplicate registrations:** Seven findings were registered more than once by concurrent CEO review sessions: `BILLING-banded-plan-label` (D-1049, D-1050, D-1060), the `/queue` Pass button dialog state (D-1046, D-1051, D-1061), the ask drawer waiting heading (D-1052, D-1055), the Settings Delete account agent path (D-1077, D-1087), the referrer sign-in dialog phone action (D-1078, D-1088), the referrer routes identity (D-1079, D-1086) and the ask form banded quote agent path (D-1080, D-1089). The duplicate-decision cleanup PRs (`docs/fix-duplicate-decision-rows-20261222`, `docs/fix-duplicate-decision-rows-2-20261222`, `docs/fix-duplicate-decisions-20261222`) are the cleanup path; this receipt registers no new row for them and changes no ID.
+
+**Actions and owner questions:** No new product owner question. The eight P0 rows open at the 12:45 UTC board read were `JOBS-index-seed-boards-5` (owner, Firecrawl credits), `AGENT-PAY-release` (owner, real-money authorization and Chargebee TEST-site sandbox proof), `REASONS-coach-release` (owner, dated sole-provider/funding/data terms and the five coach-only keys), `GROUP-release` (owner, activation authority and the exact Group sales/consent wording), `D-057-referrer-continuity.release` (owner, legal-name/tax garage-owner hold), `D-057-referrer-continuity.employment-release` (waiting on the release row), `BILLING-checkout-host` (owner, live checkout on billing.skipwait.me and Razorpay's registration) and `P0-sw-cached-404` (in progress, building by DeepSeek V4.1 Flash 1214 · 9291; merged in PR #4708 at `b61c9ccf5`, leaving seven). The owner asks are unchanged where they still apply.
+
+**Board reds reported, not duplicated:** (1) Main CI was red on `c41a3d875` (e2e journeys shard 3/4); fix-main PR #4707 merged `80b6f9c22`, whose CI run (created 12:32 UTC) concluded success; the newer merges `07441e860` (#4705, docs-only), `886babce8` (#4338, AGENT-ACT-best-bets) and `b61c9ccf5` (#4708, P0-sw-cached-404) followed. (2) The live release light 3 was red because `origin/agent/heartbeat/agent-pay-contracts` (a marker-only branch of the done task `AGENT-PAY-contracts`, PR #4694 merged) remained; the branch-cleanup dry run classified it `delete done-heartbeat`, and it was deleted under D-205 with a SHA lease. The live web then moved to `55dfa843e` (PR #4700), whose branches are retired, so light 3 is green. (3) The deploy catch-up ran at 12:46 UTC (Deploy Web catch-up, Deploy API catch-up, Release verify catch-up and Deploy reconcile all succeeded); live web and API served `55dfa843e` at 12:51 UTC. (4) The picker's claim hit the shared GitHub REST read limit (reset 13:11 UTC) after losing `SEARCH-role-typos` and `GROUP-provider` to other sessions; this is the shared account's hourly read ceiling (D-1113), not a task block.
+
+**Release and branch hygiene:** The live release is not held by lights 4–7; light 3 was red on the stale heartbeat branch and is green after the D-205 deletion. This review changes no branch other than its own `docs/ceo-review-dec22-1042-1117-323d` and the deleted `agent/heartbeat/agent-pay-contracts`; no other worktree, branch, pull request or environment was modified. The new decision is docs-only; no code, schema, switch, price, money, login or legal-text change.
+
+**Top-five foundations and owner questions:** The seven P0 rows still open after the `P0-sw-cached-404` merge rest on: JOBS — D-739 (9/10), D-826 (9/10), D-064 (8/10); AGENT-PAY — D-544 (9/10), D-475 (9/10), D-443 (8/10), D-614 (8/10); REASONS — D-426 (8/10), D-264 (9/10), D-428 (9/10), D-430 (10/10), D-542 (8/10), D-760 (8/10); GROUP — D-826 (9/10), D-430 (10/10), D-428 (9/10), D-542 (8/10), D-760 (8/10); D-057 — D-746 (8/10), D-174 (8/10), D-057 (8/10); and BILLING — D-921 (8/10), D-064 (8/10), D-954 (6/10 as recorded). D-775–D-785 remain 6–8/10 as recorded. The owner asks are unchanged: (1) JOBS needs Firecrawl credits. (2) AGENT-PAY needs the owner's real-money authorization and the Chargebee TEST-site sandbox proof; flip `AGENT_PAYMENT_GRANTS_ENABLED` after. (3) REASONS needs the dated sole-provider/funding/data terms, the five coach-only keys and funded pool, and the account-wide zero-cash stop. (4) GROUP has activation authority and waits on GROUP-qa's exact commit and the owner's one-line yes to the exact Group sales/consent wording. (5) `D-057-referrer-continuity.release` stays on the legal-name/tax garage-owner hold with the existing D-174 employment-name row behind it. (6) `BILLING-checkout-host` needs the owner's live checkout on `billing.skipwait.me` and Razorpay's registration.
+
+**Issue and incident audit:** At 18:05–18:15 IST the open bug list was eight: #4520, #4356, #3396, #2935, #2914, #2890, #2850 and #2239; no incident issue was open. #4520 (offline cold start) has `BUG-4520` done (PR #4523 and #4531 merged) and closes on the next matching D-409 live QA pass; #4356 (LCP on /requests) has `BUG-4356` done (PR #4678 merged) and closes on the next matching live QA pass; #3396 is carried by `BUG-3396` done and the `SEARCH-api-paging`/`SEARCH-see-all-count`/`SEARCH-see-all-same-list` rows; #2935, #2914, #2890 and #2850 are carried by the owner-held `QA-verify-fixed-bug-issues` row; #2239 is carried by the released `PERF-phone-budget-2500-next` row. No uncovered bug or incident was found.
+
+**New decision and conclusion:** No new decision or row is registered by this receipt. The strongest counterargument to leaving the queue alone is the live release's red light 3, which was fixed by the D-205 branch deletion; the remaining open work is owner-held or already claimed. The next picker run after the REST reset can take the next eligible row or hand out the CEO review again.
+
+**Cursor batch (D-644, D-645, D-700–D-704, D-707–D-713, D-715–D-717, D-719–D-721, 20 active entries; re-rated, no score changes):** 9/10: D-645. 8/10: D-644, D-700, D-701, D-708, D-711, D-715, D-716, D-717, D-719. 7/10: D-703, D-704, D-707, D-709, D-710, D-712, D-720, D-721. 6/10: D-702, D-713.
+
+- Cursor: next extant entry **D-722**; no wider audit claimed.

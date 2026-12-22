@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reloadOnceForStaleChunk, staleChunkReloadStarted, STALE_CHUNK_RELOAD_WINDOW_MS } from "./lazyWithReload";
+import { isEmptyNamespaceRead, recoverFromStaleChunk, reloadOnceForStaleChunk, staleChunkReloadStarted, STALE_CHUNK_RELOAD_WINDOW_MS } from "./lazyWithReload";
 import { tagRecoveredStaleChunk } from "./sentry";
 
 const event = (value: string) => ({ exception: { values: [{ value }] } });
@@ -35,5 +35,39 @@ describe("stale chunk recovery", () => {
     expect(tagged.level).toBe("warning");
     const other = tagRecoveredStaleChunk(event("Something else broke"));
     expect(other.tags ?? {}).not.toMatchObject({ stale_chunk: "recovered" });
+  });
+});
+
+// SENTRY-chunk-anywhere (owner, 22 Dec 2026, QA on the 22 Dec build): a module that failed outside a lazy route
+// left the page blank - #root empty, no reload, no error screen - because only Vite's preload event and the lazy
+// routes had recovery. The window handlers now cover the rest.
+describe("a stale page file that fails anywhere gets the same one reload", () => {
+  it("recovers from an import failure reported as a rejection or as a window error message", () => {
+    const reload = vi.fn();
+    const deps = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 20, storage: () => null, reload };
+    expect(recoverFromStaleChunk(new Error("Failed to fetch dynamically imported module: https://skipwait.me/assets/DeviceAutoPrompt-CdaAsYCj.js"), deps)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    const reload2 = vi.fn();
+    const deps2 = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 30, storage: () => null, reload: reload2 };
+    expect(recoverFromStaleChunk("error loading dynamically imported module", deps2)).toBe(true);
+    expect(reload2).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves an ordinary error to the error screen and to Sentry", () => {
+    const reload = vi.fn();
+    const deps = { now: () => STALE_CHUNK_RELOAD_WINDOW_MS * 40, storage: () => null, reload };
+    expect(recoverFromStaleChunk(new Error("Cannot read properties of undefined"), deps)).toBe(false);
+    expect(recoverFromStaleChunk("Script error.", deps)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+// SENTRY-empty-namespace: a module that resolved with an empty namespace reads a property of undefined, which is
+// a stale page file in a TypeError's clothes.
+describe("a module that came back empty is a stale page file too", () => {
+  it("recognises the empty-namespace read and nothing else", () => {
+    expect(isEmptyNamespaceRead(new TypeError("Cannot read properties of undefined (reading 'DeviceAutoPrompt')"))).toBe(true);
+    expect(isEmptyNamespaceRead(new TypeError("Cannot read properties of null (reading 'x')"))).toBe(false);
+    expect(isEmptyNamespaceRead(new Error("Cannot read properties of undefined (reading 'x')"))).toBe(false);
   });
 });

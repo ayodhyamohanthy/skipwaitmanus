@@ -193,12 +193,13 @@ describe("goal premium payment return", () => {
     expect(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout")).not.toBeNull();
   });
 
-  it("keeps signed-out referrer recovery on work-email sign-in only", async () => {
+  it("routes signed-out referrer recovery through the employer-policy door only", async () => {
     pending("referrer"); auth.isSignedIn = false;
     mount();
     const link = await screen.findByRole("link", { name: "Sign in to confirm payment" });
     const destination = new URL(String(link.getAttribute("href")), window.location.origin);
-    expect(destination.searchParams.get("intent")).toBe("referrer");
+    expect(destination.pathname).toBe("/refer");
+    expect(Array.from(destination.searchParams.keys())).toEqual(["returnTo"]);
     expect(destination.searchParams.get("returnTo")).toBe(window.location.pathname + window.location.search);
     expect(auth.openSignIn).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();

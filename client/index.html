@@ -30,22 +30,22 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>Get referred by a verified employee — skipwait.me</title>
-    <meta name="description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <title>Search jobs and ask a verified employee for a referral — skipwait.me</title>
+    <meta name="description" content="skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins." />
     <link rel="canonical" href="https://skipwait.me/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="skipwait.me" />
-    <meta property="og:title" content="Get referred by a verified employee — skipwait.me" />
-    <meta property="og:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <meta property="og:title" content="Search jobs and ask a verified employee for a referral — skipwait.me" />
+    <meta property="og:description" content="skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins." />
     <meta property="og:url" content="https://skipwait.me/" />
     <meta property="og:image" content="https://skipwait.me/brand/og-v2.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="skipwait.me: Get referred by a verified employee" />
+    <meta property="og:image:alt" content="skipwait.me: Search jobs and ask a verified employee for a referral" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Get referred by a verified employee — skipwait.me" />
-    <meta name="twitter:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <meta name="twitter:title" content="Search jobs and ask a verified employee for a referral — skipwait.me" />
+    <meta name="twitter:description" content="skipwait.me is a job referral platform where verified employees refer candidates. Search a role and ask; the request waits until an employee joins." />
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
     <!-- PERF-phone-budget-2500-next: the early route-data prefetch is an external same-origin script so the
          container's enforced CSP (script-src 'self') runs it exactly as Pages does; the inline copy it replaced
@@ -53,7 +53,7 @@
          It also starts auth.me on every route, which wakes the API container (PERF-first-api-cold-start, D-1024). -->
     <script src="/sw-prefetch.js" async></script>
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
+      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Search jobs and ask a verified employee for a referral. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
   </head>
   <body>
@@ -95,6 +95,45 @@
       // PERF-prerender-remount-lcp: when the body's early reveal is waiting for the brand font, that
       // script's own 1.8 s failsafe owns the reveal; this timer must not paint fallback text first.
       setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      // BOOT-failsafe-visible (owner, 22 Dec 2026): `html.sw-boot #root{visibility:hidden}` made every failure to
+      // mount invisible by construction - a person got a white page and the skip link, with no error, no reload and
+      // no clue, and we got no signal either. Eight seconds is the wait: the app needs its first API round trip
+      // before it can mount (auth.me is the first call on every route), so a shorter timer would fire on a page
+      // that is slow but working. This is the number; do not shorten it without measuring that first call.
+      var MOUNT_FAILSAFE_MS = 8000;
+      setTimeout(function () {
+        if (window.__swMounted) return;
+        // The app never mounted: reveal, and say so instead of leaving an empty page. React renders into #root, so
+        // a late mount replaces this block on its own.
+        window.__swReveal();
+        var root = document.getElementById("root");
+        if (root && !root.firstChild) {
+          root.setAttribute("data-sw-mount-failed", "1");
+          var box = document.createElement("div");
+          box.setAttribute("role", "alert");
+          box.style.cssText = "max-width:34rem;margin:4rem auto;padding:0 1rem;font:16px/1.5 system-ui,sans-serif";
+          var heading = document.createElement("p");
+          heading.style.cssText = "font-weight:600;margin:0 0 .5rem";
+          heading.textContent = "This page did not finish loading.";
+          var body = document.createElement("p");
+          body.style.cssText = "margin:0 0 1rem";
+          body.textContent = "Something on our side stopped the page from starting. Reloading usually fixes it.";
+          var retry = document.createElement("button");
+          retry.type = "button";
+          retry.textContent = "Reload the page";
+          retry.style.cssText = "padding:.6rem 1rem;border:1px solid currentColor;border-radius:6px;background:none;font:inherit;cursor:pointer";
+          retry.onclick = function () { location.reload(); };
+          box.appendChild(heading); box.appendChild(body); box.appendChild(retry);
+          root.appendChild(box);
+        }
+        // Report it if the SDK is alive. A bundle that never parsed cannot report through itself, which is why the
+        // visible error above matters more than this line: the page tells the person, and the deploy check tells us.
+        try {
+          if (window.Sentry && typeof window.Sentry.captureMessage === "function") {
+            window.Sentry.captureMessage("app did not mount within " + MOUNT_FAILSAFE_MS + "ms", { level: "error", tags: { boot: "mount_failsafe" } });
+          }
+        } catch (e) {}
+      }, MOUNT_FAILSAFE_MS);
       setTimeout(window.__swReveal, 12000);
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>
