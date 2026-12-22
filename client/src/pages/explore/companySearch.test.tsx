@@ -72,7 +72,7 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { kind?: "company-name" | "job-title"; companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable"; jobs?: unknown[]; updatedAt?: string };
+  const legacy = body as { kind?: "company-name" | "job-title"; companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable"; jobs?: unknown[]; updatedAt?: string; aliasFor?: { query: string; slug: string; name: string } };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
@@ -86,6 +86,7 @@ function universalAnswer(q: string, body: unknown): unknown {
     ...(legacy.discoveryState ? { discoveryState: legacy.discoveryState } : {}),
     ...(legacy.correctedQuery ? { correctedQuery: legacy.correctedQuery } : {}),
     ...(legacy.suggestions ? { suggestions: legacy.suggestions } : {}),
+    ...(legacy.aliasFor ? { aliasFor: legacy.aliasFor } : {}),
     jobLink: null,
     jobs: legacy.jobs ?? [],
     ...(legacy.updatedAt ? { updatedAt: legacy.updatedAt } : {}),
@@ -173,6 +174,12 @@ describe("fetchCompanySearch", () => {
     expect(discovered).toEqual([]);
   });
 
+  it("D-1026: keeps the alias the company route returned as its state", async () => {
+    const aliasFor = { query: "JPMC", slug: "tcs", name: "TCS" };
+    stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], aliasFor } }));
+    await expect(fetchCompanySearch("JPMC")).resolves.toMatchObject({ aliasFor });
+  });
+
   it("parses worldwide discovery candidates and rejects a malformed one", async () => {
     const candidate = { name: "Google", domain: "google.com", logoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64", source: "wikidata" };
     stub(() => ({ status: 200, body: { companies: [], discovered: [candidate] } }));
@@ -211,6 +218,13 @@ describe("useCompanySearch", () => {
     await waitFor(() => expect(result.current.suggestions.map(item => item.slug)).toEqual(["wipro"]));
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip"]);
     expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-1026: keeps the aliasFor the company route returned", async () => {
+    const aliasFor = { query: "JPMC", slug: "tcs", name: "TCS" };
+    stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], aliasFor } }));
+    const { result } = renderHook(() => useCompanySearch("JPMC", true), { wrapper });
+    await waitFor(() => expect(result.current.aliasFor).toEqual(aliasFor));
   });
 
   it("does nothing when disabled", async () => {
@@ -377,13 +391,24 @@ describe("switch on: typeahead on /explore", () => {
   });
 
   it("an alias-resolved server answer renders: typing tata shows TCS (the alias lives server-side)", async () => {
-    const fetchMock = stub(q => ({ status: 200, body: q === "tata" ? { companies: [searchRow("tcs")], discovered: [] } : { companies: [], discovered: [] } }));
+    const aliasFor = { query: "tata", slug: "tcs", name: "TCS" };
+    const fetchMock = stub(q => ({ status: 200, body: q === "tata" ? { companies: [searchRow("tcs")], discovered: [], aliasFor } : q === "wipro" ? { companies: [searchRow("wipro")], discovered: [] } : { companies: [], discovered: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "tata" } });
     const option = await screen.findByRole("option", { name: "TCS" });
     expect(option).toBeTruthy();
+    const caption = within(screen.getByTestId("goal-search-input")).getByTestId("alias-caption");
+    expect(caption.textContent).toBe("Showing TCS for tata.");
+    expect(caption.querySelector("button, a")).toBeNull();
+    const listbox = screen.getByRole("listbox", { name: "Company suggestions" });
+    expect(caption.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]);
+    fireEvent.change(box, { target: { value: "wipro" } });
+    await screen.findByRole("option", { name: "Wipro" });
+    await waitFor(() => expect(screen.queryByTestId("alias-caption")).toBeNull());
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1", "/api/companies/search?q=wipro&typos=1"]);
   });
 
   it("directory suggestions come first, discovered candidates after; arrows cross both kinds", async () => {
