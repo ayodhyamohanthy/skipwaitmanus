@@ -37,6 +37,10 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
 type View = "overview" | "setup";
 const alertClass = "rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink";
+// REFER-otp-landing-repeat (D-913 sibling, D-990): the legacy session key stays for the one-time
+// work-email push offer's read; this one-shot memory records which sign-in already landed this tab.
+const WORK_EMAIL_SIGN_IN_KEY = "skipwait:employee-sign-in-email";
+const WORK_EMAIL_LANDING_DONE_KEY = "skipwait:referrer-work-email-landed";
 
 function Kicker({ children }: { children: string }) {
   return <p className="flex items-center gap-2 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3"><span className="h-1.5 w-1.5 rounded-full bg-g-ink" aria-hidden="true" />{children}</p>;
@@ -350,7 +354,12 @@ export default function GoalReferrer() {
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
   const safeReturnTo = params.get("returnTo") === "/post-opportunity" ? "/post-opportunity" : "";
   const wantsSignIn = Boolean(inviteCompany || params.get("setup") === "work-email" || safeReturnTo || hasClaimedRequestId);
-  const employeeSignInEmail = typeof window === "undefined" ? "" : window.sessionStorage.getItem("skipwait:employee-sign-in-email")?.trim().toLowerCase() || "";
+  const employeeSignInEmail = typeof window === "undefined" ? "" : window.sessionStorage.getItem(WORK_EMAIL_SIGN_IN_KEY)?.trim().toLowerCase() || "";
+  const [workEmailLandingDone, setWorkEmailLandingDone] = useState(() => {
+    if (!employeeSignInEmail || typeof window === "undefined") return "";
+    try { return window.sessionStorage.getItem(WORK_EMAIL_LANDING_DONE_KEY) || ""; } catch { return ""; }
+  });
+  const workEmailLandingEmail = employeeSignInEmail && workEmailLandingDone !== employeeSignInEmail ? employeeSignInEmail : "";
   const [signInOpen, setSignInOpen] = useState(wantsSignIn);
   const [signInDismissed, setSignInDismissed] = useState(false);
   const [setupStep, setSetupStep] = useState<number | null>(null);
@@ -388,13 +397,20 @@ export default function GoalReferrer() {
     return payload;
   };
 
+  // REFER-otp-landing-repeat: a sign-out removes the legacy key; the next fresh sign-in lands again.
+  useEffect(() => {
+    if (employeeSignInEmail || typeof window === "undefined") return;
+    try { window.sessionStorage.removeItem(WORK_EMAIL_LANDING_DONE_KEY); } catch { /* storage is best effort */ }
+    setWorkEmailLandingDone(current => (current ? "" : current));
+  }, [employeeSignInEmail]);
+
   useEffect(() => {
     if (!isSignedIn) { setEmployeeEnrollmentReady(false); return; }
-    if (!employeeSignInEmail) { setEmployeeEnrollmentReady(true); return; }
+    if (!workEmailLandingEmail) { setEmployeeEnrollmentReady(true); return; }
     let active = true;
     const savedInviteCode = typeof window === "undefined" ? "" : window.sessionStorage.getItem(coverageInviteSessionKey) || "";
     setEmployeeEnrollmentReady(false);
-    void companyFetch("/api/company-referrals/verify-work-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: employeeSignInEmail, inviteCode: savedInviteCode || undefined }) }).then(payload => {
+    void companyFetch("/api/company-referrals/verify-work-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: workEmailLandingEmail, inviteCode: savedInviteCode || undefined }) }).then(payload => {
       if (!active) return;
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
       if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
@@ -404,7 +420,7 @@ export default function GoalReferrer() {
       void queryClient.invalidateQueries({ queryKey: ["referrer-access"] });
     }).catch(error => { if (active) setWorkEmailError(error instanceof Error ? error.message : "We could not confirm this company email for private referral access."); }).finally(() => { if (active) setEmployeeEnrollmentReady(true); });
     return () => { active = false; };
-  }, [isSignedIn, employeeSignInEmail, queryClient]);
+  }, [isSignedIn, workEmailLandingEmail, queryClient]);
 
   useEffect(() => {
     if (!isSignedIn || !verified || claimedRequest || !employeeEnrollmentReady || (view === "setup" && !hasClaimedRequestId)) return;
@@ -423,8 +439,16 @@ export default function GoalReferrer() {
 
   useEffect(() => {
     if (!isSignedIn || !verified || !inboxReady || claimedRequest || hasClaimedRequestId || inboxError || view !== "overview") return;
-    if (employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding()) go(safeReturnTo || "/inbox");
-  }, [claimedRequest, employeeSignInEmail, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view]);
+    // REFER-otp-landing-repeat: the first arrival after sign-in lands once; consume every landing
+    // trigger with it so a later /referrer visit (Overview link, bookmark, back) stays on the overview.
+    const dialogLanding = consumeReferrerOtpLanding();
+    if (!workEmailLandingEmail && !safeReturnTo && !dialogLanding) return;
+    if (workEmailLandingEmail) {
+      try { window.sessionStorage.setItem(WORK_EMAIL_LANDING_DONE_KEY, workEmailLandingEmail); } catch { /* storage is best effort */ }
+      setWorkEmailLandingDone(workEmailLandingEmail);
+    }
+    go(safeReturnTo || "/inbox");
+  }, [claimedRequest, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view, workEmailLandingEmail]);
 
   const decide = async (approved: boolean) => {
     if (!claimedRequest || deciding || (approved && !vouch)) return;
