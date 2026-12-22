@@ -282,7 +282,14 @@ async function readContainerResponse(
   const parsed = createCompanySeoDocumentSchema(() => evaluatedAtMs).safeParse(value);
   if (!parsed.success) return { kind: "invalid" };
   const document = parsed.data;
-  const statusMatches = response.status === 200 ? document.state === "ready" || document.state === "empty"
+  // COMPANY-seo-thin-page (owner, 22 Dec 2026): the container answers a company it knows but has not gathered with
+  // its own thin page - state "unavailable" on a 200 - so a visitor sees the company and the action instead of
+  // "Company information unavailable". The edge has to accept that answer: it only matched 200 to ready/empty, so the
+  // thin page read as a mismatched document, fell to the 503 fallback, and every such company was a page that existed
+  // and could not be opened (deel, live 22 Dec: a persistent 503 for hours). A 503 carrying the same document is still
+  // accepted, for a container that has not shipped that change.
+  const statusMatches = response.status === 200
+    ? document.state === "ready" || document.state === "empty" || document.state === "unavailable"
     : response.status === 404 ? document.state === "not_found" : document.state === "unavailable";
   if (!statusMatches) return { kind: "invalid" };
   if (document.state !== "not_found") {
@@ -461,15 +468,16 @@ async function respondWithDocument(
   deadlineMs: number,
 ): Promise<Response> {
   const rendered = renderCompanySeoHtml(document, nowMs);
-  const status = document.state === "ready" || document.state === "empty" ? 200
-    : document.state === "not_found" ? 404 : 503;
+  // A thin page is a page: the container's "unavailable" document carries the company's name, what we know and the
+  // action to ask for a referral, so it renders as 200 rather than as the 503 error page. A real outage never reaches
+  // here - a container that throws, times out or answers an unreadable body is answered by fallbackResponse(503).
+  const status = document.state === "not_found" ? 404 : 200;
   const template = await fetchTemplate(request, deps, deadlineMs);
   if (template === null) {
     if (document.state === "not_found" || document.state === "unavailable") {
       const headers = baseHeaders();
       headers.set("cache-control", "no-store");
       headers.set("x-robots-tag", "noindex, follow");
-      if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
       return pageResponse(request, standaloneHtml(rendered), status, headers);
     }
     return fallbackResponse(request, 503);
@@ -482,7 +490,6 @@ async function respondWithDocument(
       const headers = baseHeaders();
       headers.set("cache-control", "no-store");
       headers.set("x-robots-tag", "noindex, follow");
-      if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
       return pageResponse(request, standaloneHtml(rendered), status, headers);
     }
     return fallbackResponse(request, 503);
@@ -491,6 +498,5 @@ async function respondWithDocument(
   for (const name of REMOVED_HEADERS) headers.delete(name);
   if (mediaType(headers.get("content-type")) !== HTML_TYPE) headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", status === 200 ? successCacheControl(document, nowMs) : "no-store");
-  if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
   return pageResponse(request, html, status, headers);
 }
