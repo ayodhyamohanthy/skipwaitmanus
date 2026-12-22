@@ -2,7 +2,7 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,7 +17,13 @@ import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
 const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+// docs/decisions/README.md (22 Dec 2026): the register is the table rows in docs/DECISIONS.md plus the
+// decision files in docs/decisions/D-<id>.md; read both so the real fixture matches what the picker reads.
+const decisionDir = path.join(root, "docs/decisions");
+const realRegister = core.parseDecisionRegisterWithFiles(
+  readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"),
+  readdirSync(decisionDir).filter(name => /^D-\d+\.md$/.test(name)).map(name => ({ name, text: readFileSync(path.join(decisionDir, name), "utf8") })),
+);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;

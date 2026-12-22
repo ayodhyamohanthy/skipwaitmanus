@@ -957,6 +957,63 @@ export function parseDecisionRegister(markdown) {
   return entries;
 }
 
+/** The task ids in a comma-separated affects list; free text is not a task list (null). */
+function parseAffectsList(text) {
+  const cleaned = withoutGlosses(String(text ?? "")).replace(/`/g, "").trim();
+  if (!cleaned || /^none\b/i.test(cleaned)) return [];
+  const ids = [];
+  for (const segment of cleaned.split(",")) {
+    const token = segment.trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(token)) return null;
+    if (!/[A-Z0-9]/.test(token) || /\.(md|markdown|json|ya?ml|ts|tsx|mjs|js|css|sh)$/i.test(token)) return null;
+    ids.push(token);
+  }
+  return ids;
+}
+
+/**
+ * docs/decisions/README.md (22 Dec 2026): a decision is a file `docs/decisions/D-<id>.md` with four
+ * front-matter fields (id, date, status, affects) and a bold one-line title. Read it into the same
+ * { id, number, date, title, affects } shape as a table row so the picker sees one register.
+ */
+export function parseDecisionFile(text, name = "decision file") {
+  const source = String(text ?? "");
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(source);
+  if (!front) throw new Error(`${name}: decision file has no front matter`);
+  const fields = {};
+  for (const line of front[1].split("\n").filter(Boolean)) {
+    const at = line.indexOf(":");
+    if (at < 0) continue;
+    fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  const id = fields.id ?? "";
+  if (!/^D-\d{3,}$/.test(id)) throw new Error(`${name}: decision file id "${id}" is not D-nnn or D-nnnn`);
+  const date = fields.date ?? "";
+  if (!REGISTER_DATE.test(date)) throw new Error(`${name}: date "${date}" is not YYYY-MM or YYYY-MM-DD`);
+  const body = source.slice(front[0].length);
+  const first = body.split("\n")[0] ?? "";
+  const bold = /^\*\*([\s\S]+)\*\*$/.exec(first)?.[1] ?? first;
+  const title = stripInlineMarkdown(bold).slice(0, TITLE_MAX);
+  if (!title) throw new Error(`${name}: ${id} has no title`);
+  return { id, number: Number(id.slice(2)), date, title, affects: parseAffects(body) ?? parseAffectsList(fields.affects ?? "") };
+}
+
+/** Table rows and decision files in one register, oldest id first; a duplicate id is a defect. */
+export function mergeDecisionRegister(entries) {
+  const sorted = [...entries].sort((a, b) => a.number - b.number);
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i].id === sorted[i - 1].id) throw new Error(`duplicate ${sorted[i].id} in the decision register`);
+  }
+  return sorted;
+}
+
+/** The full register: the table rows in docs/DECISIONS.md plus the decision files in docs/decisions/. */
+export function parseDecisionRegisterWithFiles(tableMarkdown, files = []) {
+  const entries = parseDecisionRegister(tableMarkdown);
+  for (const file of files) entries.push(parseDecisionFile(file.text, file.name));
+  return mergeDecisionRegister(entries);
+}
+
 /** Every problem with the task list, or [] when it is valid. register: parseDecisionRegister output. */
 export function validateAssignments(doc, packetExists, register = null) {
   const errors = [];

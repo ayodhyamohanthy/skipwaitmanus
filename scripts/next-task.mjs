@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegisterWithFiles, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -106,6 +106,28 @@ export function packetExistsAt(commit, read = tryGit) {
     if (exists) existing.add(packet);
     return exists;
   };
+}
+
+/**
+ * docs/decisions/README.md (22 Dec 2026): the register is the table rows in docs/DECISIONS.md plus the
+ * decision files in docs/decisions/D-<id>.md, oldest id first. Read both from the same commit so a row
+ * whose syncedTo moved to a file (D-082) is still an entry and the newest decisions (D-1090+) are seen.
+ * Returns null when the table is missing; a malformed row or file throws.
+ */
+export function readDecisionRegister(commit, read = tryGit) {
+  if (typeof commit !== "string" || commit.length !== 40 || !/^[a-f0-9]{40}$/.test(commit)) throw new TypeError("register checks require a lowercase 40-hex commit SHA");
+  const table = read("show", `${commit}:${REGISTER}`);
+  if (table === null) return null;
+  const listing = read("ls-tree", "-r", "--name-only", commit, "docs/decisions") ?? "";
+  const files = [];
+  for (const path of listing.split("\n")) {
+    const name = path.split("/").pop() ?? "";
+    if (!/^D-\d+\.md$/.test(name)) continue;
+    const text = read("show", `${commit}:${path}`);
+    if (text === null) throw new Error(`${path} is listed but unreadable`);
+    files.push({ name: path, text });
+  }
+  return parseDecisionRegisterWithFiles(table, files);
 }
 
 class CliFailure extends Error {
@@ -556,11 +578,10 @@ function mainInputsUnchanged(scope) {
   if (tryGit("fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) return null;
   const current = tryGit("rev-parse", "refs/remotes/origin/main");
   const raw = current && tryGit("show", `${current}:${LIST}`);
-  const registerRaw = current && tryGit("show", `${current}:${REGISTER}`);
-  if (!raw || !registerRaw) return null;
+  if (!raw) return null;
   let tasks, register;
-  try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
-  if (!Array.isArray(tasks)) return null;
+  try { tasks = JSON.parse(raw).tasks; register = readDecisionRegister(current); } catch { return null; }
+  if (!Array.isArray(tasks) || !register) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
   // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
   // claim ref; the static task-list snapshot still guards every ordinary row and all dependencies.
@@ -1349,7 +1370,7 @@ function loadReports(context) {
         // time. Recover the actual main history rather than that stale tree.
         const mainAt = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, "origin/main");
         const oldList = mainAt ? tryGit("show", `${mainAt}:${LIST}`) : null;
-        const oldRegister = mainAt ? tryGit("show", `${mainAt}:${REGISTER}`) : null;
+        const oldRegister = mainAt ? readDecisionRegister(mainAt) : null;
         if (oldList && oldRegister) {
           const historicalTasks = JSON.parse(oldList).tasks;
           const oldTask = historicalTasks.find(row => row.id === report.id) ?? task;
@@ -1358,7 +1379,7 @@ function loadReports(context) {
             const tipSha = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, originRef(name));
             if (tipSha) historicalBranches.set(name, { tipSha });
           }
-          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: parseDecisionRegister(oldRegister) });
+          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: oldRegister });
         }
       }
     }
@@ -1555,10 +1576,9 @@ async function state({ withRelease = false } = {}) {
   try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
-  const registerRaw = tryGit("show", `${listCommit}:${REGISTER}`);
-  if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
-  try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  try { register = readDecisionRegister(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  if (register === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from
