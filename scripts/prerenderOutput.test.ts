@@ -179,11 +179,16 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   it("writes one <route>.html per public route and nothing extra", () => {
     // AGENT-READ-company-pages (D-443): app-shell.html is the one deliberate extra, the untouched shell the
     // company-page function fills; it is not a route and is checked on its own below.
-    const written = [
-      ...readdirSync(dist).filter(name => name.endsWith(".html") && !isShellFile(name)),
-      ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
-    ].sort();
-    // QUALITY-public-agent-read: the six private entry pages also get their own HTML; /sign-in.html
+    // QUALITY-newer-routes-identity (D-1054): entry routes can be nested (/company/claim, /referrer/...),
+    // so every html file under dist counts, not only the top level and the locale folders.
+    const htmlFilesUnder = (dir: string, prefix = ""): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+        entry.isDirectory()
+          ? htmlFilesUnder(path.join(dir, entry.name), `${prefix}${entry.name}/`)
+          : entry.name.endsWith(".html") ? [`${prefix}${entry.name}`] : [],
+      );
+    const written = htmlFilesUnder(dist).filter(name => !isShellFile(name)).sort();
+    // QUALITY-public-agent-read: the private entry pages also get their own HTML; /sign-in.html
     // is the one of them that is already a shell file (its bare shell is replaced by its entry page).
     expect(written).toEqual([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => fileFor(route.route)).filter(file => !isShellFile(file)).sort());
   });
