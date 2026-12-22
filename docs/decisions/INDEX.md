@@ -3,7 +3,7 @@
 Generated from `docs/decisions/D-<id>.md` by `scripts/decisions-index.mjs`. Never edit this file: a hand edit is
 reverted by the next generation, and `--check` fails when it is stale.
 
-154 decisions.
+155 decisions.
 
 | ID | Date | Title | Status | Affects |
 | --- | --- | --- | --- | --- |
@@ -159,5 +159,6 @@ reverted by the next generation, and `--check` fails when it is stale.
 | D-1090 | 2026-12-22 | BILLING-review-outbox-read: the billing-review outbox gets an admin-gated read route that returns status, attempts, lastError, nextAttemptAt and providerMessageId for the newest rows and no body content, because a lane waited two hours on a mail nobody could prove was sent (changeable; rated 7/10). | active | PAY-billing-review-outbox-read |
 | D-1091 | 2026-12-22 | SENTRY-qa-traffic: our own headless QA walks mark the page before it boots and the client never reports from a marked page, so our checks stop filing production errors as user errors (changeable; rated 7/10). | active | SENTRY-qa-traffic |
 | D-1093 | 2026-12-22 | Unblock ruling for REFER-queue-pass-sheet-radiogroup under D-200/D-942/D-1072: the block `77021fd44` is cleared by this unblocker's review report from the Unblock lock; the row keeps `todo`, and draft PR #4461 is handed to make-green. | active | REFER-queue-pass-sheet-radiogroup |
+| D-1094 | 2026-12-22 | CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): the /referrer sign-in and setup dialogs are custom modals that leave the page behind them in the accessibility tree and never return focus to the opener — register Tier 2 row `REFER-dialog-background-inert` (packet `docs/plans/REFER-dialog-background-inert.md`) to make the background inert while either dialog is open and restore focus to the opener on close. | active | REFER-dialog-background-inert |
 | D-1095 | 2026-12-22 | SmartRecruiters is admitted as a catalog provider, because Freshworks' own board answers 114 postings on a public keyless API and a big empty company page is a bug a seeker sees. | active | JOBS-smartrecruiters |
 | D-1098 | 2026-12-22 | AUTH-email-link-return: the emailed one-click sign-in link drops the seeker's returnTo and a new tab loses the half-written ask draft, so a seeker who wrote their job link and reasons lands on /explore with an empty form — carry the validated same-site returnTo in the link and keep the signed-out ask draft in a one-hour device store across tabs (changeable; rated 8/10). | active | AUTH-email-link-return |
