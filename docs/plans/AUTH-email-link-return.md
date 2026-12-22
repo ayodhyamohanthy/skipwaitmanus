@@ -5,7 +5,7 @@
 | Task / tier | `AUTH-email-link-return` / Tier 2 |
 | Lane / branch | `auth-email-link-return` / `agent/queue/auth-email-link-return` |
 | Packet | `docs/plans/AUTH-email-link-return.md` |
-| Checked | main `40b0c3351`, D-1098 (D-095, D-406) |
+| Checked | main `40b0c3351`, D-1101 (D-095, D-406) |
 | Depends on | none |
 
 ## Why
@@ -74,7 +74,7 @@ D-1096, D-1097 are other gaps).
   (`client/src/pages/explore/draftsKeep.test.tsx`, `client/src/pages/ask.test.tsx`): save/clear/read the
   device store; the same-tab restoration stays; no other behaviour changes.
 - **This packet**, **`docs/plans/tasks/1378-AUTH-email-link-return.json`**,
-  **`docs/plans/assignments.json`**, and **`docs/decisions/D-1098.md`**.
+  **`docs/plans/assignments.json`**, and **`docs/decisions/D-1101.md`**.
 
 No other files are owned. No schema, migration, route, switch, environment key, dependency, price, money,
 login-method, identity, privacy-text, legal-text or ranking-order change. The referrer work-email OTP link,
@@ -125,9 +125,9 @@ the D-494 renewal/confirm link, the code/CSRF/expiry rules and the button-click 
   `client/src/pages/explore/useAskComposer.tsx:847,861,1181`; `client/src/pages/explore/AskDrawer.tsx:243`;
   `client/src/pages/Ask.tsx:159`; `shared/authReturnTo.ts` (`safeSignInReturnTo`).
 - D-095, D-406, D-776, D-922, D-153, D-437, D-434, D-200, D-085; `FIRSTVISIT-drafts-keep` (D-549, packet §2.26);
-  D-1098.
+  D-1101.
 
 ## Status
 
 - `AUTH-email-link-return` registered by the CEO review (Claude Code · 2ca0) on 22 Dec 2026, status `todo`, synced to
-  D-1098. No build yet. Live proof waits for the fix's release.
+  D-1101. No build yet. Live proof waits for the fix's release.

@@ -35898,7 +35898,8 @@
         "client/src/pages/goal/referrer/referrerTouchTargets.test.tsx",
         "docs/plans/REFER-workspace-nav-touch-targets.md",
         "docs/plans/tasks/1377-REFER-workspace-nav-touch-targets.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/refer-workspace-nav-touch-targets/"
       ],
       "note": "CEO review (D-515 stand-in, referrer workspace navigation; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web ed5a98ad1), Playwright on https://skipwait.me/referrer signed out (dialog closed), /referrer/impact and /referrer?view=setup at 390x844 and 320x568: GoalWorkspaceNav links Overview 89x36, Request queue 127x36, Setup & capacity 140x36 (inline-flex h-9) and Your private impact 138x20; code read main 0ab169ed0: client/src/pages/goal/referrer/GoalReferrer.tsx:52-60 GoalWorkspaceNav h-9, :488 Your private impact inline-flex items-center text-g-meta; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and max-gdesk:h-11 (GoalButton.tsx:54). REFER-signin-touch-targets (D-1084, PR #4594) fixed the sign-in dialog's disclosures, text buttons and close buttons and its packet left the workspace nav to a separate row; the shared header Sign in link (GoalAppShell.tsx:63, 72x20) is a separate shared-shell row. No open row or PR covers the workspace nav or the Your private impact link (board and open PRs checked 22 Dec 2026). Fix per packet docs/plans/REFER-workspace-nav-touch-targets.md: give the three GoalWorkspaceNav links and the Your private impact link a 44px phone target (g-hit or max-gdesk:h-11), keeping labels, hrefs, aria-current, active styling and the desktop 36px box unchanged; red-first assertions in client/src/pages/goal/referrer/referrerTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-workspace-nav-touch-targets.md."
     },
@@ -35961,7 +35962,7 @@
       "lane": "auth-email-link-return",
       "branch": "agent/queue/auth-email-link-return",
       "status": "todo",
-      "syncedTo": "D-1098",
+      "syncedTo": "D-1101",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35984,7 +35985,32 @@
         "docs/plans/tasks/1378-AUTH-email-link-return.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1098 CEO review (D-515 stand-in, seeker journey search/request/pay; D-095, D-406, D-549, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (main 40b0c3351) at 390x852 signed out: /explore?q=product+designer, Ask for a referral on the Cambly role, one reason 60/140, Sign in and send -> /sign-in?returnTo=%2Fask, I want a referral, and the seeker form's default is Email me a sign-in link; the original tab /ask restored Cambly, the Ashby job link and the 60/140 reason, while a second /ask tab showed All companies, an empty job link and 01Reason 1 0/140. The emailed link is /sign-in#...e=...&c=...&p=s with no query, so the new tab signs in and lands /explore; code (main 40b0c3351): shared/emailSignIn.ts:30-34 emailSignInLink takes no returnTo; server/workEmailOtp.ts:332-335; server/_core/seekerEmailCode.ts:64-73 reads only req.body.email; GoalSeekerEmailCode.tsx:21,57 posts { email }; GoalSignInPage.tsx:99-103 reads returnTo from the query and seekerReturnTo.ts:5,11-21 falls back to /explore; GoalEmailLinkConfirm.tsx:34 uses that returnTo; client/src/lib/askPrefill.ts:9,51-54,57-90 stores the prefill in sessionStorage; AskDrawer.tsx:243 and Ask.tsx:159 promise We keep your link and reasons. No open row or PR covers it (board and open PRs checked 22 Dec 2026; D-1090, D-1091, D-1094-D-1097 are other gaps). Fix per packet docs/plans/AUTH-email-link-return.md: carry the safe same-site returnTo through the seeker email-code send route and emailSignInLink (query, validated; fragment and button-click spending unchanged), return to it on the emailed-link confirm page, and move the signed-out skipwait-ask-prefill store to localStorage (one-hour TTL, strict schema, no resume bytes, cleared on send/discard) so a new tab restores it; red-first shared/emailSignIn.test.ts, server/_core/seekerEmailCode.test.ts, server/workEmailOtp.test.ts, emailLinkSignIn.test.tsx, askPrefill.test.ts and the existing ask tests; 390/1280 proof with the emailed link in a new tab. The referrer work-email OTP link and D-494 confirm link stay unchanged; no schema, migration, route, switch, environment key, dependency, price, money, login-method, identity, privacy/legal-text or ranking-order change. Packet docs/plans/AUTH-email-link-return.md."
+      "note": "D-1101 CEO review (D-515 stand-in, seeker journey search/request/pay; D-095, D-406, D-549, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (main 40b0c3351) at 390x852 signed out: /explore?q=product+designer, Ask for a referral on the Cambly role, one reason 60/140, Sign in and send -> /sign-in?returnTo=%2Fask, I want a referral, and the seeker form's default is Email me a sign-in link; the original tab /ask restored Cambly, the Ashby job link and the 60/140 reason, while a second /ask tab showed All companies, an empty job link and 01Reason 1 0/140. The emailed link is /sign-in#...e=...&c=...&p=s with no query, so the new tab signs in and lands /explore; code (main 40b0c3351): shared/emailSignIn.ts:30-34 emailSignInLink takes no returnTo; server/workEmailOtp.ts:332-335; server/_core/seekerEmailCode.ts:64-73 reads only req.body.email; GoalSeekerEmailCode.tsx:21,57 posts { email }; GoalSignInPage.tsx:99-103 reads returnTo from the query and seekerReturnTo.ts:5,11-21 falls back to /explore; GoalEmailLinkConfirm.tsx:34 uses that returnTo; client/src/lib/askPrefill.ts:9,51-54,57-90 stores the prefill in sessionStorage; AskDrawer.tsx:243 and Ask.tsx:159 promise We keep your link and reasons. No open row or PR covers it (board and open PRs checked 22 Dec 2026; D-1090, D-1091, D-1094-D-1097 are other gaps). Fix per packet docs/plans/AUTH-email-link-return.md: carry the safe same-site returnTo through the seeker email-code send route and emailSignInLink (query, validated; fragment and button-click spending unchanged), return to it on the emailed-link confirm page, and move the signed-out skipwait-ask-prefill store to localStorage (one-hour TTL, strict schema, no resume bytes, cleared on send/discard) so a new tab restores it; red-first shared/emailSignIn.test.ts, server/_core/seekerEmailCode.test.ts, server/workEmailOtp.test.ts, emailLinkSignIn.test.tsx, askPrefill.test.ts and the existing ask tests; 390/1280 proof with the emailed link in a new tab. The referrer work-email OTP link and D-494 confirm link stay unchanged; no schema, migration, route, switch, environment key, dependency, price, money, login-method, identity, privacy/legal-text or ranking-order change. Packet docs/plans/AUTH-email-link-return.md."
+    },
+    {
+      "id": "PICKER-packet-lookup-batch",
+      "title": "The picker answers every packet-existence check from one git ls-tree instead of one git cat-file per row, which measured 7.5s of every read pass on main (D-520, D-324)",
+      "row": "D-324",
+      "packet": "docs/plans/PICKER-packet-lookup-batch.md",
+      "tier": 2,
+      "lane": "picker-packet-lookup-batch",
+      "branch": "agent/queue/picker-packet-lookup-batch",
+      "status": "done",
+      "syncedTo": "D-1056",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskPacketLookup.test.ts",
+        "docs/plans/PICKER-packet-lookup-batch.md",
+        "docs/plans/assignments.json"
+      ],
+      "verification": {
+        "kind": "measurement",
+        "proof": "On main 1ee103c11 with the real list: validateAssignments 7.5s with one git cat-file -e per packet, 0.13s with one git ls-tree -r, errors=0 both times.",
+        "at": "2026-12-22"
+      },
+      "note": "First piece of the PICKER-speed-dec16 row: measured, not estimated."
     }
   ]
 }
