@@ -34616,7 +34616,7 @@
       "tier": 2,
       "lane": "refer-verify-429-wait-copy",
       "branch": "agent/queue/refer-verify-429-wait-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1016",
       "dependsOn": [],
       "epic": "ROADMAP",
