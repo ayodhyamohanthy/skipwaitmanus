@@ -19749,7 +19749,7 @@
       "tier": 1,
       "lane": "group-schema",
       "branch": "agent/queue/group-schema",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
@@ -19763,7 +19763,12 @@
       ],
       "note": "Packet section 6.3. Exact matching models/readiness only after production SQL acceptance; compare constraints, indexes, nullability and retained receipts with the migration. No order, grant, provider action or activation. Other schema work may proceed on isolated branches; preserve both changes on integration. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
       "priority": "P1",
-      "priorityBy": "D-542"
+      "priorityBy": "D-542",
+      "verification": {
+        "kind": "live-read",
+        "proof": "GET https://skipwait.me/api/health/ready and https://skipwait.me/api/health both HTTP 200 on 80b6f9c2210641e0ada370ee6b8651401dffd487; ready.state=ready, health.schemaReconciled=true, health.schemaReconcileState=ready. Readiness evidence, not a fresh privileged ledger read; Group flags off, composed Group release unverified.",
+        "at": "2026-12-22T13:11:46.000Z"
+      }
     },
     {
       "id": "GROUP-orders",
