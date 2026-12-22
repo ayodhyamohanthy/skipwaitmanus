@@ -39,12 +39,29 @@ export const COMPANY_SEO_FALLBACK_MAX_AGE_MS = 5 * 60_000;
 export const COMPANY_SEO_DIRECTORY_TTL_MS = 60_000;
 
 /**
+ * The cache lifetime actually used: the constant above, unless COMPANY_SEO_DIRECTORY_TTL_MS says otherwise.
+ *
+ * Why the override exists (22 Dec 2026): the e2e journeys seed a company, a source and a catalogue job and then load
+ * that company's page in the same server process. With a 60-second cache the seeded slug was not in the cached
+ * directory view, so the page took the empty-source branch and `e2e/referral-title.e2e.ts` failed on a heading that
+ * could not exist yet - intermittently, depending on whether an earlier journey had already warmed the cache. The
+ * journeys run with the TTL at 0, which is the only value that makes a seeded row visible immediately. Production
+ * keeps the 60 seconds; an unreadable or negative value falls back to it rather than disabling the cache by accident.
+ */
+export function companySeoDirectoryTtlMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.COMPANY_SEO_DIRECTORY_TTL_MS;
+  if (raw === undefined || raw.trim() === "") return COMPANY_SEO_DIRECTORY_TTL_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : COMPANY_SEO_DIRECTORY_TTL_MS;
+}
+
+/**
  * One cached, single-flight read of the directory. Every public lookup used to re-read every company and every
  * domain before it could even resolve a slug, so a burst of crawler traffic multiplied that read by the number of
  * requests and some of them took seconds. A failed refresh serves the last good copy rather than nothing.
  */
 export function createCompanySeoDirectoryCache<T>(load: () => Promise<T>, options: { ttlMs?: number; now?: () => number } = {}) {
-  const ttlMs = options.ttlMs ?? COMPANY_SEO_DIRECTORY_TTL_MS;
+  const ttlMs = options.ttlMs ?? companySeoDirectoryTtlMs();
   const now = options.now ?? (() => Date.now());
   let cached: { at: number; view: T } | null = null;
   let inflight: Promise<T> | null = null;
