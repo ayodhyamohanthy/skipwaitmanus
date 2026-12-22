@@ -35880,6 +35880,20 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-1090 (22 Dec 2026, rated 7/10): the billing-review outbox (server/billingReviewOutbox.ts, drained by the billing-review-retry scheduled job) had no admin read, so a lane waited two hours on a mail nobody could prove was sent. Add listBillingReviewOutboxRows(limit) and GET /api/admin/billing/review-outbox (admin-gated, read-only, limit 1..100 default 50): id, status, attemptCount, lastError, nextAttemptAt, providerMessageId, submissionState, createdAt, updatedAt; never payload, envelope, subject, body, recipient or provider payload. Red-first server/adminBillingReviewOutbox.test.ts. Packet docs/plans/PAY-billing-review-outbox-read.md. No money path, send path, schema, migration, switch, environment key, dependency, price, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SENTRY-qa-traffic",
+      "title": "Our own headless QA walks mark the page before it boots and the client never reports from a marked page, so our checks stop filing production errors as user errors (D-1091)",
+      "row": "ROADMAP",
+      "packet": null,
+      "tier": 2,
+      "lane": "sentry-qa-traffic",
+      "branch": "agent/queue/sentry-qa-traffic",
+      "status": "done",
+      "syncedTo": "D-1091",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "note": "D-1091 (22 Dec 2026, rated 7/10): WEBAPP-2G was 1,747 events of TypeError: Failed to fetch from HeadlessChrome on a GitHub ubuntu-24.04 runner - the live-qa-signed-in walk, not a user. The walk sets window.__swQaTraffic = true with addInitScript before any page script and initClientSentry() returns without initializing when the marker is present; a real user hitting the identical failure still reports. Landed on main in PR #4586 (ad537dc75, merge 913a226ed); client/src/lib/sentry.ts:147 and client/src/lib/sentryQaTraffic.test.ts pin both directions. Registered done by the CEO review (D-515 stand-in) because D-1091 affects named this row and it did not exist."
     }
   ]
 }
