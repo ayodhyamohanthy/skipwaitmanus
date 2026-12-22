@@ -34325,7 +34325,7 @@
       "tier": 2,
       "lane": "agent-act-trust-score",
       "branch": "agent/queue/agent-act-trust-score",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36207,6 +36207,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
+    },
+    {
+      "id": "REFER-appshell-door",
+      "title": "The AppShell signed-out header \"Sign in\" on the referrer surfaces goes straight to the work-email sign-in instead of the employer-policy door: /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new link /sign-in?intent=referrer&returnTo=%2Freferrer-setup while /queue and /post-opportunity use /refer?returnTo=%2Freferrer-setup (D-508 (5), D-511 (1), D-973, D-1017, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-appshell-door.md",
+      "tier": 2,
+      "lane": "refer-appshell-door",
+      "branch": "agent/queue/refer-appshell-door",
+      "status": "todo",
+      "syncedTo": "D-1117",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "docs/plans/REFER-appshell-door.md",
+        "docs/plans/tasks/1382-REFER-appshell-door.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-508 (5), D-511 (1), D-973, D-1017, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5, 390x844, signed out): /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new header Sign in points at /sign-in?intent=referrer&returnTo=%2Freferrer-setup (the work-email sign-in), while /queue and /post-opportunity point at /refer?returnTo=%2Freferrer-setup (the door); on /referrer/find-candidates the page CTA goes to /refer?returnTo=%2Freferrer%2Ffind-candidates while the header beside it skips the door. Code read main e623838a9: client/src/components/AppShell.tsx:18,69 renders onReferrerSurface ? referrerSignInHref() : \"/sign-in\", while client/src/components/goal/GoalAppShell.tsx:6,65 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; isReferrerSurfacePath in client/src/lib/referrerSignIn.ts:33-35 covers /queue, /referrer*, /verify, /post-opportunity, /drives/new and /verified-history; AppShell-wrapped referrer routes are client/src/App.tsx:201,223,226,232,291,312,322,325; pins in client/src/components/appShell.test.tsx:126-133 and client/src/pages/loginRule.test.tsx:174-176. No open row or PR covers the door on AppShell (board and open PRs checked 22 Dec 2026): REFER-surface-signin-intent (D-721) is still todo but its fix (work-email sign-in in AppShell and the Find-candidates gate) is already on main (22e77301b) and its packet predates the door; REFER-door-remaining-entries (D-1017, PR #4452) explicitly left AppShell.tsx to D-721; REFER-door-invite-links (D-987) owns only AskInviteLink.tsx and RequestShare.tsx. Fix per packet docs/plans/REFER-appshell-door.md: in client/src/components/AppShell.tsx import referDoorHref instead of referrerSignInHref and render onReferrerSurface ? referDoorHref() : \"/sign-in\" for the signed-out menu (same rule as GoalAppShell.tsx:65), keeping the signed-in menu, the seeker /sign-in link and the shell's other behaviour unchanged; update the pins in client/src/components/appShell.test.tsx (referrer routes' Sign in is /refer?returnTo=%2Freferrer-setup, seeker route stays /sign-in) and client/src/pages/loginRule.test.tsx (AppShell source pin expects referDoorHref()); red-first tests; 390/1280 live readback. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-appshell-door.md."
     },
     {
       "id": "PUBLIC-chrome-touch-targets",
