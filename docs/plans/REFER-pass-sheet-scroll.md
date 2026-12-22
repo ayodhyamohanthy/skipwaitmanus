@@ -5,7 +5,7 @@
 | Task / tier | `REFER-pass-sheet-scroll` / Tier 2 |
 | Lane / branch | `refer-pass-sheet-scroll` / `agent/queue/refer-pass-sheet-scroll` |
 | Packet | `docs/plans/REFER-pass-sheet-scroll.md` |
-| Checked | main `6e7f42dbe`, D-1099 |
+| Checked | main `554bc4191`, D-1101 |
 | Depends on | none |
 
 ## Why
@@ -119,9 +119,9 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 - Playwright measurement on the dev server at 390x844, 360x780, 320x568 and 1280x900 with the exact
   `GoalSheet` classes and a 5-rule + 7-reason pass sheet.
 
-## Re-sync (D-1099)
+## Re-sync (D-1101)
 
-Re-synced 22 Dec 2026 against main `6e7f42dbe`, D-1099 (D-202). Newer decisions read in full:
+Re-synced 22 Dec 2026 against main `554bc4191`, D-1101 (D-202). Newer decisions read in full:
 
 - **D-1093** is the unblock ruling for `REFER-queue-pass-sheet-radiogroup` (the pass sheet's
   `role="group"` fix, PR #4461). It changes the sheet's role attribute only; the sheet's height,
@@ -133,9 +133,15 @@ Re-synced 22 Dec 2026 against main `6e7f42dbe`, D-1099 (D-202). Newer decisions 
 - **D-1098** is this row's registration decision; its evidence, rating and fix match this packet.
   No change.
 - **D-1099** retires `SEARCH-jobs-workday` under D-469; unrelated to the pass sheet. Unaffected.
+- **D-1096** records the deferred one-file-per-task-row migration (`docs/plans/assignments/<row-id>.json`)
+  and the `scripts/rebaseAssignmentRows.mjs` tool; it changes how rows are stored, not this packet's
+  fix, owns or acceptance. Unaffected.
+- **D-1101** (`AUTH-email-link-return`) carries the seeker's `returnTo` in the emailed sign-in link
+  and moves the signed-out ask draft to a one-hour device store; it touches the seeker sign-in path
+  and `askPrefill`, not `GoalSheet` or the pass sheets. Unaffected.
 
-No code, scope, owns or acceptance change; `syncedTo` set to `D-1099`.
+No code, scope, owns or acceptance change; `syncedTo` set to `D-1101`.
 
 ## Status
 
-- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22; re-synced to D-1099.
+- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22; re-synced to D-1101.

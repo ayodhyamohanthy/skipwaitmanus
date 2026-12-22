@@ -3,7 +3,7 @@
 Generated from `docs/decisions/D-<id>.md` by `scripts/decisions-index.mjs`. Never edit this file: a hand edit is
 reverted by the next generation, and `--check` fails when it is stale.
 
-157 decisions.
+158 decisions.
 
 | ID | Date | Title | Status | Affects |
 | --- | --- | --- | --- | --- |
