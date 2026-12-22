@@ -19931,7 +19931,7 @@
       "tier": 1,
       "lane": "group-email-day-claim",
       "branch": "agent/queue/group-email-day-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
