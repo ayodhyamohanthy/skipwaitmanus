@@ -12,6 +12,9 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
+import { fetchCompany } from "@/lib/companyDirectory";
+import { companySlugFromDomain } from "@shared/companies";
+import { noReferrerYetExplainer } from "@shared/referrerPresenceCopy";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
 import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
@@ -50,6 +53,7 @@ export default function GoalStart() {
   const [name] = useState(initialDraft?.name || "");
   const [preview, setPreview] = useState<JobLinkPreview>();
   const [previewing, setPreviewing] = useState(false);
+  const [waitingCompany, setWaitingCompany] = useState<{ domain: string; name: string }>();
   const [confirmedDomain, setConfirmedDomain] = useState("");
   const [previewError, setPreviewError] = useState("");
   const [retryNonce, setRetryNonce] = useState(0);
@@ -102,6 +106,24 @@ export default function GoalStart() {
   // wrong employer.
   const domainLooksValid = COMPANY_DOMAIN_SHAPE.test(confirmedDomain.trim());
   const previewIsCurrent = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl));
+  // #99 / D-439: explain a confirmed waiting path before the resume step, never infer it from a
+  // miss or a similar slug. This optional read does not slow or change Continue or private-link routing.
+  const hasPrivateReferral = Boolean(fastTrackCode || (fastTrackCompanySlug && fastTrackAlias));
+  const coverageDomain = previewIsCurrent && previewHasSafeEmployer && !hasPrivateReferral
+    ? preview?.companyDomain?.trim().toLowerCase() ?? "" : "";
+  useEffect(() => {
+    setWaitingCompany(undefined);
+    const slug = companySlugFromDomain(coverageDomain);
+    if (!slug) return;
+    const controller = new AbortController();
+    void fetchCompany(slug, controller.signal).then(company => {
+      if (!controller.signal.aborted && company.referrerPresence === "none"
+        && company.domains.some(domain => domain.trim().toLowerCase() === coverageDomain)) {
+        setWaitingCompany({ domain: coverageDomain, name: company.name });
+      }
+    }).catch(() => { /* Unknown coverage never becomes a waiting claim. */ });
+    return () => { controller.abort(); };
+  }, [coverageDomain]);
   const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
   const previewReason = preview ? sentence(preview.reason) : "";
   const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
@@ -182,6 +204,9 @@ export default function GoalStart() {
                     ? <>{previewReason}{previewReason ? " " : ""}Is this {companySuggestion.name}?</>
                     : <>{preview.reason} {preview.recoveryAction}</>}
             </StatusLine>
+          ) : null}
+          {coverageDomain && waitingCompany?.domain === coverageDomain ? (
+            <p aria-live="polite" className="mt-2 text-g-meta text-g-ink-2">{noReferrerYetExplainer(waitingCompany.name)}</p>
           ) : null}
           {reviewedEmployer && !preview ? (
             <StatusLine tone="pass">Company identified: {reviewedEmployer.name}</StatusLine>

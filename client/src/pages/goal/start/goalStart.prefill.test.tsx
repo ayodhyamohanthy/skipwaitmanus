@@ -39,6 +39,60 @@ describe("extension entry on the real Goal start page", () => {
     expect(readReferralDraft()?.targetUrl).toBe(LINK);
   });
 
+  it("explains a confirmed company with no verified referrer before the resume step, without blocking Continue", async () => {
+    enter(LINK);
+    const fetchMock = vi.fn(async (url: string) => url === "/api/job-link/preview"
+      ? Response.json(preview())
+      : Response.json({ company: { slug: "wipro", name: "Wipro", initials: "W", industry: "", location: "", functions: [], blurb: "", domains: ["wipro.com"], referrerPresence: "none" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalStart />);
+    await settle();
+    expect(fetchMock).toHaveBeenCalledWith("/api/companies/wipro", expect.anything());
+    expect(screen.getByText("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(go).toHaveBeenCalledWith("/request");
+  });
+
+  it.each([
+    { domain: "wipro.com", presence: "present" },
+    { domain: "different.example", presence: "none" },
+  ])("does not infer zero coverage from a different domain or an existing referrer ($domain $presence)", async ({ domain, presence }) => {
+    enter(LINK);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url === "/api/job-link/preview"
+      ? Response.json(preview())
+      : Response.json({ company: { slug: "wipro", name: "Wipro", initials: "W", industry: "", location: "", functions: [], blurb: "", domains: [domain], referrerPresence: presence } })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.queryByText(/nothing is spent until one can see it/)).toBeNull();
+  });
+
+  it("keeps Continue available while the optional company read is pending and aborts it on navigation", async () => {
+    enter(LINK);
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => url === "/api/job-link/preview"
+      ? Response.json(preview())
+      : new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const page = render(<GoalStart />);
+    await settle();
+    const detailsRead = fetchMock.mock.calls.find(([url]) => url === "/api/companies/wipro");
+    expect(detailsRead).toBeTruthy();
+    expect(screen.queryByText(/nothing is spent until one can see it/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(go).toHaveBeenCalledWith("/request");
+    page.unmount();
+    expect(detailsRead?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("does not look up public referrer coverage for a private fast-track handoff", async () => {
+    enter(LINK, "&fast=private-fixture");
+    const fetchMock = vi.fn(async () => Response.json(preview()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalStart />);
+    await settle();
+    expect(fetchMock.mock.calls).toHaveLength(1);
+    expect(screen.queryByText(/nothing is spent until one can see it/)).toBeNull();
+  });
+
   it("keeps a saved referral draft ahead of a new extension link", async () => {
     enter(LINK);
     const saved = "https://careers.wipro.com/jobs/previous";

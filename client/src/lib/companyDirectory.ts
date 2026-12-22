@@ -19,10 +19,10 @@ export const companyDirectoryKeys = {
   one: (slug: string) => ["company-directory", "company", slug] as const,
 };
 
-async function getJson(path: string, fallback: string, prefetched?: Promise<Response | null> | null): Promise<{ status: number; payload: Record<string, unknown> }> {
+async function getJson(path: string, fallback: string, prefetched?: Promise<Response | null> | null, signal?: AbortSignal): Promise<{ status: number; payload: Record<string, unknown> }> {
   let response: Response | null = prefetched ? await prefetched : null;
   if (!response) {
-    try { response = await fetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
+    try { response = await fetch(path, { credentials: "same-origin", ...(signal ? { signal } : {}) }); } catch { throw new Error(fallback); }
   }
   if (response.status === 404) return { status: 404, payload: {} };
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
@@ -37,8 +37,8 @@ export async function fetchCompanyDirectory(): Promise<CompanyDirectoryResponse>
   return parsed.data;
 }
 
-export async function fetchCompany(slug: string): Promise<PublicCompany> {
-  const { status, payload } = await getJson(`/api/companies/${encodeURIComponent(slug)}`, COMPANY_ERROR);
+export async function fetchCompany(slug: string, signal?: AbortSignal): Promise<PublicCompany> {
+  const { status, payload } = await getJson(`/api/companies/${encodeURIComponent(slug)}`, COMPANY_ERROR, undefined, signal);
   if (status === 404) throw new CompanyNotFoundError("This door doesn't lead anywhere");
   const parsed = companyDetailResponseSchema.safeParse(payload);
   if (!parsed.success) throw new Error(COMPANY_ERROR);
