@@ -51,6 +51,29 @@ trap 'rm -rf "$secrets_dir"' EXIT
 secrets_file="$secrets_dir/secrets.json"
 node "$(dirname "$0")/build-deploy-secrets.mjs" "$secrets_file"
 
+# DEPLOY-probe-the-product (coordinator, 22 Dec 2026): /api/health/ready answered 200 for release 008a46c8 at
+# 21:19 while /api/company-seo/directory/<slug> was serving 503 and pages were hanging. The health endpoint checks
+# that the container is up and the schema reconciled; it never touches the path that breaks, so gating a deploy on
+# it is gating on the container's opinion of itself. This probe asks the product instead: a real company-jobs route
+# that has to answer 200 with a body, and a real page that must not be the stale fallback.
+poll_product(){
+  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code
+  while (( SECONDS - start < timeout )); do
+    slug=$(curl -sS --max-time 20 ${hdr:+-H "$hdr"} "$base/api/companies" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const rows=Array.isArray(j)?j:(j.companies||j.items||[]);process.stdout.write(String(rows[0]?.slug||""))}catch{process.stdout.write("")}}' || true)
+    [[ -n "$slug" ]] || slug=stripe
+    code=$(curl -sS -o "$secrets_dir/dir.json" -w '%{http_code}' --max-time 25 ${hdr:+-H "$hdr"} "$base/api/company-seo/directory/$slug" 2>/dev/null || echo 000)
+    if [[ "$code" == 200 ]] && node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.exit(p&&typeof p==="object"&&Object.keys(p).length>0?0:1)' "$secrets_dir/dir.json" 2>/dev/null; then
+      echo "product probe: /api/company-seo/directory/$slug 200 with a body after $((SECONDS-start))s"
+      PRODUCT_SLUG="$slug"
+      return 0
+    fi
+    echo "product probe: /api/company-seo/directory/$slug HTTP=$code (waiting)"
+    sleep 10
+  done
+  echo "::error::A real company-jobs route never answered within ${timeout}s; this is the path a health check does not cover"
+  return 1
+}
+
 json_field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String((j.versions||[]).map(v=>v.version_id).filter(Boolean)[0]||""))}catch{process.stdout.write("")}})'; }
 
 current=$($WRANGLER deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const vs=j.versions||[];const full=vs.find(v=>Number(v.percentage)===100)||vs[0];process.stdout.write(String(full?.version_id||""))}catch{process.stdout.write("")}})')
@@ -82,6 +105,10 @@ if ! READY_TIMEOUT_SECONDS="$WARM_TIMEOUT_SECONDS" poll_cloudflare_readiness "$R
   exit 1
 fi
 echo "version $new answered $EXPECTED_SHA at 0% of traffic"
+# The health endpoint is not the product. The new version must also answer a real company-jobs route before it
+# takes a visitor.
+poll_product "https://skipwait.me" "Cloudflare-Workers-Version-Overrides: ${WORKER_NAME}=\"${new}\"" \
+  || { echo "::error::Release $EXPECTED_SHA answered its health endpoint but not a real company-jobs route; production stays on $current"; $WRANGLER versions deploy "${current}@100%" -y || true; exit 1; }
 
 # 4. Promote, keeping the previous version in the deployment at 0% so a rollback is one command.
 $WRANGLER versions deploy "${new}@100%" "${current}@0%" -y
@@ -120,6 +147,14 @@ set -e
 if (( ready_status == 0 )); then
   direct_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://skipwaitmanus.ayodhya-711.workers.dev/api/health/ready || true)
   [[ "$direct_status" == "404" ]] || { echo "::error::Public workers.dev origin returned $direct_status, expected 404"; exit 3; }
+  # A real page, not just the API: and it must not be the stale fallback the edge serves when a read fails.
+  page_headers="$secrets_dir/page.h"
+  page_code=$(curl -sS -D "$page_headers" -o "$secrets_dir/page.html" -w '%{http_code}' --max-time 25 "https://skipwait.me/explore/${PRODUCT_SLUG:-stripe}" || echo 000)
+  if [[ "$page_code" != "200" ]] || grep -qi '^x-skipwait-stale: 1' "$page_headers"; then
+    echo "::error::Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code$([[ -s "$page_headers" ]] && grep -qi '^x-skipwait-stale: 1' "$page_headers" && echo ' as the stale fallback'); rolling production back to $current"
+    $WRANGLER versions deploy "${current}@100%" -y || true
+    exit 1
+  fi
   echo "::notice::Release $EXPECTED_SHA is live on version $new; the previous version $current stays at 0% for rollback"
   exit 0
 fi
