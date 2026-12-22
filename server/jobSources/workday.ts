@@ -22,6 +22,49 @@ import { fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
 import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
 
 export const WORKDAY_PAGE_SIZE = 20;
+
+/**
+ * Workday rate-limits hard, and a throttled read is the employer telling us our rate is wrong rather than an error to
+ * retry (owner, 22 Dec 2026). The rules this file keeps:
+ *   - a 429 ends the read at once: no second attempt inside the request that earned it, ever;
+ *   - the wait is the provider's own Retry-After when it sent one, otherwise exponential with jitter;
+ *   - the wait is remembered PER HOST, because one host serves many employers - hammering one tenant gets the whole
+ *     host's range blocked and every employer on it goes dark at once, not just the one being read;
+ *   - a source that is still inside its wait finishes on a later sweep instead of fighting for it in this one;
+ *   - requests to a host are sequential (one page at a time), which is the in-flight cap.
+ */
+export const WORKDAY_BASE_BACKOFF_MS = 5_000;
+export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
+const hostThrottle = new Map<string, { until: number; strikes: number }>();
+
+/** When this host may next be read, 0 when it may be read now. */
+export function workdayHostReadyAt(host: string): number {
+  return hostThrottle.get(host.toLowerCase())?.until ?? 0;
+}
+
+/** Forget every host's wait. Tests only. */
+export function resetWorkdayThrottleForTests(): void {
+  hostThrottle.clear();
+}
+
+/** Record a refusal: the provider's own Retry-After wins, otherwise a jittered exponential backoff per host. */
+export function noteWorkdayThrottle(host: string, retryAfterMs: number | null | undefined, nowMs: number = Date.now()): number {
+  const key = host.toLowerCase();
+  const previous = hostThrottle.get(key)?.strikes ?? 0;
+  const strikes = Math.min(previous + 1, 10);
+  const exponential = Math.min(WORKDAY_BASE_BACKOFF_MS * 2 ** (strikes - 1), WORKDAY_MAX_BACKOFF_MS);
+  // Jitter keeps several sources on one host from coming back in lockstep after a shared refusal.
+  const jittered = Math.round(exponential * (0.75 + Math.random() * 0.5));
+  const wait = Math.max(0, Math.min(retryAfterMs ?? jittered, WORKDAY_MAX_BACKOFF_MS));
+  const until = nowMs + wait;
+  hostThrottle.set(key, { until, strikes });
+  return until;
+}
+
+/** A completed read clears the host's strikes, so a host that recovers is not punished for one bad minute. */
+export function clearWorkdayThrottle(host: string): void {
+  hostThrottle.delete(host.toLowerCase());
+}
 /** A page cap, not a total: the reader stops on a short page, so this only bounds a board that never ends. */
 export const WORKDAY_MAX_PAGES = 200;
 
@@ -116,7 +159,16 @@ export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): No
  */
 export async function fetchWorkdayJobBoard(
   source: { provider: string; boardToken: string; evidenceUrl?: string },
-  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"]; maxPages?: number; searchText?: string } = {}
+  opts: {
+    fetchImpl?: GuardedFetchOptions["fetchImpl"]; maxPages?: number; searchText?: string; now?: () => number;
+    /**
+     * The ids the caller already holds for this board. When every posting on the first page is already known, the
+     * board has nothing new at the top and the rest of the walk is skipped: that is what keeps an hourly sweep from
+     * re-reading a whole board every hour, and it is the same lever that keeps the rate limit out of reach. `total` is
+     * not used for this either, for the same reason it is not used to stop.
+     */
+    knownExternalIds?: readonly string[];
+  } = {}
 ): Promise<FetchJobBoardResult> {
   const target = workdayTargetOf(source.boardToken);
   const url = target ? workdaySearchUrl(target) : null;
@@ -126,12 +178,25 @@ export async function fetchWorkdayJobBoard(
   const searchText = opts.searchText ?? "";
   const jobs: NormalizedCatalogJob[] = [];
   const seen = new Set<string>();
+  const known = opts.knownExternalIds ? new Set(opts.knownExternalIds) : null;
   let bytes = 0;
   for (let page = 0; page < pages; page += 1) {
+    // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
+    // finishes on a later sweep rather than fighting for it in this one.
+    const now = opts.now?.() ?? Date.now();
+    const readyAt = workdayHostReadyAt(target.host);
+    if (readyAt > now) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
     const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, page * WORKDAY_PAGE_SIZE), {
       allowedHost: [target.host], fetchImpl: opts.fetchImpl,
     });
-    if (!read.ok) return page === 0 ? { ok: false, reason: read.reason } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    if (!read.ok) {
+      // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
+      if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) {
+        noteWorkdayThrottle(target.host, read.retryAfterMs, now);
+        return { ok: false, reason: "http_error", status: read.status, ...(read.retryAfterMs === undefined ? {} : { retryAfterMs: read.retryAfterMs }) };
+      }
+      return page === 0 ? { ok: false, reason: read.reason } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    }
     bytes += read.bytes;
     const postings = workdayPagePostings(read.payload);
     if (!postings) return page === 0 ? { ok: false, reason: "invalid_payload" } : { ok: true, notModified: false, jobs, bytes, etag: null };
@@ -139,8 +204,15 @@ export async function fetchWorkdayJobBoard(
       const job = workdayJobOf(target, posting);
       if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
     }
+    // Nothing new at the top of the board: the caller already holds every id on the first page, so the rest of the
+    // walk would only re-read rows it has. Stop here rather than paying for the whole board every sweep.
+    if (page === 0 && known && postings.length > 0 && postings.every(posting => {
+      const job = workdayJobOf(target, posting);
+      return job ? known.has(job.externalId) : true;
+    })) break;
     // The only stop that means anything: a page shorter than the page size. `total` is ignored on purpose.
     if (postings.length < WORKDAY_PAGE_SIZE) break;
   }
+  clearWorkdayThrottle(target.host);
   return { ok: true, notModified: false, jobs, bytes, etag: null };
 }
