@@ -55,7 +55,7 @@ export function AliasCaption({ aliasFor, className = "" }: { aliasFor?: Universa
 
 export interface UniversalSearchResultsProps {
   state: UniversalSearchState;
-  onOpenJobLink(slug: string, url: string): void;
+  onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void;
 }
 
 function JobLinkCard({ link, onOpen, marked }: { link: SearchJobLink; onOpen(slug: string, url: string): void; marked: boolean }) {
@@ -109,10 +109,13 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const { jobLink, jobs } = state;
   // A marked job's ask opens that post's own link (/ask?post=<id>&job=<link>), so the request carries the
   // post id (first look, or the poster alone with rules) and the composer reads its rules and cost first.
-  const askFor = (slug: string, url: string) => {
+  const askFor = (slug: string, url: string, job?: SearchJobHit) => {
     const opportunityId = markers.get(url);
     if (opportunityId !== undefined) { navigate(wallJobAskHref(opportunityId, url)); return; }
-    onOpenJobLink(slug, url);
+    // A row that carries its job widens the call; a resolved posting keeps the exact
+    // two-argument call every other caller and test pins.
+    if (job) onOpenJobLink(slug, url, job);
+    else onOpenJobLink(slug, url);
   };
   const location = state.location ?? "";
   // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;

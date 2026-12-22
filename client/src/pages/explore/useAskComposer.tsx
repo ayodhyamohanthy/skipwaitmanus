@@ -42,7 +42,7 @@ import {
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
 import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
-import type { CatalogJob } from "@shared/jobCatalog";
+import type { AskJobSelection } from "./askJobSelection";
 import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -313,14 +313,15 @@ export type AskComposer = {
   postRulesComplete: boolean;
   postRulesVersion: string | null;
   /** D-174: the careers-site catalog job this ask opened from, while it still applies. */
-  jobSelection: CatalogJob | null;
+  /** KEYWORD-ask: the catalog job this ask names, from a search row or a posted role. */
+  jobSelection: AskJobSelection | null;
   /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
   jobLinkPreview: JobLinkPreview | null;
   /** D-174: pick a posted role in place. Replaces the whole selection - a
    * linkless pick clears any stale link and identity from an earlier pick. */
   selectPost(selection: OpportunityAskSearch | null): void;
   /** D-174: pick a careers-site job in place. Clears any post selection. */
-  selectJob(job: CatalogJob | null): void;
+  selectJob(job: AskJobSelection | null): void;
   /** Fresh form for a new company; the resume carries unless clearResume is set. */
   resetForm(options?: { clearResume?: boolean }): void;
   /** Clear the terminal send view and error after the drawer has closed. */
@@ -471,7 +472,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // An unrelated directory draft never fills a newly picked worldwide company.
   const [startHandoff] = useState(() => readStartHandoff());
   const [postSelection, setPostSelection] = useState<OpportunityAskSearch | null>(() => discoveredCompany ? null : parseOpportunityAskSearch(typeof window === "undefined" ? "" : window.location.search));
-  const [jobSelection, setJobSelection] = useState<CatalogJob | null>(null);
+  const [jobSelection, setJobSelection] = useState<AskJobSelection | null>(null);
   // RULES-ask (D-517): the selected post's rules and version come from the same
   // company-page JSON the door read, so a post picked on the door shows the step
   // at once and /ask?post= reads the same shape. Posts without rules keep today's flow.
@@ -522,7 +523,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   };
 
   // D-174: pick a careers-site job in place. Picking a job clears any post.
-  const selectJob = (job: CatalogJob | null) => {
+  const selectJob = (job: AskJobSelection | null) => {
     if (job === null && jobSelection === null) return;
     setJobSelection(job);
     if (job) {
