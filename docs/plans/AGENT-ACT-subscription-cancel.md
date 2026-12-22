@@ -102,9 +102,6 @@ banded member their "Free plan" label and a Cancel renewal control on `/billing`
   404 with no active subscription, and 503 when the provider is unavailable.
 - **`scripts/llmsTxt.test.ts`**: add a pin test beside the credits route pins for the path, the `send`
   scope and the truthful person-only sentence (no "plan change stay person-only").
-- **`scripts/nextTaskDecisionFiles.test.ts`**: it pins `register.at(-1).id` to `D-1093` (the newest file
-  when it was written), so adding this decision file fails it; assert against the newest
-  `docs/decisions/D-<id>.md` file instead, keeping the D-082 and duplicate-id checks.
 - **This packet**: Status line and evidence.
 - **`docs/decisions/D-1097.md`**: the decision file (the register's table is frozen for appends).
 - **`docs/plans/tasks/1377-AGENT-ACT-subscription-cancel.json`** and
