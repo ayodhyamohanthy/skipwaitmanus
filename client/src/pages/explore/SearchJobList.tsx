@@ -14,7 +14,7 @@ export function ListUpdatedLine({ updatedAt, className = "mt-4 text-g-meta text-
 }
 
 /** One list of catalog jobs: the posting title, company, locations, honest presence label and one action. */
-export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {
+export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void }) {
   return (
     <div className="mt-4">
       {heading ? <h2 className="text-g-label text-g-ink">{label}</h2> : null}
@@ -28,7 +28,7 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
                 {markers.has(job.applyUrl) ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
-                <GoalButton variant="outline" aria-label={`Ask for a referral for ${job.title} at ${job.companyName}`} onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
+                <GoalButton variant="outline" aria-label={`Ask for a referral for ${job.title} at ${job.companyName}`} onClick={() => onOpenJobLink(job.companySlug, job.applyUrl, job)}>Ask for a referral</GoalButton>
               </div>
             </li>
           ))}
@@ -41,7 +41,7 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
  * D-441: with a location picked, jobs there come first under their own heading; with none there, one plain line
  * says so and the jobs elsewhere follow, so an answer is never silently empty or silently somewhere else.
  */
-export function LocatedJobs({ jobs, label, location, locationTotal, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; locationTotal?: number; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {
+export function LocatedJobs({ jobs, label, location, locationTotal, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; locationTotal?: number; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void }) {
   if (!location) return <JobList jobs={jobs} label={label} heading markers={markers} onOpenJobLink={onOpenJobLink} />;
   const here = jobs.filter(job => job.locationMatch === true);
   const elsewhere = jobs.filter(job => !here.includes(job));

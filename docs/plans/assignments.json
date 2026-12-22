@@ -1699,7 +1699,7 @@
       "tier": 2,
       "lane": "jobs-filters-company-sort",
       "branch": "agent/queue/jobs-filters-company-sort",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
@@ -6081,7 +6081,7 @@
       "tier": 1,
       "lane": "session-per-device-signout",
       "branch": "agent/queue/session-per-device-signout",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-437",
       "dependsOn": [
         "SESSION-revocation-migration"
@@ -6106,7 +6106,7 @@
         "server/schemaReconcile.test.ts",
         "server/_core/signOutLimit.ts"
       ],
-      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
+      "note": "Already built on main; closed as built 2026-12-23. Logout writes only a session-chain receipt (server/_core/sdk.ts:143-157 revokeSession -> revokeSessionChain) and never sessionsValidAfter, so other devices keep their sessions; all four sign-out paths use it (server/_core/otpLogin.ts:189, server/_core/workosAuth.ts:513 which revokes only its own hosted sid, server/_core/devAuth.ts:151, server/routers.ts:32). Sessions are 365-day sliding and renewed daily (server/_core/sdk.ts:10, server/_core/sessionRenewal.ts:9). Global cutoffs stay explicit and separate: server/db.ts:588 revokeUserSessions, called by password reset (server/db.ts:1514) and by revoke-others (server/accountSessions.ts:225). Pinned by server/_core/sdk.perDevice.test.ts:97 'refuses device A after logout while device B of the same person stays signed in' and its renewal/global-cutoff/TTL cases. Local run on main 7e8eeda: 5 files, 124 tests pass. The browser journey e2e/session-multi-device.e2e.ts exists but was not executed in this session.",
       "epic": "ROADMAP"
     },
     {
@@ -19972,6 +19972,28 @@
       "priorityBy": "D-614"
     },
     {
+      "id": "GROUP-notifications-presend-state",
+      "title": "Group Plan: a state written before the provider call lets a crash-before-send retry fast while a lost acknowledgement still cannot double-send",
+      "row": "GROUP",
+      "packet": "docs/plans/GROUP-plan-split.md",
+      "tier": 1,
+      "lane": "group-notifications-presend-state",
+      "branch": "agent/queue/group-notifications-presend-state",
+      "status": "todo",
+      "syncedTo": "D-1128",
+      "dependsOn": [
+        "GROUP-notifications"
+      ],
+      "owns": [
+        "server/groupPlanNotifications.ts",
+        "server/groupPlanNotifications.test.ts",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from GROUP-notifications (23 Dec 2026). The outbox records one state for both a claim that died before the provider call and a claim whose acknowledgement was lost, so the conservative day cap added by GROUP-notifications (a claimed attempt spends the recipient's UTC day, D-060) also delays a genuinely unsent activation by up to a day. Acceptance: a state written before the provider call distinguishes the two, a crash-before-send retries inside the same UTC day, a lost acknowledgement still cannot produce two accepted sends in one UTC day, the five-attempt cap and durable review are unchanged, and the day cap is re-proved against real MySQL with the lost-ack probe. Group switches stay off (GROUP_PLAN_ENABLED false).",
+      "epic": "GROUP"
+    },
+    {
       "id": "GROUP-recovery",
       "title": "Group Plan: reconcile paid allocations, refunds and cancellation with audited recovery and money checks",
       "row": "GROUP",
@@ -21233,7 +21255,7 @@
       "tier": 2,
       "lane": "trust-scoring-ui",
       "branch": "agent/queue/trust-scoring-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "TRUST-scoring-backend"
@@ -21249,7 +21271,7 @@
         "docs/plans/TRUST-two-sided-scoring.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-478 v1.1 Goal TrustScoreCard displaying referrals/requests vs landed interviews ratio, building-record state below 3, and non-blocking pre-send readiness check."
+      "note": "D-478 v1.1 Goal TrustScoreCard displaying referrals/requests vs landed interviews ratio, building-record state below 3, and non-blocking pre-send readiness check. | Built and closed 23 Dec 2026: the card was mounted on /referrer-home, /requests and /ask but had no test of its own; client/src/components/goal/trustScoreCard.test.tsx now pins that it renders nothing while TRUST_SCORING_ENABLED is off or the reader is signed out, shows the private ratios and the 0-100 score the server answered, says it is offline instead of pretending the score is missing, and offers a retry when the read fails. 5/5 pass."
     },
     {
       "id": "TRUST-scoring-release",
@@ -25627,7 +25649,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -28909,7 +28931,7 @@
       "tier": 2,
       "lane": "jobs-india-readable-boards",
       "branch": "agent/queue/jobs-india-readable-boards",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-749",
       "dependsOn": [],
       "owns": [
@@ -33093,7 +33115,7 @@
       "tier": 2,
       "lane": "p0-deploy-api-workflow-assert",
       "branch": "agent/queue/p0-deploy-api-workflow-assert",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-932",
       "dependsOn": [],
       "epic": "QUEUE",
@@ -36373,6 +36395,29 @@
       "priority": "P0",
       "priorityBy": "D-1128",
       "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: /api/companies measured 0.41s to 6.09s across minutes with no deploy; 23:42 answered 503 on 255 of 316 company pages for six minutes, then cleared. A concurrency-12 probe was running in that window, so whether our own load caused it is unproven; measure one in-flight request at a time."
+    },
+    {
+      "id": "CI-deploy-head-move",
+      "title": "CI and deploy: a docs-only push to main stops costing a full cycle, and a deploy that cannot move production fails loudly instead of reporting success",
+      "row": "CI",
+      "packet": "docs/plans/CI-deploy-head-move.md",
+      "tier": 2,
+      "lane": "ci-deploy-head-move",
+      "branch": "agent/queue/ci-deploy-head-move",
+      "status": "in-review",
+      "syncedTo": "D-1130",
+      "dependsOn": [],
+      "epic": "CI",
+      "owns": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy-api.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/deployTargetDecision.mjs",
+        "scripts/deployTargetDecision.test.ts",
+        "docs/plans/CI-deploy-head-move.md"
+      ],
+      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
     }
   ]
 }

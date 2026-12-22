@@ -30,6 +30,7 @@ import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
+import type { SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -37,6 +38,7 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
+import { askJobFromSearchHit, type AskJobSelection } from "./explore/askJobSelection";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
@@ -111,6 +113,7 @@ export default function Explore() {
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
+  const [askPendingJob, setAskPendingJob] = useState<AskJobSelection | null>(null);
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
@@ -279,10 +282,21 @@ export default function Explore() {
         ? "Clear the filters to see matching companies."
         : "Widen the name to see matches."
     : undefined;
-  const openJobLink = (slug: string, url: string) => {
+  // KEYWORD-ask: a result row carries the catalog job it answered with, so the request
+  // names that opening (its id is the handle the ask route resolves) instead of relying
+  // on the posting page being readable. A plain link with no hit keeps the URL path.
+  const openJobLink = (slug: string, url: string, job?: SearchJobHit) => {
     selectCompany(slug);
-    if (askControls.current) askControls.current.onUrlChange(url);
-    else setAskPendingUrl(url);
+    const selection = job ? askJobFromSearchHit(job) : null;
+    if (askControls.current) {
+      if (selection) askControls.current.selectJob(selection);
+      else askControls.current.onUrlChange(url);
+    } else {
+      // The drawer's chunk has not loaded yet: hold the job itself, not only its URL,
+      // so the first send still names the opening the row answered with.
+      setAskPendingUrl(url);
+      setAskPendingJob(selection);
+    }
   };
   const findCompany = () => {
     if (!query.trim()) return;
@@ -387,7 +401,8 @@ export default function Explore() {
             onAnother={another}
             controls={askControls}
             initialUrl={askPendingUrl}
-            onInitialUrlApplied={() => setAskPendingUrl(null)}
+            initialJob={askPendingJob}
+            onInitialUrlApplied={() => { setAskPendingUrl(null); setAskPendingJob(null); }}
           />
         </Suspense>
       ) : undefined}
@@ -397,7 +412,7 @@ export default function Explore() {
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
         <div className="mt-6 max-gdesk:mt-5">
-        <GoalNextStep reason="Search for your company, then request a referral.">
+        <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
               on / (Job link first, Search tagged BETA), so this dual bar is /explore's. */}
@@ -411,7 +426,7 @@ export default function Explore() {
               ) : (
                 <div data-testid="goal-search-input" className="relative">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
-                  <input type="search" aria-label="Search companies" value={query} placeholder="Job title, company or job link" onChange={event => updateQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
+                  <input type="search" aria-label="Job title, company or job link" value={query} placeholder="Job title, company or job link" onChange={event => updateQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
                 </div>
               )}
             </div>
@@ -606,7 +621,7 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       <input
         type="text"
         role="combobox"
-        aria-label="Search companies"
+        aria-label="Job title, company or job link"
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={listId}
