@@ -36352,7 +36352,7 @@
       "tier": 2,
       "lane": "p0-company-seo-resolver-cpu",
       "branch": "agent/queue/p0-company-seo-resolver-cpu",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1128",
       "dependsOn": [],
       "priority": "P0",
