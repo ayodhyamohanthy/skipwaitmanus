@@ -113,6 +113,9 @@ export type OpeningOnlyCompanyPage = { company: PublicCompany; opportunities: Pu
 
 export type CompanyIdentityRecord = { slug: string; name: string; initials: string };
 
+/** Availability is never computed for the public list (D-176): a set nothing is ever added to. */
+const NO_OPEN_COMPANIES: ReadonlySet<number> = new Set();
+
 export function createCompanyDirectory(source: CompanyDirectorySource) {
   // One candidate read per call; presence reuses the rows availability already loaded (no extra query).
   // One clock per lookup so availability and presence agree on work-email freshness (D-494/D-840).
@@ -130,7 +133,17 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
   return {
     /** Public list: no availability, no count, no presence (D-176, D-174 public-payload). */
     async list(): Promise<CompanyDirectoryResponse> {
-      const companies = (await load(record => record.status === "listed")).map(company => toPublicCompany(company));
+      // PERF-companies-list (owner, 22 Dec 2026): this payload carries no presence, no availability and no count, but
+      // it was built through loadWithPresence, which read every referrer candidate for every directory domain (a
+      // three-table join over profiles on an unindexed workEmailDomain) and their allocated slot counts, then threw
+      // both away. /api/companies measured 0.83-7.22s on nine cache-busted samples live, and those two queries are the
+      // whole difference between the list and a plain read of the two directory tables. A company's availability is
+      // internal (D-176) and no caller of this method reads it, so the list does not compute it: two reads, no join.
+      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const listed = records.filter(record => record.status === "listed");
+      const ids = new Set(listed.map(record => record.id));
+      const companies = assembleCompanies(listed, domains.filter(row => ids.has(row.companyId)), NO_OPEN_COMPANIES)
+        .map(company => toPublicCompany(company));
       return companyDirectoryResponseSchema.parse({ companies });
     },
     /** Public single company: adds referrerPresence, never availability (D-360 (5)/D-363). */

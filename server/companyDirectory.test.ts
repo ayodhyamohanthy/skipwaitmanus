@@ -49,6 +49,26 @@ describe("company directory availability", () => {
     expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
   });
 
+  // PERF-companies-list (owner, 22 Dec 2026): the public list carries no presence and no availability (D-176), yet it
+  // used to read every referrer candidate for every directory domain and their slot counts and then drop both. Those
+  // two queries are what made /api/companies slow; the list must not make them at all.
+  it("reads only the two directory tables, never the referrer joins", async () => {
+    const src = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 0 } });
+    const calls = { companies: 0, domains: 0, slots: 0 };
+    const counted: CompanyDirectorySource = {
+      loadCompanies: async () => { calls.companies += 1; return src.loadCompanies(); },
+      loadDomains: async () => { calls.domains += 1; return src.loadDomains(); },
+      loadReferrerCandidates: src.loadReferrerCandidates,
+      loadAllocatedSlotCounts: async ids => { calls.slots += 1; return src.loadAllocatedSlotCounts(ids); },
+    };
+    const listed = await createCompanyDirectory(counted).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(listed.companies.map(entry => entry.domains)).toEqual([["acme.com", "acme.co.uk"], ["beta.io"]]);
+    expect(src.candidateQueries).toEqual([]);
+    expect(calls).toEqual({ companies: 1, domains: 1, slots: 0 });
+    expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
+  });
+
   it.each([
     ["paused", referrer(10, "acme.com", { paused: true }), 0],
     ["unverified", referrer(10, "acme.com", { workEmailVerifiedAt: null }), 0],
