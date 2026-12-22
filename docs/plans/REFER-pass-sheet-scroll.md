@@ -5,7 +5,7 @@
 | Task / tier | `REFER-pass-sheet-scroll` / Tier 2 |
 | Lane / branch | `refer-pass-sheet-scroll` / `agent/queue/refer-pass-sheet-scroll` |
 | Packet | `docs/plans/REFER-pass-sheet-scroll.md` |
-| Checked | main `40b0c3351`, D-1092 |
+| Checked | main `6e7f42dbe`, D-1099 |
 | Depends on | none |
 
 ## Why
@@ -119,6 +119,23 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 - Playwright measurement on the dev server at 390x844, 360x780, 320x568 and 1280x900 with the exact
   `GoalSheet` classes and a 5-rule + 7-reason pass sheet.
 
+## Re-sync (D-1099)
+
+Re-synced 22 Dec 2026 against main `6e7f42dbe`, D-1099 (D-202). Newer decisions read in full:
+
+- **D-1093** is the unblock ruling for `REFER-queue-pass-sheet-radiogroup` (the pass sheet's
+  `role="group"` fix, PR #4461). It changes the sheet's role attribute only; the sheet's height,
+  `max-height` and scrolling are untouched, so this packet's fix and owns are unchanged.
+- **D-1094** registers `REFER-dialog-background-inert` for the `/referrer` sign-in and setup
+  dialogs (`GoalReferrer.tsx`), which are custom modals, not `GoalSheet`. Unaffected.
+- **D-1095** admits SmartRecruiters as a catalog provider (`JOBS-smartrecruiters`); unrelated to the
+  pass sheet. Unaffected.
+- **D-1098** is this row's registration decision; its evidence, rating and fix match this packet.
+  No change.
+- **D-1099** retires `SEARCH-jobs-workday` under D-469; unrelated to the pass sheet. Unaffected.
+
+No code, scope, owns or acceptance change; `syncedTo` set to `D-1099`.
+
 ## Status
 
-- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22.
+- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22; re-synced to D-1099.
