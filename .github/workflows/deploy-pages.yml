@@ -36,6 +36,10 @@ permissions:
   issues: write
   # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748).
   actions: read
+  # REL-web-target-verify (D-212): the deploy job records the target it deployed as release/web-target on
+  # the run's head commit, so the release reader and release verification compare the live web with the
+  # target, not the run's head_sha.
+  statuses: write
 
 jobs:
   # P1-deploy-green-gate (#748): nothing deploys until CI has passed on this exact
@@ -201,6 +205,21 @@ jobs:
             echo "attempt $i: SHA not live yet — waiting"; sleep 15
           done
           echo "SYNC FAILED: live site does not carry the pushed commit"; exit 1
+
+      # REL-web-target-verify (D-212): after REL-web-follows-api a Pages run deploys the commit the live API
+      # served when the run started (the target), not its own head_sha. Record the target on the run's head
+      # commit so the release reader and release verification compare the live web with what was deployed.
+      # Runs only after the live-site verification passed (the step above exits 1 on failure).
+      - name: Record the deployed web target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          gh api "repos/${GH_REPO}/statuses/${GITHUB_SHA}" \
+            -f state=success -f context=release/web-target \
+            -f description="${TARGET_SHA}" \
+            -f target_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Record sync status in workflow summary
         if: always()
