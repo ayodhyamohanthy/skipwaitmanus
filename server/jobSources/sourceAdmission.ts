@@ -104,8 +104,14 @@ export const ADMITTED_WORKDAY_TARGETS = [] as const;
  *   careers.wipro.com/sitemap.xml   200, 1.1 MB,  6,216 /job/ URLs, 5,108 carrying an India city or IND
  * The read is limited to the sitemap and the posting pages - no apply, no account, no form, nothing behind a login.
  * If either host's robots changes to disallow a path this reader uses, that host's admission is withdrawn.
+ *
+ * careers.capgemini.com, measured 22 Dec 2026: robots.txt is the same SuccessFactors shape - it allows /job/ and
+ * disallows /services/ - and its sitemap lists 6,331 posting URLs. A posting page answers 200 and carries the role in
+ * its own title ("Senior Data Engineer (AWS) Job Details | Capgemini"), which is exactly what this reader parses.
+ * Cognizant and ServiceNow were checked the same way and are NOT admitted: their job pages answer a Cloudflare
+ * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
  */
-export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com"] as const;
+export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com", "careers.capgemini.com"] as const;
 export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
