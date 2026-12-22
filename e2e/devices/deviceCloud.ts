@@ -63,13 +63,17 @@ export function browserStackCredentials(env: NodeJS.ProcessEnv = process.env): {
 export function deviceCapabilities(device: DeviceEntry, sessionName: string, env: NodeJS.ProcessEnv = process.env) {
   const { username, accessKey } = browserStackCredentials(env);
   const buildName = (env.DEVICE_BUILD_NAME ?? "").trim() || `skipwait-devices-${env.GITHUB_RUN_ID ?? "local"}`;
+  // The provider documents two capability shapes: WebKit devices take `os`/`os_version`/`device`, Chromium devices
+  // take `deviceName`/`osVersion` (docs: Playwright iOS and Playwright Android). Sending the wrong shape is rejected
+  // before the Playwright handshake, which reads as "Malformed endpoint".
+  const deviceCaps = device.engine === "webkit"
+    ? { os: device.os, ...(device.osVersion ? { os_version: device.osVersion } : {}), device: device.device }
+    : { ...(device.osVersion ? { osVersion: device.osVersion } : {}), deviceName: device.device };
   return {
     "browserstack.username": username,
     "browserstack.accessKey": accessKey,
     browser: device.browser,
-    os: device.os,
-    ...(device.osVersion ? { os_version: device.osVersion } : {}),
-    device: device.device,
+    ...deviceCaps,
     realMobile: "true",
     project: "skipwait-live-devices",
     buildName,
@@ -93,8 +97,18 @@ export async function openDevice(
   const engine: BrowserType = device.engine === "webkit" ? webkit : chromium;
   const capabilities = deviceCapabilities(device, sessionName, env);
   const wsEndpoint = `wss://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(capabilities))}`;
-  // A real device can queue behind other sessions on a small plan, so the connect gets its own generous budget.
-  return engine.connect(wsEndpoint, { timeout: 240_000 });
+  try {
+    // A real device can queue behind other sessions on a small plan, so the connect gets its own generous budget.
+    return await engine.connect(wsEndpoint, { timeout: 240_000 });
+  } catch (error) {
+    // Playwright reports a rejected capability as "Malformed endpoint" and hides the provider's own words. Ask the
+    // same endpoint over https once and carry the provider's answer into the failure, so the next run names the cause
+    // instead of guessing at it.
+    const detail = await fetch(`https://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(capabilities))}`, {
+      signal: AbortSignal.timeout(20_000),
+    }).then(async response => `HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`).catch(() => "no answer");
+    throw new Error(`${(error as Error)?.message ?? error} [provider said: ${detail}]`);
+  }
 }
 
 /**
