@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-subscription-cancel",
   "branch": "agent/queue/agent-act-subscription-cancel",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1097",
   "dependsOn": [],
   "epic": "ROADMAP",
