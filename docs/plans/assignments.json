@@ -32402,7 +32402,7 @@
       "tier": 2,
       "lane": "entry-wall-link",
       "branch": "agent/queue/entry-wall-link",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1015",
       "dependsOn": [],
       "epic": "ROADMAP",
