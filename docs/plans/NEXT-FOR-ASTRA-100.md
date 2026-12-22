@@ -1,8 +1,8 @@
 # Build queue: 100 verified build rows
 
-Ten groups of ten. Every row is a slice of an outcome the owner already owns, produces working code
+Ten groups. The honest total is 67 rows, not 100. Every row is a slice of an outcome the owner already owns, produces working code
 on its own, names the files that must exist, and carries a one-line check. Every identifier below was
-searched on main `037648f4f` with `git grep -li` and returned nothing.
+searched on main `7eee151266` with `git grep -li` and returned nothing, and none of the 67 paths exists in that tree.
 
 Every row names the outcome a person would notice, in the row itself. A row that cannot name one is
 not in this file.
@@ -11,7 +11,9 @@ Take the highest row that is free. P0 first, then P1, then P2. Inside a tier the
 the most others comes first. Run the row's check before you write: `MISSING` means it is still free.
 
 Rules: work on the row's own branch, keep the row's required checks, run the row's own tests before
-pushing, report the branch head. Nothing to main while the push freeze stands. Do not change a price,
+pushing, report the branch head. Nothing to main while the push freeze stands. Main now requires the
+typecheck status check (`7eee151266`), so a landing needs that check green; a lane that cannot run
+typecheck locally must say so instead of claiming it. Do not change a price,
 a band or a threshold; take the value from existing config or stop and ask.
 
 ---
