@@ -387,7 +387,7 @@ export const profiles = mysqlTable("profiles", {
   defaultResumeAttachmentId: int("defaultResumeAttachmentId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [uniqueIndex("profiles_user_id_unique").on(table.userId), uniqueIndex("profiles_handle_unique").on(table.handle)]);
+}, table => [uniqueIndex("profiles_user_id_unique").on(table.userId), uniqueIndex("profiles_handle_unique").on(table.handle), index("profiles_work_email_domain_idx").on(table.workEmailDomain)]);
 
 export const workItems = mysqlTable("workItems", {
   id: int("id").autoincrement().primaryKey(),
