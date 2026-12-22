@@ -106,3 +106,4 @@ login method, identity, privacy, legal-text or ranking-order change.
   build; the standing blocked report `afe94fa50` is cleared by the D-1023 evidence.
 - REFER-queue-pass-sheet-radiogroup: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/refer-queue-pass-sheet-radiogroup.
 - REFER-queue-pass-sheet-radiogroup: in progress — takeover by DeepSeek V4.1 Flash · a41f — 2026-12-22 — branch agent/queue/refer-queue-pass-sheet-radiogroup; prior head f30bfa16b failed the e2e journey on the stale `radiogroup` locator at `e2e/queue-attestation.e2e.ts:34`.
+- REFER-queue-pass-sheet-radiogroup: in progress — takeover by DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/refer-queue-pass-sheet-radiogroup; merged latest origin/main to clear the shared-file drift on the queue gate and re-ran the gate.
