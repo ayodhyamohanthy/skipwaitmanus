@@ -35606,7 +35606,7 @@
       "lane": "agent-act-quote",
       "branch": "agent/queue/agent-act-quote",
       "status": "todo",
-      "syncedTo": "D-1077",
+      "syncedTo": "D-1080",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35647,6 +35647,59 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-030, D-494, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f, API 62eec4c47), Playwright at 390 on /sign-in?intent=referrer&returnTo=%2Fqueue: Sign in with password instead -> Forgot password? links to /forgot-password with no intent; /forgot-password's Back to sign in links to /sign-in (seeker default) and the field is labelled Account email with 'Enter the email you use for SkipWait.'; the emailed reset link is /reset-password?token=<token> with no intent (server/passwordLinks.ts:24-28), the reset page's Go to sign in (GoalResetPassword.tsx:138) and Back to sign in (:175) link to /sign-in, and the reset confirm for a work-email account returns redirectTo '/sign-in' (server/passwordResetRoutes.ts:22,86-89) which the client ignores anyway (GoalResetPassword.tsx:105-107). Code read (main 392abb73a): ReferrerPasswordForm.tsx:67 <Link href='/forgot-password'>; GoalForgotPassword.tsx:55 back /sign-in, :67 sent Back to sign in /sign-in, :74 Account email; GoalResetPassword.tsx:130 invalid Send a new link /forgot-password, :138 Go to sign in /sign-in, :175 back /sign-in; passwordLinks.ts:24-28 passwordResetLink(origin, token) has no intent while requestWorkosPasswordReset knows emailStanding === 'referrer_work_email' at :42; passwordResetRoutes.ts:22 sendResetDone redirectTo. No open row or PR covers it: AUTH-reset-link-preflight (done) is the retired preflight; AUTH-reset-two-emails (owner) is the WorkOS dashboard URL; D-048-p3-signin (done) is the goal pages; REFER-password-signin-landing (done) is the password sign-in landing; REFER-otp-landing-repeat (D-990, PR #4526) is the code landing marker; REFER-signin-dialog-phone-action (D-1078) is the phone dialog fold; REFER-surface-signin-intent (D-721) is the signed-out shell menu and Find-candidates gate. Fix per packet docs/plans/REFER-password-reset-intent.md: carry intent=referrer from ReferrerPasswordForm's Forgot password link, through GoalForgotPassword and GoalResetPassword (back/sent/go-to-sign-in links use referrerSignInHref(); work-email label/reason when intent=referrer; invalid Send a new link keeps the intent), add intent=referrer to passwordResetLink only when emailStanding is referrer_work_email, and return redirectTo '/sign-in?intent=referrer' for the work-email reset branch; red-first tests in client/src/pages/signInGoal.test.tsx and server/passwordReset.test.ts. No login method, password policy, WorkOS call, email copy, route path, API shape, schema, migration, switch, environment key, dependency, price, money, identity, privacy or legal-text change; the forgot answer stays neutral. Packet docs/plans/REFER-password-reset-intent.md."
+    },
+    {
+      "id": "QUALITY-signed-in-routes-identity",
+      "title": "The remaining signed-in routes (/requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives, /referrer/impact, /messages, /notifications, /onboarding, /profile, /radar, /warm-paths, /work, /wallet, /request, /thread, /invite, /admin-review, /approve, /assistants, /agents, /connect-assistant, /developer-console, /alerts, /referral-proof, /share-target, /groups/claim, /groups/permissions, /drives/new, /employer/billing, /employer/opportunities, /employer/talent) still serve the home shell title, description, canonical https://skipwait.me/ and home JSON-LD with no noindex on a plain HTTP fetch: give each its own truthful HTML metadata and facts (D-443, D-528, D-430, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-signed-in-routes-identity.md",
+      "tier": 2,
+      "lane": "quality-signed-in-routes-identity",
+      "branch": "agent/queue/quality-signed-in-routes-identity",
+      "status": "todo",
+      "syncedTo": "D-1078",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/publicRoutes.ts",
+        "scripts/prerender-public-pages.tsx",
+        "functions/_middleware.ts",
+        "scripts/agentReadPublicPages.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "docs/plans/QUALITY-signed-in-routes-identity.md",
+        "docs/plans/tasks/1369-QUALITY-signed-in-routes-identity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live web d4bf1111f, API 62eec4c47): plain HTTP fetches of /requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives and /referrer/impact each return <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and no robots meta; the dynamic token routes (/conversation/:requestId, /email-review/:linkToken, /company/dashboard/:slug, /r/:token, /request-share/:token, /share-card/:token, /w/:token, /proof/:token, /history/:token, /appeal/:token, /refer/:companySlug/:vanityAlias, /fast/:linkCode, /circles/join/:code, /groups/claim/:token, /jobs/:jobPath, /p/:handle, /explore/:slug, /companies/:domain, /admin/approvals/:kind/:id, /admin/users/:id/support, /thread/:requestId, /drive/:driveSlug) answer the same shell; only /request-share/ and /proof/ carry X-Robots-Tag: noindex in functions/_middleware.ts:351-354. Code read 22 Dec 2026 (main 6bc9aa234): shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the 41 static signed-in routes; scripts/prerender-public-pages.tsx entrySnapshots() has no snapshot for them; scripts/agentReadPublicPages.test.ts INFO/ENTRY/NEWER_ENTRY cover 19 routes; client/src/lib/seo.ts:101 applyPageTitle sets only title and og:title, so the canonical and description stay the landing ones after hydration too; QUALITY-public-agent-read (D-528) covered 15 public/entry routes, QUALITY-newer-routes-identity (D-1054) covered /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link, and QUALITY-referrer-routes-identity (open PR #4560) covers /queue, /referrer-home and /referrer-setup. Fix per packet docs/plans/QUALITY-signed-in-routes-identity.md: add the 41 static signed-in routes to ENTRY_ROUTES (noindex, not in the sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; in functions/_middleware.ts set X-Robots-Tag: noindex, follow for every known route not in PUBLIC_ROUTES or ENTRY_ROUTES (dynamic token routes and /admin/* pages), keeping /request-share/ and /proof/ as they are; extend scripts/agentReadPublicPages.test.ts with the static routes and keep scripts/seoRouteCoverage.test.ts green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; do not add the DEV-only /components showcase. Packet docs/plans/QUALITY-signed-in-routes-identity.md."
+    },
+    {
+      "id": "SEEKER-dialog-trigger-state",
+      "title": "Five seeker dialog triggers (Share this request, Invite someone you know, Invite a colleague, Record outcome/Correct, Choose companies and roles) open a dialog or sheet without aria-haspopup=\"dialog\" or aria-expanded, unlike the referrer pass buttons and GoalDecisionBar (D-153, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-dialog-trigger-state.md",
+      "tier": 2,
+      "lane": "seeker-dialog-trigger-state",
+      "branch": "agent/queue/seeker-dialog-trigger-state",
+      "status": "todo",
+      "syncedTo": "D-1077",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/requests/RequestShareSheet.tsx",
+        "client/src/components/requests/AskInviteSheet.tsx",
+        "client/src/components/requests/CoverageInviteSheet.tsx",
+        "client/src/components/outcomes/OutcomePanel.tsx",
+        "client/src/components/requests/OpenToReferralsPrompt.tsx",
+        "client/src/components/requests/RequestShareSheet.test.tsx",
+        "client/src/pages/myRequests.invite.test.tsx",
+        "client/src/components/requests/coverageInviteSheet.test.tsx",
+        "client/src/components/outcomes/outcomePanel.test.tsx",
+        "client/src/components/requests/openToReferralsPrompt.test.tsx",
+        "docs/plans/SEEKER-dialog-trigger-state.md",
+        "docs/plans/tasks/1373-SEEKER-dialog-trigger-state.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md."
     }
   ]
 }
