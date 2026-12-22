@@ -39,6 +39,7 @@ import {
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
+import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
@@ -739,6 +740,19 @@ export type SeekerAgentRouteDeps = {
     save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
     getLanguage: (userId: number) => Promise<LanguageCode | null>;
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted
+   * sessions (`list` and `revoke` from the shared account-session helpers in
+   * server/accountSessions.ts), always on the grant owner's user id; the
+   * ownership check, pending-proof cancellation, provider revoke and
+   * `account.session_revoked` audit record stay single-sourced. Optional so an
+   * older caller answers 503 until wired.
+   */
+  accountSessions?: {
+    available: () => boolean;
+    list: (userId: number) => Promise<Array<{ id: string; device: string; lastActive: string | null; signedInAt: string | null }>>;
+    revoke: (userId: number, sessionId: string) => Promise<{ revoked: 1; pendingProofsCancelled: number }>;
   };
   /**
    * D-443 (2), D-905 (AGENT-ACT-open-referrals): the person's own Open to
@@ -4840,6 +4854,63 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
       return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+  });
+
+  // ---- AGENT-ACT-account-sessions (D-443 (2)): the grant owner's own signed-in devices ----
+  // The same active hosted sessions the person's Settings -> Account page lists, through the
+  // shared account-session helpers. Any live grant may list them; signing one out needs the
+  // `send` scope. The agent never gets a `current` flag (a grant is not a hosted device session)
+  // and "Sign out everywhere else" stays in the person's own signed-in session.
+  const accountSessionsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const accountSessionsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.sessionManagementUnavailable });
+
+  app.get("/api/agent/v1/account/sessions", accountSessionsLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.account_sessions_list");
+    if (!grant) return;
+    if (!deps.accountSessions || !deps.accountSessions.available()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_sessions_list", outcome: "failure" });
+      return accountSessionsUnavailable(res);
+    }
+    try {
+      const sessions = await deps.accountSessions.list(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_sessions_list", outcome: "success" });
+      return noStore(res).json({ sessions, note: LAG_NOTE });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_sessions_list", outcome: "failure" });
+      return accountSessionsUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/account/sessions/:sessionId/revoke", accountSessionsLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.account_session_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.sessionsScope });
+    }
+    if (!deps.accountSessions || !deps.accountSessions.available()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "failure" });
+      return accountSessionsUnavailable(res);
+    }
+    const sessionId = String(req.params.sessionId ?? "").trim();
+    if (!sessionId || sessionId.length > 255) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.sessionNotAvailable });
+    }
+    try {
+      const result = await deps.accountSessions.revoke(grant.userId, sessionId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "success", detail: `pendingProofsCancelled:${result.pendingProofsCancelled}` });
+      return noStore(res).json({ revoked: 1, pendingProofsCancelled: result.pendingProofsCancelled, note: LAG_NOTE });
+    } catch (error) {
+      if (error instanceof AccountSessionServiceError && error.code === "not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.sessionNotAvailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "failure" });
+      return accountSessionsUnavailable(res);
     }
   });
 

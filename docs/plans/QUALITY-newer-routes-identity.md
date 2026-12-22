@@ -58,6 +58,9 @@ D-153 truth, D-437 10/10). No open row or pull request covers it (board and open
 - **`scripts/agentReadPublicPages.test.ts`**: extend `ENTRY` with the four routes and add the plain-fetch
   assertions (own title, canonical, h1, facts, matching JSON-LD, `noindex, follow`, absent from the
   sitemap); keep the existing 15-route assertions green.
+- **`scripts/prerenderOutput.test.ts`**: list nested prerendered HTML files (a directory walk, so the
+  new nested entry pages `/company/claim`, `/referrer/find-candidates` and `/referrer/wall-link` count);
+  keep the shell-file exclusions and every other assertion unchanged.
 - **`client/src/pages/CompanyClaim.test.tsx`** (red first): rendering `/company/claim` sets
   `document.title` to "Claim your company · skipwait.me" and the canonical to
   `https://skipwait.me/company/claim`; the dashboard route sets its own title and noindex, not the home
@@ -149,4 +152,4 @@ re-sync; it is a docs-only packet and stamp update.
 
 ## Status
 
-- QUALITY-newer-routes-identity: todo — registered by CEO review (D-1054) — 2026-12-22.
+- QUALITY-newer-routes-identity: done — 5725a1b26 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 81e0 — 2026-12-22 — branch agent/queue/quality-newer-routes-identity. `shared/publicRoutes.ts` `ENTRY_ROUTES` now declares `/company/claim`, `/circles`, `/referrer/find-candidates` and `/referrer/wall-link` (truthful titles, descriptions 125-159 chars); `scripts/prerender-public-pages.tsx` `entrySnapshots()` writes each route's own h1, facts, title, description, canonical, WebPage/breadcrumb JSON-LD and `noindex, follow`; `client/src/pages/CompanyClaim.tsx` calls `applySeo` for `/company/claim` (title, description, canonical, `noindex, follow`) and for `/company/dashboard/:slug` (own title, `noindex, nofollow`, `canonicalUrl: null`). Red-first: the four new snapshot tests and both `CompanyClaim.test.tsx` SEO tests failed before (6 failures, 28 pass), and pass after (34/34); focused `agentReadPublicPages` + `CompanyClaim` + `prerenderPublicPages` + `seoRouteCoverage` 83/83, `prerenderOutput` 48/48; `pnpm check`, design-token audit, migration lint, deploy triggers, queueJsonCanonical, taskRows and `pnpm build` pass; built `dist/public/company/claim.html`, `circles.html`, `referrer/find-candidates.html` and `referrer/wall-link.html` each carry their own title, canonical and `noindex, follow`. Live plain-HTTP readback after deploy remains. MAKE GREEN (22 Dec 2026): main's `P0-company-seo-directory-cache` (PR #4524, `eb81f4772`) landed the company SEO fresh-read confirmation that fixes the red `e2e/referral-title` test; this branch merges that fix and carries no duplicate server change.

@@ -2589,6 +2589,10 @@ export const billingReviewOutbox = mysqlTable("billingReviewOutbox", {
   acceptedAt: timestamp("acceptedAt", { fsp: 3 }),
   providerMessageId: varchar("providerMessageId", { length: 255 }),
   lastError: varchar("lastError", { length: 80 }),
+  // PAY-invoice-reconcile (owner, 22 Dec 2026): what closed a parked row, or why it is still parked. A row closed
+  // without its evidence is the same silence in a different place, so the note names the record and the field.
+  resolution: varchar("resolution", { length: 200 }),
+  resolvedAt: timestamp("resolvedAt", { fsp: 3 }),
   createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
 }, table => [uniqueIndex("billing_review_obligation_unique").on(table.obligationKey), index("billing_review_due_idx").on(table.status, table.nextAttemptAt, table.id)]);
 
