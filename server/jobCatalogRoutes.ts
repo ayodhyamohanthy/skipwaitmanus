@@ -134,11 +134,11 @@ async function readBoardOnce(input: { provider: string; boardToken: string; evid
  */
 export const BOARD_READ_TIMEOUT_MS = 20_000;
 async function readBoardWithin(
-  read: Promise<{ ok: boolean; jobs: number; reason?: string }>,
+  read: Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>,
   timeoutMs: number,
-): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+): Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<{ ok: false; jobs: 0; reason: string }>((resolve) => {
+  const timeout = new Promise<{ ok: false; jobs: 0; reason: string; detail?: string }>((resolve) => {
     timer = setTimeout(() => resolve({ ok: false, jobs: 0, reason: `the board did not answer within ${Math.round(timeoutMs / 1000)} seconds` }), timeoutMs);
   });
   try {
