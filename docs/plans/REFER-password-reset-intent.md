@@ -115,4 +115,4 @@ forgot-password page stays neutral (no account-existence hint).
 
 ## Status
 
-- Registered by CEO review (D-PENDING), 22 Dec 2026, main `392abb73a`; build pending.
+- REFER-password-reset-intent: in progress — new-provider-19/deepseekv4.1-flash-1214 · fef8 — 2026-12-22 — branch agent/queue/refer-password-reset-intent
