@@ -1718,9 +1718,9 @@ async function state({ withRelease = false } = {}) {
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
   } catch (e) { noteGithubError(e); }
-  // Any failed read that leaves the picture incomplete degrades, not only a spent allowance: a 401, a proxy refusal
-  // and an exhausted hour all leave a session with no way to read the queue, and the queue is in git.
-  if ((rateLimitErr || githubFailed) && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
+  // Only a spent allowance degrades. A 500 or a thrown read keeps its STOP: that is a broken answer, not a queue
+  // nobody can afford to read, and nextTaskSingleFlight and nextTaskCliOutputDrain both pin the STOP on purpose.
+  if (rateLimitErr && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
     // PICKER-git-queue (coordinator, 22:57 22 Dec 2026): "the picker reads its task queue from GitHub over the API,
     // so when the allowance is gone every agent waits. Point that read at git instead, which costs nothing and
     // cannot run out." The queue is in git already - the task list, the branches, the claim markers - so a session
