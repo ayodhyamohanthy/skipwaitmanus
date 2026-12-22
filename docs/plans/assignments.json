@@ -19773,7 +19773,7 @@
       "tier": 1,
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-schema"
@@ -19852,7 +19852,7 @@
       "tier": 1,
       "lane": "group-payments",
       "branch": "agent/queue/group-payments-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-checkout"
@@ -34579,10 +34579,10 @@
       "tier": 1,
       "lane": "jobs",
       "branch": "agent/bug/job-source-create-bounded",
-      "status": "in-review",
+      "status": "owner",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner."
     },
     {
       "id": "P1-phone-menu-panel-viewport",
@@ -34592,10 +34592,10 @@
       "tier": 1,
       "lane": "phone",
       "branch": "agent/bug/phone-menu-panel-viewport",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390."
+      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4333 merged; Playwright at 320/360/390 on /how-it-works shows the open Menu panel inside the viewport (x=16, width 288/328/358, right edge 304/344/374 <= width). Marked done."
     },
     {
       "id": "P1-ask-link-reachability-line",
@@ -34605,10 +34605,10 @@
       "tier": 1,
       "lane": "ask-link",
       "branch": "agent/bug/ask-link-reachability-line",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all."
+      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4329 merged; Playwright at 390 on /ask shows jobs.sap.com -> \"Matches SAP’s careers site\" and tesla.com/careers -> \"Matches Tesla’s careers site\", with no \"We could not reach this job link\" line. Marked done."
     },
     {
       "id": "REFER-verify-429-wait-copy",
@@ -34912,7 +34912,7 @@
       "tier": 2,
       "lane": "ask-usable-while-signin",
       "branch": "agent/bug/ask-usable-while-signin-resolves",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/ASK-usable-while-signin.md",
@@ -34921,7 +34921,7 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1024",
-      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns."
+      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4377 merged; Playwright at 360 with auth.me delayed 5 s shows the job-link input visible and enabled while sign-in is pending, the status \"Checking sign-in — fill this in now; sending waits for it.\", the cost line \"The cost and your balance show once sign-in is checked.\", the send button disabled as \"Checking sign-in…\", and the All companies back link present. Marked done."
     },
     {
       "id": "PERF-first-api-cold-start",
@@ -36207,6 +36207,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
+    },
+    {
+      "id": "REL-api-sample-truth",
+      "title": "One /api/health answer names a container instance, not the release: the web deploy target reads until it sees the commit refs/tags/api-runtime names, and a served API that is an ancestor of that tag is a rollout in flight for a bounded window (light 5 not-green, not red) instead of holding every landing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-api-sample-truth.md",
+      "tier": 2,
+      "lane": "rel-api-sample-truth",
+      "branch": "agent/queue/rel-api-sample-truth",
+      "status": "todo",
+      "syncedTo": "D-1119",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/rollbackTarget.mjs",
+        "scripts/nextTaskReleaseCore.mjs",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/rollbackTarget.test.ts",
+        "scripts/nextTaskRelease.test.ts",
+        "docs/plans/REL-api-sample-truth.md",
+        "docs/plans/tasks/1383-REL-api-sample-truth.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-434, D-437, D-153, D-200; D-1119, D-1113, D-1106, D-212, D-520 (5)): measured 22 Dec 2026 UTC — refs/tags/api-runtime named a1ab409da (target dated 13:07:45Z) while Deploy Web run #1724 (head 4653cc59e) recorded release/web-target b61c9ccf at 13:37:11Z from a single /api/health/ready sample taken at ~13:28Z, and the live web has carried b61c9ccf since; the same endpoint answered a1ab409da state=ready at 13:44:24Z. Two answers naming different commits nine minutes apart means more than one container version answers during a rollout, so one sample names an instance, not the release (scripts/rollbackTarget.mjs web-target is one fetch; liveApiCommit accepts any 200 ready). Between those reads the picker printed 'live release b61c9ccf is red on light 5; only a registered release fix or a documentation-only pull request lands', and the green PRs #4354 and #4424 reported themselves held by that light. A red light 5 bounds every non-docs landing (D-212/D-520 (5)), so a reader that calls a proceeding rollout breakage stops the queue's output while builds stay green. Fix per packet docs/plans/REL-api-sample-truth.md: web-target samples up to 5 times over 60s and takes the newest answer that is equal to or an ancestor of the api-runtime tag (never a commit off the tag's line, still fail-closed when unreadable); in nextTaskReleaseCore.mjs the API half of light 5 is green when served equals the tag, unknown when served is an ancestor and the newest Deploy API run is younger than 60 minutes, red when off the tag's line or when the ancestor outlives the window; ancestry decided with local git merge-base --is-ancestor so no GitHub read is added (D-1113); red-first tests in the existing scripts/rollbackTarget.test.ts and scripts/nextTaskRelease.test.ts. Web identity, release/verified, releaseLandingHold and the docs-only path are unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REL-api-sample-truth.md."
     },
     {
       "id": "REFER-appshell-door",
