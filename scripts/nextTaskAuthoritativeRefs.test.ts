@@ -13,7 +13,7 @@ const A = "agent/queue/a";
 interface Mutation { ref?: string; sha?: string; unavailable?: boolean; repeat?: boolean; subject?: string; }
 interface RunOptions { args?: string[]; mutation?: Mutation; mutations?: Mutation[]; reject?: string; rejectAs?: string; failUnshallow?: boolean; }
 
-function fixture(mainOnly = true) {
+function fixture(mainOnly = true, decisions: string[] = []) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "authoritative-refs-"));
   const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
   const attempts = path.join(dir, "pushes.json"), mutationsFile = path.join(dir, "mutations.json");
@@ -30,7 +30,7 @@ function fixture(mainOnly = true) {
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
   writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task("A"), task("W")] }));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
-    "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
+    "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ...decisions, ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
   const head = git("rev-parse", "HEAD");
   const marker = (ref: string, subject: string, parent = head, old = false) => {
@@ -109,8 +109,8 @@ globalThis.fetch = async input => {
   return { dir, work, remote, git, head, marker, remoteTip, remoteSet, setRemote, config, run, pushes, attempts };
 }
 
-function check(test: (f: ReturnType<typeof fixture>) => void, mainOnly = true) {
-  const f = fixture(mainOnly);
+function check(test: (f: ReturnType<typeof fixture>) => void, mainOnly = true, decisions: string[] = []) {
+  const f = fixture(mainOnly, decisions);
   try { test(f); } finally { rmSync(f.dir, { recursive: true, force: true }); }
 }
 const output = (r: ReturnType<typeof spawnSync>) => `${r.stdout}\n${r.stderr}`;
@@ -359,6 +359,20 @@ describe("authoritative refs in the real picker CLI", () => {
     expect(result.stderr).not.toContain("STOP: authoritative refs kept changing");
     expect(f.git("rev-parse", `${f.remoteTip("agent/queue/w")}^`)).toBe(f.head);
   }));
+
+  // PICKER-claim-race-lock: a resync/architect pick writes its architect lock, so a rival's claim on that lock is
+  // the same lost race as a rival claim on the task branch: re-pick instead of spending the three rereads on it.
+  it("treats a rival claim on the picked resync's architect lock as a lost race, not a snapshot abort", () => check(f => {
+    const rival = execFileSync("git", ["--git-dir", f.remote, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+      "commit-tree", `${f.head}^{tree}`, "-p", f.head, "-m", `Claim A: ${OTHER}`], { encoding: "utf8" }).trim();
+    const result = f.run({ mutation: { ref: "agent/architect/a", sha: rival } });
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: RESYNC A");
+    expect(result.stderr).toContain(`another agent claimed A first (attempt 1)`);
+    expect(result.stderr).not.toContain("snapshot changed");
+    expect(result.stderr).not.toContain("STOP: authoritative refs kept changing");
+    expect(f.git("log", "-1", "--format=%s", f.remoteTip("agent/architect/a"))).toContain(`Takeover A: ${ME}`);
+  }, true, ["| D-002 | 2026-11-21 | Later | e | Affects tasks: A. | adopted |"]));
 
   it("claims while main keeps moving without changing the picked task's inputs", () => check(f => {
     const result = f.run({ mutation: { ref: "main", repeat: true } });
