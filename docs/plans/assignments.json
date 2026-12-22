@@ -35534,7 +35534,7 @@
       "tier": 2,
       "lane": "agent-act-verified-history",
       "branch": "agent/queue/agent-act-verified-history",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1074",
       "dependsOn": [],
       "epic": "ROADMAP",
