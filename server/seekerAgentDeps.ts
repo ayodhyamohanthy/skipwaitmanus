@@ -19,6 +19,8 @@ import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
 import { storagePut as forgeStoragePut } from "./storage";
 import { dbStoragePut } from "./storageDb";
 import { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
+import { createTwoSidedScoringService } from "./twoSidedScoringService";
+import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
 import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnblockUser, getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
@@ -258,7 +260,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -769,6 +771,15 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       },
       ledger: (userId: number, limit: number) => listCreditLedger(userId, "job_seeker", limit),
     },
+    /**
+     * D-443 (2), AGENT-ACT-trust-score: the person's own private score summary through
+     * `createTwoSidedScoringService().getScoreSummary`, the same service the person's
+     * `/api/trust/score-summary` route calls, always on the grant owner's user id.
+     */
+    trustScore: {
+      getScoreSummary: (userId: number) => createTwoSidedScoringService().getScoreSummary(userId),
+    },
+    trustScoreEnabled: () => TRUST_SCORING_ENABLED,
     /**
      * D-443 (2), D-1007 (AGENT-ACT-best-bets): the grant owner's own deterministic best bets
      * (`getBestBets`), the same ranked list and strict response the person's /api/best-bets route
