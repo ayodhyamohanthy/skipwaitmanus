@@ -36,6 +36,8 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
     newContext: async () => {
       let role = "";
       return {
+        // SENTRY-qa-traffic (D-1091): the walk marks every page so its own traffic never files production errors.
+        addInitScript: async () => {},
         request: {
           post: async (url: string, opts: { data: { email: string; password: string } }) => {
             role = opts.data.email.split("@")[0];
