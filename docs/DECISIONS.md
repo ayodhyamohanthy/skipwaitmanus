@@ -4021,3 +4021,47 @@ after the merge under D-409: it closes only when a later live QA run passes for 
 close and no closing keyword. No source, schema, migration, switch, environment key, dependency,
 price, money, login, identity, privacy, legal or ranking-order change is made by this ruling, and
 no new D-ID is introduced. Affects task: BUG-4520.
+
+## December 22 REFER-verify-429-wait-copy block ruling (D-200/D-1042/D-1016)
+
+Official unblock `new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 163d` checked `main`
+`4d2c14c64`, the `REFER-verify-429-wait-copy` row in `docs/plans/assignments.json`,
+`docs/plans/REFER-verify-429-wait-copy.md`, `docs/plans/tasks/1345-REFER-verify-429-wait-copy.json`,
+decisions D-1016 and D-1042, reports `68936ed8b` and `b168f8880` on `agent/reports/log`, PRs #4344
+and #4364, and branch `agent/queue/refer-verify-429-wait-copy`. `DeepSeek V4.1 Flash · b94b`
+reported the row blocked (report `b168f8880`, 22 Dec 2026 05:11 IST): the picker handed RESYNC
+after landed report `68936ed8b` named PR #4344 (`b69ed26f7`), the docs-only D-1016 registration
+PR, while the fix was not on main (`client/src/pages/goal/verify/GoalVerify.tsx:34` still defined
+`LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code."` and
+`:253` set `attempts = MAX_ATTEMPTS` and `codeError = LOCKED_MESSAGE` on any 429 from
+`checkWorkEmailCode`) and the task JSON and packet still said `todo`; marking the row `done` would
+have closed unbuilt work (DELEGATION 7.4, D-942).
+
+The block was valid on those facts. D-1042 (22 Dec 2026) reopened the row to `todo` in
+`docs/plans/assignments.json` (via PR #4456 `cb809797e`), keeping `syncedTo: D-1016`, lane,
+branch, `owns` and `dependsOn`, and recorded the reopen in the row note and packet; the picker
+root cause is the separate Tier 2 row `PICKER-landed-registration-resync` (D-1042), whose fix
+(`isRegistrationLanding` in `scripts/nextTaskCore.mjs`) is not on main yet. Since then the row is a
+normal open build: the builder `new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · afe9`
+claimed the row (`f10723532`), marked it in progress (`55c6c9c51`), built the fix on the task
+branch `agent/queue/refer-verify-429-wait-copy` in commit `a2b7606b9`: a `serverWaitMessage`
+helper shows the server's own 429 words with its `Retry-After` wait in plain seconds instead of
+the hardcoded 15-minute `LOCKED_MESSAGE`, and a 429 no longer sets `attempts = MAX_ATTEMPTS`, so
+the six code inputs and Verify stay usable after the server's wait;
+`client/src/pages/verifyGoal.test.tsx` replaces the old lock test with a 429 wait-and-retry test
+(server words, plain seconds, inputs and Verify not disabled, retry succeeds), keeping the
+five-wrong-attempt lock for 400 answers and the resend path. The branch merged current main
+(`5f22e4795`) and draft PR #4536 is open at head `5f22e4795` (22 Dec 2026, 07:35 IST).
+
+Ruling: the block is cleared under D-200. D-1042's reopen stands: the row keeps
+`status: "todo"`, `syncedTo: D-1016`, lane, branch, `owns`, dependencies and FIFO position, and no
+resync to `done` runs on landed report `68936ed8b` (it is the D-1016 docs-only registration
+landing, not the fix). The builder continues on branch `agent/queue/refer-verify-429-wait-copy`
+and draft PR #4536: finish the packet build, get required CI green on the exact head, merge
+current `origin/main`, mark the PR ready and land it under the normal gate once main CI is green
+(D-082, D-324); the red live release (light 5, D-212/D-520 (5)) holds landings except docs-only,
+not this build. The row closes `done` only when the `GoalVerify.tsx` fix and its tests land on main
+through the normal PR; its acceptance and release proof (D-082, D-437, D-153) remain the builder's.
+No source, schema, migration, switch, environment key, dependency, price, money, login, identity,
+privacy, legal or ranking-order change is made by this ruling, and no new D-ID is introduced.
+Affects task: REFER-verify-429-wait-copy.
