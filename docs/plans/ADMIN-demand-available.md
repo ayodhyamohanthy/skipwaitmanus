@@ -94,4 +94,4 @@ legal-text or ranking-order change.
 
 ## Status
 
-- ADMIN-demand-available: todo — registered by CEO review (D-1092), 2026-12-22.
+- ADMIN-demand-available: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/admin-demand-available.
