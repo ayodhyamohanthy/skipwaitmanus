@@ -5283,7 +5283,7 @@
       "tier": 1,
       "lane": "agent-release",
       "branch": "agent/queue/agent-release-live",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-544",
       "dependsOn": [],
       "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live. D-544 (Dec 17): PR #2311 (7cba07fe8) merged only docs/plans/ROADMAP-versions.md, so the row is not released; picker landed count is reset by moving to absent fresh carrier agent/queue/agent-release-live. Remaining D-444 work: D-178.release section 8 sandbox proof, reviewed switch config (SKIPPIE_AGENT_ENABLED, SKIPPIE_AGENT_AUTOSEND_ENABLED, SKIPPIE_AGENT_USER_IDS=all), live verification and llms.txt update.",
