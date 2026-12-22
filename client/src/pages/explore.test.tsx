@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { oneRequestSentence } from "@shared/referrerPresenceCopy";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
@@ -442,7 +443,18 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     await heroName();
     expect(screen.getByText("Your request stays private while it waits, and nothing is spent until an employee can see it.")).toBeTruthy();
-    expect(screen.queryByText("One request to a verified employee of this company.")).toBeNull();
+    expect(screen.queryByText(/One request to a verified employee of this company/)).toBeNull();
+  });
+
+  it("never claims a verified employee exists when the company carries no presence at all (P0, 22 Dec 2026)", async () => {
+    // The defect the coordinator saw on the served page: with no presence on the company, the old line claimed a
+    // verified employee regardless of whether one had ever joined, and it did so signed out as well as signed in.
+    const directory = directoryOf(ALL_OPEN.companies.map(item => item.slug === "wipro" ? { ...item, referrerPresence: undefined as unknown as "present" } : item));
+    stubDirectory(directory);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    expect(screen.queryByText(/One request to a verified employee/)).toBeNull();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
   });
 
   it("keeps the one-request line for a company that does have a verified referrer", async () => {
@@ -450,7 +462,7 @@ describe("Explore company door (goal, W2)", () => {
     stubDirectory(directory);
     renderWithQuery(<ExploreCompany />);
     await heroName();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
   });
 
   it("a linkless post after a linked one never keeps the stale link or pass check, and carries no post identity (D-174 sequence)", async () => {
@@ -502,7 +514,7 @@ describe("Explore company door (goal, W2)", () => {
     expect(await heroName()).toBeTruthy();
     // D-176: no open/not-open pill; the goal line and the commit carry the truth.
     expect(screen.queryByText("People open to referral requests")).toBeNull();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
@@ -536,7 +548,7 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.queryByText(COVERAGE_WAIT_REASON)).toBeNull();
     const commit = screen.getByRole("button", { name: "Ask for a referral" });
     expect(commit.getAttribute("data-g-primary")).toBe("true");
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
   });
 
@@ -545,7 +557,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     expect(await heroName()).toBeTruthy();
     expect(screen.queryByText(COVERAGE_WAIT_REASON)).toBeNull();
-    expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
+    expect(screen.getByText(oneRequestSentence("Wipro"))).toBeTruthy();
     expect(COVERAGE_WAIT_REASON.includes("credit")).toBe(false);
     expect(COVERAGE_WAIT_REASON.toLowerCase().includes("asks")).toBe(false);
   });

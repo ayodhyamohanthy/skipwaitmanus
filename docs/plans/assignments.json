@@ -36213,7 +36213,7 @@
       "tier": 2,
       "lane": "explore-company-touch-targets",
       "branch": "agent/queue/explore-company-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1092",
       "dependsOn": [],
       "epic": "ROADMAP",
