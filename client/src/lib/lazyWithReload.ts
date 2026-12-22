@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { needsReload } from "@/components/app-states/SystemStates";
+import { needsReload } from "@/lib/staleChunkError";
 
 // SENTRY-dec3: a tab opened before a deploy asks for page files the new deploy replaced ("Failed to fetch
 // dynamically imported module", 88 events on /referrer-home). The fix is a fresh page, so reload once on its own
