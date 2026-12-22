@@ -35951,6 +35951,31 @@
       "dependsOn": [],
       "epic": "ROADMAP",
       "note": "D-851 (20 Dec 2026): scripts/githubReadCache.mjs keeps ETag entries at $XDG_CACHE_HOME/skipwait/github-read-cache, else ~/.cache/skipwait/github-read-cache, overridable with SKIPWAIT_GITHUB_READ_CACHE, created 0700, with the clone directory as fallback; entries stay keyed by repo and path and revalidated by GitHub ETag; the stop message names the limit it hit and the picker prints once per run that there is no token. Landed in PR #3938 (ec784ee43); scripts/githubReadCacheShared.test.ts and scripts/nextTaskReadAllowance.test.ts (16 tests). Registered done by the CEO review (D-515 stand-in) because D-851 affects named this row and it did not exist."
+    },
+    {
+      "id": "PICKER-packet-lookup-batch",
+      "title": "The picker answers every packet-existence check from one git ls-tree instead of one git cat-file per row, which measured 7.5s of every read pass on main (D-520, D-324)",
+      "row": "D-324",
+      "packet": "docs/plans/PICKER-packet-lookup-batch.md",
+      "tier": 2,
+      "lane": "picker-packet-lookup-batch",
+      "branch": "agent/queue/picker-packet-lookup-batch",
+      "status": "done",
+      "syncedTo": "D-1056",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskPacketLookup.test.ts",
+        "docs/plans/PICKER-packet-lookup-batch.md",
+        "docs/plans/assignments.json"
+      ],
+      "verification": {
+        "kind": "measurement",
+        "proof": "On main 1ee103c11 with the real list: validateAssignments 7.5s with one git cat-file -e per packet, 0.13s with one git ls-tree -r, errors=0 both times.",
+        "at": "2026-12-22"
+      },
+      "note": "First piece of the PICKER-speed-dec16 row: measured, not estimated."
     }
   ]
 }
