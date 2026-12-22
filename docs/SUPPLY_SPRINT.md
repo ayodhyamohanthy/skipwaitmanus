@@ -1,61 +1,51 @@
 # Supply sprint kit (D-015)
 
-The founder sends every message. Agents never send outreach. Written Oct 18 2026 for queue row P0d (D-053 supply tier); rewritten 20 Dec 2026 against live product truth (D-814, SUPPLY-kit-truth). Spec: `docs/GROWTH_STRATEGY.md` moves 1, 2 and 7 (D-043). Rules: `docs/DECISIONS.md`; the current register wins over any line below.
+The founder sends every message. Agents never send outreach. Agents can draft. See [Growth strategy v3](GROWTH_STRATEGY.md) and the [decision register](DECISIONS.md) (D-429, D-430, D-462, D-553).
 
 **This repository is public on GitHub.** Keep this file as the blank template. Fill in the shortlist and the tracker in your own private copy, never here (section 5 says why).
 
 ## 1. Purpose and checkpoints
 
-Supply is the binding constraint. On Oct 18 the live directory listed 39 companies, and only one, SkipWait itself, had an available verified referrer. A referral request to any other company then had no available referrer to see it. This sprint gets real employees at a short list of companies to verify their own work email, so referral requests reach a person. It runs to Wed Nov 18 (day 30), then on to the 3×3 bar by Fri Dec 18 (day 60), at about 10 hours a week: 5 personal one-to-one messages each weekday (about 25 a week), one follow-up each (D-015, D-043 move 1, D-064). The same plan produced 0 outside referrers from August to October because the outreach never really started. Sending the messages is the job.
+Give employees one link for referral DMs so they get the job link and reasons together, privately, and can decide whether to help. Start where seekers have requests waiting and few employees can take them. The shortlist is for outreach only: seekers can search worldwide and request a referral at any company (D-363, D-424, D-426, D-503).
 
-The day numbers count from Mon Oct 19, when D-064 restarted the sprint clock because this kit only landed Oct 18. Outreach starts now; it does not wait for the payment build (D-064).
-- **Day 14, Mon Nov 2:** at least 50 first messages sent. Under 50: stop, and the owner decides whether the founder time exists. 50 or more but fewer than 3 verified outside referrers: change the companies or the message, not the effort.
-- **Day 30, Wed Nov 18:** target one focus company with at least 3 available outside verified referrers, and one outside referral request decided within 72 hours (D-064). If no company has 2 or more, narrow to one company and revisit the launch-door row (D-016).
-- **Day 60, Fri Dec 18:** target 3 outside companies with at least 3 available verified referrers each (the 3×3 bar, D-064).
+**Prepare privately. Do not send yet.**
+1. Copy the shortlist and tracker (sections 2 and 5) into a private sheet or note. Choose five companies where you have a way in, using current waiting demand and available coverage.
+2. Screen employees who publicly offer referrals first (section 6). Draft personal messages using section 3.
+3. Require a live `JOURNEY-referrer-10` pass before any warm referrer outreach (D-430, D-462). An agent must complete the journey signed in as a referrer on phone (390 and 320) and desktop (1280), from the message link through the work-email code to a first decision and referral. Look for captures, a first decision in under two minutes from the code, and clean keyboard, screen-reader and slow-network checks. An audit or partial run is not a pass.
 
-The 3×3 bar no longer gates pass sales (D-046). It is this sprint's day-60 target. SkipWait is worldwide: seekers can search jobs everywhere and send a referral request to any company (D-363, D-424, D-426, D-503).
+**Only after the pass:** the founder starts with screened public offerers and sends **10 personal first messages each weekday** across the five companies. If there is no reply, the founder may send one optional follow-up after 3 days, then stop. Follow-ups never count as first messages.
 
-**Start in 10 minutes (outreach starts now, D-064):**
-1. Copy the section 2 shortlist and the section 5 tables into a private sheet or note. Filled numbers never go in this repo.
-2. Read the rules at the top of section 3 (2 minutes).
-3. Send 5 first messages now, with template A or C. Start with people at Wipro, TCS, Merkle or Go Neutrinos, beginning with anyone who already said yes off-platform (D-016). Then anyone you know at another shortlist company.
-4. Log the 5 in your private tracker.
-5. Put these in your calendar now: a daily 30-minute slot for 5 messages, a short reading every Monday (section 5), Mon Nov 2, Wed Nov 18 and Fri Dec 18. A written date and time raises follow-through (Milkman et al., PNAS 2011).
-
-**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by email domain. The coverage table reports its total; the waiting-demand table currently lists at most 12 companies, so a company not shown there is not proof of zero demand. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
-
-Pace: 5 each weekday from Mon Oct 19 (anything you send before then is a head start). That is 25 by Fri Oct 23 and 50 or more by Mon Nov 2, day 14 (D-064). Missed a day? Catch up before the weekend.
+Count from the founder's first day of outreach, not from preparation. Read the private totals every Monday, aim for **100 first messages by day 14** and review coverage after four weeks (section 8).
 
 ## 2. Corridor shortlist
 
-The corridor is the short list of companies where supply is built first. Rank it on three things together (D-043 multiplies them):
-1. **Aggregate waiting demand** from the panel. Count every waiting referral request the same. Never look at who paid, and never pick a company because a paying customer wants it (D-015). Referral requests do not expire while they wait (D-174): the panel counts every waiting, unassigned referral request, and its "Oldest waiting" column shows how long the oldest has waited. Read it at each checkpoint, not once (D-624).
-2. **Your access.** A company where you can send 5 messages beats one where you can send 1. A company with demand but no way in waits until you find one.
-3. **Referral leverage:** India offices hiring lateral engineering, product and data roles, Bengaluru and Hyderabad first (D-043).
+Sign in as admin at https://skipwait.me/admin/flow-health. Compare **Waiting demand by company** with **Verified coverage by company** (D-1092). Prefer companies where waiting demand is high, few referrers are available and you have a way in.
 
-Work first where waiting demand and your access overlap.
+1. **Aggregate waiting demand.** Read "Waiting asks" and "Oldest waiting" at each checkpoint. Referral requests do not expire while they wait (D-174, D-624). These are unassigned requests, not distinct people, searches or paid demand. Count every request equally, never by who paid (D-015). The Reach dashboard is owner-held (D-578); do not infer search reach from this panel.
+2. **Available coverage.** Read "Available now" and "Paused or full" alongside "Verified referrers". A verified employee who has paused or reached capacity does not count as available. Each table shows at most 12 companies. A missing row, missing count or unavailable panel means **unknown, not zero**. Recheck rather than guessing. The public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805).
+3. **Your access.** Count the ways you can reach employees personally. A company with demand but no way in waits until you find one. The original shortlist focused on lateral engineering, product and data roles in Bengaluru and Hyderabad (D-043).
 
-Picked from the live directory on Oct 18 without demand data (the panel is admin-only). Group A is the D-016 launch doors: people there committed off-platform, so they come first. Group B is directory companies whose listed functions include engineering, technology, product or data and that are assumed to hire in India. That assumption is unchecked: confirm or swap any row.
+The rows below are candidates, not a ranking or evidence of demand or access. Group A lists the original D-016 companies. Group B's India hiring is unconfirmed. Check or swap any row in your private copy.
 
-**Domain check.** A referrer counts for a company when their verified work email domain is one of that company's listed directory domains (the primary domain or another domain listed for the company). Referral requests route on the exact listed domain, so a country subdomain or a group domain that is not listed for the company does not count automatically, even though it verifies. If you're unsure which domain someone uses, ask before they verify. After they verify, check that the panel lists them under the company's domain. If their work domain is missing from the company's listed domains, ask an agent to add it as a listed company domain; never tell seekers a company is covered when requests reach no one there.
+**Domain check.** The panel counts a company's listed email domains together. A referrer counts for a company when their verified work email domain is one of that company's listed directory domains (the primary domain or another domain listed for the company). A country subdomain or group domain not listed for the company does not count automatically, even though it verifies. If you're unsure which domain someone uses, ask before they verify. After they verify, check the company's aggregate coverage. If their work domain is missing from the company's listed domains, ask an agent to add it as a listed company domain; never tell seekers a company is covered when requests reach no one there.
 
 | # | Group | Company (slug) | Email domain | Listed functions | Waiting requests | Messages | Verified / available | Your access | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | A | Wipro (`wipro`) | wipro.com | Engineering, Data, Operations | | 0 | | | not started |
-| 2 | A | TCS (`tcs`) | tcs.com | Engineering, Data, Operations | | 0 | | | not started |
-| 3 | A | Merkle (`merkle`) | merkle.com | Data, Design, Operations | | 0 | | | not started |
-| 4 | A | Go Neutrinos (`go-neutrinos`) | goneutrinos.com | Engineering, Product, Design | | 0 | | | not started |
-| 5 | B | Infosys (`infosys`) | infosys.com | Consulting, Technology, Operations | | 0 | | | not started |
-| 6 | B | Accenture (`accenture`) | accenture.com | Consulting, Technology, Operations | | 0 | | | not started |
-| 7 | B | Cognizant (`cognizant`) | cognizant.com | Consulting, Technology, Operations | | 0 | | | not started |
-| 8 | B | Capgemini (`capgemini`) | capgemini.com | Consulting, Technology, Operations | | 0 | | | not started |
-| 9 | B | ServiceNow (`servicenow`) | servicenow.com | Engineering, Product, Operations | | 0 | | | not started |
-| 10 | B | IQVIA (`iqvia`) | iqvia.com | Engineering, Data, Operations | | 0 | | | not started |
-| 11 | B | CitiusTech (`citiustech`) | citiustech.com | Engineering, Data, Operations | | 0 | | | not started |
-| 12 | B | Lenovo (`lenovo`) | lenovo.com | Engineering, Product, Operations | | 0 | | | not started |
-| 13 | B | KPMG (`kpmg`) | kpmg.com | Consulting, Technology, Operations | | 0 | | | not started |
-| 14 | B | BlackRock (`blackrock`) | blackrock.com | Finance, Technology, Operations | | 0 | | | not started |
-| 15 | B | BNP Paribas (`bnp-paribas`) | bnpparibas.com | Finance, Technology, Operations | | 0 | | | not started |
+| 1 | A | Wipro (`wipro`) | wipro.com | Engineering, Data, Operations | | | | | |
+| 2 | A | TCS (`tcs`) | tcs.com | Engineering, Data, Operations | | | | | |
+| 3 | A | Merkle (`merkle`) | merkle.com | Data, Design, Operations | | | | | |
+| 4 | A | Go Neutrinos (`go-neutrinos`) | goneutrinos.com | Engineering, Product, Design | | | | | |
+| 5 | B | Infosys (`infosys`) | infosys.com | Consulting, Technology, Operations | | | | | |
+| 6 | B | Accenture (`accenture`) | accenture.com | Consulting, Technology, Operations | | | | | |
+| 7 | B | Cognizant (`cognizant`) | cognizant.com | Consulting, Technology, Operations | | | | | |
+| 8 | B | Capgemini (`capgemini`) | capgemini.com | Consulting, Technology, Operations | | | | | |
+| 9 | B | ServiceNow (`servicenow`) | servicenow.com | Engineering, Product, Operations | | | | | |
+| 10 | B | IQVIA (`iqvia`) | iqvia.com | Engineering, Data, Operations | | | | | |
+| 11 | B | CitiusTech (`citiustech`) | citiustech.com | Engineering, Data, Operations | | | | | |
+| 12 | B | Lenovo (`lenovo`) | lenovo.com | Engineering, Product, Operations | | | | | |
+| 13 | B | KPMG (`kpmg`) | kpmg.com | Consulting, Technology, Operations | | | | | |
+| 14 | B | BlackRock (`blackrock`) | blackrock.com | Finance, Technology, Operations | | | | | |
+| 15 | B | BNP Paribas (`bnp-paribas`) | bnpparibas.com | Finance, Technology, Operations | | | | | |
 
 How to fill it in (in your private copy only):
 - **Waiting requests:** a band, never an exact count: 0, 1–2, 3–9, 10+.
@@ -68,45 +58,44 @@ How to fill it in (in your private copy only):
 ## 3. Message templates
 
 Rules for every message:
-- One person, one message, from your own WhatsApp, LinkedIn or personal email. Never their work email or work chat. Rewrite the first line in your own words.
-- In outreach, send only this link: https://skipwait.me/sign-in?intent=referrer. It opens "Give a referral" (work email only, D-030, D-494).
-- Never send a link that contains `invite=`, including your own `/invite` or `/share` links, and never point anyone to those pages. Outreach uses only the plain sign-in link above; SkipWait offers no bonus, reward or gift for inviting a referrer (D-015, D-055).
+- Draft only until the live pass in section 1. One person, one message, from your own WhatsApp, LinkedIn or personal email. Never their work email or work chat. Personalise the greeting. For a screened public offer, mention the offer and say you run SkipWait.
+- For outreach use only https://skipwait.me/refer (D-508 (5), D-511). It asks "Does your company let you refer someone you haven't worked with?" before work email. **Not sure:** check first. **No:** pass. **Yes:** if interested, continue with your own work email (D-030, D-494).
+- Never send a link that contains `invite=`, including your own `/invite` or `/share` links, and never point anyone to those pages. SkipWait offers no bonus, reward or gift for inviting a referrer (D-015, D-055).
 - Keep "Please follow your company's referral policy." in every message (D-043).
 - Never mention a specific seeker, job or resume, a referral bonus, or anything for them (perks, rewards, gifts). Never say how fast anything will happen.
 - Via a mutual: ask the mutual first ("Okay if I message {Name} about SkipWait?"). Send only after a yes.
-- One follow-up after 3 days if there is no reply. Then stop.
+- Only if there is no reply: one optional follow-up after 3 days. Then stop.
 
-**A. Warm contact**
+**A. Warm contact or screened public offer**
 ```
-Hi {Name}! A small favour, and no is a fine answer.
-I'm building SkipWait: job seekers send a private referral request, and verified employees decide whether to help.
-Would you verify your {Company} work email? It's one code to your work inbox: https://skipwait.me/sign-in?intent=referrer
-You choose which referral requests to take, if any, and can pause anytime. Seekers don't see your name unless you accept. If people already message you for referrals, you also get your own link to send them.
-Please follow your company's referral policy.
+Hi {Name}, I run SkipWait. Getting referral requests in your DMs? Send them your SkipWait link.
+You'll get the job link and why the person fits in one private request. You choose which to take, if any, and can pause anytime. Your name stays hidden unless you accept.
+https://skipwait.me/refer asks first: does your company let you refer someone you haven't worked with? Not sure? Check first. No? Pass. If yes, you can verify your work email with one code.
+Please follow your company's referral policy. No reply needed.
 ```
 
 **B. Second-degree, via a mutual**
 ```
 Hi {Name}, I'm {your name}. {Mutual} said it was okay to message you.
-I'm building SkipWait: job seekers send a private referral request, and verified employees decide whether to help. I'm looking for people at {Company} open to an occasional referral request.
-If that's you, it's one code to your work email: https://skipwait.me/sign-in?intent=referrer
-You pick which referral requests to take, if any, and can pause anytime. Your name stays hidden unless you accept. You also get your own link for people who already ask you for referrals.
+Getting referral requests in your DMs? Send them your SkipWait link. I built it so the job link and reasons come together privately, without the back-and-forth.
+You decide whether to refer through your company's own process. You can pause anytime, and your name stays hidden unless you accept.
+https://skipwait.me/refer asks whether your company lets you refer someone you haven't worked with. Not sure? Check first. No? Pass. If allowed, you can continue with your work email.
 Please follow your company's referral policy. If it's not for you, no reply needed.
 ```
 
 **C. Past colleague**
 ```
 Hi {Name}, {your name} here, from our {team} days. Hope all is well at {Company}.
-I'm building SkipWait: job seekers send a private referral request, and verified employees decide whether to help. Would you be open to an occasional referral request for roles at {Company}?
-If yes, verify your work email with one code: https://skipwait.me/sign-in?intent=referrer
-You decide which referral requests to take, if any, and how many a month. You can pause anytime, and your name stays hidden unless you accept. You also get your own link for people who already ask you for referrals.
+Getting referral requests in your DMs? Send them your SkipWait link. I built it so you can review the role and reasons in one private request.
+You set how many to take each month and can pass or pause anytime. Your name stays hidden unless you accept.
+The first question at https://skipwait.me/refer is whether your company lets you refer someone you haven't worked with. Not sure? Check first. No? Pass. If yes, you can continue with your work email.
 Please follow your company's referral policy. Totally fine to say no.
 ```
 
-**Follow-up (once, after 3 days)**
+**Follow-up (optional, once after 3 days without a reply)**
 ```
-Hi {Name}, a gentle nudge on SkipWait in case it got buried: https://skipwait.me/sign-in?intent=referrer
-Please follow your company's referral policy. If now isn't a good time, no problem at all. I won't follow up again.
+Hi {Name}, in case a single link for referral DMs would help, https://skipwait.me/refer asks about your company's policy first. Not sure? Check first. No? Pass. If allowed, you can continue with your work email.
+Please follow your company's referral policy. No reply needed. I won't follow up again.
 ```
 
 **After they verify**
@@ -116,7 +105,7 @@ Thank you, {Name}! You're verified at {Company}.
 - Your own link is the "Your referral link" card on https://skipwait.me/referrer-home. Referral requests through it come only to you. "Pause link" stops new requests through it; turning it back on keeps the same link and name.
 - Optional setup (job areas, monthly capacity, new-request emails): https://skipwait.me/referrer-setup. Pause new referral requests at https://skipwait.me/referrer-home.
 - Hiring on your team? Post the role at https://skipwait.me/post-opportunity. Referral requests on it come to you first for 48 hours.
-- A colleague might want this too? The same link works: https://skipwait.me/sign-in?intent=referrer
+- If a colleague asks how to join, https://skipwait.me/refer asks about company policy first. Not sure? Check first. No? Pass. If allowed, they can verify their own work email.
 Please follow your company's referral policy. If it helps, I can send a calendar invite for a weekly 10-minute look. Optional.
 ```
 
@@ -156,66 +145,46 @@ C) Send it to a recruiter instead
 D) Pass. I only refer people I know
 ```
 
-Decision rule: if 4 of the first 5 answer 1B and 2B (their form doesn't ask, and they would write nothing different), drop the vouch step. Otherwise the answers shaped the accept-time choice, which is now live: when a referrer accepts they choose "I know their work" or "Profile match: I haven't worked with them" (D-511).
+Use the answers as feedback only. When a referrer accepts they choose "I know their work" or "Profile match: I haven't worked with them" (D-511).
 
 ## 5. Tracker (aggregate fields only)
 
 - **Fill it in a private copy (a private sheet or note), never in this file.** This repo is public. Per-company numbers here could point to one referrer or alert an employer. The public directory deliberately shows no availability counts, only whether verified referrers have joined at a company (`shared/companies.ts`, D-176). D-043 rejects showing employers per-company demand and publishing per-company norms.
 - Counts only, even in private. No seeker names or details, ever.
-- Referrer names, numbers and emails stay in your own phone, WhatsApp or private sheet, never in this repo.
-- Update it once a day. Every Monday, record messages sent, outside referrers verified and available referrers at the focus company (D-064). For a review, paste the totals into a session with an agent.
+- Keep contact details in your own address book, separate from the tracker. Keep all results out of the public decision register and repository.
+- Add a daily row after outreach starts. Every Monday, record first messages sent, outside referrers verified and available referrers at the focus company (D-064). Use the same private, count-only reading on day 14 and at four weeks.
 
-**Daily log.** By path: W warm, M mutual, P past colleague, O public offer.
+**Daily log.** By path: W warm, M mutual, P past colleague, O public offer. Running and target totals count first messages only.
 
 | Date | First messages | By path (W/M/P/O) | Running total | Target total | Follow-ups | Replies | Yes | No |
 |---|---|---|---|---|---|---|---|---|
-| Sun Oct 18 (head start) | | | | – | | | | |
-| Mon Oct 19 | | | | 5 | | | | |
-| Tue Oct 20 | | | | 10 | | | | |
-| Wed Oct 21 | | | | 15 | | | | |
-| Thu Oct 22 | | | | 20 | | | | |
-| Fri Oct 23 | | | | 25 | | | | |
-| Mon Oct 26 | | | | 30 | | | | |
-| Tue Oct 27 | | | | 35 | | | | |
-| Wed Oct 28 | | | | 40 | | | | |
-| Thu Oct 29 | | | | 45 | | | | |
-| Fri Oct 30 | | | | 50 | | | | |
-| Mon Nov 2 | | | | 55 | | | | |
+| | | | | | | | | |
 
-Add a row per day after Nov 2.
+**Checkpoint readings.** Copy one row for the baseline and each reading. Use outside companies only (never skipwait.me). Mark missing counts unknown.
 
-**Checkpoint readings.** Panel numbers for outside companies only (never skipwait.me). The median decision time is the exception: the panel can't filter it, so it includes SkipWait's own referral requests.
-
-| Date | First messages so far | Replies | Yes | Verified | Available now | Available at the focus company | Companies with 1+ / 2+ / 3+ available | Active outside referrers, 7 days | Median time to first decision | Links shared (self-reported) |
+| Date | First messages so far | Replies | Yes | Verified | Most verified at one company | Available now | Available at the focus company | Companies with 1+ / 2+ / 3+ available | Active outside referrers, 7 days | Links shared (self-reported) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sun Oct 18 (baseline) | 0 | 0 | 0 | | 0 | 0 | 0 / 0 / 0 | | | 0 |
-| Mon Oct 26 | | | | | | | | | |
-| Mon Nov 2 (day 14) | | | | | | | | | |
-| Mon Nov 9 | | | | | | | | | |
-| Mon Nov 16 | | | | | | | | | |
-| Wed Nov 18 (day 30) | | | | | | | | | |
-
-Then add a row every Monday until Fri Dec 18 (day 60, D-064).
+| | | | | | | | | | | |
 
 **Counters**
 
 | Counter | Count |
 |---|---|
-| Objection: "my friends would have to pay" | 0 |
-| Objection: company referral policy | 0 |
-| Objection: privacy, or my company seeing it | 0 |
-| Objection: no time | 0 |
-| Public offers: reviewed / messaged / refused for money / refused, other | 0 / 0 / 0 / 0 |
-| Referrers removed for selling referrals | 0 |
-| Vouch question 1: A / B / C | 0 / 0 / 0 |
-| Vouch question 2: A / B / C / D | 0 / 0 / 0 / 0 |
-| Vouch: answered 1B and 2B | 0 |
+| Objection: "my friends would have to pay" | |
+| Objection: company referral policy | |
+| Objection: privacy, or my company seeing it | |
+| Objection: no time | |
+| Public offers: reviewed / messaged / refused for money / refused, other | |
+| Referrers removed for selling referrals | |
+| Vouch question 1: A / B / C | |
+| Vouch question 2: A / B / C / D | |
+| Vouch: answered 1B and 2B | |
 
 ## 6. Screening public "I can refer" offers
 
 Where: posts from the last 30 days on r/developersIndia ("Referral" flair), Blind and LinkedIn, by people offering referrals at their own company (D-043 move 2).
 
-How: one personal message each, not a public comment. Say that you run SkipWait. Follow each community's rules; where promotion is banned, don't post. No scraping, no automation, no bulk sends.
+How: only after the live pass in section 1, one personal message each, not a public comment. Say that you run SkipWait. Follow each community's rules; where promotion is banned, don't post. No scraping, no automation, no bulk sends.
 
 Refuse, and never onboard, anyone who:
 1. Asks for money or anything of value for a referral: a fee, a "processing" or "registration" charge, a share of the joining bonus, a paid course or group, gift cards, crypto (D-006).
@@ -232,7 +201,7 @@ If an onboarded referrer turns out to sell referrals: suspend them at https://sk
 
 | What | Where | Notes |
 |---|---|---|
-| Sign-in and verification by work-email code (D-030, D-408, D-494, D-495) | https://skipwait.me/sign-in?intent=referrer | Work email only. Six-digit code, valid 10 minutes and works once; resend after 30 seconds; 5 wrong codes lock it for 15 minutes. The email's subject starts with the code ("… is your skipwait.me sign-in code") and carries a one-click sign-in link. After the first code, SkipWait offers a face/fingerprint passkey and then a saved password for next visits; later sign-ins lead with the passkey or email + password, with "Email me a code instead" as the fallback. Lands on setup. Members already signed in verify at https://skipwait.me/verify. |
+| Company policy first, then work-email verification (D-508 (5), D-511, D-030, D-408, D-494, D-495) | https://skipwait.me/refer | Does your company let you refer someone you haven't worked with? Not sure: check first. No: pass. If yes, continue with your work email only. Six-digit code, valid 10 minutes and works once; resend after 30 seconds; 5 wrong codes lock it for 15 minutes. The email's subject starts with the code ("… is your skipwait.me sign-in code") and carries a one-click sign-in link. After the first code, SkipWait offers a face/fingerprint passkey and then a saved password for next visits; later sign-ins lead with the passkey or email + password, with "Email me a code instead" as the fallback. Lands on setup. Members already signed in verify at https://skipwait.me/verify. |
 | What the public sees | https://skipwait.me/explore, https://skipwait.me/explore/{company-slug} | Public pages never show availability counts. A company page says "Referrers here" once at least one verified referrer has joined, otherwise "Request now · goes to {Company} employees as they join" (D-174, D-176, D-439). Availability (verified, not paused, not suspended, under capacity) is counted in the admin flow-health panel only (D-062, D-729, D-805). |
 | Setup | https://skipwait.me/referrer-setup | Job areas, levels, monthly capacity (1–15, default 3) and whether new-request emails are on or off. |
 | Home and pause | https://skipwait.me/referrer-home | "Pause referral requests" stops new referral-request emails and makes the referrer not available; resume with "Resume referral requests". It does not switch off the referral link: that has its own "Pause link" in the "Your referral link" card (reversible; the same link and name come back when turned on). |
@@ -250,33 +219,24 @@ Known gaps (not fixed by this kit; tell an agent):
 
 **Metric definitions**
 - **First message:** one personal message to one person at a shortlist company, from your own account. Not counted: follow-ups, group posts, public comments, bulk or automated sends. Direct messages to public offerers count, as path O.
-- **Follow-up:** the single nudge after 3 days. Not counted toward the 50.
+- **Follow-up:** one optional message after 3 days without a reply. It never counts toward the 100.
 - **Reply:** any answer, including no. **Yes:** says they will verify.
 - **Verified:** the panel's "Verified" for shortlist companies (https://skipwait.me/admin/flow-health, "Verified coverage by company"). SkipWait's own domain and the admin mailbox domain never count.
 - **Available now:** the panel's "Available now": verified, not paused, not suspended, under capacity. The same rule decides availability in the admin panel; public pages never show availability counts (D-176).
-- **Open outside company:** a directory company other than SkipWait with at least 1 available referrer, read from the admin flow-health coverage table (D-729, D-805). The public directory no longer carries an availability field or count (D-174, D-176). Oct 18: 0.
-- **3×3 bar:** at least 3 outside companies with at least 3 available referrers each. The panel prints "Companies at or above 3 available referrers" under the coverage table; leave SkipWait out if it is one of them.
-- **Focus company:** the one company you aim to bring to 3 or more available outside verified referrers, with one outside referral request decided within 72 hours, by day 30 (D-064). Name it only in your private copy.
+- **Open outside company:** a directory company other than SkipWait with at least 1 available referrer. Use the coverage summary's count of companies with 1 or more available, not the number of visible rows or public listings (D-729, D-805).
+- **3×3 bar:** at least 3 outside companies with at least 3 available referrers each. The panel prints "Companies at or above 3 available referrers" under the coverage table; leave SkipWait out if it is one of them. This is a private measure, not a gate for pass sales (D-046).
+- **Focus company:** one of the five where you track 3 or more available outside verified referrers and an outside referral request decided within 72 hours (D-064). Name it only in your private copy.
 - **Active outside referrers:** the panel's "External referrers active, 7 days".
 - **Time to first decision:** the panel's "Median time to first decision": from the referral request being sent to the first accept or pass, across all companies, SkipWait included.
 - **Verify rate:** verified ÷ first messages. The D-043 "becomes a 10" bar is 10% or more over the first 100 messages.
 - **Link shared:** a referrer tells you they put their referral link in a bio or sent it to someone. Self-reported.
 
-**Day 14, Mon Nov 2**
-1. Fewer than 50 first messages? Stop. The plan failed on execution again. Decide whether the founder time exists before anything else (D-043).
-2. Read the panel and fill in the day-14 row.
-3. 50 or more messages but fewer than 3 verified? Change the companies or the message, not the effort. Use the objection counts to choose.
-4. Verified but not available? Ask the person whether they paused or their capacity is full.
-5. "My friends would have to pay" counted 2 or more times? The owner rules on free referral-link requests (D-043 move 2).
-6. Anyone found selling referrals? Suspend, stop public-offer outreach (section 6).
-7. Re-rank the shortlist with the latest demand bands.
+**Weekly, in private.** Compare Monday's counts with the baseline. Recheck demand, verification and availability separately. If verified employees are unavailable, read "Paused or full" rather than pressing anyone to take a request. Keep the section 6 stop rule for anyone selling referrals. "My friends would have to pay" counted 2 or more times? The owner rules on free referral-link requests (D-043 move 2).
 
-**Day 30, Wed Nov 18**
-1. Does the focus company have 3 or more available outside verified referrers (D-064)? Name it in your private copy, not in this repo. The 3×3 bar is due Fri Dec 18.
-2. No company with 2 or more available outside referrers? Narrow to one company for the next 30 days, and the owner revisits the launch-door row (D-016).
-3. Did 10% or more of the first 100 messages end in a verified referrer? Was any outside referral request decided within 72 hours? Ask your referrers: the panel's median mixes in SkipWait's own referral requests.
-4. Referral link: fewer than 3 of 25 pitched referrers shared it, or fewer than 5 link referral requests in total? Keep the link as a feature only (D-043 move 2).
-5. Vouch: did 4 of the first 5 answer 1B and 2B? Drop the vouch questions (section 4).
-6. Launch doors: have people at Wipro, TCS, Merkle and Go Neutrinos verified? If not, the owner decides whether the landing row stays (D-016).
-7. Write the before and after into the D-015 row of `docs/DECISIONS.md`: open outside companies 0 on Oct 18, and the Nov 18 number.
-8. Next: with 3 or more available at any company, repeat the sprint at adjacent companies (days 31–60, toward the 3×3 bar by Fri Dec 18, D-064). With none by day 60, narrow to one company, build no supply features, and the owner decides whether the founder time exists (D-043).
+**Day 14 from the start of outreach (D-429, D-430)**
+1. **Fewer than 100 first messages:** the founder reviews whether they have time for the outreach.
+2. **100 or more first messages:** if no single target company has at least 3 verified referrers, change the companies or the message. Use the objection counts and current waiting demand to choose. Do not add referrers across companies or substitute availability for verification.
+
+**After four weeks of founder outreach (D-553)**
+1. Count outside companies with a reachable verified referrer (at least one available now). Review verified referrers, four-week retention and weekly reach where measured. Leave unavailable measures unknown.
+2. If fewer than 10 companies have a reachable referrer, narrow to one corridor or shift toward employer referral programmes. Keep the comparison and decision in the private copy.
