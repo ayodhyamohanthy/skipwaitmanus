@@ -130,7 +130,17 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
   return {
     /** Public list: no availability, no count, no presence (D-176, D-174 public-payload). */
     async list(): Promise<CompanyDirectoryResponse> {
-      const companies = (await load(record => record.status === "listed")).map(company => toPublicCompany(company));
+      // The public payload sends no availability, no count and no presence (D-176, D-174
+      // public-payload), so the list reads companies and domains only. It used to go through
+      // loadWithPresence, which loads referrer candidates and allocated slots and computes both
+      // the open and present sets for every listed domain, then threw all of it away in
+      // toPublicCompany (P0-api-slowdown-no-deploy: measured 235-297 ms of app time per call
+      // against a 50 ms database round trip).
+      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const listed = records.filter(record => record.status === "listed");
+      const listedIds = new Set(listed.map(record => record.id));
+      const companies = assembleCompanies(listed, domains.filter(row => listedIds.has(row.companyId)), new Set())
+        .map(company => toPublicCompany(company));
       return companyDirectoryResponseSchema.parse({ companies });
     },
     /** Public single company: adds referrerPresence, never availability (D-360 (5)/D-363). */

@@ -52,11 +52,13 @@ async list(): Promise<CompanyDirectoryResponse> {
 }
 ```
 
-Status: unverified. This machine could not install the repo's dependencies (the npm registry
-timed out repeatedly; all 1155 packages reached the pnpm store but pnpm never completed
-linking them into `node_modules`), so neither `vitest` nor `tsc` could run. The patch above is
-a proposal from reading the code, not a tested change, and it must not be merged until a
-machine with a working install has run `server/companyDirectory.test.ts` red-first.
+Status: implemented and verified on 23 Dec 2026. `server/companyDirectory.test.ts` runs
+47 tests green with the patch; reverting only `server/companyDirectory.ts` turns the new test
+red ("expected [ [ 'acme.com', 'acme.co.uk', … ] ] to deeply equal []"), so the test pins the
+lean path rather than describing it. Run with `scripts/local-verify.sh server/companyDirectory.test.ts`.
+
+Still open on this row: the fix has not been measured against a live cutover, and the list
+still has no version tag for cheap revalidation.
 
 ## Telling the three 503 mechanisms apart on a recurrence
 

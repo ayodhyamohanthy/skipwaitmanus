@@ -258,3 +258,16 @@ describe("admin domain changes", () => {
     expect(() => planDomainChanges(owned, add, remove)).toThrow(message);
   });
 });
+
+describe("the public list does not compute what it strips (P0-api-slowdown-no-deploy)", () => {
+  it("never asks for referrer candidates or allocated slots", async () => {
+    // The public payload carries no availability, no count and no presence (D-176, D-174
+    // public-payload), so reading referrer candidates and allocated slots for every listed
+    // domain was work whose result toPublicCompany threw away. Measured 235-297 ms of app time
+    // per /api/companies call against a 50 ms database round trip before this changed.
+    const stub = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } });
+    const listed = await createCompanyDirectory(stub).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(stub.candidateQueries).toEqual([]);
+  });
+});
