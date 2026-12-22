@@ -131,6 +131,15 @@ describe("goal /for-companies (D-048-p3-for-companies)", () => {
     expect(fetchDirectory.mock.calls).toEqual(initialRequests);
   });
 
+  it("EMPLOYER-self-serve-door: an employer ready to post today has a door to /employer, and the demo request stays the single black commit", () => {
+    stubDirectory("ok");
+    const { container } = renderPage(<ForCompanies />);
+    const door = screen.getByRole("link", { name: "Open an employer account" });
+    expect(door.getAttribute("href")).toBe("/employer");
+    expect(door.hasAttribute("data-g-primary")).toBe(false);
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
   it("offers claim-your-company only when the claim flag is on, as a plain link", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderPage();

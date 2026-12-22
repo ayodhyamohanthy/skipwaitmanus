@@ -36424,6 +36424,28 @@
         "docs/plans/CI-deploy-head-move.md"
       ],
       "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+    },
+    {
+      "id": "EMPLOYER-signup-company",
+      "title": "The employer sign-up names a real company, so the first urgent post is not refused as unlinked",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EMPLOYER-signup-company.md",
+      "tier": 2,
+      "lane": "employer-signup-company-pick",
+      "branch": "agent/queue/EMPLOYER-signup-company-pick",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/employer/EmployerCompanyField.tsx",
+        "client/src/pages/goal/employer/GoalEmployer.tsx",
+        "client/src/pages/goal/employer/employerCompanyPick.goal.test.tsx",
+        "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
+        "client/src/pages/goal/for-companies/forCompanies.goal.test.tsx",
+        "docs/plans/EMPLOYER-signup-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Built by the employer portal lane, applied and tested here: the open-account form could not name a directory company, so employerPostingDomain refused every urgent post as unlinked with no way to fix it. Directory pick through GET /api/companies/search, exact name filled, typed fallback keeps the honest refusal for companies we do not hold, and a quiet self-serve door on /for-companies. Client only; no server, schema, migration, login, price, money or switch change."
     }
   ]
 }

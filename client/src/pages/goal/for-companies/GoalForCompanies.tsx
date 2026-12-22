@@ -76,6 +76,25 @@ function Plans() {
   );
 }
 
+/**
+ * EMPLOYER-self-serve-door: this page used to offer one way in, a demo request
+ * that opens the visitor's mail app. An employer ready to post today had no
+ * self-serve door at all, although /employer has existed and been live. This is
+ * a quiet link, not a second black commit: the demo request stays the page's
+ * single primary action (goal page contract).
+ */
+function SelfServeDoor() {
+  return (
+    <section aria-labelledby="goal-for-companies-self-serve" className="border border-g-hairline bg-g-surface p-5">
+      <h2 id="goal-for-companies-self-serve" className="text-g-label text-g-ink">Ready to post a role?</h2>
+      <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">
+        <a href="/employer" className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Open an employer account</a>{" "}
+        and post an urgent role. Sponsoring it afterwards is optional and always labeled as a paid placement.
+      </p>
+    </section>
+  );
+}
+
 function DemoRequest() {
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
@@ -122,6 +141,7 @@ export default function GoalForCompanies() {
             <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">Employees verify with their own work email and choose who to refer. You get referrals with context, and your team stays in control.</p>
           </section>
           <DemoRequest />
+          <SelfServeDoor />
           <CompanyPagesNote />
           <section aria-labelledby="goal-for-companies-benefits" className="grid gap-3">
             <h2 id="goal-for-companies-benefits" className="text-g-label text-g-ink">What you get</h2>
