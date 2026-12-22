@@ -210,6 +210,137 @@ Files: `shared/adminDecisionNotice.ts`, `shared/adminDecisionNotice.test.ts`.
 
 ---
 
+## Group 3 — Referrer rewards (badges, status, priority)
+
+An earlier lane already built the badge itself (`agent/queue/referrer-rewards` @ `5c5331af3`:
+`shared/referrerReward.ts`, `ReferrerRewardBadge.tsx`). Everything below builds on that and on the
+reward grants that already exist, so nothing here re-creates the badge.
+
+Honest count: six rows, not ten. The rest of what a referrer can see is already in the reward module
+or would be a second shape for the same number, and padding the group would waste a session.
+
+### 3.1 `REFERRER-tier` — P1, lane `referrer-tier`
+
+Outcome: a referrer opens their home and sees which standing they have reached, not just a count.
+
+Status tier from completed referrals, with the thresholds read from the reward config rather than
+typed in this file.
+Files: `shared/referrerTier.ts`, `shared/referrerTier.test.ts`.
+
+    [ -e shared/referrerTier.ts ] || echo MISSING
+
+### 3.2 `REFERRER-priority` — P1, lane `referrer-priority`
+
+Outcome: a referrer whose standing is high sees that their requests are answered first, and why.
+
+How priority is computed from the same grants, plus the one-sentence reason shown next to the request.
+Files: `shared/referrerPriority.ts`, `shared/referrerPriority.test.ts`.
+
+    [ -e shared/referrerPriority.ts ] || echo MISSING
+
+### 3.3 `REFERRER-streak` — P1, lane `referrer-streak`
+
+Outcome: a referrer sees a run of good weeks, and is told when the run is about to break.
+
+Consecutive weeks with a completed referral, and the one-week warning before a break.
+Files: `shared/referrerStreak.ts`, `shared/referrerStreak.test.ts`.
+
+    [ -e shared/referrerStreak.ts ] || echo MISSING
+
+### 3.4 `REFERRER-milestone` — P1, lane `referrer-milestone`
+
+Outcome: a referrer sees "two more and you reach the next reward" instead of a bare total.
+
+The next milestone, how far away it is, and the reward it unlocks, taken from config.
+Files: `shared/referralMilestone.ts`, `shared/referralMilestone.test.ts`.
+
+    [ -e shared/referralMilestone.ts ] || echo MISSING
+
+### 3.5 `REFERRER-statement` — P1, lane `referrer-statement`
+
+Outcome: a referrer can see what they earned this month, line by line, with dates and amounts.
+
+A period statement built from the existing grants, no new money maths.
+Files: `shared/rewardStatement.ts`, `shared/rewardStatement.test.ts`.
+
+    [ -e shared/rewardStatement.ts ] || echo MISSING
+
+### 3.6 `REFERRER-progress` — P1, lane `referrer-progress`
+
+Outcome: the progress bar under the badge means something: how far into the current tier the referrer
+is, and what is left.
+
+Files: `shared/referrerProgress.ts`, `shared/referrerProgress.test.ts`, `client/src/components/referrer-home/ReferrerTierProgress.tsx`, `client/src/components/referrer-home/referrerTierProgress.test.tsx`.
+
+    [ -e shared/referrerProgress.ts ] || echo MISSING
+
+---
+
+## Group 4 — PPP regional pricing (USD and INR price books)
+
+Honest count: six rows. The catalog already carries both currencies and the price probe already
+exists, so the honest work is selection, wording and display, not ten new modules.
+
+### 4.1 `PRICING-ppp-region-book` — P1, lane `pricing-ppp`
+
+Outcome: a visitor in India sees rupee prices and a visitor anywhere else sees dollars, without asking.
+
+The country-to-book selector: INR for India, USD elsewhere, from an explicit country list, USD for an
+unknown country rather than a guess.
+Files: `shared/pppPricing.ts`, `shared/pppPricing.test.ts`.
+
+    [ -e shared/pppPricing.ts ] || echo MISSING
+
+### 4.2 `PRICING-ppp-notice` — P1, lane `pricing-ppp-notice`
+
+Outcome: a visitor who gets the fallback book is told so in one plain sentence instead of wondering why
+the prices look foreign.
+
+Files: `shared/pppNotice.ts`, `shared/pppNotice.test.ts`.
+
+    [ -e shared/pppNotice.ts ] || echo MISSING
+
+### 4.3 `PRICING-ppp-format` — P1, lane `pricing-ppp-format`
+
+Outcome: a rupee price reads as ₹1,299 and a dollar price as $19, never as a bare number or the wrong
+symbol placement.
+
+Symbol and grouping per currency, refusing a currency it does not know instead of printing digits.
+Files: `shared/pppCurrencySymbol.ts`, `shared/pppCurrencySymbol.test.ts`.
+
+    [ -e shared/pppCurrencySymbol.ts ] || echo MISSING
+
+### 4.4 `PRICING-ppp-rounding` — P1, lane `pricing-ppp-rounding`
+
+Outcome: a local price is a tidy number a person recognises, and the catalog value it came from is not
+changed by the rounding.
+
+Rounding rules in minor units with the original kept alongside.
+Files: `shared/pppRounding.ts`, `shared/pppRounding.test.ts`.
+
+    [ -e shared/pppRounding.ts ] || echo MISSING
+
+### 4.5 `PRICING-ppp-switch` — P1, lane `pricing-ppp-switch`
+
+Outcome: a visitor can switch to the other price book and see it, instead of being stuck with the guess.
+
+Which book is shown, and the switch between them, as one typed state.
+Files: `shared/pppSwitch.ts`, `shared/pppSwitch.test.ts`.
+
+    [ -e shared/pppSwitch.ts ] || echo MISSING
+
+### 4.6 `PRICING-ppp-countries` — P1, lane `pricing-ppp-countries`
+
+Outcome: the pricing page can say honestly which countries are priced, instead of implying everywhere
+is.
+
+The supported country list and the currency each gets, as data the page reads.
+Files: `shared/pppCountryList.ts`, `shared/pppCountryList.test.ts`.
+
+    [ -e shared/pppCountryList.ts ] || echo MISSING
+
+---
+
 ## Cut in the second pass, with the reason
 
 - `ADMIN-money-format` — a formatter with no feature behind it. Money on the admin screens can format
