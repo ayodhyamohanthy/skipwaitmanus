@@ -61,6 +61,24 @@ Verified unbuilt: nothing in `server/`, `shared/` or `client/src/` matches `card
 `card_for_credits` or `creditsFromCard`. This row takes no money and touches no live Chargebee
 charge. It computes and refuses; the charging leg is a separate row.
 
+### 4. `PRICING-purchase-gate` — lane `pricing-gate`, branch `agent/queue/pricing-gate`
+
+Outcome: pricing go-live, make plans and packs purchasable.
+
+The slice: the buyer-facing purchasability decision, nothing else. `shared/purchaseGate.ts` plus its
+test takes the catalog entry for a plan or pack and the availability the server already probes
+(`server/billingAvailability.ts`, `priceAvailability` → `available` / `missing` / `unknown`) and
+answers one of three states with a copy key: purchasable, coming soon, unavailable. `unknown` never
+reads as purchasable.
+
+Files that must exist: `shared/purchaseGate.ts`, `shared/purchaseGate.test.ts`.
+
+    [ -e shared/purchaseGate.ts ] || echo MISSING
+
+Verified unbuilt: nothing in `shared/`, `server/` or `client/src/` matches `purchaseGate`,
+`canPurchase` or `comingSoon`. This row decides and words the state; it turns nothing on by itself
+and changes no price.
+
 ## The row board has no free build row left
 
 Checked every `todo` row (157), its `owns` list and its packet against main: no owned code file is
