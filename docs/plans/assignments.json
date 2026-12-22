@@ -35792,7 +35792,7 @@
       "tier": 2,
       "lane": "picker-decisions-files-register",
       "branch": "agent/queue/picker-decisions-files-register",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1092",
       "dependsOn": [],
       "epic": "D-212",
