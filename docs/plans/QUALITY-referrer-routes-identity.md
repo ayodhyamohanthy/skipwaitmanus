@@ -5,7 +5,7 @@
 | Task / tier | `QUALITY-referrer-routes-identity` / Tier 2 |
 | Lane / branch | `quality-referrer-routes-identity` / `agent/queue/quality-referrer-routes-identity` |
 | Packet | `docs/plans/QUALITY-referrer-routes-identity.md` |
-| Checked | main `3d4472641`, D-PENDING |
+| Checked | main `3d4472641`, D-1086 |
 | Depends on | none |
 
 ## Why
@@ -113,4 +113,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- QUALITY-referrer-routes-identity: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- QUALITY-referrer-routes-identity: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/quality-referrer-routes-identity.
