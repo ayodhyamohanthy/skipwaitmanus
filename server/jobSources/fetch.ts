@@ -91,6 +91,34 @@ async function fetchConditionalJson(
   }
 }
 
+/**
+ * SEARCH-jobs-workday (issue #4521): Workday's career-site search is a POST whose body is the query, so it needs a
+ * guarded POST rather than a guarded GET. Same guard as every other job-source read - one allowlisted host, https,
+ * no redirect, the 20-second timeout, the byte cap, the pinned dispatcher - plus a path shape that allows exactly one
+ * tenant segment and one site segment under `/wday/cxs/`, so nothing a caller typed can reach another endpoint.
+ */
+export async function fetchGuardedWorkdayJobs(
+  url: string,
+  body: string,
+  opts: GuardedFetchOptions & { maxBytes?: number }
+): Promise<GuardedJobBoardJsonResult> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
+  const allowed = Array.isArray(opts.allowedHost) ? opts.allowedHost.includes(parsed.hostname) : parsed.hostname === opts.allowedHost;
+  if (!allowed || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search
+    || !/^\/wday\/cxs\/[a-z0-9._-]{1,64}\/[A-Za-z0-9._-]{1,64}\/jobs$/.test(parsed.pathname)) {
+    return { ok: false, reason: "refused_host" };
+  }
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });
+  if (!res.ok) return res;
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(res.body.toString("utf8")), bytes: res.bytes, etag: null };
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+}
+
 export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {
   const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });
   if (!res.ok) return res;
@@ -128,7 +156,7 @@ function redirectLocation(value: string | null, from: URL): string | undefined {
 
 async function fetchGuardedBytes(
   url: string,
-  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null; exposeRedirect?: boolean }
+  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null; exposeRedirect?: boolean; method?: "GET" | "POST"; body?: string }
 ): Promise<{ ok: true; body: Buffer; bytes: number; etag: string | null } | NotModifiedBoard | GuardedFetchFailure> {
   let parsed: URL;
   try {
@@ -160,8 +188,14 @@ async function fetchGuardedBytes(
     response = await doFetch(url, {
       dispatcher,
       redirect: "manual",
+      ...(opts.method === "POST" ? { method: "POST", body: opts.body ?? "" } : {}),
       signal: refreshSignal ? combineSignals(AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS), refreshSignal) : AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
-      headers: { accept: opts.accept, "user-agent": JOB_SOURCE_USER_AGENT, ...(etag ? { "if-none-match": etag } : {}) },
+      headers: {
+        accept: opts.accept,
+        "user-agent": JOB_SOURCE_USER_AGENT,
+        ...(opts.method === "POST" ? { "content-type": "application/json" } : {}),
+        ...(etag ? { "if-none-match": etag } : {}),
+      },
     });
   } catch {
     return { ok: false, reason: "network_error" };
