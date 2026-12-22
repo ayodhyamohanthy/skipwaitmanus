@@ -116,6 +116,14 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T14:35:00.000Z",
     status: "verified",
   },
+  {
+    companySlug: "snap",
+    provider: "sitemap",
+    boardToken: "careers.snap.com",
+    evidenceUrl: "https://careers.snap.com/sitemap.xml",
+    verifiedAt: "2026-12-22T13:45:00.000Z",
+    status: "verified",
+  },
   // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): wipro and hcltech are NOT seeded. Both were seeded here as
   // sitemap sources on 22 Dec and both are on REFUSED_CAREER_HOSTS (server/jobSources/sourceAdmission.ts) for their own
   // terms of use, measured 24 Dec: Wipro's disclaimer forbids copying material from the site without written
