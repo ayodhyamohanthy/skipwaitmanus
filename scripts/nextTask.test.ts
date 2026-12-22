@@ -2489,7 +2489,7 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
-  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+  it("reads N linear refs in two git processes, plus one ordered read for every merge-holding range together", () => {
     const f = fixture();
     try {
       const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
@@ -2497,9 +2497,29 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
       expect(f.calls()).toBe(2);
       f.reset();
-      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
-      expect(f.calls()).toBe(4);
+      // PICKER-branch-order-batch: two merge-holding ranges with no commit in common share one `rev-list --reverse`
+      // instead of one `git log` each, so the scan costs two batched reads plus one ordered read.
+      const disjoint = branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(3);
       for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      for (const tip of [f.tips.sideMerge, f.tips.mainMergedIn]) expect(disjoint.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps its own ordered read for a range that shares a commit with another merge-holding range", () => {
+    const f = fixture();
+    try {
+      // A takeover built on the merge-holding branch reaches every commit of that branch: the combined walk could
+      // interleave them differently, so both keep their own read (2 batched + 2 ordered) and both stay exact.
+      const takeover = f.commit(f.mainTree, [f.tips.sideMerge], "Claim TASK-5: Fixture · gggg");
+      f.reset();
+      const shared = branchFactsBatched([f.tips.sideMerge, takeover], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of [f.tips.sideMerge, takeover]) expect(shared.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      // The takeover's order is the branch's own order plus its claim last, never the combined walk's interleaving.
+      const side = branchFactsPerRef(f.tips.sideMerge, f.read);
+      expect(shared.get(takeover)?.commits.map(c => c.subject))
+        .toEqual([...side.commits.map(c => c.subject), "Claim TASK-5: Fixture · gggg"]);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
