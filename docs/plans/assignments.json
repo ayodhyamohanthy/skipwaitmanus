@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-19",
+  "updated": "2026-12-21",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -667,7 +667,9 @@
         "proof": "GET /api/admin/otp-sends answered 200 on build c2f662f68 with three rows; newest is id 3, event otp_send, plane r, latencyMs 467, outcome sent, createdAt 2026-12-21T17:57:19Z, from a real send on /sign-in?intent=referrer a second earlier, with the code step left unentered",
         "kind": "live-read",
         "at": "2026-12-21T17:57:19Z"
-      }
+      },
+      "needsAccess": "admin-session",
+      "needsAccessReason": "one admin session must request a sign-in code and read the otp_send row back; the owner holds the admin session"
     },
     {
       "id": "P0-referrer-prefs-prompt",
@@ -34473,7 +34475,7 @@
       "tier": 2,
       "lane": "agent-act-ats-proof",
       "branch": "agent/queue/agent-act-ats-proof",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-1008",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34489,7 +34491,7 @@
         "docs/plans/tasks/1343-AGENT-ACT-ats-proof.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1008 CEO review (agent readiness, D-443; D-179, D-475, D-541, D-544, D-863, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c): GET https://skipwait.me/api/agent/v1/requests with a well-formed unknown swa_ key answers 401 This agent key is not valid (agent API live, key checked); GET/POST https://skipwait.me/api/agent/v1/requests/1/ats-proof answer 404 Not found (no agent route); GET https://skipwait.me/api/company-referrals/1/ats-proof with the same Bearer answers 401 Sign in to view this receipt status (session only). Code read 21 Dec 2026 (main a18e50931): shared/atsReferralProof.ts:7 ATS_RECEIPT_PROOF_ENABLED = true (released by ATS-CONFIRM-release, D-544), :97-103 atsReferralProofStatusSchema; server/atsReferralProof.ts:580-700 mounts GET/POST /api/company-referrals/:requestId/ats-proof with deps.resolveIdentity(req) (session only), the seeker-only accepted-request rule, block check, DKIM/DNS verification, four-field record and digest uniqueness; client/src/components/requests/AtsProofBadge.tsx:23,85,114 is the seeker's optional .eml upload (up to 1 MB) on the accepted conversation; the grant surface has the ATS consent routes (AGENT-ACT-ats-consent, D-863) but no receipt-proof route, client/public/llms.txt names no ATS receipt path, and no queue row or pull request covers it. Fix per packet docs/plans/AGENT-ACT-ats-proof.md: add GET /api/agent/v1/requests/:requestId/ats-proof (any live grant; same status view) and POST /api/agent/v1/requests/:requestId/ats-proof (needs the send scope; raw .eml up to 1 MB with Content-Type message/rfc822; same verifier, owner scope, accepted-request rule, block check, digest uniqueness and four-field record) behind the agent switch and ATS_RECEIPT_PROOF_ENABLED (404 before identity, parse or store work when off), with an explicit route-level limiter; map the person's refusals and errors with the same statuses and plain messages; audit detail names only the outcome/state, never raw email bytes, addresses, URLs, headers or signatures; update client/public/llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentAtsProof.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-ats-proof.md. Reconciled 21 Dec 2026 (D-373 (6)): the row's own latest report is landed as 394743cf1, so the row follows the evidence and closes done on that sha. No new work."
+      "note": "D-1008 CEO review (agent readiness, D-443; D-179, D-475, D-541, D-544, D-863, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API a7e404c3c): GET https://skipwait.me/api/agent/v1/requests with a well-formed unknown swa_ key answers 401 This agent key is not valid (agent API live, key checked); GET/POST https://skipwait.me/api/agent/v1/requests/1/ats-proof answer 404 Not found (no agent route); GET https://skipwait.me/api/company-referrals/1/ats-proof with the same Bearer answers 401 Sign in to view this receipt status (session only). Code read 21 Dec 2026 (main a18e50931): shared/atsReferralProof.ts:7 ATS_RECEIPT_PROOF_ENABLED = true (released by ATS-CONFIRM-release, D-544), :97-103 atsReferralProofStatusSchema; server/atsReferralProof.ts:580-700 mounts GET/POST /api/company-referrals/:requestId/ats-proof with deps.resolveIdentity(req) (session only), the seeker-only accepted-request rule, block check, DKIM/DNS verification, four-field record and digest uniqueness; client/src/components/requests/AtsProofBadge.tsx:23,85,114 is the seeker's optional .eml upload (up to 1 MB) on the accepted conversation; the grant surface has the ATS consent routes (AGENT-ACT-ats-consent, D-863) but no receipt-proof route, client/public/llms.txt names no ATS receipt path, and no queue row or pull request covers it. Fix per packet docs/plans/AGENT-ACT-ats-proof.md: add GET /api/agent/v1/requests/:requestId/ats-proof (any live grant; same status view) and POST /api/agent/v1/requests/:requestId/ats-proof (needs the send scope; raw .eml up to 1 MB with Content-Type message/rfc822; same verifier, owner scope, accepted-request rule, block check, digest uniqueness and four-field record) behind the agent switch and ATS_RECEIPT_PROOF_ENABLED (404 before identity, parse or store work when off), with an explicit route-level limiter; map the person's refusals and errors with the same statuses and plain messages; audit detail names only the outcome/state, never raw email bytes, addresses, URLs, headers or signatures; update client/public/llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentAtsProof.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-ACT-ats-proof.md. Reconciled 21 Dec 2026 (D-373 (6)): the row's own latest report is landed as 394743cf1, so the row follows the evidence and closes done on that sha. No new work. Reopened 22 Dec 2026 (CEO review, D-1042): reconciliation PR #4364 (3bb51e243) marked the row done after its landed report named PR #4294 (394743cf1), the docs-only D-1008 registration PR; the fix is not on main (server/seekerAgentRoutes.ts has the D-863 ATS consent routes at :3590 and no /api/agent/v1/requests/:requestId/ats-proof route), the task row JSON and packet Status still say todo, and no build PR exists. The row is back to todo for the build."
     },
     {
       "id": "P0-ci-branch-touched-paths",
@@ -34614,7 +34616,7 @@
       "tier": 2,
       "lane": "refer-verify-429-wait-copy",
       "branch": "agent/queue/refer-verify-429-wait-copy",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-1016",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34625,7 +34627,7 @@
         "docs/plans/tasks/1345-REFER-verify-429-wait-copy.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1016 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-491, D-490, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 52177a7d5): GET https://skipwait.me/verify answers 200, POST https://skipwait.me/api/work-email/otp/verify signed-out answers 401 Sign in before verifying a work email (route live). Code read 21 Dec 2026 (main 8892c4d56): server/privateReferralRoutes.ts:923-947 answers a rate-limited or locked code check through answerCodeLimit (server/_core/otpCheckAnswer.ts:9,30-38) with 429 Retry-After and { error: \"Too many tries. Wait N seconds, then enter the code again.\", retryAfterSeconds: N } (or \"Too many tries. Try again later.\" with retryAfterSeconds and lockedUntil), while client/src/pages/goal/verify/GoalVerify.tsx:33 hardcodes LOCKED_MESSAGE = \"Too many tries. For your safety, wait 15 minutes, then send a new code.\" and :229 on any 429 sets attempts = MAX_ATTEMPTS (5) and codeError = LOCKED_MESSAGE, ignoring reason.message and reason.retryAfterSeconds; :380,396 disable all six code inputs and the Verify button while locked, so a referrer rate-limited for N seconds (up to 600 s, or a short remaining window) is told 15 minutes and told to send a new code (which the cooldown may refuse) instead of the server's Wait N seconds, then enter the code again, and cannot retry when the server's wait ends without reloading or Change -> Send code; the resend path already keeps the server's words with plain seconds (D-490 A3) and D-491 (3) requires the plain wait sentence; client/src/pages/verifyGoal.test.tsx:235-242 only asserts the alert contains Too many tries and Verify is disabled. Fix per packet docs/plans/REFER-verify-429-wait-copy.md: in client/src/pages/goal/verify/GoalVerify.tsx on a 429 from checkWorkEmailCode show the server's own reason.message (or the plain wait sentence built from reason.retryAfterSeconds when missing) instead of the hardcoded 15-minute LOCKED_MESSAGE; do not set attempts = MAX_ATTEMPTS on a server 429 — keep the code inputs and Verify usable so the person can retry after the server's wait; keep the local five-wrong-attempt lock for wrong codes, the resend path, the receipt retry and every other error message unchanged; red-first client/src/pages/verifyGoal.test.tsx pins the server's words and plain seconds on a 429, that the code inputs and Verify are not permanently disabled by a server 429, and that the wrong-code 5-attempt lock still works. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-429-wait-copy.md. Reconciled 21 Dec 2026 (D-373 (6)): the row's own latest report is landed as b69ed26f7, so the row follows the evidence and closes done on that sha. No new work."
+      "note": "D-1016 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-491, D-490, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (API 52177a7d5): GET https://skipwait.me/verify answers 200, POST https://skipwait.me/api/work-email/otp/verify signed-out answers 401 Sign in before verifying a work email (route live). Code read 21 Dec 2026 (main 8892c4d56): server/privateReferralRoutes.ts:923-947 answers a rate-limited or locked code check through answerCodeLimit (server/_core/otpCheckAnswer.ts:9,30-38) with 429 Retry-After and { error: \"Too many tries. Wait N seconds, then enter the code again.\", retryAfterSeconds: N } (or \"Too many tries. Try again later.\" with retryAfterSeconds and lockedUntil), while client/src/pages/goal/verify/GoalVerify.tsx:33 hardcodes LOCKED_MESSAGE = \"Too many tries. For your safety, wait 15 minutes, then send a new code.\" and :229 on any 429 sets attempts = MAX_ATTEMPTS (5) and codeError = LOCKED_MESSAGE, ignoring reason.message and reason.retryAfterSeconds; :380,396 disable all six code inputs and the Verify button while locked, so a referrer rate-limited for N seconds (up to 600 s, or a short remaining window) is told 15 minutes and told to send a new code (which the cooldown may refuse) instead of the server's Wait N seconds, then enter the code again, and cannot retry when the server's wait ends without reloading or Change -> Send code; the resend path already keeps the server's words with plain seconds (D-490 A3) and D-491 (3) requires the plain wait sentence; client/src/pages/verifyGoal.test.tsx:235-242 only asserts the alert contains Too many tries and Verify is disabled. Fix per packet docs/plans/REFER-verify-429-wait-copy.md: in client/src/pages/goal/verify/GoalVerify.tsx on a 429 from checkWorkEmailCode show the server's own reason.message (or the plain wait sentence built from reason.retryAfterSeconds when missing) instead of the hardcoded 15-minute LOCKED_MESSAGE; do not set attempts = MAX_ATTEMPTS on a server 429 — keep the code inputs and Verify usable so the person can retry after the server's wait; keep the local five-wrong-attempt lock for wrong codes, the resend path, the receipt retry and every other error message unchanged; red-first client/src/pages/verifyGoal.test.tsx pins the server's words and plain seconds on a 429, that the code inputs and Verify are not permanently disabled by a server 429, and that the wrong-code 5-attempt lock still works. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-429-wait-copy.md. Reconciled 21 Dec 2026 (D-373 (6)): the row's own latest report is landed as b69ed26f7, so the row follows the evidence and closes done on that sha. No new work. Reopened 22 Dec 2026 (CEO review, D-1042): reconciliation PR #4364 (3bb51e243) marked the row done after its landed report named PR #4344 (b69ed26f7), the docs-only D-1016 registration PR; the fix is not on main (client/src/pages/goal/verify/GoalVerify.tsx:34,253 still hardcodes the 15-minute LOCKED_MESSAGE on a 429), the task row JSON and packet Status still say todo, and no build PR exists. The row is back to todo for the build."
     },
     {
       "id": "REFER-door-remaining-entries",
@@ -34823,7 +34825,7 @@
       "tier": 2,
       "lane": "refer-pass-reason-stale-pick",
       "branch": "agent/queue/refer-pass-reason-stale-pick",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-1021",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34835,7 +34837,7 @@
         "docs/plans/tasks/1352-REFER-pass-reason-stale-pick.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1021 CEO review (D-515 stand-in, referrer journey review/accept; D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9375907fa): client/src/components/goal/GoalPassReasons.tsx:2 says \"none preselected, Pass stays aria-disabled until a pick\", but :27 holds picked in component state with no reset when open changes; ReferrerConversation.tsx:348-362 keeps GoalPassReasons mounted while deciding and passes open={confirm === \"pass\"} with onOpenChange={next => { if (!next) close(); }}, and close() (:138) only clears confirm and actionError; so a referrer who opens Pass privately, checks a reason, presses Cancel, then reopens Pass sees the old reason still checked and the Pass button enabled (aria-disabled absent) without a fresh pick — reproduced in a throwaway jsdom test on 21 Dec 2026: after open -> click radio 3 -> close -> reopen, radio index 2 is still aria-checked=true and Pass has aria-disabled=null; the phone GoalSheet path resets pick in open() (:137 setPick(null)), so only the desktop popover is affected; goalComposites.test.tsx:270-289 only pins the initial open state, and D-1019 covers the separate window digit listener while closed. Fix per packet docs/plans/REFER-pass-reason-stale-pick.md: in client/src/components/goal/GoalPassReasons.tsx reset picked to null whenever the popover closes or reopens (for example an effect on open that clears it when open is false, or resetting in the onOpenChange path) so a reopened pass popover starts with no reason checked and Pass aria-disabled until a fresh pick; keep the digit shortcut, the rule-named decline choices and every other behaviour unchanged; red-first client/src/components/goal/goalComposites.test.tsx (open -> pick -> close -> reopen leaves no radio checked and Pass aria-disabled) and a conversation-level case if clearer. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-pass-reason-stale-pick.md."
+      "note": "D-1021 CEO review (D-515 stand-in, referrer journey review/accept; D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9375907fa): client/src/components/goal/GoalPassReasons.tsx:2 says \"none preselected, Pass stays aria-disabled until a pick\", but :27 holds picked in component state with no reset when open changes; ReferrerConversation.tsx:348-362 keeps GoalPassReasons mounted while deciding and passes open={confirm === \"pass\"} with onOpenChange={next => { if (!next) close(); }}, and close() (:138) only clears confirm and actionError; so a referrer who opens Pass privately, checks a reason, presses Cancel, then reopens Pass sees the old reason still checked and the Pass button enabled (aria-disabled absent) without a fresh pick — reproduced in a throwaway jsdom test on 21 Dec 2026: after open -> click radio 3 -> close -> reopen, radio index 2 is still aria-checked=true and Pass has aria-disabled=null; the phone GoalSheet path resets pick in open() (:137 setPick(null)), so only the desktop popover is affected; goalComposites.test.tsx:270-289 only pins the initial open state, and D-1019 covers the separate window digit listener while closed. Fix per packet docs/plans/REFER-pass-reason-stale-pick.md: in client/src/components/goal/GoalPassReasons.tsx reset picked to null whenever the popover closes or reopens (for example an effect on open that clears it when open is false, or resetting in the onOpenChange path) so a reopened pass popover starts with no reason checked and Pass aria-disabled until a fresh pick; keep the digit shortcut, the rule-named decline choices and every other behaviour unchanged; red-first client/src/components/goal/goalComposites.test.tsx (open -> pick -> close -> reopen leaves no radio checked and Pass aria-disabled) and a conversation-level case if clearer. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-pass-reason-stale-pick.md. Reopened 22 Dec 2026 (CEO review, D-PENDING): resync PR #4420 (14b4d55f9) marked the row done after its landed report named PR #4369 (f53f70e31), the docs-only D-1021 registration PR, but the fix is not on main (client/src/components/goal/GoalPassReasons.tsx:27 still holds picked with no reset when open changes, so Cancel and reopen keeps the old reason checked and Pass enabled), the task row JSON and packet still say todo, and no build branch or PR exists; the row is back to todo for the build."
     },
     {
       "id": "REFER-verify-gate-copy",
@@ -34866,7 +34868,7 @@
       "tier": 2,
       "lane": "refer-queue-pass-sheet-radiogroup",
       "branch": "agent/queue/refer-queue-pass-sheet-radiogroup",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-1023",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34877,7 +34879,7 @@
         "docs/plans/tasks/1354-REFER-queue-pass-sheet-radiogroup.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-1023 CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): live 21 Dec 2026 (web 3c6e67f4b): GET https://skipwait.me/queue answers 200; code read 21 Dec 2026 (main 3c6e67f4b): client/src/pages/MyCompanyInbox.tsx:617 renders <ul role=\"radiogroup\" aria-label=\"Pass reason\"> whose children (:618-626) are plain <button type=\"button\"> elements with no role=\"radio\" and no aria-checked, so the list is announced as a radio group with no radios (WAI-ARIA 1.2 requires a radiogroup to own elements with role=\"radio\"; axe aria-required-children), while the conversation phone sheet on the same pass flow uses proper role=\"radio\" + aria-checked (ReferrerConversation.tsx:316-330); the queue sheet is one-tap (each button calls onPass(option.code) immediately, :620), so the honest fix is a plain list/group of buttons with an accessible label. Fix per packet docs/plans/REFER-queue-pass-sheet-radiogroup.md: in client/src/pages/MyCompanyInbox.tsx replace the invalid role=\"radiogroup\" on the pass-reason list (:617) with a valid group/list role (for example role=\"group\" with aria-label=\"Pass reason\", or a plain <ul> with the label) so the one-tap buttons are announced as buttons, not as radios with no checked state; keep the one-tap pass behaviour, the numbers, the rule-named decline choices and every other behaviour unchanged; red-first client/src/pages/myCompanyInbox.pendingStates.test.tsx (open the pass sheet and assert it exposes a labelled group/list of buttons and no radiogroup) and keep the existing pass tests green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-pass-sheet-radiogroup.md."
+      "note": "D-1023 CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): live 21 Dec 2026 (web 3c6e67f4b): GET https://skipwait.me/queue answers 200; code read 21 Dec 2026 (main 3c6e67f4b): client/src/pages/MyCompanyInbox.tsx:617 renders <ul role=\"radiogroup\" aria-label=\"Pass reason\"> whose children (:618-626) are plain <button type=\"button\"> elements with no role=\"radio\" and no aria-checked, so the list is announced as a radio group with no radios (WAI-ARIA 1.2 requires a radiogroup to own elements with role=\"radio\"; axe aria-required-children), while the conversation phone sheet on the same pass flow uses proper role=\"radio\" + aria-checked (ReferrerConversation.tsx:316-330); the queue sheet is one-tap (each button calls onPass(option.code) immediately, :620), so the honest fix is a plain list/group of buttons with an accessible label. Fix per packet docs/plans/REFER-queue-pass-sheet-radiogroup.md: in client/src/pages/MyCompanyInbox.tsx replace the invalid role=\"radiogroup\" on the pass-reason list (:617) with a valid group/list role (for example role=\"group\" with aria-label=\"Pass reason\", or a plain <ul> with the label) so the one-tap buttons are announced as buttons, not as radios with no checked state; keep the one-tap pass behaviour, the numbers, the rule-named decline choices and every other behaviour unchanged; red-first client/src/pages/myCompanyInbox.pendingStates.test.tsx (open the pass sheet and assert it exposes a labelled group/list of buttons and no radiogroup) and keep the existing pass tests green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-pass-sheet-radiogroup.md. Reopened 22 Dec 2026 (CEO review, D-PENDING): resync PR #4422 (eb78e99ee) marked the row done after its landed report named PR #4373 (d5f61f383), the docs-only D-1023 registration PR, but the fix is not on main (client/src/pages/MyCompanyInbox.tsx:640 still has <ul role=\"radiogroup\"> over plain buttons), the task row JSON and packet still say todo, and no build PR exists; the row is back to todo for the build."
     },
     {
       "id": "DEPLOY-web-catch-up-no-retry",
@@ -34984,7 +34986,7 @@
       "tier": 2,
       "lane": "picker-closure-needs-access",
       "branch": "agent/queue/picker-closure-needs-access",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/PICKER-closure-needs-access.md",
@@ -34992,7 +34994,7 @@
         "scripts/nextTaskPriority.mjs",
         "docs/plans/assignments.json"
       ],
-      "syncedTo": "D-1028",
+      "syncedTo": "D-1056",
       "note": "Owner (22:28, 21 Dec 2026): model it, do not remember it. A row whose closure needs an admin session or a credential no agent holds is handed out, worked, and found unclosable halfway. Two live examples: P0-email-code-server (code, migration and readback route all in place; closure needs one admin session to request a code and read the row back) and the reviewer password. Shape: a field on the task naming what is needed and who is expected to have it; the picker ranks the row as owner-held while the access does not exist and says why in its output; the row stays open and stays in the counts, because a blocker that hides work is worse than one that ranks it. Bar: a test that such a row is not handed out as ordinary work and that the pick names what it waits for, a test that it is handed out again once the field is cleared with no other change, and both examples carrying the field. Not this row: deciding who holds the access. Tomorrow item, behind careers_page (D-1027)."
     },
     {
@@ -35083,6 +35085,349 @@
       ],
       "syncedTo": "D-1027",
       "note": "Owner (01:48, 22 Dec 2026, relayed by Main): do not build a separate browser client for HCLTech, Wipro and SAP; fold all three into careers_page and record the reason on each. Measured 22 Dec 2026 with our bot user agent: careers.hcltech.com/jobs.rss answers 200 with 136,934 bytes of HTML whose 19 item blocks are marketing banners and zero postings, and /search/?q=&startrow=0 is titled HCLTech Jobs with 0 data-row, 0 jobTitle-link, 0 /job/ links and no Results label, so it is client-rendered; robots allows /search/ and /job/ and it is a SuccessFactors tenant on hcm55.sapsf.eu, so the provider and the reader are right and the page is the obstacle. careers.wipro.com/search/ returns the shell with no job links and jobs.rss returns HTML. SAP answers 403 to a plain fetch, so its total is not readable at all. Acceptance, explicit because the row carries more than one employer: a host is covered when its listing renders and the catalog serves its roles with a count compared against the portal's own total. The reader is reusable and must not be rewritten per host: parseSuccessFactorsJobs, the pagination, the total, the host-keyed admission (D-1033), the identity clamp and the publication path are shared, and what varies per host is only how the listing is obtained."
+    },
+    {
+      "id": "AGENT-ACT-supply-rewards",
+      "title": "An agent acting for a seeker cannot read the person's referral-reward summary: GET /api/supply-rewards/me is session-only and the agent API has no supply-rewards route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-supply-rewards.md",
+      "tier": 2,
+      "lane": "agent-act-supply-rewards",
+      "branch": "agent/queue/agent-act-supply-rewards",
+      "status": "done",
+      "syncedTo": "D-1044",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentSupplyRewards.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-supply-rewards.md",
+        "docs/plans/tasks/1360-AGENT-ACT-supply-rewards.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-450, D-457, D-473, D-561, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main fcaa46f28): the live signed-in /share page (client/src/pages/goal/seeker-small/GoalShareHub.tsx:27) fetches GET /api/supply-rewards/me for the People you brought in section (:57-66: Verified referrers, People helped by them, Extra referral requests remaining, Companies unlocked this month UTC, pending first-decision count, next reward expiry; Private totals only, no employee names or individual activity), shown while SUPPLY_REWARD_V2_ENABLED = true (shared/supplyReward.ts:6, GoalShareHub.tsx:121,162). The person route (server/privateReferralRoutes.ts:1282-1291) answers 404 Supply rewards are not available yet before identity while the switch is off, otherwise checks the session identity only (401 Sign in to view your referral rewards), calls deps.getSupplyRewardSummary ?? db.getSupplyRewardSummary (server/db.ts:6121), answers 200 no-store supplyRewardSummarySchema.parse(summary) and 500 We could not load your referral rewards on error; the strict aggregate-only schema (shared/supplyReward.ts:31-44) has verifiedReferrersBroughtIn, pendingFirstDecisionCount, peopleHelpedByThem, activeRewardRequestsRemaining, nextExpiresAt, monthlyCompaniesUnlocked, monthlyCompaniesCap with no invitation, employee or per-grant fields; rules :7-14 are 3 requests per company, 3 companies a month, 90-day expiry, no cash value, non-refundable, non-transferable, non-convertible. Live 21 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/supply-rewards/me 401 Sign in to view your referral rewards; GET /api/agent/v1/supply-rewards 404 Not found; GET /api/agent/v1/supply-reward 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 102 /api/agent/v1/* routes) has no supply-rewards route; shared/seekerAgents.ts has no error or wrapper schema; server/seekerAgentDeps.ts:696-706 reads wallet and ledger only; client/public/llms.txt:51,66 do not mention supply rewards (0 matches); no open row or PR covers it and no decision keeps the summary person-only. Fix per packet docs/plans/AGENT-ACT-supply-rewards.md: add GET /api/agent/v1/supply-rewards behind deps.enabled() and the SUPPLY_REWARD_V2_ENABLED gate (404 when off) with agentGuard and a 60/min limiter, any live grant, calling deps.supplyRewards.summary(grant.userId) wired to db.getSupplyRewardSummary, answering 200 no-store agentSupplyRewardsResponseSchema.parse({ summary }) reusing supplyRewardSummarySchema, 503 AGENT_ERROR.supplyRewardsUnavailable on missing dep or store failure, audit event without counts or identities; add agentSupplyRewardsResponseSchema and AGENT_ERROR.supplyRewardsUnavailable in shared/seekerAgents.ts; wire supplyRewards in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentSupplyRewards.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools, reward rules and the /share UI unchanged. Packet docs/plans/AGENT-ACT-supply-rewards.md."
+    },
+    {
+      "id": "REFER-queue-pass-button-dialog-state",
+      "title": "The /queue Pass privately button opens the pass sheet dialog without aria-haspopup=\"dialog\" or aria-expanded, unlike the same button on the conversation page (D-PENDING, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-pass-button-dialog-state.md",
+      "tier": 2,
+      "lane": "refer-queue-pass-button-dialog-state",
+      "branch": "agent/queue/refer-queue-pass-button-dialog-state",
+      "status": "todo",
+      "syncedTo": "D-1046",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-pass-button-dialog-state.md",
+        "docs/plans/tasks/1361-REFER-queue-pass-button-dialog-state.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 2b5aa0659): on /queue the Pass privately button (client/src/pages/MyCompanyInbox.tsx:540) opens the pass sheet GoalSheet dialog (:637) but carries no aria-haspopup=\"dialog\" and no aria-expanded={passOpen}; the same button on the conversation page (client/src/pages/conversation/ReferrerConversation.tsx:252) has aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}, and the queue's own Accept & connect button (MyCompanyInbox.tsx:552-553) has aria-expanded={acceptOpen} and aria-controls. A screen-reader user on /queue (desktop or phone) hears Pass privately, button with no indication it opens a dialog or whether it is expanded. Fix per packet docs/plans/REFER-queue-pass-button-dialog-state.md: add aria-haspopup=\"dialog\" and aria-expanded={passOpen} to the Pass privately button, keep the label, keys, aria-keyshortcuts, disabledReason, one-tap pass sheet, accept step and every other behaviour unchanged; red-first test in client/src/pages/myCompanyInbox.pendingStates.test.tsx (open the pass sheet and assert aria-haspopup=\"dialog\" and aria-expanded true while open, false after Cancel); no server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-queue-pass-button-dialog-state.md."
+    },
+    {
+      "id": "REFER-signin-dialog-close-label",
+      "title": "The /referrer sign-in dialog's close button is labelled \"Close setup\": label it \"Close sign in\" and keep the setup dialog's \"Close setup\" (D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-signin-dialog-close-label.md",
+      "tier": 2,
+      "lane": "refer-signin-dialog-close-label",
+      "branch": "agent/queue/refer-signin-dialog-close-label",
+      "status": "todo",
+      "syncedTo": "D-1039",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/pages/referrerGoal.test.tsx",
+        "docs/plans/REFER-signin-dialog-close-label.md",
+        "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 935c38b34): client/src/pages/goal/referrer/GoalReferrer.tsx:131 renders the sign-in dialog's close button with aria-label=\"Close setup\" while the dialog's own title (:136) is \"Sign in with your work email.\" (the setup dialog at :188 correctly uses \"Close setup\"); a screen-reader user on /referrer (desktop or phone) hears \"Close setup\" for the sign-in dialog, which names a different action (D-153: names state the actual action); tests click it by that wrong name (client/src/pages/referrer.otp.test.tsx:146, client/src/pages/referrerGoal.test.tsx:83). Fix per packet docs/plans/REFER-signin-dialog-close-label.md: in client/src/pages/goal/referrer/GoalReferrer.tsx change the sign-in dialog's close button aria-label (:131) from \"Close setup\" to \"Close sign in\" (or \"Close sign-in\"); keep the setup dialog's \"Close setup\" (:188) unchanged; update client/src/pages/referrer.otp.test.tsx:146 and client/src/pages/referrerGoal.test.tsx:83 to click the new name; red-first test asserting the sign-in dialog's close button is not named \"Close setup\" and the setup dialog's stays \"Close setup\". No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-signin-dialog-close-label.md."
+    },
+    {
+      "id": "BILLING-banded-plan-label",
+      "title": "A seeker on an active banded paid plan is shown \"Free plan\" on /billing, told \"Your plan is Free\", and given no Cancel renewal control while /plans shows the same plan as \"Your plan\": recognise banded plan ids as paid on Billing (D-968, D-219)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/BILLING-banded-plan-label.md",
+      "tier": 2,
+      "lane": "billing-banded-plan-label",
+      "branch": "agent/queue/billing-banded-plan-label",
+      "status": "done",
+      "syncedTo": "D-1053",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/plans/planCatalog.ts",
+        "client/src/pages/goal/plans/GoalBilling.tsx",
+        "client/src/pages/plansGoal.test.tsx",
+        "client/src/components/plans/planCatalog.test.ts",
+        "docs/plans/BILLING-banded-plan-label.md",
+        "docs/plans/tasks/1359-BILLING-banded-plan-label.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey pay focus; D-968, D-219, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (main 2b5aa0659; live API/web 709cceb70): a signed-in seeker with an active banded membership: GET /api/credits/summary?role=job_seeker answers plan \"early_to_mid\", subscriptionStatus \"active\", subscriptionCurrentTermEnd \"2027-01-20T23:20:57.000Z\", slots { plan: \"early_to_mid\", planLabel: \"Early to Mid\", cap: 8, open: 0 }, ledger.creditsPerMonth 3; GET /api/chargebee/banded/offer answers memberPlan \"early_to_mid\", onSale true; /plans (200) renders the Early to Mid card with Your plan and Manage it from Billing; /billing (200) renders the status line Free plan, the next-step reason \"Your plan is Free. Compare plans before you change anything.\" and no Cancel renewal control. Cause: client/src/components/plans/planCatalog.ts:112-115 activePaidPlan(summary) returns paidPlan(summary.plan) (:48-50), which searches CATALOG_PLANS only (shared/planCatalog.ts:145-151: keep_warm, start, momentum, land_focus, land_sprint, land_concierge), so the banded ids (shared/planFamily.ts:61-65) resolve to null; client/src/pages/goal/plans/GoalBilling.tsx:134-155 derives paidPlan, renewing, planLabel (billingPlanLabel never reached, falls back to \"Free plan\"), the status line, the next-step reason and onCancelRenewal={renewing ? ... : null} (:191) from it, so Cancel renewal and GoalCancelDialog do not render; D-968 already made planEntitlementsFor and isPaidPlanActive recognise the banded ids and billingPlanLabel already returns the banded label (shared/planEntitlements.ts:171-202; shared/billingCatalog.ts:167-169), and the cancel route already accepts a banded wallet (server/db.ts:6655-6659 getUserSubscription accepts any non-free active/non_renewing plan with a subscription id). No open row or PR covers it. Fix per packet docs/plans/BILLING-banded-plan-label.md: make a banded plan id recognised as paid when subscriptionStatus is active/non_renewing in client/src/components/plans/planCatalog.ts (for example via isBandedPlanId/planEntitlementsFor; keep retired/unknown ids reading as Free and keep existing callers' types intact), and have client/src/pages/goal/plans/GoalBilling.tsx show the banded label, status \"Renews/Ends <term end>\", the plan's own next-step reason, and the existing Cancel renewal control + GoalCancelDialog naming the banded plan while active, keeping the non_renewing line and every Free/legacy, price, balance, receipt and API behaviour unchanged; red-first fixture in client/src/pages/plansGoal.test.tsx (banded active summary: no \"Free plan\"/\"Your plan is Free\", shows \"Early to Mid\" and a renew date, Cancel renewal opens the dialog naming Early to Mid and posts /api/chargebee/subscription-cancel) and client/src/components/plans/planCatalog.test.ts (banded summary is paid; retired/unknown ids stay Free). No server, API shape, schema, migration, route, switch, environment key, dependency, price, plan contents, included-referral count, legal text, money rule, login, identity, privacy or ranking-order change. Packet docs/plans/BILLING-banded-plan-label.md."
+    },
+    {
+      "id": "REFER-conversation-accept-step-focus",
+      "title": "The conversation page's Accept & connect opens the accept step below the buttons with no focus move, scroll or aria-expanded, unlike the queue's accept step: move focus into the step, bring it into view and announce it (D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-conversation-accept-step-focus.md",
+      "tier": 2,
+      "lane": "refer-conversation-accept-step-focus",
+      "branch": "agent/queue/refer-conversation-accept-step-focus",
+      "status": "done",
+      "syncedTo": "D-1047",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "docs/plans/REFER-conversation-accept-step-focus.md",
+        "docs/plans/tasks/1359-REFER-conversation-accept-step-focus.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1047 CEO review (D-515 stand-in, referrer journey review/accept; D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 935c38b34): client/src/pages/conversation/ReferrerConversation.tsx:251 renders the primary Accept & connect button with onClick={() => open(\"accept\")} and no aria-expanded or aria-controls; open (:138) only sets confirm and resets the answer/tick state; :265-279 renders the accept step (role=\"group\" aria-label=\"Accept this request\") inline below the buttons inside GoalNextStep with no ref, no effect on confirm, no focus move and no scrollIntoView; the same inline pattern is used by Mark as referred (:280), Extend the deadline (:292) and Step back (:302). The queue's identical accept step does all of it: client/src/pages/MyCompanyInbox.tsx:489-499 (stepRef/openerRef, effect focuses the first radio or the tick with preventScroll and calls stepRef.current?.scrollIntoView?.({ block: \"nearest\" }), returns focus to the opener on close), :542 (ref={openerRef}), :552-553 (aria-expanded={acceptOpen}, aria-controls={acceptOpen ? \"queue-accept-step\" : undefined}) and :563 (id=\"queue-accept-step\" ref={stepRef} className=\"mt-4 scroll-mb-3\"). So on a phone, where the buttons sit near the bottom edge of the first screen, tapping Accept & connect opens the step below the fold with nothing moving into view, and a keyboard or screen-reader user stays on the opener with no announcement that the step opened. No open row or PR covers it (board and open PRs checked 22 Dec 2026): REFER-queue-phone-decision (D-1027) is the queue dock placement, REFER-queue-pass-sheet-radiogroup (D-1023) is the queue pass sheet role, REFER-conversation-back-link/rules/evidence/stepup are other conversation-page gaps, REFER-pass-reason-stale-pick and REFER-pass-reason-digit-shortcut are the pass popover. Fix per packet docs/plans/REFER-conversation-accept-step-focus.md: in client/src/pages/conversation/ReferrerConversation.tsx give the accept step the queue's behaviour (refs for the step and opener, an effect on confirm === \"accept\" that focuses the step's first radio or the tick with preventScroll and calls scrollIntoView({ block: \"nearest\" }), returns focus to the opener when the step closes without accepting, aria-expanded and aria-controls on the Accept & connect button pointing at the step's id, scroll-mb-3 on the step) and apply the same focus/scroll/announce pattern to the sibling inline steps (Mark as referred, Extend the deadline, Step back); keep the existing copy, vouch/ethics rules, D-019(e) privacy gate, pass sheet and popover, keyboard behaviour and route/API calls unchanged; red-first tests in client/src/pages/referralConversation.test.tsx (or a focused sibling) for focus into the step, aria-expanded/aria-controls and focus return on close, with the existing accept, pass, vouch, privacy and step-up tests green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-conversation-accept-step-focus.md."
+    },
+    {
+      "id": "PICKER-landed-registration-resync",
+      "title": "A CEO review registration PR reported as landed makes the picker's landed-report resync mark the new row done without its fix: a registration landing is not the row's landing, so the row stays open and is handed as a build (D-942, D-972, D-986)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-landed-registration-resync.md",
+      "tier": 2,
+      "lane": "picker-landed-registration-resync",
+      "branch": "agent/queue/picker-landed-registration-resync",
+      "status": "todo",
+      "syncedTo": "D-1039",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-landed-registration-resync.md",
+        "docs/plans/tasks/1359-PICKER-landed-registration-resync.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1042 CEO review (D-515 stand-in, board's re-sync rows focus; D-942, D-972, D-986, D-202, D-200, D-085): the D-942/D-972 landed-report guard (scripts/nextTaskCore.mjs:1313-1318,1481) treats the newest report with status landed as the row's landing, and a CEO review session reports its docs-only registration PR as landed on the new row (report 404f12627: PR #4369 merged as f53f70e31 registered D-1021 and Tier 2 row REFER-pass-reason-stale-pick, docs-only), so the picker hands a landedResync that sets the row done while the fix is not on main. Four rows are falsely done on main fcaa46f28: REFER-pass-reason-stale-pick (RESYNC PR #4420 f46e60cc8 after registration PR #4369; GoalPassReasons.tsx:27 still holds picked with no reset when open changes), REFER-queue-pass-sheet-radiogroup (RESYNC PR #4422 94e438a6d after registration PR #4373; MyCompanyInbox.tsx:640 still renders role=radiogroup over plain buttons; open PR #4450 reopens it), REFER-verify-429-wait-copy (reconciliation PR #4364 3bb51e243 after registration PR #4344; GoalVerify.tsx:34,253 still hardcodes the 15-minute LOCKED_MESSAGE on a 429), and AGENT-ACT-ats-proof (reconciliation PR #4364 after registration PR #4294; server/seekerAgentRoutes.ts has the D-863 ATS consent routes at :3590 and no /api/agent/v1/requests/:requestId/ats-proof route); REFER-queue-phone-decision is still todo with the same registration landed report (013f84efc, PR #4389) and will be falsely resynced next. Fix per packet docs/plans/PICKER-landed-registration-resync.md: in scripts/nextTaskCore.mjs add a pure isRegistrationLanding(report) helper (status landed and note matching /\\bregistered D-\\d+\\b/i) and exclude it from reportedLanded so a registration landing leaves the row a normal open build (no landed-report-not-done gap, no landedResync) and a done row with only a registration landing shows done-row-without-landed-report; keep every build landing and the five D-942 cases unchanged; red-first scripts/nextTask.test.ts cases. The three falsely closed rows are reopened to todo in the CEO review PR that registers this row; REFER-queue-pass-sheet-radiogroup is reopened by PR #4450. No product, copy, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PICKER-landed-registration-resync.md."
+    },
+    {
+      "id": "ASK-drawer-waiting-heading",
+      "title": "The company-page ask drawer says a waiting request was \"sent to\" the company while no employee can see it yet: use the saved wording when waitingForCoverage is true (D-439, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-drawer-waiting-heading.md",
+      "tier": 2,
+      "lane": "ask-drawer-waiting-heading",
+      "branch": "agent/queue/ask-drawer-waiting-heading",
+      "status": "todo",
+      "syncedTo": "D-1052",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/askDrawer.invite.test.tsx",
+        "docs/plans/ASK-drawer-waiting-heading.md",
+        "docs/plans/tasks/1359-ASK-drawer-waiting-heading.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-439, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web 5851a8095, API 709cceb70): GET https://skipwait.me/api/search?q=wipro answers referrerPresence \"none\"; GET https://skipwait.me/explore/wipro 200 has data-company-seo-primary href=\"/explore/wipro?open=1\" (shared/companySeoHtml.ts:126 companySeoRedirectPath(identity, { open: \"1\" })); ExploreCompany.tsx:124 reads params.has(\"open\") and :193 mounts CompanyAskDrawer, which renders AskDrawer; AskDrawer.tsx:226 sets title \"Referral request sent\" and :229 renders \"Referral request sent to {sent.company}.\" unconditionally while the detail line says \"It's waiting in {company}'s pool for verified employees who join, so nothing was spent.\" (useAskComposer.tsx:217-220); the /ask page for the same waiting state says \"Referral request saved for {company}.\" (Ask.tsx:132); live chunk assets/useAskComposer-B37e3WlA.js carries the unconditional \"Referral request sent to \" string; askDrawer.invite.test.tsx:76 pins the wrong copy for waitingForCoverage: true. Fix per packet docs/plans/ASK-drawer-waiting-heading.md: in client/src/pages/explore/AskDrawer.tsx use the waiting wording (title \"Referral request saved\", heading \"Referral request saved for {sent.company}.\") when sent.waitingForCoverage is true and keep the sent wording for a delivered request; red-first client/src/pages/explore/askDrawer.invite.test.tsx; keep SentInviteOffer, RequestShareSheet, Track this request and every other state unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-drawer-waiting-heading.md."
+    },
+    {
+      "id": "REFER-coverage-invite-sender",
+      "title": "The Share Hub promises 3 extra referral requests for bringing a verified employee, but no live seeker flow can send the company-coverage invitation; the only sender is the unrouted ReferralRequest page (D-064, D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-coverage-invite-sender.md",
+      "tier": 2,
+      "lane": "refer-coverage-invite-sender",
+      "branch": "agent/queue/refer-coverage-invite-sender",
+      "status": "done",
+      "syncedTo": "D-1004",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/_core/index.ts",
+        "server/coverageInviteMine.test.ts",
+        "client/src/components/requests/requestsApi.ts",
+        "client/src/components/requests/CoverageInviteSheet.tsx",
+        "client/src/components/requests/coverageInviteSheet.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.invite.test.tsx",
+        "docs/plans/REFER-coverage-invite-sender.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-473, D-055, D-153, D-437, D-434, D-200, D-085, D-990, D-1002): no live sender exists for the company-coverage invitation — code read 21 Dec 2026 (main cb046f186): the Share Hub (client/src/pages/goal/seeker-small/GoalShareHub.tsx:122-126; SUPPLY_REWARD_V2_ENABLED true at shared/supplyReward.ts:6) promises 3 extra referral requests for bringing a verified employee and links to /requests, but /requests waiting rows offer only AskInviteSheet (client/src/pages/MyRequests.tsx:12,120,139-140), whose /r/:token ask invite never creates or completes a companyCoverageInvitations row; the only client reading coverageInviteCode or adding &invite= is the unrouted ReferralRequest page (client/src/pages/ReferralRequest.tsx:16,279,291-292), because /request redirects to /ask (client/src/App.tsx:198-200) and no module imports it; the server creates the waiting request's coverage invitation and returns coverageInviteCode (server/db.ts:3349,3352; unused createCompanyCoverageInvitation at :2219), but GET /api/company-referrals/mine (server/privateReferralRoutes.ts:1561-1606) and listJobSeekerCompanyReferrals (server/db.ts:4214-4216) never return it, and /ask parsing drops it (client/src/components/ask/askApi.ts:9-17,32-36; AskDrawer.tsx:46-54; SentInviteOffer.tsx:13-30); the D-473 pending grant is created only in completeWorkEmailOtpEnrollment (server/db.ts:2259) and fulfillCompanyCoverageInvitation (:6094), both requiring the coverage invitation code, so a seeker who follows the Share Hub and invites with the ask link brings an employee but never starts the promised grant; Skippy drops the code and links to /requests (server/skippieSeeker.ts:41,451-456; client/src/pages/goal/skippy/GoalSkippy.tsx:568-576) and warm paths omit it (warmPathsData.ts:56-58); D-990/D-1002/D-956/D-855 fix landing for an incoming invite, not the sender, and no other row or PR covers a sender (checked 21 Dec 2026: #4230, #4302, #4303 (now merged as the D-1002 registration), #4274, #4301, #4235, #4306). Fix per packet docs/plans/REFER-coverage-invite-sender.md: in GET /api/company-referrals/mine attach the caller's own active companyCoverageInvitations.inviteCode for a pending, waitingForCoverage, referrerId-null request through an owner-scoped lookup, without creating an invitation or exposing another user's/covered/non-waiting code; carry an optional field in client/src/components/requests/requestsApi.ts; add a separate CoverageInviteSheet action on /requests that copies/shares /referrer?company=<encoded>&source=coverage&invite=<encoded> with the exact D-473 terms already on GoalShareHub (3 extra referral requests after the colleague's first decision, once per company, up to 3 companies a month, valid 90 days, non-refundable, no cash value, employees decide and are never paid), no 'credit' wording and no 'you and I each receive' copy; keep AskInviteSheet and RequestShareSheet working. Red-first tests: server/coverageInviteMine.test.ts (owner waiting code only, covered/non-waiting/other-user absent, no mint/status change), client/src/pages/myRequests.invite.test.tsx and client/src/components/requests/coverageInviteSheet.test.tsx. Never revive ReferralRequest, its false reward copy, duplicate invitations or widen D-473/D-055. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change; only one optional additive API field on the existing mine response. Packet docs/plans/REFER-coverage-invite-sender.md."
+    },
+    {
+      "id": "QUALITY-newer-routes-identity",
+      "title": "Four released routes (/company/claim, /circles, /referrer/find-candidates, /referrer/wall-link) serve the home shell title, description and canonical, and /company/claim keeps the seeker landing tab title after hydration: give each its own truthful HTML metadata and facts (D-443, D-528, D-430, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-newer-routes-identity.md",
+      "tier": 2,
+      "lane": "quality-newer-routes-identity",
+      "branch": "agent/queue/quality-newer-routes-identity",
+      "status": "todo",
+      "syncedTo": "D-1059",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/publicRoutes.ts",
+        "scripts/prerender-public-pages.tsx",
+        "client/src/pages/CompanyClaim.tsx",
+        "scripts/agentReadPublicPages.test.ts",
+        "client/src/pages/CompanyClaim.test.tsx",
+        "docs/plans/QUALITY-newer-routes-identity.md",
+        "docs/plans/tasks/1363-QUALITY-newer-routes-identity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live API/web 2b5aa0659): plain HTTP fetches of /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link each return the home shell <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and the landing og:title; the hydrated /company/claim tab title stays the landing title (CompanyClaim.tsx never calls applySeo), while /circles, /referrer/find-candidates and /referrer/wall-link set their own titles after hydration; shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the four routes, scripts/prerender-public-pages.tsx entrySnapshots() has six routes, and scripts/agentReadPublicPages.test.ts covers 15 public/entry routes; QUALITY-public-agent-read (D-528) gave the earlier 15 routes their own HTML facts/title/canonical/JSON-LD but these four released routes were added later and missed it. Fix per packet docs/plans/QUALITY-newer-routes-identity.md: add the four routes to ENTRY_ROUTES (noindex, not in sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; call applySeo for /company/claim in CompanyClaim.tsx (and set a title/noindex for /company/dashboard/:slug so it never claims the home canonical); extend scripts/agentReadPublicPages.test.ts with the four routes and add a red-first CompanyClaim.test.tsx title/canonical test. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/QUALITY-newer-routes-identity.md."
+    },
+    {
+      "id": "SEARCH-saved-location-phrases",
+      "title": "A saved location switches off the one search box's phrase reading: with the seeker's saved place set, \"remote jobs\" answers 0 (4,855 at locDefault=1), \"engineer in bengaluru\" 2 (12,489) and \"work from home\" 1 (4,855) — read the work-mode phrase and the place typed in the words over a saved location (D-463, D-813, D-514, D-441, D-503, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-saved-location-phrases.md",
+      "tier": 2,
+      "lane": "search-saved-location-phrases",
+      "branch": "agent/queue/search-saved-location-phrases",
+      "status": "todo",
+      "syncedTo": "D-1057",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-saved-location-phrases.md",
+        "docs/plans/tasks/1362-SEARCH-saved-location-phrases.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search; D-463, D-813, D-514, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (API 1f5b29b9c, web 2b5aa0659) with the seeker's saved place Gajuwaka, Andhra Pradesh, India (the browser's device saved place): GET https://skipwait.me/api/search?q=remote%20jobs&loc=Gajuwaka%2C%20Andhra%20Pradesh%2C%20India&locationDetails=1&typos=1&offset=0 answers total 0 and locationResult {location Gajuwaka, state none}, while the same query with no loc or locDefault=1 answers 4,855 in the Remote work mode; remote roles 0 vs 4,855, work from home 1 vs 4,855, hybrid jobs 162 vs 3,536, onsite jobs 16 vs 30,330, engineer in bengaluru 2 vs 12,489 (602 in Bengaluru), jobs in bengaluru 2 vs 1,858, software engineer remote 11 vs 3,656; live /explore?q=remote jobs at 1280 with that saved place prints No matching companies yet with no Search results section while the Try chip Remote roles opens /jobs?workMode=remote. Code read (main aa2490204): server/search.ts:1024,1093,1105,1121,1183,1223,1283,1330 each gate the inline-place/work-mode phrase readers behind (!location || locationDefault); Explore.tsx:170 passes locationSource === \"network\" as locationDefault; universalSearch.ts:35-41 sends loc with locDefault=1 only when that is true; server/searchRoutes.ts:55; server/search.test.ts:1202,1259,1314,1384,2388,2536,2669,3977,4128,4232,4323,5153 pin the literal suppression. Fix per packet docs/plans/SEARCH-saved-location-phrases.md: in server/search.ts read the existing work-mode phrases and the place typed in the words even when a saved location is set (the same answers as locDefault=1), a phrase's own place keeps its existing reader, a plain title query keeps the saved location first as today, company names ending in a place, remote alone as the company Remote and exact=1 stay unchanged; update the pinned explicit-location tests to the locDefault=1 answers and add red-first tests; amends the explicit-location-wins clause of D-463/D-813 for word-named places and work-mode phrases. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. /jobs keeps the open rows JOBS-inline-place-query, SEARCH-leading-place-query, SEARCH-remote-place-order, SEARCH-work-mode-place-query and SEARCH-in-place-remote-query. Packet docs/plans/SEARCH-saved-location-phrases.md."
+    },
+    {
+      "id": "AGENT-ACT-safety-reports",
+      "title": "An agent acting for a seeker cannot file or read the person's safety reports: POST /api/safety-reports and GET /api/safety-reports/mine are session-only and the agent API has no safety-report route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-safety-reports.md",
+      "tier": 2,
+      "lane": "agent-act-safety-reports",
+      "branch": "agent/queue/agent-act-safety-reports",
+      "status": "todo",
+      "syncedTo": "D-1058",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentSafetyReports.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-safety-reports.md",
+        "docs/plans/tasks/1362-AGENT-ACT-safety-reports.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-019, D-141, D-178, D-437, D-434, D-153, D-200, D-085): a signed-in person on /report (GoalReport.tsx:177) can file a confidential safety report through POST /api/safety-reports and read their own reports through GET /api/safety-reports/mine (server/safetyRoutes.ts:32-60: session identity only; 401 Sign in to file a report / Sign in to view your reports; 201 { report: { id, reference, urgent } }; 200 no-store { reports }); createSafetyReport (server/db.ts:1279) requires one of SAFETY_REPORT_REASONS (:1270-1277), trims details to 2,000 characters, accepts only the reporter's own conversation, request or another member as the target and caps filing at 20 a day; GET /api/safety-report-reasons is public. Live 22 Dec 2026 (live API 1f5b29b9c, web 200) with a well-formed unknown swa_ grant bearer: POST /api/safety-reports 401 Sign in to file a report; GET /api/safety-reports/mine 401 Sign in to view your reports; GET /api/safety-report-reasons 200 six reasons; GET and POST /api/agent/v1/safety-reports 404 Not found; GET /api/agent/v1/safety-report-reasons 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts) has no safety-report route; shared/seekerAgents.ts has no safety-report schema or error sentence (AGENT_ERROR at :679); server/seekerAgentDeps.ts has no safety-report dep (blocks at :437-442); client/public/llms.txt:66 says safety reports stay in the person's own signed-in session and lists no /safety-reports path; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-safety-reports.md: add GET /api/agent/v1/safety-reports (agentGuard agent.safety_reports_read, any live grant, deps.safetyReports.list(grant.userId) wired to db.listMySafetyReports, 200 no-store agentSafetyReportsResponseSchema with the five fields and ISO createdAt) and POST /api/agent/v1/safety-reports (agentGuard agent.safety_report_create, send scope 403 AGENT_ERROR.safetyReportsScope, agentSafetyReportCreateSchema body, deps.safetyReports.create(grant.userId, body) wired to db.createSafetyReport, 201 agentSafetyReportCreatedSchema, 400 store refusal, 503 AGENT_ERROR.safetyReportsUnavailable, not idempotent) behind deps.enabled() and a 60/min limiter, audit detail report id only; add the schemas and three AGENT_ERROR sentences in shared/seekerAgents.ts; wire safetyReports in server/seekerAgentDeps.ts; red-first tests in server/seekerAgentSafetyReports.test.ts; update the acting sentence and path list in client/public/llms.txt:66 and pin them in scripts/llmsTxt.test.ts. No schema, migration, person or admin route, UI, switch, environment key, dependency, price, money, login, identity, privacy-text, legal-text or ranking-order change; the person routes, reason strings, block routes, MCP tools and admin review unchanged. Packet docs/plans/AGENT-ACT-safety-reports.md."
+    },
+    {
+      "id": "AGENT-ACT-account-sessions",
+      "title": "An agent acting for a signed-in person cannot list the person's signed-in devices or sign one out: the session routes are session-only and the agent API has no account-sessions route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-account-sessions.md",
+      "tier": 2,
+      "lane": "agent-act-account-sessions",
+      "branch": "agent/queue/agent-act-account-sessions",
+      "status": "todo",
+      "syncedTo": "D-1006",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/accountSessions.ts",
+        "server/accountSessions.test.ts",
+        "server/_core/index.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentAccountSessions.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-account-sessions.md",
+        "docs/plans/tasks/1339-AGENT-ACT-account-sessions.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1006 CEO review (agent readiness, D-443; D-141, D-178, D-153, D-437, D-547, D-434, D-200, D-085): code read 21 Dec 2026 (main b5dae50c0): the live signed-in Settings -> Account surface Where you're signed in (client/src/pages/goal/settings/accountPanels.tsx:12-40, mounted at AccountSection.tsx:88,172; settingsApi.ts:225-234 calls GET /api/account/sessions, DELETE /api/account/sessions/:id and POST /api/account/sessions/revoke-others) is session-only (server/accountSessions.ts:117-195, deps.resolveIdentity at :120; 401 Sign in to manage your sessions without a session; WorkOS hosted sessions via listOwnSessions :29-40, describeUserAgent :20-27, LAG_NOTE :54; wiring server/_core/index.ts:317-323), while the agent grant surface has no session route (server/seekerAgentRoutes.ts registers 101 /api/agent/v1/* routes, none for account sessions; server/seekerAgentDeps.ts carries no session source; shared/seekerAgents.ts AGENT_ERROR has no sessions scope; client/public/llms.txt:51,66 names no session route and unlike account deletion, payment receipts, WhatsApp alerts and safety reports does not declare device sessions person-only). Live 21 Dec 2026: GET /api/account/sessions, DELETE /api/account/sessions/1 and POST /api/account/sessions/revoke-others with no session 401 Sign in to manage your sessions; GET /api/agent/v1/account/sessions and POST /api/agent/v1/account/sessions/1/revoke 404 Not found; control GET /api/agent/v1/me with the unknown swa_ bearer 401 This agent key is not valid. Fix per packet docs/plans/AGENT-ACT-account-sessions.md: export the minimal shared list/revoke helpers from server/accountSessions.ts (same listOwnSessions ownership check, revokeOtherSessionProofs, WorkOS revokeSession and account.session_revoked record; person routes unchanged); add GET /api/agent/v1/account/sessions (any live grant, { sessions: [{ id, device, lastActive, signedInAt }], note: LAG_NOTE }, never a current flag, userAgent, IP, email or WorkOS subject) and POST /api/agent/v1/account/sessions/:sessionId/revoke (send scope, 403 sessionsScope without it, owner-only 404 sessionNotAvailable for unknown/other/ended ids, 200 { revoked: 1, pendingProofsCancelled, note: LAG_NOTE }, 503 sessionManagementUnavailable when the session service is unavailable) behind deps.enabled(), agentGuard and a 30/min route limiter, with audit events that carry no device label, user-agent, IP, email or subject id; leave Sign out everywhere else out of the agent API (no current device); wire accountSessions in server/seekerAgentDeps.ts and share the lazy WorkOS client and listWorkosSubjectsForUser in server/_core/index.ts; add strict response schemas and AGENT_ERROR.sessionsScope/sessionNotAvailable/sessionManagementUnavailable in shared/seekerAgents.ts; red-first tests in server/seekerAgentAccountSessions.test.ts; document the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts. No schema, migration, new scope, switch, environment key, dependency, price, money, refund, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-ACT-account-sessions.md. Re-registers the gap from closed PR #4228 (closed without merging; no row on main) as fresh D-1006 and task 1339."
+    },
+    {
+      "id": "REFER-otp-landing-repeat",
+      "title": "A referrer who signed in with a work-email code is sent from /referrer to /inbox on every later visit in the same tab because the legacy skipwait:employee-sign-in-email session key is never cleared (D-913 sibling, D-990, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-otp-landing-repeat.md",
+      "tier": 2,
+      "lane": "refer-otp-landing-repeat",
+      "branch": "agent/queue/refer-otp-landing-repeat",
+      "status": "todo",
+      "syncedTo": "D-1041",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/referrer.otp.test.tsx",
+        "docs/plans/REFER-otp-landing-repeat.md",
+        "docs/plans/tasks/1362-REFER-otp-landing-repeat.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-913, D-990, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 1f5b29b9c): client/src/pages/goal/referrer/GoalReferrer.tsx:353 reads skipwait:employee-sign-in-email from sessionStorage on every render and :424-427 redirects to /inbox whenever employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding(); GoalOtpSignIn.tsx:29-38 (code path; also password at :88 and passkey at :96-99) and WorkEmailSignIn.tsx:22-28 write the key, and nothing in the signed-in flow removes it (only logoutPrivacy.ts:20,22 at sign-out), so a referrer who signs in on /referrer with a work-email code lands on /inbox once and then every later /referrer visit in the same tab (Overview link in GoalWorkspaceNav on /referrer and /referrer/impact, bookmark, back) redirects to /inbox again and re-posts verify-work-email (:397); the Overview workspace (GoalOverview, Preview incoming referral requests) is unreachable until sign-out; referrer.otp.test.tsx:173-189 pins only the first landing, and D-913's one-shot marker fix (REFER-password-signin-landing) does not touch this key. Fix per packet docs/plans/REFER-otp-landing-repeat.md: in GoalReferrer.tsx make the landing one-shot so the first arrival after sign-in still lands on safeReturnTo || /inbox, later /referrer visits stay on the overview without redirecting or re-posting verify-work-email, and the one-time work-email push offer (WebPushControls.tsx:358-369) still sees its first-load signal; keep the enrollment/invite redemption and every other sign-in surface unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx (first landing, later visit stays on overview, fresh sign-in lands once, invite posts once) and webPushControls.test.tsx pass. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-otp-landing-repeat.md."
+    },
+    {
+      "id": "PICKER-claim-report-tolerance",
+      "title": "Claims and other scoped picker writes stop with 'authoritative refs kept changing' because another task's report landed on the shared report log while the picker read: adopt only other tasks' appended empty Report commits in the scoped write guard (D-470, D-324, D-372)",
+      "row": "PICKER",
+      "packet": "docs/plans/PICKER-claim-report-tolerance.md",
+      "tier": 2,
+      "lane": "picker-claim-report-tolerance",
+      "branch": "agent/queue/picker-claim-report-tolerance",
+      "status": "todo",
+      "syncedTo": "D-1056",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskAuthoritativeRefs.test.ts",
+        "docs/plans/PICKER-claim-report-tolerance.md",
+        "docs/plans/tasks/1364-PICKER-claim-report-tolerance.json",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "D-470/D-324 picker defect repair (D-372, D-202, D-085): measured 22 Dec 2026 21:59Z-22:45Z, claim attempts on the shared clone and on a fresh full clone of main 782f40d68 each ended after three snapshot rereads in 'STOP: authoritative refs kept changing' (exit 2), while reports landed on agent/reports/log every 1-5 minutes; last claim/heartbeat marker on origin was ~99 minutes old. requireCurrentRefs (scripts/next-task.mjs:580-603) compares the whole shared report log exactly for every scoped write, so another task's report appended during the 1.5-2 minute read invalidates the write; reportParentFor (:1419-1445, D-372) already tolerates this for the report command only. Fix per packet docs/plans/PICKER-claim-report-tolerance.md: add adoptUnrelatedReportAppends(scope) and call it in requireCurrentRefs when the only moved scoped ref is agent/reports/log: fetch the log, prove append-only history (fast-forward, no merges) of file-free recognized Report markers with a non-empty who and a task id outside scope.taskIds, then adopt the new sha; creation, same-task, unknown, file-changing, merge, rewritten or unreadable history still throws RefSnapshotChanged. Red-first cases in scripts/nextTaskAuthoritativeRefs.test.ts (claim proceeds while another task's reports keep arriving; same-task report still stops; non-report commit still stops). No product, route, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-claim-report-tolerance.md."
+    },
+    {
+      "id": "JOBS-successfactors-partial-completeness",
+      "title": "A SuccessFactors read that fails after page 0 or stops on the 400-page guard or the two-changed-page stop before the portal's own total is returned as complete, so the catalog publishes a truncated list instead of failing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-successfactors-partial-completeness.md",
+      "tier": 2,
+      "lane": "jobs-successfactors-partial-completeness",
+      "branch": "agent/queue/jobs-successfactors-partial-completeness",
+      "status": "todo",
+      "syncedTo": "D-1041",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobSources/successFactors.ts",
+        "server/jobSources/successFactors.test.ts",
+        "docs/plans/JOBS-successfactors-partial-completeness.md",
+        "docs/plans/tasks/1359-JOBS-successfactors-partial-completeness.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change."
     }
   ]
 }

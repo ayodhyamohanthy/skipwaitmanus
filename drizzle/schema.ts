@@ -2302,6 +2302,10 @@ export const subscriptionEvents = mysqlTable("subscriptionEvents", {
   subscriptionId: varchar("subscriptionId", { length: 80 }),
   resourceVersion: bigint("resourceVersion", { mode: "number" }),
   eventType: varchar("eventType", { length: 80 }).notNull(),
+  // PAY-receipt-outcome (owner, 22 Dec 2026): what actually happened to the event - applied, parked or dropped.
+  // A receipt with no outcome is what made the 21 Dec cancellation invisible for ten hours: the row existed, so a
+  // redelivery was treated as work already done. NULL only on rows written before this column existed.
+  outcome: varchar("outcome", { length: 16 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("subscription_events_provider_event_unique").on(table.provider, table.providerEventId), index("subscription_events_subscription_idx").on(table.subscriptionId)]);
 

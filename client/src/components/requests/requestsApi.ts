@@ -67,6 +67,9 @@ const referralRequestSchema = z.object({
   unclaimedAssignment: z.boolean().optional().catch(undefined),
   // D-090: optional, private BYOR status; older or malformed values do not discard the entire requests list.
   askInvite: askInviteMineSchema.optional().catch(undefined),
+  // REFER-coverage-invite-sender (D-1004): the caller's own active company-coverage invite code on a waiting
+  // request; optional so older or malformed payloads stay valid and simply hide the company-invite action.
+  coverageInviteCode: z.string().optional().catch(undefined),
   referrerMessage: z.string().nullish().transform(value => value ?? null),
   unreadMessageCount: z.coerce.number().int().min(0).catch(0),
   createdAt: z.string(),
