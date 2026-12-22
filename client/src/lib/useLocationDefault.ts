@@ -1,7 +1,8 @@
-// D-514: a seeker who has never chosen a location sees jobs in their own country first. The country comes
-// from the connection (Cloudflare's edge country, read by our server), is saved like a typed place with
-// source "network", and is named under the box so it is never a hidden filter. A box the seeker emptied
-// stays empty: "cleared" is remembered and never refilled.
+// D-514/D-1122: a seeker who has never chosen a location sees jobs in their own country first. The country
+// comes from the connection (Cloudflare's edge country, read by our server), is saved like a typed place with
+// source "network", and is named under the box so it is never a hidden filter. A chosen place filters the
+// list (location); a guessed place only ranks it (loc, locDefault=1) and the rest stays listed. A box the
+// seeker emptied stays empty: "cleared" is remembered and never refilled.
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { defaultLocationResponseSchema, type DefaultLocationResponse } from "@shared/locationDefault";
