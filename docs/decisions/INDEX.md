@@ -3,7 +3,7 @@
 Generated from `docs/decisions/D-<id>.md` by `scripts/decisions-index.mjs`. Never edit this file: a hand edit is
 reverted by the next generation, and `--check` fails when it is stale.
 
-155 decisions.
+156 decisions.
 
 | ID | Date | Title | Status | Affects |
 | --- | --- | --- | --- | --- |
@@ -162,3 +162,4 @@ reverted by the next generation, and `--check` fails when it is stale.
 | D-1094 | 2026-12-22 | CEO review (D-515 stand-in, referrer journey sign-in; D-437, D-153, D-434, D-200, D-085): the /referrer sign-in and setup dialogs are custom modals that leave the page behind them in the accessibility tree and never return focus to the opener — register Tier 2 row `REFER-dialog-background-inert` (packet `docs/plans/REFER-dialog-background-inert.md`) to make the background inert while either dialog is open and restore focus to the opener on close. | active | REFER-dialog-background-inert |
 | D-1095 | 2026-12-22 | SmartRecruiters is admitted as a catalog provider, because Freshworks' own board answers 114 postings on a public keyless API and a big empty company page is a bug a seeker sees. | active | JOBS-smartrecruiters |
 | D-1097 | 2026-12-22 | AGENT-ACT-subscription-cancel: an agent acting for a seeker cannot cancel the person's paid plan renewal — POST /api/chargebee/subscription-cancel is session-only, the agent API has no cancel route, and llms.txt says a plan change stays person-only (changeable; rated 7/10). | active | AGENT-ACT-subscription-cancel |
+| D-1099 | 2026-12-22 | Unblock ruling on `SEARCH-jobs-workday` under D-200/D-469/D-452 (4): the block stands and the row retires — Workday is not read by any endpoint, crawler or proxy, and the merged reader stays dark with no tenant admitted. | active | SEARCH-jobs-workday |
