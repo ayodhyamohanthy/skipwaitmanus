@@ -1,6 +1,7 @@
 // Shared loading and recovery states for the released /landed journey.
 // Keep the existing announcements, reassurance and callbacks on goal primitives.
-import { GoalButton, GoalErrorState, GoalSkeletonRows } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 
 export function RequestsLoading({ slow }: { slow: boolean }) {
   return (
