@@ -209,22 +209,55 @@ async function offline(context) {
 }
 
 async function coldStart(browser) {
-  const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "allow" });
   const entry = entryOf("/offline");
+  const home = `${ORIGIN}/`;
+  const publicUrls = [home, `${ORIGIN}/offline`, `${ORIGIN}/offline?from=%2F`];
+  const navigation = { waitUntil: "domcontentloaded", timeout: TIMEOUT };
+  // The prerendered landing has the same search button; only the mounted action counts.
+  const primary = 'button[data-g-primary="true"]:not([aria-busy="true"]):not([data-skipwait-snapshot] *)';
+  let context, page, stage = "Public browser context could not open";
   try {
-    const page = await context.newPage();
-    await page.goto(`${ORIGIN}/`, { waitUntil: "networkidle", timeout: TIMEOUT });
-    await page.evaluate(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(Error("worker unavailable")), 20000))]));
-    await page.reload({ waitUntil: "networkidle", timeout: TIMEOUT });
-    if (!await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) throw Error("Worker not controlling the page");
+    context = await browser.newContext({ viewport: PHONE, serviceWorkers: "allow" });
+    page = await context.newPage();
+    stage = "Online home did not load";
+    if ((await page.goto(home, navigation))?.status() !== 200 || page.url() !== home) throw Error(stage);
+    stage = "Service worker was not ready";
+    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.ready).active), null, { timeout: 20000 });
+    stage = "Online home reload failed";
+    if ((await page.reload(navigation))?.status() !== 200 || page.url() !== home) throw Error(stage);
+    stage = "Service worker did not control the online page";
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated", null, { timeout: 10000 });
+    stage = "Online home action was not usable";
+    const search = page.locator(`${primary}[data-testid="landing-bar-commit"]`);
+    await search.click({ trial: true, timeout: TIMEOUT });
+
+    stage = "Browser could not go offline";
     await context.setOffline(true);
-    entry.status = (await page.reload({ waitUntil: "domcontentloaded", timeout: TIMEOUT }))?.status() ?? null;
-    const location = new URL(page.url());
-    if (location.origin !== ORIGIN || !["/", "/offline"].includes(location.pathname) || !entry.status || entry.status >= 400) entry.fails.push("Offline reload did not show a cached shell or offline page");
-    await page.locator("h1, main, [data-skipwait-screen]").first().waitFor({ state: "visible", timeout: 10000 });
-    await capture(page, entry, "offline-cold-start");
-  } catch { entry.fails.push("Service-worker offline cold start could not complete"); }
-  finally { await context.setOffline(false); await context.close(); }
+    // Chromium can reset the new document's hint to true even while requests are disconnected.
+    await page.waitForFunction(() => navigator.onLine === undefined || navigator.onLine === false, null, { timeout: 10000 });
+    stage = "Offline reload did not answer";
+    const response = await page.reload(navigation);
+    if (!response) throw Error(stage);
+    entry.status = response.status();
+    const url = page.url();
+    stage = "Offline reload did not show a cached shell or offline page";
+    if (entry.status !== 200 || !publicUrls.includes(url)) throw Error(stage);
+    stage = "Offline document was not served by the service worker";
+    if (!response.fromServiceWorker()) throw Error(stage);
+
+    // The error boundary also has a heading and a Try again button (BUG-4773).
+    stage = url === home ? "Cached home action was not usable" : "Offline retry was not usable";
+    const action = url === home ? search : page.locator(`[data-skipwait-screen="offline"] ${primary}`).filter({ hasText: /^Try again$/ });
+    await action.click({ trial: true, timeout: 10000 });
+    if (page.url() !== url) throw Error(stage);
+  } catch { entry.fails.push("Service-worker offline cold start could not complete", stage); }
+  finally {
+    if (page && publicUrls.includes(page.url())) await capture(page, entry, "offline-cold-start");
+    if (context) {
+      await context.setOffline(false).catch(() => entry.fails.push("Connectivity could not be restored"));
+      await context.close().catch(() => entry.fails.push("Public browser context could not close"));
+    }
+  }
   return entry;
 }
 

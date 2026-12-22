@@ -1,6 +1,7 @@
 import { RefreshCw, WifiOff } from "lucide-react";
 import { readReferralDraft } from "@/lib/pwaContinuity";
-import { GoalButton, GoalNextStep } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "You're offline." } as const;

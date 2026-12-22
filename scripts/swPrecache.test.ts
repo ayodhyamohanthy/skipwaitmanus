@@ -44,6 +44,83 @@ describe("service-worker precache (BUG-4520)", () => {
     expect(urls).not.toContain("/assets/Other-Route.js");
   });
 
+  it("follows minified and spaced side-effect imports through the offline graph once, even with a cycle (BUG-4773)", () => {
+    const root = fixture({
+      "assets/Offline-Route.js": 'const G=()=>import("./GoalOffline-Page.js");',
+      "assets/GoalOffline-Page.js": 'import"./GoalIconButton-Icon.js";import"./GoalAppShell-Shell.js";',
+      "assets/GoalIconButton-Icon.js": "import   './Shared-Leaf.js';",
+      "assets/GoalAppShell-Shell.js": 'import"./Shared-Leaf.js";const hint=\'import"./Other-Route.js"\';',
+      "assets/Shared-Leaf.js": 'import "./GoalIconButton-Icon.js";const load=()=>import("./OfflineHelp-Help.js");',
+      "assets/OfflineHelp-Help.js": "export default 1;",
+      "assets/Other-Route.js": "export default 2;",
+    });
+    expect(collectSwPrecacheAssets(root).sort()).toEqual([
+      "/assets/GoalAppShell-Shell.js",
+      "/assets/GoalIconButton-Icon.js",
+      "/assets/GoalOffline-Page.js",
+      "/assets/Offline-Route.js",
+      "/assets/OfflineHelp-Help.js",
+      "/assets/Shared-Leaf.js",
+    ]);
+  });
+
+  it("follows entry side-effect imports transitively without pulling in routes from shared chunks (BUG-4773)", () => {
+    const root = fixture({
+      "index.html": '<script type="module" src="/assets/index-Entry.js"></script>',
+      "assets/index-Entry.js": 'import"./Boot-Init.js";const page=()=>import("./Other-Page.js");',
+      "assets/Boot-Init.js": "import \n './Common-Shared.js';",
+      "assets/Common-Shared.js": 'export const a=1;const route=()=>import("./Other-Route.js");',
+      "assets/Offline-Route.js": 'import{a}from"./Common-Shared.js";const G=()=>import("./GoalOffline-Page.js");',
+      "assets/GoalOffline-Page.js": "export default 1;",
+      "assets/Other-Page.js": "export default 2;",
+      "assets/Other-Route.js": "export default 3;",
+    });
+    expect(collectSwPrecacheAssets(root).sort()).toEqual([
+      "/assets/Boot-Init.js",
+      "/assets/Common-Shared.js",
+      "/assets/GoalOffline-Page.js",
+      "/assets/Offline-Route.js",
+      "/assets/index-Entry.js",
+    ]);
+  });
+
+  it("precaches the global lazy startup imports and only their static dependencies on first control (BUG-4773)", () => {
+    const root = fixture({
+      "index.html": '<script type="module" src="/assets/index-Entry.js"></script>',
+      "assets/index-Entry.js": `
+        const toaster=()=>preload(()=>import("./AppToaster-A_b-2.js"));
+        const auth=()=>import( './DeviceAutoPrompt-B.js' );
+        const chrome=[()=>import("./InstallPrompt-C.js"),()=>import("./InstallBar-D.js"),
+          ()=>import("./WebPushControls-E.js"),()=>import("./InstalledAppBadge-F.js")];
+        const page=()=>import("./InstallBarSettings-Page.js");
+        const example='import("./AppToaster-Stale.js")'; // import("./InstallBar-Stale.js")
+      `,
+      "assets/AppToaster-A_b-2.js": 'import"./Common-Shared.js";',
+      "assets/DeviceAutoPrompt-B.js": 'import{a}from"./Common-Shared.js";',
+      "assets/InstallPrompt-C.js": "",
+      "assets/InstallBar-D.js": "",
+      "assets/WebPushControls-E.js": 'const settings=()=>import("./Settings-Page.js");',
+      "assets/InstalledAppBadge-F.js": "",
+      "assets/Common-Shared.js": 'import"./Leaf-Static.js";export const a=1;',
+      "assets/Leaf-Static.js": "",
+      "assets/AppToaster-Stale.js": "",
+      "assets/InstallBar-Stale.js": "",
+      "assets/InstallBarSettings-Page.js": "",
+      "assets/Settings-Page.js": "",
+    });
+    expect(collectSwPrecacheAssets(root).sort()).toEqual([
+      "/assets/AppToaster-A_b-2.js",
+      "/assets/Common-Shared.js",
+      "/assets/DeviceAutoPrompt-B.js",
+      "/assets/InstallBar-D.js",
+      "/assets/InstallPrompt-C.js",
+      "/assets/InstalledAppBadge-F.js",
+      "/assets/Leaf-Static.js",
+      "/assets/WebPushControls-E.js",
+      "/assets/index-Entry.js",
+    ]);
+  });
+
   it("keeps the entry assets when there is no Offline chunk or assets directory", () => {
     const root = fixture({ "index.html": '<script type="module" src="/assets/index-Entry.js"></script>' });
     expect(collectSwPrecacheAssets(root)).toEqual(["/assets/index-Entry.js"]);
