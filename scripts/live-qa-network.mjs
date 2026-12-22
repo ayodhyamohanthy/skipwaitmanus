@@ -59,10 +59,9 @@ export function shouldRetryNetwork({ start, after, cleanedUp, attempt } = {}) {
   if (cleanedUp !== true) return false;
   return Number.isSafeInteger(attempt) && attempt < NETWORK_RELEASE_ATTEMPTS;
 }
-/** False only when the attempt made its own sandbox request and could not confirm it was withdrawn. */
+/** Any explicit sandbox cleanup failure holds retries; the cold /offline probe has no request to clean up. */
 export function networkAttemptClean(summary) {
-  const offline = (summary?.roles ?? []).flatMap(role => role.routes ?? []).find(entry => entry.route === "/offline");
-  return offline?.cleanedUp !== false;
+  return (summary?.roles ?? []).every(role => (role.routes ?? []).every(entry => entry.cleanedUp !== false));
 }
 
 async function capture(page, entry, name) {
@@ -144,14 +143,14 @@ async function offline(context) {
   const reasons = [`QA-network-${randomUUID()} This synthetic demo checks my draft survives a lost connection.`, "I built tested services and explain technical decisions clearly.", "This demo request is withdrawn automatically by its own QA run."];
   const state = { armed: false, note: reasons.join("\n"), postSeen: 0, key: null, body: null };
   const page = await context.newPage();
-  let before = null, requestId = null;
+  let before = null, requestId = null, retryStep = null;
   await installNetworkGuard(context, state);
   const result = await runOfflineJourney({
     prepare: async () => {
       const wallet = freeWallet(await get(context, "/api/credits/summary"));
       if (!wallet || wallet.free < 1 || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
       before = await mine(context);
-      await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+      entry.status = (await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: TIMEOUT }))?.status() ?? null;
       // The composer now also carries the optional LinkedIn contact field (type=url); target the job link by its label (BUG-3158).
       const jobLink = page.getByLabel(/^Job link/);
       await jobLink.fill(SANDBOX_COMPANY.jobUrl);
@@ -172,20 +171,30 @@ async function offline(context) {
     },
     reconnect: () => context.setOffline(false),
     retry: async (prepared, disconnected) => {
+      retryStep = "offline-requests-read";
       const offlineIds = (await mine(context)).map(row => row.id);
       state.armed = true;
+      retryStep = "send";
       const pending = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals", { timeout: TIMEOUT });
       await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      retryStep = "create-response";
       const response = await pending;
       const body = await json(response);
       if (![200, 201].includes(response.status()) || !Number.isSafeInteger(body?.requestId) || body.requestId <= 0) throw Error("Create did not return a request");
       requestId = body.requestId;
       state.armed = false;
+      retryStep = "replay";
       const replay = await context.request.post(`${ORIGIN}/api/company-referrals`, { ...options, headers: { "Idempotency-Key": state.key }, data: state.body });
       const replayed = await json(replay);
       if (![200, 201].includes(replay.status())) throw Error("Replay refused");
       await capture(page, entry, "online-retry-sent");
-      return { ...prepared, ...disconnected, offlineIds, afterIds: (await mine(context)).map(row => row.id), requestId, replayId: replayed?.requestId, entries: await ledger(context), restored: await page.evaluate(() => navigator.onLine) };
+      retryStep = "after-requests-read";
+      const afterIds = (await mine(context)).map(row => row.id);
+      retryStep = "ledger-read";
+      const entries = await ledger(context);
+      retryStep = "connectivity-check";
+      const restored = await page.evaluate(() => navigator.onLine);
+      return { ...prepared, ...disconnected, offlineIds, afterIds, requestId, replayId: replayed?.requestId, entries, restored };
     },
     cleanup: async () => {
       state.armed = false;
@@ -204,6 +213,13 @@ async function offline(context) {
   entry.fails.push(...result.fails);
   entry.requestId = result.requestId ?? requestId;
   entry.cleanedUp = result.cleanedUp;
+  if (result.failureStage) entry.failureStage = result.failureStage;
+  if (result.failureStage === "retry") entry.failureStep = retryStep;
+  if (result.fails.length) {
+    const failure = { capture: null, fails: entry.fails };
+    await capture(page, failure, "offline-journey-failed");
+    entry.failureCapture = failure.capture;
+  }
   await page.close();
   return entry;
 }
