@@ -34,6 +34,10 @@ describe("QuietBoundary", () => {
       expect(main).toContain(`const ${name} = lazyWithReload(`);
     }
     expect(main).not.toMatch(/const (InstallPrompt|InstallBar|WebPushOffer|InstalledAppBadge) = lazy\(/);
+    // SKIPWAIT-WEBAPP-4S: the auto-prompt was the same defect one file over.
+    const auth = readFileSync(resolve(process.cwd(), "client/src/_core/auth.tsx"), "utf8");
+    expect(auth).toContain("const DeviceAutoPrompt = lazyWithReload(");
+    expect(auth).not.toMatch(/const DeviceAutoPrompt = lazy\(/);
   });
 });
 
