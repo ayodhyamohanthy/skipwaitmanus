@@ -22713,7 +22713,7 @@
       "tier": 1,
       "lane": "drive-contracts-migration",
       "branch": "agent/queue/drive-contracts-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-568",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -22725,7 +22725,7 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields). D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields). D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall. | D-1129, 23 Dec 2026, packet Feature 4 / Status: DRIVE-contracts-migration contracts and 0139 merged in PR #2241 as 46e2e3c27 on main. Local MySQL 8.0.46 10/10 and contract/store tests 75/75; closes on green CI.",
       "priority": "P1",
       "priorityBy": "D-568"
     },
