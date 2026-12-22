@@ -34,6 +34,19 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-21T18:00:00.000Z",
     status: "verified",
   },
+  // SEARCH-jobs-workday (issue #4521): the first Workday tenant that answers our own HTTP client. Expedia publishes
+  // 112 postings on expedia.wd108.myworkdayjobs.com/search, 20 rows a page, read through the CXS search endpoint;
+  // robots.txt allows /search/ and disallows only /private/ and /refreshFacet/ (measured 22 Dec 2026, evidence in
+  // sourceAdmission.ts). The five Workday tenants the directory already carries are deliberately not seeded: their
+  // hosts answer our client a Cloudflare challenge, so a row here would be a source that fails every sweep.
+  {
+    companySlug: "expedia",
+    provider: "workday",
+    boardToken: "expedia.wd108.myworkdayjobs.com/search",
+    evidenceUrl: "https://expedia.wd108.myworkdayjobs.com/search",
+    verifiedAt: "2026-12-22T12:30:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   {
     companySlug: "stripe",
