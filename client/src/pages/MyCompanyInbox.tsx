@@ -10,6 +10,8 @@ import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 import {
   GoalAppShell,
   GoalButton,
@@ -138,6 +140,12 @@ export default function MyCompanyInbox() {
   const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
   const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // QUALITY-referrer-routes-identity (D-PENDING): /queue keeps its registry route's title, description,
+  // canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/queue");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
 
   const companyFetch = async <T extends object>(path: string, init?: RequestInit): Promise<T & { error?: string }> => {
     const token = await getToken();

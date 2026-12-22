@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// The decision index is generated, never hand-edited (docs/decisions/README.md, rule 4). It lists every decision
+// that has moved out of the shared table into its own file, so a reader can find a decision without opening 900
+// files, and `--check` fails when the committed index is stale instead of letting the two drift apart.
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const DIR = "docs/decisions";
+const OUT = `${DIR}/INDEX.md`;
+
+/** Every decision file in the directory, oldest id first. */
+export function decisionFiles(dir = DIR) {
+  return readdirSync(dir)
+    .filter(name => /^D-\d+\.md$/.test(name))
+    .sort((a, b) => Number(a.slice(2, -3)) - Number(b.slice(2, -3)));
+}
+
+const field = (front, key) => {
+  const match = new RegExp(`^${key}:\\s*(.*)$`, "m").exec(front);
+  return match ? match[1].trim() : "";
+};
+
+/** The index markdown for the files present. */
+export function generateIndex(dir = DIR) {
+  const files = decisionFiles(dir);
+  const lines = [
+    "# Decision index",
+    "",
+    "Generated from `docs/decisions/D-<id>.md` by `scripts/decisions-index.mjs`. Never edit this file: a hand edit is",
+    "reverted by the next generation, and `--check` fails when it is stale.",
+    "",
+    `${files.length} decisions.`,
+    "",
+    "| ID | Date | Title | Status | Affects |",
+    "| --- | --- | --- | --- | --- |",
+  ];
+  for (const name of files) {
+    const text = readFileSync(`${dir}/${name}`, "utf8");
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? "";
+    const body = text.slice((/^---\n[\s\S]*?\n---\n/.exec(text)?.[0] ?? "").length);
+    const title = (/^\*\*(.+?)\*\*/.exec(body.split("\n")[0] ?? "")?.[1] ?? "").replace(/\|/g, "\\|");
+    lines.push(`| ${field(front, "id")} | ${field(front, "date")} | ${title} | ${field(front, "status")} | ${field(front, "affects").replace(/\|/g, "\\|")} |`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const next = generateIndex();
+  if (process.argv.includes("--check")) {
+    const current = readFileSync(OUT, "utf8");
+    if (current !== next) {
+      console.error(`::error::${OUT} is stale; run node scripts/decisions-index.mjs`);
+      process.exit(1);
+    }
+    console.error(`${OUT} matches the ${decisionFiles().length} decision files`);
+  } else {
+    writeFileSync(OUT, next);
+    console.error(`wrote ${OUT} for ${decisionFiles().length} decision files`);
+  }
+}
