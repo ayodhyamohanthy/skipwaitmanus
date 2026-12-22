@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 // Keep the legacy standalone core usable by queue/scope fixture consumers.
 // Missing provenance support may NEVER admit an external claim or history.
 let resolveTaskProvenance;
@@ -990,6 +991,17 @@ function parseAffectsField(text) {
 }
 
 /** The table rows and the moved decision files as one register, in id order; a duplicate id throws. */
+/**
+ * The decision files in `dir`, parsed. The picker reads the same files at a pinned commit
+ * (scripts/next-task.mjs readDecisionRegister); this is the working-tree reader the id scripts share, so what a
+ * decision file is has one definition.
+ */
+export function decisionFilesIn(dir = "docs/decisions") {
+  let names;
+  try { names = readdirSync(dir); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  return names.filter(name => /^D-\d{3,}\.md$/.test(name)).sort().map(name => parseDecisionFile(readFileSync(`${dir}/${name}`, "utf8")));
+}
+
 export function mergeDecisionRegister(entries) {
   const seen = new Set();
   for (const entry of entries) {
