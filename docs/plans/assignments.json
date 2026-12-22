@@ -36059,6 +36059,31 @@
       "note": "CEO review (D-515 stand-in, seeker journey request page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web ed5a98ad1), Playwright on https://skipwait.me/ask signed out at 390x844 and 320x568: Add a piece of work link 121x16 at 390 and 222x36 at 320, Sign in button 42x44 at both; code read main 23fbcf47c: client/src/components/ask/PinnedWorkPicker.tsx:56 Add a piece of work link font-semibold underline (no g-hit/min-h-11), :52 Try again min-h-11; client/src/components/ask/EvidenceChoices.tsx:67 Sign in min-h-11 (44 tall, 42 wide), :76 Try again, :80 Add one in Settings link; the AI-summary checkbox sits inside a 324x122 label so the label is the tap target; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these /ask text actions (board and open PRs checked 22 Dec 2026): SEEKER-dialog-trigger-state (D-1083, PR #4606) is dialog triggers, REFER-signin-touch-targets (D-1084, PR #4594) and REFER-workspace-nav-touch-targets (D-1092, PR #4645) are referrer surfaces, ASK-evidence-signed-out (done) added the signed-out evidence line, COPY-referral-words is copy only. Fix per packet docs/plans/ASK-touch-targets.md: give the Add a piece of work link, Add one in Settings link, Sign in button and both Try again buttons a 44px phone target (g-hit or min-h-11 inline-flex items-center / min-w-11), keeping copy, hrefs and behaviour unchanged; red-first assertions in client/src/pages/explore/ask.pinnedWork.test.tsx and client/src/components/ask/evidenceChoices.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-touch-targets.md."
     },
     {
+      "id": "AGENT-ACT-supply-rewards-land",
+      "title": "The AGENT-ACT-supply-rewards row is marked done on main, but its build PR #4493 is still open and conflicting and the agent route /api/agent/v1/supply-rewards is not on main or live (404): land the build (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-supply-rewards-land.md",
+      "tier": 2,
+      "lane": "agent-act-supply-rewards-land",
+      "branch": "agent/queue/agent-act-supply-rewards-land",
+      "status": "todo",
+      "syncedTo": "D-1100",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentSupplyRewards.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-supply-rewards-land.md",
+        "docs/plans/tasks/1377-AGENT-ACT-supply-rewards-land.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (main f27a30229): GET https://skipwait.me/api/supply-rewards/me with a well-formed unknown swa_ grant bearer answers 401 {\"error\":\"Sign in to view your referral rewards\"} (person route live, SUPPLY_REWARD_V2_ENABLED on), GET https://skipwait.me/api/agent/v1/supply-rewards answers 404 {\"error\":\"Not found\"} and the control GET https://skipwait.me/api/agent/v1/requests answers 401 {\"error\":\"This agent key is not valid\"}. Code read main f27a30229: server/seekerAgentRoutes.ts has no supply-rewards route (git grep supplyRewards finds nothing); docs/plans/assignments.json row AGENT-ACT-supply-rewards is status done (syncedTo D-1044); its build PR #4493 (agent/queue/agent-act-supply-rewards, head c75ddca099) is OPEN with mergeable_state dirty (588 commits behind main) and all checks green on its head from 21 Dec; the branch carries the build commits 8503ce4e2 (route /api/agent/v1/supply-rewards) and 368afa64b (llms.txt). The row was marked done by the resync PRs #4478 and #4484 (reports 930082368, 58b385aaf), not by a build landing, so the picker treats it as done and the feature is missing live. Fix per packet docs/plans/AGENT-ACT-supply-rewards-land.md: land the build on a fresh branch from main — cherry-pick 8503ce4e2 and 368afa64b from PR #4493 (or merge main into the PR branch), resolve conflicts, keep the route reading the grant owner's own summary through the same getSupplyRewardSummary store and SUPPLY_REWARD_V2_ENABLED switch the person's /api/supply-rewards/me route uses, verify the focused tests and llms.txt, open a PR and land it. No new scope, switch, environment key, schema, migration, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/AGENT-ACT-supply-rewards-land.md."
+    },
+    {
       "id": "ASK-role-title-slogan",
       "title": "A direct-domain job posting whose page title is a slogan or generic (\"We're hiring | Harness\", \"Positions\", \"… | Lead Your Journey - with Flix.\") is shown as the role title on /ask and carried into the request: reject slogan/generic page titles and trim a site-name/slogan suffix (D-153, D-437)",
       "row": "ROADMAP",
