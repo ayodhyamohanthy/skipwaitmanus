@@ -1,38 +1,74 @@
-# NEXT-FOR-ASTRA: build rows only, P0 first, P1 fills the rest
+# NEXT-FOR-ASTRA: build rows, P0 first
 
-Astra's access goes into writing missing code, never into verification. A row earns a place here
-only if the code it needs does not exist on main and no lane holds it. Take the highest row that is
-free; never a P1 while a free P0 is unclaimed.
+Astra's access goes into writing missing code, never into verification. Every row below is a slice
+of something the owner has already asked for, and every file it names is absent from main
+`037648f4f`. Take the highest row that is free; never a P1 while a free P0 is unclaimed.
 
-Checked against main `037648f4f`, every `todo` row on the board (157 of them), their `owns` lists,
-their packets, and the 1166 branches on the remote.
+Each row's check is one line. Run it before you write: `MISSING` means the row is still free.
 
-## Open P0 build rows: none
+## P0
 
-No `todo` row on the board has an owned code file missing from main. The P0 rows that look open on
-the board are all held by a lane:
+### 1. `EMPLOYER-urgent-posting` — lane `employer-urgent-posting`, branch `agent/queue/employer-urgent-posting`
 
-- `PAYFORWARD-contracts-backend` (tier 1) — `agent/heartbeat/payforward-contracts-backend`.
-- `PUBLIC-chrome-touch-targets` (tier 1) — `agent/queue/public-chrome-touch-targets` @ `4c4d7ada1`, "Takeover PUBLIC-chrome-touch-targets: GPT-6.3 Astra".
+Outcome: employer portal, login plus urgent job posting.
+
+The slice: the urgent-window contract and nothing else. An opportunity may be marked urgent with a
+deadline; the default window is 72 hours; a deadline already past or a window over 30 days is
+refused; `isUrgentAt(opportunity, now)` is pure so the list and any badge share one answer.
+
+Files that must exist: `shared/urgentPosting.ts`, `shared/urgentPosting.test.ts`.
+
+    [ -e shared/urgentPosting.ts ] || echo MISSING
+
+Why P0: urgency is what the employer portal sells and there is no code for it. `shared/companyOpportunities.ts` is the opportunity model today; nothing in it or in `client/src/pages/EmployerOpportunities.tsx` handles urgency.
+
+## P1
+
+### 2. `REWARDS-referrer-badge` — lane `rewards-badge`, branch `agent/queue/rewards-badge`
+
+Outcome: referrer rewards, badges, status, priority.
+
+The slice: `shared/referrerStatus.ts` plus its test, a pure selector turning the reward grants that
+already exist (`server/supplyReward.ts`, `readActiveSupplyRewardTx`) into a status tier and priority
+label with named thresholds; then `client/src/components/referrer/ReferrerStatusBadge.tsx` plus its
+test rendering that tier with accessible text.
+
+Files that must exist: `shared/referrerStatus.ts`, `shared/referrerStatus.test.ts`, `client/src/components/referrer/ReferrerStatusBadge.tsx`, `client/src/components/referrer/referrerStatusBadge.test.tsx`.
+
+    [ -e shared/referrerStatus.ts ] || echo MISSING
+
+Thresholds come from the existing reward config. If there is none, stop and ask rather than
+inventing a status ladder.
+
+### 3. `CREDITS-card-conversion` — lane `credits-card-conversion`, branch `agent/queue/credits-card-conversion`
+
+Outcome: card-for-credits conversion flow.
+
+The slice: the conversion contract only, charging nothing. `shared/cardToCredits.ts` plus its test
+maps a recorded completed card payment (pack id, amount, currency) to a credit grant intent against
+the existing pack catalog, refusing an unknown pack, an amount that does not match the pack, and an
+unsupported currency. The ledger it feeds already exists (`server/creditLedger.ts`).
+
+Files that must exist: `shared/cardToCredits.ts`, `shared/cardToCredits.test.ts`.
+
+    [ -e shared/cardToCredits.ts ] || echo MISSING
+
+This row takes no money and touches no live Chargebee charge. It computes and refuses; the charging
+leg is a separate row.
+
+## The row board has no free build row left
+
+Checked every `todo` row (157), its `owns` list and its packet against main: no owned code file is
+missing. The P0s that look open are held:
+
+- `PAYFORWARD-contracts-backend` — `agent/heartbeat/payforward-contracts-backend`.
+- `PUBLIC-chrome-touch-targets` — `agent/queue/public-chrome-touch-targets` @ `4c4d7ada1`, "Takeover PUBLIC-chrome-touch-targets: GPT-6.3 Astra".
 - `LOC-typeahead` — `agent/architect/loc-typeahead` @ `b922c1177`.
 - `PITCH-*` — `agent/heartbeat/pitch-release`, `agent/queue/payforward-ui-release`.
 
-Do not invent a P0 to fill this space. If a session opens and this section is still empty, say the
-board has no free P0 build row rather than guessing one.
-
-## Open P1 build rows
-
-1. `FEEDBACK-ui` (tier 2, lane `feedback-ui`, branch `agent/queue/feedback-ui`) — `docs/plans/FEEDBACK-give-feedback.md` line 137 puts `server/feedbackScreenshots.ts` and `server/feedbackScreenshots.test.ts` in this row's owns list, and neither file exists on main. The build: screenshot upload for `POST /api/feedback/screenshot` with PNG/JPEG/WebP magic-byte checks and a 5 MB cap into private R2, plus the admin signed-URL read. `GoalFeedbackModal.tsx` and `goalFeedbackModal.test.tsx` already exist, so the client half is not the work.
-
-## Checked and rejected (do not list these)
-
-- `D-048-R-home-signed-in`, `D-048-K-kit-*` — their packets name `client/src/lib/goalSurfaces.ts`, a path that no longer exists anywhere in the tree. The rows are stale, not buildable.
-- `TRUST-scoring-contracts`, `CLARIFY-contracts`, `PUSH-backend` — the only missing artifact is a single test file; that is verification work, which is not Astra's.
-- `DM-KIT-release`, `PITCH-contracts` — the component they name, `PayForwardInsiderCard.tsx`, belongs to the `PAYFORWARD` family, which a lane already holds.
+Do not invent a registry row to fill this space. The work now comes from the product outcomes above.
 
 ## Verified built — do not pick
-
-One line of evidence each, read from the code on main:
 
 - `P0-container-capacity` — built by another lane (`agent/queue/p0-container-capacity`, `c34e941`).
 - `P0-company-seo-resolver-cpu` — `createCompanySeoResolverCache` in `shared/companySeo.ts`, used by `server/companySeoService.ts`.
@@ -45,17 +81,6 @@ One line of evidence each, read from the code on main:
 - `SEARCH-job-pages` — `functions/jobs/[id].ts` is in the tree on main.
 - `EXPLORE-alias-redirect` — `functions/explore/[slug].ts` is in the tree on main.
 
-## One command before you write anything
-
-    jq -r '.tasks[]|select(.status=="todo")|.id as $id | .owns[]? | [$id, (sub(" \\(.*\\)$";""))] | @tsv' \
-      docs/plans/assignments.json \
-      | grep -vE '\t(docs|design|scripts)/' \
-      | while IFS=$'\t' read -r id p; do [ -e "$p" ] || echo "MISSING $id $p"; done
-
-Then confirm no lane holds the row:
-
-    git ls-remote --heads https://github.com/ayodhyamohanthy/skipwaitmanus.git | grep -i '<row-id-or-lane>'
-
-Rules that still hold: work on the row's own branch `agent/queue/<lane>`, keep the row's required
-checks, run the row's own tests locally before pushing, and close the row with its own acceptance
-evidence when that is the only leg left.
+Rules that still hold: work on the row's own branch, keep the row's required checks, run the row's
+own tests locally before pushing, and report the branch head. Nothing goes to main while the push
+freeze stands.
