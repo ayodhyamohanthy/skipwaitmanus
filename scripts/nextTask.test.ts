@@ -2,13 +2,13 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
@@ -17,7 +17,11 @@ import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
 const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+// decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
+const realRegister = mergeDecisionRegister([
+  ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;

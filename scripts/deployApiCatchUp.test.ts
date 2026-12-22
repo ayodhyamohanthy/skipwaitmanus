@@ -69,8 +69,18 @@ describe("the owed-deploy decision", () => {
   ])("skips a CI run that is not a green push to main (%o)", (patch, reason) => {
     expect(decideApiCatchUp({ ...base, ...patch })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(reason) });
   });
-  it("skips when main has moved past the CI head, so the newer commit's own CI decides", () => {
-    expect(decideApiCatchUp({ ...base, mainTip: "c".repeat(40) })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/moved on/) });
+  // DEPLOY-api-target-not-tip (22 Dec 2026): the tip requirement was removed, the way the web twin removed it
+  // on 21 Dec 2026. A green CI that is no longer main's tip deploys when the newest green commit is ahead of
+  // production, instead of skipping on the assumption that the tip's own CI would ship it. That assumption
+  // fails exactly when the tip's CI concludes red, and then the green commit underneath it never ships.
+  it("deploys when main has moved past the CI head and production is behind the newest green commit", () => {
+    const decision = decideApiCatchUp({ ...base, mainTip: "c".repeat(40), newestGreen: HEAD });
+    expect(decision).toMatchObject({ deploy: true, notice: false });
+    expect(decision.reason).not.toMatch(/moved on/);
+    expect(decision.reason).toContain(HEAD);
+  });
+  it("skips when main has moved past the CI head and production already serves the newest green commit", () => {
+    expect(decideApiCatchUp({ ...base, mainTip: "c".repeat(40), newestGreen: LIVE })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/nothing to deploy/) });
   });
   it("skips with a warning when the live API commit cannot be read", () => {
     expect(decideApiCatchUp({ ...base, liveSha: null })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/could not read the live API commit/) });
