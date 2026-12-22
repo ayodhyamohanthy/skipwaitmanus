@@ -808,6 +808,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
       repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
+      listJobSources: async (filter) => (await store()).listJobSources(filter),
     },
     maybeRefresh: createJobCatalogRefresher(),
   });
