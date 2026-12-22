@@ -5,7 +5,7 @@
 | Task / tier | `REFER-signin-touch-targets` / Tier 2 |
 | Lane / branch | `refer-signin-touch-targets` / `agent/queue/refer-signin-touch-targets` |
 | Packet | `docs/plans/REFER-signin-touch-targets.md` |
-| Checked | main `0d3961778`, D-PENDING |
+| Checked | main `a6218275a`, D-1084 |
 | Depends on | none |
 
 ## Why
@@ -93,14 +93,18 @@ decision point, so they are the right first slice; the rest stay separate rows.
   target (`min-h-11 inline-flex items-center` or `g-hit`); keep the copy, order and behaviour
   unchanged. `REFER-signin-dialog-phone-action` (D-1078) also owns this file and moves the password
   link into a sticky footer; whoever lands second merges current main and keeps both changes.
+- **`client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx`**: the `/sign-in?intent=referrer` form
+  has its own "Not you? Forget this email" and "Sign in with password instead" text buttons
+  (`:132`, `:138`) with the same 20px height; give them the same 44px phone target (`g-hit`); keep
+  the copy, order and behaviour unchanged.
 - **`client/src/pages/goal/referrer/GoalReferrer.tsx`**: give the sign-in dialog's close button
   (`:131`) and the setup dialog's close button (`:188`) a 44px phone target (for example
   `max-gdesk:h-11 max-gdesk:w-11`, or `GoalIconButton`); keep the desktop 32x32 box and the labels
   unchanged. `REFER-signin-dialog-close-label` (D-1053, PR #4539) changes the sign-in button's
   `aria-label` on the same line; whoever lands second merges current main and keeps both changes.
-- **Tests**: a focused red-first test (for example in `client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx`
-  or a sibling) pinning the phone target classes on the summaries, the close buttons and the two
-  text buttons; the existing referrer sign-in, verify and refer-door suites stay green.
+- **Tests**: a focused red-first test (`client/src/pages/goal/referrer/referrerTouchTargets.test.tsx`)
+  pinning the phone target classes on the summaries, the close buttons and the text buttons on both
+  forms; the existing referrer sign-in, verify and refer-door suites stay green.
 - **This packet**, **`docs/plans/tasks/1373-REFER-signin-touch-targets.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
