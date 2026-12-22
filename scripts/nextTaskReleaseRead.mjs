@@ -93,8 +93,14 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     return webTargetOf(data.statuses);
   }) : null;
   const [downIssues, verified, governance, webTarget] = await Promise.all([downIssuesRead, verifiedRead, governanceRead, webTargetRead]);
+  let liveApiIsAncestor = null;
+  if (expectedApi && liveApi && liveApi !== expectedApi && typeof tryGit === "function") {
+    // A merge base is readable proof of ancestry or divergence; a failed Git read is neither.
+    const common = tryGit("merge-base", liveApi, expectedApi)?.trim();
+    if (common && sha.safeParse(common).success) liveApiIsAncestor = common === liveApi;
+  }
   return releaseLights({ mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
     expectedApi, expectedWeb: webTarget ?? newestWeb?.head_sha,
-    liveApi, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
+    liveApi, liveApiIsAncestor, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
     downIssues: downIssues.issues, downIssuesComplete: downIssues.complete, jobs: jobHealth });
 }

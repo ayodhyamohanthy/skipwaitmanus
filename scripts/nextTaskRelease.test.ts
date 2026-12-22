@@ -40,10 +40,19 @@ describe("D-212 release lights are evidence, never guesses", () => {
   it.each([
     [1, { mainCi: { state: "red", sha: SHA } }], [2, { checks: run("failure") }], [3, { landed: "red" }],
     [4, { deployApi: run("failure") }], [4, { deployWeb: run("failure") }],
-    [5, { verified: { state: "failure", sha: SHA } }], [5, { liveApi: OLD }], [5, { liveWeb: OLD }],
+    [5, { verified: { state: "failure", sha: SHA } }], [5, { liveApi: OLD, liveApiIsAncestor: false }], [5, { liveWeb: OLD }],
     [6, { downIssues: [{ number: 7 }] }], [6, { jobs: { ok: false } }], [7, { incidents: [{ number: 8 }] }],
   ])("classifies light %s red from its own failed evidence", (number, extra) => {
     expect(lights(extra).lights.find(l => l.number === number)?.state).toBe("red");
+  });
+
+  it("distinguishes a rolling out API from a stalled release or divergence", () => {
+    const base = { liveApi: OLD, liveApiIsAncestor: true, now: NOW };
+    const pending = lights({ ...base, deployApi: { ...run(), created_at: new Date(NOW - 12 * 60_000).toISOString() } });
+    expect(pending.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining("rolling out, 12 min into a 60 min window") });
+    expect(core.releaseLandingHold(pending)).toBeNull();
+    expect(lights({ ...base, deployApi: { ...run(), created_at: new Date(NOW - 60 * 60_000).toISOString() } }).lights[4].state).toBe("red");
+    expect(lights({ ...base, liveApiIsAncestor: false }).lights[4]).toMatchObject({ state: "red", detail: expect.stringContaining("does not contain") });
   });
 
   it("all unreadable evidence is unknown, not green or a landing hold", () => {
@@ -112,8 +121,8 @@ describe("D-212 confirmed release failures hold landings, not branch work", () =
     expect(core.pickNextTask(input({ release, mainCi: { state: "red", sha: SHA } })).kind).toBe("fix-main");
   });
 
-  it("returns an honest release wait only when no branch work remains", () => {
+  it("preserves the release hold when the picker offers stand-in work", () => {
     expect(core.pickNextTask(input({ tasks: [landed], release: lights({ jobs: { ok: false } }) })))
-      .toMatchObject({ kind: "wait", releaseHold: { sha: SHA } });
+      .toMatchObject({ kind: "ceo", releaseHold: { sha: SHA } });
   });
 });

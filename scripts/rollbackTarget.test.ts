@@ -1,12 +1,13 @@
 // @vitest-environment node
 // REL-rollback-skew (D-212): the web recovery takes a deliberate, green, typed-twice target and
 // verifies what Cloudflare serves; the web deploy waits for its API before it goes live.
-import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { REQUIRED_JOBS } from "./require-green-release.mjs";
 import { apiConverged, deployedCommitProblem, evaluateWebTarget, liveApiCommit, pageCommit, runWebGate, verifyWeb, waitForApi, webRecoveryProblem, webTarget } from "./rollbackTarget.mjs";
 
@@ -164,16 +165,30 @@ describe("the web waits for its API", () => {
     expect(clock).toBe(60_000);
   });
 
-  // REL-web-follows-api (owner, 21 Dec 2026): the Pages run deploys the commit the live API serves, so the web
-  // is never newer than the API by construction. It fails closed when the API's commit cannot be read.
-  it("takes the live API's commit as the web deploy target", async () => {
-    expect(await webTarget({ readLive: async () => NEWER })).toEqual({ sha: NEWER });
+  const targetInputs = { readTag: async () => NEWER, isAncestor, sleep: async () => {} };
+
+  it("prefers the verified runtime tag as soon as an instance serves it", async () => {
+    const readLive = vi.fn().mockResolvedValueOnce(T).mockResolvedValueOnce(NEWER);
+    expect(await webTarget({ ...targetInputs, readLive })).toEqual({ sha: NEWER });
+    expect(readLive).toHaveBeenCalledTimes(2);
+    readLive.mockClear().mockResolvedValueOnce(NEWER);
+    expect(await webTarget({ ...targetInputs, readLive })).toEqual({ sha: NEWER });
+    expect(readLive).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses rather than guessing when the API's commit is unreadable or malformed", async () => {
-    await expect(webTarget({ readLive: async () => { throw new Error("the health endpoint answered HTTP 503"); } })).rejects.toThrow(/HTTP 503/);
-    await expect(webTarget({ readLive: async () => "not-a-sha" })).rejects.toThrow(/no full commit SHA/);
-    await expect(webTarget({ readLive: async () => "" })).rejects.toThrow(/no full commit SHA/);
+  it("keeps the newest comparable ancestor, not the newest response", async () => {
+    const readLive = vi.fn().mockResolvedValueOnce(T).mockResolvedValue(OLDER);
+    expect(await webTarget({ ...targetInputs, readLive })).toEqual({ sha: T });
+    expect(readLive).toHaveBeenCalledTimes(5);
+  });
+
+  it("refuses unreadable samples, off-line samples, or an unreadable tag", async () => {
+    await expect(webTarget({ ...targetInputs, readLive: async () => { throw new Error("HTTP 503"); } })).rejects.toThrow(/HTTP 503/);
+    await expect(webTarget({ ...targetInputs, readLive: async () => OLDER })).rejects.toThrow(/diverges from api-runtime/);
+    await expect(webTarget({ ...targetInputs, readLive: async () => "not-a-sha" })).rejects.toThrow(/no full commit SHA/);
+    const readLive = vi.fn();
+    await expect(webTarget({ ...targetInputs, readLive, readTag: async () => null })).rejects.toThrow(/tag is unreadable/);
+    expect(readLive).not.toHaveBeenCalled();
   });
 
   it("gives up after the timeout and says the API did not converge", async () => {
@@ -267,46 +282,54 @@ describe("wait-api as a process", () => {
   });
 });
 
-function targetCli(base: string, extra: Record<string, string> = {}) {
-  const out = path.join(root, `.web-target-test-${process.pid}.out`);
-  const env: Record<string, string> = { PATH: process.env.PATH ?? "", API_BASE_URL: base, GITHUB_OUTPUT: out, ...extra };
-  return new Promise<{ code: number | null; out: string; written: string }>(resolve => {
-    const child = spawn(process.execPath, ["scripts/rollbackTarget.mjs", "web-target"], { cwd: root, env });
+function targetFixture() {
+  const dir = mkdtempSync(path.join(tmpdir(), "web-target-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "runtime", "--allow-empty");
+  git("tag", "api-runtime");
+  git("remote", "add", "origin", dir);
+  const sha = git("rev-parse", "HEAD");
+  const target = (base: string) => new Promise<{ code: number | null; out: string; written: string }>(resolve => {
+    const output = path.join(dir, "output");
+    const env = { PATH: process.env.PATH ?? "", API_BASE_URL: base, GITHUB_OUTPUT: output };
+    const child = spawn(process.execPath, [path.join(root, "scripts/rollbackTarget.mjs"), "web-target"], { cwd: dir, env });
     let text = "";
     child.stdout.on("data", d => { text += d; });
     child.stderr.on("data", d => { text += d; });
     child.on("close", code => {
       let written = "";
-      try { written = readFileSync(out, "utf8"); } catch { written = ""; }
-      try { require("node:fs").unlinkSync(out); } catch { /* nothing written */ }
+      try { written = readFileSync(output, "utf8"); } catch { /* refusal writes no output */ }
       resolve({ code, out: text, written });
     });
   });
+  return { target, sha, close: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 describe("web-target as a process", () => {
-  it("writes the API's commit to the step output", async () => {
-    const s = await serveApi(() => ({ status: 200, body: { ok: true, state: "ready", commitSha: NEWER } }));
+  it("writes the verified runtime commit to the step output", async () => {
+    const fixture = targetFixture();
+    const s = await serveApi(() => ({ status: 200, body: { ok: true, state: "ready", commitSha: fixture.sha } }));
     try {
-      const { code, out, written } = await targetCli(s.base);
-      expect(out).toContain(`web deploy target: ${NEWER}`);
-      expect(written).toContain(`sha=${NEWER}`);
+      const { code, out, written } = await fixture.target(s.base);
+      expect(out).toContain(`web deploy target: ${fixture.sha}`);
+      expect(written).toContain(`sha=${fixture.sha}`);
       expect(code).toBe(0);
-    } finally { s.close(); }
+      expect(s.calls()).toBe(1);
+    } finally { s.close(); fixture.close(); }
   });
 
-  it.each([
-    ["a 503", () => ({ status: 503, body: { ok: false, state: "validating", commitSha: NEWER } })],
-    ["an HTML body", () => ({ status: 200, body: "<html>oops</html>" })],
-  ])("refuses on %s and writes no target", async (_label, answer) => {
-    const s = await serveApi(answer as () => { status: number; body: unknown });
+  it.each([503, 200])("refuses unreadable health (HTTP %s) and writes no target", async status => {
+    const fixture = targetFixture();
+    const s = await serveApi(() => ({ status, body: status === 503 ? { state: "validating", commitSha: fixture.sha } : "<html>oops</html>" }));
     try {
-      const { code, out, written } = await targetCli(s.base);
+      const { code, out, written } = await fixture.target(s.base);
       expect(out).toContain("WEB TARGET REFUSED");
       expect(written).toBe("");
       expect(code).toBe(1);
-    } finally { s.close(); }
-  });
+      expect(s.calls()).toBe(5);
+    } finally { s.close(); fixture.close(); }
+  }, 15_000);
 });
 
 // deploy-pages.yml: only the checkout and the API wait belong to this row.
@@ -337,6 +360,7 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
     const target = at(/node scripts\/rollbackTarget\.mjs web-target/);
     expect(firstCheckout).toBeGreaterThanOrEqual(0);
     expect(target).toBeGreaterThan(firstCheckout);
+    expect(steps[firstCheckout]).toMatch(/fetch-depth: 0/);
     expect(steps[target]).toMatch(/^ {8}id: target$/m);
     expect(steps[target + 1]).toMatch(/uses: actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ steps\.target\.outputs\.sha \}\}\n {10}fetch-depth: 0/);
   });

@@ -161,10 +161,29 @@ export function apiConverged({ sha, live, isAncestor }) {
  * Fail closed: a run that cannot read the live API's commit has not proved the API's position and must not
  * write the web. It throws, and the caller exits non-zero before any build or deploy.
  */
-export async function webTarget({ readLive }) {
-  const sha = await readLive();
-  if (!FULL_SHA.test(sha ?? "")) throw new Error("the live API reports no full commit SHA");
-  return { sha };
+export async function webTarget({ readLive, readTag, isAncestor, sleep = sleepMs, now = Date.now }) {
+  const tag = await readTag();
+  if (!FULL_SHA.test(tag ?? "")) throw new Error("api-runtime tag is unreadable");
+  const deadline = now() + 60_000;
+  let newest = null;
+  let offLine = null;
+  let lastError = null;
+  for (let attempt = 0; attempt < 5 && now() < deadline; attempt++) {
+    try {
+      const sample = await readLive(Math.min(10_000, deadline - now()));
+      if (!FULL_SHA.test(sample ?? "")) throw new Error("the live API reports no full commit SHA");
+      if (sample === tag) return { sha: tag };
+      if (isAncestor(sample, tag) !== true) offLine = sample;
+      else if (!newest || isAncestor(newest, sample) === true) newest = sample;
+    } catch (error) {
+      lastError = error;
+    }
+    const delay = Math.min(2_000, deadline - now());
+    if (attempt < 4 && delay > 0) await sleep(delay);
+  }
+  if (newest) return { sha: newest };
+  if (offLine) throw new Error(`served commit ${offLine} diverges from api-runtime ${tag}`);
+  throw new Error(`no readable ready API sample${lastError ? `: ${lastError.message ?? lastError}` : ""}`);
 }
 
 /** wait-api: { converged, reason }. Polls readLive() (the live API commitSha, or throws) until it converges or the time is up. */
@@ -262,8 +281,13 @@ async function main() {
     let target;
     try {
       target = await webTarget({
-        readLive: async () => {
-          const res = await fetch(`${base.replace(/\/$/, "")}/api/health/ready`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } });
+        readTag: () => {
+          execFileSync("git", ["fetch", "--quiet", "--no-tags", "origin", "refs/tags/api-runtime"], { timeout: 15_000, stdio: "ignore" });
+          return execFileSync("git", ["rev-parse", "--verify", "FETCH_HEAD^{commit}"], { encoding: "utf8" }).trim();
+        },
+        isAncestor: gitIsAncestor,
+        readLive: async (timeoutMs) => {
+          const res = await fetch(`${base.replace(/\/$/, "")}/api/health/ready`, { signal: AbortSignal.timeout(timeoutMs), headers: { "cache-control": "no-cache" } });
           const body = await res.json().catch(() => null);
           return liveApiCommit({ status: res.status, body });
         },
