@@ -35227,7 +35227,7 @@
       "tier": 2,
       "lane": "ask-drawer-waiting-heading",
       "branch": "agent/queue/ask-drawer-waiting-heading",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1052",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35275,7 +35275,7 @@
       "tier": 2,
       "lane": "quality-newer-routes-identity",
       "branch": "agent/queue/quality-newer-routes-identity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1059",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35284,6 +35284,7 @@
         "scripts/prerender-public-pages.tsx",
         "client/src/pages/CompanyClaim.tsx",
         "scripts/agentReadPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
         "client/src/pages/CompanyClaim.test.tsx",
         "docs/plans/QUALITY-newer-routes-identity.md",
         "docs/plans/tasks/1363-QUALITY-newer-routes-identity.json",
@@ -35345,8 +35346,8 @@
       "tier": 2,
       "lane": "agent-act-account-sessions",
       "branch": "agent/queue/agent-act-account-sessions",
-      "status": "todo",
-      "syncedTo": "D-1006",
+      "status": "done",
+      "syncedTo": "D-1073",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35394,7 +35395,7 @@
       "tier": 2,
       "lane": "picker-claim-report-tolerance",
       "branch": "agent/queue/picker-claim-report-tolerance",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1056",
       "dependsOn": [],
       "epic": "D-212",
@@ -35407,6 +35408,96 @@
         "docs/DECISIONS.md"
       ],
       "note": "D-470/D-324 picker defect repair (D-372, D-202, D-085): measured 22 Dec 2026 21:59Z-22:45Z, claim attempts on the shared clone and on a fresh full clone of main 782f40d68 each ended after three snapshot rereads in 'STOP: authoritative refs kept changing' (exit 2), while reports landed on agent/reports/log every 1-5 minutes; last claim/heartbeat marker on origin was ~99 minutes old. requireCurrentRefs (scripts/next-task.mjs:580-603) compares the whole shared report log exactly for every scoped write, so another task's report appended during the 1.5-2 minute read invalidates the write; reportParentFor (:1419-1445, D-372) already tolerates this for the report command only. Fix per packet docs/plans/PICKER-claim-report-tolerance.md: add adoptUnrelatedReportAppends(scope) and call it in requireCurrentRefs when the only moved scoped ref is agent/reports/log: fetch the log, prove append-only history (fast-forward, no merges) of file-free recognized Report markers with a non-empty who and a task id outside scope.taskIds, then adopt the new sha; creation, same-task, unknown, file-changing, merge, rewritten or unreadable history still throws RefSnapshotChanged. Red-first cases in scripts/nextTaskAuthoritativeRefs.test.ts (claim proceeds while another task's reports keep arriving; same-task report still stops; non-report commit still stops). No product, route, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-claim-report-tolerance.md."
+    },
+    {
+      "id": "JOBS-successfactors-partial-completeness",
+      "title": "A SuccessFactors read that fails after page 0 or stops on the 400-page guard or the two-changed-page stop before the portal's own total is returned as complete, so the catalog publishes a truncated list instead of failing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-successfactors-partial-completeness.md",
+      "tier": 2,
+      "lane": "jobs-successfactors-partial-completeness",
+      "branch": "agent/queue/jobs-successfactors-partial-completeness",
+      "status": "todo",
+      "syncedTo": "D-1041",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobSources/successFactors.ts",
+        "server/jobSources/successFactors.test.ts",
+        "docs/plans/JOBS-successfactors-partial-completeness.md",
+        "docs/plans/tasks/1359-JOBS-successfactors-partial-completeness.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change."
+    },
+    {
+      "id": "P0-company-seo-directory-cache",
+      "title": "P0: a newly listed company answers 404 on /explore/:slug for up to 60s because the SEO directory cache misses it (red main e2e referral-title at 390)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-company-seo-directory-cache.md",
+      "tier": 2,
+      "lane": "p0-company-seo-directory-cache",
+      "branch": "agent/queue/p0-company-seo-directory-cache",
+      "status": "done",
+      "syncedTo": "D-1071",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companySeoService.ts",
+        "server/companySeoRoutes.ts",
+        "server/companySeoService.test.ts",
+        "docs/plans/P0-company-seo-directory-cache.md",
+        "docs/plans/tasks/1365-P0-company-seo-directory-cache.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes red main CI (e2e/referral-title.e2e.ts at 390, runs 50934998038, 50936076371, 50938910630, 50940397220): the trace shows GET /api/company-seo/directory/<slug> 404 while GET /api/companies/<slug> 200. defaultCompanySeoService wraps the directory read in a 60s cache; a newly listed company created inside the TTL is missing from the cached view, so lookup answers not_found and CompanySeoDirectory renders the 404 page. Fix: optional loadDirectoryFresh dep on CompanySeoServiceDeps, lookup re-reads fresh once on a cached miss before answering not_found; wired in companySeoRoutes.ts to the uncached loadCompanySeoDirectory(await resolveCompanySource()); red-first tests in server/companySeoService.test.ts; 56 tests across companySeoService/companySeoRoutes/companySeoRefresh pass, pnpm check passes. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/P0-company-seo-directory-cache.md."
+    },
+    {
+      "id": "P0-company-seo-still-current",
+      "title": "P0: fresh-directory SEO refresh is superseded by the stale cached view, so a newly listed company answers 503 (red main e2e referral-title at 390)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-company-seo-still-current.md",
+      "tier": 2,
+      "lane": "p0-company-seo-still-current",
+      "branch": "agent/queue/p0-company-seo-still-current",
+      "status": "done",
+      "syncedTo": "D-1071",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts",
+        "docs/plans/P0-company-seo-still-current.md",
+        "docs/plans/tasks/1366-P0-company-seo-still-current.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Follow-up to P0-company-seo-directory-cache (PR #4524). Main CI run 50942951709 failed e2e/referral-title.e2e.ts at 390: GET /api/company-seo/directory/<slug> answered 503 while GET /api/companies/<slug> answered 200. lookup resolved the newly listed company from the fresh directory read, but refreshOnce's stillCurrent re-resolved against the stale cached view, returned false and ended superseded, so nothing published. Fix: stillCurrent checks the cached view first, then re-reads fresh once when loadDirectoryFresh is wired and the cached view misses the target. Red-first test in server/companySeoService.test.ts (503 -> 200); 56 tests across companySeoService/companySeoRoutes/companySeoRefresh pass, pnpm check passes. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/P0-company-seo-still-current.md."
+    },
+    {
+      "id": "DEPLOY-durable-object-scheduling",
+      "title": "Deploy: judge whether six minutes of Cloudflare container rollout is worth migrating off legacy container scheduling",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/DEPLOY-durable-object-scheduling.md",
+      "tier": 3,
+      "lane": "deploy-do-scheduling",
+      "branch": "agent/queue/deploy-do-scheduling",
+      "status": "todo",
+      "dependsOn": [],
+      "syncedTo": "D-1073",
+      "note": "Measured 22 Dec 2026 on run 50901398839: the deploy step is 8m14s, of which the image build is 1m53s (base image pull ~3s, pnpm install + build 9s, layer export 33s, five layers already in the registry) and the rest is rollout - the served sha flipped at elapsed 358s, one attempt inside the 360s ceiling, with the endpoint answering 200 on the OLD release for attempts 2 to 11. `wrangler deploy` prints DEPRECATED: Legacy container scheduling and points at Durable Object scheduling. Not attempted: it is a replacement application rather than a setting, so it needs its own evidence that the rollout time costs something. Every deploy already picks the newest green commit and every verification is content-based, so the cost today is latency, not correctness."
+    },
+    {
+      "id": "SEARCH-jobs-workday",
+      "title": "Workday adapter: read Accenture's India roles and the other Workday employers over their own JSON search endpoint",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/SEARCH-jobs-workday.md",
+      "tier": 2,
+      "lane": "search-jobs-workday",
+      "branch": "agent/queue/search-jobs-workday",
+      "status": "todo",
+      "dependsOn": [],
+      "syncedTo": "D-1073",
+      "note": "Issue #4521. Accenture alone has 94 India-located design postings readable over plain HTTP (measured 22 Dec 2026, six pages of 20 for searchText design: 120 scanned, 90 India-located by my own read, total 2000 which is the board cap, not a count). The provider is behind Cloudflare and rate-limits a short window per client - six pages fine at 06:23, seven in a row earned a 429 at 07:01 - so the reader spaces requests per host and holds a per-sweep page budget. Order: Accenture end to end first (count against the portal, seeker page, a posting opening through to Accenture with its title and India location from the posting page's JSON-LD), then the five zero-job Workday employers each with its own robots read, then Expedia with its site name read from its own careers page."
     }
   ]
 }
