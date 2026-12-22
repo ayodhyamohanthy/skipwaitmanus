@@ -248,8 +248,8 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
  */
 export const GLOBAL_LANDING = {
   /** The h1 is two light lines (owner concept, Dec 7 2026); the wordmark slot under it finishes the sentence. */
-  h1Lines: ["Get referred by", "people who work at"],
-  h1Sr: "the company you want to join. Company logos below are illustrative.",
+  h1Lines: ["Search the job.", "Then ask someone who works at"],
+  h1Sr: "the company you want to join. Your request waits until a verified employee joins.",
   /** The four wordmarks that rotate in the hero slot; symbols live in HeroLogoSlot. */
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
@@ -299,7 +299,7 @@ export const GLOBAL_LANDING = {
   globeCompaniesLabel: "Companies",
   globeJobsAt: "{company} jobs",
   globeJobOn: "{platform} job",
-  qualifier: ["Illustrative company logos", "Referrer availability varies", "No employer endorsement."],
+  qualifier: ["Companies with a verified employee", "Referrer availability varies", "No employer endorsement."],
   pauseLabel: "Pause motion",
   resumeLabel: "Resume motion",
   reducedLabel: "Reduced motion",
@@ -319,13 +319,21 @@ export const GLOBAL_LANDING = {
     { id: "verified", label: "Verified employees", line: "Only employees who verified a company email at that employer can see your request." },
     { id: "private", label: "Private until accepted", line: "Your name and résumé stay private until an employee accepts." },
     { id: "unpaid", label: "Referrers aren't paid", line: REFERRER_MONEY_SENTENCE },
-    { id: "wait", label: "Requests may wait", line: "If no eligible employee can review your request yet, it waits." },
+    { id: "wait", label: "Requests may wait", line: "If no verified employee at that company has joined yet, your request waits, and you can withdraw it any time." },
     { id: "noPromise", label: "Not guaranteed", line: "Employees choose whether to refer. A request is not a guaranteed referral." },
   ],
 } as const;
 
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
 export const GOAL_LANDING_H1 = `${GLOBAL_LANDING.h1Lines[0]} ${GLOBAL_LANDING.h1Lines[1]} ${GLOBAL_LANDING.h1Sr}`;
+
+/**
+ * The companies the landing may name (LANDING-hero-referrer-presence, D-592, widened 23 Dec 2026):
+ * the hero's four rotating wordmarks plus the globe's six cards, as one public presence read. The
+ * landing names only the ones the read answers `present` for; a company whose verified employee has
+ * not joined yet is never drawn or linked, so the page cannot promise a referrer who is not there.
+ */
+export const LANDING_PRESENCE_COMPANIES = ["stripe", "openai", "coinbase", "pinterest", "mongodb", "ibm"] as const;
 
 /** LANDING-hero-referrer-presence (D-592): the public read of which hero wordmarks have a verified referrer today. */
 export const LANDING_WORDMARKS_PATH = "/api/landing/wordmarks";
