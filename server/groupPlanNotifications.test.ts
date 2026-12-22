@@ -103,8 +103,11 @@ function createMemoryStore(initial: { allocations?: GroupActivationAllocationFac
         return { status: "preferences" };
       }
       const dayStart = Date.parse(input.dayStart);
-      const conflicting = rows.some(row => row.id !== current.id && row.destination === current.destination
-        && row.attempts > 0 && Date.parse(row.updatedAt) >= dayStart);
+      // D-060: a row that may already have reached the provider today reserves the recipient's day, this row's own
+      // earlier attempt included; a `failed` attempt sent nothing and may retry today.
+      const conflicting = rows.some(row => row.destination === current.destination
+        && row.attempts > 0 && Date.parse(row.updatedAt) >= dayStart
+        && (row.id !== current.id || row.providerState === "unknown" || row.providerState === "accepted"));
       if (conflicting) {
         replace(current.id, { nextAttemptAt: input.dayEnd, updatedAt: input.now });
         return { status: "day_capped", nextAttemptAt: input.dayEnd };
@@ -355,6 +358,33 @@ describe("recipient per-UTC-day cap and preferences", () => {
     expect(await notifier.runDue()).toMatchObject({ claimed: 1 });
     expect(sent).toHaveLength(2);
     expect(sent[1]!.text).toContain(`${ORIGIN}/groups/claim#token=`);
+  });
+
+  it("does not re-claim a row whose own attempt today may already have reached the provider", async () => {
+    const { notifier, memory, sent } = setup({ allocations: [allocation()] }, {
+      send: async () => { throw new Error("connection reset after the provider accepted"); },
+    });
+    await notifier.enqueuePaidActivation(ID);
+    expect(await notifier.runDue()).toMatchObject({ claimed: 1, sent: 0 });
+    expect(memory.rows[0]!.providerState).toBe("unknown");
+    // The retry is due a minute later, but the recipient's day is already spent: no second email today.
+    memory.setNow(new Date(NOW.getTime() + 120_000));
+    memory.rows[0]!.nextAttemptAt = new Date(NOW.getTime() + 60_000).toISOString();
+    expect(await notifier.runDue()).toMatchObject({ claimed: 0, deferred: 1, sent: 0 });
+    expect(memory.rows[0]!.attempts).toBe(1);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("still retries a same-day attempt the provider refused, because nothing was sent", async () => {
+    const { notifier, memory } = setup({ allocations: [allocation()] }, {
+      send: async () => ({ sent: false, reason: "delivery_failed", providerStatus: 503 }),
+    });
+    await notifier.enqueuePaidActivation(ID);
+    expect(await notifier.runDue()).toMatchObject({ claimed: 1, failed: 1 });
+    memory.setNow(new Date(NOW.getTime() + 120_000));
+    memory.rows[0]!.nextAttemptAt = new Date(NOW.getTime() + 60_000).toISOString();
+    expect(await notifier.runDue()).toMatchObject({ claimed: 1 });
+    expect(memory.rows[0]!.attempts).toBe(2);
   });
 
   it("allows a different recipient in the same UTC day", async () => {
