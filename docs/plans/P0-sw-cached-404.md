@@ -95,4 +95,4 @@ money, login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- P0-sw-cached-404: todo — registered by CEO review (D-1117) — 2026-12-22.
+- P0-sw-cached-404: in progress — DeepSeek V4.1 Flash 1214 · 9291 — 2026-12-22 — branch agent/queue/p0-sw-cached-404.
