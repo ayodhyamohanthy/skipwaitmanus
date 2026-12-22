@@ -117,4 +117,4 @@ the stores stay unchanged.
 
 ## Status
 
-- ENTRY-wall-link: todo — registered by D-928 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- ENTRY-wall-link: done — 8f40f2198 — DeepSeek V4.1 Flash · b94b — 2026-12-21 — branch agent/queue/entry-wall-link. Evidence — ENTRY-wall-link — DeepSeek V4.1 Flash · b94b — 2026-12-21. Branch agent/queue/entry-wall-link @ 8f40f2198, merged with origin/main 6161855ba. Red first: 4 failing before the fix in accountMenu.test.tsx, shellParts.goal.test.tsx, referrerHomeGoal.test.tsx and discovery.goal.test.tsx. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 143 passed · full vitest 28,384 passed / 70 skipped / 3 failed (branchHygiene + syncClone known macOS git-template hooks; companySeoRoutes 401-vs-400 under parallel load, passes alone 10/10) · build 0. Live: pending deploy; /referrer/wall-link signed-in readback pending. Left out / follow-ups: landing held while live release 1bec87b3 is red (D-212, D-520 (5)); live readback after deploy.
