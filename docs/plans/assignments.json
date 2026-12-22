@@ -35978,6 +35978,20 @@
         "at": "2026-12-22"
       },
       "note": "First piece of the PICKER-speed-dec16 row: measured, not estimated."
+    },
+    {
+      "id": "JOBS-smartrecruiters",
+      "title": "SmartRecruiters is admitted as a catalog provider, because Freshworks own board answers 114 postings on a public keyless API and a big empty company page is a bug a seeker sees (D-1095)",
+      "row": "ROADMAP",
+      "packet": null,
+      "tier": 2,
+      "lane": "jobs-smartrecruiters",
+      "branch": "agent/queue/jobs-smartrecruiters",
+      "status": "done",
+      "syncedTo": "D-1095",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "note": "D-1095 (22 Dec 2026, rated 7/10): GET https://api.smartrecruiters.com/v1/companies/{company}/postings?limit=100&offset=N is public, keyless and one host; the adapter reads pages until totalFound and refuses a short read (budget_exhausted) rather than publishing a partial board; the apply link is https://jobs.smartrecruiters.com/{company}/{id}; the token is the company identifier. Freshworks answered totalFound 114 and the adapter returned 114 catalog jobs on 22 Dec 2026. Landed on main in PR #4628 (fa1f12826); server/jobSources/smartRecruiters.ts and server/jobSources/smartRecruiters.test.ts. Registered done by the CEO review (D-515 stand-in) because D-1095 affects named this row and it did not exist."
     }
   ]
 }
