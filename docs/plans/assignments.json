@@ -35293,6 +35293,32 @@
       "note": "D-PENDING CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live API/web 2b5aa0659): plain HTTP fetches of /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link each return the home shell <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and the landing og:title; the hydrated /company/claim tab title stays the landing title (CompanyClaim.tsx never calls applySeo), while /circles, /referrer/find-candidates and /referrer/wall-link set their own titles after hydration; shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the four routes, scripts/prerender-public-pages.tsx entrySnapshots() has six routes, and scripts/agentReadPublicPages.test.ts covers 15 public/entry routes; QUALITY-public-agent-read (D-528) gave the earlier 15 routes their own HTML facts/title/canonical/JSON-LD but these four released routes were added later and missed it. Fix per packet docs/plans/QUALITY-newer-routes-identity.md: add the four routes to ENTRY_ROUTES (noindex, not in sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; call applySeo for /company/claim in CompanyClaim.tsx (and set a title/noindex for /company/dashboard/:slug so it never claims the home canonical); extend scripts/agentReadPublicPages.test.ts with the four routes and add a red-first CompanyClaim.test.tsx title/canonical test. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/QUALITY-newer-routes-identity.md."
     },
     {
+      "id": "QUALITY-referrer-routes-identity",
+      "title": "The referrer's /queue, /referrer-home and /referrer-setup serve the home shell title, description, canonical https://skipwait.me/ and home JSON-LD: give each its own truthful HTML metadata and facts (D-443, D-528, D-430, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-referrer-routes-identity.md",
+      "tier": 2,
+      "lane": "quality-referrer-routes-identity",
+      "branch": "agent/queue/quality-referrer-routes-identity",
+      "status": "todo",
+      "syncedTo": "D-1076",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/publicRoutes.ts",
+        "scripts/prerender-public-pages.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "scripts/agentReadPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-referrer-routes-identity.md",
+        "docs/plans/tasks/1369-QUALITY-referrer-routes-identity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-515 stand-in, referrer journey review; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f): plain HTTP fetches of /queue, /referrer-home and /referrer-setup each return the home shell <title>Get referred by a verified employee — skipwait.me</title>, the landing description (Referred candidates are far more likely to get an interview...), <link rel=\"canonical\" href=\"https://skipwait.me/\" />, home og:title/og:url and the home FAQPage/WebPage JSON-LD; after hydration the tab gets the right short title (MyCompanyInbox.tsx:307 GoalAppShell pageTitle=\"Referral queue\" -> GoalShell.tsx:211 applyShellTitle; GoalReferrerHome.tsx:200 useGoalPageTitle(\"referrerHome\"); GoalReferrerSetup.tsx:174 useGoalPageTitle(\"referrerSetup\")) but applyPageTitle (client/src/lib/seo.ts:101) sets only title and og:title, so the canonical stays https://skipwait.me/ and the description stays the landing one; shared/publicRoutes.ts ENTRY_ROUTES (:107) has no entry for the three routes, scripts/prerender-public-pages.tsx entrySnapshots() (:410) has no snapshot for them, and scripts/agentReadPublicPages.test.ts ENTRY/NEWER_ENTRY (:32,:34) do not list them; QUALITY-newer-routes-identity (D-1054/D-1059, done) covered /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link only. Fix per packet docs/plans/QUALITY-referrer-routes-identity.md: add /queue, /referrer-home and /referrer-setup to ENTRY_ROUTES (noindex, not in sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; call applySeo for each route in MyCompanyInbox.tsx, GoalReferrerHome.tsx and GoalReferrerSetup.tsx so title, description, canonical, og:title and og:url are right after hydration; extend scripts/agentReadPublicPages.test.ts with the three routes and add a red-first client test for title/canonical. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/QUALITY-referrer-routes-identity.md."
+    },
+    {
       "id": "SEARCH-saved-location-phrases",
       "title": "A saved location switches off the one search box's phrase reading: with the seeker's saved place set, \"remote jobs\" answers 0 (4,855 at locDefault=1), \"engineer in bengaluru\" 2 (12,489) and \"work from home\" 1 (4,855) — read the work-mode phrase and the place typed in the words over a saved location (D-463, D-813, D-514, D-441, D-503, D-153)",
       "row": "ROADMAP",
@@ -35563,7 +35589,7 @@
       "lane": "refer-signin-dialog-phone-action",
       "branch": "agent/queue/refer-signin-dialog-phone-action",
       "status": "todo",
-      "syncedTo": "D-1076",
+      "syncedTo": "D-1078",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35575,6 +35601,81 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-511, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f, API 62eec4c47), Playwright on https://skipwait.me/referrer signed out with the auto-opened dialog: at 390x844 the dialog is top 20 bottom 824 (clientHeight 802, scrollHeight 878), the work-email field is 324-372 and Send my code is 798-842, clipped by the dialog's bottom edge (only its top ~24px visible) with Sign in with password instead below the fold; at 320x568 the dialog is top 20 bottom 548 (clientHeight 526, scrollHeight 965), the field is 349-397 and Send my code is 885-929, 337px below the dialog's visible bottom (~439px of scroll). The same form on /sign-in?intent=referrer&returnTo=%2Fqueue at 390 has Send my code at 479-523, visible; only the /referrer dialog is affected. Code read (main cd02c061b): client/src/pages/goal/referrer/GoalOtpSignIn.tsx:151 work-email field, :157 <ReferrerFears /> (client/src/components/refer/ReferrerFears.tsx:42-48, the two lines and five disclosures, D-511), :161 Send my code, :162 Sign in with password instead; the dialog (client/src/pages/goal/referrer/GoalReferrer.tsx:130) is max-h-[calc(100dvh-40px)] overflow-y-auto, so the trust block pushes the primary action below the visible area on phones. No open row or PR covers it: REFER-signin-dialog-close-label (D-1053, PR #4539) is the close label; REFER-door-referrer-pages (D-973, PR #4198) is the /refer door; REFER-surface-signin-intent (D-721) is the work-email intent; REFER-otp-landing-repeat (D-990, PR #4526) is the landing marker; AUTH-referrer-passkey-first/surfaces are the passkey order; REFER-queue-email-promise (D-824) is the queue empty-state copy. Fix per packet docs/plans/REFER-signin-dialog-phone-action.md: keep ReferrerFears beside the work-email field (D-511) and make the primary action visible without scrolling on phones, e.g. a sticky action footer inside the dialog's scrollport holding the error alert, Send my code and Sign in with password instead, static on desktop (gdesk:) so 1280 is unchanged; add a focused GoalOtpSignIn.test.tsx test for the order/footer; prove with 320/390/1280 captures and measured button rects. No login method, sign-in page, server, route, API, schema, migration, switch, environment key, dependency, price, money, identity, privacy or legal-text change. Packet docs/plans/REFER-signin-dialog-phone-action.md."
+    },
+    {
+      "id": "AGENT-ACT-quote",
+      "title": "An agent acting for a seeker cannot read the banded quote for a request before sending: GET /api/company-referrals/quote is session-only and the agent API has no quote route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-quote.md",
+      "tier": 2,
+      "lane": "agent-act-quote",
+      "branch": "agent/queue/agent-act-quote",
+      "status": "todo",
+      "syncedTo": "D-1077",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentQuote.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-quote.md",
+        "docs/plans/tasks/1371-AGENT-ACT-quote.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-219, D-367, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): the person's ask form shows the cost before sending through GET /api/company-referrals/quote (server/privateReferralRoutes.ts:1007-1073), read by client/src/hooks/useAskQuote.ts:69,101, client/src/pages/ReferralRequest.tsx:145 and client/src/components/requests/requestsApi.ts:166. With BANDED_SALES_ENABLED=true (wrangler.jsonc:97) the route answers the strict bandedAskQuoteSchema (shared/acceptedAskCost.ts:28-36: level, cost 0 or 1, totalAvailable, shortfall 0 or 1, coverageStatus covered or waiting_for_company_coverage, acceptedCost units/band/source buckets); otherwise the legacy { level, cost, totalAvailable, shortfall } (:1045-1066). It validates url, catalogJobId or opportunityId (400 TARGET_ROLE_URL_ERROR / Invalid catalog job / Invalid opportunity), answers 401 Sign in to see what this ask costs without a session, 503 We could not price this referral request just now. Try again in a moment. with Retry-After 30 when the banded preview fails, and 500 We could not load the referral cost. Try again. on any other error. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no request-quote route: the only quote route is /api/agent/v1/interests/:interestRef/quote (:1703) for an open-referral interest, and POST /api/agent/v1/drafts (:2813) returns creditCost from the legacy quoteCost (server/seekerAgentDeps.ts:319: askLevelCostEnabled() ? creditsForLevel(level) : 1), not the banded quote; shared/seekerAgents.ts has no quote schema or error (AGENT_ERROR at :704); client/public/llms.txt:66 lists /interests/<ref>/quote only. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/company-referrals/quote?url=https://careers.acme.com/jobs/design 401 Sign in to see what this ask costs; GET /api/agent/v1/quote?url=... 404 Not found; GET /api/agent/v1/company-referrals/quote?url=... 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. No open row or PR covers it and no decision keeps the quote person-only. Fix per packet docs/plans/AGENT-ACT-quote.md: add GET /api/agent/v1/quote beside the prices route behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, needing the lookup scope (403 AGENT_ERROR.scope without it), accepting url, catalogJobId or opportunityId (400 AGENT_ERROR.quoteTarget when missing/invalid), calling deps.askQuote(grant.userId, input) wired in server/seekerAgentDeps.ts to the same previewBandedAskCost, getTokenWallet/getCreditSummary and bandedSalesEnabled the person's route uses, answering 200 no-store agentAskQuoteResponseSchema.parse(quote) (bandedAskQuoteSchema when banded sales is on, the legacy shape otherwise), 503 AGENT_ERROR.quoteUnavailable with Retry-After 30 on a banded preview failure or missing dep, audit event agent.quote with outcome only (never a balance, cost, band or allocation); add agentLegacyAskQuoteSchema, agentAskQuoteResponseSchema and AGENT_ERROR.quoteTarget/quoteUnavailable in shared/seekerAgents.ts; red-first tests in server/seekerAgentQuote.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person quote route, previewBandedAskCost, bandedAskQuoteSchema, the draft/send routes and the ask form unchanged. Packet docs/plans/AGENT-ACT-quote.md."
+    },
+    {
+      "id": "REFER-password-reset-intent",
+      "title": "The referrer password reset path loses the work-email intent: Forgot password? from the referrer form opens /forgot-password with no intent, its Back to sign in and the reset page's Go to sign in link to the seeker /sign-in, and the emailed reset link carries only the token (D-030, D-494, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-password-reset-intent.md",
+      "tier": 2,
+      "lane": "refer-password-reset-intent",
+      "branch": "agent/queue/refer-password-reset-intent",
+      "status": "todo",
+      "syncedTo": "D-1078",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx",
+        "client/src/pages/goal/sign-in/GoalForgotPassword.tsx",
+        "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "server/passwordLinks.ts",
+        "server/passwordResetRoutes.ts",
+        "server/passwordReset.test.ts",
+        "docs/plans/REFER-password-reset-intent.md",
+        "docs/plans/tasks/1372-REFER-password-reset-intent.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-030, D-494, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f, API 62eec4c47), Playwright at 390 on /sign-in?intent=referrer&returnTo=%2Fqueue: Sign in with password instead -> Forgot password? links to /forgot-password with no intent; /forgot-password's Back to sign in links to /sign-in (seeker default) and the field is labelled Account email with 'Enter the email you use for SkipWait.'; the emailed reset link is /reset-password?token=<token> with no intent (server/passwordLinks.ts:24-28), the reset page's Go to sign in (GoalResetPassword.tsx:138) and Back to sign in (:175) link to /sign-in, and the reset confirm for a work-email account returns redirectTo '/sign-in' (server/passwordResetRoutes.ts:22,86-89) which the client ignores anyway (GoalResetPassword.tsx:105-107). Code read (main 392abb73a): ReferrerPasswordForm.tsx:67 <Link href='/forgot-password'>; GoalForgotPassword.tsx:55 back /sign-in, :67 sent Back to sign in /sign-in, :74 Account email; GoalResetPassword.tsx:130 invalid Send a new link /forgot-password, :138 Go to sign in /sign-in, :175 back /sign-in; passwordLinks.ts:24-28 passwordResetLink(origin, token) has no intent while requestWorkosPasswordReset knows emailStanding === 'referrer_work_email' at :42; passwordResetRoutes.ts:22 sendResetDone redirectTo. No open row or PR covers it: AUTH-reset-link-preflight (done) is the retired preflight; AUTH-reset-two-emails (owner) is the WorkOS dashboard URL; D-048-p3-signin (done) is the goal pages; REFER-password-signin-landing (done) is the password sign-in landing; REFER-otp-landing-repeat (D-990, PR #4526) is the code landing marker; REFER-signin-dialog-phone-action (D-1078) is the phone dialog fold; REFER-surface-signin-intent (D-721) is the signed-out shell menu and Find-candidates gate. Fix per packet docs/plans/REFER-password-reset-intent.md: carry intent=referrer from ReferrerPasswordForm's Forgot password link, through GoalForgotPassword and GoalResetPassword (back/sent/go-to-sign-in links use referrerSignInHref(); work-email label/reason when intent=referrer; invalid Send a new link keeps the intent), add intent=referrer to passwordResetLink only when emailStanding is referrer_work_email, and return redirectTo '/sign-in?intent=referrer' for the work-email reset branch; red-first tests in client/src/pages/signInGoal.test.tsx and server/passwordReset.test.ts. No login method, password policy, WorkOS call, email copy, route path, API shape, schema, migration, switch, environment key, dependency, price, money, identity, privacy or legal-text change; the forgot answer stays neutral. Packet docs/plans/REFER-password-reset-intent.md."
+    },
+    {
+      "id": "QUALITY-signed-in-routes-identity",
+      "title": "The remaining signed-in routes (/requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives, /referrer/impact, /messages, /notifications, /onboarding, /profile, /radar, /warm-paths, /work, /wallet, /request, /thread, /invite, /admin-review, /approve, /assistants, /agents, /connect-assistant, /developer-console, /alerts, /referral-proof, /share-target, /groups/claim, /groups/permissions, /drives/new, /employer/billing, /employer/opportunities, /employer/talent) still serve the home shell title, description, canonical https://skipwait.me/ and home JSON-LD with no noindex on a plain HTTP fetch: give each its own truthful HTML metadata and facts (D-443, D-528, D-430, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-signed-in-routes-identity.md",
+      "tier": 2,
+      "lane": "quality-signed-in-routes-identity",
+      "branch": "agent/queue/quality-signed-in-routes-identity",
+      "status": "todo",
+      "syncedTo": "D-1078",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/publicRoutes.ts",
+        "scripts/prerender-public-pages.tsx",
+        "functions/_middleware.ts",
+        "scripts/agentReadPublicPages.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "docs/plans/QUALITY-signed-in-routes-identity.md",
+        "docs/plans/tasks/1369-QUALITY-signed-in-routes-identity.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live web d4bf1111f, API 62eec4c47): plain HTTP fetches of /requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives and /referrer/impact each return <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and no robots meta; the dynamic token routes (/conversation/:requestId, /email-review/:linkToken, /company/dashboard/:slug, /r/:token, /request-share/:token, /share-card/:token, /w/:token, /proof/:token, /history/:token, /appeal/:token, /refer/:companySlug/:vanityAlias, /fast/:linkCode, /circles/join/:code, /groups/claim/:token, /jobs/:jobPath, /p/:handle, /explore/:slug, /companies/:domain, /admin/approvals/:kind/:id, /admin/users/:id/support, /thread/:requestId, /drive/:driveSlug) answer the same shell; only /request-share/ and /proof/ carry X-Robots-Tag: noindex in functions/_middleware.ts:351-354. Code read 22 Dec 2026 (main 6bc9aa234): shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the 41 static signed-in routes; scripts/prerender-public-pages.tsx entrySnapshots() has no snapshot for them; scripts/agentReadPublicPages.test.ts INFO/ENTRY/NEWER_ENTRY cover 19 routes; client/src/lib/seo.ts:101 applyPageTitle sets only title and og:title, so the canonical and description stay the landing ones after hydration too; QUALITY-public-agent-read (D-528) covered 15 public/entry routes, QUALITY-newer-routes-identity (D-1054) covered /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link, and QUALITY-referrer-routes-identity (open PR #4560) covers /queue, /referrer-home and /referrer-setup. Fix per packet docs/plans/QUALITY-signed-in-routes-identity.md: add the 41 static signed-in routes to ENTRY_ROUTES (noindex, not in the sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; in functions/_middleware.ts set X-Robots-Tag: noindex, follow for every known route not in PUBLIC_ROUTES or ENTRY_ROUTES (dynamic token routes and /admin/* pages), keeping /request-share/ and /proof/ as they are; extend scripts/agentReadPublicPages.test.ts with the static routes and keep scripts/seoRouteCoverage.test.ts green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; do not add the DEV-only /components showcase. Packet docs/plans/QUALITY-signed-in-routes-identity.md."
     }
   ]
 }
