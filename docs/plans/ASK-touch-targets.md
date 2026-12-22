@@ -59,7 +59,7 @@ line; `COPY-referral-words` is copy only.
   buttons carry `g-hit` (or the 44px class), keeping the existing tests green.
 - **`design/goal-ui/captures/ask-touch-targets/`**: the 320x568, 390x844 and 1280x900 captures, the
   measurement script and `PROOF.md` with the measured target counts.
-- **This packet**, **`docs/plans/tasks/1378-ASK-touch-targets.json`** and
+- **This packet**, **`docs/plans/tasks/1379-ASK-touch-targets.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
 No other files are owned. No server, API shape, schema, migration, route, switch, environment key,
