@@ -112,7 +112,10 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const askFor = (slug: string, url: string, job?: SearchJobHit) => {
     const opportunityId = markers.get(url);
     if (opportunityId !== undefined) { navigate(wallJobAskHref(opportunityId, url)); return; }
-    onOpenJobLink(slug, url, job);
+    // A row that carries its job widens the call; a resolved posting keeps the exact
+    // two-argument call every other caller and test pins.
+    if (job) onOpenJobLink(slug, url, job);
+    else onOpenJobLink(slug, url);
   };
   const location = state.location ?? "";
   // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;

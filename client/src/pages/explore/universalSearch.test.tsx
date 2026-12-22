@@ -374,7 +374,7 @@ describe("UniversalSearchResults", () => {
     expect(screen.getAllByRole("link")).toEqual([posting]);
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
-    expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
+    expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1", job());
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
