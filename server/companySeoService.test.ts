@@ -84,7 +84,8 @@ function heldBoard(nowMs: number, jobs: DiscoveredJob[], state: HeldBoard["state
 }
 
 function harness(options: {
-  view?: () => CompanySeoDirectoryView; source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
+  view?: () => CompanySeoDirectoryView; loadDirectory?: () => Promise<CompanySeoDirectoryView>; loadDirectoryFresh?: () => Promise<CompanySeoDirectoryView>;
+  source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
   discover?: (query: string) => { companies: { name: string; domain: string }[]; degraded: boolean };
   board?: (nowMs: number) => HeldBoard; candidates?: () => Promise<Array<Record<string, unknown>>>; demandPeople?: number | Error;
   memory?: ReturnType<typeof memoryStore>; answerWaitMs?: number;
@@ -103,7 +104,8 @@ function harness(options: {
   const candidates = options.candidates ?? (async () => [{ userId: 1, accountType: "referrer", workEmailDomain: "cedar-labs.com", workEmailVerifiedAt: new Date(T0 - 1e9), paused: true, referralCapacity: 0, userSuspended: false, personSuspended: false }]);
   const deps: CompanySeoServiceDeps = {
     store: memory.store,
-    loadDirectory: vi.fn(async () => (options.view ?? (() => directory()))()),
+    loadDirectory: options.loadDirectory ?? vi.fn(async () => (options.view ?? (() => directory()))()),
+    ...(options.loadDirectoryFresh ? { loadDirectoryFresh: options.loadDirectoryFresh } : {}),
     sources,
     presence: createCompanySeoPresence(candidates as never, () => clock),
     demand: createCompanySeoDemand(async companies => {
@@ -230,6 +232,23 @@ describe("directory company documents", () => {
     const ambiguous = harness({ view: () => directory({ extra: [company(9, "cedar-copy", "Cedar Copy")], domains: [domain(7, "cedar-labs.com", true), domain(9, "cedar-copy.com", true), domain(9, "cedarlabs.io", false), domain(7, "cedarlabs.io", false)] }) });
     expect(await ambiguous.service.lookup(world("cedarlabs.io"))).toMatchObject({ status: 404 });
     expect(h.memory.rows.size).toBe(0);
+  });
+
+  it("re-reads the directory once when a slug is missing from the cached view, so a newly listed company is found", async () => {
+    const before = directory();
+    const after = directory({ extra: [company(9, "new-co", "New Co")], domains: [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true), domain(9, "new-co.com", true)] });
+    let current = before;
+    const loadDirectory = vi.fn(async () => current);
+    const loadDirectoryFresh = vi.fn(async () => { current = after; return current; });
+    const h = harness({ source: null, loadDirectory, loadDirectoryFresh });
+    const answer = await h.service.lookup(dir("new-co"));
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
+    expect(documentOf(answer)).toMatchObject({ identity: { kind: "directory", slug: "new-co", domain: "new-co.com" }, name: "New Co" });
+    expect(loadDirectoryFresh).toHaveBeenCalledTimes(1);
+    // A slug that is still missing after the fresh read stays a 404.
+    const missing = await h.service.lookup(dir("nobody-here"));
+    expect(missing).toMatchObject({ kind: "document", status: 404 });
+    expect(loadDirectoryFresh).toHaveBeenCalledTimes(2);
   });
 
   it("re-resolves visibility on read: a company hidden after publishing is 404 and leaves the feed", async () => {

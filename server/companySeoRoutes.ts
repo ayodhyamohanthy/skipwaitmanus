@@ -48,25 +48,32 @@ export function createCompanySeoDirectoryCache<T>(load: () => Promise<T>, option
   const now = options.now ?? (() => Date.now());
   let cached: { at: number; view: T } | null = null;
   let inflight: Promise<T> | null = null;
+  const loadShared = (): Promise<T> => {
+    if (!inflight) {
+      inflight = (async () => {
+        try {
+          const view = await load();
+          cached = { at: now(), view };
+          return view;
+        } catch (error) {
+          if (cached) return cached.view;
+          throw error;
+        } finally {
+          inflight = null;
+        }
+      })();
+    }
+    return inflight;
+  };
   return {
     /** The cached view when it is fresh, otherwise one shared read. */
     async read(): Promise<T> {
       if (cached && now() - cached.at < ttlMs) return cached.view;
-      if (!inflight) {
-        inflight = (async () => {
-          try {
-            const view = await load();
-            cached = { at: now(), view };
-            return view;
-          } catch (error) {
-            if (cached) return cached.view;
-            throw error;
-          } finally {
-            inflight = null;
-          }
-        })();
-      }
-      return inflight;
+      return loadShared();
+    },
+    /** A read past the TTL, shared with any read already in flight; used when a lookup misses the cached view. */
+    async refresh(): Promise<T> {
+      return loadShared();
     },
   };
 }
@@ -204,6 +211,7 @@ export function defaultCompanySeoService(): CompanySeoService {
   defaultService = createCompanySeoService({
     store: createMysqlCompanySeoStore(getDb),
     loadDirectory: directoryCache.read,
+    loadDirectoryFresh: directoryCache.refresh,
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),
