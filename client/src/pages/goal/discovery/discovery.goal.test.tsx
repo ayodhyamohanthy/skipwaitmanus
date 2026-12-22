@@ -515,7 +515,7 @@ describe("goal /jobs", () => {
     // Careers-site rows are never published as JobPosting markup (D-193).
     expect(document.head.innerHTML).not.toContain("Platform Engineer");
     expect(document.head.innerHTML).not.toContain("Data Engineer");
-    fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Ask for a referral/ })[1]);
     expect(readReferralDraft()?.targetUrl).toBe("https://jobs.example.org/data-engineer");
     expect(localStorage.getItem("bridge-target-url")).toBe("https://jobs.example.org/data-engineer");
     expect(go).toHaveBeenCalledWith("/start");
@@ -546,7 +546,7 @@ describe("goal /jobs", () => {
     const pending = Promise.withResolvers<string | null>();
     getToken.mockReturnValue(pending.promise);
     render(<GoalJobs />);
-    const buttons = await screen.findAllByRole("button", { name: "Ask for a referral" });
+    const buttons = await screen.findAllByRole("button", { name: /Ask for a referral/ });
     const events = () => fetch.mock.calls.filter(([url]) => url === "/api/search/company-resolution");
     expect(events()).toHaveLength(0);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search roles" }), { target: { value: "" } });
@@ -570,7 +570,7 @@ describe("goal /jobs", () => {
     window.history.replaceState(null, "", "/jobs?q=engineer");
     const fetch = stubJobs({ list: [], catalog: [catalogHit()] });
     render(<GoalJobs />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ask for a referral/ }));
     expect(readReferralDraft()?.targetUrl).toBe("https://careers.synthetic.example/jobs/901");
     expect(go).toHaveBeenCalledWith("/start");
     expect(getToken).not.toHaveBeenCalled();

@@ -6,7 +6,7 @@ import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
 import { containerStartingRetries } from "../src/containerRecovery";
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
  const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
@@ -58,7 +58,26 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   res.status(200).json(await jobsInFlight);
  });
  app.get("/api/health/live",async(_req,res)=>res.set("Cache-Control","no-store").status(200).json({ok:true,state:"live",...await common()}));
- app.get("/api/health/ready",async(_req,res)=>{const ready=deps.isReady(),failed=!ready&&Boolean(deps.lastError());res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...await common()})});
+ // READY-exercises-product (owner, 22 Dec 2026 23:48): "The health check is lying. /api/health/ready returns ok
+ // while the API takes 3-5s and pages 503, because it only reports schema reconciliation." It now times a real
+ // directory read and one real company page read, and goes non-ready when either misses the budget. The body stays
+ // opaque - no path, no SQL, no error text - because a readiness endpoint is public.
+ app.get("/api/health/ready",async(_req,res)=>{
+  const ready=deps.isReady(),failed=!ready&&Boolean(deps.lastError());
+  const budget=deps.readyBudgetMs??Number(process.env.READY_PRODUCT_BUDGET_MS??2500);
+  let product:{directoryMs:number;pageMs:number}|null=null;
+  if(ready&&deps.productProbe){
+   try{
+    product=await Promise.race([deps.productProbe(),new Promise<never>((_resolve,reject)=>{const t=setTimeout(()=>reject(new Error("product probe timed out")),budget);(t as unknown as {unref?:()=>void}).unref?.()})]);
+   }catch{
+    return res.set("Cache-Control","no-store").status(503).json({ok:false,state:"degraded",...await common()});
+   }
+   if(!product||product.directoryMs>budget||product.pageMs>budget){
+    return res.set("Cache-Control","no-store").status(503).json({ok:false,state:"degraded",...await common()});
+   }
+  }
+  res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...await common()});
+ });
  // Diagnostic only: DB round trip from this container (ms, best of 3, cached 30 s so it cannot be used to hammer the DB). Never affects readiness.
  let latencyCache:{at:number;body:Record<string,unknown>}|null=null;
  app.get("/api/health/latency",async(_req,res)=>{

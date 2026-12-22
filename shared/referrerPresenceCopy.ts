@@ -17,3 +17,28 @@ export function referrerPresenceLabel(presence: ReferrerPresence, companyName?: 
 export function noReferrerYetExplainer(companyName: string): string {
   return `Send your request now. It goes to verified ${companyName} employees as they join SkipWait, and nothing is spent until one can see it.`;
 }
+
+/**
+ * The line directly above the ask on a company page whose referrers have not joined yet (P0, 22 Dec 2026).
+ * The hero used to say "One request to a verified employee of this company." whether or not one existed.
+ *
+ * It names no availability: the company door, the ask drawer and /ask are coverage-neutral by decision, and
+ * coverageNeutral.test.tsx pins the forbidden strings ("No verified employee", "Not open yet"). What it does say
+ * is what a seeker cannot tell from the page: whether sending costs them anything yet. The explainer that names
+ * where the request goes lives in the request's own status, which is the right place for it.
+ */
+export function requestWaitsNote(): string {
+  return "Your request stays private while it waits, and nothing is spent until an employee can see it.";
+}
+
+/**
+ * The one-request line on a company page (P0, coordinator, 22 Dec 2026): "One request to a verified employee of this
+ * company." claimed an employee existed even where none had verified a work email, and the signed-in page said it
+ * beside the line that says nobody has - the same page saying both things. This says what is true either way: one
+ * request, open until an employee answers it or the seeker withdraws it. It names no availability and no employee, so
+ * it stays coverage-neutral (coverageNeutral.test.tsx pins the forbidden strings).
+ */
+export function oneRequestSentence(companyName: string | null | undefined): string {
+  const name = companyName?.trim() || "this company";
+  return `Send one request to ${name}. It stays open until an employee there answers it, or you withdraw it.`;
+}

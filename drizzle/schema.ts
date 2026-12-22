@@ -387,7 +387,7 @@ export const profiles = mysqlTable("profiles", {
   defaultResumeAttachmentId: int("defaultResumeAttachmentId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [uniqueIndex("profiles_user_id_unique").on(table.userId), uniqueIndex("profiles_handle_unique").on(table.handle)]);
+}, table => [uniqueIndex("profiles_user_id_unique").on(table.userId), uniqueIndex("profiles_handle_unique").on(table.handle), index("profiles_work_email_domain_idx").on(table.workEmailDomain)]);
 
 export const workItems = mysqlTable("workItems", {
   id: int("id").autoincrement().primaryKey(),
@@ -1550,6 +1550,37 @@ export const askReconfirmEmailOutbox = mysqlTable("askReconfirmEmailOutbox", {
   check("ask_reconfirm_email_outbox_recipient_ck", sql`recipientUserId > 0`),
   check("ask_reconfirm_email_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
   check("ask_reconfirm_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+]);
+
+// NOTIFY-referrer-request (D-1115): one email obligation per referral request, for the referrer it was routed to.
+// Until this existed the write path made an in-app row and a web push and nothing else, so a verified referrer was
+// never told by email that work was waiting, and web push needs a subscription a new referrer does not have. The
+// request's own row is the only dedupe: never a digest, never a second nudge for the same request. No message text,
+// no candidate detail and no token is stored here.
+export const referrerRequestEmailOutbox = mysqlTable("referrerRequestEmailOutbox", {
+  id: int("id").notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  recipientUserId: int("recipientUserId").notNull(),
+  status: askReconfirmEmailOutboxStatusEnum("status").notNull().default("pending"),
+  attemptCount: int("attemptCount", { unsigned: true }).notNull().default(0),
+  leaseOwner: preAcceptUtf8Text("leaseOwner", { length: 64 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  nextAttemptAt: datetime("nextAttemptAt", { fsp: 3 }).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  providerMessageId: preAcceptUtf8Text("providerMessageId", { length: 255 }),
+  failureCode: preAcceptUtf8Text("failureCode", { length: 80 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("referrer_request_email_outbox_request_uq").on(table.requestId),
+  index("referrer_request_email_outbox_recipient_idx").on(table.recipientUserId, table.createdAt),
+  index("referrer_request_email_outbox_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt),
+  foreignKey({ name: "referrer_request_email_outbox_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "referrer_request_email_outbox_recipient_fk", columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referrer_request_email_outbox_request_ck", sql`requestId > 0`),
+  check("referrer_request_email_outbox_recipient_ck", sql`recipientUserId > 0`),
+  check("referrer_request_email_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
+  check("referrer_request_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
 ]);
 
 // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
