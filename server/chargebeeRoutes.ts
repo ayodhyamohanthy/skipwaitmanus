@@ -12,7 +12,7 @@ import { LEGACY_PACK_SALES_PAUSED, SINGLE_CREDIT_RETIRED_CODE, SINGLE_CREDIT_RET
 import { anyPackAvailableForCurrency, refusalBody, startKitPackCheckout, startKitPlanCheckout, type KitCheckoutDeps } from "./kitCheckout";
 import { REFERRER_PURCHASE_REFUSED_CODE, REFERRER_PURCHASE_REFUSED_ERROR, isReferrerPurchaseRefused } from "../shared/referrerPurchases";
 import type { RetiredPlanAlertInput } from "./errorAlerting";
-import { recordWebhookUnauthorized } from "./webhookAuthAlarm";
+import { isWebhookProbe, recordWebhookProbeRefused, recordWebhookUnauthorized, WEBHOOK_PROBE_HEADER } from "./webhookAuthAlarm";
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 import { defaultDemoTestWebhookDeps, registerDemoTestBillingWebhookRoute } from "./demoTestBillingWebhook";
@@ -435,7 +435,10 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     const secret = resolveChargebeeWebhookSecret(req.hostname);
     if (!secret || !basicAuthMatches(req.header("authorization"), secret)) {
       // D-212: a drifted secret refuses every refund and renewal; record it (no headers or body) and tell Sentry, throttled.
-      recordWebhookUnauthorized(deps.recordActivity);
+      // PAY-probe-signature: our own probe carries the exact probe header, so its refusal is recorded under the probe
+      // action and never counted as a delivery a provider attempted. The refusal itself is unchanged.
+      if (isWebhookProbe(req.header(WEBHOOK_PROBE_HEADER))) recordWebhookProbeRefused(deps.recordActivity);
+      else recordWebhookUnauthorized(deps.recordActivity);
       return res.status(401).send("Unauthorized");
     }
     const subscription = parseSubscriptionEvent(req.body);
