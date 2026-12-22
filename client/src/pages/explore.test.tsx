@@ -625,7 +625,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     expect(await screen.findByText("QA Walk-in Role")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     // No claim section, no directory-only facts or sections invented for an opening-only page.
-    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Company dashboard" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Company responsiveness" })).toBeNull();
     expect(paths(fetchMock).some(path => path.includes("/jobs"))).toBe(false);
     expect(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByText(MONEY_SENTENCE)).toBeTruthy();
@@ -811,11 +811,11 @@ describe("Goal redesign of the find surfaces", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "false");
     const off = renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." });
-    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Company dashboard" })).toBeNull();
     off.unmount();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
-    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
   });
 
@@ -826,7 +826,7 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderWithQuery(<ExploreCompany />);
-    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/verify");
@@ -838,7 +838,7 @@ describe("Goal redesign of the find surfaces", () => {
     authState.isSignedIn = false;
     accessState.status = "signed-out";
     renderWithQuery(<ExploreCompany />);
-    await screen.findByRole("link", { name: "Claim this company" });
+    await screen.findByRole("link", { name: "Company dashboard" });
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
     expect(referrer.getAttribute("href")).toBe("/refer");
   });

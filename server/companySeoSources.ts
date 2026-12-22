@@ -112,6 +112,16 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
       return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
     }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
+    // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
+    // careers page on that host. The apex is the fallback when the site keeps its roles at /careers.
+    case "careers_page": {
+      const host = token.toLowerCase().replace(/^www\./, "");
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
+      return [`https://${host}/careers/`, `https://www.${host}/careers/`];
+    }
+    // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): the token is the company identifier SmartRecruiters
+    // uses in its own URLs, and its public board is that company's page on jobs.smartrecruiters.com.
+    case "smartrecruiters": return [`https://jobs.smartrecruiters.com/${t}`];
   }
 }
 

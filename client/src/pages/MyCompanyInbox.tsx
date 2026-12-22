@@ -7,26 +7,23 @@
 // supplies the pitch and document count. Public refs are the server's HMAC
 // R-XXXXX, never the sequential id.
 import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
-import {
-  GoalAppShell,
-  GoalButton,
-  GoalDetailPane,
-  GoalEmptyState,
-  GoalErrorState,
-  GoalIconButton,
-  GoalListRow,
-  GoalLockedPanel,
-  GoalNum,
-  GoalSheet,
-  GoalSkeletonRows,
-  GoalStatus,
-  GoalVerifiedMark,
-} from "@/components/goal";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalDetailPane } from "@/components/goal/GoalDetailPane";
+import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { GoalListRow } from "@/components/goal/GoalListRow";
+import { GoalLockedPanel } from "@/components/goal/GoalLockedPanel";
+import { GoalNum } from "@/components/goal/GoalNum";
+// PERF-phone-budget-2500-next: the pass sheet (and its Radix dialog chunk) loads only when Pass is opened.
+const GoalSheet = lazy(() => import("@/components/goal/GoalSheet").then(module => ({ default: module.GoalSheet })));
+import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { GoalStatus } from "@/components/goal/GoalStatus";
+import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { displayJobFunction, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
@@ -34,16 +31,21 @@ import { SANDBOX_DOMAIN } from "@shared/sandboxRequests";
 import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
-import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
-import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { askWorkItemsListSchema, ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
 import { workKindLabel } from "@/components/profile/workItems";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
-import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
+import { takePrefetchedQueue } from "@/lib/queuePrefetch";
+import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+// PERF-phone-budget-2500-next: the review-pane panels (pre-accept question, rules review, vouch evidence) are
+// only for a selected request; loading them on demand keeps their chunks out of the queue's first-paint graph.
+const PostRulesReview = lazy(() => import("@/components/opportunities/PostRulesReview").then(module => ({ default: module.PostRulesReview })));
+const PostRulesDeclineChoices = lazy(() => import("@/components/opportunities/PostRulesReview").then(module => ({ default: module.PostRulesDeclineChoices })));
+const PreAcceptQuestionPanel = lazy(() => import("@/components/requests/PreAcceptQuestionPanel").then(module => ({ default: module.PreAcceptQuestionPanel })));
+const VouchEvidence = lazy(() => import("@/components/referrer-review/VouchEvidence").then(module => ({ default: module.VouchEvidence })));
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "./goal/sign-in/ReferrerPasskeySignIn";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
@@ -147,9 +149,10 @@ export default function MyCompanyInbox() {
     if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
   }, []);
 
-  const companyFetch = async <T extends object>(path: string, init?: RequestInit): Promise<T & { error?: string }> => {
+  const companyFetch = async <T extends object>(path: string, init?: RequestInit, early?: Promise<Response | null> | null): Promise<T & { error?: string }> => {
     const token = await getToken();
-    const response = await fetch(path, { ...init, credentials: "include", headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+    // A cookie-only session may take the early answer sw-prefetch.js started; a WorkOS token session asks itself.
+    const response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { ...init, credentials: "include", headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } }));
     const payload = await readApiJson<T & { error?: string }>(response, "We could not complete that private company request");
     // D-057: a refusal for this session re-checks the verdict, so the queue flips to the step-up in place.
     if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
@@ -179,10 +182,10 @@ export default function MyCompanyInbox() {
     setLoading(true); setError(""); setLoadFailed(false);
     try {
       const [fresh, saved, home, prefs] = await Promise.all([
-        companyFetch<InboxPayload>("/api/company-referrals/inbox?scope=new"),
-        companyFetch<InboxPayload>("/api/company-referrals/inbox?scope=saved"),
-        companyFetch<ReferrerHomePayload>("/api/referrer/home").catch(() => null),
-        companyFetch<ReferrerPrefsPayload>("/api/referrer-preferences").catch(() => null),
+        companyFetch<InboxPayload>("/api/company-referrals/inbox?scope=new", undefined, takePrefetchedQueue("fresh")),
+        companyFetch<InboxPayload>("/api/company-referrals/inbox?scope=saved", undefined, takePrefetchedQueue("saved")),
+        companyFetch<ReferrerHomePayload>("/api/referrer/home", undefined, takePrefetchedQueue("home")).catch(() => null),
+        companyFetch<ReferrerPrefsPayload>("/api/referrer-preferences", undefined, takePrefetchedQueue("prefs")).catch(() => null),
       ]);
       applyRouting(home);
       setNotifyNewAsk(typeof prefs?.preferences?.notifyNewAsk === "boolean" ? prefs.preferences.notifyNewAsk : null);
@@ -565,7 +568,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
             </GoalButton>
           </div>
           {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
-          <PreAcceptQuestionPanel requestId={item.id} viewer="referrer" />
+          <Suspense fallback={null}><PreAcceptQuestionPanel requestId={item.id} viewer="referrer" /></Suspense>
           {acceptOpen ? (
             // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
             // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.
@@ -606,9 +609,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
             </ol>
           </section>
           {/* RULES-referrer-posts (D-517): the poster reads each rule beside the seeker's answer. Plain requests render nothing. */}
-          <PostRulesReview rules={preview?.rules ?? null} answers={preview?.ruleAnswers ?? null} rulesStillMatch={preview?.rulesStillMatch !== false} />
+          <Suspense fallback={null}><PostRulesReview rules={preview?.rules ?? null} answers={preview?.ruleAnswers ?? null} rulesStillMatch={preview?.rulesStillMatch !== false} /></Suspense>
           {VOUCH_EVIDENCE_ENABLED ? (
-            <VouchEvidence requestId={item.id} />
+            <Suspense fallback={null}><VouchEvidence requestId={item.id} /></Suspense>
           ) : pinnedWork.length > 0 ? (
             <section aria-labelledby="pinned-h" className="mt-5">
               <h3 id="pinned-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">{ASK_WORK_SECTION_TITLE}</h3>
@@ -643,10 +646,10 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           </section>
         </div>
       )}
-      <GoalSheet open={passOpen} onOpenChange={onPassOpen} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
+      {passOpen ? <Suspense fallback={null}><GoalSheet open={passOpen} onOpenChange={onPassOpen} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
         {/* RULES (D-517 (4)): a rules request may be declined naming the rule the seeker did not follow. */}
-        <PostRulesDeclineChoices rules={preview?.rules ?? null} working={working} onDecline={onDeclineRule} />
-        <ul className="mt-3 space-y-1" role="radiogroup" aria-label="Pass reason">
+        <Suspense fallback={null}><PostRulesDeclineChoices rules={preview?.rules ?? null} working={working} onDecline={onDeclineRule} /></Suspense>
+        <ul className="mt-3 space-y-1" role="group" aria-label="Pass reason">
           {PASS_REASON_OPTIONS.map((option, optionIndex) => (
             <li key={option.code}>
               <button type="button" disabled={working} onClick={() => onPass(option.code)} className="flex min-h-11 w-full items-center gap-3 rounded-g-tile px-3 text-left text-g-label text-g-ink hover:bg-g-surface-hover">
@@ -660,7 +663,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
         <div className="mt-3 flex justify-end gap-2">
           <GoalButton variant="ghost" onClick={() => onPassOpen(false)}>Cancel</GoalButton>
         </div>
-      </GoalSheet>
+      </GoalSheet></Suspense> : null}
     </GoalDetailPane>
   );
 }

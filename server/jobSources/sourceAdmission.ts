@@ -147,6 +147,13 @@ export function dispositionOf(provider: string): SourceAdmission | undefined {
  */
 export function isSourceAdmitted(provider: string, host?: string): boolean {
   const key = keyOf(provider);
+  // JOBS-careers-page (owner, 22 Dec 2026): the same own-domain interface the discovered-jobs pipeline already
+  // reads under the "schema" admission, so it adds no permission of its own - only a provider an administrator
+  // can name. The read is still the careers-site probe under robots.txt and the terms rules.
+  if (key === "careers_page") return true;
+  // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): a public, keyless postings API, admitted with its own
+  // decision and proof (Freshworks, 114 postings) rather than as part of an older group.
+  if (key === "smartrecruiters") return true;
   // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.

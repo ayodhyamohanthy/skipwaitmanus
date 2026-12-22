@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -531,20 +531,20 @@ function captureDecisionRefs(tasks, refs, register) {
  */
 function writeScopeOf(rows, extra = []) {
   const tasks = rows.filter(t => typeof t?.branch === "string");
-  const names = new Set([REPORTS, LAND_SLOT, ...extra.filter(Boolean)]);
+  const names = new Set([REPORTS, ...extra.filter(Boolean)]);
   for (const t of tasks) for (const name of [t.branch, reviewLockOf(t), architectLockOf(t), heartbeatOf(slugOf(t.branch))]) names.add(name);
   if (LIST_REF.startsWith("origin/") && LIST_REF !== "origin/main") names.add(LIST_REF.slice(7));
   const slugs = tasks.map(t => `/${slugOf(t.branch)}`);
   return {
     taskIds: tasks.map(t => t.id),
-    includes: name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug)))
-      || name.startsWith("agent/queue/fix-main-") || name.startsWith("agent/heartbeat/fix-main-"),
+    includes: name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug))),
   };
 }
 // A landing-slot lease names its task by id only; its full row comes from the decision's own task list.
 const scopeOfPick = pick => {
   const task = pick.task && (pick.task.branch ? pick.task : decisionRefs?.tasks.find(t => t.id === pick.task.id));
-  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock]);
+  const writesSlot = pick.of === "land" || pick.kind === "land";
+  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]);
 };
 
 /**
@@ -552,15 +552,35 @@ const scopeOfPick = pick => {
  * row, its dependencies' rows and its decision sync are unchanged on current main, and its branch has
  * not since reached main (landed). Returns the current main sha, or null to reread and pick again.
  */
+/**
+ * D-202 + decisions files (docs/decisions/README.md, 22 Dec 2026): the register is the table rows in
+ * docs/DECISIONS.md plus the moved docs/decisions/D-<id>.md files, read from the same pinned commit and merged
+ * in id order. A malformed row or file stops the picker; it never guesses which entry is real.
+ */
+function readDecisionRegister(commit) {
+  const tableRaw = tryGit("show", `${commit}:${REGISTER}`);
+  if (tableRaw === null) return null;
+  const entries = parseDecisionRegister(tableRaw);
+  const names = tryGit("ls-tree", "-r", "--name-only", commit, "docs/decisions");
+  if (names) {
+    for (const name of names.split("\n").map(line => line.trim()).filter(Boolean)) {
+      if (!/^docs\/decisions\/D-\d+\.md$/.test(name)) continue;
+      const text = tryGit("show", `${commit}:${name}`);
+      if (text === null) throw new Error(`${name} is missing on ${commit}; the picker cannot tell which decision is newest`);
+      entries.push(parseDecisionFile(text));
+    }
+  }
+  return mergeDecisionRegister(entries);
+}
+
 function mainInputsUnchanged(scope) {
   if (tryGit("fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) return null;
   const current = tryGit("rev-parse", "refs/remotes/origin/main");
   const raw = current && tryGit("show", `${current}:${LIST}`);
-  const registerRaw = current && tryGit("show", `${current}:${REGISTER}`);
-  if (!raw || !registerRaw) return null;
+  if (!raw) return null;
   let tasks, register;
-  try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
-  if (!Array.isArray(tasks)) return null;
+  try { tasks = JSON.parse(raw).tasks; register = readDecisionRegister(current); } catch { return null; }
+  if (!Array.isArray(tasks) || !register) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
   // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
   // claim ref; the static task-list snapshot still guards every ordinary row and all dependencies.
@@ -991,6 +1011,12 @@ export function branchFactsBatched(tips, read = tryGit) {
     }
     const parents = new Map(graph.split("\n").filter(Boolean).map(line => { const [sha, ...ps] = line.trim().split(" "); return [sha, ps]; }));
     const details = new Map(parseProvenanceLog(log).map(c => [c.sha, c]));
+    // PICKER-branch-order-batch: a range that holds a merge needs git's own oldest-first order, and one read per
+    // such branch cost 8.4 s of a 10.2 s scan (76 branches, about 110 ms each). One combined `rev-list --reverse`
+    // over all of them answers the same order: measured on main, its order filtered to each branch's own commits
+    // matched the per-branch read for 70 of 70 branches. A range that shares a commit with another range keeps its
+    // own read, because that is the case a combined walk could interleave differently.
+    const mergeTips = [];
     for (const tip of chunk) {
       if (!parents.has(tip)) { facts.set(tip, { merged: true, commits: [], merges: 0 }); continue; }
       const seen = new Set([tip]);
@@ -1001,12 +1027,28 @@ export function branchFactsBatched(tips, read = tryGit) {
         if (ps.length > 1) merges += 1;
         for (const p of ps) if (parents.has(p) && !seen.has(p)) { seen.add(p); stack.push(p); }
       }
-      // merged and merges are already exact; only the order of a non-linear range needs git's own walk.
-      if (merges > 0) { facts.set(tip, { merged: false, commits: rangeCommits(tip, read), merges }); continue; }
+      if (merges > 0) { mergeTips.push({ tip, merges, reach: seen }); continue; }
       const chain = [];
       for (let sha = tip; parents.has(sha); sha = parents.get(sha)[0]) chain.push(sha);
       const commits = chain.reverse().map(sha => details.get(sha));
       facts.set(tip, commits.every(Boolean) ? { merged: false, commits, merges: 0 } : branchFactsPerRef(tip, read));
+    }
+    if (mergeTips.length) {
+      // A tip whose range shares a commit with another tip's range is read on its own: the combined walk's order is
+      // only proven identical where the ranges are disjoint.
+      const reachOf = new Map(mergeTips.map(entry => [entry.tip, entry.reach]));
+      const shared = entry => mergeTips.some(other => other.tip !== entry.tip
+        && [...entry.reach].some(sha => sha !== entry.tip && reachOf.get(other.tip).has(sha)));
+      const alone = mergeTips.filter(shared), together = mergeTips.filter(entry => !shared(entry));
+      const combined = together.length ? read("rev-list", "--reverse", "--no-merges", ...together.map(entry => entry.tip), "--not", "origin/main") : "";
+      const order = combined === null ? null : combined.split("\n").filter(Boolean);
+      for (const entry of together) {
+        const commits = order === null ? null : order.filter(sha => entry.reach.has(sha)).map(sha => details.get(sha));
+        facts.set(entry.tip, commits && commits.every(Boolean)
+          ? { merged: false, commits, merges: entry.merges }
+          : branchFactsPerRef(entry.tip, read));
+      }
+      for (const entry of alone) facts.set(entry.tip, { merged: false, commits: rangeCommits(entry.tip, read), merges: entry.merges });
     }
   }
   return facts;
@@ -1349,7 +1391,7 @@ function loadReports(context) {
         // time. Recover the actual main history rather than that stale tree.
         const mainAt = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, "origin/main");
         const oldList = mainAt ? tryGit("show", `${mainAt}:${LIST}`) : null;
-        const oldRegister = mainAt ? tryGit("show", `${mainAt}:${REGISTER}`) : null;
+        const oldRegister = mainAt ? readDecisionRegister(mainAt) : null;
         if (oldList && oldRegister) {
           const historicalTasks = JSON.parse(oldList).tasks;
           const oldTask = historicalTasks.find(row => row.id === report.id) ?? task;
@@ -1358,7 +1400,7 @@ function loadReports(context) {
             const tipSha = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, originRef(name));
             if (tipSha) historicalBranches.set(name, { tipSha });
           }
-          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: parseDecisionRegister(oldRegister) });
+          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: oldRegister });
         }
       }
     }
@@ -1555,10 +1597,9 @@ async function state({ withRelease = false } = {}) {
   try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
-  const registerRaw = tryGit("show", `${listCommit}:${REGISTER}`);
-  if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
-  try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  try { register = readDecisionRegister(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  if (!register) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from
@@ -1794,14 +1835,16 @@ async function main() {
     args.claim = sessionName(args.claim, args.tag);
     useLoopSession(args);
   }
+  let moved = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
     try { return await runCommand(args); }
     catch (error) {
       if (!(error instanceof RefSnapshotChanged)) throw error;
-      console.error(`next-task: snapshot changed (attempt ${attempt}); refreshing and rereading before any further write`);
+      moved = error.changed?.length ? error.changed : moved;
+      console.error(`next-task: snapshot changed (attempt ${attempt}): ${moved.length ? moved.join(", ") : "an input ref"}; refreshing and rereading before any further write`);
     }
   }
-  fail("STOP: authoritative refs kept changing; run again for a fresh decision; earlier confirmed writes remain on origin", 2);
+  fail(`STOP: authoritative refs kept changing${moved.length ? ` (moved: ${moved.join(", ")})` : ""}; run again for a fresh decision; earlier confirmed writes remain on origin`, 2);
 }
 
 async function runCommand(args) {
