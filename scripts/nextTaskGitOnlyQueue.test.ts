@@ -3,7 +3,7 @@
 // out." These are the rules that make the git-only pick safe to hand out: it may only offer a row nobody has pushed a
 // branch for, because git alone cannot tell a claimed branch from one in review or already landed.
 import { describe, expect, it } from "vitest";
-import { pickGitOnly } from "./nextTaskCore.mjs";
+import { gitOnlyMergedBranches, pickGitOnly } from "./nextTaskCore.mjs";
 
 const row = (id, extra = {}) => ({ id, title: id, status: "todo", tier: 1, branch: `agent/queue/${id.toLowerCase()}`, dependsOn: [], ...extra });
 const branches = refs => new Map(refs.map(ref => [ref, { tipSha: "0".repeat(40), markers: [] }]));
@@ -38,6 +38,26 @@ describe("pickGitOnly", () => {
     const pick = pickGitOnly({ tasks: [row("A")], branches: branches(["agent/queue/a"]), only: "A" });
     expect(pick.kind).toBe("none");
     expect(pick.reason).toMatch(/already has agent\/queue\/a on origin/);
+  });
+
+  it("skips a row whose exact branch merged before it was deleted, without marking the row done", () => {
+    const tasks = [row("A"), row("B")];
+    const mergedBranches = new Set(["agent/queue/a", "agent/queue/b-extra"]);
+    expect(pickGitOnly({ tasks, branches: branches([]), mergedBranches }).task.id).toBe("B");
+    const explicit = pickGitOnly({ tasks, branches: branches([]), mergedBranches, only: "A" });
+    expect(explicit.kind).toBe("none");
+    expect(explicit.reason).toMatch(/merge.*origin\/main/);
+    expect(tasks[0].status).toBe("todo");
+  });
+
+  it("reads only canonical same-owner merge subjects from main's merge commits", () => {
+    const subjects = [
+      "Merge pull request #1644 from owner/agent/queue/a",
+      "Merge pull request #999 from another-owner/agent/queue/b",
+      "Merge pull request #1000 from owner/agent/queue/b-extra",
+      "Not a merge: Merge pull request #1001 from owner/agent/queue/b",
+    ].join("\n");
+    expect([...gitOnlyMergedBranches(subjects, "owner/repo")]).toEqual(["agent/queue/a", "agent/queue/b-extra"]);
   });
 
   it("honours an avoid list", () => {
