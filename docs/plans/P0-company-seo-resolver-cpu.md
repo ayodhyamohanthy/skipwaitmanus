@@ -35,3 +35,11 @@ point; it has not been merged or pushed.
 
 The benchmark gap is gone in a test that fails before the change, and the company SEO,
 directory and edge suites stay green.
+
+## Status
+
+- P0-company-seo-resolver-cpu: done — a97f1e7fe — DeepSeek V4.1 Flash 1214 · 9291 — 2026-12-23 — branch agent/queue/p0-company-seo-resolver-cpu.
+- Implementation: `createCompanySeoResolverCache()` in `shared/companySeo.ts` keeps one validated resolver per directory records array (a WeakMap, so a replaced view releases its resolver); `server/companySeoService.ts` uses it in lookup (cached and fresh views), the refresh recheck (`stillCurrent`) and publication pages. Presence, demand and snapshot freshness stay uncached.
+- Red-first tests: `shared/companySeo.test.ts` (cache reuses one resolver while the array is unchanged; a replacement array hides a slug or alias) and `server/companySeoService.test.ts` (repeated lookups/publications against one view validate once; a replacement view enforces a newly hidden slug and alias) fail 3/3 before the change and pass after; the 11 company SEO, directory, edge and sitemap suites pass 394/394.
+- Benchmark (875 records, 316 distinct lookups, 5 runs): 940.2 ms median rebuilding per lookup vs 0.6 ms with one resolver per view, identical results.
+- Gate: `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change.
