@@ -162,3 +162,34 @@ describe("/refer, the referrer's door", () => {
     }
   });
 });
+
+describe("/refer when a referral-request email sends someone here (REFER-door-arrival)", () => {
+  afterEach(() => { window.history.pushState({}, "", "/refer"); });
+
+  it("names the company in the h1 and draws the request card from the link, with no fetch", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&role=Forward+Deployment+Strategy&location=San+Francisco&employment=Full-time&posted=2+days+ago");
+    render(<ReferDoor />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("A candidate asked for a referral at OpenAI.");
+    const card = screen.getByTestId("refer-request-card");
+    expect(within(card).getByRole("heading", { level: 2 }).textContent).toBe("Forward Deployment Strategy");
+    expect(card.textContent).toContain("San Francisco \u00b7 Full-time \u00b7 Posted 2 days ago");
+    expect(card.textContent).toContain(REFER_DOOR.arrival.closedSlot);
+    expect(card.textContent).toContain(REFER_DOOR.arrival.actionsNote);
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.accept })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: REFER_DOOR.arrival.pass })).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("never puts the candidate's note on the page, whatever the link carries", async () => {
+    window.history.pushState({}, "", "/refer?company=OpenAI&request=123&role=Designer&note=Six+years+running+forward-deployed+pilots");
+    render(<ReferDoor />);
+    expect(screen.queryByText(/forward-deployed pilots/i)).toBeNull();
+  });
+
+  it("renders today's door with no card when the link carries no company", async () => {
+    window.history.pushState({}, "", "/refer?request=123&role=Designer");
+    render(<ReferDoor />);
+    expect(screen.queryByTestId("refer-request-card")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
+  });
+});
