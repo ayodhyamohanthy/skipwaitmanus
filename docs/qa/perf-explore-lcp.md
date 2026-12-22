@@ -44,6 +44,34 @@ Captures: [390 drawer open](../../design/goal-ui/captures/perf-explore-lcp/explo
 - `e2e/reasons-coach.e2e.ts` passes (5/5) with its test-only proof server reading the page's initial
   URL for the `coach-proof=on` flag, because the drawer's chunk now loads after the app's own navigation.
 
+## Live public re-measure, 23 Dec 2026 01:20 IST (Refs #2566)
+
+The drawer/composer change above is on main (`client/src/pages/Explore.tsx:54` lazy-loads
+`explore/ExploreAskDrawer`, and `scripts/routePreload.test.ts` pins it), so the packet's proposed fix has
+already shipped. What was not recorded is whether the live page is still over budget.
+
+Method: headless Chrome (the repo's Playwright, system `/opt/google/chrome`), 390 × 844 at deviceScaleFactor 2,
+fresh context per run, cache disabled, and the same live-QA throttle as `scripts/liveQaNetwork.mjs`
+(`throttleSlow4G`): 150 ms latency, 200,000 B/s down, 93,750 B/s up, CPU 4×. `/explore` loaded signed out,
+`largest-contentful-paint` observed from an init script, resource timing read after load + 2.5 s.
+
+| Run | LCP (ms) | LCP element | Transfer bytes | Resources |
+| --- | --- | --- | --- | --- |
+| 1 | 2752 | a directory list item (`LI`) | 548,618 | 125 |
+| 2 | 2728 | a directory list item (`LI`) | 548,548 | 125 |
+| 3 | 2772 | a directory list item (`LI`) | 548,495 | 125 |
+| 4 | 2724 | a directory list item (`LI`) | 548,547 | 125 |
+
+So the public `/explore` is inside the 4000 ms budget today, 2.72–2.77 s across four runs, and its largest
+paint is a company row, not the heading. The waterfall before LCP says what gates it: `/api/companies`
+answers at 2,459–2,571 ms and the LCP lands about 150 ms later, while the stylesheet (42,029 B) ends at
+2,653 ms, the four Instrument Sans faces at 2,285–2,345 ms and `Explore-*.js` (10,946 B) at 1,970 ms. The
+drawer/composer graph is no longer in that path.
+
+The 4,192 ms figure in #2566 is a **signed-in** network-public run; this capture is signed out and cannot
+reproduce it. If the signed-in page is slower, the measurement points at the directory read (and whatever
+the signed-in session adds before it) rather than at the first-paint module graph this row names.
+
 ## Unverified
 
 Required CI on the pull request, signed-in live QA network-public `/explore` at 390 on a web release
