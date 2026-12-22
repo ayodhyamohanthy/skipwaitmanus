@@ -108,4 +108,4 @@ migration, switch, price, money, login, identity, privacy or legal-text change.
 
 ## Status
 
-- REL-web-target-verify: in progress — new-provider-18/deepseekv4.1-flash-1214 · d45b — 2026-12-22 — branch agent/queue/rel-web-target-verify; deploy-pages records release/web-target, the reader/planner/smoke plan/catch-up read it, tests green; full gate and PR pending
+- REL-web-target-verify: in progress — new-provider-18/deepseekv4.1-flash-1214 · 8126 (takeover from d45b) — 2026-12-22 — branch agent/queue/rel-web-target-verify; deploy-pages records release/web-target, the reader/planner/smoke plan/catch-up read it; merged origin/main 5022757f1, focused tests 157/157 green; full gate and PR pending
