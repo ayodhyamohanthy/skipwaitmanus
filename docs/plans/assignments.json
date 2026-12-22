@@ -20460,7 +20460,7 @@
       "tier": 1,
       "lane": "d057-continuity-resolver",
       "branch": "agent/queue/d057-continuity-resolver",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
@@ -20479,7 +20479,7 @@
         "docs/plans/DECISION-REVIEW.md",
         "docs/SYSTEM_MAP.md"
       ],
-      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177.",
+      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. Closed 2026-12-23: the work landed as PR #2177 merge c8a5eff38b19e72e120a8a6dd72b3082f3db23ec (2026-12-16) after the shared 0137 E2E prerequisite repair; the resolver and its six focused suites are on main. Real-MySQL contention, provider completion and signed-in browser journeys stay with the QA/release rows.",
       "priority": "P1",
       "priorityBy": "D-553"
     },
@@ -36352,7 +36352,7 @@
       "tier": 2,
       "lane": "p0-company-seo-resolver-cpu",
       "branch": "agent/queue/p0-company-seo-resolver-cpu",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1128",
       "dependsOn": [],
       "priority": "P0",

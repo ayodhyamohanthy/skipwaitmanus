@@ -495,7 +495,9 @@ async function degradedDocumentResponse(
   headers.set("x-robots-tag", "noindex, follow");
   headers.set("x-skipwait-company-stale", "1");
   const rendered = renderCompanySeoHtml(remembered.document, remembered.evaluatedAtMs);
-  return pageResponse(request, standaloneHtml(rendered), 200, headers);
+  // Same rule as the thin page: the header says noindex, so the body must not say index,follow.
+  const rememberedHtml = standaloneHtml(rendered).replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex,follow">');
+  return pageResponse(request, rememberedHtml, 200, headers);
 }
 
 /** The thin page the edge renders itself when the Pages shell could not be read inside the deadline. */
@@ -504,7 +506,11 @@ async function thinPageResponse(request: Request, rendered: CompanySeoHtml, stat
   headers.set("cache-control", "no-store");
   headers.set("x-robots-tag", "noindex, follow");
   headers.set("x-skipwait-company-thin", "1");
-  return pageResponse(request, standaloneHtml(rendered), status, headers);
+  // COMPANY-seo-thin-page (22 Dec 2026): a thin page is served no-store and noindex on the header, and the document
+  // it renders from can be a ready one whose own meta says index,follow. The two disagreed, so the page told a
+  // crawler to index it in its body and not to in its header. The body now says what the header says.
+  const thin = standaloneHtml(rendered).replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex,follow">');
+  return pageResponse(request, thin, status, headers);
 }
 
 async function fallbackResponse(request: Request, status: 503 | 404): Promise<Response> {
