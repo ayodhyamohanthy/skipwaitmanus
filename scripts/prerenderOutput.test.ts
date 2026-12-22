@@ -87,6 +87,13 @@ const ROUTE_SHELL_MANIFEST = {
   // PERF-requests-usable-live: these two shared chunks are left out of the /requests shell preloads.
   "_seo-123.js": { file: "assets/seo-123.js" },
   "_schemas-123.js": { file: "assets/schemas-123.js" },
+  // PERF-phone-budget-2500-next: /queue's own shell starts MyCompanyInbox with the HTML.
+  "src/pages/MyCompanyInbox.tsx": {
+    file: "assets/MyCompanyInbox-123.js", src: "src/pages/MyCompanyInbox.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_queue-data.js", "_seo-123.js", "_schemas-123.js"], css: ["assets/queue-123.css"],
+    dynamicImports: ["src/pages/Conversation.tsx"],
+  },
+  "_queue-data.js": { file: "assets/queue-data-123.js" },
   "src/pages/ReferrerImpact.tsx": {
     file: "assets/ReferrerImpact-123.js", src: "src/pages/ReferrerImpact.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/referrer/GoalReferrerImpact.tsx"],
@@ -214,7 +221,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
-    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "queue.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
     const entryFiles = new Set(ENTRY_ROUTES.map(route => fileFor(route.route)));
     for (const file of ROUTE_SHELL_FILES) {
       const html = readFileSync(path.join(dist, file), "utf8");
@@ -419,8 +426,14 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         // Refs #2665: the MyRequests page graph starts with the HTML; a conversation opened later does not.
         {
           file: "requests.html",
-          modules: ["/assets/MyRequests-123.js", "/assets/requests-data-123.js"],
+          modules: ["/assets/MyRequests-123.js", "/assets/requests-data-123.js", "/assets/seo-123.js", "/assets/schemas-123.js"],
           styles: ["/assets/requests-123.css"],
+        },
+        // PERF-phone-budget-2500-next: the MyCompanyInbox graph starts with the HTML, whole static graph included.
+        {
+          file: "queue.html",
+          modules: ["/assets/MyCompanyInbox-123.js", "/assets/queue-data-123.js", "/assets/seo-123.js", "/assets/schemas-123.js"],
+          styles: ["/assets/queue-123.css"],
         },
         // PERF-referrer-routes-lcp: /referrer/impact starts both lazy levels with its shell; the admin page later does not.
         {
@@ -478,10 +491,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344, #2880; PERF-phone-budget-2500 (#2239): the company shell, the /jobs snapshot and
-          // /explore never use the landing's headline font.
+          // Refs #2344, #2880; PERF-phone-budget-2500 (#2239); PERF-phone-budget-2500-next: the company shell, the
+          // /jobs snapshot, /explore and the route shells never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && expected.file !== "explore.html" && !TOKEN_SHELL_FILES.includes(expected.file));
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && expected.file !== "explore.html" && !ROUTE_SHELL_FILES.includes(expected.file) && !TOKEN_SHELL_FILES.includes(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
