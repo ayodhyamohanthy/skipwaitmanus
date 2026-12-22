@@ -748,6 +748,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       createJobSource: async (input) => (await store()).createJobSource(input),
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
+      repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
     },
     maybeRefresh: createJobCatalogRefresher(),
