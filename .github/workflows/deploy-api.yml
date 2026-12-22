@@ -352,10 +352,13 @@ jobs:
         if: steps.changes.outputs.classification != 'skip'
         run: bash scripts/assert-api-workflow-selection.sh
 
-      - name: Typecheck
-        if: steps.changes.outputs.classification == 'runtime'
-        run: npx tsc --noEmit
-
+      # No typecheck here (owner, 22 Dec 2026). The deploy only ever targets a commit whose own ci.yml run concluded
+      # success - resolve-target reads ci.yml runs?branch=main&status=success, and "Re-check green CI before deploying"
+      # re-asks immediately before the first production write - so a typecheck in this job is a third opinion on a fact
+      # already established twice, and it cost 59s of a 15-minute deploy. Every verification step below is kept: the
+      # bundle build, the smoke secret, the admin gate, the container release check and the served-commit assertion.
+      # Measured before removing: the deploy job's Typecheck step succeeded in all 23 deploy runs from 17:50Z to 23:57Z
+      # on 21 Dec (the two runs that skipped it never ran the deploy job at all), so it has not caught anything there.
       - name: Build bundle
         if: steps.changes.outputs.classification == 'runtime'
         run: pnpm build
@@ -540,3 +543,14 @@ jobs:
             } catch (err) {
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  behind-check:
+    needs: release-gate
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

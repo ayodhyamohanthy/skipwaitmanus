@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { companySeoLookupSchema, type CompanySeoDocument } from "@shared/companySeo";
-import { GoalAppShell, GoalButton, GoalEmptyState, useOnlineStatus } from "@/components/goal";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalEmptyState } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
 import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";

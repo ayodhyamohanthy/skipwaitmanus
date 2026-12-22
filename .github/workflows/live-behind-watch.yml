@@ -1,0 +1,28 @@
+name: Live behind main watch
+
+# Every 10 minutes: is the live web commit behind the newest main commit whose own CI is green, for longer than
+# 20 minutes? If so, open (or update) one "PRODUCTION BEHIND MAIN" issue naming the live commit, the green
+# target and the deploy run that skipped, so production behind main is never silent. When the gap closes, close it.
+# D-1102: the deploy gate stays exactly as it is; this only fixes the silence.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: live-behind-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  # One implementation, in live-behind-check.yml (D-1107): this workflow is the backstop schedule, and the same
+  # check also runs inside deploy-reconcile and both deploy workflows, where it is driven by an event.
+  behind:
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

@@ -1,0 +1,80 @@
+name: Live behind check
+
+# DEPLOY-behind-check-in-deploys (D-1107): the check runs where deploys happen, not only on its own clock.
+#
+# The `*/10` cron in live-behind-watch.yml cannot page: GitHub throttles scheduled workflows on this repo to a
+# handful of runs a day (measured 20 Dec 2026: api-health-watch on `*/5` fired at 16:07Z, 11:10Z, 05:41Z and
+# 00:43Z). Deploys, by contrast, run on events. So the same check is called as a job by deploy-reconcile and by
+# both deploy workflows, and the cron stays as the backstop it actually is.
+#
+# It also checks itself: if the watch workflow has produced no run in three hours, that silence is the alert.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+jobs:
+  behind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Compare live with the newest green main commit
+        id: probe
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LIVE_BEHIND_THRESHOLD_MINUTES: "20"
+        run: |
+          node scripts/liveBehindMain.mjs > "$RUNNER_TEMP/behind.json" || true
+          cat "$RUNNER_TEMP/behind.json"
+      - name: "Watch-of-the-watch: has the monitor itself run in the last three hours?"
+        id: watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/live-behind-watch.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          stale=false
+          if [ -z "$last" ]; then stale=true; else
+            age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 ))
+            [ "$age" -gt 180 ] && stale=true
+          fi
+          echo "stale=$stale" >> "$GITHUB_OUTPUT"
+          echo "last=${last:-never}" >> "$GITHUB_OUTPUT"
+      - name: Open or update the PRODUCTION BEHIND MAIN issue
+        if: steps.probe.outputs.behind == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE: ${{ steps.probe.outputs.live }}
+          TARGET: ${{ steps.probe.outputs.target }}
+          GREEN_SINCE: ${{ steps.probe.outputs.green_since }}
+          MINUTES: ${{ steps.probe.outputs.minutes }}
+          SKIPPED: ${{ steps.probe.outputs.skipped_run }}
+          WATCH_STALE: ${{ steps.watch.outputs.stale }}
+          WATCH_LAST: ${{ steps.watch.outputs.last }}
+        run: |
+          body=$(printf 'Production is serving a commit older than the newest green main commit, for longer than 20 minutes.\n\n- live: %s\n- newest green main: %s (green since %s)\n- behind for: %s minutes\n- last deploy run that did not ship: %s\n- monitor last ran: %s%s\n\nThis closes itself when the gap closes.\n' "$LIVE" "$TARGET" "$GREEN_SINCE" "$MINUTES" "$SKIPPED" "$WATCH_LAST" "$([ "$WATCH_STALE" = "true" ] && echo ' (STALE: the watch has not run in three hours)')")
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'PRODUCTION BEHIND MAIN in:title' --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "PRODUCTION BEHIND MAIN" --body "$body"; fi
+      - name: Alert when the monitor itself has gone quiet
+        if: steps.probe.outputs.behind != 'true' && steps.watch.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCH_LAST: ${{ steps.watch.outputs.last }}
+        run: |
+          body=$(printf 'The behind-main monitor has not produced a run since %s, which is more than three hours.\n\nA monitor whose own silence is invisible is the same defect it exists to catch, so this is reported through the same issue path. The check itself still runs here, inside the deploy workflows, and will close this when the watch runs again.\n' "$WATCH_LAST")
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'BEHIND MAIN MONITOR STALE in:title' --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "BEHIND MAIN MONITOR STALE" --body "$body"; fi
+      - name: Close the issues when the gap is closed and the monitor is running
+        if: steps.probe.outputs.behind != 'true' && steps.watch.outputs.stale != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for title in 'PRODUCTION BEHIND MAIN' 'BEHIND MAIN MONITOR STALE'; do
+            n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+            if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Closed: production is not behind the newest green main commit and the monitor has run recently." && gh issue close "$n" --repo "$GITHUB_REPOSITORY"; fi
+          done
