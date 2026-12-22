@@ -1,8 +1,9 @@
 // @vitest-environment node
-// QUALITY-public-agent-read (D-528, D-443): the 15 public URLs that served the
-// home shell get their own plain HTML — title, description, canonical, h1, facts
-// and matching JSON-LD — and /status gets its matching JSON-LD on its dynamic
-// plain-HTML response. Plain HTTP fetches (no JavaScript) are the measure.
+// QUALITY-public-agent-read (D-528, D-443) and QUALITY-newer-routes-identity (D-1054):
+// the public and entry URLs that served the home shell get their own plain HTML —
+// title, description, canonical, h1, facts and matching JSON-LD — and /status gets
+// its matching JSON-LD on its dynamic plain-HTML response. Plain HTTP fetches (no
+// JavaScript) are the measure.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -29,6 +30,8 @@ const SHELL = [
 
 const INFO = ["/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"];
 const ENTRY = ["/sign-in", "/verify", "/reviewer-sign-in", "/forgot-password", "/reset-password", "/offline"];
+// QUALITY-newer-routes-identity (D-1054): the four released routes added after QUALITY-public-agent-read.
+const NEWER_ENTRY = ["/company/claim", "/circles", "/referrer/find-candidates", "/referrer/wall-link"];
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
 const routeFor = (routePath: string): PublicRoute => publicRoute(routePath) ?? ENTRY_ROUTES.find(entry => entry.route === routePath)!;
 
@@ -47,7 +50,7 @@ function jsonLd(html: string): Record<string, unknown>[] {
   });
 }
 
-describe("the 15 public URLs that served the home shell get their own plain HTML (QUALITY-public-agent-read)", () => {
+describe("the public and entry URLs that served the home shell get their own plain HTML (QUALITY-public-agent-read)", () => {
   it("declares each one with its own title and description", () => {
     expect(PUBLIC_ROUTES.map(route => route.route)).toEqual(expect.arrayContaining(INFO));
     expect(ENTRY_ROUTES.map(route => route.route)).toEqual(expect.arrayContaining(ENTRY));
@@ -126,5 +129,36 @@ describe("the 15 public URLs that served the home shell get their own plain HTML
     });
     expect(html).toContain('<link rel="canonical" href="https://skipwait.me/status" />');
     expect(html).toContain("<h1>Service status</h1>");
+  });
+});
+
+describe("four released routes added later get their own plain HTML (QUALITY-newer-routes-identity)", () => {
+  it.each([
+    ["/company/claim", "Claim your company", "Claiming is free."],
+    ["/circles", "Get referred by people you already know in your circle.", "Up to 500 members."],
+    ["/referrer/find-candidates", "Find people who want a referral at your company.", "no name, photo, email, current employer or resume"],
+    ["/referrer/wall-link", "Your public referrals link", "Off by default, and yours to revoke."],
+  ])("serves %s with its own title, canonical, h1, facts, JSON-LD and noindex, out of the sitemap", (routePath, h1, fact) => {
+    const route = routeFor(routePath);
+    expect(route, `${routePath} declared in ENTRY_ROUTES`).toBeDefined();
+    expect(route.description.length, `${routePath} description <= 160 chars`).toBeLessThanOrEqual(160);
+    const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+    const title = route.seoTitle ?? `${route.title} — skipwait.me`;
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).not.toContain("<title>shell</title>");
+    expect(html).toContain(`<link rel="canonical" href="https://skipwait.me${routePath}" />`);
+    expect(html).toMatch(/<h1[^>]*>/);
+    expect(html).toContain(h1);
+    expect(html).toContain(fact);
+    expect(html).toContain('data-skipwait-snapshot=');
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
+    const blocks = jsonLd(html);
+    expect(blocks.find(block => block["@type"] === "WebPage"), `${routePath} WebPage JSON-LD`).toMatchObject({
+      "@context": "https://schema.org", "@type": "WebPage",
+      "@id": `https://skipwait.me${routePath}#webpage`, url: `https://skipwait.me${routePath}`,
+      name: route.title, description: route.description,
+    });
+    expect(blocks.some(block => block["@type"] === "BreadcrumbList"), `${routePath} breadcrumb JSON-LD`).toBe(true);
+    expect(SITEMAP_STATIC_ROUTES.map(entry => entry.path), `${routePath} stays out of the sitemap`).not.toContain(routePath);
   });
 });
