@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  RADANCY_DEFAULT_PAGE_BUDGET, fetchRadancyJobBoard, pageOfEtag, parseRadancySearchPage, radancyHost, radancyJobOf,
+  radancySearchUrl, resetRadancyCachesForTests,
+} from "./radancy";
+
+// The two hosts' robots.txt as measured on 22 Dec 2026: Ford's allows the search and posting paths.
+const ROBOTS = `User-agent: *
+Allow: /
+Sitemap: https://www.careers.ford.com/sitemap.xml`;
+
+const FORD = "www.careers.ford.com";
+
+const row = (id: string, title: string, city: string, slug: string) =>
+  `<li class="search-results-list__item"><div class="search-results-list__content">
+     <h2 class="search-results-list__job-title">
+       <a class="search-results-list__job-link" href="/en/job/${city.toLowerCase().split(",")[0].replace(/\s+/g, "-")}/${slug}/48560/${id}" data-job-id="${id}" id="job-${id}">${title}</a>
+     </h2>
+     <ul class="search-results-list__job-info-list">
+       <li class="search-results-list__job-info job-location"> ${city} </li>
+     </ul>
+   </div></li>`;
+
+const searchPage = (rows: string[], total: number, pages: number) =>
+  `<html><body><section data-total-results="${total}" data-total-job-results="${total}" data-total-pages="${pages}">
+     <ul class="search-results-list">${rows.join("")}</ul></section></body></html>`;
+
+type Routes = Record<string, string>;
+const io = (routes: Routes) => {
+  const calls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    calls.push(String(url));
+    const body = routes[String(url)];
+    if (body === undefined) return new Response("not found", { status: 404 });
+    return new Response(body, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }) as unknown as Parameters<typeof fetchRadancyJobBoard>[1]["fetchImpl"];
+  return { fetchImpl, calls };
+};
+
+beforeEach(() => resetRadancyCachesForTests());
+
+describe("radancy token and URLs", () => {
+  it("takes a bare host and refuses a scheme, a path or a non-host", () => {
+    expect(radancyHost("www.careers.ford.com")).toBe("www.careers.ford.com");
+    for (const bad of ["https://www.careers.ford.com", "www.careers.ford.com/en", "ford", ""]) expect(radancyHost(bad)).toBeNull();
+  });
+
+  it("builds page 1 without a parameter and later pages with one", () => {
+    expect(radancySearchUrl(FORD, 1)).toBe(`https://${FORD}/en/search-jobs`);
+    expect(radancySearchUrl(FORD, 3)).toBe(`https://${FORD}/en/search-jobs?p=3`);
+  });
+
+  it("reads the cursor a row carries, and treats anything else as page 1", () => {
+    expect(pageOfEtag("page:4")).toBe(4);
+    expect(pageOfEtag(null)).toBe(1);
+    expect(pageOfEtag("cursor:4")).toBe(1);
+  });
+});
+
+describe("one search page", () => {
+  it("reads the totals the site reports and the postings it lists", () => {
+    const html = searchPage([
+      row("104903009296", "Senior Manager, Propulsion System Calibration", "Allen Park, Michigan", "senior-manager-propulsion-system-calibration"),
+      row("104920513376", "Site STA", "Chennai, India", "site-sta"),
+    ], 810, 54);
+    expect(parseRadancySearchPage(html)).toEqual({
+      total: 810, totalPages: 54,
+      jobs: [
+        { externalId: "104903009296", title: "Senior Manager, Propulsion System Calibration", location: "Allen Park, Michigan", path: "/en/job/allen-park/senior-manager-propulsion-system-calibration/48560/104903009296" },
+        { externalId: "104920513376", title: "Site STA", location: "Chennai, India", path: "/en/job/chennai/site-sta/48560/104920513376" },
+      ],
+    });
+  });
+
+  it("decodes an entity in a title and drops a row with no id, no title or a path that is not a posting", () => {
+    const html = searchPage([
+      row("1", "Engineer &amp; Designer", "Chennai, India", "engineer"),
+      `<a class="search-results-list__job-link" href="/en/job/x/y/48560/2" data-job-id="">No id</a>`,
+      `<a class="search-results-list__job-link" href="/category/technology-jobs/1/2/1" data-job-id="3">Category page</a>`,
+    ], 1, 1);
+    const page = parseRadancySearchPage(html);
+    expect(page.jobs).toEqual([{ externalId: "1", title: "Engineer & Designer", location: "Chennai, India", path: "/en/job/chennai/engineer/48560/1" }]);
+  });
+
+  it("reports no total at all rather than guessing one", () => {
+    const noTotals = `<html><body><ul class="search-results-list">${row("9", "Designer", "Chennai, India", "designer")}</ul></body></html>`;
+    expect(parseRadancySearchPage(noTotals)).toEqual({
+      total: null, totalPages: null,
+      jobs: [{ externalId: "9", title: "Designer", location: "Chennai, India", path: "/en/job/chennai/designer/48560/9" }],
+    });
+  });
+});
+
+describe("the reader takes pages and stops on evidence", () => {
+  const page1 = searchPage([
+    row("1", "Designer", "Chennai, India", "designer"),
+    row("2", "Engineer", "Allen Park, Michigan", "engineer"),
+  ], 3, 2);
+  const page2 = searchPage([
+    row("3", "Analyst", "Bangkok, Thailand", "analyst"),
+  ], 3, 2);
+
+  it("walks from the cursor page and stops when the site says it is the last page", async () => {
+    const { fetchImpl, calls } = io({
+      [`https://${FORD}/robots.txt`]: ROBOTS,
+      [`https://${FORD}/en/search-jobs`]: page1,
+      [`https://${FORD}/en/search-jobs?p=2`]: page2,
+    });
+    const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl });
+    expect(result.ok && result.jobs.map(job => job.externalId)).toEqual(["1", "2", "3"]);
+    expect(result.ok && result.etag).toBe("page:1");
+    expect(calls.filter(url => url.includes("search-jobs"))).toHaveLength(2);
+  });
+
+  it("degrades to fewer jobs when the site serves fewer than it claims, and never loops", async () => {
+    // The site claims more pages than it serves: page 1 arrives, page 2 does not exist.
+    const { fetchImpl, calls } = io({
+      [`https://${FORD}/robots.txt`]: ROBOTS,
+      [`https://${FORD}/en/search-jobs`]: page1,
+    });
+    const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl, pageBudget: 6 });
+    expect(result.ok && result.jobs).toHaveLength(2);
+    expect(calls.filter(url => url.includes("search-jobs"))).toHaveLength(2);
+  });
+
+  it("stops at its page budget and hands the next page back as the cursor", async () => {
+    const { fetchImpl } = io({
+      [`https://${FORD}/robots.txt`]: ROBOTS,
+      [`https://${FORD}/en/search-jobs`]: page1,
+      [`https://${FORD}/en/search-jobs?p=2`]: page2,
+    });
+    const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl, pageBudget: 1 });
+    expect(result.ok && result.jobs.map(job => job.externalId)).toEqual(["1", "2"]);
+    expect(result.ok && result.etag).toBe("page:2");
+  });
+
+  it("refuses an unadmitted host before any request", async () => {
+    const { fetchImpl, calls } = io({});
+    expect(await fetchRadancyJobBoard({ provider: "radancy", boardToken: "careers.example.com" }, { fetchImpl }))
+      .toEqual({ ok: false, reason: "invalid_input" });
+    expect(calls).toEqual([]);
+  });
+
+  it("builds the job from the row, with the posting URL and no invented date", () => {
+    expect(radancyJobOf(FORD, { externalId: "104920513376", title: "Site STA", location: "Chennai, India", path: "/en/job/chennai/site-sta/48560/104920513376" }))
+      .toEqual({
+        externalId: "104920513376", title: "Site STA", rawLocation: "Chennai, India", locations: ["Chennai, India"],
+        workMode: "unknown", department: null, applyUrl: `https://${FORD}/en/job/chennai/site-sta/48560/104920513376`,
+        snippet: "", publishedAt: null,
+      });
+  });
+});

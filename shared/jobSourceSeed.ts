@@ -39,6 +39,17 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
   // robots-disallowed path. Their sitemaps are the permitted surface, so the source is the host and the reader walks
   // /sitemap.xml then the /job/ pages. The rows go in with the reader; the company pages stay honestly empty until a
   // sweep has actually produced rows.
+  // JOBS-radancy (owner, 22 Dec 2026): Ford's careers site is a Radancy site with 810 postings, India among them, and
+  // no challenge in the way. The row goes in with the reader; the company page stays honestly empty until a sweep has
+  // actually produced rows.
+  {
+    companySlug: "ford",
+    provider: "radancy",
+    boardToken: "www.careers.ford.com",
+    evidenceUrl: "https://www.careers.ford.com/en/search-jobs",
+    verifiedAt: "2026-12-22T14:40:00.000Z",
+    status: "verified",
+  },
   {
     companySlug: "capgemini",
     provider: "sitemap",
