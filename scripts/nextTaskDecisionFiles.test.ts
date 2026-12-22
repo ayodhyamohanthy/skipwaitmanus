@@ -37,7 +37,10 @@ describe("decision files join the picker register", () => {
   it("merges the table and the files in id order and refuses a duplicate id", () => {
     const register = realRegister();
     expect(register[0].id).toBe("D-001");
-    expect(register.at(-1).id).toBe("D-1093");
+    // A new decision is a new file (docs/decisions/README.md), so the newest id moves; the merge must end on
+    // the highest id, never a fixed one.
+    expect(register.at(-1).number).toBe(Math.max(...register.map(entry => entry.number)));
+    expect(register.at(-1).number).toBeGreaterThanOrEqual(1093);
     expect(register.some(entry => entry.id === "D-082")).toBe(true);
     expect(register.map(entry => entry.number)).toEqual([...register.map(entry => entry.number)].sort((a, b) => a - b));
     expect(() => mergeDecisionRegister([{ id: "D-001", number: 1 }, { id: "D-001", number: 1 }])).toThrow(/duplicate D-001/);
