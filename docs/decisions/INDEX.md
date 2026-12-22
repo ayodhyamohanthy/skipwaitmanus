@@ -3,7 +3,7 @@
 Generated from `docs/decisions/D-<id>.md` by `scripts/decisions-index.mjs`. Never edit this file: a hand edit is
 reverted by the next generation, and `--check` fails when it is stale.
 
-153 decisions.
+154 decisions.
 
 | ID | Date | Title | Status | Affects |
 | --- | --- | --- | --- | --- |
@@ -159,4 +159,5 @@ reverted by the next generation, and `--check` fails when it is stale.
 | D-1090 | 2026-12-22 | BILLING-review-outbox-read: the billing-review outbox gets an admin-gated read route that returns status, attempts, lastError, nextAttemptAt and providerMessageId for the newest rows and no body content, because a lane waited two hours on a mail nobody could prove was sent (changeable; rated 7/10). | active | PAY-billing-review-outbox-read |
 | D-1091 | 2026-12-22 | SENTRY-qa-traffic: our own headless QA walks mark the page before it boots and the client never reports from a marked page, so our checks stop filing production errors as user errors (changeable; rated 7/10). | active | SENTRY-qa-traffic |
 | D-1093 | 2026-12-22 | Unblock ruling for REFER-queue-pass-sheet-radiogroup under D-200/D-942/D-1072: the block `77021fd44` is cleared by this unblocker's review report from the Unblock lock; the row keeps `todo`, and draft PR #4461 is handed to make-green. | active | REFER-queue-pass-sheet-radiogroup |
+| D-1095 | 2026-12-22 | SmartRecruiters is admitted as a catalog provider, because Freshworks' own board answers 114 postings on a public keyless API and a big empty company page is a bug a seeker sees. | active | JOBS-smartrecruiters |
 | D-1096 | 2026-12-22 | Unblock ruling on `SEARCH-jobs-workday` under D-200/D-469/D-452 (4): the block stands and the row retires — Workday is not read by any endpoint, crawler or proxy, and the merged reader stays dark with no tenant admitted. | active | SEARCH-jobs-workday |
