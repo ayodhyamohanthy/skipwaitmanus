@@ -397,7 +397,7 @@ export default function Explore() {
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
         <div className="mt-6 max-gdesk:mt-5">
-        <GoalNextStep reason="Search for your company, then request a referral.">
+        <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
               on / (Job link first, Search tagged BETA), so this dual bar is /explore's. */}
@@ -411,7 +411,7 @@ export default function Explore() {
               ) : (
                 <div data-testid="goal-search-input" className="relative">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
-                  <input type="search" aria-label="Search companies" value={query} placeholder="Job title, company or job link" onChange={event => updateQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
+                  <input type="search" aria-label="Job title, company or job link" value={query} placeholder="Job title, company or job link" onChange={event => updateQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
                 </div>
               )}
             </div>
@@ -606,7 +606,7 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       <input
         type="text"
         role="combobox"
-        aria-label="Search companies"
+        aria-label="Job title, company or job link"
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={listId}
