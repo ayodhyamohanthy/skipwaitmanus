@@ -19822,7 +19822,7 @@
       "tier": 1,
       "lane": "group-checkout",
       "branch": "agent/queue/group-checkout-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-orders",
