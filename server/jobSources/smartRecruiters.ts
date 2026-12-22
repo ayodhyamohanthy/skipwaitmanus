@@ -79,6 +79,8 @@ export async function fetchSmartRecruitersJobBoard(
     const url = `https://${SMARTRECRUITERS_API_HOST}/v1/companies/${encodeURIComponent(source.boardToken)}/postings?limit=100&offset=${page * 100}`;
     const result = await fetchGuardedJobBoardJson(url, { allowedHost: SMARTRECRUITERS_API_HOST, fetchImpl: opts.fetchImpl });
     if (!result.ok) return result;
+    // No etag is sent, so a 304 cannot be ours; if one ever arrives it is a refusal, not a board.
+    if (result.notModified) return { ok: false, reason: "invalid_payload" };
     bytes += result.bytes;
     let parsed: z.infer<typeof pageSchema>;
     try {
