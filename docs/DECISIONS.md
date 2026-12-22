@@ -3984,3 +3984,38 @@ this build. The row's acceptance and release proof (D-082, D-437, D-153) remain 
 source, schema, migration, switch, price, money, login, identity, privacy, legal or ranking-order
 change is made by this ruling, and no new D-ID is introduced. Affects task:
 REFER-queue-pass-sheet-radiogroup.
+
+## December 22 BUG-4520 block ruling (D-200/D-409/D-324)
+
+Official unblock `new-provider-10/deepseek/deepseek-v4.1-flash-1214 · 6862` checked `main`
+`3bbead268`, live issue
+[#4520](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4520), PR
+[#4523](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4523), branch
+`agent/bug/4520-live-qa-network-public-offline-service-worker-offline-cold-start-could-not-compl`,
+the `PICKER-bug-issues` rules (D-409) and PR
+[#4527](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4527). `DeepSeek V4.1 Flash 1214 ·
+e3ce` reported `BUG-4520` blocked (report `5cfd3db88`, 22 Dec 2026 06:51 IST): fix built, PR #4523
+open at head `dc85b0704` with auto-merge armed.
+
+Issue #4520 is the live QA network-public `/offline` finding at 390px ("Service-worker offline
+cold start could not complete", run 50938027625, release API `2685f9e7`, web `916713cd`). PR #4523
+carries the fix: `scripts/swPrecache.ts` extracts `collectSwPrecacheAssets` and follows the
+Offline graph's dynamic `GoalOffline` import and its static imports (other entry dynamic imports
+stay unfollowed), `vite.config.ts` uses it, red-first `scripts/swPrecache.test.ts` pins the graph,
+and the PR body carries Gauge 8/8, Agent 4/4 and Human lines with non-closing `Refs #4520`. The PR
+is open, non-draft, `MERGEABLE`, auto-merge armed, now at head `174e3d405` (claim `ae860e251`, fix
+`dc85b0704`, merge of `origin/main` `174e3d405`). On `dc85b0704` the only red required job was
+`e2e journeys (shard 3/4)` on `e2e/referral-title.e2e.ts:30:3` (the "Staff Platform Engineer —
+Global..." job row was not visible in 15 s); the same test failed on main `3bbead268` (run
+50942951709) and was fixed on main by PR #4527 (`e2e: run the company SEO directory cache at zero
+in the journeys`, D-1072), merged as `3a1df019a`.
+
+Ruling: the block is cleared under D-200; it was main's red e2e (D-324), not this row's fix. PR
+#4523 stays the fix carrier and the builder continues on the same branch: merge current
+`origin/main` (which now includes PR #4527), get required CI green on the exact head, and land by
+auto-merge once main CI is green; nothing lands while main is red (D-324). Issue #4520 stays open
+after the merge under D-409: it closes only when a later live QA run passes for network-public
+`/offline` on a release proven to contain the merged fix, through the QA closure path; no manual
+close and no closing keyword. No source, schema, migration, switch, environment key, dependency,
+price, money, login, identity, privacy, legal or ranking-order change is made by this ruling, and
+no new D-ID is introduced. Affects task: BUG-4520.
