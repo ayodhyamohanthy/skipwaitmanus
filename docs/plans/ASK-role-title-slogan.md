@@ -132,4 +132,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- ASK-role-title-slogan: todo — registered by CEO review (D-1104) — 2026-12-22.
+- ASK-role-title-slogan: in progress — new-provider-18/deepseekv4.1-flash-1214 · 92cb — 2026-12-22 — branch agent/queue/ask-role-title-slogan.
