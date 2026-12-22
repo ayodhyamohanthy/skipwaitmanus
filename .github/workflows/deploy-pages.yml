@@ -188,11 +188,64 @@ jobs:
           GITHUB_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
-      - name: Deploy to Cloudflare Pages
-        run: npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-dirty=true
+      # REL-web-gate-before-promotion (owner, 23 Dec 2026): on 23 Dec a Pages deployment went straight to
+      # production and every non-API path answered Cloudflare 1101 for twenty minutes, including static assets,
+      # while a fresh publish of the same known-good tree failed the same way. A deploy that has already taken
+      # traffic cannot be un-taken, and rebuilding an old commit is not a rollback. So the build goes up as its own
+      # preview deployment first, is smoked at its own URL, and only a preview that answers becomes production.
+      # `--commit-dirty=true` is gone with it: a dirty tree must never be uploaded at all.
+      - name: Upload the build as a preview deployment
+        id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          branch="gate-${TARGET_SHA:0:12}"
+          echo "uploading $TARGET_SHA as preview branch $branch"
+          npx wrangler pages deploy dist/public --project-name skipwait --branch "$branch" --commit-hash "$TARGET_SHA" 2>&1 | tee preview-upload.log
+          body=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/skipwait/deployments?per_page=10")
+          fields=$(printf '%s' "$body" | BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{process.stdout.write("|");return}const want=process.env.BRANCH;const d=(j.result||[]).find(x=>((x.deployment_trigger||{}).metadata||{}).branch===want)||{};process.stdout.write([d.id||"",d.url||""].join("|"))})')
+          IFS='|' read -r id url <<< "$fields"
+          if [[ -z "$id" || -z "$url" ]]; then echo "::error::The preview deployment did not appear in the project's deployment list; production untouched"; exit 1; fi
+          echo "preview deployment $id at $url"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke the preview before it can become production
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -uo pipefail
+          failures=0
+          for path in / /plans /explore /jobs; do
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
+            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code"; failures=$((failures+1));
+            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body"; failures=$((failures+1));
+            else echo "preview ${path} 200"; fi
+            rm -f "$body"
+          done
+          if [ "$failures" != "0" ]; then
+            echo "::error::The preview failed its smoke test; production is untouched and this run fails"
+            exit 1
+          fi
+          echo "::notice::The preview passed its smoke test"
+
+      - name: Promote the preview to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOYMENT_ID: ${{ steps.preview.outputs.id }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o promote-response.json -w '%{http_code}' -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/skipwait/deployments/$DEPLOYMENT_ID/rollback")
+          cat promote-response.json
+          if [ "$code" != "200" ]; then echo "::error::Cloudflare refused to promote deployment $DEPLOYMENT_ID (HTTP $code)"; exit 1; fi
+          echo "::notice::Promoted deployment $DEPLOYMENT_ID to production"
 
       - name: Verify live site carries the deployed commit
         env:
@@ -202,9 +255,9 @@ jobs:
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
               echo "SYNC OK: live site carries $EXPECTED_SHA"; exit 0
             fi
-            echo "attempt $i: SHA not live yet — waiting"; sleep 15
+            echo "attempt $i: SHA not live yet - waiting"; sleep 15
           done
-          echo "SYNC FAILED: live site does not carry the pushed commit"; exit 1
+          echo "SYNC FAILED: live site does not carry the deployed commit"; exit 1
 
       # REL-web-target-verify (D-212): after REL-web-follows-api a Pages run deploys the commit the live API
       # served when the run started (the target), not its own head_sha. Record the target on the run's head
