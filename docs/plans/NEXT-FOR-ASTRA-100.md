@@ -485,6 +485,131 @@ Files: `shared/groupPlanInvite.ts`, `shared/groupPlanInvite.test.ts`.
 
 ---
 
+## Group 7 — Notifications and digests
+
+What exists already: `server/dmNotificationDigest.test.ts` covers the DM digest, and
+`client/src/components/push/WebPushControls.tsx` already carries quiet hours for push. Neither is
+re-created here.
+
+### 7.1 `NOTIFY-preferences` — P1, lane `notify-preferences`
+
+Outcome: a person chooses what they hear about and how, and the choice sticks, instead of turning
+everything off because one thing was noisy.
+
+Files: `shared/notificationPrefs.ts`, `shared/notificationPrefs.test.ts`.
+
+    [ -e shared/notificationPrefs.ts ] || echo MISSING
+
+### 7.2 `NOTIFY-center` — P1, lane `notify-center`
+
+Outcome: someone back after a day sees what happened while they were away, in one place, instead of
+piecing it together from email.
+
+Files: `client/src/components/notifications/NotificationCenter.tsx`, `client/src/components/notifications/notificationCenter.test.tsx`.
+
+    [ -e client/src/components/notifications/NotificationCenter.tsx ] || echo MISSING
+
+### 7.3 `NOTIFY-digest-window` — P1, lane `notify-digest-window`
+
+Outcome: the daily digest arrives at a sensible hour for the person's own timezone, not at 3am.
+
+Files: `shared/digestWindow.ts`, `shared/digestWindow.test.ts`.
+
+    [ -e shared/digestWindow.ts ] || echo MISSING
+
+### 7.4 `NOTIFY-digest-selection` — P1, lane `notify-digest-selection`
+
+Outcome: the digest carries what is worth reading and leaves out what is not, so it stays short enough
+to read.
+
+Files: `shared/digestSelection.ts`, `shared/digestSelection.test.ts`.
+
+    [ -e shared/digestSelection.ts ] || echo MISSING
+
+### 7.5 `NOTIFY-alert-threshold` — P1, lane `notify-alert-threshold`
+
+Outcome: "tell me when a new role matches this search" means a role they would actually want, not
+every near miss.
+
+Files: `shared/alertThreshold.ts`, `shared/alertThreshold.test.ts`.
+
+    [ -e shared/alertThreshold.ts ] || echo MISSING
+
+### 7.6 `NOTIFY-digest-schedule` — P1, lane `notify-digest-schedule`
+
+Outcome: a person picks daily or weekly and the schedule holds, including after a timezone change.
+
+Files: `shared/digestSchedule.ts`, `shared/digestSchedule.test.ts`.
+
+    [ -e shared/digestSchedule.ts ] || echo MISSING
+
+---
+
+## Group 8 — Seeker agents, employer billing edges, gift and group plan receiving ends
+
+### 8.1 `AGENT-request-status` — P1, lane `agent-request-status`
+
+Outcome: a seeker sees the state of a request an agent made for them: sent, waiting, answered, and
+what it is waiting on.
+
+Files: `shared/agentRequestStatus.ts`, `shared/agentRequestStatus.test.ts`.
+
+    [ -e shared/agentRequestStatus.ts ] || echo MISSING
+
+### 8.2 `AGENT-pause` — P1, lane `agent-pause`
+
+Outcome: a seeker pauses an agent and can see that it really stopped, instead of wondering whether it
+is still acting.
+
+Files: `shared/agentPause.ts`, `shared/agentPause.test.ts`.
+
+    [ -e shared/agentPause.ts ] || echo MISSING
+
+### 8.3 `AGENT-consent` — P1, lane `agent-consent`
+
+Outcome: the person can see, in one screen, what they agreed to when they connected an agent, and can
+take it back.
+
+Files: `shared/agentConsent.ts`, `shared/agentConsent.test.ts`.
+
+    [ -e shared/agentConsent.ts ] || echo MISSING
+
+### 8.4 `EMPLOYER-billing-history` — P1, lane `employer-billing-history`
+
+Outcome: an employer sees what they have been charged and when, without asking support.
+
+Files: `shared/employerBillingHistory.ts`, `shared/employerBillingHistory.test.ts`.
+
+    [ -e shared/employerBillingHistory.ts ] || echo MISSING
+
+### 8.5 `EMPLOYER-plan-change` — P1, lane `employer-plan-change`
+
+Outcome: an employer changes plan and sees the effect on their next bill before confirming.
+
+Files: `shared/employerPlanChange.ts`, `shared/employerPlanChange.test.ts`.
+
+    [ -e shared/employerPlanChange.ts ] || echo MISSING
+
+### 8.6 `GIFT-recipient-notice` — P1, lane `gift-recipient-notice`
+
+Outcome: the person who was given a subscription is told it arrived, before they have to redeem
+anything.
+
+Files: `shared/giftRecipientNotice.ts`, `shared/giftRecipientNotice.test.ts`.
+
+    [ -e shared/giftRecipientNotice.ts ] || echo MISSING
+
+### 8.7 `GROUPPLAN-seat-change` — P1, lane `groupplan-seat-change`
+
+Outcome: when someone joins or leaves a group plan, the buyer sees what it does to the price before
+the next charge.
+
+Files: `shared/groupPlanSeatChange.ts`, `shared/groupPlanSeatChange.test.ts`.
+
+    [ -e shared/groupPlanSeatChange.ts ] || echo MISSING
+
+---
+
 ## Cut in the second pass, with the reason
 
 - `ADMIN-money-format` — a formatter with no feature behind it. Money on the admin screens can format
