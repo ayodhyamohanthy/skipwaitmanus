@@ -66,7 +66,7 @@ open PRs checked 22 Dec 2026): `QUALITY-newer-routes-identity` (D-1054/D-1059, d
 - **A focused client test** (red first): rendering `/queue`, `/referrer-home` and `/referrer-setup` sets
   `document.title` to the route's own title and the canonical to `https://skipwait.me/<route>`, not the
   home canonical.
-- **This packet**, **`docs/plans/tasks/1368-QUALITY-referrer-routes-identity.json`** and
+- **This packet**, **`docs/plans/tasks/1369-QUALITY-referrer-routes-identity.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
 No other files are owned. No server, API shape, schema, migration, route, switch, environment key,
