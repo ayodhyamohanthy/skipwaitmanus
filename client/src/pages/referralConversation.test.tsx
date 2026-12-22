@@ -1086,3 +1086,42 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("/one-click-review") && String((init as RequestInit | undefined)?.body).includes("declined"))).toBe(true));
   });
 });
+
+// REFER-conversation-accept-step-focus (D-1047): the conversation page's accept step behaves like the
+// queue's (MyCompanyInbox.tsx:489-499,542,552-553,563): opening Accept & connect moves focus into the
+// step and announces the open state on the opener; closing without accepting returns focus to it.
+describe("ReferralConversation accept step focus (REFER-conversation-accept-step-focus)", () => {
+  const pendingConversation = () => vi.fn(async (url: string) => {
+    if (String(url).endsWith("/mine")) return ok({ requests: [] });
+    if (String(url).endsWith("/preview")) return ok({ request: referrerPreview });
+    if (String(url).includes("/messages")) return ok({ messages: [] });
+    return fail(404, "gone");
+  });
+
+  it("moves focus into the accept step and announces the open state on the opener", async () => {
+    stubFetch(pendingConversation());
+    renderPage();
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(opener.getAttribute("aria-controls")).toBeNull();
+    fireEvent.click(opener);
+    const group = await screen.findByRole("group", { name: "Accept this request" });
+    expect(opener.getAttribute("aria-expanded")).toBe("true");
+    expect(group.id).not.toBe("");
+    expect(opener.getAttribute("aria-controls")).toBe(group.id);
+    expect(group.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.getAttribute("type")).toBe("radio");
+  });
+
+  it("returns focus to the opener when the accept step is cancelled", async () => {
+    stubFetch(pendingConversation());
+    renderPage();
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    fireEvent.click(opener);
+    await screen.findByRole("group", { name: "Accept this request" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: "Accept this request" })).toBeNull();
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(opener);
+  });
+});
