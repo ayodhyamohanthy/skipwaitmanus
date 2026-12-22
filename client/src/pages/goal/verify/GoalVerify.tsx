@@ -58,6 +58,19 @@ const STAGES = ["Company", "Work email", "Code", "Verified"] as const;
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
 
+/**
+ * D-491 (3): the server's own 429 words, with its Retry-After wait in plain
+ * seconds when it named one. The server owns code limits and locks; this
+ * screen never invents a longer wait.
+ */
+const serverWaitMessage = (reason: VerifyRequestError): string => {
+  const words = reason.message.trim() || "Too many tries.";
+  const retryAfter = reason.retryAfterSeconds;
+  const namedWait = retryAfter !== undefined && Number.isFinite(retryAfter) && retryAfter > 0;
+  if (namedWait) return resendRefusalText(words, retryAfter);
+  return words.endsWith(".") ? words : `${words}.`;
+};
+
 /** Where "View my profile" goes: the public page when a handle exists, else the handle field. */
 const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
 
@@ -250,7 +263,7 @@ export default function GoalVerify() {
       if (!proof) {
         try { proof = await checkWorkEmailCode(email.trim(), entered, fetchToken); }
         catch (reason) {
-          if (reason instanceof VerifyRequestError && reason.status === 429) { setAttempts(MAX_ATTEMPTS); setCodeError(LOCKED_MESSAGE); return; }
+          if (reason instanceof VerifyRequestError && reason.status === 429) { setCodeError(serverWaitMessage(reason)); return; }
           if (!(reason instanceof VerifyRequestError) || reason.status !== 400) { setCodeError(messageOf(reason, "We could not verify the code")); return; }
           const count = attempts + 1;
           const left = MAX_ATTEMPTS - count;

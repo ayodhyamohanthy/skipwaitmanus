@@ -34616,7 +34616,7 @@
       "tier": 2,
       "lane": "refer-verify-429-wait-copy",
       "branch": "agent/queue/refer-verify-429-wait-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1016",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34963,7 +34963,7 @@
       "tier": 2,
       "lane": "refer-queue-phone-decision",
       "branch": "agent/queue/refer-queue-phone-decision",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1027",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35347,7 +35347,7 @@
       "lane": "agent-act-account-sessions",
       "branch": "agent/queue/agent-act-account-sessions",
       "status": "done",
-      "syncedTo": "D-1073",
+      "syncedTo": "D-1076",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35481,7 +35481,7 @@
       "tier": 3,
       "lane": "deploy-do-scheduling",
       "branch": "agent/queue/deploy-do-scheduling",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-1073",
       "note": "Measured 22 Dec 2026 on run 50901398839: the deploy step is 8m14s, of which the image build is 1m53s (base image pull ~3s, pnpm install + build 9s, layer export 33s, five layers already in the registry) and the rest is rollout - the served sha flipped at elapsed 358s, one attempt inside the 360s ceiling, with the endpoint answering 200 on the OLD release for attempts 2 to 11. `wrangler deploy` prints DEPRECATED: Legacy container scheduling and points at Durable Object scheduling. Not attempted: it is a replacement application rather than a setting, so it needs its own evidence that the rollout time costs something. Every deploy already picks the newest green commit and every verification is content-based, so the cost today is latency, not correctness."
@@ -35498,6 +35498,31 @@
       "dependsOn": [],
       "syncedTo": "D-1073",
       "note": "Issue #4521. Accenture alone has 94 India-located design postings readable over plain HTTP (measured 22 Dec 2026, six pages of 20 for searchText design: 120 scanned, 90 India-located by my own read, total 2000 which is the board cap, not a count). The provider is behind Cloudflare and rate-limits a short window per client - six pages fine at 06:23, seven in a row earned a 429 at 07:01 - so the reader spaces requests per host and holds a per-sweep page budget. Order: Accenture end to end first (count against the portal, seeker page, a posting opening through to Accenture with its title and India location from the posting page's JSON-LD), then the five zero-job Workday employers each with its own robots read, then Expedia with its site name read from its own careers page."
+    },
+    {
+      "id": "AGENT-ACT-verified-history",
+      "title": "An agent acting for a signed-in person cannot read the person's verified work history or create or revoke its share link: the verified-history routes are session-only and the agent API has no verified-history route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-verified-history.md",
+      "tier": 2,
+      "lane": "agent-act-verified-history",
+      "branch": "agent/queue/agent-act-verified-history",
+      "status": "todo",
+      "syncedTo": "D-1074",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentVerifiedHistory.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-verified-history.md",
+        "docs/plans/tasks/1367-AGENT-ACT-verified-history.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (agent readiness, D-443; D-553, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 4d2c14c64): the released signed-in /verified-history page (client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx:1-16, linked from client/src/components/AccountMenu.tsx:219) reads GET /api/verified-history/me (server/verifiedHistoryRoutes.ts:222-238) and posts POST /api/verified-history/share (:240-262) and POST /api/verified-history/share/revoke (:264-283); shared/verifiedHistory.ts:15-20 fixes the paths, :50-74 the strict verifiedHistoryMeSchema (entries max 50 of companyName/verifiedFrom/verifiedUntil + share status none|active|expired|revoked, url, expiresAt), :87-91 verifiedHistoryShareCreateSchema (expiresInDays 7/30/90 default 30) and verifiedHistoryRevokeSchema (strict empty object), :22-26 the error codes; the routes are session-only (signedInUser -> deps.resolveIdentity, 401 sign_in_required, 403 account_unavailable, 409 no_verified_history, 400 invalid_input, 429 rate_limited 60/min, 500 temporarily_unavailable) and the POSTs require isTrustedAuthPost (server/_core/authPostGuard.ts:37-50). Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/verified-history/me 401 sign_in_required; POST /api/verified-history/share 403 invalid_input; POST /api/verified-history/share/revoke 403 invalid_input; GET /api/agent/v1/verified-history 404 Not found; GET /api/agent/v1/verified-history/share 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no verified-history route; shared/seekerAgents.ts has no verified-history schema or error (AGENT_ERROR at :704); server/seekerAgentDeps.ts has no verified-history dep; client/public/llms.txt:51,66 never mention verified history (0 matches); no open row or PR covers it and no decision keeps verified history person-only. Fix per packet docs/plans/AGENT-ACT-verified-history.md: add GET /api/agent/v1/verified-history (any live grant), POST /api/agent/v1/verified-history/share (send scope, expiresInDays 7/30/90 default 30, 409 no_verified_history) and POST /api/agent/v1/verified-history/share/revoke (send scope) behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, calling deps.verifiedHistory.me/share/revoke wired in server/seekerAgentDeps.ts to createVerifiedHistoryStore() and the shared/verifiedHistory.ts contracts, answering 200 no-store agentVerifiedHistoryResponseSchema.parse({ history }) reusing verifiedHistoryMeSchema, 503 AGENT_ERROR.verifiedHistoryUnavailable on missing dep or store failure, audit events with outcome only (never an employer name, date or share URL); add agentVerifiedHistoryResponseSchema and AGENT_ERROR.verifiedHistoryScope/verifiedHistoryUnavailable in shared/seekerAgents.ts; red-first tests in server/seekerAgentVerifiedHistory.test.ts; document the routes in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; MCP tools, the store, the public read and the /verified-history page unchanged. Packet docs/plans/AGENT-ACT-verified-history.md."
     }
   ]
 }
