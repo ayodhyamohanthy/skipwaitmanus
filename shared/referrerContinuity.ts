@@ -4,7 +4,7 @@ import { companyDomainSchema, companyIdentityFieldsSchema } from "./companies";
 import { normalizeVerifiedEmail } from "./loginIdentity";
 import { PASSWORD_MAX, passwordPolicyError, resetTokenSchema } from "./passwordAuth";
 
-export const REFERRER_CONTINUITY_ENABLED = false;
+export const REFERRER_CONTINUITY_ENABLED = true;
 export const REFERRER_EMPLOYMENT_CHANGE_ENABLED = false;
 export const CONTINUITY_INTENT_TTL_MS = 10 * 60 * 1000;
 export const REFERRER_CONTINUITY_BASE_PATH = "/api/account/referrer-continuity";

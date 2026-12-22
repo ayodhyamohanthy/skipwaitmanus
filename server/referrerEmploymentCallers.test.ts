@@ -185,7 +185,7 @@ describe("current-employment eligibility contract", () => {
   });
 
   it("reads managed moved and gap authority strictly while leaving legacy accounts unmanaged", async () => {
-    expect(REFERRER_CONTINUITY_ENABLED).toBe(false);
+    expect(REFERRER_CONTINUITY_ENABLED).toBe(true);
     expect(REFERRER_EMPLOYMENT_CHANGE_ENABLED).toBe(false);
     store.reset(seedRows());
     expect(await store.db.transaction(tx => readReferrerCallerEmploymentTx(tx, { userId: REFERRER, now: NOW }))).toEqual({ managed: false });

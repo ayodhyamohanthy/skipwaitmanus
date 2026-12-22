@@ -93,9 +93,9 @@ describe("transaction-local current-employment authority (simulated SQL)", () =>
       .rejects.toMatchObject({ code: "stale_employment" });
   });
 
-  it("returns managed current authority after a real store move and denies the old company/version with switches off", async () => {
+  it("returns managed current authority after a real store move and denies the old company/version with personal continuity on and employment-change off", async () => {
     await commitChange(false);
-    expect(REFERRER_CONTINUITY_ENABLED).toBe(false);
+    expect(REFERRER_CONTINUITY_ENABLED).toBe(true);
     expect(REFERRER_EMPLOYMENT_CHANGE_ENABLED).toBe(false);
     const snapshot = await transaction(tx => assertReferrerEmploymentAccessTx(tx, { userId: 21, companyDomain: "next.test", employmentVersion: 1, now }));
     expect(snapshot).toEqual({ canonicalUserId: 21, canonicalPersonId: 11, authority: "managed", employment: "verified",
