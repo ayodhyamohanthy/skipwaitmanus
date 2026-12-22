@@ -1200,7 +1200,7 @@
       "tier": 2,
       "lane": "jobs-catalog-sync-scale",
       "branch": "agent/queue/jobs-catalog-sync-scale",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
