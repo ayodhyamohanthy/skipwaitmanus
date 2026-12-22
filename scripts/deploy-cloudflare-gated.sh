@@ -56,21 +56,36 @@ node "$(dirname "$0")/build-deploy-secrets.mjs" "$secrets_file"
 # that the container is up and the schema reconciled; it never touches the path that breaks, so gating a deploy on
 # it is gating on the container's opinion of itself. This probe asks the product instead: a real company-jobs route
 # that has to answer 200 with a body, and a real page that must not be the stale fallback.
+#
+# DEPLOY-probe-companies-too (coordinator, 22:49): the 22:41 cutover leaked 312 of 316 company pages, and at 22:46
+# /api/company-seo/directory/sigmoid took 15.5s and returned 503 while /api/companies took 6.9s. The directory route
+# was already probed here, but /api/companies was only read for a slug and its own answer was never asserted - so a
+# cold container that could serve the list slowly or not at all still passed this gate. Both routes are now required,
+# through the version override, so a 200 here is the new version answering and not the old one still at 100%.
 poll_product(){
-  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code
+  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code ccode rows out
   while (( SECONDS - start < timeout )); do
-    slug=$(curl -sS --max-time 20 ${hdr:+-H "$hdr"} "$base/api/companies" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const rows=Array.isArray(j)?j:(j.companies||j.items||[]);process.stdout.write(String(rows[0]?.slug||""))}catch{process.stdout.write("")}}' || true)
-    [[ -n "$slug" ]] || slug=stripe
+    # The list is the slowest of the three routes and the one a cold start reaches first: it has to answer 200 with
+    # rows before anything else in this probe counts, because the directory route is read from it.
+    ccode=$(curl -sS -o "$secrets_dir/companies.json" -w '%{http_code}' --max-time 30 ${hdr:+-H "$hdr"} "$base/api/companies" 2>/dev/null || echo 000)
+    out=$(node -e 'const fs=require("fs");let j={};try{j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch{};const rows=Array.isArray(j)?j:(j.companies||j.items||[]);process.stdout.write(rows.length+" "+String(rows[0]?.slug||""))' "$secrets_dir/companies.json" 2>/dev/null || echo "0 ")
+    rows=${out%% *}
+    slug=${out#* }
+    if [[ "$ccode" != 200 || "${rows:-0}" == 0 ]]; then
+      echo "product probe: /api/companies HTTP=$ccode rows=${rows:-0} (waiting)"
+      sleep 10
+      continue
+    fi
     code=$(curl -sS -o "$secrets_dir/dir.json" -w '%{http_code}' --max-time 25 ${hdr:+-H "$hdr"} "$base/api/company-seo/directory/$slug" 2>/dev/null || echo 000)
     if [[ "$code" == 200 ]] && node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.exit(p&&typeof p==="object"&&Object.keys(p).length>0?0:1)' "$secrets_dir/dir.json" 2>/dev/null; then
-      echo "product probe: /api/company-seo/directory/$slug 200 with a body after $((SECONDS-start))s"
+      echo "product probe: /api/companies 200 with $rows rows and /api/company-seo/directory/$slug 200 with a body after $((SECONDS-start))s"
       PRODUCT_SLUG="$slug"
       return 0
     fi
     echo "product probe: /api/company-seo/directory/$slug HTTP=$code (waiting)"
     sleep 10
   done
-  echo "::error::A real company-jobs route never answered within ${timeout}s; this is the path a health check does not cover"
+  echo "::error::The company list and a real company-jobs route did not both answer within ${timeout}s; this is the path a health check does not cover"
   return 1
 }
 
