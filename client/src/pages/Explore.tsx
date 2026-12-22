@@ -38,7 +38,7 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
-import { askJobFromSearchHit } from "./explore/askJobSelection";
+import { askJobFromSearchHit, type AskJobSelection } from "./explore/askJobSelection";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
@@ -113,6 +113,7 @@ export default function Explore() {
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
+  const [askPendingJob, setAskPendingJob] = useState<AskJobSelection | null>(null);
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
@@ -286,10 +287,16 @@ export default function Explore() {
   // on the posting page being readable. A plain link with no hit keeps the URL path.
   const openJobLink = (slug: string, url: string, job?: SearchJobHit) => {
     selectCompany(slug);
+    const selection = job ? askJobFromSearchHit(job) : null;
     if (askControls.current) {
-      if (job) askControls.current.selectJob(askJobFromSearchHit(job));
+      if (selection) askControls.current.selectJob(selection);
       else askControls.current.onUrlChange(url);
-    } else setAskPendingUrl(url);
+    } else {
+      // The drawer's chunk has not loaded yet: hold the job itself, not only its URL,
+      // so the first send still names the opening the row answered with.
+      setAskPendingUrl(url);
+      setAskPendingJob(selection);
+    }
   };
   const findCompany = () => {
     if (!query.trim()) return;
@@ -394,7 +401,8 @@ export default function Explore() {
             onAnother={another}
             controls={askControls}
             initialUrl={askPendingUrl}
-            onInitialUrlApplied={() => setAskPendingUrl(null)}
+            initialJob={askPendingJob}
+            onInitialUrlApplied={() => { setAskPendingUrl(null); setAskPendingJob(null); }}
           />
         </Suspense>
       ) : undefined}

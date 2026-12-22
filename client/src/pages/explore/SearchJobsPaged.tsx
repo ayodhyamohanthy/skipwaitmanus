@@ -94,10 +94,10 @@ export function SearchJobsPaged({ query, location, workMode, employmentType, lev
   }, [data, lastPage, page]);
   const jobs = data?.jobs ?? [];
   const markers = useWallJobMarkers(jobs.map(job => job.applyUrl));
-  const askFor = (slug: string, url: string) => {
+  const askFor = (slug: string, url: string, job?: SearchJobHit) => {
     const opportunityId = markers.get(url);
     if (opportunityId !== undefined) { navigate(wallJobAskHref(opportunityId, url)); return; }
-    onOpenJobLink(slug, url);
+    onOpenJobLink(slug, url, job);
   };
   const firstPage = page === 1;
   if (!online && !data) return <>{firstPage ? fallback : null}<p role="status" className="mt-4 text-g-meta text-g-ink-2">You’re offline. Connect to load all matching jobs and pages.</p></>;

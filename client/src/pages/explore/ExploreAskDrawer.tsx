@@ -7,10 +7,12 @@ import type { PublicCompany } from "@shared/companies";
 import { AskDrawer } from "./AskDrawer";
 import { useAskComposer, type AskComposer } from "./useAskComposer";
 
+import type { AskJobSelection } from "./askJobSelection";
+
 export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange" | "selectJob">;
 export type ExploreAskControlsRef = { current: ExploreAskControls | null };
 
-export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, onInitialUrlApplied }: {
+export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, initialJob, onInitialUrlApplied }: {
   company: PublicCompany | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -18,6 +20,8 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
   controls: ExploreAskControlsRef;
   /** A job link picked before the drawer's code finished loading; applied once on mount. */
   initialUrl: string | null;
+  /** KEYWORD-ask: the catalog job a result row carried while this chunk was still loading. */
+  initialJob: AskJobSelection | null;
   onInitialUrlApplied: () => void;
 }) {
   const composer = useAskComposer(company);
@@ -31,9 +35,12 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
   useEffect(() => {
     if (!initialUrl || !company || appliedUrl.current === initialUrl) return;
     appliedUrl.current = initialUrl;
-    applyInitialUrl(initialUrl);
+    // A row that carried its job selects the job (which also sets the same link);
+    // a bare link keeps the URL-only path.
+    if (initialJob) composer.selectJob(initialJob);
+    else applyInitialUrl(initialUrl);
     onInitialUrlApplied();
-  }, [initialUrl, company, applyInitialUrl, onInitialUrlApplied]);
+  }, [initialUrl, initialJob, company, applyInitialUrl, onInitialUrlApplied, composer]);
 
   if (!company) return null;
   return (

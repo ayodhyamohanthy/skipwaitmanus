@@ -109,10 +109,10 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const { jobLink, jobs } = state;
   // A marked job's ask opens that post's own link (/ask?post=<id>&job=<link>), so the request carries the
   // post id (first look, or the poster alone with rules) and the composer reads its rules and cost first.
-  const askFor = (slug: string, url: string) => {
+  const askFor = (slug: string, url: string, job?: SearchJobHit) => {
     const opportunityId = markers.get(url);
     if (opportunityId !== undefined) { navigate(wallJobAskHref(opportunityId, url)); return; }
-    onOpenJobLink(slug, url);
+    onOpenJobLink(slug, url, job);
   };
   const location = state.location ?? "";
   // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;
