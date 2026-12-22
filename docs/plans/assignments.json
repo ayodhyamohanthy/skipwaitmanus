@@ -19852,7 +19852,7 @@
       "tier": 1,
       "lane": "group-payments",
       "branch": "agent/queue/group-payments-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-checkout"
