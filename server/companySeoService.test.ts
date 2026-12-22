@@ -265,6 +265,49 @@ describe("directory company documents", () => {
     expect((await hidden.service.publications(null)).publications).toHaveLength(0);
   });
 
+  it("P0-company-seo-resolver-cpu: reuses one validated resolver while the directory view is unchanged", async () => {
+    const base = directory();
+    let reads = 0;
+    const first = { ...base.records[0] };
+    Object.defineProperty(first, "slug", { get() { reads += 1; return "cedar-labs"; }, enumerable: true });
+    const stableView: CompanySeoDirectoryView = { ...base, records: [first, ...base.records.slice(1)] };
+    const h = harness({ view: () => stableView });
+    expect(documentOf(await h.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready" });
+    const afterFirst = reads;
+    expect(afterFirst).toBeGreaterThan(0);
+    for (let index = 0; index < 50; index += 1) {
+      expect(documentOf(await h.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready" });
+      expect(await h.service.lookup(world("cedarlabs.io"))).toMatchObject({ kind: "redirect", location: "/explore/cedar-labs" });
+    }
+    expect((await h.service.publications(null)).publications).toHaveLength(1);
+    expect(reads).toBe(afterFirst);
+  });
+
+  it("P0-company-seo-resolver-cpu: a replacement directory view rebuilds the resolver and enforces a newly hidden slug and alias", async () => {
+    const memory = memoryStore();
+    const listed = directory();
+    const hidden = buildCompanySeoDirectory(
+      [company(7, "cedar-labs", "Cedar Labs", "hidden"), company(8, "hush-co", "Hush Co", "hidden")],
+      [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true)],
+    );
+    const aliasHidden = buildCompanySeoDirectory(
+      [company(7, "cedar-labs", "Cedar Labs"), company(8, "hush-co", "Hush Co", "hidden"), company(9, "alias-owner", "Alias Owner", "hidden")],
+      [domain(7, "cedar-labs.com", true), domain(8, "hush.com", true), domain(9, "alias-owner.com", true), domain(9, "cedarlabs.io", false)],
+    );
+    let current = listed;
+    const h = harness({ memory, view: () => current });
+    expect(documentOf(await h.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready" });
+    expect(await h.service.lookup(world("cedarlabs.io"))).toMatchObject({ kind: "redirect", location: "/explore/cedar-labs" });
+    expect((await h.service.publications(null)).publications).toHaveLength(1);
+    current = hidden;
+    expect(await h.service.lookup(dir("cedar-labs"))).toMatchObject({ kind: "document", status: 404, document: { state: "not_found" } });
+    expect(await h.service.lookup(world("cedarlabs.io"))).toMatchObject({ kind: "document", status: 404, document: { state: "not_found" } });
+    expect((await h.service.publications(null)).publications).toHaveLength(0);
+    current = aliasHidden;
+    expect(documentOf(await h.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready" });
+    expect(await h.service.lookup(world("cedarlabs.io"))).toMatchObject({ kind: "document", status: 404, document: { state: "not_found" } });
+  });
+
   it("storage unavailable is the sanitized unavailable page at 200, never a crash or an empty list", async () => {
     const memory = memoryStore();
     memory.down(true);
