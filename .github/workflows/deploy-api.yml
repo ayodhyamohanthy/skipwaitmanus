@@ -90,7 +90,9 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin main
           tip=$(git rev-parse origin/main)
-          live=$(curl -sS --max-time 15 https://skipwait.me/api/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
+          # DEPLOY-health-cache-busted (22 Dec 2026): /api/health can answer a stale copy around a container swap,
+          # so this read is cache-busted too - it decides is_tip and the "production before this run" line.
+          live=$(curl -sS --max-time 15 -H 'cache-control: no-cache' -H 'pragma: no-cache' "https://skipwait.me/api/health?cb=$(date +%s%N)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
 
           # DEPLOY-newest-tested: deploy the newest commit on main whose own CI is green, not the commit this
           # run was queued for. Merges outrun deploys, so a queued run's commit is often older than the tip by

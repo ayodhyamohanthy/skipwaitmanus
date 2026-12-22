@@ -169,6 +169,12 @@ export async function fetchSuccessFactorsJobBoard(
   const seen = new Set<string>();
   let bytes = 0;
   let total: number | null = null;
+  // A page that adds nothing new ends the read - unless the page itself changed. Startrow paging over a list that
+  // shifts between requests (postings added or withdrawn while we walk it) can serve a page we have already seen,
+  // and stopping there left Deloitte 131 postings short of the portal's own total on 22 Dec 2026. A portal that
+  // ignores startrow answers every page with the same bytes, and that still stops at once.
+  let repeatedPage = "";
+  let stalePages = 0;
   for (let page = 0; page < pages; page += 1) {
     const read = await fetchGuardedText(successFactorsPageUrl(origin, page * SUCCESS_FACTORS_PAGE_SIZE), {
       allowedHost: [host], maxBytes: 2 * 1024 * 1024, fetchImpl: opts.fetchImpl,
@@ -178,7 +184,14 @@ export async function fetchSuccessFactorsJobBoard(
     if (total === null) total = successFactorsTotal(read.text);
     const fresh = parseSuccessFactorsJobs(read.text, origin).filter(job => !seen.has(job.externalId));
     for (const job of fresh) { seen.add(job.externalId); jobs.push(job); }
-    if (!fresh.length) break;
+    if (!fresh.length) {
+      if (read.text === repeatedPage) break;
+      stalePages += 1;
+      if (stalePages >= 2) break;
+    } else {
+      stalePages = 0;
+    }
+    repeatedPage = read.text;
     if (total !== null && jobs.length >= total) break;
   }
   return { ok: true, notModified: false, jobs, bytes, etag: null };
