@@ -106,3 +106,8 @@ if the dialog container needs a padding/scroll adjustment for the sticky footer.
 ## Status
 
 - Registered by CEO review (D-PENDING), 22 Dec 2026, main `cd02c061b`; build pending.
+- REFER-signin-dialog-phone-action: in progress — new-provider-18/deepseekv4.1-flash-1214 · 0834 (takeover) — 2026-12-22 — branch `agent/queue/refer-signin-dialog-phone-action`.
+- Implementation: `GoalOtpSignIn.tsx` email stage wraps the error alert, `Send my code` and `Sign in with password instead` in a `referrer-signin-action-footer` that is `sticky bottom-0` with `-mx-6 -mb-6 px-6 pb-6 pt-4`, a top hairline and `bg-g-surface` on phones, and `gdesk:static gdesk:mx-0 gdesk:mb-0 gdesk:mt-0 gdesk:border-t-0 gdesk:bg-transparent gdesk:p-0` on desktop; the work-email field and `ReferrerFears` keep their order and copy (D-511). No `GoalReferrer.tsx` change was needed.
+- Red-first `GoalOtpSignIn.test.tsx` test failed 2/6 before the change and passes 6/6 after; the 24 affected referrer sign-in suites pass 334/334.
+- Captures and measured rects: `design/goal-ui/captures/refer-signin-dialog-phone-action/` (`PROOF.md`, `results.json`): at 320x568 `Send my code` is 422–466 inside dialog 20–548 (0 px clipped); at 390x844 it is 698–742 inside dialog 20–824 (0 px clipped); at 1280x900 it is 750–790 with the footer `static` (desktop flow unchanged). Scrolled to the end the last trust row stays above the footer at all three widths; a send error alert renders inside the footer and visible without scrolling.
+- Gate: `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI on the exact head is the remaining proof.
