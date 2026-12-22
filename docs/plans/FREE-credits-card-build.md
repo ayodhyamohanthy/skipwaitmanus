@@ -97,6 +97,20 @@ and the two pins, and verify live. The rollback stays the flip.
 - Decisions: D-1126, D-939, D-428, D-399, D-520, D-481, D-219 (3), D-079, D-127, D-434 (3),
   D-153, D-437, D-065, D-082, D-085.
 
+## D-437 precheck (goals, not results)
+
+- A seeker checking their monthly allowance may fear a charge. Reduce uncertainty (Hirsh, Mar &
+  Peterson 2012, [psychological entropy](../PSYCHOLOGY.md)): state the correct allowance of 3 free
+  referrals a month and explain that only their action opens Chargebee. No card input on SkipWait
+  and no payment.
+- Offer one **Validate your card** action only with the switch on for a signed-in Free seeker whose
+  allowance is explicitly locked and card explicitly unvalidated. Keep the switch-off `/explore`
+  link, existing locales and INR/USD prices. Never prompt paid users, referrers or signed-out
+  visitors, or infer eligibility from missing data.
+- At 320, 390 and 1280 px, aim for a 44 px touch target, visible keyboard focus and an accessible
+  alert. Show loading, prevent duplicate activation and offer retry after offline, error or malformed
+  responses. Trust checks: one POST per deliberate activation and no navigation on any failure.
+
 ## Status
 
-- FREE-credits-card-build: in progress — new-provider-21/gpt-6.1-sol · 9c67 — 2026-12-22 — branch agent/queue/free-credits-card-build.
+- FREE-credits-card-build: in progress — takeover by GPT-6.3 Astra (Xingchi 6) · 95a8 on 2026-12-23 at `1f529e848`, salvage `a33b891d4`. Chargebee TEST-site QA and owner-approved activation remain separate release work.
