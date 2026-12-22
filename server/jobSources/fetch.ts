@@ -25,16 +25,26 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
 export type GuardedTextResult = { ok: true; text: string; bytes: number } | GuardedFetchFailure;
-type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch; signal?: AbortSignal };
+export type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch; signal?: AbortSignal };
 
 // RFC 9110 §8.8.3: one entity-tag, not a wildcard/list. No trimming, decoding or
 // weak-prefix case folding: the stored VARCHAR(255) and outgoing bytes must match.
 const jobSourceEtagSchema = z.string().max(255).regex(/^(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"$/);
+/** RFC 9110 §10.2.3 Retry-After: delay-seconds or an HTTP date. Null when absent or unreadable. */
+export function parseRetryAfterMs(value: string | null | undefined, nowMs: number = Date.now()): number | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) return Math.min(Number(raw) * 1000, 60 * 60_000);
+  const at = Date.parse(raw);
+  if (!Number.isFinite(at)) return null;
+  return Math.min(Math.max(0, at - nowMs), 60 * 60_000);
+}
+
 export function parseJobSourceEtag(value: string | null | undefined): string | null {
   const parsed = jobSourceEtagSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
@@ -91,6 +101,34 @@ async function fetchConditionalJson(
   }
 }
 
+/**
+ * SEARCH-jobs-workday (issue #4521): Workday's career-site search is a POST whose body is the query, so it needs a
+ * guarded POST rather than a guarded GET. Same guard as every other job-source read - one allowlisted host, https,
+ * no redirect, the 20-second timeout, the byte cap, the pinned dispatcher - plus a path shape that allows exactly one
+ * tenant segment and one site segment under `/wday/cxs/`, so nothing a caller typed can reach another endpoint.
+ */
+export async function fetchGuardedWorkdayJobs(
+  url: string,
+  body: string,
+  opts: GuardedFetchOptions & { maxBytes?: number }
+): Promise<GuardedJobBoardJsonResult> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
+  const allowed = Array.isArray(opts.allowedHost) ? opts.allowedHost.includes(parsed.hostname) : parsed.hostname === opts.allowedHost;
+  if (!allowed || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search
+    || !/^\/wday\/cxs\/[a-z0-9._-]{1,64}\/[A-Za-z0-9._-]{1,64}\/jobs$/.test(parsed.pathname)) {
+    return { ok: false, reason: "refused_host" };
+  }
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });
+  if (!res.ok) return res;
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(res.body.toString("utf8")), bytes: res.bytes, etag: null };
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+}
+
 export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {
   const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });
   if (!res.ok) return res;
@@ -128,7 +166,7 @@ function redirectLocation(value: string | null, from: URL): string | undefined {
 
 async function fetchGuardedBytes(
   url: string,
-  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null; exposeRedirect?: boolean }
+  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null; exposeRedirect?: boolean; method?: "GET" | "POST"; body?: string }
 ): Promise<{ ok: true; body: Buffer; bytes: number; etag: string | null } | NotModifiedBoard | GuardedFetchFailure> {
   let parsed: URL;
   try {
@@ -160,8 +198,14 @@ async function fetchGuardedBytes(
     response = await doFetch(url, {
       dispatcher,
       redirect: "manual",
+      ...(opts.method === "POST" ? { method: "POST", body: opts.body ?? "" } : {}),
       signal: refreshSignal ? combineSignals(AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS), refreshSignal) : AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
-      headers: { accept: opts.accept, "user-agent": JOB_SOURCE_USER_AGENT, ...(etag ? { "if-none-match": etag } : {}) },
+      headers: {
+        accept: opts.accept,
+        "user-agent": JOB_SOURCE_USER_AGENT,
+        ...(opts.method === "POST" ? { "content-type": "application/json" } : {}),
+        ...(etag ? { "if-none-match": etag } : {}),
+      },
     });
   } catch {
     return { ok: false, reason: "network_error" };
@@ -178,7 +222,10 @@ async function fetchGuardedBytes(
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
-    return { ok: false, reason: "http_error", status: response.status };
+    // A refusal that names its own wait is the provider telling us our rate is wrong. Keep that number: the reader
+    // honours it rather than guessing, and never retries inside the request that earned it.
+    const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+    return { ok: false, reason: "http_error", status: response.status, ...(retryAfterMs === null ? {} : { retryAfterMs }) };
   }
   const declared = Number(response.headers.get("content-length") || 0);
   if (declared > opts.maxBytes) {

@@ -34,6 +34,8 @@ export const jobCatalogProviderSchema = z.enum([
   "recruitee",
   // D-1033 (owner, 21 Dec 2026): admitted per tenant, never as a blanket provider - see sourceAdmission.
   "successfactors",
+  // SEARCH-jobs-workday (issue #4521): admitted per host+site, never as a blanket provider - see sourceAdmission.
+  "workday",
   "jobtech",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
