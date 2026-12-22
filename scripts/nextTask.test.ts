@@ -2387,6 +2387,45 @@ describe("D-942: the latest report and the assignment row agree", () => {
   });
 });
 
+describe("D-1042: a registration landing is not the row's landing", () => {
+  const report = (id: string, status: string, note: string): Report => ({ id, status, who: "Claude Code · r1", at: NOW - HOUR, note });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+  const registration = "PR #4369 merged as f53f70e31: registered D-1021 and Tier 2 row A; docs-only";
+
+  it("hands a todo row whose newest report is a registration landing as a build, not a resync", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed", registration)] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = board([row("A")], [report("A", "landed", registration)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("shows the honest done-row gap when a done row's newest report is a registration landing", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed", registration)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+  });
+
+  it("still hands the landed-report resync for a build landing note", () => {
+    const buildNote = "PR #4420 merged as f46e60cc8: fixed the stale pass reason and tests green";
+    expect(pick([row("A")], { reports: [report("A", "landed", buildNote)] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(board([row("A")], [report("A", "landed", buildNote)])[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("treats only a landed report with a registered D-nnn note as a registration landing", () => {
+    expect(core.isRegistrationLanding({ status: "landed", note: registration })).toBe(true);
+    expect(core.isRegistrationLanding({ status: "landed", note: "Registered D-1021 and row A" })).toBe(true);
+    expect(core.isRegistrationLanding({ status: "landed", note: "PR #4420 merged: registered D-1021 fix" })).toBe(true);
+    expect(core.isRegistrationLanding({ status: "landed", note: "PR #4420 merged: fixed the row" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "landed", note: "registered D- and row A" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "landed", note: "" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "landed" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "green", note: registration })).toBe(false);
+    expect(core.isRegistrationLanding(null)).toBe(false);
+  });
+});
+
 describe("runLocalCleanup (BRANCH-HYGIENE-2)", () => {
   it("deletes merged local branches whose upstream is gone and reports one line", () => {
     const deleted: string[] = [];

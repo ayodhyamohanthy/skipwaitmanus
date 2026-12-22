@@ -1280,6 +1280,14 @@ export function blockedReportError(input) {
   return `already reported; nothing changed since ${new Date(report.at).toISOString()}`;
 }
 
+/**
+ * D-1042: a CEO review session reports its docs-only registration pull request as landed on the new row
+ * ("registered D-1021 and Tier 2 row ..."). That is not the row's build landing, so it never closes the row
+ * or hands its landed-report re-sync. A malformed or missing note is not a registration landing.
+ */
+export const isRegistrationLanding = report =>
+  report?.status === "landed" && typeof report.note === "string" && /\bregistered D-\d+\b/i.test(report.note);
+
 /** One row per task with everything every decision reads. */
 function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, landedEvidence = new Map(), prFacts = new Map(), register = [], now = 0, landedUnblocks = new Map() }) {
   const byTask = reportsByTask(reports);
@@ -1324,7 +1332,7 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // D-993: a fresh post-fix round (agent/bug/<n>-r<k>-<slug>, k > 0) is new work; the earlier fix's landed report on
     // the same issue id must not mark it done (D-942), or the issue stays stale and is never handed out again.
     const freshBugRound = isBugIssueTask(task) && Number(task.round ?? task.bugRound ?? 0) > 0;
-    const reportedLanded = !freshBugRound && newestReport?.status === "landed";
+    const reportedLanded = !freshBugRound && newestReport?.status === "landed" && !isRegistrationLanding(newestReport);
     const reportGap = reportedLanded && task.status !== "done"
       ? isBugIssueTask(task) ? null : "landed-report-not-done"
       : task.status === "done" && newestReport && !reportedLanded
