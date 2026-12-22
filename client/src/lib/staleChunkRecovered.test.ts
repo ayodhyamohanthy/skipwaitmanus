@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { recoverFromStaleChunk, reloadOnceForStaleChunk, staleChunkReloadStarted, STALE_CHUNK_RELOAD_WINDOW_MS } from "./lazyWithReload";
+import { isEmptyNamespaceRead, recoverFromStaleChunk, reloadOnceForStaleChunk, staleChunkReloadStarted, STALE_CHUNK_RELOAD_WINDOW_MS } from "./lazyWithReload";
 import { tagRecoveredStaleChunk } from "./sentry";
 
 const event = (value: string) => ({ exception: { values: [{ value }] } });
@@ -59,5 +59,15 @@ describe("a stale page file that fails anywhere gets the same one reload", () =>
     expect(recoverFromStaleChunk(new Error("Cannot read properties of undefined"), deps)).toBe(false);
     expect(recoverFromStaleChunk("Script error.", deps)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+// SENTRY-empty-namespace: a module that resolved with an empty namespace reads a property of undefined, which is
+// a stale page file in a TypeError's clothes.
+describe("a module that came back empty is a stale page file too", () => {
+  it("recognises the empty-namespace read and nothing else", () => {
+    expect(isEmptyNamespaceRead(new TypeError("Cannot read properties of undefined (reading 'DeviceAutoPrompt')"))).toBe(true);
+    expect(isEmptyNamespaceRead(new TypeError("Cannot read properties of null (reading 'x')"))).toBe(false);
+    expect(isEmptyNamespaceRead(new Error("Cannot read properties of undefined (reading 'x')"))).toBe(false);
   });
 });
