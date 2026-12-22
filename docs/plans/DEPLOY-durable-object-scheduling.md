@@ -1,6 +1,6 @@
 # DEPLOY-durable-object-scheduling
 
-Status: `done` — 3062a82a3 — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/deploy-do-scheduling. Answer: the rollout time costs latency, not correctness (5m15s–6m15s per deploy, old release serving 200 ready for 275–295s, new release 503 validating ~20s, brief 503 window already mitigated by the one-time safe-request retry); the Durable Object migration stays unbuilt.
+Status: `done` — 9519340bc — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/deploy-do-scheduling. Answer: the rollout time costs latency, not correctness (5m15s–6m15s per deploy, old release serving 200 ready for 275–295s, new release 503 validating ~20s, brief 503 window already mitigated by the one-time safe-request retry); the Durable Object migration stays unbuilt.
 
 ## What
 
