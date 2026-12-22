@@ -17,7 +17,7 @@
     "client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx",
     "client/src/pages/goal/referrer/GoalReferrer.tsx",
     "docs/plans/REFER-signin-touch-targets.md",
-    "docs/plans/tasks/1373-REFER-signin-touch-targets.json",
+    "docs/plans/tasks/1375-REFER-signin-touch-targets.json",
     "docs/plans/assignments.json",
     "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
     "client/src/pages/goal/referrer/referrerTouchTargets.test.tsx",

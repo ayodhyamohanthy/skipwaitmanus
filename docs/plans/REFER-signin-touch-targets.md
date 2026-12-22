@@ -107,7 +107,7 @@ decision point, so they are the right first slice; the rest stay separate rows.
   forms; the existing referrer sign-in, verify and refer-door suites stay green.
 - **`design/goal-ui/captures/refer-signin-touch-targets/`**: the 320x568, 390x844 and 1280x900
   captures, the measurement script and `PROOF.md` with the measured target counts.
-- **This packet**, **`docs/plans/tasks/1373-REFER-signin-touch-targets.json`** and
+- **This packet**, **`docs/plans/tasks/1375-REFER-signin-touch-targets.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
 No server, API shape, schema, migration, route, switch, environment key, dependency, price, money,
