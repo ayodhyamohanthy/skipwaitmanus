@@ -476,7 +476,6 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         mergedPrResyncSteps(pick, who),
       ]) + take
       : pick.landedReport
-    case "resync": return pick.landedReport
       ? head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [
         `Its latest report is landed and its assignment row is still marked "${pick.task.status}": no build, takeover, review, fix or landing until the row is marked done. Lock ${pick.lock}; any capable session may take it (D-942, D-200).`,
         ...holding(pick),
