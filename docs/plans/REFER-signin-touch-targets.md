@@ -105,6 +105,8 @@ decision point, so they are the right first slice; the rest stay separate rows.
 - **Tests**: a focused red-first test (`client/src/pages/goal/referrer/referrerTouchTargets.test.tsx`)
   pinning the phone target classes on the summaries, the close buttons and the text buttons on both
   forms; the existing referrer sign-in, verify and refer-door suites stay green.
+- **`design/goal-ui/captures/refer-signin-touch-targets/`**: the 320x568, 390x844 and 1280x900
+  captures, the measurement script and `PROOF.md` with the measured target counts.
 - **This packet**, **`docs/plans/tasks/1373-REFER-signin-touch-targets.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
