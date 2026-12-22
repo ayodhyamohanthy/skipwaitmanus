@@ -19798,7 +19798,7 @@
       "tier": 1,
       "lane": "group-quote",
       "branch": "agent/queue/group-quote-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
@@ -19810,7 +19810,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency.",
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency. Verified 22 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main 6598c4b2f: PR #2716 (head ba542ebdb) merged as ca9a97e11, both ancestors of main and of live API e623838a9 and web a1ab409da; exact-head CI run 49862401786 success; server/groupPlanQuote.test.ts 46/46 on main; quoteGroupPlan exported at server/groupPlanQuote.ts:243 and called from server/groupPlanRoutes.ts:609; GROUP_PLAN_ENABLED false (wrangler.jsonc:101), VITE_GROUP_PLAN false (deploy-pages.yml:136); live /api/health/ready ready, /api/health schemaReconciled true, /api/group-plans/orders, /api/group-plans/orders/1/quote, /api/group/claim/x and /api/group-plans answer 404. Marked done.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -35035,7 +35035,7 @@
       "tier": 2,
       "lane": "agent-act-company-claim",
       "branch": "agent/queue/agent-act-company-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1032",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36229,6 +36229,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-508 (5), D-511 (1), D-973, D-1017, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5, 390x844, signed out): /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new header Sign in points at /sign-in?intent=referrer&returnTo=%2Freferrer-setup (the work-email sign-in), while /queue and /post-opportunity point at /refer?returnTo=%2Freferrer-setup (the door); on /referrer/find-candidates the page CTA goes to /refer?returnTo=%2Freferrer%2Ffind-candidates while the header beside it skips the door. Code read main e623838a9: client/src/components/AppShell.tsx:18,69 renders onReferrerSurface ? referrerSignInHref() : \"/sign-in\", while client/src/components/goal/GoalAppShell.tsx:6,65 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; isReferrerSurfacePath in client/src/lib/referrerSignIn.ts:33-35 covers /queue, /referrer*, /verify, /post-opportunity, /drives/new and /verified-history; AppShell-wrapped referrer routes are client/src/App.tsx:201,223,226,232,291,312,322,325; pins in client/src/components/appShell.test.tsx:126-133 and client/src/pages/loginRule.test.tsx:174-176. No open row or PR covers the door on AppShell (board and open PRs checked 22 Dec 2026): REFER-surface-signin-intent (D-721) is still todo but its fix (work-email sign-in in AppShell and the Find-candidates gate) is already on main (22e77301b) and its packet predates the door; REFER-door-remaining-entries (D-1017, PR #4452) explicitly left AppShell.tsx to D-721; REFER-door-invite-links (D-987) owns only AskInviteLink.tsx and RequestShare.tsx. Fix per packet docs/plans/REFER-appshell-door.md: in client/src/components/AppShell.tsx import referDoorHref instead of referrerSignInHref and render onReferrerSurface ? referDoorHref() : \"/sign-in\" for the signed-out menu (same rule as GoalAppShell.tsx:65), keeping the signed-in menu, the seeker /sign-in link and the shell's other behaviour unchanged; update the pins in client/src/components/appShell.test.tsx (referrer routes' Sign in is /refer?returnTo=%2Freferrer-setup, seeker route stays /sign-in) and client/src/pages/loginRule.test.tsx (AppShell source pin expects referDoorHref()); red-first tests; 390/1280 live readback. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-appshell-door.md."
+    },
+    {
+      "id": "PUBLIC-chrome-touch-targets",
+      "title": "The public site chrome is below the 44x44 phone target rule: the header logo is 102x16, the footer links are 20px tall on /, /how-it-works, /pricing, /privacy and the guides, the breadcrumb Home link is 37x20, the guide related-reading links are 18px tall, and the landing cookie bar choices are 32px (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUBLIC-chrome-touch-targets.md",
+      "tier": 2,
+      "lane": "public-chrome-touch-targets",
+      "branch": "agent/queue/public-chrome-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1121",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/nav/PublicNav.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/goal/policy/GoalPolicyPage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/nav/publicChromeTouchTargets.test.tsx",
+        "design/goal-ui/captures/public-chrome-touch-targets/",
+        "docs/plans/PUBLIC-chrome-touch-targets.md",
+        "docs/plans/tasks/1382-PUBLIC-chrome-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey public pages; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5), Playwright on https://skipwait.me at 390x844 and 320x568: header logo skipwait.me home 102x16 on /how-it-works, /pricing, /privacy, /terms, /contact, /what-is-skipwait, /how-to-apply-for-jobs, /refer and /for-companies; GoalStaticFrame footer links 20px tall (Terms 38x20, Privacy 45x20, Refunds 51x20, Cancellations 84x20, Shipping 55x20, About 39x20, Contact 50x20, Support 51x20, Guidelines 65x20); LandingFooter links 20px tall on / and /how-it-works (Explore companies 140x20, Browse roles 93x20, Pricing 52x20, Plans 40x20, Join as a referrer 120x20, Help 34x20, Contact 60x20, What is skipwait.me 147x20, How to apply for jobs 152x20, Job applying platforms 167x20, Referral vs job boards 156x20, Job referral platforms 157x20, Terms 46x20, Privacy 53x20, Refunds 61x20, Cancellation 92x20); breadcrumb Home 37x20; guide related-reading links 18px tall (Job referral platforms 144x18, Referral vs job boards 144x18, How to apply for jobs 140x18, Job applying platforms 153x18, Refer people at your company 200x18, Choosing a job referral platform 213x18, How employees refer candidates 218x18, Referral request message template 235x18, How to ask for a referral 157x18, How to get a referral without knowing anyone 303x18, LinkedIn referral message examples 240x18, Referral vs cold application 180x18, Job referral platform in India 188x18); landing cookie bar choices Essential only 128x32 and Accept all 100x32; no horizontal overflow at 390 or 320. Code read main e623838a9: client/src/components/nav/PublicNav.tsx:104 logo link inline-flex shrink-0 items-center; client/src/components/goal/GoalStaticFrame.tsx:44-48 footer links bare transition-colors; client/src/pages/goal/how-it-works/LandingProofSections.tsx:163 footer links text-g-small opacity-70; client/src/pages/goal/policy/GoalPolicyPage.tsx:47 breadcrumb link bare underline-offset-2; client/src/pages/goal/policy/GoalGuidePage.tsx:117 related-reading links text-g-label underline; client/src/components/CookieConsent.tsx:23 BAR_CHOICE_CLASS h-8 px-3 without g-hit while INLINE_CHOICE_CLASS at line 65 already has g-hit; repo 44px mechanisms .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11 inline-flex items-center (PublicNav.tsx:50). No open row or PR covers these public-chrome links (board and open PRs checked 22 Dec 2026): ASK-touch-targets is /ask, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces, EXPLORE-company-touch-targets (D-1120) is the company page claim row and demand links, A11Y-public-one-main is landmarks, SCORECARD-nav-shell is the header link set and phone menu not target sizes. Fix per packet docs/plans/PUBLIC-chrome-touch-targets.md: give the header logo link, GoalStaticFrame footer links, LandingFooter links, GoalBreadcrumbs Home link, GoalGuidePage related-reading links and CookieConsent bar choices a 44px phone target (min-h-11 or g-hit) keeping copy, hrefs, layout and desktop unchanged; red-first assertions in client/src/components/nav/publicChromeTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PUBLIC-chrome-touch-targets.md."
     },
     {
       "id": "EXPLORE-drawer-focus-return",

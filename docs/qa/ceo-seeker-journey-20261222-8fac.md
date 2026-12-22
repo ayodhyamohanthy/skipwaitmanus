@@ -153,3 +153,21 @@ focus continuity, screen-reader/keyboard behavior and authorized signed-in journ
 Preview resolution, sign-in/return preservation, sends and test-mode payment acceptance
 remain separate. No required-CI pass, live fix, signed-in/money completion, full-surface
 10/10, Gauge 8/8 or Agent 4/4 is claimed.
+
+## Publication handoff (not release)
+
+- Git push output confirmed evidence checkpoint `3666be626` and registration `e3d4a3fc6`
+  pushed to `docs/ceo-seeker-journey-20261222-8fac`. The audit/registration delta changes
+  no runtime code; incoming main changes are not this audit's implementation.
+- At **2026-12-22T14:44:39Z**, REST `POST /repos/ayodhyamohanthy/skipwaitmanus/pulls`
+  returned **403, API rate limit exceeded**. **No PR was created**; auto-merge is
+  unavailable and required CI for this docs branch is **unverified / not run**.
+  The earlier 13:52 UTC coordination-comment attempt also returned 403 and was not delivered.
+- D-1122 was unique at the last full fetched-ref scan, not guaranteed unique afterward.
+  The focus-return row remains `todo` on this branch only, not merged into main or
+  claimable yet. Registration and merge checks prove no runtime repair or release.
+- Resume as **`GPT-6.1 Sol · 8fac`**, on the same docs branch. When GitHub quota permits,
+  refresh `origin/main`, decision-ID uniqueness and overlap/ownership; create the protected
+  docs PR and enable auto-merge subject to green required CI. Do not mark runtime work
+  done. Then rerun the current-instruction preflight and claim using that exact identity.
+  No repeated API reads or polling are authorized by this handoff.

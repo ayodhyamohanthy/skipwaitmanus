@@ -121,6 +121,9 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentCompanyClaimSendResponseSchema,
+  agentCompanyClaimConfirmResponseSchema,
+  agentCompanyClaimDashboardSchema,
   agentPersonalInviteResponseSchema,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
@@ -145,6 +148,7 @@ import {
   type AgentCompanyAlertView,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import { CompanyClaimError, companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
 import type { TwoSidedScoringSummaryResult } from "./twoSidedScoringService";
 import type { SupplyRewardSummary } from "../shared/supplyReward";
@@ -694,6 +698,20 @@ export type SeekerAgentRouteDeps = {
       jobFunction: string | null;
       alreadyRecorded: boolean;
     }>;
+  };
+  /**
+   * D-443 (2), D-1032 (AGENT-ACT-company-claim): the person's own company-claim store and feature
+   * gate (`companyClaimEnabled`, `sendCompanyClaimLink`, `confirmCompanyClaim`,
+   * `loadCompanyClaimDashboard`), always on the grant owner's user id; the work-email,
+   * deliverable-domain, directory, per-user/per-domain/global caps, 10-minute single-use token
+   * and aggregate-only projection stay single-sourced with the person's own /api/company-claim
+   * routes. Optional so an older caller answers 503 until wired.
+   */
+  companyClaim?: {
+    enabled: () => boolean;
+    send: typeof sendCompanyClaimLink;
+    confirm: typeof confirmCompanyClaim;
+    dashboard: typeof loadCompanyClaimDashboard;
   };
   /**
    * D-443 (2), D-983 (AGENT-ACT-personal-invite): the person's own personal invite link store
@@ -4517,6 +4535,117 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+  });
+
+  // ---- AGENT-ACT-company-claim (D-443 (2), D-1032): the person's own company claim and dashboard ----
+  // Same company-claim store, validation, caps, 10-minute single-use token and aggregate-only
+  // dashboard projection as the person's own /api/company-claim/* routes. Sending and confirming
+  // need the `send` scope; reading the claimed aggregate dashboard takes any live grant. Audit
+  // detail never includes the email, token, domain or slug.
+  const companyClaimLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const companyClaimFlagOn = () => (deps.companyClaim ? deps.companyClaim.enabled() : true);
+  const COMPANY_CLAIM_DETAIL_MESSAGE = "Check the verification details and try again";
+  const companyClaimEmailBody = z.object({ email: z.string().email().max(320) }).strict();
+  const companyClaimTokenBody = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+  const companyClaimSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
+  const companyClaimUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.companyClaimUnavailable });
+
+  app.post("/api/agent/v1/company-claim/send", companyClaimLimit, async (req, res) => {
+    const action = "agent.company_claim_send";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!companyClaimFlagOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyClaimScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyClaimScope });
+    }
+    const parsed = companyClaimEmailBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: COMPANY_CLAIM_DETAIL_MESSAGE });
+    }
+    if (!deps.companyClaim) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return companyClaimUnavailable(res);
+    }
+    try {
+      const result = await deps.companyClaim.send(grant.userId, parsed.data.email);
+      const view = agentCompanyClaimSendResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      if (error instanceof CompanyClaimError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.status >= 500 ? "failure" : "denied" });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return companyClaimUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/company-claim/confirm", companyClaimLimit, async (req, res) => {
+    const action = "agent.company_claim_confirm";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!companyClaimFlagOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyClaimScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyClaimScope });
+    }
+    const parsed = companyClaimTokenBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: COMPANY_CLAIM_DETAIL_MESSAGE });
+    }
+    if (!deps.companyClaim) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return companyClaimUnavailable(res);
+    }
+    try {
+      const result = await deps.companyClaim.confirm(grant.userId, parsed.data.token);
+      const view = agentCompanyClaimConfirmResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      if (error instanceof CompanyClaimError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.status >= 500 ? "failure" : "denied" });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return companyClaimUnavailable(res);
+    }
+  });
+
+  app.get("/api/agent/v1/company-claim/dashboard/:slug", companyClaimLimit, async (req, res) => {
+    const action = "agent.company_claim_dashboard_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!companyClaimFlagOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = companyClaimSlugSchema.safeParse(req.params.slug ?? "");
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: COMPANY_CLAIM_DETAIL_MESSAGE });
+    }
+    if (!deps.companyClaim) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return companyClaimUnavailable(res);
+    }
+    try {
+      const result = await deps.companyClaim.dashboard(grant.userId, parsed.data);
+      const view = agentCompanyClaimDashboardSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      if (error instanceof CompanyClaimError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.status >= 500 ? "failure" : "denied" });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return companyClaimUnavailable(res);
     }
   });
 

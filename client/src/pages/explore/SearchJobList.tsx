@@ -28,7 +28,7 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
                 {markers.has(job.applyUrl) ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
-                <GoalButton variant="outline" onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
+                <GoalButton variant="outline" aria-label={`Ask for a referral for ${job.title} at ${job.companyName}`} onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
               </div>
             </li>
           ))}
