@@ -9,7 +9,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { JobsResultsResponse } from "@shared/jobsResults";
-import { SEARCH_JOB_LIMIT, type SearchJobLink } from "@shared/search";
+import { SEARCH_JOB_LIMIT, type SearchJobHit, type SearchJobLink } from "@shared/search";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import type { UniversalSearchState } from "./universalSearch";

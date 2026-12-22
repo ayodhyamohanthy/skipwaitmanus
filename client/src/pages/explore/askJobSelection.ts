@@ -14,9 +14,10 @@ import type { SearchJobHit } from "@shared/search";
  * hit does not carry a source row, department or level and inventing them would
  * be fake data (D-086, D-087).
  */
-export type AskJobSelection = Pick<CatalogJob, "id" | "title" | "applyUrl">;
+export type AskJobSelection = Pick<CatalogJob, "id" | "title" | "applyUrl">
+  & Partial<Pick<CatalogJob, "locations" | "rawLocation" | "level">>;
 
 /** The selection for a result row the seeker pressed "Ask for a referral" on. */
 export function askJobFromSearchHit(hit: SearchJobHit): AskJobSelection {
-  return { id: hit.id, title: hit.title, applyUrl: hit.applyUrl };
+  return { id: hit.id, title: hit.title, applyUrl: hit.applyUrl, locations: hit.locations };
 }

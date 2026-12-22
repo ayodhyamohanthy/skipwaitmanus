@@ -6,6 +6,7 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import type { JobLevel } from "@shared/jobCatalog";
+import type { SearchJobHit } from "@shared/search";
 import { jobsResultsPageOffset, jobsResultsPageSchema, jobsResultsPagination, type JobsResultsEmploymentType } from "@shared/jobsResults";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
