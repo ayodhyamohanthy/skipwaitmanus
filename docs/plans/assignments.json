@@ -35890,7 +35890,7 @@
       "tier": 2,
       "lane": "refer-workspace-nav-touch-targets",
       "branch": "agent/queue/refer-workspace-nav-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1092",
       "dependsOn": [],
       "epic": "ROADMAP",
