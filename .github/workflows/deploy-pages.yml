@@ -234,18 +234,18 @@ jobs:
           fi
           echo "::notice::The preview passed its smoke test"
 
-      - name: Promote the preview to production
+      # Cloudflare's own documentation is explicit that a preview deployment is not a valid rollback target, so the
+      # promotion is a Direct Upload of the same tested output to the production branch: identical bytes to the
+      # preview that just passed, published only after it passed.
+      - name: Publish the tested output to production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          DEPLOYMENT_ID: ${{ steps.preview.outputs.id }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
-          code=$(curl -sS -o promote-response.json -w '%{http_code}' -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/skipwait/deployments/$DEPLOYMENT_ID/rollback")
-          cat promote-response.json
-          if [ "$code" != "200" ]; then echo "::error::Cloudflare refused to promote deployment $DEPLOYMENT_ID (HTTP $code)"; exit 1; fi
-          echo "::notice::Promoted deployment $DEPLOYMENT_ID to production"
+          npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
+          echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
 
       - name: Verify live site carries the deployed commit
         env:
