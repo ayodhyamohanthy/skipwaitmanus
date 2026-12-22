@@ -838,7 +838,7 @@
       "tier": 1,
       "lane": "release-readiness",
       "branch": "agent/queue/p0-2509-readiness",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
