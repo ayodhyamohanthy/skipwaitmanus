@@ -223,3 +223,22 @@ describe("a stale sitemap URL follows one canonical hop", () => {
     expect(canonicalJobUrl("https://careers.wipro.com/job/../../admin", WIPRO)).toBeNull();
   });
 });
+
+describe("Capgemini is admitted on its own robots and its own page title", () => {
+  it("reads a Capgemini posting and drops the /services/ path its robots disallows", async () => {
+    resetSitemapCachesForTests();
+    const host = "careers.capgemini.com";
+    const job = "https://careers.capgemini.com/job/Gda%C5%84sk-Senior-Data-Engineer-%28AWS%29/1433484733/";
+    const fetchImpl = (async (url: string) => {
+      if (url === `https://${host}/robots.txt`) return new Response(ROBOTS, { status: 200 });
+      if (url === `https://${host}/sitemap.xml`) return new Response(sitemap([job, `https://${host}/services/recruiting/v1/jobs`]), { status: 200 });
+      if (url === job) return new Response('<html><head><title>Senior Data Engineer (AWS) Job Details | Capgemini</title></head><body></body></html>', { status: 200 });
+      return new Response("not found", { status: 404 });
+    }) as unknown as Parameters<typeof fetchSitemapJobBoard>[1]["fetchImpl"];
+    const result = await fetchSitemapJobBoard({ provider: "sitemap", boardToken: host }, { fetchImpl, budget: 5 });
+    expect(result.ok && result.jobs).toEqual([{
+      externalId: "1433484733", title: "Senior Data Engineer (AWS)", rawLocation: null, locations: [],
+      workMode: "unknown", department: null, applyUrl: job, snippet: "", publishedAt: null,
+    }]);
+  });
+});

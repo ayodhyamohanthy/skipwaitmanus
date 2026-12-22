@@ -132,6 +132,20 @@ export function cursorOfEtag(etag: string | null | undefined): number {
 
 export type SitemapJobFacts = { title: string; country: string | null; location: string | null };
 
+/** The entities a posting title actually carries, decoded twice because some templates double-encode them
+ *  ("Category &amp;amp; Brand Planner", measured on Capgemini 22 Dec 2026). */
+function decodeEntities(value: string): string {
+  const once = (text: string) => text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .trim();
+  return once(once(value));
+}
+
 /**
  * Title, country and location out of a SuccessFactors posting page, which is server-rendered. The title is the
  * document title with its " Job Details | Employer" suffix removed; the country and the location are the header's
@@ -141,11 +155,14 @@ export type SitemapJobFacts = { title: string; country: string | null; location:
 export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
   const text = String(html ?? "");
   const rawTitle = /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim() ?? "";
-  const title = rawTitle.replace(/\s+(?:Job Details|Jobs?|Careers?)\s*\|.*$/i, "").replace(/\s*\|\s*.*$/, "").trim();
+  const title = decodeEntities(rawTitle.replace(/\s+(?:Job Details|Jobs?|Careers?)\s*\|.*$/i, "").replace(/\s*\|\s*.*$/, ""));
   if (!title) return null;
-  const spans = Array.from(text.matchAll(/<span[^>]*class="[^"]*rtltextaligneligible[^"]*"[^>]*>([^<]{1,120})<\/span>/gi)).map(match => match[1].trim()).filter(Boolean);
+  const spans = Array.from(text.matchAll(/<span[^>]*class="[^"]*rtltextaligneligible[^"]*"[^>]*>([^<]{1,120})<\/span>/gi)).map(match => decodeEntities(match[1])).filter(Boolean);
   const country = spans[0] ?? null;
-  const location = spans[1] ? spans[1].replace(/^\|\s*/, "").trim() || null : null;
+  const second = spans[1] ? spans[1].replace(/^\|\s*/, "").trim() : "";
+  // A second span that is only digits is a postal code, not a place: Capgemini's header gives "India" then "600148".
+  // Storing that as a location would put a number where a city belongs, so it is dropped and the country is kept.
+  const location = second && !/^\d[\d\s-]*$/.test(second) ? second : null;
   return { title, country, location };
 }
 
