@@ -18,7 +18,9 @@ describe("health planes",()=>{
  });
  it("latency is diagnostic: best of 3 round trips, cached, null when the DB fails, never touches readiness",async()=>{
   let calls=0;const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>false,lastError:()=>undefined,dbPing:async()=>{calls++;return 1}});
-  const a=await request(app).get("/api/health/latency");expect(a.status).toBe(200);expect(typeof a.body.dbRoundTripMs).toBe("number");expect(a.body.samplesMs).toHaveLength(3);expect(a.body.lowerCaseTableNames).toBe(1);
+  const a=await request(app).get("/api/health/latency");expect(a.status).toBe(200);expect(typeof a.body.dbRoundTripMs).toBe("number");expect(a.body.samplesMs).toHaveLength(3);
+  // A-11: the public diagnostic never names a database setting.
+  expect(a.body).not.toHaveProperty("lowerCaseTableNames");expect(JSON.stringify(a.body)).not.toMatch(/lowerCaseTableNames/i);
   await request(app).get("/api/health/latency");expect(calls).toBe(3);
   const bad=express();registerHealthRoutes(bad,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("mysql://secret")}});
   const b=await request(bad).get("/api/health/latency");expect(b.status).toBe(200);expect(b.body.dbRoundTripMs).toBeNull();expect(JSON.stringify(b.body)).not.toMatch(/mysql|secret/);
