@@ -477,8 +477,14 @@ export function createGroupNotificationStore(db: GroupNotificationDb): GroupNoti
           return { status: "preferences" };
         }
         const dayStart = new Date(input.dayStart);
-        const conflicting = recipientRows.some(row => Number(row.id) !== input.id
-          && row.attempts > 0 && row.updatedAt.getTime() >= dayStart.getTime());
+        // D-060: an obligation that may already have reached the provider today reserves the recipient's day, and
+        // that includes this row's own earlier attempt. A send whose acknowledgement was lost leaves the row
+        // `unknown`, so re-claiming it the same UTC day sends a second activation email; a `failed` attempt sent
+        // nothing and may retry today.
+        const reservesDay = (row: typeof current) => row.attempts > 0
+          && row.updatedAt.getTime() >= dayStart.getTime()
+          && (Number(row.id) !== input.id || row.providerState === "unknown" || row.providerState === "accepted");
+        const conflicting = recipientRows.some(reservesDay);
         if (conflicting) {
           const next = new Date(input.dayEnd);
           await tx.update(groupPlanEmailOutbox).set({ nextAttemptAt: next, updatedAt: at }).where(and(

@@ -510,6 +510,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
   });
 
+  it("documents the agent ATS receipt-proof routes on the grant REST surface and the truthful acting sentence (D-443, AGENT-ACT-ats-proof)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and uploading that person's own ATS receipt proof through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/ats-consent/withdraw"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/ats-proof`");
+    expect(line).toContain("GET /api/agent/v1/requests/<id>/ats-proof");
+    expect(line).toContain("returns the grant owner's own receipt status");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("POST /api/agent/v1/requests/<id>/ats-proof");
+    expect(line).toContain("needs the `send` scope");
+    expect(line).toContain("raw original `.eml` bytes (up to 1 MB, `Content-Type: message/rfc822`)");
+    expect(line).toContain("same owner scope, accepted-request rule, block check, DKIM and template verifier, globally unique digest and four-field record as the person's own conversation badge");
+    expect(line).toContain("the audit log records only the request id and outcome or refusal reason, never the raw email bytes");
+    expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
+  });
+
   it("documents the agent verified-employers routes and the truthful acting sentence (D-443, D-858)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

@@ -93,7 +93,9 @@ describe("verified employee opportunity post", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const toggle = (await screen.findByLabelText(/Show my first name/)) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
-    const footerCopy = screen.getByText(/Your company is confirmed only when you publish/).textContent ?? "";
+    const footerCopy = screen.getByText(/Your company comes from your confirmed work email/).textContent ?? "";
+    // The old line said the company is confirmed at publish time; verification happens before the form.
+    expect(footerCopy).not.toContain("confirmed only when you publish");
     expect(footerCopy).toContain("Your name and work email never appear on the card.");
     expect(footerCopy).not.toContain("Your first name appears on the card.");
     fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/design" } });
@@ -111,7 +113,9 @@ describe("verified employee opportunity post", () => {
     fireEvent.change(screen.getByLabelText("Role or job title"), { target: { value: "Product Designer" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByLabelText(/Show my first name/));
-    const footerCopy = screen.getByText(/Your company is confirmed only when you publish/).textContent ?? "";
+    const footerCopy = screen.getByText(/Your company comes from your confirmed work email/).textContent ?? "";
+    // The old line said the company is confirmed at publish time; verification happens before the form.
+    expect(footerCopy).not.toContain("confirmed only when you publish");
     expect(footerCopy).toContain("Your first name appears on the card. Your last name and work email never appear.");
     expect(footerCopy).not.toContain("Your name and work email never appear on the card.");
     fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/design" } });

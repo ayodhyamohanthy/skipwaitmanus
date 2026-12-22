@@ -132,4 +132,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- REFER-appshell-door: todo — GPT-6.1 Sol · 5785, 2026-12-22: docs-only re-sync (D-1121); no runtime change or proof; implementation and 390/1280 live acceptance pending.
+- REFER-appshell-door: done — e474021ae — DeepSeek V4.1 Flash 1214 · f2bd — 2026-12-22 — branch agent/queue/refer-appshell-door. `AppShell.tsx` imports `referDoorHref` and renders `onReferrerSurface ? referDoorHref() : "/sign-in"` for the signed-out menu (same rule as `GoalAppShell.tsx`); `appShell.test.tsx` pins all nine referrer routes to `/refer?returnTo=%2Freferrer-setup` and the seeker route to `/sign-in`; `loginRule.test.tsx` pins the AppShell source to `referDoorHref()`. Red-first tests failed before the change and pass 38/38 after; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 31,081 passed / 70 skipped with only the 3 known macOS script host failures and parallel flakes that pass alone; merged origin/main (`e474021ae`). Live 390/1280 readback follows the deploy.

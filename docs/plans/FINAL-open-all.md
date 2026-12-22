@@ -37,7 +37,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `PRIVACY-erasure-release` (owner; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
-| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111, draft) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-release` (D-939, owner) |
+| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111 — `MERGEABLE`, checks `SUCCESS`, still a draft because its row is the owner's) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-build` (D-1126, todo: land the entry point behind the off switch), then `FREE-credits-card-release` (D-939, owner: the flip after the Chargebee TEST-site QA and the owner's yes) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -92,6 +92,8 @@ After `D-048-K-kit-company-claim-signin` lands:
 
 ### 4.1 `QA-device-cloud` (Tier 2)
 **Before dispatch**, confirm in the selected provider that sensitive inputs and cookies are masked, recording and diagnostic logs are disabled, and the entitlement is free or hard-capped with no possible charge. The runner requests these privacy settings but does not verify provider artifacts. No spend, checkout or payment (D-065).
+
+**The two journeys that matter run by themselves** (`.github/workflows/live-qa-devices-live.yml`, owner instruction 23 Dec 2026: "after a deploy to production and nightly"): on every successful Deploy Web (Cloudflare Pages) run on `main` (the `quick` tier: one large iPhone and one large Android phone), nightly at 01:17 IST (the `full` tier: small and large iPhone, small and large Android, and a tablet), and by hand with either tier. Devices are resolved from the provider's own device list on every run (`scripts/browserstack-devices.mjs resolve`), and the sessions run one at a time, so a run needs one parallel slot and one wave per device. A seeker signs in at `/reviewer-sign-in`, searches Wipro, opens the company and sends a referral ask; the same device session then signs in as the demo referrer, opens `/inbox` and accepts that ask; the run releases the acceptance and withdraws the ask so the sandbox is left as it was found. Each step asserts the page rendered and the journey reached its end state, and the first break takes a screenshot, attaches it to the test and fails. The journeys are ordinary Playwright tests in `e2e/devices/` (`production-journeys.devices.ts`, config `playwright.devices.config.ts`) and BrowserStack Automate is only the browser (`deviceCloud.ts`), so there is no second driver to keep in step with the suite. Never on push or pull_request. `scripts/browserstack-devices.mjs` runs first and refuses the run before any session exists unless the plan reports a free parallel slot and enough minutes, so the leg cannot charge the account (D-065); the same script prints the build's sessions and dashboard links into the job summary. The manual modes below stay for what Playwright cannot do on a device: the share sheet, paste and the native passkey prompt.
 
 **Run manually** from Actions → Live QA (real devices) (`.github/workflows/live-qa-devices.yml`) on `main`. Choose `browserstack` (default) or `lambdatest` (explicit fallback), then `requests` (default), `native`, `passkeys` or `all`. Set `free_confirmed` only after the checks above. It defaults to false and blocks provider contact until confirmed. Node runs Android Chrome and iOS Safari sequentially.
 
@@ -381,3 +383,75 @@ in §5.10 is corrected by D-1034 (PR #4215 merged and done, no `VITE_CLARITY_PRO
   `import.meta.env.VITE_PLAN_FAMILY_V2 !== "false"` (`client/src/lib/planFamilyFlag.ts:11`), so the banded PlansV2
   page is on in production; `.env.example`'s `false` is a local example only, and the server helper
   `planFamilyV2Enabled` (`shared/planFamily.ts:195`) has no callers.
+
+### 5.12 December 22 recount: every off switch still has a finishing row, and one finishing row held its own build hostage (D-1126)
+
+A recount on main `e623838a9` of the same switch set §5.11 covered — the `= false` constants in `shared/`, `server/`
+and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example`
+string switches, the `server/billingSettings.ts` flags and the client `VITE_*` flags — again finds **no switched-off
+feature without a finishing row or a recorded deliberate-off decision**. The recount also crossed every `*_ENABLED`
+name read in code (97 of them) against the board and the register: the only three no row and no decision names are
+`BETA_NOTICE_ENABLED` (`client/src/lib/betaNotice.ts:8`, owner-ordered on), `COMPANY_DISCOVERY_ENABLED`
+(`server/companyDiscovery.ts:21`, on) and `PUSH_ROUTES_ENABLED` (`server/pushNotificationRoutes.ts:183`, which is
+`WEB_PUSH_ENABLED`, already covered by `PUSH-notifications`). Every `import.meta.env.VITE_*` the client reads is set
+by the Pages build except `VITE_ASK_LEVEL_COST` (deliberately off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's
+not-a-dark-switch note). So no new row is needed for a dark switch.
+
+**The defect this recount did find is in a finishing row, not a switch.** `FREE-credits-card-release` (D-939) parks
+the D-219 (3) verified-card rule at `owner` as one indivisible unit, and its own packet makes the owner's yes
+conditional — "after the client entry point is restored and the Chargebee TEST-site QA passes". Neither precondition
+is reachable while the row is the owner's alone: the entry point was removed in D-127's goal-UI migration
+(`93003de21`), the restored build sits green and `MERGEABLE` on PR #4111 as a **draft nobody may land**, and the
+TEST-site QA cannot run before the screen ships. D-1126 splits the row along the line the packet already draws:
+`FREE-credits-card-build` (Tier 2, todo) lands the entry point behind the off switch now, and the release row keeps
+`owner` for the flip alone. This is the same shape as §5.10's Clarity finding — a finishing row that is "open" for a
+reason the board cannot show — and it is worth checking for in the other `owner` rows: each one's packet should be
+read for a precondition that is itself a build.
+
+- Finishing rows still open after D-1126: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner),
+  `PAYFORWARD-ui-release` (todo), `FREE-credits-card-build` (todo) then `FREE-credits-card-release` (owner, the flip),
+  `PRIVACY-erasure-release` (owner, its two recovery children are landed — the picker counts both done through their
+  merged branch pull requests), `PUSH-notifications` (owner), `REACH-dashboard` (owner), `REASONS-coach-release`
+  (owner), `D-057-referrer-continuity.release` (owner), `.employment-release` (todo), `GROUP-release` (owner),
+  `QA-demo-test-billing-release` (owner), `ANALYTICS-clarity-live` (owner, D-1034).
+
+### 5.13 December 23 recount: no dark switch, and every owner-row precondition is owner-only (D-481, D-1126)
+
+A recount on main `c528fe8c7` of the same switch set §5.11 and §5.12 covered — the `= false` constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` string switches, the `server/billingSettings.ts` flags and the client `VITE_*` flags — again finds
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. The only `false` values in
+production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design) and `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN`
+(`GROUP-release`, owner). The off code constants are `AGENT_PAYMENT_GRANTS_ENABLED` (`AGENT-PAY-release`, owner),
+`WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+(`PAYFORWARD-ui-release`, todo), `CREDIT_PACKS_ON_SALE` and `PASS_SALES_ENABLED` (deliberate off, D-219),
+`REVERSE_TRIAL_ON_OFFER` (deliberate off, D-051), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD`
+(`FREE-credits-card-build` todo then `FREE-credits-card-release` owner), `ERASURE_COMPLETION_ENABLED`
+(`PRIVACY-erasure-release`, owner), `WEB_PUSH_ENABLED` (`PUSH-notifications`, owner), `REACH_TELEMETRY_ENABLED`
+(`REACH-dashboard`, owner), `REASONS_COACH_ENABLED` (`REASONS-coach-release`, owner),
+`REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` (`D-057-referrer-continuity.release` owner and
+`.employment-release` todo), `REFERRER_PURCHASES_ENABLED` (deliberate off, D-219 (7)) and
+`REFERRER_ACCEPT_REWARDS_ENABLED` (deliberate off, D-055). The switches added since the Dec 22 recount
+(`TRUST_SCORING_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `COMPANY_SEO_ENABLED`, `COMPANY_DEMAND_PUBLIC_ENABLED`,
+`COMPANY_JOBS_ENABLED`) are all `true`.
+
+**The owner-row precondition check §5.12 asked for: every remaining precondition is owner-only.** Reading the packet
+of each of the 19 `owner` rows: `JOBS-index-seed-boards-5` (Firecrawl credits), `PRIVACY-erasure-release` (the
+founder's Clarity/Sentry/Chargebee disposition and the disposable test account), `ALERTS-whatsapp-release` (Meta
+WhatsApp Business Cloud API account, credentials, template, budget cap and Privacy wording),
+`AGENT-PAY-release` (`AGENT-release` is now live — `SKIPPIE_AGENT_ENABLED` and `SKIPPIE_AGENT_AUTOSEND_ENABLED` are
+`true` in `wrangler.jsonc`, and the live `/api/agent/v1/*` routes answer 401 — so the remaining condition is the
+owner's real-money authorization and the Chargebee TEST-site proof path), `PUSH-notifications` (the three
+VAPID/encryption keys, the Privacy review and real-device proof), `REACH-dashboard` (the one owner-reserved Privacy
+sentence in packet §6a), `REASONS-coach-release` (the dated sole-provider/funding/data terms, the five coach-only
+keys and the switch word), `GROUP-release` (activation authority and the exact sales/consent wording),
+`D-057-referrer-continuity.release` (real WorkOS password/inbox and Google attestations), `GROWTH-assistant-listings`
+(the founder submits in the company's name), `EXTENSION-store-publish` (the $5 Chrome Web Store fee),
+`BILLING-checkout-host` (a live checkout on `billing.skipwait.me` and Razorpay's written approval),
+`QA-verify-fixed-bug-issues` (the Google account picker on Android), `QA-demo-test-billing-release` (the TEST-site
+secrets and webhook endpoint; its build dependency `QA-demo-test-billing-parts` is done), `LEGAL-banded-plans-copy`
+(owner legal text), `AUTH-reset-two-emails` (the WorkOS Password reset URL and switching off the WorkOS reset email),
+`FREE-credits-card-release` (the flip alone; its build row `FREE-credits-card-build` is todo and in progress),
+`P1-job-source-create-bounded` (one admin session POST for a slow board; the bounded read, 422 timeout and 500 JSON
+are merged and unit-tested) and `ANALYTICS-clarity-live` (the public Clarity project id secret). No owner row has a
+build precondition left; no new row is needed.
