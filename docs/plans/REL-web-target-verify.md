@@ -105,3 +105,7 @@ migration, switch, price, money, login, identity, privacy or legal-text change.
 - Live readback after the first Pages run with the step: the run's head commit carries
   `release/web-target` = the deployed target, the picker's light 5 reads green, and a
   release-verify run sets `release/verified` on the deployed target.
+
+## Status
+
+- REL-web-target-verify: in progress — new-provider-18/deepseekv4.1-flash-1214 · d45b — 2026-12-22 — branch agent/queue/rel-web-target-verify
