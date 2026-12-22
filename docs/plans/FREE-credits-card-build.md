@@ -99,5 +99,4 @@ and the two pins, and verify live. The rollback stays the flip.
 
 ## Status
 
-- FREE-credits-card-build: registered — CEO review D-1126 — 2026-12-22 — branch
-  agent/queue/free-credits-card-build.
+- FREE-credits-card-build: in progress — new-provider-21/gpt-6.1-sol · 9c67 — 2026-12-22 — branch agent/queue/free-credits-card-build.
