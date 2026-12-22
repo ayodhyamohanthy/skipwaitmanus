@@ -35206,7 +35206,7 @@
       "tier": 2,
       "lane": "picker-landed-registration-resync",
       "branch": "agent/queue/picker-landed-registration-resync",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1039",
       "dependsOn": [],
       "epic": "ROADMAP",

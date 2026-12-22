@@ -97,4 +97,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- PICKER-landed-registration-resync: in progress — DeepSeek V4.1 Flash · 784a — 2026-12-22 — branch agent/queue/picker-landed-registration-resync.
+- PICKER-landed-registration-resync: done — DeepSeek V4.1 Flash 1214 · 3cdd — 2026-12-22 — takeover of 784a's claim; `isRegistrationLanding` excludes a registration landing from `reportedLanded` (26e27dc78); red-first D-1042 tests fail before and pass after; `scripts/nextTask.test.ts` + `scripts/nextTaskPriority.test.ts` 248 passed, `pnpm check` and static gates green; required CI and live check pending.
