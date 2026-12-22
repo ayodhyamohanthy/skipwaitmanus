@@ -33710,7 +33710,7 @@
       "tier": 2,
       "lane": "picker-merged-pr-resync",
       "branch": "agent/queue/picker-merged-pr-resync",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-986",
       "dependsOn": [
         "PICKER-bug-fix-lookup",
