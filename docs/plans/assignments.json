@@ -35035,7 +35035,7 @@
       "tier": 2,
       "lane": "agent-act-company-claim",
       "branch": "agent/queue/agent-act-company-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1032",
       "dependsOn": [],
       "epic": "ROADMAP",
