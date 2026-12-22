@@ -328,10 +328,10 @@ export function createDrizzleJobsIndexStore(deps: {
               continue;
             }
             const winner = await db.select({ companyId: companyJobSources.companyId }).from(companyJobSources)
-              .where(and(eq(companyJobSources.provider, input.provider), eq(companyJobSources.boardToken, input.boardToken))).limit(1);
+              .where(and(eq(companyJobSources.provider, input.source.provider), eq(companyJobSources.boardToken, input.source.boardToken))).limit(1);
             if (winner[0]) {
               const domains = await db.select({ domain: companyDomains.domain }).from(companyDomains).where(eq(companyDomains.companyId, winner[0].companyId));
-              return domains.some(row => row.domain === input.domain) ? "already_indexed" : "conflict";
+              return domains.some(row => row.domain === input.company.domain) ? "already_indexed" : "conflict";
             }
             throw error;
           }
