@@ -758,4 +758,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`/jobs` also reads `loc=<place>` from a link as a ranked place while its own Location filter stays strict");
     expect(line).toContain("`/api/jobs/results` accepts `location=<place>` to filter and `loc=<place>` to rank jobs there first without filtering the rest out");
   });
+
+  it("documents the agent account-session routes and the truthful acting sentence (D-443, AGENT-ACT-account-sessions)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing that person's own signed-in devices and, with the `send` scope, signing one out through the grant surface");
+    expect(acting).toContain("Sign out everywhere else and account deletion stay in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/account/sessions/<id>/revoke"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/account/sessions`");
+    expect(line).toContain("`/account/sessions/<id>/revoke`");
+    expect(line).toContain("`GET /api/agent/v1/account/sessions` returns the grant owner's own active hosted sessions");
+    expect(line).toContain("never a `current` flag, raw user-agent, IP, email or WorkOS subject id");
+    expect(line).toContain("`POST /api/agent/v1/account/sessions/<id>/revoke` needs the `send` scope");
+    expect(line).toContain("same ownership check, pending-proof cancellation, provider revoke and `account.session_revoked` audit record as the person's own Settings -> Account route");
+    expect(line).toContain("returns 404 for an unknown, another person's or already-ended id");
+    expect(line).toContain("\"Sign out everywhere else\" stays in the person's own signed-in session");
+  });
 });
