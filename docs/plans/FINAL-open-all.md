@@ -37,7 +37,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `PRIVACY-erasure-release` (owner; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
-| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111 — `MERGEABLE`, checks `SUCCESS`, still a draft because its row is the owner's) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-build` (D-1125, todo: land the entry point behind the off switch), then `FREE-credits-card-release` (D-939, owner: the flip after the Chargebee TEST-site QA and the owner's yes) |
+| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111 — `MERGEABLE`, checks `SUCCESS`, still a draft because its row is the owner's) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-build` (D-1126, todo: land the entry point behind the off switch), then `FREE-credits-card-release` (D-939, owner: the flip after the Chargebee TEST-site QA and the owner's yes) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -382,7 +382,7 @@ in §5.10 is corrected by D-1034 (PR #4215 merged and done, no `VITE_CLARITY_PRO
   page is on in production; `.env.example`'s `false` is a local example only, and the server helper
   `planFamilyV2Enabled` (`shared/planFamily.ts:195`) has no callers.
 
-### 5.12 December 22 recount: every off switch still has a finishing row, and one finishing row held its own build hostage (D-1125)
+### 5.12 December 22 recount: every off switch still has a finishing row, and one finishing row held its own build hostage (D-1126)
 
 A recount on main `e623838a9` of the same switch set §5.11 covered — the `= false` constants in `shared/`, `server/`
 and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example`
@@ -400,13 +400,13 @@ the D-219 (3) verified-card rule at `owner` as one indivisible unit, and its own
 conditional — "after the client entry point is restored and the Chargebee TEST-site QA passes". Neither precondition
 is reachable while the row is the owner's alone: the entry point was removed in D-127's goal-UI migration
 (`93003de21`), the restored build sits green and `MERGEABLE` on PR #4111 as a **draft nobody may land**, and the
-TEST-site QA cannot run before the screen ships. D-1125 splits the row along the line the packet already draws:
+TEST-site QA cannot run before the screen ships. D-1126 splits the row along the line the packet already draws:
 `FREE-credits-card-build` (Tier 2, todo) lands the entry point behind the off switch now, and the release row keeps
 `owner` for the flip alone. This is the same shape as §5.10's Clarity finding — a finishing row that is "open" for a
 reason the board cannot show — and it is worth checking for in the other `owner` rows: each one's packet should be
 read for a precondition that is itself a build.
 
-- Finishing rows still open after D-1125: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner),
+- Finishing rows still open after D-1126: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner),
   `PAYFORWARD-ui-release` (todo), `FREE-credits-card-build` (todo) then `FREE-credits-card-release` (owner, the flip),
   `PRIVACY-erasure-release` (owner, its two recovery children are landed — the picker counts both done through their
   merged branch pull requests), `PUSH-notifications` (owner), `REACH-dashboard` (owner), `REASONS-coach-release`

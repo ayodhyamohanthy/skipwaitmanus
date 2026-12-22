@@ -1,11 +1,11 @@
-# FREE-credits-card-build: land the D-219 (3) card-validation entry point behind the off switch (D-1125)
+# FREE-credits-card-build: land the D-219 (3) card-validation entry point behind the off switch (D-1126)
 
 | Field | Value |
 |---|---|
 | Task / tier | `FREE-credits-card-build` / Tier 2 |
 | Lane / branch | `free-credits-card-build` / `agent/queue/free-credits-card-build` |
 | Packet | `docs/plans/FREE-credits-card-build.md` |
-| Checked | main `e623838a9`, D-1125 |
+| Checked | main `e623838a9`, D-1126 |
 | Depends on | none |
 | Split from | `FREE-credits-card-release` (Tier 1, `owner`) |
 
@@ -94,10 +94,10 @@ and the two pins, and verify live. The rollback stays the flip.
   `status: "owner"`).
 - PR #4111 (`50304cc9f`, draft, `MERGEABLE`, checks `SUCCESS`): its four files and 88 added test
   lines.
-- Decisions: D-1125, D-939, D-428, D-399, D-520, D-481, D-219 (3), D-079, D-127, D-434 (3),
+- Decisions: D-1126, D-939, D-428, D-399, D-520, D-481, D-219 (3), D-079, D-127, D-434 (3),
   D-153, D-437, D-065, D-082, D-085.
 
 ## Status
 
-- FREE-credits-card-build: registered — CEO review D-1125 — 2026-12-22 — branch
+- FREE-credits-card-build: registered — CEO review D-1126 — 2026-12-22 — branch
   agent/queue/free-credits-card-build.
