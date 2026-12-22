@@ -49,7 +49,9 @@ export const REFRESH_BEHIND = 20;
 export const RECLAIM_MS = 90 * 60 * 1000;
 export const STATUSES = ["todo", "in-review", "done", "architect", "owner"];
 // D-509 (3): `priority` (P0 to P3) is an override and needs `priorityBy`, the decision that set it.
-const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy", "verification"];
+// D-1028: `needsAccess` names the thing a row's closure needs that no agent holds (an admin session, a password, a
+// second person's account) and `needsAccessReason` says what is needed and who is expected to have it.
+const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy", "verification", "needsAccess", "needsAccessReason"];
 /**
  * D-1031 (owner, 21 Dec 2026): a row records what proves it, of what kind, and when, so "is it done" stops being an
  * argument. `kind` is the sort of evidence a person can go and check: a live read of the running product, a named
@@ -955,6 +957,48 @@ export function parseDecisionRegister(markdown) {
   return entries;
 }
 
+/**
+ * decisions files (docs/decisions/README.md, 22 Dec 2026): a decision is `docs/decisions/D-<id>.md` with four
+ * front-matter fields (id, date, status, affects) and a bold title on the first body line. Read one into the
+ * same entry shape parseDecisionRegister returns, so the table and the files are one register.
+ */
+export function parseDecisionFile(text) {
+  const raw = String(text ?? "");
+  const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw);
+  if (!front) throw new Error("decision file has no front matter");
+  const field = key => new RegExp(`^${key}:\\s*(.*)$`, "m").exec(front[1])?.[1]?.trim() ?? "";
+  const id = field("id");
+  if (!/^D-\d{3,}$/.test(id)) throw new Error(`decision file id "${id}" is not D-nnn or D-nnnn`);
+  const date = field("date");
+  if (!REGISTER_DATE.test(date)) throw new Error(`${id}: date "${date}" is not YYYY-MM or YYYY-MM-DD`);
+  const body = raw.slice(front[0].length);
+  const bold = /\*\*([\s\S]+?)\*\*/.exec(body.split(/\r?\n/)[0] ?? "")?.[1];
+  const title = stripInlineMarkdown(bold ?? "").slice(0, TITLE_MAX);
+  if (!title) throw new Error(`${id} has no title`);
+  return { id, number: Number(id.slice(2)), date, title, affects: parseAffectsField(field("affects")) };
+}
+
+/** The task ids in a decision file's `affects:` front matter: a clean comma list of task ids, else none. */
+function parseAffectsField(text) {
+  const clean = String(text ?? "").trim();
+  if (!clean || clean === "—") return null;
+  if (/^none\b/i.test(clean)) return [];
+  const tokens = clean.split(",").map(segment => segment.trim()).filter(Boolean);
+  if (!tokens.length) return null;
+  const isTaskId = token => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(token) && /[A-Z0-9]/.test(token) && !/\.(md|markdown|json|ya?ml|ts|tsx|mjs|js|css|sh)$/i.test(token);
+  return tokens.every(isTaskId) ? tokens : null;
+}
+
+/** The table rows and the moved decision files as one register, in id order; a duplicate id throws. */
+export function mergeDecisionRegister(entries) {
+  const seen = new Set();
+  for (const entry of entries) {
+    if (seen.has(entry.id)) throw new Error(`duplicate ${entry.id} in the decision register`);
+    seen.add(entry.id);
+  }
+  return [...entries].sort((a, b) => a.number - b.number);
+}
+
 /** Every problem with the task list, or [] when it is valid. register: parseDecisionRegister output. */
 export function validateAssignments(doc, packetExists, register = null) {
   const errors = [];
@@ -1006,6 +1050,16 @@ export function validateAssignments(doc, packetExists, register = null) {
         if (!VERIFICATION_KINDS.includes(v.kind)) errors.push(`${at}: verification.kind must be one of ${VERIFICATION_KINDS.join(", ")}`);
         if (typeof v.at !== "string" || !/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(v.at)) errors.push(`${at}: verification.at must be an ISO date`);
       }
+    }
+    // D-1028: a row whose closure needs something no agent holds names the kind and the reason, so the picker ranks
+    // it owner-held instead of handing it out; a reason without the kind (or the reverse) is refused.
+    if (t.needsAccess !== undefined) {
+      if (typeof t.needsAccess !== "string" || !t.needsAccess.trim()) errors.push(`${at}: needsAccess must name what the closure needs (a non-empty string)`);
+      else if (t.needsAccess.length > 80) errors.push(`${at}: needsAccess must be at most 80 characters`);
+      if (typeof t.needsAccessReason !== "string" || !t.needsAccessReason.trim()) errors.push(`${at}: needsAccess needs needsAccessReason naming what is needed and who is expected to have it`);
+      else if (t.needsAccessReason.length > 500) errors.push(`${at}: needsAccessReason must be at most 500 characters`);
+    } else if (t.needsAccessReason !== undefined) {
+      errors.push(`${at}: needsAccessReason needs needsAccess`);
     }
     if (t.note !== undefined && typeof t.note !== "string") errors.push(`${at}: note must be text`);
     if (t.epic !== undefined && (typeof t.epic !== "string" || !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(t.epic))) errors.push(`${at}: epic must be a non-empty identifier (letters, digits, dots or dashes)`);
@@ -1557,6 +1611,10 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // D-134: while a dependency is not done, nobody is handed any work on the task: no build, takeover, make-green,
     // review, fix, packet or landing. It is reworked or continued once the dependency is live.
     if (unmetOf(v).length) return skip(v, `waits for ${unmetOf(v).join(", ")}`);
+    // D-1028: a row whose closure needs something no agent holds (an admin session, a password, a second person's
+    // account) is owner-held for hand-out purposes: not handed out as ordinary work, and the pick says what it
+    // waits for. Clearing the field hands it out again with no other change.
+    if (v.task.needsAccess) return skip(v, `waits for ${v.task.needsAccess}: ${v.task.needsAccessReason}`);
     if (v.blockWaitingForEvidence) return gate(`${v.task.id} was reported blocked; waiting for new evidence or 24h`, { blocked: true });
     // D-942: a latest landed report with the assignment row still not done is re-synced (docs only, D-202's lane).
     if (landedReportStale(v)) return landedResync(v);
@@ -1702,7 +1760,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // a branch somebody is pushing to, or one with a pull request already, is theirs and is passed over.
   const aheadPick = () => {
     const parkedDep = v => unmetOf(v).some(d => byId.get(d)?.task.status === "owner");
-    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || landedReportStale(v)) && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
+    // D-1028: a row whose closure needs access no agent holds is owner-held, never built ahead either.
+    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || landedReportStale(v)) && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
     for (const v of [...held.filter(v => !parkedDep(v)), ...held.filter(parkedDep)]) {
       const ahead = unmetOf(v);
       const writer = v.arch ? holderOf(v.arch, v.task.id) : null;
@@ -1720,7 +1779,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // review, fix or landing until it returns to `todo`, and a block stands until it is cleared. A row with a pull
     // request is already built and is passed over; a live branch is its holder's, who resumes it here.
     const parkedOf = v => (v.task.status === "owner" ? "owner" : v.blockWaitingForEvidence ? "blocked" : null);
-    const parked = view.filter(v => (!only || v.task.id === only) && !v.done && !avoid.has(v.task.id) && typeof v.task.packet === "string" && parkedOf(v));
+    const parked = view.filter(v => (!only || v.task.id === only) && !v.done && !v.task.needsAccess && !avoid.has(v.task.id) && typeof v.task.packet === "string" && parkedOf(v));
     for (const v of [...parked.filter(v => parkedOf(v) === "owner"), ...parked.filter(v => parkedOf(v) === "blocked")]) {
       const why = parkedOf(v) === "owner" ? "it waits for the owner" : `it is blocked (${reportWhy(v.said)})`;
       // D-202: an out-of-sync row is never built, and a stale owner row stays with the owner (not even a re-sync).
@@ -1747,9 +1806,9 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
       const dep = byId.get(d);
       // PICKER-empty-landing (issue #3164): a pull request that changes no file has nothing about to land.
       if (!dep?.pr || dep.ci !== "green" || dep.statusOnly || dep.emptyPull) return false;
-      return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && unmetOf(dep).length === 0;
+      return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && !dep.task.needsAccess && unmetOf(dep).length === 0;
     };
-    const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
+    const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
     for (const v of view) {
       if ((only && v.task.id !== only) || v.done || !v.pr || !v.info || !withheld(v) || avoid.has(v.task.id) || staleOf(v) || !quiet(workAt(v))) continue;
       const behind = behindOf(v);
@@ -1880,6 +1939,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
 /** D-085: one task's stage that this agent holds, if any: a continue, a blocked wait, or null. */
 function ownStage(v, claimant) {
   if (v.blockWaitingForEvidence) return null;
+  // D-1028: a row that needs access no agent holds is owner-held for hand-out purposes, even to its holder.
+  if (v.task.needsAccess) return null;
   // D-412 (3): a status-only pull request has no review, fix or landing to continue; only its builder's build below.
   // PICKER-empty-landing (issue #3164): the same holds for a pull request whose own commits change no file.
   if (v.open && v.pr && !v.statusOnly && !v.emptyPull && needsReview(v) && v.lock) {
@@ -2118,6 +2179,9 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     // keeps its done state and carries reportGap for the audit board.
     if (v.done) state = v.reportGap === "landed-report-not-done" ? "stale (landed report)" : "done";
     else if (stale) state = `re-sync (${stale})`;
+    // D-1028: a row whose closure needs access no agent holds is owner-held: still open, still counted, and its
+    // state names what it waits for rather than leaving it in the claimable count.
+    else if (task.needsAccess) state = "needs-access";
     else if (task.status === "owner") state = "owner";
     else if (task.status === "in-review") state = "in-review";
     else if (task.dependsOn.some(d => !doneIds.has(d))) state = "waiting";
@@ -2135,7 +2199,7 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     // A built task (or a held packet) that waits for a dependency keeps its colour: red when its CI or team says so, else in progress.
     const waitingBuilt = state === "waiting" && (v.open || archHeld);
     const health = state === "done" ? "done"
-      : state === "owner" ? "owner"
+      : state === "owner" || state === "needs-access" ? "owner"
       : waitingBuilt ? ((pr && v.ci === "red") || said?.status === "red" || said?.status === "blocked" ? "red" : "progress")
       : state === "pr-red" || state === "quiet" || said?.status === "red" || said?.status === "blocked" ? "red"
       : state === "pr-green" ? (!review || review === "passed" || review === "landing" ? "green" : "progress")
@@ -2148,6 +2212,8 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       ...(level ? { priority: level.level, priorityRule: level.rule } : {}),
       ...(v.said?.status === "blocked" ? { blockAgeHours: Math.max(0, Math.floor((now - v.said.at) / HOUR)), blockWaitingForEvidence: v.blockWaitingForEvidence } : {}),
       ...(task.epic ? { epic: task.epic } : {}),
+      // D-1028: the access a row's closure needs, so the board says what it waits for.
+      ...(task.needsAccess ? { needsAccess: task.needsAccess, needsAccessReason: task.needsAccessReason } : {}),
       ...(pr && state !== "done" ? { behindMain: Number.isSafeInteger(behind) && behind >= 0 ? behind : null } : {}),
       // PICKER-empty-landing (issue #3164): an open pull request whose own commits change no file; auto-land never queues it.
       ...(pr && v.emptyPull ? { emptyPull: true } : {}),

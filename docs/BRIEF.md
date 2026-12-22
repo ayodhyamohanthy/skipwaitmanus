@@ -40,7 +40,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Sharing](plans/SHARE-waiting-request.md): released; `REQUEST_SHARING_ENABLED=true`; false=rollback.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback).
-- [Descriptions](plans/SEARCH-every-company.md): off/unverified.
+- [Descriptions](plans/SEARCH-every-company.md): released.
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
 - [Best bets](plans/TOP-features.md) (D-456): on (`BEST_BETS_ENABLED=true`; false=rollback).
 - [Prep](plans/NETWORK-growth-and-zero-begging.md) off.

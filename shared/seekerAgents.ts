@@ -676,6 +676,75 @@ export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
 export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
+/**
+ * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
+ * route lists them — the same device label and timestamps the Settings page shows, never a
+ * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
+ * WorkOS subject id.
+ */
+export const agentAccountSessionSchema = z.strictObject({
+  id: z.string().min(1).max(255),
+  device: z.string().min(1).max(120),
+  lastActive: z.iso.datetime().nullable(),
+  signedInAt: z.iso.datetime().nullable(),
+});
+export type AgentAccountSession = z.infer<typeof agentAccountSessionSchema>;
+export const agentAccountSessionsResponseSchema = z.strictObject({
+  sessions: z.array(agentAccountSessionSchema),
+  note: z.string().min(1).max(200),
+});
+export type AgentAccountSessionsResponse = z.infer<typeof agentAccountSessionsResponseSchema>;
+export const agentAccountSessionRevokeResponseSchema = z.strictObject({
+  revoked: z.literal(1),
+  pendingProofsCancelled: z.number().int().min(0),
+  note: z.string().min(1).max(200),
+});
+export type AgentAccountSessionRevokeResponse = z.infer<typeof agentAccountSessionRevokeResponseSchema>;
+
+/**
+ * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the strict body an agent may file on the grant
+ * owner's own safety report. The optional targets are the same the person's own form sends. The
+ * six reasons, target ownership, details trim and 20-a-day cap stay single-sourced in server/db.ts.
+ */
+export const agentSafetyReportCreateSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(80),
+  details: z.string().trim().max(2000).optional(),
+  referralRequestId: z.number().int().positive().optional(),
+  reportedUserId: z.number().int().positive().optional(),
+  messageId: z.number().int().positive().optional(),
+  urgent: z.boolean().optional(),
+});
+export type AgentSafetyReportCreate = z.infer<typeof agentSafetyReportCreateSchema>;
+
+/**
+ * D-443 (2), D-1058: the new report's public handle only — never its details, reported user,
+ * message or referral request.
+ */
+export const agentSafetyReportCreatedSchema = z.strictObject({
+  report: z.strictObject({
+    id: z.number().int().positive(),
+    reference: z.string().min(1),
+    urgent: z.boolean(),
+  }),
+});
+export type AgentSafetyReportCreated = z.infer<typeof agentSafetyReportCreatedSchema>;
+
+/**
+ * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+ * the person's `/api/safety-reports/mine` route answers. No reporter id, details text, reported
+ * user, message, request or admin note.
+ */
+export const agentSafetyReportsResponseSchema = z.strictObject({
+  reports: z.array(z.strictObject({
+    id: z.number().int().positive(),
+    reason: z.string(),
+    status: z.string(),
+    urgent: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })),
+});
+export type AgentSafetyReportsResponse = z.infer<typeof agentSafetyReportsResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -780,4 +849,16 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */
+  sessionsScope: "This agent cannot sign out your devices",
+  /** D-443 (2), AGENT-ACT-account-sessions: the id is not one of the grant owner's own active sessions. */
+  sessionNotAvailable: "That session is not available",
+  /** D-443 (2), AGENT-ACT-account-sessions: the session service is unavailable right now. */
+  sessionManagementUnavailable: "Session management is unavailable right now",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
+  safetyReportsScope: "This agent cannot file safety reports",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
+  safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
+  safetyReportsInvalid: "Check your report and try again.",
 } as const;
