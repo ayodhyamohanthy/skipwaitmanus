@@ -211,6 +211,10 @@ export async function fetchJobBoard(
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
   }
+  if (source.provider === "careers_page") {
+    const { fetchCareersPageJobBoard } = await import("./careersPage");
+    return fetchCareersPageJobBoard(source, opts);
+  }
   if (source.provider === "jobtech") {
     // JobTech has no host-style board token: the source row carries the employer
     // name in boardToken, which the JobSearch API filters by.
