@@ -46,9 +46,12 @@ export const COMPANY_SEO_FALLBACK_MAX_AGE_MS = 5 * 60_000;
  * answered 503 "Company pages are unavailable right now" for a company whose page was ready a second later
  * (SKIPWAIT-BACKEND-3M, 603 events in 5 days, regressed after the morning's fix covered only the warm path).
  * A 503 is an answer about us, not about the company, so a cold lookup gets this much longer to finish before
- * anyone is told the pages are down.
+ * anyone is told the pages are down. Sized from measurement, not rounded: live lookups for pages this process had
+ * not served answered in 0.49s, 0.71s, 0.84s, 0.86s and 0.90s, with one outlier at 3.76s, so 2s covers the
+ * observed slow case (4.5s total) and no more. Concurrent callers for one page share one lookup, so a burst does
+ * not stack these waits.
  */
-export const COMPANY_SEO_COLD_LOOKUP_GRACE_MS = 6_000;
+export const COMPANY_SEO_COLD_LOOKUP_GRACE_MS = 2_000;
 /** The directory is a slow-moving public index; reading all of it on every lookup was the slowness. */
 export const COMPANY_SEO_DIRECTORY_TTL_MS = 60_000;
 
@@ -142,6 +145,20 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
   // it rather than with a 503, because a slightly older company page is still the right page and a 503 is not.
   const lastServed = new Map<string, { status: 200 | 404; document: CompanySeoDocument; at: number }>();
 
+  // D-1104 (2): one lookup per page at a time. Without this, a burst of cold requests for the same slug each
+  // started its own board read and each held its own wait, so a fresh container after a deploy could stack
+  // several long waits against the same page and multiply the outbound reads with them. A second caller for a
+  // page already being looked up waits on that same lookup instead.
+  const inFlight = new Map<string, Promise<CompanySeoAnswer>>();
+  function lookupOnce(key: string, lookup: CompanySeoLookup): Promise<CompanySeoAnswer> {
+    const running = inFlight.get(key);
+    if (running) return running;
+    const started = deps.service().lookup(lookup);
+    inFlight.set(key, started);
+    void started.catch(() => {}).finally(() => { if (inFlight.get(key) === started) inFlight.delete(key); });
+    return started;
+  }
+
   async function lookup(res: Response, candidate: unknown, route: string): Promise<void> {
     const parsed = companySeoLookupSchema.safeParse(candidate);
     if (!parsed.success) {
@@ -153,14 +170,14 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_LOOKUP_DEADLINE_MS); });
     let answer: CompanySeoAnswer | "deadline";
-    const inFlight = deps.service().lookup(lookup);
+    const running = lookupOnce(key, lookup);
     try {
-      answer = await Promise.race([inFlight, deadline]);
+      answer = await Promise.race([running, deadline]);
       // Nothing served for this page yet: a cold first lookup is still reading a live board, and the only honest
       // alternative to waiting is telling a person our pages are down. Give it the cold grace before that.
       if (answer === "deadline" && !lastServed.has(key)) {
         const grace = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_COLD_LOOKUP_GRACE_MS); });
-        answer = await Promise.race([inFlight, grace]);
+        answer = await Promise.race([running, grace]);
       }
     } catch (error) {
       captureServerError(error, { route });

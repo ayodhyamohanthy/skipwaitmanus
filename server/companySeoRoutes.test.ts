@@ -101,6 +101,28 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(response.body.identity.slug).toBe("cedar-labs"); // the fake service's own document
   }, 20_000);
 
+  // D-1104 (2): a burst of cold requests for one page shares one lookup and one wait, so a fresh container
+  // cannot stack several long waits (and several board reads) against the same slug.
+  it("shares one lookup between concurrent requests for the same page", async () => {
+    let calls = 0;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        calls += 1;
+        await new Promise(resolve => setTimeout(resolve, COMPANY_SEO_LOOKUP_DEADLINE_MS + 1_000));
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const [first, second] = await Promise.all([
+      request(app).get("/api/company-seo/directory/biorender"),
+      request(app).get("/api/company-seo/directory/biorender"),
+    ]);
+    expect(calls).toBe(1);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+  }, 20_000);
+
   it("serves the page it last served rather than a 503 when a later lookup runs long", async () => {
     let slow = false;
     const service = {
