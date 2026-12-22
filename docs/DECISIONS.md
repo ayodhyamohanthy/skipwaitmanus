@@ -3985,3 +3985,33 @@ this build. The row's acceptance and release proof (D-082, D-437, D-153) remain 
 source, schema, migration, switch, price, money, login, identity, privacy, legal or ranking-order
 change is made by this ruling, and no new D-ID is introduced. Affects task:
 REFER-queue-pass-sheet-radiogroup.
+
+## December 22 AGENT-ACT-ats-proof block ruling (D-200/D-942/D-1042/D-1043)
+
+Official unblock `DeepSeek V4.1 Flash · 91f3` checked current `main` `8e3a2108c`, the
+`AGENT-ACT-ats-proof` row in `docs/plans/assignments.json`, `docs/plans/AGENT-ACT-ats-proof.md`,
+decisions D-1008, D-1042 and D-1043, PRs #4294 and #4364, and branch
+`agent/queue/agent-act-ats-proof`. `DeepSeek V4.1 Flash 1214 · 2223` reported the row blocked
+(report `405d42408`, 22 Dec 2026): the `landed` report `d7e625cce` named PR #4294
+(`394743cf1`), the docs-only D-1008 registration PR, while the fix was not on main
+(`server/seekerAgentRoutes.ts` has no `ats-proof` route; the person's route is in
+`server/atsReferralProof.ts`, whose `ATS_RECEIPT_SUFFIX` is `/ats-proof`), the row and packet
+still said `todo`, and marking the row `done` would have closed unbuilt work (DELEGATION 7.4,
+D-942).
+
+The block was valid on those facts. D-1042 (22 Dec 2026) already reopened the row to `todo` and
+registered Tier 2 `PICKER-landed-registration-resync` (`todo`) for the docs-only registration
+resync; D-1043 is the class ruling that a docs-only registration PR never lands a build row and
+that the unblocker's `review` report supersedes the mislabeled landed report. No build PR is open;
+the task branch carries a claim by
+`new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2ff6` at head `7c4f5cb72`, with no build
+commit at this reading.
+
+Ruling: the block is cleared under D-200/D-942. D-1042's reopen stands: the row keeps
+`status: "todo"`, `syncedTo: D-1008`, lane, branch, `owns`, dependencies and FIFO position, and no
+resync to `done` runs until the build lands on main. The unblocker's `review` report (D-378) is
+the newest report on the row, clearing the block and superseding the older landed report; the
+builder continues on `agent/queue/agent-act-ats-proof` under its claim. The row's acceptance and
+release proof (D-082, D-443, D-179, D-475) remain its builder's. No source, schema, migration,
+switch, price, money, login, identity, privacy, legal or ranking-order change is made by this
+ruling, and no new D-ID is introduced. Affects task: AGENT-ACT-ats-proof.
