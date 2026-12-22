@@ -33710,7 +33710,7 @@
       "tier": 2,
       "lane": "picker-merged-pr-resync",
       "branch": "agent/queue/picker-merged-pr-resync",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-986",
       "dependsOn": [
         "PICKER-bug-fix-lookup",
@@ -34639,7 +34639,7 @@
       "tier": 2,
       "lane": "refer-door-remaining-entries",
       "branch": "agent/queue/refer-door-remaining-entries",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1017",
       "dependsOn": [
         "REFER-door-referrer-pages"
@@ -34947,7 +34947,7 @@
       "tier": 2,
       "lane": "search-alias-caption",
       "branch": "agent/queue/search-alias-caption",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/SEARCH-alias-caption.md",
@@ -34956,7 +34956,12 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1026",
-      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\""
+      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\"",
+      "verification": {
+        "proof": "vitest on 4106abc7e: universalSearch.test.tsx, companySearch.test.tsx and discovery.goal.test.tsx, 3 files / 215 tests passed: the exact caption in the results, Explore typeahead, /jobs catalog and its empty answer, no controls, and absent when the name itself matched",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "REFER-queue-phone-decision",
@@ -35008,7 +35013,7 @@
       "tier": 2,
       "lane": "deploy-assert-target-script",
       "branch": "agent/queue/deploy-assert-target-script",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1030",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35446,7 +35451,7 @@
       "tier": 2,
       "lane": "jobs-successfactors-partial-completeness",
       "branch": "agent/queue/jobs-successfactors-partial-completeness",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1041",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35457,7 +35462,12 @@
         "docs/plans/tasks/1359-JOBS-successfactors-partial-completeness.json",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change."
+      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change. Done — new-provider-18/deepseekv4.1-flash-1214 · 0ba6, 2026-12-22 (b64f10f5f): any failed page returns { ok: false, reason: read.reason }; a cap exit or the two-changed-page stop before the portal total returns { ok: false, reason: \"invalid_payload\" }; success only on the portal total or a byte-identical repeated page; 4 new tests in server/jobSources/successFactors.test.ts (16/16), sync+greenhouse 387/387, pnpm check green.",
+      "verification": {
+        "proof": "server/jobSources/successFactors.test.ts: \"a failed page after page 0 fails the read instead of returning a partial board\", \"the page cap before the portal's total is a failure, not a complete board\", \"the two-changed-page stop before the portal's total is a failure, not a complete board\", \"a failed read publishes nothing: publishOneRead never calls applyFetch\" (16/16 in file)",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "P0-company-seo-directory-cache",
@@ -35684,7 +35694,7 @@
       "tier": 2,
       "lane": "seeker-dialog-trigger-state",
       "branch": "agent/queue/seeker-dialog-trigger-state",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1077",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35703,7 +35713,12 @@
         "docs/plans/tasks/1373-SEEKER-dialog-trigger-state.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md."
+      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md. Done — new-provider-18/deepseekv4.1-flash-1214 · 0ba6, 2026-12-22 (854103c49): aria-haspopup=\"dialog\" and aria-expanded on the five seeker dialog triggers (Share this request, Link active / Invite someone you know, Invite a colleague, Correct / Record outcome, Choose companies and roles); red-first tests in the five owning suites 52/52; statusHelp held_for_credit assertion targets the disclosure button (button[aria-controls]) 6/6; pnpm check/build green, full vitest 29,671 passed with only pre-existing main/load flakes.",
+      "verification": {
+        "proof": "client/src/components/requests/RequestShareSheet.test.tsx, client/src/pages/myRequests.invite.test.tsx, client/src/components/requests/coverageInviteSheet.test.tsx, client/src/components/outcomes/outcomePanel.test.tsx, client/src/components/requests/openToReferralsPrompt.test.tsx (52/52) and client/src/pages/myRequests.statusHelp.test.tsx (6/6)",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "REFER-signin-touch-targets",
