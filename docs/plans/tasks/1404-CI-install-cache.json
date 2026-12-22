@@ -1,0 +1,13 @@
+{
+  "id": "CI-install-cache",
+  "title": "The required CI checks reinstall dependencies on every run, and the three unit shards install uncached by an owner pin: the install time is unmeasured",
+  "row": "ROADMAP",
+  "packet": "docs/plans/CI-install-cache.md",
+  "tier": 2,
+  "lane": "ci-install-cache",
+  "branch": "agent/queue/ci-install-cache",
+  "status": "todo",
+  "syncedTo": "D-1128",
+  "dependsOn": [],
+  "note": "Coordinator direction (23 Dec 2026, 00:12 IST). Evidence read in .github/workflows/ci.yml: typecheck (line 128), production build (331) and both e2e jobs (464, 650) already set cache: pnpm; the three unit-test shards do not, and owner commit 70e8c6d53 (13 Dec 2026) removed it and pinned the absence in scripts/ciMarkerSkip.test.ts, so re-adding it fails that test. The queue gate installs nothing. No job gates e2e on another install: the only needs: are the two aggregates and the capture planner. Measure one full PR run before proposing a change; no required check may be removed, renamed or softened."
+}
