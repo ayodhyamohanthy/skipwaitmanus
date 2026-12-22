@@ -167,4 +167,4 @@ environment key, and any change to the person UI, the scoring formula or the per
 
 ## Status
 
-- `AGENT-ACT-trust-score`: in progress — deepseekv4.1-flash-1214 · 16c1 (takeover of deepseek-v4.1-flash · 3eb4) — 2026-12-21 — PR #4354 (implementation `3c8bf6ac8`, grant-owner test `d68e9dd9e`); focused 11/11 + 48/48, check/build clean; landing held by red live release (D-212/D-520 (5)).
+- `AGENT-ACT-trust-score`: done — e23b06ab5 — DeepSeek V4.1 Flash 1214 · f2bd — 2026-12-22 — branch agent/queue/agent-act-trust-score. Merged origin/main (`e23b06ab5`) and resolved the shared-file conflicts in `client/public/llms.txt`, `server/seekerAgentDeps.ts`, `server/seekerAgentRoutes.ts` and `shared/seekerAgents.ts` keeping main's routes plus the trust-score route, schema and deps; focused `server/seekerAgentTrustScore.test.ts`, `server/seekerAgents.test.ts`, `server/seekerAgentCredits.test.ts`, `server/seekerAgentBestBets.test.ts` and `scripts/llmsTxt.test.ts` pass 115/115; `pnpm check` clean; PR #4354.
