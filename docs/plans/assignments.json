@@ -3123,7 +3123,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/GAPS-dec9.md",
       "syncedTo": "D-530",
-      "status": "todo",
+      "status": "done",
       "epic": "GAPS-dec9",
       "id": "PRIVACY-chat-check-line",
       "title": "Publish the owner-approved chat-check sentence in /privacy section 03, word for word (D-530)",
@@ -3136,7 +3136,7 @@
         "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "D-530: add the approved sentence as a new paragraph after the existing section 03 paragraph, set updated, pin it in trustPrivacy.test.tsx. No other policy wording changes."
+      "note": "D-530: add the approved sentence as a new paragraph after the existing section 03 paragraph, set updated, pin it in trustPrivacy.test.tsx. No other policy wording changes. | Board audit 23 Dec 2026 (D-1129 rule, batch 2, D-1130): closed as already merged — PRIVACY-chat-check-line: published in /privacy §03 after the existing paragraph, pinned word for word in trustPrivacy.test.tsx (red first, then green); PR #2708 merge eb1a4d803 on main. The only leg the packet still names (the switch staying off) belongs to AUDIT-chat-money-guard-release."
     },
     {
       "id": "AUDIT-chat-money-guard-release",
@@ -5700,7 +5700,7 @@
       "tier": 2,
       "lane": "offer-early-bird-pricing-ui",
       "branch": "agent/queue/offer-early-bird-pricing-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [
         "OFFER-early-bird-contracts"
@@ -5716,7 +5716,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474, packet §3.2. Keeps every frozen price and allowance from shared/planFamily.ts byte-identical (zero literal prices in UI source so plansV2.config-guard.test.tsx and pricingGoal.test.tsx stay green; GoalPricing stays 100% static/fetch-free). Adds '[BETA] Early bird pricing' header badge + ?offer=early-bird callout strip, elevated border-2 border-g-ink featured Mid to Senior card ('Beta early bird · Most popular'), checkmarked value rows, real spot counts, and 'Claim <Plan>' button copy when EARLY_BIRD_OFFER_ENABLED and onSale are true."
+      "note": "D-474, packet §3.2. Keeps every frozen price and allowance from shared/planFamily.ts byte-identical (zero literal prices in UI source so plansV2.config-guard.test.tsx and pricingGoal.test.tsx stay green; GoalPricing stays 100% static/fetch-free). Adds '[BETA] Early bird pricing' header badge + ?offer=early-bird callout strip, elevated border-2 border-g-ink featured Mid to Senior card ('Beta early bird · Most popular'), checkmarked value rows, real spot counts, and 'Claim <Plan>' button copy when EARLY_BIRD_OFFER_ENABLED and onSale are true. | Board audit 23 Dec 2026 (D-1129 rule, batch 2, D-1130): closed as already merged — OFFER-early-bird-pricing-ui: done — merged in PR #2232, merge 97a0d3505 on main; the packet records nothing of this row still unverified."
     },
     {
       "id": "OFFER-early-bird-release",
@@ -5962,7 +5962,7 @@
       "tier": 2,
       "lane": "picker-bug-post-fix-failure",
       "branch": "agent/queue/picker-bug-post-fix-failure",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [],
       "owns": [
@@ -5977,7 +5977,7 @@
         "docs/plans/PICKER-bug-post-fix-failure.md",
         "docs/plans/QA-automated-testers.md"
       ],
-      "note": "Packet docs/plans/PICKER-bug-post-fix-failure.md. Implements the existing PICKER-bug-issues rule \"Matching post-fix QA fails: correct the same issue\": re-offer on agent/bug/<n>-r<k>-<slug> only when the QA filer newest Still failing comment names a release that descends from the landed merge commit; pre-fix, unreadable or ambiguous evidence keeps today behaviour.",
+      "note": "Packet docs/plans/PICKER-bug-post-fix-failure.md. Implements the existing PICKER-bug-issues rule \"Matching post-fix QA fails: correct the same issue\": re-offer on agent/bug/<n>-r<k>-<slug> only when the QA filer newest Still failing comment names a release that descends from the landed merge commit; pre-fix, unreadable or ambiguous evidence keeps today behaviour. | Board audit 23 Dec 2026 (D-1129 rule, batch 2, D-1130): closed as already merged — done, landing held — ef4eb26ef — PR #3015, merge d771413275 on main; scripts/nextTaskCore.mjs and scripts/nextTaskBugPostFix.test.ts carry the fresh round branch and Still failing logic on main, and the packet's 22 Dec 2026 claim-visibility addendum merged in PR #4540 (3118cbc4f).",
       "epic": "ROADMAP"
     },
     {
