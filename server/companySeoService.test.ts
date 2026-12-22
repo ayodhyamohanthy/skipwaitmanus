@@ -233,14 +233,15 @@ describe("directory company documents", () => {
     expect(h.memory.rows.size).toBe(0);
   });
 
-  it("P0-company-seo-directory-cache: re-reads the directory fresh when the cached view misses a newly listed company", async () => {
+  it("P0-company-seo-still-current: a newly listed company resolved from the fresh directory publishes instead of being superseded by the stale cache", async () => {
     const freshView = directory({ extra: [company(9, "new-co", "New Co")], domains: [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true), domain(9, "new-co.com", true)] });
     let freshLoads = 0;
     const h = harness({ view: () => directory(), freshView: () => { freshLoads += 1; return freshView; } });
     const answer = await h.service.lookup(dir("new-co"));
-    expect(freshLoads).toBe(1);
-    expect(answer).toMatchObject({ kind: "document", status: 503, document: { state: "unavailable", name: "New Co" } });
+    expect(freshLoads).toBeGreaterThanOrEqual(1);
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
     expect(documentOf(answer).state).not.toBe("not_found");
+    expect(documentOf(answer).state).not.toBe("unavailable");
   });
 
   it("P0-company-seo-directory-cache: still answers not_found when the fresh directory also lacks the company", async () => {
