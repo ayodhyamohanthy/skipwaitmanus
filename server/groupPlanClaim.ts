@@ -110,7 +110,7 @@ export async function readAllocationForToken(token: string, deps: { store: Group
  * person holds is refused. Two matching seats are never guessed between: the link decides.
  */
 export async function readAllocationForCaller(caller: ClaimCaller, deps: { store: GroupClaimStore }): Promise<{ ok: true; allocationId: number; allocationUuid?: string } | { ok: false; code: ClaimRefusal }> {
-  const aliases = [...new Set(caller.verifiedEmails.map(normalizeClaimEmail).filter(Boolean))];
+  const aliases = Array.from(new Set(caller.verifiedEmails.map(normalizeClaimEmail).filter(Boolean)));
   if (aliases.length === 0) return deny("allocation_not_found");
 
   const rows = await Promise.all(aliases.map(alias => deps.store.findAllocationByEmail(alias)));
@@ -125,7 +125,7 @@ export async function readAllocationForCaller(caller: ClaimCaller, deps: { store
   if (seats.size === 0) return deny("allocation_not_found");
   if (seats.size > 1) return deny("allocation_ambiguous");
 
-  const [seat] = [...seats.values()];
+  const [seat] = Array.from(seats.values());
   if (seat.buyerUserId === caller.userId) return deny("buyer_cannot_claim");
   if (seat.canonicalPersonId != null && seat.canonicalPersonId !== caller.canonicalPersonId) return deny("already_claimed");
   return { ok: true, allocationId: seat.id, ...(seat.allocationUuid ? { allocationUuid: seat.allocationUuid } : {}) };
