@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, lte, or, isNull, isNotNull, count } from "drizzle-orm";
+import { and, asc, desc, eq, lte, or, isNull, isNotNull, count } from "drizzle-orm";
 import { z } from "zod";
 import { billingReviewOutbox } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -89,6 +89,40 @@ export async function enqueueBillingReview(value: RetiredPlanAlertInput, databas
   const db = database ?? await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.transaction(async tx => enqueueBillingReviewTx(tx, value));
+}
+
+/**
+ * PAY-billing-review-outbox-read (D-1090): the newest outbox rows for the admin read. Only the fields an
+ * operator needs to tell a never-attempted row from a failed one are selected; payload, envelope, conflict
+ * digest, obligation key and lease fields are never read here, so no subject, body or recipient can leave
+ * through this path. Returns undefined when the database is unavailable.
+ */
+export type BillingReviewOutboxRow = {
+  id: number;
+  status: string;
+  attemptCount: number;
+  lastError: string | null;
+  nextAttemptAt: Date;
+  providerMessageId: string | null;
+  submissionState: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export async function listBillingReviewOutboxRows(limit: number, database?: Db): Promise<BillingReviewOutboxRow[] | undefined> {
+  const db = database ?? await getDb();
+  if (!db) return undefined;
+  return db.select({
+    id: billingReviewOutbox.id,
+    status: billingReviewOutbox.status,
+    attemptCount: billingReviewOutbox.attempts,
+    lastError: billingReviewOutbox.lastError,
+    nextAttemptAt: billingReviewOutbox.nextAttemptAt,
+    providerMessageId: billingReviewOutbox.providerMessageId,
+    submissionState: billingReviewOutbox.submissionState,
+    createdAt: billingReviewOutbox.createdAt,
+    updatedAt: billingReviewOutbox.updatedAt,
+  }).from(billingReviewOutbox).orderBy(desc(billingReviewOutbox.createdAt), desc(billingReviewOutbox.id)).limit(limit);
 }
 
 export async function runBillingReviewOutbox(options: { now?: () => Date; fetchImpl?: typeof fetch; database?: Db } = {}) {
