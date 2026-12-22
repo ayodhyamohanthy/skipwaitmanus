@@ -86,7 +86,7 @@ needs no new status; but the smoke needs an exact expected web sha to check the 
 - **`scripts/releaseVerifyCatchUp.mjs`**: `expectedWebSha` = the target from the status on the
   newest successful Deploy Web run's head_sha.
 - **Tests**: `scripts/releaseSmoke.test.ts`, `scripts/releaseVerifyCatchUp.test.ts`,
-  `scripts/nextTaskRelease*.test.ts`, `scripts/rollbackTarget.test.ts` (workflow shape: statuses
+  `scripts/nextTaskReleaseRead.test.ts`, `scripts/rollbackTarget.test.ts` (workflow shape: statuses
   permission, the record step after the verification, the target in the description).
 - **`docs/DEPLOY.md`**, **`docs/plans/REL-web-target-verify.md`**, **`docs/plans/assignments.json`**.
 
@@ -105,3 +105,7 @@ migration, switch, price, money, login, identity, privacy or legal-text change.
 - Live readback after the first Pages run with the step: the run's head commit carries
   `release/web-target` = the deployed target, the picker's light 5 reads green, and a
   release-verify run sets `release/verified` on the deployed target.
+
+## Status
+
+- REL-web-target-verify: done — df328cea9 — new-provider-18/deepseekv4.1-flash-1214 · 8126 (takeover from d45b) — 2026-12-22 — branch agent/queue/rel-web-target-verify. `deploy-pages.yml` records `release/web-target` on the run head after the live-site verification; `nextTaskReleaseRead`, `releaseSmokeCore` (`webTargetOf`/`planVerification`), `release-smoke --plan` and `releaseVerifyCatchUp` read it (fallback `head_sha`); `release/verified` goes on the deployed target. Focused suites 157/157; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green; full local vitest 30778 passed with only the known macOS-host git hook tests (`branchHygiene`, `syncClone`, `syncTidy`) and one `seekerAgents` flake that passes 28/28 alone. Live readback after the first Pages run with the step is unverified until deploy.
