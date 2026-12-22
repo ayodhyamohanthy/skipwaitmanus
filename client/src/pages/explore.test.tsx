@@ -150,6 +150,7 @@ describe("Find a referral directory", () => {
     expect(boxes.length).toBeGreaterThan(0);
     for (const box of boxes) expect(box.getAttribute("aria-label")).toBe("Job title, company or job link");
     expect(screen.queryByRole("searchbox", { name: "Search companies" })).toBeNull();
+    expect(screen.getByText("Search a job title, a company or paste a job link.")).toBeTruthy();
   });
   it("keeps the desktop cookie choices as the floating card with its reserved space", async () => {
     stubDirectory();
