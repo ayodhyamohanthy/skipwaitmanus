@@ -14,10 +14,21 @@ substrings by default, and the `/explore` page's search box is labelled `Job tit
 `/explore` the locator resolves to two elements and fails strict mode at both 390 and 1280. Two different,
 legitimate controls share the phrase; the product is not duplicated.
 
+## Second red e2e on the same runs
+
+CI run 51184564051 shard 2 also failed `e2e/mobile-v2-release.e2e.ts:153`: `getByLabel("Search companies", { exact: true })`
+never resolves, because D-506 renamed that box to "Job title, company or job link" and the typeahead renders it as a
+combobox (`client/src/pages/Explore.tsx`, pinned by `client/src/pages/explore.test.tsx:145`). The e2e is stale, not the
+page.
+
 ## What to build (`owns`)
 
 - **`e2e/reasons-coach.e2e.ts`**: anchor the composer field's label at the start (`/^Job link/`), which matches
-  `Job link` and `Job link (optional)` and never the search box. No product code, no label text, no other test.
+  `Job link` and `Job link (optional)` and never the search box.
+- **`e2e/mobile-v2-release.e2e.ts`**: fill the company search through its current name, inside the visible search
+  bar (`[data-testid="goal-search-input"]:visible` → combobox "Job title, company or job link"), and wait for it to
+  be visible first so a wrong screen fails in 20s instead of a three-minute fill timeout.
+- No product code, label text, copy, price, money, login or other test changes.
 
 ## Status
 
