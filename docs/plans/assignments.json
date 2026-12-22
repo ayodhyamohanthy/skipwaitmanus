@@ -36373,6 +36373,29 @@
       "priority": "P0",
       "priorityBy": "D-1128",
       "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: /api/companies measured 0.41s to 6.09s across minutes with no deploy; 23:42 answered 503 on 255 of 316 company pages for six minutes, then cleared. A concurrency-12 probe was running in that window, so whether our own load caused it is unproven; measure one in-flight request at a time."
+    },
+    {
+      "id": "CI-deploy-head-move",
+      "title": "CI and deploy: a docs-only push to main stops costing a full cycle, and a deploy that cannot move production fails loudly instead of reporting success",
+      "row": "CI",
+      "packet": "docs/plans/CI-deploy-head-move.md",
+      "tier": 2,
+      "lane": "ci-deploy-head-move",
+      "branch": "agent/queue/ci-deploy-head-move",
+      "status": "in_progress",
+      "syncedTo": "D-1130",
+      "dependsOn": [],
+      "epic": "CI",
+      "owns": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy-api.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/deployTargetDecision.mjs",
+        "scripts/deployTargetDecision.test.ts",
+        "docs/plans/CI-deploy-head-move.md"
+      ],
+      "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
     }
   ]
 }
