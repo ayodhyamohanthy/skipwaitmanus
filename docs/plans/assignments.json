@@ -35955,6 +35955,40 @@
       "note": "D-851 (20 Dec 2026): scripts/githubReadCache.mjs keeps ETag entries at $XDG_CACHE_HOME/skipwait/github-read-cache, else ~/.cache/skipwait/github-read-cache, overridable with SKIPWAIT_GITHUB_READ_CACHE, created 0700, with the clone directory as fallback; entries stay keyed by repo and path and revalidated by GitHub ETag; the stop message names the limit it hit and the picker prints once per run that there is no token. Landed in PR #3938 (ec784ee43); scripts/githubReadCacheShared.test.ts and scripts/nextTaskReadAllowance.test.ts (16 tests). Registered done by the CEO review (D-515 stand-in) because D-851 affects named this row and it did not exist."
     },
     {
+      "id": "AUTH-email-link-return",
+      "title": "The emailed one-click sign-in link drops the seeker's returnTo and a new tab loses the half-written ask draft: a seeker who wrote their job link and reasons lands on /explore with an empty form — carry the validated same-site returnTo in the link and keep the signed-out ask draft in a one-hour device store across tabs (D-095, D-406)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-email-link-return.md",
+      "tier": 2,
+      "lane": "auth-email-link-return",
+      "branch": "agent/queue/auth-email-link-return",
+      "status": "todo",
+      "syncedTo": "D-1101",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/emailSignIn.ts",
+        "shared/emailSignIn.test.ts",
+        "server/_core/seekerEmailCode.ts",
+        "server/_core/seekerEmailCode.test.ts",
+        "server/workEmailOtp.ts",
+        "server/workEmailOtp.test.ts",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/pages/goal/sign-in/GoalEmailLinkConfirm.tsx",
+        "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/draftsKeep.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/plans/AUTH-email-link-return.md",
+        "docs/plans/tasks/1378-AUTH-email-link-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1101 CEO review (D-515 stand-in, seeker journey search/request/pay; D-095, D-406, D-549, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (main 40b0c3351) at 390x852 signed out: /explore?q=product+designer, Ask for a referral on the Cambly role, one reason 60/140, Sign in and send -> /sign-in?returnTo=%2Fask, I want a referral, and the seeker form's default is Email me a sign-in link; the original tab /ask restored Cambly, the Ashby job link and the 60/140 reason, while a second /ask tab showed All companies, an empty job link and 01Reason 1 0/140. The emailed link is /sign-in#...e=...&c=...&p=s with no query, so the new tab signs in and lands /explore; code (main 40b0c3351): shared/emailSignIn.ts:30-34 emailSignInLink takes no returnTo; server/workEmailOtp.ts:332-335; server/_core/seekerEmailCode.ts:64-73 reads only req.body.email; GoalSeekerEmailCode.tsx:21,57 posts { email }; GoalSignInPage.tsx:99-103 reads returnTo from the query and seekerReturnTo.ts:5,11-21 falls back to /explore; GoalEmailLinkConfirm.tsx:34 uses that returnTo; client/src/lib/askPrefill.ts:9,51-54,57-90 stores the prefill in sessionStorage; AskDrawer.tsx:243 and Ask.tsx:159 promise We keep your link and reasons. No open row or PR covers it (board and open PRs checked 22 Dec 2026; D-1090, D-1091, D-1094-D-1097 are other gaps). Fix per packet docs/plans/AUTH-email-link-return.md: carry the safe same-site returnTo through the seeker email-code send route and emailSignInLink (query, validated; fragment and button-click spending unchanged), return to it on the emailed-link confirm page, and move the signed-out skipwait-ask-prefill store to localStorage (one-hour TTL, strict schema, no resume bytes, cleared on send/discard) so a new tab restores it; red-first shared/emailSignIn.test.ts, server/_core/seekerEmailCode.test.ts, server/workEmailOtp.test.ts, emailLinkSignIn.test.tsx, askPrefill.test.ts and the existing ask tests; 390/1280 proof with the emailed link in a new tab. The referrer work-email OTP link and D-494 confirm link stay unchanged; no schema, migration, route, switch, environment key, dependency, price, money, login-method, identity, privacy/legal-text or ranking-order change. Packet docs/plans/AUTH-email-link-return.md."
+    },
+    {
       "id": "PICKER-packet-lookup-batch",
       "title": "The picker answers every packet-existence check from one git ls-tree instead of one git cat-file per row, which measured 7.5s of every read pass on main (D-520, D-324)",
       "row": "D-324",
@@ -35978,6 +36012,51 @@
         "at": "2026-12-22"
       },
       "note": "First piece of the PICKER-speed-dec16 row: measured, not estimated."
+    },
+    {
+      "id": "REFER-pass-sheet-scroll",
+      "title": "The /queue and /conversation phone pass sheet (GoalSheet) has no max-height or scroll, so on a request with rules the sheet is taller than the phone viewport and its top — the title, the rule-named decline choices and the first general reasons — is clipped off-screen with no way to scroll (D-517, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-pass-sheet-scroll.md",
+      "tier": 2,
+      "lane": "refer-pass-sheet-scroll",
+      "branch": "agent/queue/refer-pass-sheet-scroll",
+      "status": "todo",
+      "syncedTo": "D-1092",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/goal/GoalSheet.tsx",
+        "client/src/components/goal/goalComposites.test.tsx",
+        "docs/plans/REFER-pass-sheet-scroll.md",
+        "docs/plans/tasks/1378-REFER-pass-sheet-scroll.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey review/accept; D-517, D-437, D-153, D-434, D-200, D-085): code read 22 Dec 2026 (main 40b0c3351): client/src/components/goal/GoalSheet.tsx:12-20 renders the Radix Dialog.Content as fixed inset-x-0 bottom-0 z-50 rounded-t-[12px] bg-g-surface px-4 pt-2 pb-5 with no max-h-*, no overflow-y-auto and no flex column, unlike GoalDrawer.tsx:58-62 whose phone sheet is fixed inset-x-0 bottom-0 top-2 z-50 flex flex-col with a flex-1 overflow-y-auto body and a sticky footer; client/src/pages/MyCompanyInbox.tsx:649-664 renders the /queue pass sheet as PostRulesDeclineChoices (up to 5 rule choices plus Not a fit for this role, D-517) + the 7 general reasons (min-h-11 each) + note + Cancel; client/src/pages/conversation/ReferrerConversation.tsx:333-361 renders the same content in the /conversation phone pass sheet plus a Cancel/Pass footer; shared/opportunityAskRules.ts:11 OPPORTUNITY_RULE_LIMIT = 5. Measured with Playwright on the dev server with the exact classes and content (5 rules + 7 reasons): at 390x844 the sheet is 908px tall, top -64 (title top -40); at 360x780 top -128 (title -104); at 320x568 top -380 (title -356); overflow-y visible, max-height none, scrollHeight == clientHeight, so the clipped top is unreachable (Radix modal locks the page behind it). With 1 rule at 320x568 the sheet is ~730px tall (top ~-162); without rules it fits (540px at 390, 560px at 320). No open row or PR covers it (board and open PRs checked 22 Dec 2026): REFER-queue-pass-sheet-radiogroup (D-1093, PR #4461) is the sheet's role; REFER-queue-pass-button-dialog-state (PR #4481) is the Pass button's aria-haspopup/aria-expanded; REFER-pass-reason-stale-pick (D-1021, PR #4472) is the desktop popover's stale pick; REFER-pass-reason-digit-shortcut (D-1019) is the desktop digit listener; REFER-queue-phone-decision (D-1027) is the decision dock order; REFER-conversation-accept-step-focus (D-1047) is the accept step focus. Fix per packet docs/plans/REFER-pass-sheet-scroll.md: in client/src/components/goal/GoalSheet.tsx constrain the sheet to the viewport (max-h-[calc(100dvh-...)] or max-h-dvh) and make its content scroll (overflow-y-auto, or a flex column with a scrollable body and a non-scrolling footer), keeping the bottom-anchored look, the handle, the animation and the desktop layout where content fits; red-first client/src/components/goal/goalComposites.test.tsx assertion that the sheet carries the viewport max-height and scroll classes; 320x568, 390x844 and 1280x900 captures with 5 rules showing the title and first rule choice reachable by scroll and the Cancel/Pass actions reachable. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-pass-sheet-scroll.md."
+    },
+    {
+      "id": "ASK-touch-targets",
+      "title": "The /ask page's text actions are below the 44x44 phone target rule: Add a piece of work is 121x16 at 390 and 222x36 at 320, Sign in is 42x44, and Add one in Settings and both Try again buttons have no 44px hit area (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-touch-targets.md",
+      "tier": 2,
+      "lane": "ask-touch-targets",
+      "branch": "agent/queue/ask-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1092",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/ask/PinnedWorkPicker.tsx",
+        "client/src/components/ask/EvidenceChoices.tsx",
+        "client/src/pages/explore/ask.pinnedWork.test.tsx",
+        "client/src/components/ask/evidenceChoices.test.tsx",
+        "design/goal-ui/captures/ask-touch-targets/",
+        "docs/plans/ASK-touch-targets.md",
+        "docs/plans/tasks/1379-ASK-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey request page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web ed5a98ad1), Playwright on https://skipwait.me/ask signed out at 390x844 and 320x568: Add a piece of work link 121x16 at 390 and 222x36 at 320, Sign in button 42x44 at both; code read main 23fbcf47c: client/src/components/ask/PinnedWorkPicker.tsx:56 Add a piece of work link font-semibold underline (no g-hit/min-h-11), :52 Try again min-h-11; client/src/components/ask/EvidenceChoices.tsx:67 Sign in min-h-11 (44 tall, 42 wide), :76 Try again, :80 Add one in Settings link; the AI-summary checkbox sits inside a 324x122 label so the label is the tap target; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11/min-w-11. No open row or PR covers these /ask text actions (board and open PRs checked 22 Dec 2026): SEEKER-dialog-trigger-state (D-1083, PR #4606) is dialog triggers, REFER-signin-touch-targets (D-1084, PR #4594) and REFER-workspace-nav-touch-targets (D-1092, PR #4645) are referrer surfaces, ASK-evidence-signed-out (done) added the signed-out evidence line, COPY-referral-words is copy only. Fix per packet docs/plans/ASK-touch-targets.md: give the Add a piece of work link, Add one in Settings link, Sign in button and both Try again buttons a 44px phone target (g-hit or min-h-11 inline-flex items-center / min-w-11), keeping copy, hrefs and behaviour unchanged; red-first assertions in client/src/pages/explore/ask.pinnedWork.test.tsx and client/src/components/ask/evidenceChoices.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-touch-targets.md."
     },
     {
       "id": "JOBS-smartrecruiters",
