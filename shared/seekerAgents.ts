@@ -680,6 +680,18 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own plan renewal state
+ * after the agent cancels it — the same `{ status: "non_renewing", currentTermEnd }` the person's
+ * `POST /api/chargebee/subscription-cancel` answers, with the term end as an ISO string or null;
+ * never a card, price, term amount, subscription id or provider id.
+ */
+export const agentSubscriptionCancelResponseSchema = z.strictObject({
+  status: z.literal("non_renewing"),
+  currentTermEnd: z.iso.datetime().nullable(),
+});
+export type AgentSubscriptionCancelResponse = z.infer<typeof agentSubscriptionCancelResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-verified-history: the grant owner's own verified work history and its
  * share state as the agent routes answer it — the person's own strict `{ entries, share }`
  * contract (`verifiedHistoryMeSchema`), wrapped as `{ history }` like `/api/agent/v1/credits`
@@ -880,4 +892,8 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): cancelling the plan renewal needs the `send` scope. */
+  subscriptionCancelScope: "This agent cannot cancel your plan",
+  /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */
+  subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
 } as const;
