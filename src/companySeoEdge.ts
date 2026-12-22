@@ -52,7 +52,19 @@ export interface CompanySeoEdgeDeps {
   readonly now?: () => number;
   readonly deadlineMs?: number;
   readonly htmlRewriter?: CompanySeoHtmlRewriterFactory;
+  /** P0-container-capacity (D-1128): the pages this isolate has already rendered. Production uses the module-level
+   *  store below; a test injects a fresh map so one case never answers from another's page. */
+  readonly lastGoodDocuments?: CompanySeoLastGoodDocuments;
 }
+
+/** A page this isolate rendered for a company, kept so a cutover that loses the container for a minute answers that
+ *  page instead of the generic fallback. In-memory and per isolate by design: it is a degraded answer, never a cache. */
+export type CompanySeoLastGoodDocuments = Map<string, { document: CompanySeoDocument; evaluatedAtMs: number }>;
+
+/** Bounded so a long-lived isolate cannot grow without limit; the oldest company is dropped first. */
+export const COMPANY_SEO_LAST_GOOD_LIMIT = 200;
+
+const lastGoodDocuments: CompanySeoLastGoodDocuments = new Map();
 
 export type CompanySeoRouteMatch =
   | { kind: "none" }
@@ -111,19 +123,25 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
     const nowMs = now();
     return respondWithDocument(request, notFoundDocument(nowMs), nowMs, deps, deadlineMs);
   }
+  const lastGood = deps.lastGoodDocuments ?? lastGoodDocuments;
+  const documentKey = companyDocumentKey(route.lookup);
   let result: ContainerReadResult;
   try {
     const response = await fetchWithDeadline(deps.containerFetch, containerDocumentRequest(route.lookup), deadlineMs);
     result = await readContainerResponse(response, route.lookup, now);
   } catch {
-    return fallbackResponse(request, 503);
+    // D-1128: during a cutover the container behind the release-named Durable Object is being replaced, so the read
+    // that fails here is the container, not the data. Answer the page this isolate already rendered rather than a
+    // generic fallback; a company it never rendered still fails closed.
+    return degradedDocumentResponse(request, lastGood.get(documentKey));
   }
   if (result.kind === "redirect") {
     const location = safeDirectoryRedirectPath(result.location, url);
     return location === null ? fallbackResponse(request, 503)
       : new Response(null, { status: 308, headers: { location, "cache-control": "no-store" } });
   }
-  if (result.kind === "invalid") return fallbackResponse(request, 503);
+  if (result.kind === "invalid") return degradedDocumentResponse(request, lastGood.get(documentKey));
+  rememberDocument(lastGood, documentKey, result.document, result.evaluatedAtMs);
   // D-536: an unlisted verified domain's live opening has a real company page at /explore/:slug. A listed
   // directory company always wins (the SEO directory resolves it before this), so only a directory
   // not_found asks whether that opening-only page exists; it renders through Pages with its own client data.
@@ -434,6 +452,54 @@ function standaloneHtml(rendered: CompanySeoHtml): string {
     + renderCompanySeoHeadHtml(rendered) + `</head><body>${rendered.rootHtml}</body></html>`;
 }
 
+/** The company a lookup names, as the key of this isolate's rendered pages. */
+function companyDocumentKey(lookup: CompanySeoLookup): string {
+  return lookup.kind === "directory" ? `directory:${lookup.slug}` : `worldwide:${lookup.domain}`;
+}
+
+/** Only a page with content is worth answering later; a not_found or an unavailable document is not remembered, so a
+ *  company that appears after one of those still reads as it does today. */
+function rememberDocument(
+  store: CompanySeoLastGoodDocuments,
+  key: string,
+  document: CompanySeoDocument,
+  evaluatedAtMs: number,
+): void {
+  if (document.state !== "ready" && document.state !== "empty") return;
+  store.delete(key);
+  store.set(key, { document, evaluatedAtMs });
+  while (store.size > COMPANY_SEO_LAST_GOOD_LIMIT) {
+    const oldest = store.keys().next();
+    if (oldest.done) break;
+    store.delete(oldest.value);
+  }
+}
+
+/** A page this isolate already rendered, answered while the container is unreachable. It is marked no-store and stale so
+ *  no cache, crawler or reader takes it for the current page, and it makes no second network read, so the edge still
+ *  answers inside its budget. */
+async function degradedDocumentResponse(
+  request: Request,
+  remembered: { document: CompanySeoDocument; evaluatedAtMs: number } | undefined,
+): Promise<Response> {
+  if (!remembered) return fallbackResponse(request, 503);
+  const headers = baseHeaders();
+  headers.set("cache-control", "no-store");
+  headers.set("x-robots-tag", "noindex, follow");
+  headers.set("x-skipwait-company-stale", "1");
+  const rendered = renderCompanySeoHtml(remembered.document, remembered.evaluatedAtMs);
+  return pageResponse(request, standaloneHtml(rendered), 200, headers);
+}
+
+/** The thin page the edge renders itself when the Pages shell could not be read inside the deadline. */
+async function thinPageResponse(request: Request, rendered: CompanySeoHtml, status: number): Promise<Response> {
+  const headers = baseHeaders();
+  headers.set("cache-control", "no-store");
+  headers.set("x-robots-tag", "noindex, follow");
+  headers.set("x-skipwait-company-thin", "1");
+  return pageResponse(request, standaloneHtml(rendered), status, headers);
+}
+
 async function fallbackResponse(request: Request, status: 503 | 404): Promise<Response> {
   const path = new URL(request.url).pathname;
   const notFound = status === 404;
@@ -472,7 +538,9 @@ async function respondWithDocument(
       if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
       return pageResponse(request, standaloneHtml(rendered), status, headers);
     }
-    return fallbackResponse(request, 503);
+    // D-1128: the document is real and this page is what the visitor came for; a shell the edge could not read inside
+    // the deadline answers the thin page it renders itself, never "Company information unavailable".
+    return thinPageResponse(request, rendered, status);
   }
   let html: string;
   try {
@@ -485,7 +553,7 @@ async function respondWithDocument(
       if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
       return pageResponse(request, standaloneHtml(rendered), status, headers);
     }
-    return fallbackResponse(request, 503);
+    return thinPageResponse(request, rendered, status);
   }
   const headers = new Headers(template.headers);
   for (const name of REMOVED_HEADERS) headers.delete(name);

@@ -146,6 +146,7 @@ function makeDeps(overrides: Partial<CompanySeoEdgeDeps> = {}) {
   const deps: CompanySeoEdgeDeps = {
     enabled: true, now: () => NOW, deadlineMs: 1_000,
     htmlRewriter: () => new TestHtmlRewriter(),
+    lastGoodDocuments: new Map(),
     ...overrides, containerFetch, originFetch,
   };
   return { deps, containerFetch: containerFetch as ReturnType<typeof vi.fn>, originFetch: originFetch as ReturnType<typeof vi.fn> };
@@ -633,22 +634,54 @@ describe("unsafe container answers fail closed", () => {
     expect(hanging.originFetch).not.toHaveBeenCalled();
   });
 
-  it("answers an honest 503 when the Pages template fetch fails or times out", async () => {
+  it("answers the thin page when the Pages shell cannot be read, never the generic fallback", async () => {
     const failed = makeDeps({ originFetch: vi.fn(async () => new Response("origin error", { status: 500, headers: { "content-type": "text/plain" } })) });
     const response = await handleCompanySeoEdge(new Request(requestUrl), failed.deps);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-skipwait-company-thin")).toBe("1");
+    const dom = parse(await response.text());
+    expect(dom.body.textContent).toContain("Cedarworks");
+    expect(dom.body.textContent).not.toContain("load this company");
+    expect(dom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+
+    const hanging = makeDeps({ deadlineMs: 5, originFetch: vi.fn(() => new Promise<Response>(() => {})) });
+    const timedOut = await handleCompanySeoEdge(new Request(requestUrl), hanging.deps);
+    expect(timedOut.status).toBe(200);
+    expect(timedOut.headers.get("cache-control")).toBe("no-store");
+    expect(timedOut.headers.get("x-skipwait-company-thin")).toBe("1");
+  });
+
+  it("answers the page this isolate already rendered when the container is replaced during a cutover", async () => {
+    const warm = makeDeps();
+    const first = await handleCompanySeoEdge(new Request(requestUrl), warm.deps);
+    expect(first.status).toBe(200);
+
+    const cutover = makeDeps({
+      lastGoodDocuments: warm.deps.lastGoodDocuments,
+      containerFetch: vi.fn(async () => { throw new Error("container replaced"); }),
+    });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), cutover.deps);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-skipwait-company-stale")).toBe("1");
+    expect(response.headers.get("retry-after")).toBeNull();
+    const dom = parse(await response.text());
+    expect(dom.body.textContent).toContain("Cedarworks");
+    expect(dom.body.textContent).not.toContain("load this company");
+    expect(dom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    // The deadline still holds: a degraded page makes no second network read.
+    expect(cutover.originFetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps failing closed when the container is replaced for a company this isolate never rendered", async () => {
+    const { deps } = makeDeps({ containerFetch: vi.fn(async () => { throw new Error("container replaced"); }) });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("retry-after")).toBe("60");
     const dom = parse(await response.text());
-    expect(dom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
-    expect(dom.querySelector('a[href="/explore"]')).not.toBeNull();
-    expect(dom.querySelector('a[href="/explore/cedarworks"]')?.textContent).toBe("Try again");
-
-    const hanging = makeDeps({ deadlineMs: 5, originFetch: vi.fn(() => new Promise<Response>(() => {})) });
-    const timedOut = await handleCompanySeoEdge(new Request(requestUrl), hanging.deps);
-    expect(timedOut.status).toBe(503);
-    expect(timedOut.headers.get("cache-control")).toBe("no-store");
-    expect(timedOut.headers.get("retry-after")).toBe("60");
+    expect(dom.body.textContent).toContain("load this company");
   });
 });
 
