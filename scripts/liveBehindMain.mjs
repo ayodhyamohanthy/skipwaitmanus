@@ -45,6 +45,51 @@ export function decideBehind({ live, target, compareStatus, greenSince, now, thr
   return { behind: true, minutes, reason: `live ${live.slice(0, 9)} is behind green main ${target.slice(0, 9)} for ${minutes} minutes` };
 }
 
+/**
+ * D-1112: the web deploy's own path filter (deploy-pages.yml), so the web line measures the commit the web
+ * deploy is actually waiting for rather than the newest merge of anything.
+ */
+export const WEB_PATHS = [
+  /^client\//, /^shared\//, /^functions\//,
+  /^scripts\/prerender-public-pages\.tsx$/, /^scripts\/prerenderSeo\.ts$/, /^scripts\/routePreload\.ts$/,
+  /^vite\.config\.ts$/, /^package\.json$/, /^pnpm-lock\.yaml$/,
+];
+
+/** True when a commit's changed files include a path the web deploy ships. */
+export function touchesWeb(files) {
+  return (files ?? []).some(file => WEB_PATHS.some(pattern => pattern.test(file)));
+}
+
+/**
+ * When a CI run proves its commit green, or null.
+ *
+ * D-1112: this is the clock's only source. The old rule asked whether EVERY check-run on the commit had
+ * completed, which on a merge commit includes the deploy workflow's own checks - so a commit could not become
+ * the target until its deploy had finished, and the lag the monitor exists to report could never accumulate.
+ * A deploy check proves a commit shipped; it is not evidence that the commit is good.
+ */
+export function ciGreenSince(run) {
+  if (!run || run.status !== "completed" || run.conclusion !== "success") return null;
+  return run.updated_at ?? run.run_started_at ?? run.created_at ?? null;
+}
+
+/**
+ * The decision for one surface, and the whole picture for both.
+ *
+ * D-1112: API and web deploy separately, so they are measured separately. One line per surface, each with its
+ * own live sha, its own target and its own lag; mixing them lets a real lag hide behind a healthy other half.
+ */
+export function decideSurfaces({ surfaces, now, thresholdMinutes = DEFAULT_THRESHOLD_MINUTES }) {
+  const lines = {};
+  for (const [name, surface] of Object.entries(surfaces)) {
+    lines[name] = { surface: name, ...decideBehind({
+      live: surface?.live, target: surface?.target, compareStatus: surface?.compareStatus,
+      greenSince: surface?.greenSince, now, thresholdMinutes,
+    }), live: surface?.live ?? null, target: surface?.target ?? null, greenSince: surface?.greenSince ?? null };
+  }
+  return { thresholdMinutes, behind: Object.values(lines).some(line => line.behind), surfaces: lines };
+}
+
 const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
 const repo = process.env.GITHUB_REPOSITORY || "";
 const token = process.env.GITHUB_TOKEN || "";
@@ -64,20 +109,43 @@ export async function liveWebSha(site = "https://skipwait.me/") {
   return /name="git-commit" content="([0-9a-f]{40})"/.exec(html)?.[1] ?? null;
 }
 
-/** Newest main commit whose own CI concluded success, with when it did. */
-export async function newestGreenMainCommit(limit = 15) {
-  const commits = await getJson(`/repos/${repo}/commits?sha=main&per_page=${limit}`);
+/**
+ * Newest main commit whose own CI concluded success, with when it did.
+ *
+ * D-1112: green means the CI workflow says so, nothing else. `webOnly` walks the same list and returns the
+ * newest green commit that changed a path the web deploy ships.
+ */
+export async function newestGreenMainCommit({ limit = 15, webOnly = false, deps = {} } = {}) {
+  const commits = deps.commits ?? await getJson(`/repos/${repo}/commits?sha=main&per_page=${limit}`);
+  const ciRun = deps.ciRun ?? (async sha => {
+    const runs = await getJson(`/repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=10`);
+    const list = runs.workflow_runs ?? [];
+    return list.find(run => run.event === "push" && run.head_branch === "main") ?? list.find(run => run.event === "push") ?? null;
+  });
+  const files = deps.files ?? (async sha => {
+    const commit = await getJson(`/repos/${repo}/commits/${sha}`);
+    if ((commit.files ?? []).length) return commit.files.map(file => file.filename);
+    // A merge commit reports no files of its own; compare against its first parent to see what it brought in.
+    const parent = commit.parents?.[0]?.sha;
+    if (!parent) return [];
+    const diff = await getJson(`/repos/${repo}/compare/${parent}...${sha}`);
+    return (diff.files ?? []).map(file => file.filename);
+  });
   for (const commit of commits) {
     const sha = commit.sha;
-    const runs = await getJson(`/repos/${repo}/commits/${sha}/check-runs?per_page=100`);
-    const checks = runs.check_runs ?? [];
-    if (!checks.length) continue;
-    if (checks.some(check => check.status !== "completed")) continue;
-    if (checks.some(check => check.conclusion === "failure" || check.conclusion === "timed_out")) continue;
-    const ci = checks.find(check => check.name === "unit + component + route tests") ?? checks[0];
-    return { sha, greenSince: ci.completed_at ?? commit.commit.committer.date };
+    const greenSince = ciGreenSince(await ciRun(sha));
+    if (!greenSince) continue;
+    if (webOnly && !touchesWeb(await files(sha))) continue;
+    return { sha, greenSince };
   }
   return null;
+}
+
+/** The API's live commit, from its own health endpoint. */
+export async function liveApiSha(origin = "https://skipwait.me") {
+  const response = await fetch(`${origin}/api/health?cb=${Date.now()}`, { headers: { "cache-control": "no-cache" } });
+  const body = await response.json().catch(() => null);
+  return typeof body?.commitSha === "string" ? body.commitSha : null;
 }
 
 /** The most recent catch-up or reconcile run that decided not to deploy, for the issue body. */
@@ -88,26 +156,31 @@ export async function lastSkippedDeployRun() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const live = await liveWebSha();
-  const green = await newestGreenMainCommit();
-  const compare = live && green ? await getJson(`/repos/${repo}/compare/${live}...${green.sha}`) : null;
-  const decision = decideBehind({
-    live,
-    target: green?.sha,
-    compareStatus: compare?.status,
-    greenSince: green?.greenSince,
+  const [liveApi, liveWeb] = await Promise.all([liveApiSha(), liveWebSha()]);
+  const [greenAny, greenWeb] = await Promise.all([
+    newestGreenMainCommit(),
+    newestGreenMainCommit({ webOnly: true }),
+  ]);
+  const compareFor = async (live, green) =>
+    live && green ? await getJson(`/repos/${repo}/compare/${live}...${green.sha}`) : null;
+  const surfaces = {
+    api: { live: liveApi, target: greenAny?.sha, greenSince: greenAny?.greenSince, compareStatus: (await compareFor(liveApi, greenAny))?.status },
+    web: { live: liveWeb, target: greenWeb?.sha, greenSince: greenWeb?.greenSince, compareStatus: (await compareFor(liveWeb, greenWeb))?.status },
+  };
+  const decision = decideSurfaces({
+    surfaces,
     now: new Date().toISOString(),
     thresholdMinutes: Number(process.env.LIVE_BEHIND_THRESHOLD_MINUTES ?? DEFAULT_THRESHOLD_MINUTES),
   });
   const skipped = decision.behind ? await lastSkippedDeployRun() : null;
-  const out = { ...decision, live, target: green?.sha ?? null, greenSince: green?.greenSince ?? null, skipped };
+  const out = { ...decision, skipped };
   console.log(JSON.stringify(out, null, 2));
   if (process.env.GITHUB_OUTPUT) {
-    const lines = [`behind=${decision.behind}`, `reason=${decision.reason}`];
-    if (out.live) lines.push(`live=${out.live}`);
-    if (out.target) lines.push(`target=${out.target}`);
-    if (out.greenSince) lines.push(`green_since=${out.greenSince}`);
-    if (decision.minutes !== undefined) lines.push(`minutes=${decision.minutes}`);
+    const lines = [`behind=${decision.behind}`];
+    for (const [name, line] of Object.entries(decision.surfaces)) {
+      lines.push(`behind_${name}=${line.behind}`, `live_${name}=${line.live ?? ""}`, `target_${name}=${line.target ?? ""}`,
+        `green_since_${name}=${line.greenSince ?? ""}`, `minutes_${name}=${line.minutes ?? ""}`, `reason_${name}=${line.reason}`);
+    }
     if (skipped) lines.push(`skipped_run=${skipped.name} ${skipped.url}`);
     const { appendFileSync } = await import("node:fs");
     appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");
