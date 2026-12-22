@@ -257,13 +257,23 @@ describe("Goal /verify", () => {
     expect(screen.getByRole("button", { name: /Verify/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("locks the code step on the server's 429 wait", async () => {
-    stubApi({ send: [ok({ sent: true })], check: [reply(429, { error: "Too many tries. Wait 15 minutes.", retryAfterSeconds: 900 })] });
+  it("shows the server's own 429 wait in plain seconds and keeps the code step usable", async () => {
+    const calls = stubApi({
+      send: [ok({ sent: true })],
+      check: [reply(429, { error: "Too many tries. Wait 600 seconds, then enter the code again.", retryAfterSeconds: 600 }), ok({ verified: true, receipt: "receipt-429" })],
+      enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })],
+    });
     await reachCodeStep();
     enterCode("111111");
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Too many tries");
-    expect(screen.getByRole("button", { name: /Verify/ }).getAttribute("aria-disabled")).toBe("true");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Too many tries. Wait 600 seconds, then enter the code again.");
+    expect(alert.textContent).not.toMatch(/wait 15 minutes|send a new code/i);
+    expect((screen.getByLabelText("Digit 1") as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: /Verify/ }).getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at Wipro.")).toBeTruthy();
+    expect(calls.filter(call => call.path === "/api/work-email/otp/verify")).toHaveLength(2);
   });
 
   it("does not claim verification when enrolment fails, and retries with the same receipt", async () => {

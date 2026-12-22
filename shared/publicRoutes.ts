@@ -12,9 +12,7 @@
  * written to be read on their own. They must stay true to what the page
  * renders: no count, price, or outcome the product does not itself produce.
  */
-import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingContent";
-import { LANDING_ES } from "./landingContentEs";
-import { LANDING_PT_BR } from "./landingContentPtBr";
+import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingMeta";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
@@ -63,10 +61,12 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/linkedin-referral-message-examples", title: "LinkedIn referral message examples", seoTitle: "LinkedIn referral request message examples | skipwait.me", h1: "LinkedIn referral request messages you can copy", description: "Four LinkedIn referral request messages for different situations, how to adapt them, and a private option that avoids cold messages.", changefreq: "monthly", priority: "0.7" },
   { route: "/referral-vs-cold-application", title: "Referral vs cold application", seoTitle: "Referral vs applying cold: what changes | skipwait.me", h1: "Referral vs applying cold", description: "How a referral differs from a cold application, with one sourced statistic from the Ashby Talent Trends Report, and why to do both.", changefreq: "monthly", priority: "0.7" },
   { route: "/job-referral-platform-india", title: "Job referral platform in India", seoTitle: "Job referral platform in India | skipwait.me", h1: "Job referral platform in India", description: "Job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private with verified employees.", changefreq: "monthly", priority: "0.7" },
-  // I18N-es-pt-landing (wave B): the Spanish landing twin. Meta copy comes from the twin file.
-  { route: "/es", lang: "es", title: LANDING_ES.title, h1: LANDING_ES.h1, description: LANDING_ES.summary, changefreq: "daily", priority: "1.0" },
+  // I18N-es-pt-landing (wave B): the Spanish landing twin. PERF-phone-budget-2500-next: the meta copy is
+  // repeated here instead of importing the whole locale landing content, which otherwise lands in the shared
+  // seo chunk on every page (landingContentEs.test.ts pins the twin's own values).
+  { route: "/es", lang: "es", title: "Consigue un referido de un empleado verificado", h1: "Referidos de trabajo privados. Una vía más humana.", description: "skipwait.me es una plataforma de referidos de empleo donde empleados verificados refieren candidatos.", changefreq: "daily", priority: "1.0" },
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
-  { route: "/pt-br", lang: "pt-BR", title: LANDING_PT_BR.title, h1: LANDING_PT_BR.h1, description: LANDING_PT_BR.summary, changefreq: "daily", priority: "1.0" },
+  { route: "/pt-br", lang: "pt-BR", title: "Consiga uma indicação de um funcionário verificado", h1: "Indicações de emprego privadas. Um caminho mais humano.", description: "Uma indicação pode aumentar suas chances de conseguir uma entrevista. skipwait.me é uma plataforma onde funcionários verificados indicam candidatos.", changefreq: "daily", priority: "1.0" },
   { route: "/hi/job-referral-kaise-maange", lang: "hi", title: "नौकरी रेफरल कैसे मांगें", seoTitle: "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट", h1: "नौकरी रेफरल कैसे मांगें", description: "नौकरी के लिए रेफरल कैसे मांगें: पद चुनें, सही व्यक्ति से पूछें, छोटा मैसेज भेजें और 3 दिन बाद फॉलो-अप करें। मैसेज टेम्पलेट के साथ।", changefreq: "monthly", priority: "0.6" },
   { route: "/hi/job-referral-platform", lang: "hi", title: "जॉब रेफरल प्लेटफॉर्म", seoTitle: "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें", h1: "जॉब रेफरल प्लेटफॉर्म", description: "जॉब रेफरल प्लेटफॉर्म चुनने से पहले चार जांच: रेफर करने वाला सच में कंपनी में है या नहीं, क्या दिखता है, पैसे कब जाते हैं, और खतरे के संकेत।", changefreq: "monthly", priority: "0.6" },
   { route: "/es/como-pedir-un-referido", lang: "es", title: "Cómo pedir un referido", seoTitle: "Cómo pedir un referido de trabajo: pasos y plantilla de mensaje", h1: "Cómo pedir un referido", description: "Cómo pedir un referido de trabajo: elige un puesto, pregunta a la persona adecuada, envía un mensaje corto y da seguimiento a los 3 días. Con plantilla.", changefreq: "monthly", priority: "0.6" },
@@ -116,6 +116,52 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/circles", title: "Circles", description: "Create or join a private circle for alumni, a cohort or a laid-off team. Members see aggregate company coverage only, never who works where or is job-hunting.", changefreq: "monthly", priority: "0.2" },
   { route: "/referrer/find-candidates", title: "Find candidates", description: "Verified employees search opted-in people at their own company by job facts and send one interest for a role. Anonymous cards: no name, photo, email or resume.", changefreq: "monthly", priority: "0.2" },
   { route: "/referrer/wall-link", title: "Public link", description: "One opt-in, revocable public page listing the roles you refer for at your company. Off by default; nothing is posted for you.", changefreq: "monthly", priority: "0.2" },
+  // QUALITY-signed-in-routes-identity (D-1082): the remaining static signed-in routes. Each gets its own
+  // plain HTML (title, canonical, h1, facts and matching JSON-LD) with noindex, follow, out of the sitemap.
+  // /review and /drives are not routed screens (404 on live, absent from App.tsx and KNOWN_ROUTE_PATTERNS).
+  { route: "/requests", title: "My referrals", description: "Track every referral request you sent: pending, accepted, referred and closed, with the real status and next step.", changefreq: "monthly", priority: "0.1" },
+  { route: "/billing", title: "Billing", description: "See your plan, payment history and cancellation options, and manage the referral requests on your account.", changefreq: "monthly", priority: "0.1" },
+  { route: "/settings", title: "Settings", description: "Choose your region and how skipwait.me reaches you, then control what the account keeps and who can find you.", changefreq: "monthly", priority: "0.1" },
+  { route: "/inbox", title: "Inbox", description: "Read and reply to referral conversations and updates. Names stay private until a referrer accepts.", changefreq: "monthly", priority: "0.1" },
+  { route: "/skippy", title: "Skippy", description: "Get your referral request ready with Skippy: compare your resume with the job, draft your note and confirm every skill before saving.", changefreq: "monthly", priority: "0.1" },
+  { route: "/verified-history", title: "Verified work history", description: "Each company you proved with a work-email code, with the dates of that proof. Private by default, shareable by link.", changefreq: "monthly", priority: "0.1" },
+  { route: "/ask", title: "Ask for a referral", description: "Ask a verified employee for a referral. Your name and resume stay private until one accepts.", changefreq: "monthly", priority: "0.1" },
+  { route: "/start", title: "Start a referral request", description: "Paste a job link to start a private referral request. We match it to the company, then your resume comes next.", changefreq: "monthly", priority: "0.1" },
+  { route: "/landed", title: "Landed", description: "Say thanks to the referrer who helped you land the role, and choose whether to hold the door for the next person.", changefreq: "monthly", priority: "0.1" },
+  { route: "/share", title: "Share", description: "Share one personal link with a friend, and bring a verified employee to earn extra referral requests.", changefreq: "monthly", priority: "0.1" },
+  { route: "/groups", title: "Group plans", description: "Buy and manage referral seats for your candidates, with every send waiting for the candidate's own approval.", changefreq: "monthly", priority: "0.1" },
+  { route: "/post-opportunity", title: "Post an opportunity", description: "Verified employees share a company opportunity: role, location, link and optional rules a seeker answers before asking.", changefreq: "monthly", priority: "0.1" },
+  { route: "/referrer/impact", title: "Your impact", description: "Accepted referrals, pending decisions and private messages in one private view. Referrers are never paid.", changefreq: "monthly", priority: "0.1" },
+  { route: "/messages", title: "Messages", description: "Your chats with referrers and seekers. Messages open after acceptance, and you can leave a conversation at any time.", changefreq: "monthly", priority: "0.1" },
+  { route: "/notifications", title: "Notifications", description: "Replies, accepted referral requests and allowance updates land here once you sign in.", changefreq: "monthly", priority: "0.1" },
+  { route: "/onboarding", title: "Get ready to ask", description: "Pick the roles you target, add your resume, show your work and say where you can work, so your referral request is ready.", changefreq: "monthly", priority: "0.1" },
+  { route: "/profile", title: "Profile", description: "Choose what referrers see about you: your headline, the work you show and how you can be discovered.", changefreq: "monthly", priority: "0.1" },
+  { route: "/radar", title: "My radar", description: "Companies you chose, what is new there, and how you can reach them.", changefreq: "monthly", priority: "0.1" },
+  { route: "/warm-paths", title: "Warm paths", description: "See who you already know at companies on skipwait.me and copy a message to send yourself. Your list is read in this browser and never uploaded.", changefreq: "monthly", priority: "0.1" },
+  { route: "/work", title: "My work", description: "Add a case study, project, article or code, then pin your best so it leads your profile. You choose who sees each piece.", changefreq: "monthly", priority: "0.1" },
+  { route: "/wallet", title: "Wallet", description: "Your wallet now opens Plans, where you can see your referral balance and plan options.", changefreq: "monthly", priority: "0.1" },
+  { route: "/request", title: "Start a request", description: "Open the ask form with the job link you shared. We keep only the hand-off fields and take you to the request form.", changefreq: "monthly", priority: "0.1" },
+  { route: "/thread", title: "Inbox", description: "Your referral conversations and updates, the same inbox as /inbox.", changefreq: "monthly", priority: "0.1" },
+  { route: "/invite", title: "Invite", description: "Send your personal invite link or name a company you want on skipwait.me. They choose whether to verify and help.", changefreq: "monthly", priority: "0.1" },
+  { route: "/admin-review", title: "Admin review", description: "Decide what's waiting: reports, enrollments and company submissions, with the evidence and a required note saved with each decision.", changefreq: "monthly", priority: "0.1" },
+  { route: "/approve", title: "Approve assistant actions", description: "Review each referral or paid tool your assistant prepares before anything is sent or spent.", changefreq: "monthly", priority: "0.1" },
+  { route: "/assistants", title: "Connected assistants", description: "Use skipwait.me from ChatGPT, Claude and your own tools. You stay in control of every referral.", changefreq: "monthly", priority: "0.1" },
+  { route: "/agents", title: "Agents", description: "Give your own AI assistant limited, expiring access. It may look up companies and prices, draft referrals and ask you to approve each send.", changefreq: "monthly", priority: "0.1" },
+  { route: "/connect-assistant", title: "Connect assistant", description: "Check the permissions, the account and the return address before connecting your assistant to skipwait.me.", changefreq: "monthly", priority: "0.1" },
+  { route: "/developer-console", title: "Developer console", description: "Register your app, manage credentials and webhooks, and submit it for review to go live with a verified badge.", changefreq: "monthly", priority: "0.1" },
+  { route: "/alerts", title: "Alerts", description: "See what needs you: replies, accepted referral requests and allowance updates, plus watched companies and job alerts.", changefreq: "monthly", priority: "0.1" },
+  { route: "/referral-proof", title: "Referral proof", description: "Share proof of a real referral. Both people must agree before the link shows the company, role and date.", changefreq: "monthly", priority: "0.1" },
+  { route: "/share-target", title: "Share to skipwait.me", description: "That share didn't include a job link. Paste the link in the request form to start a referral request.", changefreq: "monthly", priority: "0.1" },
+  { route: "/groups/claim", title: "Claim your seat", description: "Claim the referral seat bought for you. Only you can claim it with your own account, and every send still needs your approval.", changefreq: "monthly", priority: "0.1" },
+  { route: "/groups/permissions", title: "Group Plan permissions", description: "Choose whether a buyer may prepare referral proposals for you to review. They never see your documents or send anything until you approve.", changefreq: "monthly", priority: "0.1" },
+  { route: "/drives/new", title: "Create a referral drive", description: "Share 1–10 roles your team is hiring for on a public page open for 30 days. No payment, bonus or guaranteed referral is offered.", changefreq: "monthly", priority: "0.1" },
+  { route: "/employer/billing", title: "Employer billing", description: "Control what you spend on sponsored roles and opt-in talent. Nothing is ever for sale about a referral request.", changefreq: "monthly", priority: "0.1" },
+  { route: "/employer/opportunities", title: "Sponsor a role", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", changefreq: "monthly", priority: "0.1" },
+  { route: "/employer/talent", title: "Meet opt-in talent", description: "Search people who opted in by skill, headline or place. You only ever see people who chose to be found.", changefreq: "monthly", priority: "0.1" },
+  // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
+  { route: "/queue", title: "Referral queue", description: "Review private referral requests for your company: read the role, the note and the resume, then accept or pass privately. Names stay hidden until you accept.", changefreq: "monthly", priority: "0.2" },
+  { route: "/referrer-home", title: "Referrer home", description: "Your referral requests waiting for review, your monthly capacity and your private record. Verified employees choose who to help; referrers are never paid.", changefreq: "monthly", priority: "0.2" },
+  { route: "/referrer-setup", title: "Referrer setup", description: "Choose the roles and levels you can review, a monthly request limit and whether to get new-request emails. Change or pause them at any time.", changefreq: "monthly", priority: "0.2" },
 ];
 
 export const PUBLIC_ROUTE_BY_PATH: ReadonlyMap<string, PublicRoute> = new Map([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => [route.route, route]));

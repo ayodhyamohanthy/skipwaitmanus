@@ -155,7 +155,8 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
     // The raw career readers report a failed feed without an HTTP status; like a 5xx it may clear by itself.
     return status === undefined || status >= 500 || status === 408 || status === 425 ? "passing" : "lasting";
   }
-  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" ? "passing" : "lasting";
+  // A per-sweep page budget stop is temporary by construction: the next sweep has a fresh budget.
+  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };

@@ -27,9 +27,10 @@ describe("Home while sign-in state loads (BUG-1989)", () => {
     expect(screen.getByTestId("goal-next-step")).toBeTruthy();
   });
 
-  it("still opens the account router while loading when the landing was not shown first", () => {
+  it("still opens the account router while loading when the landing was not shown first", async () => {
     render(<HomeView mobileLandingEnabled={false} />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
   });
 
   it("hands a signed-in person to the account router even after an early landing", () => {

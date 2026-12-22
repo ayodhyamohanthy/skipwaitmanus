@@ -267,12 +267,13 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests and the reproduced employer routes, none of them an indexable public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests, /queue and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
+      "/queue": ["src/pages/MyCompanyInbox.tsx"],
       "/referrer/impact": ["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"],
       "/employer/talent": ["src/pages/TalentDiscovery.tsx", "src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
       "/employer/billing": ["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
@@ -284,8 +285,8 @@ describe("ROUTE_SHELL_MODULES", () => {
     for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(indexable, route).not.toContain(route);
   });
 
-  it("skips only the two measured shared chunks for /requests (PERF-requests-usable-live)", () => {
-    expect(ROUTE_SHELL_SKIP_SHARED_CHUNKS).toEqual({ "/requests": ["_seo-", "_schemas-", "_useCreditBalance-", "_index-", "_feedback-", "_InstallPrompt-", "_referrerData-"] });
+  it("preloads the whole static graph for every shell route (PERF-phone-budget-2500-next: skipped chunks were discovered only after the entry ran)", () => {
+    expect(ROUTE_SHELL_SKIP_SHARED_CHUNKS).toEqual({});
     for (const route of Object.keys(ROUTE_SHELL_SKIP_SHARED_CHUNKS)) expect(ROUTE_SHELL_MODULES[route], route).toBeDefined();
   });
 
@@ -299,6 +300,8 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
     expect(app).toMatch(/<Route path="\/requests" component=\{MyRequests\} \/>/);
+    expect(app).toMatch(/const MyCompanyInbox = lazy\(\(\) => import\("\.\/pages\/MyCompanyInbox"\)\)/);
+    expect(app).toMatch(/<Route path="\/queue" component=\{MyCompanyInbox\} \/>/);
     expect(app).toMatch(/const ReferrerImpact = lazy\(\(\) => import\("\.\/pages\/ReferrerImpact"\)\)/);
     expect(app).toMatch(/<Route path="\/referrer\/impact">\s*<AppShell><ReferrerImpact \/><\/AppShell>/);
     expect(read("src/pages/ReferrerImpact.tsx")).toMatch(/const GoalReferrerImpact = lazy\(\(\) => import\("\.\/goal\/referrer\/GoalReferrerImpact"\)\)/);

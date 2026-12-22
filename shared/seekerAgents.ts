@@ -7,10 +7,14 @@ import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
+import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import {
+  verifiedHistoryMeSchema, verifiedHistoryRevokeSchema, verifiedHistoryShareCreateSchema,
+} from "@shared/verifiedHistory";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -677,6 +681,27 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary as the agent
+ * route returns it — the same strict `supplyRewardSummarySchema` the person's `/api/supply-rewards/me`
+ * route returns, wrapped like credits. Aggregate counts only; never an invitation, employee or
+ * per-grant field.
+ */
+export const agentSupplyRewardsResponseSchema = z.strictObject({ summary: supplyRewardSummarySchema });
+export type AgentSupplyRewardsResponse = z.infer<typeof agentSupplyRewardsResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-verified-history: the grant owner's own verified work history and its
+ * share state as the agent routes answer it — the person's own strict `{ entries, share }`
+ * contract (`verifiedHistoryMeSchema`), wrapped as `{ history }` like `/api/agent/v1/credits`
+ * answers `{ summary }`; never another account's entries, email, domain, colleague, request or
+ * outcome. The share and revoke bodies are the person's own strict schemas, re-exported here so
+ * the agent routes parse with them and never copy their fields.
+ */
+export const agentVerifiedHistoryResponseSchema = z.strictObject({ history: verifiedHistoryMeSchema });
+export type AgentVerifiedHistoryResponse = z.infer<typeof agentVerifiedHistoryResponseSchema>;
+export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
+
+/**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
  * route lists them — the same device label and timestamps the Settings page shows, never a
  * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
@@ -700,6 +725,50 @@ export const agentAccountSessionRevokeResponseSchema = z.strictObject({
   note: z.string().min(1).max(200),
 });
 export type AgentAccountSessionRevokeResponse = z.infer<typeof agentAccountSessionRevokeResponseSchema>;
+
+/**
+ * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the strict body an agent may file on the grant
+ * owner's own safety report. The optional targets are the same the person's own form sends. The
+ * six reasons, target ownership, details trim and 20-a-day cap stay single-sourced in server/db.ts.
+ */
+export const agentSafetyReportCreateSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(80),
+  details: z.string().trim().max(2000).optional(),
+  referralRequestId: z.number().int().positive().optional(),
+  reportedUserId: z.number().int().positive().optional(),
+  messageId: z.number().int().positive().optional(),
+  urgent: z.boolean().optional(),
+});
+export type AgentSafetyReportCreate = z.infer<typeof agentSafetyReportCreateSchema>;
+
+/**
+ * D-443 (2), D-1058: the new report's public handle only — never its details, reported user,
+ * message or referral request.
+ */
+export const agentSafetyReportCreatedSchema = z.strictObject({
+  report: z.strictObject({
+    id: z.number().int().positive(),
+    reference: z.string().min(1),
+    urgent: z.boolean(),
+  }),
+});
+export type AgentSafetyReportCreated = z.infer<typeof agentSafetyReportCreatedSchema>;
+
+/**
+ * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+ * the person's `/api/safety-reports/mine` route answers. No reporter id, details text, reported
+ * user, message, request or admin note.
+ */
+export const agentSafetyReportsResponseSchema = z.strictObject({
+  reports: z.array(z.strictObject({
+    id: z.number().int().positive(),
+    reason: z.string(),
+    status: z.string(),
+    urgent: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })),
+});
+export type AgentSafetyReportsResponse = z.infer<typeof agentSafetyReportsResponseSchema>;
 
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
@@ -805,10 +874,22 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-supply-rewards: the referral-reward summary store is unavailable right now. */
+  supplyRewardsUnavailable: "We could not load your referral rewards right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */
   sessionsScope: "This agent cannot sign out your devices",
   /** D-443 (2), AGENT-ACT-account-sessions: the id is not one of the grant owner's own active sessions. */
   sessionNotAvailable: "That session is not available",
   /** D-443 (2), AGENT-ACT-account-sessions: the session service is unavailable right now. */
   sessionManagementUnavailable: "Session management is unavailable right now",
+  /** D-443 (2), AGENT-ACT-verified-history: creating or revoking the verified work history share link needs the `send` scope. */
+  verifiedHistoryScope: "This agent cannot share your verified work history",
+  /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
+  verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
+  safetyReportsScope: "This agent cannot file safety reports",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
+  safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
+  safetyReportsInvalid: "Check your report and try again.",
 } as const;

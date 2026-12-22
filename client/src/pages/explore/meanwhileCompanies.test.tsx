@@ -15,6 +15,8 @@ vi.mock("@shared/similarCompanies", async importOriginal => {
   return { ...actual, get MEANWHILE_ENABLED() { return state.enabled; } };
 });
 vi.mock("@/components/goal", () => ({ useOnlineStatus: () => state.online }));
+// PERF-phone-budget-2500-next: components import useOnlineStatus directly, so the stub is registered on its module too.
+vi.mock("@/components/goal/useOnlineStatus", () => ({ useOnlineStatus: () => state.online }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: state.event }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,

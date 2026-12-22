@@ -53,7 +53,7 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   return (
     <nav aria-label="Referrer workspace" className="flex flex-wrap gap-2">
       {WORKSPACE_LINKS.map(item => (
-        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
+        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`g-hit inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
       ))}
     </nav>
   );
@@ -128,7 +128,7 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={close}>
       <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8">
-        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
         <Kicker>REFERRER SETUP</Kicker>
         {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
         <div className="mt-5">
@@ -185,7 +185,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={onClose}>
       <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby={stepsOpen ? "goal-setup-title" : undefined} aria-label={stepsOpen ? undefined : "Referrer setup"} onClick={event => event.stopPropagation()}>
-        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
         {stepsOpen ? (
           <>
             <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>
@@ -366,12 +366,30 @@ export default function GoalReferrer() {
   const [workEmailError, setWorkEmailError] = useState("");
   const [coverageRewardMessage, setCoverageRewardMessage] = useState("");
   const [employeeEnrollmentReady, setEmployeeEnrollmentReady] = useState(false);
+  // REFER-dialog-background-inert (D-1094): the page behind either dialog is inert while it is open, and
+  // closing returns focus to the opener (or the heading when the sign-in dialog auto-opened on load).
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const signInOpenedBy = useRef<"auto" | "opener">("auto");
+  const signInDialogOpen = signInOpen && !isSignedIn && isLoaded !== false;
+  const setupDialogOpen = setupStep !== null && isSignedIn;
+  const dialogOpen = signInDialogOpen || setupDialogOpen;
+  const wasSignInOpen = useRef(signInDialogOpen);
+  const wasSetupOpen = useRef(setupDialogOpen);
+  useEffect(() => {
+    if (wasSignInOpen.current && !signInDialogOpen) (signInOpenedBy.current === "opener" ? openerRef.current : headingRef.current)?.focus();
+    wasSignInOpen.current = signInDialogOpen;
+  }, [signInDialogOpen]);
+  useEffect(() => {
+    if (wasSetupOpen.current && !setupDialogOpen) openerRef.current?.focus();
+    wasSetupOpen.current = setupDialogOpen;
+  }, [setupDialogOpen]);
 
   useEffect(() => {
     applySeo({ title: "Verify a work email to review private referrals", description: "Verify a company email once, then review private referral requests for your own company and choose whether to help. Reviewing never costs you anything.", path: "/referrer" });
   }, []);
   useEffect(() => {
-    if (isLoaded !== false && !isSignedIn && !signInDismissed && view !== "setup") setSignInOpen(true);
+    if (isLoaded !== false && !isSignedIn && !signInDismissed && view !== "setup") { signInOpenedBy.current = "auto"; setSignInOpen(true); }
   }, [isLoaded, isSignedIn, signInDismissed, view]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
   // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
@@ -475,23 +493,25 @@ export default function GoalReferrer() {
 
   return (
     <main data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Kicker>REFERRAL DESK</Kicker>
-          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
-          <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
+      <div inert={dialogOpen ? true : undefined} aria-hidden={dialogOpen ? "true" : undefined}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <Kicker>REFERRAL DESK</Kicker>
+            <h1 ref={headingRef} tabIndex={-1} className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] outline-none">{REFERRAL_DESK_PITCH}</h1>
+            <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
+          </div>
+          <GoalButton ref={openerRef} variant="outline" onClick={() => { if (isSignedIn) setSetupStep(0); else { signInOpenedBy.current = "opener"; setSignInOpen(true); } }}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
         </div>
-        <GoalButton variant="outline" onClick={() => { if (isSignedIn) setSetupStep(0); else setSignInOpen(true); }}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+          <GoalWorkspaceNav view={view} />
+          <Link href="/referrer/impact" className="g-hit inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+        </div>
+        {workspace}
+        {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
+        {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-        <GoalWorkspaceNav view={view} />
-        <Link href="/referrer/impact" className="inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
-      </div>
-      {workspace}
-      {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
-      {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
-      {signInOpen && !isSignedIn && isLoaded !== false ? <GoalSignInDialog inviteCompany={inviteCompany || undefined} inviteCode={inviteCode || undefined} onClose={() => { setSignInOpen(false); setSignInDismissed(true); }} /> : null}
-      {setupStep !== null && isSignedIn ? <GoalSetupDialog initialStep={setupStep} access={access} onClose={() => setSetupStep(null)} /> : null}
+      {signInDialogOpen ? <GoalSignInDialog inviteCompany={inviteCompany || undefined} inviteCode={inviteCode || undefined} onClose={() => { setSignInOpen(false); setSignInDismissed(true); }} /> : null}
+      {setupDialogOpen ? <GoalSetupDialog initialStep={setupStep ?? 0} access={access} onClose={() => setSetupStep(null)} /> : null}
     </main>
   );
 }

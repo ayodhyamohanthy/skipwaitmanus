@@ -110,6 +110,21 @@ describe("goal /wall", () => {
     expect(screen.queryByRole("link", { name: "Share a referral drive" })).toBeNull();
   });
 
+  it("offers the public referrals link to a verified or code-required referrer, not an unverified visitor", async () => {
+    stubWall();
+    for (const status of ["verified", "code_required"]) {
+      referrerAccess.status = status;
+      render(<GoalWall />);
+      await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+      expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
+      cleanup();
+    }
+    referrerAccess.status = "unverified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByRole("link", { name: "Public referrals link" })).toBeNull();
+  });
+
   it("hands the chosen opening to /start as the referral draft", async () => {
     localStorage.setItem("bridge-target-compensation", "stale");
     stubWall({ opportunities: [opening({ compensation: "₹12–18 LPA" })] });

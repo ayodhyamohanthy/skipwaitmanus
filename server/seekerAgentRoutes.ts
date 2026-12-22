@@ -13,6 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
   OPEN_TO_REFERRALS_ENABLED,
@@ -125,6 +126,13 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentSupplyRewardsResponseSchema,
+  agentVerifiedHistoryResponseSchema,
+  verifiedHistoryShareCreateSchema,
+  verifiedHistoryRevokeSchema,
+  agentSafetyReportCreateSchema,
+  agentSafetyReportCreatedSchema,
+  agentSafetyReportsResponseSchema,
   agentCompanyAlertSchema,
   agentCompanyAlertListResponseSchema,
   agentCompanyAlertResponseSchema,
@@ -134,6 +142,7 @@ import {
   type AgentCompanyAlertView,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import type { SupplyRewardSummary } from "../shared/supplyReward";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
 import {
@@ -486,6 +495,16 @@ export type SeekerAgentRouteDeps = {
     findCounterpart: (userId: number, referralRequestId: number) => Promise<{ counterpartUserId: number }>;
   };
   /**
+   * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the person's own safety-report list and filing
+   * (`listMySafetyReports`, `createSafetyReport` in server/db.ts), always on the grant owner's
+   * user id. The six reasons, target ownership, details trim and 20-a-day cap stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  safetyReports?: {
+    list: (userId: number) => Promise<Array<{ id: number; reason: string; status: string; urgent: boolean; createdAt: Date }>>;
+    create: (userId: number, input: { reason: string; details?: string; referralRequestId?: number; reportedUserId?: number; messageId?: number; urgent?: boolean }) => Promise<{ id: number; reference: string; urgent: boolean }>;
+  };
+  /**
    * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for anonymous
    * employer talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
    * `removeSeekerTalentHide` in server/db.ts), always on the grant owner's user id. Directory
@@ -590,6 +609,21 @@ export type SeekerAgentRouteDeps = {
     createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
     verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
     remove: (userId: number, employerId: number) => Promise<void>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-verified-history: the grant owner's own verified work history and its
+   * share link, through the same `createVerifiedHistoryStore` and `shared/verifiedHistory.ts`
+   * contracts the person's `/api/verified-history/*` routes use, always on the grant owner's
+   * user id; the entries, share state, expiry, token and owner rules stay single-sourced.
+   * `me` answers the owner's `{ entries, share }` view or null when the account is unavailable;
+   * `share` creates or keeps the one active link (no verified entries is answered as
+   * `no_verified_history`) and `revoke` revokes it at once, both answering the same view or
+   * the typed refusal the person's own route answers. Optional so an older caller answers 503.
+   */
+  verifiedHistory?: {
+    me: (userId: number) => Promise<VerifiedHistoryMe | null>;
+    share: (userId: number, expiresInDays: VerifiedHistoryExpiryDays) => Promise<VerifiedHistoryShareResult>;
+    revoke: (userId: number) => Promise<VerifiedHistoryShareResult>;
   };
   /**
    * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
@@ -699,6 +733,16 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary through the
+   * same `getSupplyRewardSummary` store and `SUPPLY_REWARD_V2_ENABLED` switch the person's
+   * `/api/supply-rewards/me` route uses, always fixed to the grant owner's user id. Optional so an
+   * older caller answers 503 until wired.
+   */
+  supplyRewards?: {
+    enabled: () => boolean;
+    summary: (userId: number) => Promise<SupplyRewardSummary>;
   };
   /**
    * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
@@ -822,6 +866,15 @@ export class AgentVouchEvidenceError extends Error {
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+
+/**
+ * D-443 (2), AGENT-ACT-verified-history: what the verified-history dep answers for share and
+ * revoke — the grant owner's own `{ entries, share }` view, or the typed refusal the person's
+ * own route answers (403 `account_unavailable`, 409 `no_verified_history`).
+ */
+export type VerifiedHistoryShareResult =
+  | { readonly history: VerifiedHistoryMe }
+  | { readonly error: "account_unavailable" | "no_verified_history" };
 
 const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive = true): AgentGrantView => ({
   id: grant.id,
@@ -2646,6 +2699,92 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-safety-reports (D-443 (2), D-1058): the person's own safety reports ----
+  // Same safety-report store the person's /api/safety-reports routes call: the six reasons, target
+  // ownership, details trim, 20-a-day cap and references stay single-sourced. Any live grant may
+  // read the owner's own reports; filing one needs `send` and is not idempotent. Audit detail names
+  // only the report id; a store refusal detail is a fixed word, never the store's sentence.
+  const safetyReportLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const safetyReportsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.safetyReportsUnavailable });
+  const safetyReportRefusal = (error: unknown): { status: number; message: string } => {
+    const message = error instanceof Error ? error.message : "";
+    return /choose|invalid|yourself|only report|several reports|up to/i.test(message)
+      ? { status: 400, message }
+      : { status: 503, message: AGENT_ERROR.safetyReportsUnavailable };
+  };
+
+  /**
+   * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+   * the person's own `/api/safety-reports/mine` answers. No details, reporter id, reported user,
+   * message, request or admin note. Any live grant may read; audit detail is outcome only.
+   */
+  app.get("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
+    const action = "agent.safety_reports_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.safetyReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+    try {
+      const rows = await deps.safetyReports.list(grant.userId);
+      const view = agentSafetyReportsResponseSchema.parse({
+        reports: rows.map(row => ({
+          id: row.id,
+          reason: row.reason,
+          status: row.status,
+          urgent: row.urgent,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1058: file a safety report on the grant owner's own account through the person's
+   * own store. The strict body never accepts a reporter id, status or decision; the store keeps the
+   * six reasons, target ownership, details trim, 20-a-day cap and reference. Filing needs `send`.
+   */
+  app.post("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
+    const action = "agent.safety_report_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.safetyReportsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.safetyReportsScope });
+    }
+    const parsed = agentSafetyReportCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.safetyReportsInvalid });
+    }
+    if (!deps.safetyReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+    try {
+      const report = await deps.safetyReports.create(grant.userId, parsed.data);
+      const view = agentSafetyReportCreatedSchema.parse({ report });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `report ${view.report.id}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const refusal = safetyReportRefusal(error);
+      if (refusal.status === 503) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return safetyReportsUnavailable(res);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
+      return noStore(res).status(400).json({ error: refusal.message });
+    }
+  });
+
   // ---- AGENT-ACT-talent-hides (D-443 (2), D-930): the person's own hidden companies ----
   // Same hide store the person's /api/talent/hides routes call: directory resolution, duplicate
   // no-op, ownership delete and the immediate employer unlock/reference revocation stay
@@ -3857,6 +3996,103 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-verified-history (D-443 (2), D-1074): the grant owner's own verified work history ----
+  // Same verified-history store and `shared/verifiedHistory.ts` contracts as the person's own
+  // `/api/verified-history/*` routes. Any live grant reads the owner's own entries and share state;
+  // creating or revoking the share link needs the `send` scope. Audit detail names only the outcome
+  // — never an employer name, verified date, share URL or token.
+  const verifiedHistoryLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/verified-history", verifiedHistoryLimit, async (req, res) => {
+    const action = "agent.verified_history_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.verifiedHistory) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+    try {
+      const history = await deps.verifiedHistory.me(grant.userId);
+      if (history === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "account unavailable" });
+        return noStore(res).status(403).json({ error: "account_unavailable" });
+      }
+      const view = agentVerifiedHistoryResponseSchema.parse({ history });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/verified-history/share", verifiedHistoryLimit, async (req, res) => {
+    const action = "agent.verified_history_share";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.verifiedHistoryScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.verifiedHistoryScope });
+    }
+    const parsed = verifiedHistoryShareCreateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.verifiedHistory) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+    try {
+      const outcome = await deps.verifiedHistory.share(grant.userId, parsed.data.expiresInDays);
+      if ("error" in outcome) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: outcome.error });
+        return noStore(res).status(outcome.error === "no_verified_history" ? 409 : 403).json({ error: outcome.error });
+      }
+      const view = agentVerifiedHistoryResponseSchema.parse({ history: outcome.history });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/verified-history/share/revoke", verifiedHistoryLimit, async (req, res) => {
+    const action = "agent.verified_history_revoke";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.verifiedHistoryScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.verifiedHistoryScope });
+    }
+    const parsed = verifiedHistoryRevokeSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.verifiedHistory) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+    try {
+      const outcome = await deps.verifiedHistory.revoke(grant.userId);
+      if ("error" in outcome) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: outcome.error });
+        return noStore(res).status(outcome.error === "no_verified_history" ? 409 : 403).json({ error: outcome.error });
+      }
+      const view = agentVerifiedHistoryResponseSchema.parse({ history: outcome.history });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-dms (D-443 (2), D-867): the grant owner's own direct messages ----
   // Same DM store and gates as the person's own /api/dms routes: the referrer gate, the
   // mutual-follow gate, the hourly refusal limit, the 30-per-hour sender limit, the
@@ -4670,6 +4906,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-supply-rewards (D-443 (2)): the person's own referral-reward summary ----
+  // Same aggregate-only summary, store and switch as /api/supply-rewards/me: any live grant reads
+  // the grant owner's own rows; read-only, no credit or reward movement. The audit event carries an
+  // outcome only, never a count, invitation, employee or per-grant detail.
+  const supplyRewardsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/supply-rewards", supplyRewardsLimit, async (req, res) => {
+    const action = "agent.supply_rewards_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (deps.supplyRewards && !deps.supplyRewards.enabled()) {
+      return noStore(res).status(404).json({ error: "Supply rewards are not available yet" });
+    }
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.supplyRewards) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.supplyRewardsUnavailable });
+    }
+    try {
+      const summary = await deps.supplyRewards.summary(grant.userId);
+      const view = agentSupplyRewardsResponseSchema.parse({ summary });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.supplyRewardsUnavailable });
     }
   });
 

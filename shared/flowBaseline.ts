@@ -72,6 +72,8 @@ export const flowBaselineSchema = z.object({
     waitingAsks: z.number().int().nonnegative(),
     oldestWaitingDays: z.number().int().nonnegative(),
     verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
   })),
   externalReferrers: z.object({
     activeLast7Days: z.number().int().nonnegative(),

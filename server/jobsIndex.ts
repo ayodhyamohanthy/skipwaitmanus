@@ -35,6 +35,7 @@ import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
 import { pacedCareerIo } from "./jobSources/careerRead";
 import { getDb } from "./db";
 import { JOBS_INDEX_SEED_BOARD_BY_DOMAIN, type JobsIndexSeedBoard } from "./jobsIndexSeedBoards";
+import { boardRootOf, JOBS_INDEX_BOARD_TOKENS } from "../shared/jobsIndex";
 
 /** How a board proved it is the company's: its website or job links on the official domain, or its name under the domain label. */
 export type JobsIndexProof = "domain" | "name";
@@ -77,7 +78,7 @@ function indexBoardTargets(candidate: JobsIndexCandidate, discoveryProviders: bo
   return [...existing, ...additional];
 }
 
-const SEED_BOARD_HOST = { greenhouse: "job-boards.greenhouse.io", ashby: "jobs.ashbyhq.com", lever: "jobs.lever.co" } as const;
+/** The shared root builder owns the hosts (D-1105); this file adds only what a recorded board adds: its region. */
 
 /**
  * JOBS-index-seed-boards (D-570): the board the company's own site names, recorded in the seed, as a target.
@@ -86,8 +87,20 @@ const SEED_BOARD_HOST = { greenhouse: "job-boards.greenhouse.io", ashby: "jobs.a
 export function recordedSeedBoard(candidate: JobsIndexCandidate, boards: ReadonlyMap<string, JobsIndexSeedBoard> = JOBS_INDEX_SEED_BOARD_BY_DOMAIN): DiscoveryBoardTarget | null {
   const board = boards.get(candidate.domain) ?? boards.get(registrableDomain(candidate.domain));
   if (!board) return null;
-  const parsed = discoveryBoardTargetSchema.safeParse({ provider: board.provider, token: board.token, boardUrl: `https://${board.region === "eu" ? "jobs.eu.lever.co" : SEED_BOARD_HOST[board.provider]}/${board.token}` });
-  return parsed.success ? parsed.data : null;
+  // D-1103 (4): a recorded board whose provider is not a registered discovery provider is a defect in the seed,
+  // not a company without a board. Returning null here made the mistake invisible: the sweep read no board, the
+  // company page stayed empty, and every run reported success. It fails loudly instead, naming the provider.
+  const provider = board.provider as string;
+  if (!(provider in JOBS_INDEX_BOARD_TOKENS)) {
+    throw new Error(`recorded board for ${candidate.domain} names provider "${provider}", which is not a registered discovery provider (${Object.keys(JOBS_INDEX_BOARD_TOKENS).join(", ")}); register it in BOARD_DISCOVERY_PROVIDERS and give it a canonical board root before recording it`);
+  }
+  // The region is the one thing a recorded board adds to the shared root: a Lever tenant on its EU host.
+  const boardUrl = board.region === "eu" ? `https://jobs.eu.lever.co/${board.token}` : boardRootOf(board.provider, board.token);
+  const parsed = discoveryBoardTargetSchema.safeParse({ provider: board.provider, token: board.token, boardUrl });
+  if (!parsed.success) {
+    throw new Error(`recorded board for ${candidate.domain} (provider "${provider}", token "${board.token}") failed validation: ${parsed.error.issues.map(issue => issue.message).join("; ")}`);
+  }
+  return parsed.data;
 }
 
 /**
