@@ -36427,7 +36427,7 @@
     },
     {
       "id": "FIX-e2e-job-link-locator",
-      "title": "Red main: the e2e journeys resolve the company search box by its D-506 name (five files)",
+      "title": "Red main: the reasons-coach and mobile-v2 e2e resolve their fields by their current names",
       "row": "ROADMAP",
       "packet": "docs/plans/FIX-e2e-job-link-locator.md",
       "tier": 2,
@@ -36440,8 +36440,6 @@
         "e2e/reasons-coach.e2e.ts",
         "e2e/mobile-v2-release.e2e.ts",
         "e2e/mobile-app-shell-release.e2e.ts",
-        "e2e/mobile-install-release.e2e.ts",
-        "e2e/mobile-install-everyone.e2e.ts",
         "docs/plans/FIX-e2e-job-link-locator.md",
         "docs/plans/assignments.json"
       ],
