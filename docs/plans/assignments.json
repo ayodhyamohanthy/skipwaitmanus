@@ -36066,7 +36066,7 @@
       "tier": 2,
       "lane": "agent-act-supply-rewards-land",
       "branch": "agent/queue/agent-act-supply-rewards-land",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1100",
       "dependsOn": [],
       "epic": "ROADMAP",
