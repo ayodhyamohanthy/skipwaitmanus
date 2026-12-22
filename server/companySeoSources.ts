@@ -145,6 +145,12 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
       if (!SAFE_HOST.test(host)) return [];
       return [`https://${host}/sitemap.xml`];
     }
+    // JOBS-radancy (owner, 22 Dec 2026): the token is the host, and the board is that host's own search page.
+    case "radancy": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/en/search-jobs`];
+    }
   }
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
