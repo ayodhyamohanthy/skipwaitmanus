@@ -2,13 +2,13 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
@@ -17,7 +17,11 @@ import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
 const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+// decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
+const realRegister = mergeDecisionRegister([
+  ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;
@@ -2485,7 +2489,7 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
-  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+  it("reads N linear refs in two git processes, plus one ordered read for every merge-holding range together", () => {
     const f = fixture();
     try {
       const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
@@ -2493,9 +2497,29 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
       expect(f.calls()).toBe(2);
       f.reset();
-      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
-      expect(f.calls()).toBe(4);
+      // PICKER-branch-order-batch: two merge-holding ranges with no commit in common share one `rev-list --reverse`
+      // instead of one `git log` each, so the scan costs two batched reads plus one ordered read.
+      const disjoint = branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(3);
       for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      for (const tip of [f.tips.sideMerge, f.tips.mainMergedIn]) expect(disjoint.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps its own ordered read for a range that shares a commit with another merge-holding range", () => {
+    const f = fixture();
+    try {
+      // A takeover built on the merge-holding branch reaches every commit of that branch: the combined walk could
+      // interleave them differently, so both keep their own read (2 batched + 2 ordered) and both stay exact.
+      const takeover = f.commit(f.mainTree, [f.tips.sideMerge], "Claim TASK-5: Fixture · gggg");
+      f.reset();
+      const shared = branchFactsBatched([f.tips.sideMerge, takeover], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of [f.tips.sideMerge, takeover]) expect(shared.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      // The takeover's order is the branch's own order plus its claim last, never the combined walk's interleaving.
+      const side = branchFactsPerRef(f.tips.sideMerge, f.read);
+      expect(shared.get(takeover)?.commits.map(c => c.subject))
+        .toEqual([...side.commits.map(c => c.subject), "Claim TASK-5: Fixture · gggg"]);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 

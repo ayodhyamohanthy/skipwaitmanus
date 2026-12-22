@@ -60,7 +60,7 @@ const baseline = {
     { companyDomain: "acme.com", verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0, waitingAsks: 1 },
     { companyDomain: "beta.com", verifiedReferrers: 2, availableReferrers: 0, pausedOrFull: 2, waitingAsks: 0 },
   ],
-  demand: [{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 3, verifiedReferrers: 3 }],
+  demand: [{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 3, verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0 }],
   externalReferrers: { activeLast7Days: 2, activeInWindow: 4, excludedOperatorDomains: ["skipwait.me"] },
   subscribers: { paid: 3, trialing: 1, byPlan: [{ plan: "momentum", count: 2 }, { plan: "keep_warm", count: 1 }] },
   dataQuality: [{ id: "asks_without_transition", label: "Asks with no state-machine record", count: 2, hint: "Audit that ask on its next read." }],

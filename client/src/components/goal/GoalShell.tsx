@@ -2,17 +2,20 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft, Bell } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
-import { GoalMoreMenu } from "./GoalMoreMenu";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
 import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
 import { useMobileAppShell } from "./mobileAppShell";
+
+// PERF-phone-budget-2500-next: the More menu (feedback modal, install sheet, radix dialog) is not needed for
+// the first paint; loading it on demand keeps it and its dialog chunk out of every page's route graph.
+const GoalMoreMenu = lazy(() => import("./GoalMoreMenu").then(module => ({ default: module.GoalMoreMenu })));
 
 export type GoalShellCredits =
   | { state: "ready"; count: number }
@@ -290,7 +293,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <GoalMoreMenu variant="rail" radarHref={radarHref} />
+          <Suspense fallback={null}><GoalMoreMenu variant="rail" radarHref={radarHref} /></Suspense>
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -356,7 +359,7 @@ export function GoalShell({
               {item.railLabel}
             </a>
           ))}
-          <GoalMoreMenu variant="bar" radarHref={radarHref} />
+          <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
         </nav>
       ) : null}
     </div>
