@@ -1,7 +1,7 @@
 // RULES-referrer-posts (D-517): the poster reads each rule beside the seeker's
 // answer before deciding, and may decline naming the rule the seeker did not
 // follow. Goal tokens and Goal primitives only; no routing or cost change.
-import { GoalNum } from "@/components/goal";
+import { GoalNum } from "@/components/goal/GoalNum";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
 
 export const POST_RULES_NOT_FIT_LABEL = "Not a fit for this role";

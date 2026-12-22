@@ -23,7 +23,7 @@ import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { useSkippyAvailable } from "@/lib/skippyAccess";
 import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
-import { selectableLanguages } from "@/lib/i18n";
+import { selectableLanguages } from "@/lib/i18nStore";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 

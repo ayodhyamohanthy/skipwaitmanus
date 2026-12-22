@@ -7,7 +7,10 @@ import path from "node:path";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
+const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
+// PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
+const PREFETCH = readFileSync(path.resolve(__dirname, "../../../public/sw-prefetch.js"), "utf8");
+const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
 const HINT = "sw-home-prefetch-ok";
 const SIGNED_IN = "sw-signed-in";
 const ACCESS = "/api/company-referrals/access";
@@ -40,7 +43,8 @@ function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, a
       if (marks.hint) window.localStorage.setItem(HINT, "1");
       if (marks.signedIn) window.localStorage.setItem(SIGNED_IN, "1");
       Object.assign(window, { fetch: (target: string, init?: { credentials?: unknown }) => {
-        calls.push({ url: target, credentials: init?.credentials });
+        // PERF-phone-budget-2500-next: auth.me is started on every route; the route-specific reads are asserted here.
+        if (!target.startsWith("/api/trpc/auth.me") && !target.startsWith("/api/credits/summary") && !target.startsWith("/api/trust/score-summary")) calls.push({ url: target, credentials: init?.credentials });
         const reply = answer(target);
         if (reply === undefined) return new Promise(() => {});
         if (reply === "network-error") return Promise.reject(new TypeError("Failed to fetch"));
@@ -97,21 +101,22 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
 
   it("starts nothing session-bearing on any other page", () => {
     // /requests starts its own three reads (PERF-requests-usable, Refs #2665); /explore starts its own
-    // directory and default-location reads (PERF-phone-budget-2500, issue 2239); /referrer-home stays idle.
+    // directory and default-location reads (PERF-phone-budget-2500, issue 2239); /referrer-home starts its
+    // own home bundle on a signed-in device (PERF-phone-budget-2500-next), never the inbox bundle.
     const explore = boot("https://skipwait.me/explore", { hint: true, signedIn: true });
     expect(explore.calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
     expect(explore.started.__swInboxBundle).toBeUndefined();
-    expect(sessionBearing(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls)).toEqual([]);
+    const home = boot("https://skipwait.me/referrer-home", { signedIn: true });
+    expect(home.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle"]);
+    expect(home.started.__swInboxBundle).toBeUndefined();
   });
 
-  it("keeps the warm ping itself session-free, and the guard still sees a session-bearing read", () => {
-    // The ping exists to start the container, not to ask anything on the visitor's behalf, so it must never carry the
-    // cookie. And the filter the two cases above rest on must still catch a read that does, or they would pass on nothing.
-    const ping = boot("https://skipwait.me/inbox").calls.filter(call => call.url === WARM);
-    expect(ping.length).toBeGreaterThan(0);
-    expect(ping.every(call => call.credentials === "omit")).toBe(true);
+  it("keeps the session filter honest, so a session-bearing read still fails these cases", () => {
+    // PERF-first-api-cold-start (D-1024): the container is woken by the route's own reads, and the filter the two
+    // cases above rest on must still catch a read that carries the cookie, or they would pass on nothing.
     expect(sessionBearing([{ url: WARM, credentials: "include" }])).toHaveLength(1);
     expect(sessionBearing([{ url: INBOX_BUNDLE, credentials: "include" }])).toHaveLength(1);
+    expect(sessionBearing([{ url: WARM, credentials: "omit" }])).toHaveLength(0);
   });
 });
 
@@ -221,11 +226,12 @@ describe("the inbox starts its prefetch before the stylesheet and never waits on
   beforeEach(() => { localStorage.clear(); });
   afterEach(() => { vi.unstubAllGlobals(); holder.__swInboxBundle = undefined; });
 
-  it("runs the prefetch script in <head>, before the blocking stylesheet and entry script", () => {
-    const prefetchAt = TEMPLATE.indexOf('var homeHint = localStorage.getItem("sw-home-prefetch-ok")');
-    expect(prefetchAt).toBeGreaterThan(0);
-    expect(prefetchAt).toBeLessThan(TEMPLATE.indexOf("</head>"));
-    expect(TEMPLATE.slice(TEMPLATE.indexOf("<body>"))).not.toContain(HINT);
+  it("loads the prefetch script in <head>, before the blocking stylesheet and entry script", () => {
+    const tagAt = RAW_TEMPLATE.indexOf('<script src="/sw-prefetch.js" async></script>');
+    expect(tagAt).toBeGreaterThan(0);
+    expect(tagAt).toBeLessThan(RAW_TEMPLATE.indexOf("</head>"));
+    expect(RAW_TEMPLATE.slice(RAW_TEMPLATE.indexOf("<body>"))).not.toContain(HINT);
+    expect(PREFETCH).toContain('localStorage.getItem("sw-home-prefetch-ok")');
   });
 
   it("asks the server directly when the early bundle never answers, instead of holding the inbox", async () => {
