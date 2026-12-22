@@ -300,8 +300,12 @@ describe("retry, backoff, crash and response loss", () => {
     // While the lease is live, another run cannot pick or double-send it.
     expect(await notifier.runDue()).toMatchObject({ claimed: 0, sent: 0 });
     expect(sent).toHaveLength(0);
-    // After the lease expires the same obligation retries and settles accepted once.
+    // D-060: a claimed attempt may already have reached the provider, so the recipient's UTC day is spent.
+    // After the lease expires the same obligation waits for the next UTC day, then settles accepted once.
     memory.setNow(new Date(NOW.getTime() + GROUP_ACTIVATION_LEASE_MS + 60_000));
+    expect(await notifier.runDue()).toMatchObject({ claimed: 0, deferred: 1, sent: 0 });
+    expect(sent).toHaveLength(0);
+    memory.setNow(new Date("2026-12-17T00:05:00.000Z"));
     expect(await notifier.runDue()).toMatchObject({ claimed: 1, sent: 1 });
     expect(sent).toHaveLength(1);
     expect(memory.rows[0]).toMatchObject({ attempts: 2, providerState: "accepted" });
@@ -372,7 +376,8 @@ describe("recipient per-UTC-day cap and preferences", () => {
     memory.rows[0]!.nextAttemptAt = new Date(NOW.getTime() + 60_000).toISOString();
     expect(await notifier.runDue()).toMatchObject({ claimed: 0, deferred: 1, sent: 0 });
     expect(memory.rows[0]!.attempts).toBe(1);
-    expect(sent).toHaveLength(0);
+    // One provider call was made before the failure; the cap stops the second one today.
+    expect(sent).toHaveLength(1);
   });
 
   it("still retries a same-day attempt the provider refused, because nothing was sent", async () => {
