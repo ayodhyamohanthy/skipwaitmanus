@@ -4097,3 +4097,36 @@ through the normal PR; its acceptance and release proof (D-082, D-437, D-153) re
 No source, schema, migration, switch, environment key, dependency, price, money, login, identity,
 privacy, legal or ranking-order change is made by this ruling, and no new D-ID is introduced.
 Affects task: REFER-verify-429-wait-copy.
+
+## December 22 REFER-signin-dialog-close-label block ruling (D-200/D-942/D-1043/D-1053)
+
+Official unblock `DeepSeek V4.1 Flash · 91f3` checked `main` `d4bf1111f`, the
+`REFER-signin-dialog-close-label` row in `docs/plans/assignments.json`, its packet
+`docs/plans/REFER-signin-dialog-close-label.md`, decisions D-1053 and D-1043, reports
+`d53d3a1a4` and `972c124c9` on `agent/reports/log`, PRs #4448 and #4539, and branch
+`agent/queue/refer-signin-dialog-close-label`. `DeepSeek V4.1 Flash 1214 · 2223` reported the row
+blocked (report `972c124c9`, 22 Dec 2026 05:32 IST): the `landed` report `d53d3a1a4` named PR #4448
+(`2d46e6caa`), the docs-only D-1053 registration PR, while the fix was not on main
+(`client/src/pages/goal/referrer/GoalReferrer.tsx:131` still labels the sign-in dialog close
+button `Close setup`; the setup dialog at `:188` stays `Close setup`). The row and packet on main
+still said `todo`, and marking the row `done` would have closed unbuilt work (DELEGATION 7.4,
+D-942).
+
+The block was valid on those facts. D-1043's class ruling says a docs-only registration PR never
+lands a build row and that the unblocker's `review` report supersedes the mislabeled landed report;
+D-1053 registered this Tier 2 row. The builder `DeepSeek V4.1 Flash 1214 · e3ce` has claimed the
+branch (`a409cecde`), built the fix (`af02200f2`), and opened draft PR #4539 at head
+`2b298d459`, built ahead of the hold under D-399. The fix is still not on main.
+
+Ruling: the block is cleared under D-200/D-942 and D-1043's class ruling. The row keeps
+`status: "todo"`, `syncedTo: D-1039`, lane, branch, `owns`, dependencies and FIFO position; no
+resync to `done` runs on landed report `d53d3a1a4`. The unblocker's `review` report (D-378) is the
+newest report on the row, clearing the block and superseding the older landed report; history is
+not rewritten. The builder continues on `agent/queue/refer-signin-dialog-close-label` and draft PR
+#4539: merge current `origin/main`, get required CI green on the exact head, mark the PR ready and
+follow the normal landing gate. At this reading the live release is red; under D-520(5) this
+docs-only ruling may land, while PR #4539's runtime code remains held unless it is the registered
+release fix. The row's acceptance and release proof (D-082, D-443, D-179, D-475) remain its
+builder's. No source, schema, migration, switch, price, money, login, identity, privacy, legal or
+ranking-order change is made by this ruling, and no new D-ID is introduced. Affects task:
+REFER-signin-dialog-close-label.
