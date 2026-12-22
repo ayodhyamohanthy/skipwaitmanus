@@ -61,4 +61,5 @@ shrinking the JSON is not.
 
 ## Status
 
+- PERF-directory-first-paint: measured 23 Dec 2026 01:20–01:28 IST — `explore.html`'s prerendered directory snapshot paints LCP 1,124–1,152 ms with 112,387 B; the app then downloads 436 KB more, replaces it, and paints the same kind of list at 2,676–2,908 ms cold, while repeat visits are 860–1,424 ms with nothing re-fetched. `GET /api/companies` is 18,727 B Brotli on the wire with a working ETag/304, so neither the payload nor the validator is the cost. The first visit's LCP is the app's own first-paint graph: keep the snapshot as the first paint until the app's data is ready, or cut what the app loads before its first list. Method and numbers in `docs/qa/perf-directory-first-paint.md`.
 - 23 Dec 2026: registered from the live measurement above (Instinct task lane, main `537140ec4`).
