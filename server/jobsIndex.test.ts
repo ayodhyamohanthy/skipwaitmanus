@@ -233,8 +233,10 @@ describe("D-424 (3) board proof", () => {
   // smartrecruiters is the provider that exposed this: recording it before it is registered returned null and the
   // company page simply stayed empty.
   it("refuses a recorded board whose provider is not registered, naming the provider", () => {
-    const boards = new Map([["acme.com", { provider: "smartrecruiters", token: "Acme" }]]);
-    expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/smartrecruiters/);
+    // The name moved from smartrecruiters to workday when smartrecruiters registered (D-1105): the test is about
+    // a provider that is not registered at all, so it names one that is not.
+    const boards = new Map([["acme.com", { provider: "workday", token: "acme" }]]);
+    expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/workday/);
     expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/not a registered discovery provider/);
     expect(recordedSeedBoard({ name: "Gamma", domain: "gamma.dev" }, boards)).toBeNull();
   });
