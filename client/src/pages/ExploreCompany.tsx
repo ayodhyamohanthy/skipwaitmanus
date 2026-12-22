@@ -410,7 +410,7 @@ function OpenRoleRow({ post, onAsk }: { post: PublicOpportunityPost; onAsk: (pos
           <p className="mt-0.5 flex items-center gap-1 font-g-mono uppercase tracking-wide text-g-meta text-g-ink-3"><CalendarDays aria-hidden="true" className="size-3.5" /> Walk-in · {walkIn}</p>
         ) : null}
       </div>
-      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" onClick={() => onAsk(post)}>
+      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" aria-label={`Ask for a referral for ${post.roleTitle}`} onClick={() => onAsk(post)}>
         Ask for a referral <ArrowRight aria-hidden="true" className="size-4" />
       </GoalButton>
     </li>
