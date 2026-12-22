@@ -34325,7 +34325,7 @@
       "tier": 2,
       "lane": "agent-act-trust-score",
       "branch": "agent/queue/agent-act-trust-score",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
