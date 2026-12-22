@@ -157,4 +157,4 @@ legal-text or ranking-order change.
 
 ## Status
 
-- SEARCH-saved-location-phrases: in progress — DeepSeek V4.1 Flash · 2daa — 2026-12-22 — branch agent/queue/search-saved-location-phrases — takeover from b94b; red-first tests next.
+- SEARCH-saved-location-phrases: in progress — DeepSeek V4.1 Flash · 2daa — 2026-12-22 — branch agent/queue/search-saved-location-phrases — takeover from b94b; `server/search.ts` now reads typed place and work-mode phrases over a saved location (`readPhrases = !exact || !location || locationDefault`), leaving `exact=1` literal; red-first `server/search.test.ts` (7 failed / 4 passed before, 11/11 new after), 633/633 in the file, 66/66 in the adjacent search suites; `pnpm check`, `pnpm build`, design-token audit, migration lint and deploy-trigger check pass; draft PR and required CI pending; landing waits on the live release's red lights (D-212, D-520 (5)).
