@@ -326,6 +326,22 @@ describe("GoalDrawer and GoalSheet", () => {
     expect(screen.getByRole("dialog", { name: /pass on this ask/i })).toBeTruthy();
     expect(screen.getByTestId("goal-sheet").className).toContain("g-scope");
   });
+
+  it("stays inside the viewport and scrolls its body so a tall rules sheet keeps its title and actions reachable (D-517)", () => {
+    render(<GoalSheet open onOpenChange={() => {}} title="Pass privately"><p>body</p></GoalSheet>);
+    const sheet = screen.getByTestId("goal-sheet");
+    expect(sheet.className).toContain("max-h-[calc(100dvh-");
+    expect(sheet.className).toContain("flex-col");
+    expect(sheet.className).toContain("bottom-0");
+    expect(sheet.className).toContain("animate-g-sheet-in");
+    const handle = sheet.querySelector('[aria-hidden="true"]');
+    expect(handle?.className).toContain("shrink-0");
+    const body = screen.getByTestId("goal-sheet-body");
+    expect(body.className).toContain("min-h-0");
+    expect(body.className).toContain("overflow-y-auto");
+    expect(body.textContent).toBe("body");
+    expect(screen.getByRole("dialog", { name: /pass privately/i })).toBeTruthy();
+  });
 });
 
 describe("GoalCompanyRow", () => {
