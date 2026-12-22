@@ -32,6 +32,27 @@ const browserDeps: StaleChunkReloadDeps = {
  */
 let reloadedInThisPageAt = 0;
 
+/**
+ * A stale page file can fail outside a lazy route, and then nothing catches it.
+ *
+ * SENTRY-chunk-anywhere (owner, 22 Dec 2026, QA on the 22 Dec build): a module whose import failed away from a
+ * lazy route left the page blank - #root empty, body text just "Skip to main content", the console repeating a
+ * failed dynamic import of DeviceAutoPrompt, no reload and no error screen. `vite:preloadError` only fires for
+ * the imports Vite itself preloads, and `lazyWithReload` only covers the routes it wraps, so a failure anywhere
+ * else had no recovery at all. This is that recovery: any import failure a window handler sees gets the same one
+ * reload, under the same one-per-minute guard.
+ */
+export function recoverFromStaleChunk(reason: unknown, deps: StaleChunkReloadDeps = browserDeps): boolean {
+  if (!needsReload(reason) && !reasonLooksLikeStaleChunk(reason)) return false;
+  return reloadOnceForStaleChunk(deps);
+}
+
+/** The failure as a browser reports it: an Error, or a message string from a window error event. */
+function reasonLooksLikeStaleChunk(reason: unknown): boolean {
+  const text = typeof reason === "string" ? reason : reason instanceof Error ? reason.message : "";
+  return /dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed|error loading dynamically imported module/i.test(text);
+}
+
 /** True once this page has started a stale-chunk reload, so the Sentry event can be tagged as recovered. */
 export function staleChunkReloadStarted(): boolean {
   return reloadedInThisPageAt > 0;
