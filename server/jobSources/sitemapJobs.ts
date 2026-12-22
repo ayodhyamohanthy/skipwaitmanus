@@ -97,6 +97,28 @@ function lastmodTime(value: string | null): number | null {
 }
 
 /**
+ * A host whose sitemap lists a posting URL form that no longer answers, with the form that does.
+ *
+ * careers.snap.com's sitemap lists /careers/job?id=<reqId>, which answers 302 to /404, while /job?id=<reqId> answers
+ * 200 with the posting's own title in <title> and og:title (measured 22 Dec 2026: /job?id=R0047561, 148 KB,
+ * "Manager, Policy Communications & Public Affairs"). The rewrite is one declared path per host, so it can never
+ * rewrite another site's URLs, and the page facts still have to come from the page itself.
+ */
+export const SITEMAP_URL_REWRITES: Readonly<Record<string, { pattern: RegExp; replace: string }>> = {
+  "careers.snap.com": { pattern: /^\/careers\/job$/, replace: "/job" },
+};
+
+/** The live form of a posting URL, when the host's sitemap names an older one. */
+export function rewrittenJobUrl(url: string, host: string): string {
+  const rule = SITEMAP_URL_REWRITES[host];
+  if (!rule) return url;
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return url; }
+  if (!rule.pattern.test(parsed.pathname)) return url;
+  return `https://${host}${rule.replace}${parsed.search}`;
+}
+
+/**
  * The posting URLs on this host. A sitemap may name other hosts and other kinds of page, so only a same-host
  * `/job/...` URL is a posting here; everything else is dropped rather than fetched.
  */
@@ -109,9 +131,11 @@ export function jobUrlsForHost(entries: readonly (SitemapEntry | string)[], host
     let parsed: URL;
     try { parsed = new URL(loc); } catch { continue; }
     if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.port || parsed.username || parsed.password) continue;
-    if (!/^\/job\/[A-Za-z0-9%._~!$&'()*+,;=:@/-]+$/.test(parsed.pathname) || parsed.pathname.includes("..")) continue;
-    if (!parsed.pathname.startsWith("/job/")) continue;
-    const href = `https://${host}${parsed.pathname}`;
+    // The rewrite comes before the path check: a host whose sitemap names an older form must still be recognised.
+    const live = new URL(rewrittenJobUrl(`https://${host}${parsed.pathname}${parsed.search}`, host));
+    // A posting path is /job/<segment> or a bare /job that carries its id in the query (careers.snap.com/job?id=).
+    if (!/^\/job(?:\/[A-Za-z0-9%._~!$&'()*+,;=:@/-]+)?$/.test(live.pathname) || live.pathname.includes("..")) continue;
+    const href = `https://${host}${live.pathname}${live.search}`;
     if (seen.has(href)) continue;
     seen.add(href);
     found.push({ url: href, at, index: found.length });
@@ -213,7 +237,13 @@ export type SitemapJobFacts = { title: string; country: string | null; location:
  */
 export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
   const text = String(html ?? "");
-  const rawTitle = /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim() ?? "";
+  // A host with no " Job Details | Employer" suffix carries the posting's name in og:title too, so that is the
+  // fallback when <title> names the site rather than the role.
+  // og:title on a posting page is the posting own name; <title> may name the site instead ("Life at Snap"), so the
+  // posting name is preferred and <title> is the fallback.
+  const rawTitle = /<meta[^>]+property="og:title"[^>]+content="([^"]{1,300})"/i.exec(text)?.[1]?.trim()
+    || /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim()
+    || "";
   const title = decodeEntities(rawTitle.replace(/\s+(?:Job Details|Jobs?|Careers?)\s*\|.*$/i, "").replace(/\s*\|\s*.*$/, "")).trim();
   if (!title) return null;
   const spans = Array.from(text.matchAll(/<span[^>]*class="[^"]*rtltextaligneligible[^"]*"[^>]*>([^<]{1,120})<\/span>/gi)).map(match => decodeEntities(match[1])).filter(Boolean);
@@ -229,7 +259,12 @@ export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCat
   let parsed: URL;
   try { parsed = new URL(url); } catch { return null; }
   const segments = parsed.pathname.split("/").filter(Boolean);
-  const reqId = [...segments].reverse().find(segment => /^\d{5,}$/.test(segment)) ?? segments[segments.length - 1] ?? url;
+  // The requisition id is the path's trailing number, or the `id` query parameter on a host that carries it there
+  // (careers.snap.com/job?id=R0047561), which is what makes a duplicate check stable.
+  const reqId = parsed.searchParams.get("id")?.trim()
+    || [...segments].reverse().find(segment => /^\d{5,}$/.test(segment))
+    || segments[segments.length - 1]
+    || url;
   const location = facts.location?.trim() || null;
   return {
     externalId: reqId,
@@ -238,7 +273,7 @@ export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCat
     locations: location ? [location] : [],
     workMode: "unknown",
     department: null,
-    applyUrl: `https://${parsed.hostname}${parsed.pathname}`,
+    applyUrl: `https://${parsed.hostname}${parsed.pathname}${parsed.search}`,
     snippet: "",
     publishedAt: null,
   };

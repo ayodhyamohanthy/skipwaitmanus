@@ -104,8 +104,14 @@ export const ADMITTED_WORKDAY_TARGETS = [] as const;
  *   careers.wipro.com/sitemap.xml   200, 1.1 MB,  6,216 /job/ URLs, 5,108 carrying an India city or IND
  * The read is limited to the sitemap and the posting pages - no apply, no account, no form, nothing behind a login.
  * If either host's robots changes to disallow a path this reader uses, that host's admission is withdrawn.
+ *
+ * careers.snap.com, measured 22 Dec 2026: robots.txt is "# a file without rules allows all traffic" plus a sitemap
+ * line, so every path is allowed. Its sitemap lists 266 posting URLs in the form /careers/job?id=<reqId>, and that
+ * form answers 302 to /404 while /job?id=<reqId> answers 200 with the posting's own title. The careers-page reader
+ * cannot read this site at all (47 job pages read, none carrying schema.org JobPosting, no readable board), so the
+ * sitemap and the posting page are the surface, with the URL form rewritten per host in sitemapJobs.ts.
  */
-export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com"] as const;
+export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com", "careers.snap.com"] as const;
 export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */

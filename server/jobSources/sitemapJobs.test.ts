@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   SITEMAP_DEFAULT_BUDGET, allowedSitemapUrls, cursorOfEtag, fetchSitemapJobBoard, jobUrlsForHost, parseSitemapJobPage,
-  canonicalJobUrl, parseSitemapEntries, parseSitemapLocs, resetSitemapCachesForTests, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
+  canonicalJobUrl, parseSitemapEntries, parseSitemapLocs, resetSitemapCachesForTests, rewrittenJobUrl, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
 } from "./sitemapJobs";
 
 // The two hosts' own robots.txt, measured 22 Dec 2026: identical 252-byte files that disallow /services/ outright.
@@ -264,5 +264,32 @@ describe("when the file cannot date itself, the requisition id is the only order
       "<url><loc>https://careers.hcltech.com/job/Hunter/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
       "</urlset>";
     expect(jobUrlsForHost(parseSitemapEntries(dated), HCL)[0]).toBe("https://careers.hcltech.com/job/Hunter/1332813755/");
+  });
+});
+
+describe("a sitemap URL form that no longer answers is rewritten per host", () => {
+  it("rewrites Snap's /careers/job?id= to the form that answers, and keeps the id", () => {
+    expect(rewrittenJobUrl("https://careers.snap.com/careers/job?id=R0047561", "careers.snap.com"))
+      .toBe("https://careers.snap.com/job?id=R0047561");
+    expect(rewrittenJobUrl("https://careers.wipro.com/job/Chennai-X-IND-600119/1341155655/", "careers.wipro.com"))
+      .toBe("https://careers.wipro.com/job/Chennai-X-IND-600119/1341155655/");
+  });
+
+  it("keeps a Snap posting whose id lives in the query string", () => {
+    const entries = parseSitemapEntries(sitemap([
+      "https://careers.snap.com/careers/job?id=R0047561",
+      "https://careers.snap.com/job?id=R0047516",
+    ]));
+    expect(jobUrlsForHost(entries, "careers.snap.com")).toEqual([
+      "https://careers.snap.com/job?id=R0047561",
+      "https://careers.snap.com/job?id=R0047516",
+    ]);
+    expect(sitemapJobOf("https://careers.snap.com/job?id=R0047561", { title: "Manager, Policy Communications", country: null, location: null }))
+      .toMatchObject({ externalId: "R0047561", applyUrl: "https://careers.snap.com/job?id=R0047561", rawLocation: null });
+  });
+
+  it("falls back to og:title when the document title names the site", () => {
+    const html = '<html><head><title>Life at Snap</title><meta property="og:title" content="Manager, Policy Communications &amp; Public Affairs"/></head><body></body></html>';
+    expect(parseSitemapJobPage(html)).toEqual({ title: "Manager, Policy Communications & Public Affairs", country: null, location: null });
   });
 });
