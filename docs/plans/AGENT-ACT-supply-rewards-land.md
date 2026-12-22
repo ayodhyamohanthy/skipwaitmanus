@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-supply-rewards-land.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `f27a30229`, D-1096 |
+| Checked | main `f27a30229`, D-1100 |
 
 ## Why
 
