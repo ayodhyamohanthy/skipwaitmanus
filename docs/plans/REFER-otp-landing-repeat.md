@@ -123,4 +123,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- todo — registered by CEO review (D-PENDING), 22 Dec 2026.
+- REFER-otp-landing-repeat: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · e3c8 — 2026-12-22 — branch agent/queue/refer-otp-landing-repeat
