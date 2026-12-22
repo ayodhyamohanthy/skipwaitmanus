@@ -91,6 +91,27 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 // worse than an honest absence, so no tenant is admitted until one answers our client. The reader, its guard and its
 // tests stay on main; admitting a target is a one-line change plus the live read that proves it.
 export const ADMITTED_WORKDAY_TARGETS = [] as const;
+
+/**
+ * JOBS-sitemap (owner, 22 Dec 2026): admitted per host, exactly like SuccessFactors and Workday, because the
+ * permission is per site and no host inherits another's clearance.
+ *
+ * careers.wipro.com and careers.hcltech.com, measured 22 Dec 2026: both are SuccessFactors Career Site Builder sites
+ * whose search page renders from /services/recruiting/v1/jobs, and both robots.txt files (identical, 252 bytes)
+ * disallow /services/ outright - so the JSON endpoint their own page calls is NOT read, and the reader does not
+ * request it. Neither file disallows /sitemap.xml, /job/ or /search-results:
+ *   careers.hcltech.com/sitemap.xml 200, 2.4 MB, 13,518 /job/ URLs, 0 of them carrying an India token
+ *   careers.wipro.com/sitemap.xml   200, 1.1 MB,  6,216 /job/ URLs, 5,108 carrying an India city or IND
+ * The read is limited to the sitemap and the posting pages - no apply, no account, no form, nothing behind a login.
+ * If either host's robots changes to disallow a path this reader uses, that host's admission is withdrawn.
+ */
+export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com"] as const;
+export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
+
+/** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
+export function sitemapHostAdmitted(host: string): boolean {
+  return (ADMITTED_SITEMAP_HOSTS as readonly string[]).includes(host);
+}
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
 let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;
@@ -158,6 +179,8 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.
   if (key === "workday") return typeof host === "string" && admittedWorkdayTargets.some(entry => entry.toLowerCase() === host.toLowerCase());
+  // JOBS-sitemap: the same per-host rule, asked about the host the sitemap lives on.
+  if (key === "sitemap") return typeof host === "string" && sitemapHostAdmitted(host.toLowerCase());
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";
