@@ -114,6 +114,67 @@ export async function revokeOtherSessionProofs(input: { actorUserId: number; hos
   return Number((written as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0);
 }
 
+/** The agent view of one of the grant owner's active hosted sessions: no `current` flag, raw user-agent, IP or email. */
+export type AgentSessionView = { id: string; device: string; lastActive: string | null; signedInAt: string | null };
+
+/** Closed failure codes for the shared account-session helpers (the person's routes and the agent routes map them). */
+export class AccountSessionServiceError extends Error {
+  constructor(
+    public readonly code: "unavailable" | "not_found" | "current" | "provider",
+    public readonly pendingProofsCancelled = 0,
+  ) {
+    super(code);
+    this.name = "AccountSessionServiceError";
+  }
+}
+
+export type AccountSessionServiceDeps = {
+  listWorkosSubjects: (userId: number) => Promise<string[]>;
+  api: () => SessionsApi | undefined;
+  record?: AccountSessionDeps["record"];
+  revokeOtherSessionProofs?: AccountSessionDeps["revokeOtherSessionProofs"];
+};
+
+/**
+ * D-443 (2), AGENT-ACT-account-sessions: the one shared read and revoke the person's
+ * Settings -> Account routes and the agent routes both use. `list` returns the grant
+ * owner's own active hosted sessions through the same `listOwnSessions`/`describeUserAgent`
+ * and never a `current` flag; `revoke` checks ownership against that same active list,
+ * cancels the session's pending sensitive proofs before the provider revoke and records
+ * the existing `account.session_revoked` activity event. The person's DELETE route passes
+ * its `currentSid` so its current-device refusal stays unchanged; an agent grant has no
+ * hosted session, so it passes none and can end any listed session by explicit id.
+ */
+export function createAccountSessionService(deps: AccountSessionServiceDeps) {
+  const apiOrThrow = (): SessionsApi => {
+    const api = deps.api();
+    if (!api) throw new AccountSessionServiceError("unavailable");
+    return api;
+  };
+  return {
+    available: () => deps.api() !== undefined,
+    list: async (userId: number): Promise<AgentSessionView[]> => {
+      const api = apiOrThrow();
+      const userIds = await deps.listWorkosSubjects(userId);
+      const rows = await listOwnSessions(api, userIds, null);
+      return rows.map(({ id, device, lastActive, signedInAt }) => ({ id, device, lastActive, signedInAt }));
+    },
+    revoke: async (userId: number, sessionId: string, options: { currentSid?: string | null } = {}): Promise<{ revoked: 1; pendingProofsCancelled: number }> => {
+      const api = apiOrThrow();
+      const userIds = await deps.listWorkosSubjects(userId);
+      const owned = (await listOwnSessions(api, userIds, options.currentSid ?? null)).find(row => row.id === sessionId);
+      if (!owned) throw new AccountSessionServiceError("not_found");
+      if (options.currentSid && owned.current) throw new AccountSessionServiceError("current");
+      const revokeProofs = deps.revokeOtherSessionProofs ?? revokeOtherSessionProofs;
+      const pendingProofsCancelled = await revokeProofs({ actorUserId: userId, hostedSessionId: sessionId });
+      try { await api.revokeSession({ sessionId }); }
+      catch { throw new AccountSessionServiceError("provider", pendingProofsCancelled); }
+      deps.record?.({ actorUserId: userId, action: "account.session_revoked", outcome: "success", resourceType: "hosted_session", metadata: { pendingProofsCancelled } });
+      return { revoked: 1, pendingProofsCancelled };
+    },
+  };
+}
+
 export function registerAccountSessionRoutes(app: Express, deps: AccountSessionDeps) {
   async function context(req: Request, res: Response) {
     const identity = await deps.resolveIdentity(req);
@@ -140,17 +201,24 @@ export function registerAccountSessionRoutes(app: Express, deps: AccountSessionD
       const id = String(req.params.id);
       // If we cannot tell which session is this device, a single revoke could sign the caller out of their own session.
       if (!ctx.currentSid) return res.status(409).json({ error: "We could not tell which device you are on, so nothing was signed out. Sign in again and retry." });
-      const owned = (await listOwnSessions(ctx.api, ctx.userIds, ctx.currentSid)).find(row => row.id === id);
-      if (!owned) return res.status(404).json({ error: "That session is not available" });
-      if (owned.current) return res.status(409).json({ error: "This is the device you are using. Use Sign out instead." });
-      // End that device's pending sensitive proof before the provider revoke, so the
-      // existing hosted-revocation lag is never authorization for a linking operation.
-      const revokeProofs = deps.revokeOtherSessionProofs ?? revokeOtherSessionProofs;
-      const pendingProofsCancelled = await revokeProofs({ actorUserId: ctx.identity.account.id, hostedSessionId: id });
-      try { await ctx.api.revokeSession({ sessionId: id }); }
-      catch { return res.status(502).json({ error: "We could not sign out that device", pendingProofsCancelled }); }
-      deps.record?.({ actorUserId: ctx.identity.account.id, action: "account.session_revoked", outcome: "success", resourceType: "hosted_session", metadata: { pendingProofsCancelled } });
-      res.json({ revoked: 1, pendingProofsCancelled, note: LAG_NOTE });
+      const service = createAccountSessionService({
+        listWorkosSubjects: async () => ctx.userIds,
+        api: () => ctx.api,
+        record: deps.record,
+        revokeOtherSessionProofs: deps.revokeOtherSessionProofs,
+      });
+      try {
+        const result = await service.revoke(ctx.identity.account.id, id, { currentSid: ctx.currentSid });
+        res.json({ ...result, note: LAG_NOTE });
+      } catch (error) {
+        if (error instanceof AccountSessionServiceError) {
+          if (error.code === "not_found") return res.status(404).json({ error: "That session is not available" });
+          if (error.code === "current") return res.status(409).json({ error: "This is the device you are using. Use Sign out instead." });
+          if (error.code === "provider") return res.status(502).json({ error: "We could not sign out that device", pendingProofsCancelled: error.pendingProofsCancelled });
+          if (error.code === "unavailable") return res.status(503).json({ error: UNAVAILABLE });
+        }
+        throw error;
+      }
     } catch { res.status(502).json({ error: "We could not sign out that device" }); }
   });
 

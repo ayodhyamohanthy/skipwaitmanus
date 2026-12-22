@@ -98,10 +98,11 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
 
 /**
  * QUALITY-public-agent-read (D-528, D-443): private entry pages (sign-in, work-email
- * verification, password reset, reviewer sign-in and the offline screen). Each gets
- * its own plain HTML (title, canonical, h1, facts and matching JSON-LD) so a fetch
- * without JavaScript reads the page it asked for, while `noindex` and their absence
- * from the sitemap keep them out of the public index.
+ * verification, password reset, reviewer sign-in, the offline screen and the newer
+ * released entry pages: company claim, circles, candidate search and the public
+ * referrals link). Each gets its own plain HTML (title, canonical, h1, facts and
+ * matching JSON-LD) so a fetch without JavaScript reads the page it asked for,
+ * while `noindex` and their absence from the sitemap keep them out of the public index.
  */
 export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/sign-in", title: "Sign in", description: "Sign in to skipwait.me to find or give a referral: seekers use a personal email or Google, referrers use their work email and a one-time code.", changefreq: "monthly", priority: "0.2" },
@@ -110,6 +111,11 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/forgot-password", title: "Forgot password", description: "Ask skipwait.me to send a password reset link to the email you use for your account.", changefreq: "monthly", priority: "0.1" },
   { route: "/reset-password", title: "Reset password", description: "Choose a new password for your skipwait.me account. A reset link works for one hour, once.", changefreq: "monthly", priority: "0.1" },
   { route: "/offline", title: "Offline", description: "When skipwait.me is offline: reconnect, then retry. What stays saved on your device while the connection is down.", changefreq: "monthly", priority: "0.1" },
+  // QUALITY-newer-routes-identity (D-1054): released entry routes added after QUALITY-public-agent-read.
+  { route: "/company/claim", title: "Claim your company", description: "See aggregate referral activity for your company: asks answered, usual first-reply time and verified employees. Free to claim, with no seeker names or resumes.", changefreq: "monthly", priority: "0.2" },
+  { route: "/circles", title: "Circles", description: "Create or join a private circle for alumni, a cohort or a laid-off team. Members see aggregate company coverage only, never who works where or is job-hunting.", changefreq: "monthly", priority: "0.2" },
+  { route: "/referrer/find-candidates", title: "Find candidates", description: "Verified employees search opted-in people at their own company by job facts and send one interest for a role. Anonymous cards: no name, photo, email or resume.", changefreq: "monthly", priority: "0.2" },
+  { route: "/referrer/wall-link", title: "Public link", description: "One opt-in, revocable public page listing the roles you refer for at your company. Off by default; nothing is posted for you.", changefreq: "monthly", priority: "0.2" },
 ];
 
 export const PUBLIC_ROUTE_BY_PATH: ReadonlyMap<string, PublicRoute> = new Map([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => [route.route, route]));

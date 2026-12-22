@@ -220,4 +220,25 @@ describe("company SEO routes", () => {
     expect(res.status).toBe(503);
     expect(JSON.stringify(res.body)).not.toContain("ER_ACCESS");
   });
+
+describe("company SEO directory cache lifetime override", () => {
+  it("keeps 60 seconds by default and only accepts a readable non-negative override", async () => {
+    const { companySeoDirectoryTtlMs, COMPANY_SEO_DIRECTORY_TTL_MS } = await import("./companySeoRoutes");
+    expect(companySeoDirectoryTtlMs({})).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "0" })).toBe(0);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: " 250 " })).toBe(250);
+    // An unreadable or negative value falls back rather than disabling the cache by accident.
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "soon" })).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "-1" })).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+  });
+
+  it("serves a freshly written row immediately when the lifetime is zero, which is what the journeys need", async () => {
+    const { createCompanySeoDirectoryCache } = await import("./companySeoRoutes");
+    let version = 1;
+    const cache = createCompanySeoDirectoryCache(async () => ({ version }), { ttlMs: 0 });
+    expect(await cache.read()).toEqual({ version: 1 });
+    version = 2;
+    expect(await cache.read()).toEqual({ version: 2 });
+  });
+});
 });
