@@ -21,7 +21,8 @@ import "./index.css";
 import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
-import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { lazyWithReload, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { QuietBoundary } from "./components/app-states/QuietBoundary";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
 import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
@@ -29,10 +30,12 @@ import { drainUnusedPrefetch } from "./lib/prefetchDrain";
 
 // PERF-phone-budget-2500 (issue 2239): the install, push and badge UI is not needed for the first
 // paint; loading it on demand keeps it out of the entry bundle.
-const InstallPrompt = lazy(() => import("./components/install/InstallPrompt").then(module => ({ default: module.InstallPrompt })));
-const InstallBar = lazy(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
-const WebPushOffer = lazy(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
-const InstalledAppBadge = lazy(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
+// BUG-stale-chunk: these four use lazyWithReload, so a page opened before a deploy reloads once for the chunk the
+// deploy replaced instead of throwing "Failed to fetch dynamically imported module" at a person.
+const InstallPrompt = lazyWithReload(() => import("./components/install/InstallPrompt").then(module => ({ default: module.InstallPrompt })));
+const InstallBar = lazyWithReload(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
+const WebPushOffer = lazyWithReload(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
+const InstalledAppBadge = lazyWithReload(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
 // The browser fires beforeinstallprompt once, possibly before the lazy install UI mounts; capture it at boot.
 attachInstallCapture();
 
@@ -187,10 +190,15 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <SignedInHintSync />
         <App />
         <DeferredChrome>
-          <InstallPrompt />
-          <InstallBar />
-          <WebPushOffer />
-          {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
+          {/* BUG-stale-chunk: an optional prompt that cannot load must cost the prompt, not the page. */}
+          <QuietBoundary name="install-and-push-offers">
+            <Suspense fallback={null}>
+              <InstallPrompt />
+              <InstallBar />
+              <WebPushOffer />
+              {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
+            </Suspense>
+          </QuietBoundary>
         </DeferredChrome>
       </AuthProvider>
     </trpc.Provider>

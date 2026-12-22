@@ -9,6 +9,7 @@ import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
+
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 // PERF-phone-budget-2500-next: the answer-time paragraph (and the copy catalogue it translates with) and the
 // per-row sheets are not needed for the first paint; loading them on demand keeps their chunks out of the
@@ -16,6 +17,7 @@ import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 const CompanyResponseTime = lazy(() => import("@/components/requests/CompanyResponseTime").then(module => ({ default: module.CompanyResponseTime })));
 const AskInviteSheet = lazy(() => import("@/components/requests/AskInviteSheet").then(module => ({ default: module.AskInviteSheet })));
 const RequestShareSheet = lazy(() => import("@/components/requests/RequestShareSheet").then(module => ({ default: module.RequestShareSheet })));
+const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInviteSheet").then(module => ({ default: module.CoverageInviteSheet })));
 const ReconfirmRequest = lazy(() => import("@/components/requests/ReconfirmRequest").then(module => ({ default: module.ReconfirmRequest })));
 const InterestedInYou = lazy(() => import("@/components/requests/InterestedInYou").then(module => ({ default: module.InterestedInYou })));
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
@@ -138,6 +140,8 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
           <Suspense fallback={null}><AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
         ) : null}
+        {/* REFER-coverage-invite-sender (D-1004): the company-coverage invitation for a waiting request, separate from the ask link. */}
+        {waitingForInvite && request.coverageInviteCode ? <Suspense fallback={null}><CoverageInviteSheet companyName={company.name} companyDomain={request.companyDomain} coverageInviteCode={request.coverageInviteCode} /></Suspense> : null}
         {/* Last, after the reconfirm and invite instructions: context, never the next step. */}
         {answerPhase ? <Suspense fallback={null}><CompanyResponseTime variant="request" requestId={request.id} companyName={company.name} phase={answerPhase} className="px-3 pb-2" /></Suspense> : null}
       </div>
@@ -306,6 +310,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slots = requestsQuery.data?.slots ?? null;
   const loadError = requestsQuery.isError && !requestsQuery.isFetching ? requestsQuery.error.message : "";
   const ready = !showSkeleton && !loadError && requestsQuery.isSuccess;
+  // BUG-4356: the next-step block and its Skippy paragraph (the page's LCP) need only the requests read;
+  // render them as soon as it resolves instead of waiting for the open-referrals inbox read or the
+  // skeleton hold, which the tabs below still wait for.
+  const nextStepReady = !loadError && requestsQuery.isSuccess;
   const nowMs = Date.now();
   const active = requests.filter(request => !isClosedRequest(request));
   const closed = requests.filter(isClosedRequest);
@@ -352,7 +360,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   } else if (ready) {
     body = openToReferralsEnabled ? (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div role="tablist" aria-label="Your referral requests" className="mx-4 mt-3 flex gap-1 overflow-x-auto border-b border-g-hairline gdesk:mx-5">
           {OPEN_REFERRAL_TABS.map(tab => (
@@ -410,7 +417,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
       </>
     ) : (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div className="px-1 gdesk:px-2">
           {active.length > 0 ? (
@@ -456,6 +462,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
     <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {ready ? <GroupProposalEntry /> : null}
+      {nextStepReady ? <NextStep requests={requests} /> : null}
       {body}
       <TrustScoreCard role="seeker" />
     </main>,

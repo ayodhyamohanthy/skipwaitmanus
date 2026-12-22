@@ -3,7 +3,12 @@
 # literally (breaking arithmetic under set -e), so degrade to seconds there.
 now_ms(){ local ms; ms=$(date +%s%3N 2>/dev/null); case "$ms" in *N) echo $(( $(date +%s) * 1000 )) ;; *) echo "$ms" ;; esac; }
 poll_cloudflare_readiness(){
-  local url="$1" expected="$2" timeout="${READY_TIMEOUT_SECONDS:-360}" interval="${READY_INTERVAL_SECONDS:-30}" start_ms deadline_ms attempt=0 last_status=000 last_sha= last_state=
+  # PAY-readiness-poll (owner, 22 Dec 2026): the new release starts serving when Cloudflare finishes, not on our poll
+  # grid. Measured on run 50901398839: the served sha flipped at elapsed 358s, and a fixed 30s interval meant up to 30s
+  # of that was pure waiting on the grid. READY_INTERVAL_SECONDS pins a fixed interval when set (tests do); unset, the
+  # interval starts tight while the old release is still serving and backs off. The ceiling and the assertion are
+  # unchanged: success still requires HTTP 200, state=ready and the served sha equal to the expected one, never a 200.
+  local url="$1" expected="$2" timeout="${READY_TIMEOUT_SECONDS:-360}" interval="${READY_INTERVAL_SECONDS:-0}" start_ms deadline_ms attempt=0 last_status=000 last_sha= last_state=
   start_ms=$(now_ms);deadline_ms=$((start_ms+timeout*1000))
   while (( $(now_ms) < deadline_ms ));do
     attempt=$((attempt+1));local headers body status content_type retry_after service sha state rc=0
@@ -21,7 +26,13 @@ poll_cloudflare_readiness(){
     else echo "Runtime readiness attempt=$attempt elapsed=$((($(now_ms)-start_ms)/1000))s HTTP=${status:-000} transient"
     fi
     rm -f "$headers" "$body";(( $(now_ms) >= deadline_ms ))&&break
-    local delay=$interval;[[ "$retry_after" =~ ^[0-9]+$ ]]&&delay=$retry_after;((delay>60))&&delay=60;((delay<1))&&delay=1;sleep "$delay"
+    local elapsed=$((($(now_ms)-start_ms)/1000)) delay
+    if ((interval>0));then delay=$interval
+    elif ((elapsed<30));then delay=3
+    elif ((elapsed<90));then delay=10
+    else delay=20
+    fi
+    [[ "$retry_after" =~ ^[0-9]+$ ]]&&delay=$retry_after;((delay>60))&&delay=60;((delay<1))&&delay=1;sleep "$delay"
   done
   echo "::error::Readiness timeout after ${timeout}s attempts=$attempt finalHTTP=$last_status sha=${last_sha:0:12} state=$last_state";return 1
 }

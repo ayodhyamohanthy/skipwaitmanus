@@ -92,7 +92,7 @@ function GoalFrame({ children }: { children: React.ReactNode }) {
 // it. When the verdict comes back verified without a step-up requirement (the step-up
 // confirmed, or the session already had a proof), the caller retries the same review
 // link for the same account.
-function StepUpPanel({ onVerified }: { onVerified: () => void }) {
+function StepUpPanel({ onVerified, returnTo }: { onVerified: () => void; returnTo: string }) {
   const { userId, getToken } = useAuth();
   const getTokenRef = useRef(getToken);
   useEffect(() => { getTokenRef.current = getToken; }, [getToken]);
@@ -116,17 +116,27 @@ function StepUpPanel({ onVerified }: { onVerified: () => void }) {
     return (
       <div role="alert" className="mt-4">
         <p className="text-g-small text-g-ink-2">We couldn’t check your work email. Nothing was recorded, and your review link still works.</p>
-        <GoalButton variant="primary" size="sm" className="mt-3" onClick={() => { void accessQuery.refetch(); }}>Try again</GoalButton>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <GoalButton variant="primary" size="sm" onClick={() => { void accessQuery.refetch(); }}>Try again</GoalButton>
+          <GoalButton variant="ghost" size="sm" asChild><a href="/inbox">Open My Company Inbox</a></GoalButton>
+        </div>
       </div>
     );
   }
   if (!access || accessQuery.isFetching) return <p className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>;
-  if (!access.verified) return <p role="alert" className="mt-4 text-g-small text-g-ink-2">This review link needs a verified work email. Use the link from the notification sent to your work address.</p>;
+  if (!access.verified) {
+    return (
+      <div role="alert" className="mt-4">
+        <p className="text-g-small text-g-ink-2">This review link needs a verified work email. Use the link from the notification sent to your work address.</p>
+        <GoalButton variant="outline" size="sm" className="mt-3" asChild><a href={referrerSignInHref(returnTo)}>Verify your work email</a></GoalButton>
+      </div>
+    );
+  }
   return <GoalWorkEmailStepUp access={access} />;
 }
 
 /** The step-up island the kit and goal /email-review pages both render in the code_required state. */
-export function GoalEmailReviewStepUpIsland({ onVerified }: { onVerified: () => void }) {
+export function GoalEmailReviewStepUpIsland({ onVerified, returnTo = "/referrer-setup" }: { onVerified: () => void; returnTo?: string }) {
   // Standalone review routes can lack a provider. When a shell provider exists,
   // refresh its same-account access verdict too, not only this island's client.
   const outerClient = useContext(QueryClientContext);
@@ -136,7 +146,7 @@ export function GoalEmailReviewStepUpIsland({ onVerified }: { onVerified: () => 
     if (outerClient) void outerClient.invalidateQueries({ queryKey: referrerAccessKey(userId ?? null) });
     onVerified();
   }, [outerClient, userId, onVerified]);
-  return <QueryClientProvider client={client}><StepUpPanel onVerified={resume} /></QueryClientProvider>;
+  return <QueryClientProvider client={client}><StepUpPanel onVerified={resume} returnTo={returnTo} /></QueryClientProvider>;
 }
 
 export default function GoalEmailReviewAction() {
@@ -285,7 +295,17 @@ export default function GoalEmailReviewAction() {
     }
   };
 
-  if (!params?.linkToken) return <GoalFrame><h1 className="text-g-display">Review link unavailable</h1></GoalFrame>;
+  if (!params?.linkToken) {
+    return (
+      <GoalFrame>
+        <h1 className="text-g-display">Review link unavailable</h1>
+        <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This link is missing its review token. Open My Company Inbox to see your requests.</p>
+        <div className="mt-6">
+          <GoalButton variant="primary" className="w-full" asChild><a href="/inbox">Open My Company Inbox</a></GoalButton>
+        </div>
+      </GoalFrame>
+    );
+  }
 
   if (isLoaded === false) {
     return (
@@ -322,7 +342,7 @@ export default function GoalEmailReviewAction() {
         <h1 className="text-g-display">Confirm your work email.</h1>
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">One code keeps this review link on your account. No decision is recorded until you press a confirmation button.</p>
         <div className="mt-4">
-          <GoalEmailReviewStepUpIsland onVerified={resumeAfterStepUp} />
+          <GoalEmailReviewStepUpIsland onVerified={resumeAfterStepUp} returnTo={reviewPath} />
         </div>
       </GoalFrame>
     );
@@ -353,11 +373,9 @@ export default function GoalEmailReviewAction() {
           <GoalButton variant="outline" className="w-full" onClick={() => void loadReview()}>
             Try again
           </GoalButton>
-          {decisionFailed ? (
-            <GoalButton variant="ghost" className="w-full" onClick={() => go("/inbox")}>
-              Open My Company Inbox
-            </GoalButton>
-          ) : null}
+          <GoalButton variant="ghost" className="w-full" asChild>
+            <a href="/inbox">Open My Company Inbox</a>
+          </GoalButton>
         </div>
       </GoalFrame>
     );

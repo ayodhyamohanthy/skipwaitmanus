@@ -28,6 +28,9 @@ function BetRow({ bet }: { bet: BestBet }) {
  * ranked by fit then by current referrer visibility. Dark until its release row
  * flips BEST_BETS_ENABLED; it takes no input and never implies a referral.
  */
+/** How long the best-bets request may take before the section says so and offers Try again. */
+export const BEST_BETS_TIMEOUT_MS = 5_000;
+
 function BestBetsSection() {
   const { isSignedIn, userId, getToken } = useAuth();
   const online = useOnlineStatus();
@@ -37,8 +40,12 @@ function BestBetsSection() {
     retry: false, staleTime: 5 * 60_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const token = await getToken();
+      // SCORECARD-best-bets-bound (owner, 21 Dec 2026): the section used to sit on a skeleton for as long as the
+      // request took, so a slow or stuck answer outlived the page. It is now bounded, and a request that misses the
+      // bound becomes the real retry state instead of a placeholder that never resolves.
+      const timeout = AbortSignal.timeout(BEST_BETS_TIMEOUT_MS);
       const response = await fetch(BEST_BETS_PATH, {
-        credentials: "include", cache: "no-store", signal,
+        credentials: "include", cache: "no-store", signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const payload = await readApiJson(response, BEST_BETS_LOAD_ERROR);

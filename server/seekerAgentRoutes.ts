@@ -39,6 +39,7 @@ import {
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
+import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
@@ -92,8 +93,10 @@ import {
   agentResumeSchema,
   agentResumesResponseSchema,
   agentResumeUploadResponseSchema,
+  agentResumeClearResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  type AgentResumeClearResponse,
   agentAtsConsentViewSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
@@ -116,11 +119,15 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentPersonalInviteResponseSchema,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentSafetyReportCreateSchema,
+  agentSafetyReportCreatedSchema,
+  agentSafetyReportsResponseSchema,
   agentCompanyAlertSchema,
   agentCompanyAlertListResponseSchema,
   agentCompanyAlertResponseSchema,
@@ -187,6 +194,15 @@ import type { PublicCompany } from "../shared/companies";
 import { COMPANY_SLUG_PATTERN } from "../shared/companies";
 import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
+import {
+  GIVE_FEEDBACK_ENABLED, feedbackScreenshotUploadRequestSchema, feedbackScreenshotUploadResultSchema,
+  feedbackSubmissionResultSchema, feedbackSubmissionSchema, validateFeedbackScreenshot,
+  type FeedbackSubmission, type FeedbackSubmissionResult,
+} from "../shared/feedback";
+import { FeedbackSessionError } from "./feedbackSession";
+import { agentFeedbackActor } from "./feedbackIdentity";
+import { FeedbackStoreError, type FeedbackActor } from "./feedbackStoreTypes";
+import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
@@ -473,6 +489,16 @@ export type SeekerAgentRouteDeps = {
     findCounterpart: (userId: number, referralRequestId: number) => Promise<{ counterpartUserId: number }>;
   };
   /**
+   * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the person's own safety-report list and filing
+   * (`listMySafetyReports`, `createSafetyReport` in server/db.ts), always on the grant owner's
+   * user id. The six reasons, target ownership, details trim and 20-a-day cap stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  safetyReports?: {
+    list: (userId: number) => Promise<Array<{ id: number; reason: string; status: string; urgent: boolean; createdAt: Date }>>;
+    create: (userId: number, input: { reason: string; details?: string; referralRequestId?: number; reportedUserId?: number; messageId?: number; urgent?: boolean }) => Promise<{ id: number; reference: string; urgent: boolean }>;
+  };
+  /**
    * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for anonymous
    * employer talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
    * `removeSeekerTalentHide` in server/db.ts), always on the grant owner's user id. Directory
@@ -526,6 +552,13 @@ export type SeekerAgentRouteDeps = {
    * stay single-sourced. Optional so an older caller answers 503 until wired.
    */
   uploadResume?: (userId: number, input: { fileName: string; mimeType: string; buffer: Buffer }) => Promise<{ id: number; fileName: string; mimeType: string; fileSize: number }>;
+  /**
+   * D-443 (2), D-995 (AGENT-ACT-resume-clear): the person's own draft-resume cleanup
+   * (`clearUnattachedResumeUploads`), always on the grant owner's user id; the same
+   * unattached-only delete, saved-profile-resume exclusion and idempotent 0 on replay
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  clearResumes?: (userId: number) => Promise<{ cleared: number }>;
   /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
@@ -637,6 +670,15 @@ export type SeekerAgentRouteDeps = {
     }>;
   };
   /**
+   * D-443 (2), D-983 (AGENT-ACT-personal-invite): the person's own personal invite link store
+   * (`getOrCreatePersonalReferralInvite`), always on the grant owner's user id; the one-time code
+   * row, uniqueness and idempotent replay stay single-sourced with the person's own
+   * `/api/personal-invites/me` route. Optional so an older caller answers 503 until wired.
+   */
+  personalInvite?: {
+    getOrCreate: (userId: number) => Promise<{ inviteCode: string }>;
+  };
+  /**
    * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
    * report store (`defaultReferralBonusStore`), always on the grant owner's user id; the
    * `bonusReportInputSchema`, company-slug rule, unknown/hidden-company 404 and five-a-day cap
@@ -645,6 +687,20 @@ export type SeekerAgentRouteDeps = {
   companyBonusReports?: {
     enabled?: () => boolean;
     report: (userId: number, slug: string, input: BonusReportInput) => Promise<"created" | "limited" | "not_found">;
+  };
+  /**
+   * D-443 (2), D-981 (AGENT-ACT-feedback): the person's own product feedback
+   * (`createFeedbackStore().submit` and the screenshot service), always on the
+   * grant owner's own account row; the strict submission schema, 20-per-day cap,
+   * verified-account vs anonymous choice and idempotent clientRequestId replay
+   * stay single-sourced. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to GIVE_FEEDBACK_ENABLED.
+   */
+  feedback?: {
+    enabled?: () => boolean;
+    account: (userId: number) => Promise<{ userId: number; canonicalPersonId: number | null; verifiedEmail: string | null } | null>;
+    submit: (input: FeedbackSubmission, actor: FeedbackActor, now: Date) => Promise<FeedbackSubmissionResult>;
+    screenshots?: FeedbackScreenshotService | null;
   };
   /**
    * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker referral balance and
@@ -682,6 +738,19 @@ export type SeekerAgentRouteDeps = {
     save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
     getLanguage: (userId: number) => Promise<LanguageCode | null>;
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted
+   * sessions (`list` and `revoke` from the shared account-session helpers in
+   * server/accountSessions.ts), always on the grant owner's user id; the
+   * ownership check, pending-proof cancellation, provider revoke and
+   * `account.session_revoked` audit record stay single-sourced. Optional so an
+   * older caller answers 503 until wired.
+   */
+  accountSessions?: {
+    available: () => boolean;
+    list: (userId: number) => Promise<Array<{ id: string; device: string; lastActive: string | null; signedInAt: string | null }>>;
+    revoke: (userId: number, sessionId: string) => Promise<{ revoked: 1; pendingProofsCancelled: number }>;
   };
   /**
    * D-443 (2), D-905 (AGENT-ACT-open-referrals): the person's own Open to
@@ -2590,6 +2659,92 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-safety-reports (D-443 (2), D-1058): the person's own safety reports ----
+  // Same safety-report store the person's /api/safety-reports routes call: the six reasons, target
+  // ownership, details trim, 20-a-day cap and references stay single-sourced. Any live grant may
+  // read the owner's own reports; filing one needs `send` and is not idempotent. Audit detail names
+  // only the report id; a store refusal detail is a fixed word, never the store's sentence.
+  const safetyReportLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const safetyReportsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.safetyReportsUnavailable });
+  const safetyReportRefusal = (error: unknown): { status: number; message: string } => {
+    const message = error instanceof Error ? error.message : "";
+    return /choose|invalid|yourself|only report|several reports|up to/i.test(message)
+      ? { status: 400, message }
+      : { status: 503, message: AGENT_ERROR.safetyReportsUnavailable };
+  };
+
+  /**
+   * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+   * the person's own `/api/safety-reports/mine` answers. No details, reporter id, reported user,
+   * message, request or admin note. Any live grant may read; audit detail is outcome only.
+   */
+  app.get("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
+    const action = "agent.safety_reports_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.safetyReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+    try {
+      const rows = await deps.safetyReports.list(grant.userId);
+      const view = agentSafetyReportsResponseSchema.parse({
+        reports: rows.map(row => ({
+          id: row.id,
+          reason: row.reason,
+          status: row.status,
+          urgent: row.urgent,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1058: file a safety report on the grant owner's own account through the person's
+   * own store. The strict body never accepts a reporter id, status or decision; the store keeps the
+   * six reasons, target ownership, details trim, 20-a-day cap and reference. Filing needs `send`.
+   */
+  app.post("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
+    const action = "agent.safety_report_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.safetyReportsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.safetyReportsScope });
+    }
+    const parsed = agentSafetyReportCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.safetyReportsInvalid });
+    }
+    if (!deps.safetyReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+    try {
+      const report = await deps.safetyReports.create(grant.userId, parsed.data);
+      const view = agentSafetyReportCreatedSchema.parse({ report });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `report ${view.report.id}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const refusal = safetyReportRefusal(error);
+      if (refusal.status === 503) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return safetyReportsUnavailable(res);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
+      return noStore(res).status(400).json({ error: refusal.message });
+    }
+  });
+
   // ---- AGENT-ACT-talent-hides (D-443 (2), D-930): the person's own hidden companies ----
   // Same hide store the person's /api/talent/hides routes call: directory resolution, duplicate
   // no-op, ownership delete and the immediate employer unlock/reference revocation stay
@@ -3311,6 +3466,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" });
       return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-clear (D-443 (2), D-995): the grant owner's own saved draft resumes ----
+  // Same clearUnattachedResumeUploads call the person's DELETE /api/documents/draft route uses:
+  // only the grant owner's unattached uploads and upload sessions, never the saved profile resume
+  // or a request-attached resume, and a replay clears 0. Needs the `send` scope; the audit detail
+  // carries only the outcome and the cleared count, never a file name, file key or storage path.
+  app.delete("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.resumes_clear");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "denied", detail: AGENT_ERROR.resumeClearScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeClearScope });
+    }
+    if (!deps.clearResumes) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+    }
+    try {
+      const result = await deps.clearResumes(grant.userId);
+      const view: AgentResumeClearResponse = agentResumeClearResponseSchema.parse({ cleared: result.cleared });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "success", detail: `cleared ${view.cleared}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear failed" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
     }
   });
 
@@ -4162,6 +4345,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-personal-invite (D-443 (2), D-983): the grant owner's own personal invite link ----
+  // Same idempotent get-or-create store the person's /api/personal-invites/me route uses: the code
+  // is the grant owner's own shareable link (`https://skipwait.me/start?invite=<inviteCode>`), any
+  // live grant may read it, and nothing is sent, spent or changed beyond the same one-time code row
+  // opening /share creates. The audit detail never records the invite code.
+  const personalInviteLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/personal-invite", personalInviteLimit, async (req, res) => {
+    const action = "agent.personal_invite_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.personalInvite) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+    try {
+      const invite = await deps.personalInvite.getOrCreate(grant.userId);
+      const view = agentPersonalInviteResponseSchema.parse({ invite: { inviteCode: invite.inviteCode } });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-company-bonus-report (D-443 (2), D-978): the grant owner's own bonus-figure reports ----
   // Same referral-bonus report store, `bonusReportInputSchema`, company-slug rule, unknown/hidden
   // 404 and five-a-day cap as the person's own POST /api/company-bonuses/:slug/reports. Reporting
@@ -4210,6 +4420,145 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
+    }
+  });
+
+  // ---- AGENT-ACT-feedback (D-443 (2), D-981): the grant owner's own product feedback ----
+  // Same feedback store, strict submission schema, 20-per-day cap, verified-account vs anonymous
+  // choice and idempotent clientRequestId replay as the person's own Give Feedback modal. Sending
+  // needs the existing `send` scope. The audit detail names only the public reference (submit) and
+  // never the description, steps, diagnostics, contact email or screenshot.
+  const feedbackLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const feedbackOn = () => (deps.feedback?.enabled ? deps.feedback.enabled() : GIVE_FEEDBACK_ENABLED);
+  const FEEDBACK_STORE_STATUS: Readonly<Record<string, number>> = {
+    invalid_submission: 400, identity_required: 401, account_unavailable: 403,
+    conflict: 409, rate_limited: 429, invalid_screenshot: 400, storage_unavailable: 503,
+  };
+  const FEEDBACK_STORE_ERROR: Readonly<Record<string, string>> = {
+    invalid_submission: "Check your feedback and try again.",
+    identity_required: "Sign in with a verified email to send feedback as your account, or untick that option.",
+    account_unavailable: "Your account is not available for feedback right now.",
+    conflict: "That feedback request was already used for different content. Start a new submission.",
+    rate_limited: "You have sent a lot of feedback today. Try again later.",
+    invalid_screenshot: "That screenshot could not be used. Remove it and submit again.",
+    storage_unavailable: "Feedback is unavailable right now. Please try again.",
+  };
+  const FEEDBACK_UNAVAILABLE = "Feedback is unavailable right now. Please try again.";
+  const FEEDBACK_SCREENSHOT_UNAVAILABLE = "Screenshot upload is temporarily unavailable. Remove the screenshot to submit now, or try again later.";
+  const FEEDBACK_SCREENSHOT_BAD = "That screenshot could not be verified as a PNG, JPEG, or WebP image.";
+  const FEEDBACK_SCREENSHOT_SIZE = "Upload a PNG, JPEG or WebP screenshot up to 5 MB.";
+  const FEEDBACK_SCREENSHOT_NO_REQUEST = "Start a feedback submission before uploading a screenshot.";
+  const FEEDBACK_SCREENSHOT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+  const FEEDBACK_SCREENSHOT_MAX_BYTES = 5_242_880;
+  const feedbackStoreFailure = (res: Response, error: unknown, action: string, grant: GrantRow): void => {
+    if (error instanceof FeedbackStoreError) {
+      if (error.code === "rate_limited") setRetryAfter(res, 60);
+      const status = FEEDBACK_STORE_STATUS[error.code] ?? 503;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: status < 500 ? "denied" : "failure", detail: error.code });
+      noStore(res).status(status).json({ error: FEEDBACK_STORE_ERROR[error.code] ?? FEEDBACK_UNAVAILABLE });
+      return;
+    }
+    if (error instanceof FeedbackSessionError) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: error.code });
+      noStore(res).status(error.status).json({ error: FEEDBACK_UNAVAILABLE });
+      return;
+    }
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+    noStore(res).status(503).json({ error: FEEDBACK_UNAVAILABLE });
+  };
+
+  app.post("/api/agent/v1/feedback", feedbackLimit, async (req, res) => {
+    const action = "agent.feedback_submit";
+    if (!deps.enabled() || !feedbackOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
+    }
+    const parsed = feedbackSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your feedback and try again." });
+    }
+    if (parsed.data.contactEmail != null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Account contact comes from the verified session" });
+    }
+    if (!deps.feedback) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: FEEDBACK_UNAVAILABLE });
+    }
+    try {
+      const account = await deps.feedback.account(grant.userId);
+      const actor = agentFeedbackActor(grant.id, parsed.data.clientRequestId, account);
+      const result = await deps.feedback.submit(parsed.data, actor, new Date(nowMs()));
+      const view = feedbackSubmissionResultSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `feedback ${view.publicRef}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      feedbackStoreFailure(res, error, action, grant);
+    }
+  });
+
+  const feedbackScreenshotGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled() || !feedbackOn()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  app.post("/api/agent/v1/feedback/screenshot", feedbackScreenshotGate, feedbackLimit, express.raw({ type: () => true, limit: FEEDBACK_SCREENSHOT_MAX_BYTES }), (error: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (error) { noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE }); return; }
+    next();
+  }, async (req: Request, res: Response) => {
+    const action = "agent.feedback_screenshot";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
+    }
+    const rawRequestId = req.headers["x-feedback-request-id"];
+    const rawSendAsUser = req.headers["x-feedback-send-as-user"];
+    const requestId = feedbackScreenshotUploadRequestSchema.shape.clientRequestId.safeParse(typeof rawRequestId === "string" ? rawRequestId : "");
+    const sendAsUser = (typeof rawSendAsUser === "string" ? rawSendAsUser : "") === "true";
+    if (!requestId.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_NO_REQUEST });
+    }
+    const metaParsed = feedbackScreenshotUploadRequestSchema.safeParse({ clientRequestId: requestId.data, sendAsUser });
+    if (!metaParsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the screenshot upload details and try again." });
+    }
+    const rawContentType = req.headers["content-type"];
+    const contentType = (typeof rawContentType === "string" ? rawContentType : "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const rawBody = req.body;
+    if (!FEEDBACK_SCREENSHOT_TYPES.has(contentType) || Array.isArray(rawBody) || typeof rawBody === "string" || !Buffer.isBuffer(rawBody) || rawBody.length === 0 || rawBody.length > FEEDBACK_SCREENSHOT_MAX_BYTES) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
+      return noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE });
+    }
+    const bytes = new Uint8Array(rawBody);
+    const validation = validateFeedbackScreenshot(bytes, contentType);
+    if (!validation.ok) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
+      return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_BAD });
+    }
+    if (!deps.feedback?.screenshots) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: FEEDBACK_SCREENSHOT_UNAVAILABLE });
+    }
+    try {
+      const account = await deps.feedback.account(grant.userId);
+      const actor = agentFeedbackActor(grant.id, metaParsed.data.clientRequestId, account);
+      const result = await deps.feedback.screenshots.upload(metaParsed.data, bytes, contentType, actor, new Date(nowMs()));
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: result.status < 500 ? "denied" : "failure", detail: `upload ${result.status}` });
+        return noStore(res).status(result.status).json({ error: result.error });
+      }
+      const view = feedbackScreenshotUploadResultSchema.parse({ uploadId: result.uploadId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      feedbackStoreFailure(res, error, action, grant);
     }
   });
 
@@ -4488,6 +4837,63 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
       return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+  });
+
+  // ---- AGENT-ACT-account-sessions (D-443 (2)): the grant owner's own signed-in devices ----
+  // The same active hosted sessions the person's Settings -> Account page lists, through the
+  // shared account-session helpers. Any live grant may list them; signing one out needs the
+  // `send` scope. The agent never gets a `current` flag (a grant is not a hosted device session)
+  // and "Sign out everywhere else" stays in the person's own signed-in session.
+  const accountSessionsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const accountSessionsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.sessionManagementUnavailable });
+
+  app.get("/api/agent/v1/account/sessions", accountSessionsLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.account_sessions_list");
+    if (!grant) return;
+    if (!deps.accountSessions || !deps.accountSessions.available()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_sessions_list", outcome: "failure" });
+      return accountSessionsUnavailable(res);
+    }
+    try {
+      const sessions = await deps.accountSessions.list(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_sessions_list", outcome: "success" });
+      return noStore(res).json({ sessions, note: LAG_NOTE });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_sessions_list", outcome: "failure" });
+      return accountSessionsUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/account/sessions/:sessionId/revoke", accountSessionsLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.account_session_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.sessionsScope });
+    }
+    if (!deps.accountSessions || !deps.accountSessions.available()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "failure" });
+      return accountSessionsUnavailable(res);
+    }
+    const sessionId = String(req.params.sessionId ?? "").trim();
+    if (!sessionId || sessionId.length > 255) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.sessionNotAvailable });
+    }
+    try {
+      const result = await deps.accountSessions.revoke(grant.userId, sessionId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "success", detail: `pendingProofsCancelled:${result.pendingProofsCancelled}` });
+      return noStore(res).json({ revoked: 1, pendingProofsCancelled: result.pendingProofsCancelled, note: LAG_NOTE });
+    } catch (error) {
+      if (error instanceof AccountSessionServiceError && error.code === "not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.sessionNotAvailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "failure" });
+      return accountSessionsUnavailable(res);
     }
   });
 

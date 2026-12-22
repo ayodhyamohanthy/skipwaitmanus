@@ -11,14 +11,26 @@ on:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
+  # The re-arm (21 Dec 2026): a catch-up can skip for a head whose own CI has already completed, and nothing
+  # raises it again, so the live web can sit behind a green API with every run reporting success. A skipped
+  # decision no longer spends the head (scripts/catchUpOncePerHead.mjs), and this schedule picks up a head
+  # that is still undecided without a push. deployWebCatchUp.mjs already skips when the live web carries the
+  # head, so a quiet tick dispatches nothing.
+  schedule:
+    - cron: "*/20 * * * *"
 
 permissions:
   contents: read
   actions: write
 
-# The newest CI completion supersedes an older pending decision.
+# The newest completion supersedes an older pending decision, and the group is the surface rather
+# than the head: a group that carries the head sha is a different group on every push, so no run ever
+# superseded another and each push added one more queued catch-up instead of replacing the last
+# (measured 21 Dec 2026: four Deploy Web catch-up runs queued at once for four different heads, each
+# competing with the Pages run it exists to chase). The decision reads main's tip, so the newest
+# run decides for the newest tip and an older one has nothing left to add.
 concurrency:
-  group: deploy-web-catch-up-${{ github.event.workflow_run.head_sha }}
+  group: deploy-web-catch-up
   cancel-in-progress: true
 
 jobs:
@@ -36,6 +48,9 @@ jobs:
       # a retry), and each completion used to start another catch-up for a head already decided (D-865).
       - name: Decide this head once
         id: once
+        # A scheduled tick is the re-arm itself: it exists to decide a head that no earlier run decided, so the
+        # once-per-head guard is not consulted on it.
+        if: github.event_name == 'workflow_run'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/catchUpOncePerHead.mjs deploy-web-catch-up.yml >> "$GITHUB_OUTPUT"
@@ -45,10 +60,12 @@ jobs:
         id: owed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          CI_EVENT: ${{ github.event.workflow_run.event }}
-          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          # On a scheduled tick there is no workflow_run payload: the head is the default branch's tip at that
+          # moment and the CI that decides it is main's own, so the same rules apply with those values.
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion || 'success' }}
+          CI_EVENT: ${{ github.event.workflow_run.event || 'push' }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch || 'main' }}
+          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: node scripts/deployWebCatchUp.mjs >> "$GITHUB_OUTPUT"
 
       - name: Report the decision

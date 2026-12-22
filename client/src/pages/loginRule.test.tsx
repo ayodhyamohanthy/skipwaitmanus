@@ -145,7 +145,7 @@ describe("login rule: referrer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
     expect(screen.getByLabelText("Work email")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password");
+    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password?intent=referrer");
     expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: " Asha@Wipro.com " } });

@@ -18,6 +18,15 @@ const INBOX_BUNDLE = "/api/referrer/home-bundle?parts=inbox";
 
 type Answer = { status: number; body?: unknown } | "network-error";
 type Started = { at: number; response: Promise<{ status: number } | null> };
+const WARM = "/api/health";
+/**
+ * PERF-first-api-cold-start (D-1024): a route with no prefetch of its own starts the API container with one session-free
+ * read. The guard these cases protect is about what a page may send, not how many requests it makes: an idle or
+ * signed-out page may not send a request that carries the session, and may not start the gated bundle. It is a filter
+ * over the calls rather than an exact array, so a new session-free warm read cannot fail a unit shard while a
+ * session-bearing one still does.
+ */
+const sessionBearing = (calls: Array<{ url: string; credentials: unknown }>) => calls.filter(call => call.credentials !== "omit");
 const opened: JSDOM[] = [];
 afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
 
@@ -58,9 +67,9 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
     expect(started.__swHomeBundle).toBeUndefined();
   });
 
-  it("starts nothing on /inbox on a device where nobody signed in, so a signed-out visitor sends no request", () => {
+  it("starts nothing session-bearing on /inbox on a device where nobody signed in", () => {
     const { calls, started } = boot("https://skipwait.me/inbox");
-    expect(calls).toEqual([]);
+    expect(sessionBearing(calls)).toEqual([]);
     expect(started.__swInboxBundle).toBeUndefined();
   });
 
@@ -90,7 +99,7 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
     expect(started.__swInboxBundle).toBeUndefined();
   });
 
-  it("starts nothing on any other page", () => {
+  it("starts nothing session-bearing on any other page", () => {
     // /requests starts its own three reads (PERF-requests-usable, Refs #2665); /explore starts its own
     // directory and default-location reads (PERF-phone-budget-2500, issue 2239); /referrer-home starts its
     // own home bundle on a signed-in device (PERF-phone-budget-2500-next), never the inbox bundle.
@@ -100,6 +109,14 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
     const home = boot("https://skipwait.me/referrer-home", { signedIn: true });
     expect(home.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle"]);
     expect(home.started.__swInboxBundle).toBeUndefined();
+  });
+
+  it("keeps the session filter honest, so a session-bearing read still fails these cases", () => {
+    // PERF-first-api-cold-start (D-1024): the container is woken by the route's own reads, and the filter the two
+    // cases above rest on must still catch a read that carries the cookie, or they would pass on nothing.
+    expect(sessionBearing([{ url: WARM, credentials: "include" }])).toHaveLength(1);
+    expect(sessionBearing([{ url: INBOX_BUNDLE, credentials: "include" }])).toHaveLength(1);
+    expect(sessionBearing([{ url: WARM, credentials: "omit" }])).toHaveLength(0);
   });
 });
 

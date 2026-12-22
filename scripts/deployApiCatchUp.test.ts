@@ -28,6 +28,20 @@ const base = {
 };
 
 describe("the owed-deploy decision", () => {
+  it("does not dispatch when production already serves the commit a dispatched run would build", () => {
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves the newest green main commit itself,
+    // so that is the commit to compare production with. Equal shas mean the run would rebuild the live commit,
+    // verify it and report a success nobody can act on - five of those ran on 21 Dec 2026.
+    const decision = decideApiCatchUp({ ...base, newestGreen: LIVE });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toContain("nothing to deploy");
+  });
+
+  it("still dispatches when production is behind the newest green main commit", () => {
+    const decision = decideApiCatchUp({ ...base, newestGreen: HEAD });
+    expect(decision.deploy).toBe(true);
+  });
+
   it("deploys when the live API is behind, an API path changed and the last run was refused", () => {
     expect(decideApiCatchUp(base)).toMatchObject({ deploy: true, notice: false, reason: expect.stringMatching(/server\/db\.ts/) });
   });
@@ -55,8 +69,18 @@ describe("the owed-deploy decision", () => {
   ])("skips a CI run that is not a green push to main (%o)", (patch, reason) => {
     expect(decideApiCatchUp({ ...base, ...patch })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(reason) });
   });
-  it("skips when main has moved past the CI head, so the newer commit's own CI decides", () => {
-    expect(decideApiCatchUp({ ...base, mainTip: "c".repeat(40) })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/moved on/) });
+  // DEPLOY-api-target-not-tip (22 Dec 2026): the tip requirement was removed, the way the web twin removed it
+  // on 21 Dec 2026. A green CI that is no longer main's tip deploys when the newest green commit is ahead of
+  // production, instead of skipping on the assumption that the tip's own CI would ship it. That assumption
+  // fails exactly when the tip's CI concludes red, and then the green commit underneath it never ships.
+  it("deploys when main has moved past the CI head and production is behind the newest green commit", () => {
+    const decision = decideApiCatchUp({ ...base, mainTip: "c".repeat(40), newestGreen: HEAD });
+    expect(decision).toMatchObject({ deploy: true, notice: false });
+    expect(decision.reason).not.toMatch(/moved on/);
+    expect(decision.reason).toContain(HEAD);
+  });
+  it("skips when main has moved past the CI head and production already serves the newest green commit", () => {
+    expect(decideApiCatchUp({ ...base, mainTip: "c".repeat(40), newestGreen: LIVE })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/nothing to deploy/) });
   });
   it("skips with a warning when the live API commit cannot be read", () => {
     expect(decideApiCatchUp({ ...base, liveSha: null })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/could not read the live API commit/) });
@@ -182,10 +206,12 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
   it("lets the newest CI completion decide, per head (D-865)", () => {
-    // The group is keyed by the head sha: the newest CI completion for a head supersedes an older pending
-    // decision for that same head, and a completion for a different head cannot cancel it. The catch-up
-    // itself also skips a head that an earlier run already decided (scripts/catchUpOncePerHead.mjs).
-    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \}\}\n {2}cancel-in-progress: true$/m);
+    // The group is the surface, not the head: a group carrying the head sha is a new group on every push, so
+    // an older queued catch-up is never superseded and every push stacks one more run (measured 21 Dec 2026:
+    // two Deploy API catch-up runs queued at once for two different heads). The catch-up itself still skips a
+    // head that an earlier run already decided (scripts/catchUpOncePerHead.mjs), and that check ignores a
+    // cancelled run, so a head whose only run was cancelled can still be decided.
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);

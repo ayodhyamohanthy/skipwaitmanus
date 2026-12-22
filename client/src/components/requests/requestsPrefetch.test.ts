@@ -82,9 +82,10 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
   });
 
   it("starts only auth.me on other routes even when this browser signed someone in", () => {
+    // PERF-phone-budget-2500-next: auth.me is a public GET (null when signed out) and starts on every route, which
+    // also starts the API container (PERF-first-api-cold-start, D-1024). No route prefetch and no other early read.
     for (const url of ["https://skipwait.me/", "https://skipwait.me/requests/12", "https://skipwait.me/conversation/4201"]) {
       const { calls, started } = boot(url, { signedIn: true });
-      // PERF-phone-budget-2500-next: auth.me is a public GET (null when signed out) and starts on every route.
       expect(calls.map(call => call.url), url).toEqual([AUTH_ME]);
       expect(started[HOLDER], url).toBeUndefined();
       expect(started[AUTH_HOLDER], url).toBeDefined();
@@ -106,6 +107,16 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
     const inbox = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
     expect(inbox.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/referrer/home-bundle?parts=inbox"]);
     expect(inbox.started[HOLDER]).toBeUndefined();
+  });
+
+  it("starts the API container on every route with the early auth.me read (PERF-first-api-cold-start)", () => {
+    // Every /api request goes to one Cloudflare Container that stops when idle; the first request after a quiet
+    // spell pays the start (measured at up to 8.7 s on /ask). auth.me is a public GET that answers null when signed
+    // out, so starting it at HTML parse time wakes the container while the page's own reads are still downloading.
+    const ask = boot("https://skipwait.me/ask");
+    expect(ask.calls).toEqual([{ url: AUTH_ME, credentials: "include" }]);
+    expect(boot("https://skipwait.me/explore").calls.map(call => call.url)).toEqual([AUTH_ME, "/api/companies", "/api/locations/default"]);
+    expect(boot("https://skipwait.me/requests").calls.map(call => call.url)).toContain(AUTH_ME);
   });
 });
 

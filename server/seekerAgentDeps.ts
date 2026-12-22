@@ -3,9 +3,12 @@
 // price with the same helpers as /api/company-referrals/quote (D-137).
 import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
-import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
-import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert } from "./db";
+import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
+import { getDb, listWorkosSubjectsForUser, recordOperationalActivity } from "./db";
+import { WorkOS } from "@workos-inc/node";
+import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
+import { createAccountSessionService } from "./accountSessions";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -43,6 +46,12 @@ import {
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { defaultReferralBonusStore } from "./referralBonusStore";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
+import { GIVE_FEEDBACK_ENABLED, type FeedbackScreenshotUploadRequest } from "../shared/feedback";
+import { createFeedbackStore } from "./feedbackStore";
+import { createFeedbackScreenshotStore } from "./feedbackScreenshotStore";
+import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
+import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
+import type { FeedbackActor } from "./feedbackStoreTypes";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
@@ -243,7 +252,18 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "companyBonusReports" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"] } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+  let sessionsApi: WorkOS | undefined;
+  const accountSessions = options.accountSessions ?? createAccountSessionService({
+    listWorkosSubjects: listWorkosSubjectsForUser,
+    api: () => {
+      if (!workosConfigured()) return undefined;
+      sessionsApi ??= new WorkOS(process.env.WORKOS_API_KEY!, { clientId: configuredWorkosClientId() });
+      return sessionsApi.userManagement as never;
+    },
+    record: input => { void recordOperationalActivity(input as never)?.catch?.(() => undefined); },
+  });
+  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -308,6 +328,13 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
         .where(and(eq(referralAttachments.ownerId, userId), isNull(referralAttachments.referralRequestId)))
         .orderBy(desc(referralAttachments.createdAt)).limit(25);
     },
+    /**
+     * D-443 (2), D-995 (AGENT-ACT-resume-clear): the same clearUnattachedResumeUploads
+     * call the person's DELETE /api/documents/draft route uses — only the grant
+     * owner's unattached uploads and upload sessions, never the saved profile
+     * resume or a request-attached resume, and a replay clears 0.
+     */
+    clearResumes: async (userId: number) => ({ cleared: (await clearUnattachedResumeUploads(userId)).cleared }),
     /**
      * D-178.read: the same rows the seeker's /requests page lists, scoped to the
      * seeker (`jobSeekerId = userId`). The route whitelists fields and drops
@@ -426,6 +453,14 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       block: (blockerUserId, blockedUserId, reason) => defaultBlockUser(blockerUserId, blockedUserId, reason),
       unblock: (blockerUserId, blockId) => defaultUnblockUser(blockerUserId, blockId),
       findCounterpart: (userId, referralRequestId) => defaultFindCounterpart(userId, referralRequestId),
+    },
+    /**
+     * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the person's own safety-report list and
+     * filing (`listMySafetyReports`, `createSafetyReport`), always on the grant owner's user id.
+     */
+    safetyReports: {
+      list: userId => listMySafetyReports(userId),
+      create: (userId, input) => createSafetyReport(userId, input),
     },
     /**
      * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for employer
@@ -608,6 +643,15 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       create: (userId, input) => createCompanySuggestion(userId, input),
     },
     /**
+     * D-443 (2), D-983 (AGENT-ACT-personal-invite): the person's own personal invite link store
+     * (`getOrCreatePersonalReferralInvite`), always on the grant owner's user id; the one-time code
+     * row, uniqueness and idempotent replay stay single-sourced with the person's own
+     * `/api/personal-invites/me` route.
+     */
+    personalInvite: {
+      getOrCreate: (userId: number) => getOrCreatePersonalReferralInvite(userId),
+    },
+    /**
      * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
      * report store (`defaultReferralBonusStore`), always on the grant owner's user id; the
      * validation, company-slug rule, unknown/hidden-company 404 and five-a-day cap stay
@@ -621,6 +665,48 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
         const company = await store.companyBySlug(slug);
         if (!company || company.status === "hidden") return "not_found";
         return store.createReport(company.id, userId, input, new Date());
+      },
+    },
+    /**
+     * D-443 (2), D-981 (AGENT-ACT-feedback): the person's own product feedback store
+     * (`createFeedbackStore().submit`) and screenshot service, always on the grant owner's own
+     * account row (`users` joined to `canonicalPeople` for the verified email); the strict
+     * submission schema, 20-per-day cap, verified-account vs anonymous choice and idempotent
+     * clientRequestId replay stay single-sourced.
+     */
+    feedback: {
+      enabled: () => GIVE_FEEDBACK_ENABLED,
+      account: async (userId: number) => {
+        const db = await requireDb();
+        const [row] = await db.select({
+          userId: users.id,
+          canonicalPersonId: users.canonicalPersonId,
+          verifiedEmail: canonicalPeople.normalizedVerifiedEmail,
+        }).from(users).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+          .where(eq(users.id, userId)).limit(1);
+        return row ?? null;
+      },
+      submit: async (input, actor, now) => {
+        const db = await requireDb();
+        return createFeedbackStore(db as unknown as Parameters<typeof createFeedbackStore>[0]).submit(input, actor, now);
+      },
+      get screenshots(): FeedbackScreenshotService | null {
+        const provider = configuredFeedbackR2Provider();
+        if (!provider) return null;
+        const store = async () => {
+          const db = await requireDb();
+          return createFeedbackScreenshotStore(db as unknown as Parameters<typeof createFeedbackScreenshotStore>[0], provider);
+        };
+        return {
+          upload: async (input: FeedbackScreenshotUploadRequest, bytes: Uint8Array, mimeType: string, actor: FeedbackActor, now: Date) => {
+            const screenshots = await store();
+            return screenshots.upload(input, bytes, mimeType, actor, now);
+          },
+          adminUrl: async (feedbackId: number) => {
+            const screenshots = await store();
+            return screenshots.adminUrl(feedbackId);
+          },
+        };
       },
     },
     /**
@@ -687,6 +773,14 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       updateWebhook: (userId: number, appId: number, input) => updateDeveloperAppWebhook(userId, appId, input),
       submit: (userId: number, appId: number) => submitDeveloperAppForReview(userId, appId),
     },
+    /**
+     * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted
+     * sessions (`list` and `revoke` from the shared account-session helpers),
+     * always on the grant owner's user id; the ownership check, pending-proof
+     * cancellation, provider revoke and `account.session_revoked` audit record
+     * stay single-sourced with the person's Settings -> Account routes.
+     */
+    accountSessions,
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a
      * direct link to the approval. The daily check reads before this call's own

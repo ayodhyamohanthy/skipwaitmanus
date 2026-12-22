@@ -47,3 +47,27 @@ export function deployQueueBlocked(runs, now = Date.now(), windowMs = DEPLOY_PEN
     reason: `run ${oldest.run.id ?? "?"} is ${oldest.run.status} since ${oldest.run.created_at ?? "unknown"}; its outcome decides and the next check looks again`,
   };
 }
+
+/**
+ * The second question every dispatch path must ask: would this deploy move production at all?
+ *
+ * DEPLOY-noop-is-not-a-deploy (21 Dec 2026). `resolve-target` in deploy-api.yml deploys the newest main commit
+ * whose own CI passed, and it decides separately whether production is behind that commit. On 21 Dec 2026 five
+ * Deploy API runs concluded success while production stayed on 514c647d4: each was a `workflow_dispatch`, the
+ * deploy job had no `if:`, and the target it built was the commit production already served. The queue guard above
+ * answered "nothing is queued"; nothing asked "and would dispatching change anything". A dispatch that ships
+ * nothing costs a runner, restarts a container and reports a success a person reads as a deploy.
+ *
+ * @param {{live?:string|null, target?:string|null}} input live = the commit production serves, target = the commit
+ *   this deploy would build (the newest green main commit, which is what resolve-target picks)
+ * @returns {{dispatch:boolean, reason:string}} dispatch false means: do not start a run, and say why in words
+ */
+export function deployWouldShipNothing({ live, target } = {}) {
+  if (!live || !target) {
+    return { dispatch: true, reason: "could not read both the live commit and the newest green main commit; dispatching rather than guessing" };
+  }
+  if (live === target) {
+    return { dispatch: false, reason: `production already serves ${live}, the newest green main commit; nothing to deploy` };
+  }
+  return { dispatch: true, reason: `production serves ${live} and ${target} is the newest green main commit` };
+}

@@ -6,6 +6,7 @@ import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
+import { resetJobTechPacing, type JobTechHit } from "./officialFeeds";
 import {
   JOB_CATALOG_FAILING_GRACE_MS,
   JOB_CATALOG_FAILING_RETRY_MS,
@@ -31,6 +32,12 @@ beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
 const unverified: CatalogSourceRow = { id: 8, companyId: 4, provider: "greenhouse", boardToken: "missing", status: "unverified" };
+const jobTechHit: JobTechHit = {
+  id: "101", headline: "Roll 101", webpage_url: "https://arbetsformedlingen.se/platsbanken/annonser/101",
+  employer: { name: "Arbetsförmedlingen", organization_number: "2021002114" },
+  workplace_address: { city: "Solna", municipality: "Solna", region: "Stockholms län", country: "Sverige" },
+  publication_date: "2026-12-18T15:15:23", description: { text: "Ansök nu" }, removed: false,
+};
 
 function fakeStore() {
   const calls: {
@@ -87,6 +94,26 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(now).toEqual(new Date("2026-10-25T11:00:00Z"));
     expect(publication.etag).toBeNull();
     expect(outcome).toEqual({ ok: true, closed: 2, count: 2 });
+  });
+
+  it("reads a JobTech source through the same atomic publish under its own company", async () => {
+    resetJobTechPacing();
+    const store = fakeStore();
+    const source: CatalogSourceRow = { ...verified, id: 9, companyId: 12, provider: "jobtech", boardToken: "Arbetsförmedlingen" };
+    const urls: string[] = [];
+    const fetchImpl = async (url: unknown) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ total: { value: 1 }, hits: [jobTechHit] }), { status: 200 });
+    };
+    const outcome = await syncOneSource(source, store, new Date("2026-12-21T12:00:00Z"), fetchImpl);
+    expect(outcome).toMatchObject({ ok: true, count: 1 });
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0]).searchParams.get("employer")).toBe("Arbetsförmedlingen");
+    const [expected, publication] = store.calls.applyFetch[0];
+    expect(expected).toEqual(source);
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    expect(publication.jobs).toHaveLength(1);
+    expect(publication.jobs[0]).toMatchObject({ companyId: 12, sourceId: 9, externalId: "101", title: "Roll 101" });
   });
 
   it("keeps a failing source in the daily load set - one timeout is not permanent (F3)", () => {

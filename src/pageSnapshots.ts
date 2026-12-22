@@ -8,8 +8,12 @@
 // on the response.
 
 import {
+  DIRECTORY_PATH,
   SNAPSHOT_MAX_AGE_MS,
   SNAPSHOT_PATH,
+  directoryEdgeCacheKey,
+  directorySnapshotKey,
+  isDirectorySnapshotRequest,
   parseSnapshotCountries,
   snapshotHeaders,
   snapshotKey,
@@ -17,6 +21,7 @@ import {
 } from "../shared/pageSnapshots";
 import { CACHE_HEADER, cacheableJobsLocation, edgeCacheKey, isPersonalisedRequest } from "../shared/edgeJobsCache";
 import { jobsResultsResponseSchema } from "../shared/jobsResults";
+import { companyDirectoryResponseSchema } from "../shared/companies";
 
 /**
  * Why stored bytes cannot be kept or served, or null when they are a real jobs results page.
@@ -33,6 +38,18 @@ function snapshotBodyProblem(body: ArrayBuffer): string | null {
     return "invalid body";
   }
   return jobsResultsResponseSchema.safeParse(value).success ? null : "invalid body";
+}
+
+/** The same guard for the directory copy: only a real company directory answer is stored or served. */
+function directoryBodyProblem(body: ArrayBuffer): string | null {
+  if (body.byteLength === 0) return "empty body";
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return "invalid body";
+  }
+  return companyDirectoryResponseSchema.safeParse(value).success ? null : "invalid body";
 }
 
 /** The D1 row for one country's copy. `body` is the page's bytes exactly as the container returned them. */
@@ -83,6 +100,7 @@ export type SnapshotContext = {
 export async function servePageSnapshot(request: Request, context: SnapshotContext): Promise<Response | null> {
   if (!context.store || request.method !== "GET" || isPersonalisedRequest(request)) return null;
   const url = new URL(request.url);
+  if (isDirectorySnapshotRequest(url)) return serveDirectorySnapshot(context.store, context);
   const view = cacheableJobsLocation(url);
   if (!view.cacheable) return null;
   const now = context.now();
@@ -118,6 +136,41 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
 }
 
 /**
+ * PERF-first-api-cold-start (D-1024): answer the /explore directory read from the stored copy, so the first paint
+ * does not wait out the container's cold start. Same edge-cache-then-D1 order and freshness window as the jobs copy;
+ * a missing, old or invalid copy returns null and the request falls through to the container unchanged.
+ */
+async function serveDirectorySnapshot(store: SnapshotStore, context: SnapshotContext): Promise<Response | null> {
+  const now = context.now();
+  const edgeCaches = typeof caches !== "undefined" ? (caches as CacheStorage & { default?: Cache }) : undefined;
+  const cache = edgeCaches?.default;
+  const key = directoryEdgeCacheKey(context.buildId);
+  if (cache) {
+    const hit = await cache.match(key).catch(() => undefined);
+    if (hit) {
+      const storedAt = Number(hit.headers.get(SNAPSHOT_STORED_AT_HEADER) || 0);
+      if (Number.isFinite(storedAt) && storedAt > 0 && snapshotUsable(storedAt, now)) {
+        const body = await hit.clone().arrayBuffer().catch(() => null);
+        if (body && directoryBodyProblem(body) === null) {
+          const served = new Response(body, { status: 200, headers: snapshotHeaders(storedAt, now, hit.headers.get("content-type")) });
+          served.headers.set(CACHE_HEADER, "snapshot-edge");
+          return served;
+        }
+      }
+    }
+  }
+  const row = await store.read(directorySnapshotKey(context.buildId));
+  if (!row || !snapshotUsable(row.storedAt, now) || directoryBodyProblem(row.body) !== null) return null;
+  const response = new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
+  if (cache && context.waitUntil) {
+    const stored = new Headers(response.headers);
+    stored.set(SNAPSHOT_STORED_AT_HEADER, String(row.storedAt));
+    context.waitUntil(cache.put(key, new Response(row.body, { status: 200, headers: stored })).catch(() => undefined));
+  }
+  return response;
+}
+
+/**
  * Store the page a visitor just received, so the next visitor in that country reads bytes.
  *
  * The hourly cron alone leaves the copy cold for up to an hour after every deploy, because the key carries the
@@ -132,12 +185,15 @@ export async function storePageSnapshot(request: Request, response: Response, co
   try {
     if (!context.store || request.method !== "GET") return false;
     if (isPersonalisedRequest(request)) return false;
-    const view = cacheableJobsLocation(new URL(request.url));
-    if (!view.cacheable) return false;
+    const url = new URL(request.url);
+    const directory = isDirectorySnapshotRequest(url);
+    const view = directory ? null : cacheableJobsLocation(url);
+    if (!directory && !view?.cacheable) return false;
     if (response.status !== 200 || response.headers.has("set-cookie")) return false;
     const body = await response.clone().arrayBuffer();
-    if (snapshotBodyProblem(body) !== null) return false;
-    await context.store.write(snapshotKey(context.buildId, view.location), body, response.headers.get("content-type"), context.now());
+    if (directory ? directoryBodyProblem(body) !== null : snapshotBodyProblem(body) !== null) return false;
+    const key = directory ? directorySnapshotKey(context.buildId) : snapshotKey(context.buildId, view?.location ?? null);
+    await context.store.write(key, body, response.headers.get("content-type"), context.now());
     return true;
   } catch {
     return false;
@@ -187,6 +243,34 @@ export async function warmPageSnapshots(options: {
 export function snapshotCountriesOf(env: Record<string, unknown>): string[] {
   const value = env.SNAPSHOT_COUNTRIES;
   return parseSnapshotCountries(typeof value === "string" ? value : undefined);
+}
+
+export type DirectoryWarmResult = { stored: boolean; status?: number; reason?: string };
+
+/**
+ * PERF-first-api-cold-start (D-1024): render and store the directory copy once. Called from the hourly cron after
+ * the jobs tick, so the container has just been woken and the render costs little. A refusal or a bad body is
+ * reported without storing, and never overwrites a good copy.
+ */
+export async function warmDirectorySnapshot(options: {
+  readonly store: SnapshotStore | null;
+  readonly buildId: string;
+  readonly origin: string;
+  readonly fetchPage: (url: string) => Promise<Response>;
+  readonly now: () => number;
+}): Promise<DirectoryWarmResult> {
+  if (!options.store) return { stored: false, reason: "feature off" };
+  try {
+    const response = await options.fetchPage(`${options.origin}${DIRECTORY_PATH}`);
+    if (response.status !== 200 || response.headers.has("set-cookie")) return { stored: false, status: response.status, reason: "not a shareable page" };
+    const body = await response.arrayBuffer();
+    const problem = directoryBodyProblem(body);
+    if (problem !== null) return { stored: false, status: response.status, reason: problem };
+    await options.store.write(directorySnapshotKey(options.buildId), body, response.headers.get("content-type"), options.now());
+    return { stored: true, status: response.status };
+  } catch (error) {
+    return { stored: false, reason: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export { SNAPSHOT_MAX_AGE_MS };

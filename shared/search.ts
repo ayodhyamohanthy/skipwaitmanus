@@ -124,6 +124,8 @@ export const searchResponseSchema = z
     splitWorkMode: z.enum(["remote", "hybrid", "onsite"]).optional(),
     /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */
     splitPlaceOnly: z.literal(true).optional(),
+    /** D-955: true when the query was a bare job-search phrase ("jobs", "vacancies", "open positions") and answered the unfiltered jobs list; absent when none. */
+    splitBareJobQuery: z.literal(true).optional(),
     /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
     splitLocation: z.string().trim().min(1).max(160).optional(),
     /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
@@ -132,6 +134,8 @@ export const searchResponseSchema = z
     splitLevel: jobLevelSchema.optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
+    /** SEARCH-company-alias-abbreviations: the shorthand the query resolved through, so the page can say so. */
+    aliasFor: z.object({ query: z.string().max(SEARCH_QUERY_MAX), slug: z.string(), name: z.string() }).optional(),
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
     total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     /** SEARCH-location-total (D-788): the count of matching open jobs in the ranked location; present only when `offset` was sent with a location. */

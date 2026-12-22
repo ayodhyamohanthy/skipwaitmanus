@@ -59,6 +59,7 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["qa", "quality assurance", "test"],
   ["ml", "machine learning"],
   ["ai", "artificial intelligence"],
+  ["it", "information technology"],
   ["ux", "ui", "product designer"],
   ["design", "designer"],
   ["ba", "business analyst"],
@@ -155,18 +156,26 @@ export function queryHasTechnicalSkill(rawQuery: string): boolean {
  * whitespace-separated "at" token is removed, only when a role word sits before it and a word after it;
  * "AT&T" stays one token, "jobs at stripe"/"careers at stripe" (no role word) and every query without
  * "at" are unchanged.
+ * SEARCH-for-connector-query (D-964): the connector "for" is read the same way, including a leading
+ * "for" ("for software engineer", "for stripe"); whole words such as "Forbes" and a bare "for" stay.
  */
 export function stripRoleAtConnector(rawQuery: string): string {
   const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length < 3) return rawQuery;
-  if (!tokens.some(token => token.toLowerCase() === "at")) return rawQuery;
-  const kept: string[] = [];
+  if (tokens.length < 2) return rawQuery;
+  const isConnector = (token: string) => token.toLowerCase() === "at" || token.toLowerCase() === "for";
+  if (!tokens.some(isConnector)) return rawQuery;
+  let connectorTokens = tokens;
   let removed = false;
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]!;
-    if (token.toLowerCase() === "at" && index > 0 && index < tokens.length - 1) {
-      const before = tokens.slice(0, index).filter(word => word.toLowerCase() !== "at");
-      const after = tokens.slice(index + 1).filter(word => word.toLowerCase() !== "at");
+  while (connectorTokens.length > 1 && connectorTokens[0]?.toLowerCase() === "for") {
+    connectorTokens = connectorTokens.slice(1);
+    removed = true;
+  }
+  const kept: string[] = [];
+  for (let index = 0; index < connectorTokens.length; index += 1) {
+    const token = connectorTokens[index]!;
+    if (isConnector(token) && index > 0 && index < connectorTokens.length - 1) {
+      const before = connectorTokens.slice(0, index).filter(word => !isConnector(word));
+      const after = connectorTokens.slice(index + 1).filter(word => !isConnector(word));
       if (before.length > 0 && after.length > 0 && queryHasJobTitleWords(before.join(" "))) {
         removed = true;
         continue;

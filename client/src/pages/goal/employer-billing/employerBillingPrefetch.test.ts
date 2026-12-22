@@ -19,6 +19,13 @@ const HINT = "sw-home-prefetch-ok";
 const HOLDER = "__swEmployerBilling";
 
 type Answer = { status: number; body?: unknown } | "network-error";
+/**
+ * PERF-first-api-cold-start (D-1024): a route with no prefetch of its own starts the API container with one session-free
+ * read. What these cases protect is that an idle or signed-out page sends nothing that carries the session, so the
+ * assertions filter the recorded calls instead of pinning an exact array: a new session-free warm read cannot fail the
+ * shard, and a session-bearing one still does.
+ */
+const sessionBearing = (calls: Array<{ url: string; credentials: unknown }>) => calls.filter(call => call.credentials !== "omit");
 type Started = { at: number; account: Promise<{ status: number }>; spend: Promise<{ status: number }> };
 const opened: JSDOM[] = [];
 afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
@@ -58,16 +65,16 @@ describe("index.html starts the billing read early (PERF-employer-routes-lcp)", 
     expect(started.__swHomeBundle).toBeUndefined();
   });
 
-  it("starts nothing on /employer/billing on a device where nobody signed in, so signed-out visitors send no request", () => {
+  it("starts nothing session-bearing on /employer/billing on a device where nobody signed in", () => {
     const { calls, started } = boot("https://skipwait.me/employer/billing");
-    expect(calls).toEqual([]);
+    expect(sessionBearing(calls)).toEqual([]);
     expect(started[HOLDER]).toBeUndefined();
   });
 
-  it("starts nothing on other routes even when this browser signed someone in", () => {
+  it("starts nothing session-bearing on other routes even when this browser signed someone in", () => {
     for (const url of ["https://skipwait.me/", "https://skipwait.me/employer", "https://skipwait.me/employer/talent", "https://skipwait.me/post-opportunity"]) {
       const { calls, started } = boot(url, { signedIn: true });
-      expect(calls, url).toEqual([]);
+      expect(sessionBearing(calls), url).toEqual([]);
       expect(started[HOLDER], url).toBeUndefined();
     }
   });

@@ -13,14 +13,17 @@ on:
 # main gives main because `head_ref` is empty there. `github.ref_name` alone is `<pr>/merge` on a pull request and
 # `github.ref` is refs/pull/7/merge against refs/heads/my-branch, so either one alone still tests a commit twice.
 #
-# CI-queue-concurrency (21 Dec 2026): main gave every commit its own group, so a busy main queued one full run per merge
-# - 95 waiting with seven in progress at 05:00 - and every deploy was starved of a runner. main now shares one group with
-# cancel-in-progress FALSE: GitHub keeps one run in flight and one pending, a newer pending run replaces the older pending
-# one, and a run that starts is never cancelled, so green commits keep appearing for scripts/require-green-release.mjs and
-# resolve-target to deploy. Cancelling a running main CI would mean that on a main merging faster than CI finishes no
-# commit ever completes its checks, and the deploy would have nothing to ship.
+# CI-queue-concurrency-reverted (21 Dec 2026): main shares one group per commit again. For a few hours main shared a
+# single `ci-main` group with cancel-in-progress false, to stop a busy main queueing one full run per merge (95 waiting
+# at 05:00). GitHub keeps one run in flight and one pending per group, and a newer pending run REPLACES the older pending
+# one, which GitHub records as `cancelled` - the same conclusion a deliberate cancel produces, with no way to tell them
+# apart. scripts/require-green-release.mjs refuses a commit whose every CI run was cancelled, so serialising main did not
+# just delay commits, it made them permanently undeployable: 6387222b9, 2ebb076f2 and 2282c1196 were each refused on both
+# surfaces that way. A per-commit group lets every merge keep its own run, so a commit that loses the runner race is
+# waiting rather than finished. The queue pressure that motivated the shared group is real, and it is fixed at its source
+# instead: fewer runs per push (the fan-out), not fewer commits per run.
 concurrency:
-  group: ci-${{ github.head_ref || github.ref_name }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
@@ -257,8 +260,23 @@ jobs:
         # tRPC mock harness now pass (settings.workEmail, settings.slackTriage)
         # or never needed excluding (policyPages). Re-adding an --exclude here
         # hides a red main.
+        #
+        # CI-speed (owner, 21 Dec 2026): a branch push runs only the tests its own change touches, which is the
+        # difference between about three minutes and eleven. Main and the merge queue still run the whole suite,
+        # and the deploy gate only ever ships a commit whose own CI passed, so the guarantee is unchanged.
+        # --changed walks the import graph from the diff, so a shared module pulls in every test that imports it,
+        # and an unreadable base falls back to the full shard rather than to a fast green.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
-        run: pnpm vitest run --shard=${{ matrix.shard }}/3
+        env:
+          FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            pnpm vitest run --shard=${{ matrix.shard }}/3
+          else
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/3
+          fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
       # every script test (the decision register, the queue, these workflow
       # pins) and every test outside scripts/ that reads a doc. The list comes
@@ -405,35 +423,56 @@ jobs:
           else
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Does this change reach a journey?
+        id: ui
+        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        env:
+          FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # CI-speed (owner, 21 Dec 2026): a branch push runs the journeys only when its diff can reach the UI.
+          # Main and the merge queue always run every shard, and the deploy gate still only ships a commit whose
+          # own CI passed. Fails open: an unreadable diff runs the journeys.
+          if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" 2>/dev/null) || { echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          if printf '%s\n' "$files" | grep -Eq '^(client/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml)'; then
+            echo "ui_relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A branch change that touches none of client/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
+            echo "ui_relevant=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pnpm/action-setup@v4
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
       - uses: actions/setup-node@v4
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         with:
           node-version: 22
           cache: pnpm
       - name: Install dependencies
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm install --frozen-lockfile
       - name: Cache the Playwright browser
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
       - name: Build
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         env:
           MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/e2e-server.mjs prepare
       - name: Journeys
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
         run: node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
       - name: Upload phone performance budget report
@@ -483,7 +522,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Upload the Playwright trace and screenshots
-        if: ${{ failure() && steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ failure() && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}

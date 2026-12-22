@@ -51,8 +51,18 @@ const hostOf = (value: string) => {
  * so with no company selected the field says what does work instead of asking the
  * seeker to select a company that can never make it match.
  */
-export const UNREADABLE_JOB_LINK_HINT = "We can’t match this link to a company. Paste the company’s own careers-page link, or choose a role from its company page.";
-export const UNREADABLE_JOB_LINK_FIX = "Paste a link from the company’s careers site, or choose a role from its company page, then send.";
+export const UNREADABLE_JOB_LINK_HINT = "We don’t read links from this job board, so we can’t match it to a company. Paste the company’s own careers-page link, or search the company’s name on Find and pick it there.";
+/**
+ * SCORECARD-ask-unlisted (owner, 21 Dec 2026): with no company picked, the field used to say
+ * "Select the company listed on the job". For a company the directory does not hold there is
+ * nothing to select, so that sentence sent the person to a list their employer is not on. The
+ * working door is the product's own worldwide search: search the name on Find, pick the company
+ * there, and that handoff asks for this link (useAskComposer's pick hint). No promise is made that
+ * the link itself will match; the send still verifies the company server-side.
+ */
+export const UNLISTED_COMPANY_HINT = "Pick the company for this link. If it isn’t listed yet, search its name on Find, pick it there, then paste the link here.";
+
+export const UNREADABLE_JOB_LINK_FIX = "Paste a link from the company’s own careers site, or search the company’s name on Find and pick it there, then send.";
 
 /** A valid link on a host we never fetch, with no company selected to match it to. */
 export function isUnreadableJobLink(url: string, company: Pick<PublicCompany, "name" | "domains"> | null): boolean {
@@ -71,7 +81,7 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
   if (!company) {
     return isUnreadableJobLink(trimmed, null)
       ? { tone: "error", text: UNREADABLE_JOB_LINK_HINT }
-      : { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
+      : { tone: "muted", text: UNLISTED_COMPANY_HINT };
   }
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
@@ -110,7 +120,8 @@ export function roleTitleFromUrl(url: string): string | null {
 /** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132) and the banded allocation (D-219/D-367). */
 export type AskCostQuote = {
   cost: number;
-  totalAvailable: number;
+  /** Null when the server could not read the balance: the price stands, the balance line is unknown (BUG-quote-500). */
+  totalAvailable: number | null;
   shortfall: number;
   level?: number;
   coverageStatus?: "covered" | "waiting_for_company_coverage";

@@ -49,9 +49,10 @@
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
     <!-- PERF-phone-budget-2500-next: the early route-data prefetch is an external same-origin script so the
          container's enforced CSP (script-src 'self') runs it exactly as Pages does; the inline copy it replaced
-         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script. -->
+         was blocked by the container CSP. It runs in <head>, before the blocking stylesheet and entry script.
+         It also starts auth.me on every route, which wakes the API container (PERF-first-api-cold-start, D-1024). -->
     <script src="/sw-prefetch.js" async></script>
-      <script type="application/ld+json">
+    <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
   </head>

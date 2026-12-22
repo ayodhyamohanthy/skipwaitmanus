@@ -537,6 +537,12 @@ export const agentResumeUploadResponseSchema = z.strictObject({
   }),
 });
 export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
+/**
+ * D-443 (2), D-995 (AGENT-ACT-resume-clear): clearing the grant owner's own saved draft resumes
+ * answers only the count of cleared unattached uploads — never a file name, file key or path.
+ */
+export const agentResumeClearResponseSchema = z.strictObject({ cleared: z.number().int().min(0).max(10_000) });
+export type AgentResumeClearResponse = z.infer<typeof agentResumeClearResponseSchema>;
 
 /**
  * D-443 (2), D-863 (AGENT-ACT-ats-consent): the grant owner's own ATS submission consent view,
@@ -622,6 +628,19 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
 /**
+ * D-443 (2), D-983 (AGENT-ACT-personal-invite): the grant owner's own personal invite link as the
+ * agent route answers it — the same `invite.inviteCode` field the person's `/api/personal-invites/me`
+ * route carries, without the legacy `locked` boolean. The code is the person's own shareable link
+ * (`https://skipwait.me/start?invite=<inviteCode>`); it never enters an error or audit detail.
+ */
+export const agentPersonalInviteResponseSchema = z.strictObject({
+  invite: z.strictObject({
+    inviteCode: z.string().trim().min(1).max(64),
+  }),
+});
+export type AgentPersonalInviteResponse = z.infer<typeof agentPersonalInviteResponseSchema>;
+
+/**
  * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own report of a wrong company
  * referral-bonus figure as the agent route answers it — the same `bonusReportInputSchema`
  * (`@shared/referralBonus`) the person's form posts, and only `{ ok: true }` back.
@@ -656,6 +675,75 @@ export const agentCreditsSummarySchema = z.strictObject({
 export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
 export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
+ * route lists them — the same device label and timestamps the Settings page shows, never a
+ * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
+ * WorkOS subject id.
+ */
+export const agentAccountSessionSchema = z.strictObject({
+  id: z.string().min(1).max(255),
+  device: z.string().min(1).max(120),
+  lastActive: z.iso.datetime().nullable(),
+  signedInAt: z.iso.datetime().nullable(),
+});
+export type AgentAccountSession = z.infer<typeof agentAccountSessionSchema>;
+export const agentAccountSessionsResponseSchema = z.strictObject({
+  sessions: z.array(agentAccountSessionSchema),
+  note: z.string().min(1).max(200),
+});
+export type AgentAccountSessionsResponse = z.infer<typeof agentAccountSessionsResponseSchema>;
+export const agentAccountSessionRevokeResponseSchema = z.strictObject({
+  revoked: z.literal(1),
+  pendingProofsCancelled: z.number().int().min(0),
+  note: z.string().min(1).max(200),
+});
+export type AgentAccountSessionRevokeResponse = z.infer<typeof agentAccountSessionRevokeResponseSchema>;
+
+/**
+ * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the strict body an agent may file on the grant
+ * owner's own safety report. The optional targets are the same the person's own form sends. The
+ * six reasons, target ownership, details trim and 20-a-day cap stay single-sourced in server/db.ts.
+ */
+export const agentSafetyReportCreateSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(80),
+  details: z.string().trim().max(2000).optional(),
+  referralRequestId: z.number().int().positive().optional(),
+  reportedUserId: z.number().int().positive().optional(),
+  messageId: z.number().int().positive().optional(),
+  urgent: z.boolean().optional(),
+});
+export type AgentSafetyReportCreate = z.infer<typeof agentSafetyReportCreateSchema>;
+
+/**
+ * D-443 (2), D-1058: the new report's public handle only — never its details, reported user,
+ * message or referral request.
+ */
+export const agentSafetyReportCreatedSchema = z.strictObject({
+  report: z.strictObject({
+    id: z.number().int().positive(),
+    reference: z.string().min(1),
+    urgent: z.boolean(),
+  }),
+});
+export type AgentSafetyReportCreated = z.infer<typeof agentSafetyReportCreatedSchema>;
+
+/**
+ * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+ * the person's `/api/safety-reports/mine` route answers. No reporter id, details text, reported
+ * user, message, request or admin note.
+ */
+export const agentSafetyReportsResponseSchema = z.strictObject({
+  reports: z.array(z.strictObject({
+    id: z.number().int().positive(),
+    reason: z.string(),
+    status: z.string(),
+    urgent: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })),
+});
+export type AgentSafetyReportsResponse = z.infer<typeof agentSafetyReportsResponseSchema>;
 
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
@@ -723,6 +811,10 @@ export const AGENT_ERROR = {
   dataExportScope: "This agent cannot request or download your data export",
   /** D-443 (2), D-846 (AGENT-ACT-resume-upload): uploading a resume needs the `send` scope. */
   resumeScope: "This agent cannot upload a resume",
+  /** D-443 (2), D-995 (AGENT-ACT-resume-clear): clearing the person's saved draft resumes needs the `send` scope. */
+  resumeClearScope: "This agent cannot clear saved resumes",
+  /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
+  resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -747,10 +839,26 @@ export const AGENT_ERROR = {
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-983 (AGENT-ACT-personal-invite): the personal invite store is unavailable right now. */
+  personalInviteUnavailable: "Personal invite links are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-911 (AGENT-ACT-account-preferences): changing the person's language, time zone or date format needs the `send` scope. */
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
   openReferralsScope: "This agent cannot change your Open to referrals consent",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
+  /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
+  feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */
+  sessionsScope: "This agent cannot sign out your devices",
+  /** D-443 (2), AGENT-ACT-account-sessions: the id is not one of the grant owner's own active sessions. */
+  sessionNotAvailable: "That session is not available",
+  /** D-443 (2), AGENT-ACT-account-sessions: the session service is unavailable right now. */
+  sessionManagementUnavailable: "Session management is unavailable right now",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
+  safetyReportsScope: "This agent cannot file safety reports",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
+  safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
+  safetyReportsInvalid: "Check your report and try again.",
 } as const;

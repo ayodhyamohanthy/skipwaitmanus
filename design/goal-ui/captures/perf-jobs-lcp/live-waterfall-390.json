@@ -1,0 +1,1148 @@
+{
+  "origin": "https://skipwait.me",
+  "routes": [
+    "/jobs"
+  ],
+  "rows": [
+    {
+      "route": "/jobs",
+      "width": 390,
+      "sample": 1,
+      "status": 200,
+      "elapsedMs": 14191,
+      "lcpMs": 10172,
+      "lcpElement": "H1:Browse roles worth a referral.",
+      "commitMs": 10170,
+      "nav": {
+        "ttfbMs": 802,
+        "responseEndMs": 9255,
+        "domContentLoadedMs": 9725,
+        "loadMs": 9977,
+        "transferBytes": 6340,
+        "decodedBytes": 18530
+      },
+      "resources": [
+        {
+          "name": "/assets/index-C5wxhIhz.js",
+          "type": "script",
+          "startMs": 841,
+          "durationMs": 2864,
+          "transferBytes": 367552,
+          "decodedBytes": 1182084
+        },
+        {
+          "name": "/assets/JobExplorer-C9GBGhr5.js",
+          "type": "other",
+          "startMs": 842,
+          "durationMs": 358,
+          "transferBytes": 1138,
+          "decodedBytes": 1676
+        },
+        {
+          "name": "/assets/index-BWKv4ELx.css",
+          "type": "link",
+          "startMs": 842,
+          "durationMs": 1115,
+          "transferBytes": 41895,
+          "decodedBytes": 184214
+        },
+        {
+          "name": "/assets/jobLocation-BWn0c-T3.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 515,
+          "transferBytes": 906,
+          "decodedBytes": 1025
+        },
+        {
+          "name": "/assets/jobsResults-DkF5xt8e.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 877,
+          "transferBytes": 3552,
+          "decodedBytes": 7531
+        },
+        {
+          "name": "/assets/search-mcPrtogm.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 877,
+          "transferBytes": 1747,
+          "decodedBytes": 3552
+        },
+        {
+          "name": "/assets/GoalStates-Bv56HTrt.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 305,
+          "transferBytes": 856,
+          "decodedBytes": 1343
+        },
+        {
+          "name": "/assets/passwordAuth-DVXZrGZJ.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 500,
+          "transferBytes": 1896,
+          "decodedBytes": 3288
+        },
+        {
+          "name": "/assets/JobsResultsPage-CLwB16xS.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 741,
+          "transferBytes": 10905,
+          "decodedBytes": 31106
+        },
+        {
+          "name": "/assets/GoalPasskeySignIn-CQyoHtqA.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 762,
+          "transferBytes": 11855,
+          "decodedBytes": 34234
+        },
+        {
+          "name": "/assets/GoalNextStep-BdtRkVN-.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 319,
+          "transferBytes": 550,
+          "decodedBytes": 401
+        },
+        {
+          "name": "/assets/GoalSearchInput-CVo2Ke1Z.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 342,
+          "transferBytes": 687,
+          "decodedBytes": 637
+        },
+        {
+          "name": "/assets/DiscoveryFrame-G3W4ezuu.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 440,
+          "transferBytes": 1140,
+          "decodedBytes": 2285
+        },
+        {
+          "name": "/assets/GoalAppShell-Dmy_-k1G.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 491,
+          "transferBytes": 1173,
+          "decodedBytes": 1495
+        },
+        {
+          "name": "/assets/GoalDrawer-Dgj6IlSa.js",
+          "type": "other",
+          "startMs": 843,
+          "durationMs": 876,
+          "transferBytes": 1352,
+          "decodedBytes": 2908
+        },
+        {
+          "name": "/assets/savedJobAlertsApi-D1SYkiPX.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 425,
+          "transferBytes": 987,
+          "decodedBytes": 1397
+        },
+        {
+          "name": "/assets/seekerJobAlerts-CdkbSnb1.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 462,
+          "transferBytes": 876,
+          "decodedBytes": 936
+        },
+        {
+          "name": "/assets/reachTelemetry-PEuqO0z3.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 559,
+          "transferBytes": 5819,
+          "decodedBytes": 12339
+        },
+        {
+          "name": "/assets/companyOpportunities-BXg4S1He.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 386,
+          "transferBytes": 973,
+          "decodedBytes": 1212
+        },
+        {
+          "name": "/assets/jobLinkHosts-Cbu0e3zA.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 403,
+          "transferBytes": 938,
+          "decodedBytes": 1426
+        },
+        {
+          "name": "/assets/wallJobMarker-r4DXONhU.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 876,
+          "transferBytes": 955,
+          "decodedBytes": 1194
+        },
+        {
+          "name": "/assets/referralUrl-BHB0_eCF.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 370,
+          "transferBytes": 1739,
+          "decodedBytes": 3135
+        },
+        {
+          "name": "/assets/reach-C3Jm6nXX.js",
+          "type": "other",
+          "startMs": 844,
+          "durationMs": 453,
+          "transferBytes": 3336,
+          "decodedBytes": 8424
+        },
+        {
+          "name": "/assets/jobLevel-CeQ9pCTE.js",
+          "type": "other",
+          "startMs": 845,
+          "durationMs": 875,
+          "transferBytes": 452,
+          "decodedBytes": 194
+        },
+        {
+          "name": "/assets/GoalDetailPane-ChWdU33-.js",
+          "type": "other",
+          "startMs": 845,
+          "durationMs": 875,
+          "transferBytes": 1009,
+          "decodedBytes": 1479
+        },
+        {
+          "name": "/assets/BestBets-BGYw6SyO.js",
+          "type": "other",
+          "startMs": 845,
+          "durationMs": 505,
+          "transferBytes": 3244,
+          "decodedBytes": 7784
+        },
+        {
+          "name": "/assets/seekerSetup-C1nNQqG7.js",
+          "type": "other",
+          "startMs": 845,
+          "durationMs": 875,
+          "transferBytes": 997,
+          "decodedBytes": 1253
+        },
+        {
+          "name": "/assets/useLocationDefault-qnWLK7SD.js",
+          "type": "other",
+          "startMs": 845,
+          "durationMs": 416,
+          "transferBytes": 1160,
+          "decodedBytes": 1981
+        },
+        {
+          "name": "/assets/locationDefault-ylZCfODX.js",
+          "type": "other",
+          "startMs": 845,
+          "durationMs": 288,
+          "transferBytes": 898,
+          "decodedBytes": 1060
+        },
+        {
+          "name": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "type": "css",
+          "startMs": 1987,
+          "durationMs": 383,
+          "transferBytes": 17708,
+          "decodedBytes": 17408
+        },
+        {
+          "name": "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+          "type": "script",
+          "startMs": 9262,
+          "durationMs": 324,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "type": "css",
+          "startMs": 9266,
+          "durationMs": 289,
+          "transferBytes": 17312,
+          "decodedBytes": 17012
+        },
+        {
+          "name": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "type": "css",
+          "startMs": 9618,
+          "durationMs": 357,
+          "transferBytes": 17160,
+          "decodedBytes": 16860
+        },
+        {
+          "name": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "type": "css",
+          "startMs": 9619,
+          "durationMs": 348,
+          "transferBytes": 17532,
+          "decodedBytes": 17232
+        },
+        {
+          "name": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "type": "fetch",
+          "startMs": 9798,
+          "durationMs": 297,
+          "transferBytes": 342,
+          "decodedBytes": 35
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 9921,
+          "durationMs": 2,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/cdn-cgi/rum?",
+          "type": "xmlhttprequest",
+          "startMs": 9990,
+          "durationMs": 3,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/locations/default",
+          "type": "fetch",
+          "startMs": 10135,
+          "durationMs": 305,
+          "transferBytes": 350,
+          "decodedBytes": 46
+        },
+        {
+          "name": "/api/auth/device-auto-prompt/availability",
+          "type": "fetch",
+          "startMs": 10342,
+          "durationMs": 301,
+          "transferBytes": 334,
+          "decodedBytes": 30
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 10460,
+          "durationMs": 5,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 10462,
+          "durationMs": 4,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "type": "css",
+          "startMs": 10479,
+          "durationMs": 299,
+          "transferBytes": 22132,
+          "decodedBytes": 21832
+        },
+        {
+          "name": "/api/auth/one-tap/ceremony",
+          "type": "fetch",
+          "startMs": 10650,
+          "durationMs": 3,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        }
+      ]
+    },
+    {
+      "route": "/jobs",
+      "width": 390,
+      "sample": 2,
+      "status": 200,
+      "elapsedMs": 8853,
+      "lcpMs": 2916,
+      "lcpElement": "LI:District Manager, State Government — Snowflake · Sydney · Me",
+      "commitMs": 4834,
+      "nav": {
+        "ttfbMs": 885,
+        "responseEndMs": 942,
+        "domContentLoadedMs": 4364,
+        "loadMs": 4365,
+        "transferBytes": 9906,
+        "decodedBytes": 39554
+      },
+      "resources": [
+        {
+          "name": "/assets/index-C5wxhIhz.js",
+          "type": "script",
+          "startMs": 912,
+          "durationMs": 3157,
+          "transferBytes": 367552,
+          "decodedBytes": 1182084
+        },
+        {
+          "name": "/assets/jobsResults-DkF5xt8e.js",
+          "type": "script",
+          "startMs": 913,
+          "durationMs": 702,
+          "transferBytes": 3552,
+          "decodedBytes": 7531
+        },
+        {
+          "name": "/assets/JobExplorer-C9GBGhr5.js",
+          "type": "script",
+          "startMs": 913,
+          "durationMs": 892,
+          "transferBytes": 1138,
+          "decodedBytes": 1676
+        },
+        {
+          "name": "/assets/search-mcPrtogm.js",
+          "type": "script",
+          "startMs": 913,
+          "durationMs": 939,
+          "transferBytes": 1747,
+          "decodedBytes": 3552
+        },
+        {
+          "name": "/assets/index-BWKv4ELx.css",
+          "type": "link",
+          "startMs": 913,
+          "durationMs": 1296,
+          "transferBytes": 41895,
+          "decodedBytes": 184214
+        },
+        {
+          "name": "/assets/jobLocation-BWn0c-T3.js",
+          "type": "script",
+          "startMs": 913,
+          "durationMs": 938,
+          "transferBytes": 906,
+          "decodedBytes": 1025
+        },
+        {
+          "name": "/assets/JobsResultsPage-CLwB16xS.js",
+          "type": "script",
+          "startMs": 913,
+          "durationMs": 1176,
+          "transferBytes": 10905,
+          "decodedBytes": 31106
+        },
+        {
+          "name": "/assets/GoalStates-Bv56HTrt.js",
+          "type": "script",
+          "startMs": 914,
+          "durationMs": 283,
+          "transferBytes": 856,
+          "decodedBytes": 1343
+        },
+        {
+          "name": "/assets/passwordAuth-DVXZrGZJ.js",
+          "type": "script",
+          "startMs": 914,
+          "durationMs": 523,
+          "transferBytes": 1896,
+          "decodedBytes": 3288
+        },
+        {
+          "name": "/assets/GoalDrawer-Dgj6IlSa.js",
+          "type": "script",
+          "startMs": 914,
+          "durationMs": 938,
+          "transferBytes": 1352,
+          "decodedBytes": 2908
+        },
+        {
+          "name": "/assets/GoalPasskeySignIn-CQyoHtqA.js",
+          "type": "script",
+          "startMs": 914,
+          "durationMs": 1182,
+          "transferBytes": 11855,
+          "decodedBytes": 34234
+        },
+        {
+          "name": "/assets/GoalNextStep-BdtRkVN-.js",
+          "type": "script",
+          "startMs": 915,
+          "durationMs": 311,
+          "transferBytes": 550,
+          "decodedBytes": 401
+        },
+        {
+          "name": "/assets/GoalSearchInput-CVo2Ke1Z.js",
+          "type": "script",
+          "startMs": 915,
+          "durationMs": 303,
+          "transferBytes": 687,
+          "decodedBytes": 637
+        },
+        {
+          "name": "/assets/DiscoveryFrame-G3W4ezuu.js",
+          "type": "script",
+          "startMs": 915,
+          "durationMs": 936,
+          "transferBytes": 1140,
+          "decodedBytes": 2285
+        },
+        {
+          "name": "/assets/GoalAppShell-Dmy_-k1G.js",
+          "type": "script",
+          "startMs": 915,
+          "durationMs": 937,
+          "transferBytes": 1173,
+          "decodedBytes": 1495
+        },
+        {
+          "name": "/assets/reachTelemetry-PEuqO0z3.js",
+          "type": "script",
+          "startMs": 915,
+          "durationMs": 1068,
+          "transferBytes": 5819,
+          "decodedBytes": 12339
+        },
+        {
+          "name": "/assets/seekerJobAlerts-CdkbSnb1.js",
+          "type": "script",
+          "startMs": 916,
+          "durationMs": 506,
+          "transferBytes": 876,
+          "decodedBytes": 936
+        },
+        {
+          "name": "/assets/savedJobAlertsApi-D1SYkiPX.js",
+          "type": "script",
+          "startMs": 916,
+          "durationMs": 937,
+          "transferBytes": 987,
+          "decodedBytes": 1397
+        },
+        {
+          "name": "/assets/jobLinkHosts-Cbu0e3zA.js",
+          "type": "script",
+          "startMs": 916,
+          "durationMs": 937,
+          "transferBytes": 938,
+          "decodedBytes": 1426
+        },
+        {
+          "name": "/assets/wallJobMarker-r4DXONhU.js",
+          "type": "script",
+          "startMs": 916,
+          "durationMs": 978,
+          "transferBytes": 955,
+          "decodedBytes": 1194
+        },
+        {
+          "name": "/assets/companyOpportunities-BXg4S1He.js",
+          "type": "script",
+          "startMs": 916,
+          "durationMs": 986,
+          "transferBytes": 973,
+          "decodedBytes": 1212
+        },
+        {
+          "name": "/assets/referralUrl-BHB0_eCF.js",
+          "type": "script",
+          "startMs": 917,
+          "durationMs": 317,
+          "transferBytes": 1739,
+          "decodedBytes": 3135
+        },
+        {
+          "name": "/assets/jobLevel-CeQ9pCTE.js",
+          "type": "script",
+          "startMs": 917,
+          "durationMs": 935,
+          "transferBytes": 452,
+          "decodedBytes": 194
+        },
+        {
+          "name": "/assets/GoalDetailPane-ChWdU33-.js",
+          "type": "script",
+          "startMs": 917,
+          "durationMs": 935,
+          "transferBytes": 1009,
+          "decodedBytes": 1479
+        },
+        {
+          "name": "/assets/reach-C3Jm6nXX.js",
+          "type": "script",
+          "startMs": 917,
+          "durationMs": 1029,
+          "transferBytes": 3336,
+          "decodedBytes": 8424
+        },
+        {
+          "name": "/assets/BestBets-BGYw6SyO.js",
+          "type": "script",
+          "startMs": 917,
+          "durationMs": 1036,
+          "transferBytes": 3244,
+          "decodedBytes": 7784
+        },
+        {
+          "name": "/assets/useLocationDefault-qnWLK7SD.js",
+          "type": "script",
+          "startMs": 918,
+          "durationMs": 331,
+          "transferBytes": 1160,
+          "decodedBytes": 1981
+        },
+        {
+          "name": "/assets/seekerSetup-C1nNQqG7.js",
+          "type": "script",
+          "startMs": 918,
+          "durationMs": 935,
+          "transferBytes": 997,
+          "decodedBytes": 1253
+        },
+        {
+          "name": "/assets/locationDefault-ylZCfODX.js",
+          "type": "script",
+          "startMs": 918,
+          "durationMs": 992,
+          "transferBytes": 898,
+          "decodedBytes": 1060
+        },
+        {
+          "name": "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+          "type": "script",
+          "startMs": 943,
+          "durationMs": 328,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "type": "css",
+          "startMs": 2224,
+          "durationMs": 645,
+          "transferBytes": 17708,
+          "decodedBytes": 17408
+        },
+        {
+          "name": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "type": "css",
+          "startMs": 2256,
+          "durationMs": 591,
+          "transferBytes": 17160,
+          "decodedBytes": 16860
+        },
+        {
+          "name": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "type": "css",
+          "startMs": 2257,
+          "durationMs": 627,
+          "transferBytes": 17532,
+          "decodedBytes": 17232
+        },
+        {
+          "name": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "type": "css",
+          "startMs": 2257,
+          "durationMs": 636,
+          "transferBytes": 17312,
+          "decodedBytes": 17012
+        },
+        {
+          "name": "/cdn-cgi/rum?",
+          "type": "xmlhttprequest",
+          "startMs": 4428,
+          "durationMs": 4,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "type": "fetch",
+          "startMs": 4486,
+          "durationMs": 317,
+          "transferBytes": 342,
+          "decodedBytes": 35
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 4591,
+          "durationMs": 3,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/locations/default",
+          "type": "fetch",
+          "startMs": 4815,
+          "durationMs": 296,
+          "transferBytes": 350,
+          "decodedBytes": 46
+        },
+        {
+          "name": "/api/auth/device-auto-prompt/availability",
+          "type": "fetch",
+          "startMs": 5057,
+          "durationMs": 303,
+          "transferBytes": 334,
+          "decodedBytes": 30
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 5131,
+          "durationMs": 10,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 5134,
+          "durationMs": 10,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/jobs/results?location=India&locDefault=1&offset=0",
+          "type": "fetch",
+          "startMs": 5146,
+          "durationMs": 1016,
+          "transferBytes": 26371,
+          "decodedBytes": 107745
+        },
+        {
+          "name": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "type": "css",
+          "startMs": 5149,
+          "durationMs": 299,
+          "transferBytes": 22132,
+          "decodedBytes": 21832
+        },
+        {
+          "name": "/api/auth/one-tap/ceremony",
+          "type": "fetch",
+          "startMs": 5366,
+          "durationMs": 6,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/wall/job-markers?url=https%3A%2F%2Fjobs.ashbyhq.com%2Fsieve%2F45cc9cd1-68f3-4dea-ba39-c0b37ce1d931&url=https%3A%2F%2Fcareers.roblox.com%2Fjobs%2F8473879%3Fgh_jid%3D8473879&url=https%3A%2F%2Fjobs.ashbyhq.com%2Fzapier%2Fb942f43e-6684-47f5-8caf-36af4cbfa7e8&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fturing%2Fjobs%2F6301666004&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fturing%2Fjobs%2F6301629004&url=https%3A%2F%2Fjobs.ashbyhq.com%2Fapollo%2F955e0a4e-1c33-4200-9e10-31d5f869b688&url=https%3A%2F%2Fjobs.elastic.co%2Fjobs%3Fgh_jid%3D8155959%26gh_jid%3D8155959&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fcapco%2Fjobs%2F8473938&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fcapco%2Fjobs%2F8473937&url=https%3A%2F%2Fwww.payoneer.com%2Fcareers%2Fposition%2F8446659%2F%3Fgh_jid%3D8446659&url=https%3A%2F%2Fjobs.lever.co%2Fpaytmpayments%2Fed3ae8cc-3936-4a17-9456-d56d05684935&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fcapco%2Fjobs%2F8497846&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5d03f401-1ab3-4571-b350-6b07d61342b8&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F3a98978f-2763-4b96-beb5-1051bd8180f6&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F702d47e5-4c44-4e62-9114-6d840afd0a0e&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fbfdbb348-eed3-44ad-ab76-0088c5ddc8d3&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fbd9ef12a-9934-4f61-8951-38774f8414b3&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F20d5f894-323a-42b3-944a-a6367f6bc9fd&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fddf3fd3f-4c9f-4b1e-9937-4fd070052031&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fdec1f4b1-fc8a-47d7-8492-e54fbfb5740e&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F0fe38565-47f0-47b1-865d-0e95a4d97152&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F60dac314-9c50-4475-baac-2e00acae7303&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F3b080e9c-d127-4de9-864a-443b8f7b5e5d&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fec01890a-9f98-4fd8-b232-a3d4bcd420ed&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fd54c3509-3aba-4a2d-aba6-27fd5e4c96d9&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F59a36856-9fc1-47ec-8c6c-82d58dc70d41&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fca6a30a5-1fd1-45a3-9874-92d4bfe43948&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F1fcc7b7f-7656-4627-8b6f-4c9e3c6f762a&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F235728ea-4655-44b3-9c17-2857402527ed&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F48278711-3136-4463-a925-3b5d417c934f&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5da9979f-3455-45e4-9dae-0b017387a154&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F0763e820-5a58-401b-921a-fe6f5a07cd92&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fc60e7f34-2ad7-478c-83ff-61078b64bc2c&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F20902f4e-af10-4f05-8e6f-c432cf087f5e&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F11bebab2-fe0f-491a-a6a4-4ae85077d72d&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5fff8194-f088-4c37-a662-f45e569e1f44&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5eb27147-c94f-4e99-8c13-c063605becb2&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fc2083189-b547-4d97-9700-2a124982fda5&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fe0b13b29-6787-4011-ba6e-45a11cc91740&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F1214aedb-eb88-438a-ac32-1167c430a6f3",
+          "type": "fetch",
+          "startMs": 6227,
+          "durationMs": 301,
+          "transferBytes": 318,
+          "decodedBytes": 14
+        },
+        {
+          "name": "/assets/jetbrains-mono-latin-700-normal-BYuf6tUa.woff2",
+          "type": "css",
+          "startMs": 6239,
+          "durationMs": 365,
+          "transferBytes": 22208,
+          "decodedBytes": 21908
+        }
+      ]
+    },
+    {
+      "route": "/jobs",
+      "width": 390,
+      "sample": 3,
+      "status": 200,
+      "elapsedMs": 8810,
+      "lcpMs": 2724,
+      "lcpElement": "LI:District Manager, State Government — Snowflake · Sydney · Me",
+      "commitMs": 4791,
+      "nav": {
+        "ttfbMs": 831,
+        "responseEndMs": 971,
+        "domContentLoadedMs": 4325,
+        "loadMs": 4326,
+        "transferBytes": 10081,
+        "decodedBytes": 39725
+      },
+      "resources": [
+        {
+          "name": "/assets/index-C5wxhIhz.js",
+          "type": "script",
+          "startMs": 858,
+          "durationMs": 3173,
+          "transferBytes": 367552,
+          "decodedBytes": 1182084
+        },
+        {
+          "name": "/assets/index-BWKv4ELx.css",
+          "type": "link",
+          "startMs": 858,
+          "durationMs": 1170,
+          "transferBytes": 41895,
+          "decodedBytes": 184214
+        },
+        {
+          "name": "/assets/jobsResults-DkF5xt8e.js",
+          "type": "script",
+          "startMs": 858,
+          "durationMs": 548,
+          "transferBytes": 3552,
+          "decodedBytes": 7531
+        },
+        {
+          "name": "/assets/JobExplorer-C9GBGhr5.js",
+          "type": "script",
+          "startMs": 858,
+          "durationMs": 915,
+          "transferBytes": 1138,
+          "decodedBytes": 1676
+        },
+        {
+          "name": "/assets/jobLocation-BWn0c-T3.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 276,
+          "transferBytes": 906,
+          "decodedBytes": 1025
+        },
+        {
+          "name": "/assets/search-mcPrtogm.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 914,
+          "transferBytes": 1747,
+          "decodedBytes": 3552
+        },
+        {
+          "name": "/assets/GoalStates-Bv56HTrt.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 283,
+          "transferBytes": 856,
+          "decodedBytes": 1343
+        },
+        {
+          "name": "/assets/GoalDrawer-Dgj6IlSa.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 291,
+          "transferBytes": 1352,
+          "decodedBytes": 2908
+        },
+        {
+          "name": "/assets/DiscoveryFrame-G3W4ezuu.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 313,
+          "transferBytes": 1140,
+          "decodedBytes": 2285
+        },
+        {
+          "name": "/assets/GoalNextStep-BdtRkVN-.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 381,
+          "transferBytes": 550,
+          "decodedBytes": 401
+        },
+        {
+          "name": "/assets/passwordAuth-DVXZrGZJ.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 500,
+          "transferBytes": 1896,
+          "decodedBytes": 3288
+        },
+        {
+          "name": "/assets/GoalPasskeySignIn-CQyoHtqA.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 779,
+          "transferBytes": 11855,
+          "decodedBytes": 34234
+        },
+        {
+          "name": "/assets/JobsResultsPage-CLwB16xS.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 793,
+          "transferBytes": 10905,
+          "decodedBytes": 31106
+        },
+        {
+          "name": "/assets/GoalAppShell-Dmy_-k1G.js",
+          "type": "script",
+          "startMs": 859,
+          "durationMs": 442,
+          "transferBytes": 1173,
+          "decodedBytes": 1495
+        },
+        {
+          "name": "/assets/GoalSearchInput-CVo2Ke1Z.js",
+          "type": "script",
+          "startMs": 860,
+          "durationMs": 387,
+          "transferBytes": 687,
+          "decodedBytes": 637
+        },
+        {
+          "name": "/assets/seekerJobAlerts-CdkbSnb1.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 318,
+          "transferBytes": 876,
+          "decodedBytes": 936
+        },
+        {
+          "name": "/assets/reachTelemetry-PEuqO0z3.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 589,
+          "transferBytes": 5819,
+          "decodedBytes": 12339
+        },
+        {
+          "name": "/assets/savedJobAlertsApi-D1SYkiPX.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 461,
+          "transferBytes": 987,
+          "decodedBytes": 1397
+        },
+        {
+          "name": "/assets/companyOpportunities-BXg4S1He.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 348,
+          "transferBytes": 973,
+          "decodedBytes": 1212
+        },
+        {
+          "name": "/assets/jobLinkHosts-Cbu0e3zA.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 401,
+          "transferBytes": 938,
+          "decodedBytes": 1426
+        },
+        {
+          "name": "/assets/referralUrl-BHB0_eCF.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 430,
+          "transferBytes": 1739,
+          "decodedBytes": 3135
+        },
+        {
+          "name": "/assets/wallJobMarker-r4DXONhU.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 911,
+          "transferBytes": 955,
+          "decodedBytes": 1194
+        },
+        {
+          "name": "/assets/reach-C3Jm6nXX.js",
+          "type": "script",
+          "startMs": 862,
+          "durationMs": 566,
+          "transferBytes": 3336,
+          "decodedBytes": 8424
+        },
+        {
+          "name": "/assets/jobLevel-CeQ9pCTE.js",
+          "type": "script",
+          "startMs": 863,
+          "durationMs": 340,
+          "transferBytes": 452,
+          "decodedBytes": 194
+        },
+        {
+          "name": "/assets/GoalDetailPane-ChWdU33-.js",
+          "type": "script",
+          "startMs": 863,
+          "durationMs": 408,
+          "transferBytes": 1009,
+          "decodedBytes": 1479
+        },
+        {
+          "name": "/assets/BestBets-BGYw6SyO.js",
+          "type": "script",
+          "startMs": 863,
+          "durationMs": 911,
+          "transferBytes": 3244,
+          "decodedBytes": 7784
+        },
+        {
+          "name": "/assets/seekerSetup-C1nNQqG7.js",
+          "type": "script",
+          "startMs": 863,
+          "durationMs": 911,
+          "transferBytes": 997,
+          "decodedBytes": 1253
+        },
+        {
+          "name": "/assets/useLocationDefault-qnWLK7SD.js",
+          "type": "script",
+          "startMs": 863,
+          "durationMs": 295,
+          "transferBytes": 1160,
+          "decodedBytes": 1981
+        },
+        {
+          "name": "/assets/locationDefault-ylZCfODX.js",
+          "type": "script",
+          "startMs": 863,
+          "durationMs": 453,
+          "transferBytes": 898,
+          "decodedBytes": 1060
+        },
+        {
+          "name": "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+          "type": "script",
+          "startMs": 971,
+          "durationMs": 637,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "type": "css",
+          "startMs": 2044,
+          "durationMs": 643,
+          "transferBytes": 17708,
+          "decodedBytes": 17408
+        },
+        {
+          "name": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "type": "css",
+          "startMs": 2075,
+          "durationMs": 583,
+          "transferBytes": 17160,
+          "decodedBytes": 16860
+        },
+        {
+          "name": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "type": "css",
+          "startMs": 2075,
+          "durationMs": 628,
+          "transferBytes": 17532,
+          "decodedBytes": 17232
+        },
+        {
+          "name": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "type": "css",
+          "startMs": 2076,
+          "durationMs": 619,
+          "transferBytes": 17312,
+          "decodedBytes": 17012
+        },
+        {
+          "name": "/cdn-cgi/rum?",
+          "type": "xmlhttprequest",
+          "startMs": 4385,
+          "durationMs": 2,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "type": "fetch",
+          "startMs": 4445,
+          "durationMs": 290,
+          "transferBytes": 342,
+          "decodedBytes": 35
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 4538,
+          "durationMs": 3,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/locations/default",
+          "type": "fetch",
+          "startMs": 4773,
+          "durationMs": 315,
+          "transferBytes": 350,
+          "decodedBytes": 46
+        },
+        {
+          "name": "/api/auth/device-auto-prompt/availability",
+          "type": "fetch",
+          "startMs": 4978,
+          "durationMs": 289,
+          "transferBytes": 334,
+          "decodedBytes": 30
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 5108,
+          "durationMs": 5,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/?sentry_version=7&sentry_key=5fd13092864a917064016c09b052aa23&sentry_client=sentry.javascript.react%2F10.75.0",
+          "type": "fetch",
+          "startMs": 5110,
+          "durationMs": 4,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/jobs/results?location=India&locDefault=1&offset=0",
+          "type": "fetch",
+          "startMs": 5123,
+          "durationMs": 1164,
+          "transferBytes": 26433,
+          "decodedBytes": 107745
+        },
+        {
+          "name": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "type": "css",
+          "startMs": 5126,
+          "durationMs": 285,
+          "transferBytes": 22132,
+          "decodedBytes": 21832
+        },
+        {
+          "name": "/api/auth/one-tap/ceremony",
+          "type": "fetch",
+          "startMs": 5273,
+          "durationMs": 1,
+          "transferBytes": 0,
+          "decodedBytes": 0
+        },
+        {
+          "name": "/api/wall/job-markers?url=https%3A%2F%2Fjobs.ashbyhq.com%2Fsieve%2F45cc9cd1-68f3-4dea-ba39-c0b37ce1d931&url=https%3A%2F%2Fcareers.roblox.com%2Fjobs%2F8473879%3Fgh_jid%3D8473879&url=https%3A%2F%2Fjobs.ashbyhq.com%2Fzapier%2Fb942f43e-6684-47f5-8caf-36af4cbfa7e8&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fturing%2Fjobs%2F6301666004&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fturing%2Fjobs%2F6301629004&url=https%3A%2F%2Fjobs.ashbyhq.com%2Fapollo%2F955e0a4e-1c33-4200-9e10-31d5f869b688&url=https%3A%2F%2Fjobs.elastic.co%2Fjobs%3Fgh_jid%3D8155959%26gh_jid%3D8155959&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fcapco%2Fjobs%2F8473938&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fcapco%2Fjobs%2F8473937&url=https%3A%2F%2Fwww.payoneer.com%2Fcareers%2Fposition%2F8446659%2F%3Fgh_jid%3D8446659&url=https%3A%2F%2Fjobs.lever.co%2Fpaytmpayments%2Fed3ae8cc-3936-4a17-9456-d56d05684935&url=https%3A%2F%2Fjob-boards.greenhouse.io%2Fcapco%2Fjobs%2F8497846&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5d03f401-1ab3-4571-b350-6b07d61342b8&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F3a98978f-2763-4b96-beb5-1051bd8180f6&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F702d47e5-4c44-4e62-9114-6d840afd0a0e&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fbfdbb348-eed3-44ad-ab76-0088c5ddc8d3&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fbd9ef12a-9934-4f61-8951-38774f8414b3&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F20d5f894-323a-42b3-944a-a6367f6bc9fd&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fddf3fd3f-4c9f-4b1e-9937-4fd070052031&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fdec1f4b1-fc8a-47d7-8492-e54fbfb5740e&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F0fe38565-47f0-47b1-865d-0e95a4d97152&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F60dac314-9c50-4475-baac-2e00acae7303&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F3b080e9c-d127-4de9-864a-443b8f7b5e5d&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fec01890a-9f98-4fd8-b232-a3d4bcd420ed&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fd54c3509-3aba-4a2d-aba6-27fd5e4c96d9&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F59a36856-9fc1-47ec-8c6c-82d58dc70d41&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fca6a30a5-1fd1-45a3-9874-92d4bfe43948&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F1fcc7b7f-7656-4627-8b6f-4c9e3c6f762a&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F235728ea-4655-44b3-9c17-2857402527ed&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F48278711-3136-4463-a925-3b5d417c934f&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5da9979f-3455-45e4-9dae-0b017387a154&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F0763e820-5a58-401b-921a-fe6f5a07cd92&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fc60e7f34-2ad7-478c-83ff-61078b64bc2c&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F20902f4e-af10-4f05-8e6f-c432cf087f5e&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F11bebab2-fe0f-491a-a6a4-4ae85077d72d&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5fff8194-f088-4c37-a662-f45e569e1f44&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F5eb27147-c94f-4e99-8c13-c063605becb2&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fc2083189-b547-4d97-9700-2a124982fda5&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2Fe0b13b29-6787-4011-ba6e-45a11cc91740&url=https%3A%2F%2Fjobs.lever.co%2Fewor%2F1214aedb-eb88-438a-ac32-1167c430a6f3",
+          "type": "fetch",
+          "startMs": 6347,
+          "durationMs": 294,
+          "transferBytes": 318,
+          "decodedBytes": 14
+        },
+        {
+          "name": "/assets/jetbrains-mono-latin-700-normal-BYuf6tUa.woff2",
+          "type": "css",
+          "startMs": 6359,
+          "durationMs": 296,
+          "transferBytes": 22208,
+          "decodedBytes": 21908
+        }
+      ]
+    }
+  ]
+}

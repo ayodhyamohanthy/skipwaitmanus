@@ -24,6 +24,8 @@ import { displayJobFunction } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 
 // PERF-phone-budget-2500-next: the below-the-fold panels (candidate search, bonus tracker, trust score,
 // impact card, invite and wall picks) are not needed for the first paint; loading them on demand keeps
@@ -39,6 +41,9 @@ const GoalImpactCard = lazy(() => import("./GoalImpactCard").then(module => ({ d
 const ReferrerBonusTracker = lazy(() => import("@/components/bonus/referrerBonus").then(module => ({ default: module.ReferrerBonusTracker })));
 
 export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
+
+/** Same target as the setup done step: the public profile, or the handle step when there is no handle yet. */
+const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
 
 function GoalIntro({ companyName }: { companyName?: string | null }) {
   return (
@@ -100,6 +105,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
         <GoalEmptyState
           title={view.isNew ? "Your first referral request will appear here." : "No referral requests right now."}
           body={view.isNew ? `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.` : "Your queue is clear for now."}
+          action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (
         <ul className="grid gap-2">
@@ -203,6 +209,12 @@ function Metric({ label, value }: { label: ReactNode; value: string | number }) 
 
 export default function GoalReferrerHome() {
   useGoalPageTitle("referrerHome");
+  // QUALITY-referrer-routes-identity (D-PENDING): /referrer-home keeps its registry route's title,
+  // description, canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/referrer-home");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
   const { isSignedIn, userId, getToken } = useAuth();
   const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
   const fetchToken = usePersistFn(getToken);

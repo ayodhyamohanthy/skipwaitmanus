@@ -31,7 +31,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, pages = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -40,6 +40,8 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async compare(base: string, head: string) { gate(`compare ${base}...${head}`); const v = compares[`${base}...${head}`] ?? (head === "main" ? "identical" : "behind"); return typeof v === "string" ? cmp(v) : v; },
     async ciRuns(sha: string) { gate(`runs ${sha}`); return runs; },
     async ciJobs(id: number) { gate(`jobs ${id}`); return jobsOf[id] ?? []; },
+    async commitTree(sha: string) { gate(`tree ${sha}`); return sha in trees ? trees[sha] : `tree-${sha}`; },
+    async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
     async contents(p: string, ref: string) { gate(`contents ${p}@${ref}`); return `${p}@${ref}` in schema ? schema[`${p}@${ref}`] : sameSchema(p); },
@@ -462,6 +464,43 @@ describe("require-green-release.mjs as a process", () => {
     } finally { s.close(); }
   });
 
+  it("judges RELEASE_TARGET_SHA when it is a full commit", async () => {
+    const s = await serve(api([run({ head_sha: NEWER })], jobs({}, NEWER)));
+    try {
+      const { code, out } = await cli(s.base, "api", { RELEASE_TARGET_SHA: NEWER });
+      expect(code).toBe(0);
+      expect(out).toContain(`RELEASE GATE PASS (api): ${NEWER}`);
+      expect(s.seen.some(r => r.url.includes(`head_sha=${NEWER}`))).toBe(true);
+    } finally { s.close(); }
+  });
+
+  it("falls back to GITHUB_SHA when RELEASE_TARGET_SHA is empty or not a full commit", async () => {
+    const s = await serve(api([run()], jobs()));
+    try {
+      for (const unresolved of ["", "not-a-commit", "e".repeat(39), "e".repeat(41)]) {
+        const { code, out } = await cli(s.base, "api", { RELEASE_TARGET_SHA: unresolved });
+        expect(code).toBe(0);
+        expect(out).toContain(`RELEASE GATE PASS (api): ${T}`);
+      }
+    } finally { s.close(); }
+  });
+
+  it("keeps a recovery on RECOVERY_COMMIT and its schema comparison on GITHUB_SHA when RELEASE_TARGET_SHA is set", async () => {
+    const base = api([run({ head_sha: OLDER, event: "push" })], jobs({}, OLDER));
+    // If the gate compared the schema against RELEASE_TARGET_SHA, this different contract would refuse it.
+    const s = await serve(url => (url.searchParams.get("ref") === NEWER ? { type: "file", sha: "different-schema" } : base(url)));
+    const summary = path.join(mkdtempSync(path.join(os.tmpdir(), "gate-")), "summary.md");
+    writeFileSync(summary, "");
+    const recovery = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_SHA: T, RELEASE_TARGET_SHA: NEWER, GITHUB_ACTOR: "owner-login", GITHUB_STEP_SUMMARY: summary, RECOVERY_SYSTEM: "api", RECOVERY_COMMIT: OLDER, RECOVERY_CONFIRM: OLDER, RECOVERY_REASON: "schema comparison" };
+    try {
+      const ok = await cli(s.base, "api", recovery, ["--recovery"]);
+      expect(ok.code).toBe(0);
+      expect(ok.out).toContain(`RELEASE GATE PASS (api recovery): ${OLDER}`);
+      expect(s.seen.some(r => r.url.includes("/contents/") && r.url.includes(`ref=${T}`))).toBe(true);
+      expect(s.seen.some(r => r.url.includes(`ref=${NEWER}`))).toBe(false);
+    } finally { s.close(); }
+  });
+
   it("exits 1 without a target or a commit", async () => {
     const s = await serve(api([run()], jobs()));
     try {
@@ -553,9 +592,15 @@ describe.each([
         // gate can - and it is the only condition this job carries.
         expect(conditions).toEqual(["    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'"]);
       } else if (file === "deploy-api.yml" && job === "release-gate") {
-        // DEPLOY-tip-only: the gate itself is skipped when main has moved past this run's commit, so a stale queued
-        // run costs seconds instead of a full build; a manual dispatch is never skipped.
-        expect(conditions).toEqual(["    if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-tip-only: the gate itself is skipped when production already carries the resolved target, so a stale
+        // queued run costs seconds instead of a full build. DEPLOY-noop-is-not-a-deploy (21 Dec 2026): a dispatched
+        // run obeys the same decision - the dispatch exemption that used to sit here is what let five runs build the
+        // commit production already served and report success.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "deploy") {
+        // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
+        // resolve-target had already decided production was current still deployed - the same commit, again.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);
@@ -570,13 +615,38 @@ describe.each([
   });
 });
 
+describe("deploy-api.yml release target", () => {
+  const wf = workflow("deploy-api.yml");
+
+  it("passes the resolved target to all three gate invocations and leaves GITHUB_SHA to the workflow", () => {
+    const gates = [...wf.jobs.keys()].flatMap(job => wf.steps(job).filter(s => has(s, /require-green-release\.mjs --target api/)).map(s => ({ job, s })));
+    expect(gates.map(({ job, s }) => `${job}: ${s.name}`)).toEqual([
+      "release-gate: Require green CI on this exact commit",
+      "migrate-db: Re-check green CI before migrating",
+      "deploy: Re-check green CI before deploying",
+    ]);
+    for (const { job, s } of gates) {
+      const producer = job === "migrate-db" ? "source-retirement" : "resolve-target";
+      expect(has(s, new RegExp(`^ {10}RELEASE_TARGET_SHA: \\$\\{\\{ needs\\.${producer}\\.outputs\\.target \\}\\}$`))).toBe(true);
+      expect(has(s, /^\s+GITHUB_SHA:/)).toBe(false);
+    }
+    // GitHub Actions exposes outputs only through direct needs. migrate-db already needs source-retirement,
+    // which resolves the target, so that job publishes it without adding a dependency edge to migrate-db.
+    const sourceJob = (wf.jobs.get("source-retirement") ?? []).join("\n");
+    expect(sourceJob).toContain("      target: ${{ steps.before.outputs.target }}");
+    const before = wf.steps("source-retirement").find(s => s.name === "- id: before");
+    expect(before && has(before, /^ {10}HEAD_SHA: \$\{\{ needs\.resolve-target\.outputs\.target \}\}$/)).toBe(true);
+    expect(before && has(before, /echo "target=\$HEAD_SHA" >> "\$GITHUB_OUTPUT"/)).toBe(true);
+  });
+});
+
 describe("deploy-api.yml migrations", () => {
   it("apply only after the release gate passed, never merely before the deploy job", () => {
     const wf = workflow("deploy-api.yml");
+    // DEPLOY-newest-tested: every job that reads resolve-target's output must need it. migrate-db reads the
+    // same target through source-retirement, which it already needs.
     expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight"]);
     expect(wf.needs("reviewer-reset-preflight")).toEqual(["release-gate"]);
-    // DEPLOY-newest-tested: source-retirement and deploy read needs.resolve-target.outputs.target, and
-    // GitHub Actions exposes a job's outputs only to jobs that list it in needs.
     expect(wf.needs("source-retirement")).toEqual(["release-gate", "resolve-target"]);
     expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
   });
@@ -588,7 +658,10 @@ describe("deploy-api.yml migrations", () => {
     expect(preflight).toContain('run: node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"');
     const migrate = wf.jobs.get("migrate-db") ?? [];
     expect(migrate.filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.source-retirement.outputs.mode == 'normal'"]);
-    expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual([]);
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job's only condition is the resolve-target decision,
+    // never a skipped gate: a run that owes nothing must not reach production, and one that owes something must not
+    // be blocked by anything but that decision.
+    expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
   });
 });
 
@@ -808,5 +881,87 @@ describe("require-green-release: the CI-completion trigger releases", () => {
   it("does not treat a workflow_run as evidence of a commit's CI", () => {
     const run = { id: 9, name: "Deploy API", path: ".github/workflows/deploy-api.yml", event: "workflow_run", head_branch: "main", head_sha: sha, status: "completed", conclusion: "success", run_attempt: 1 };
     expect(ciVerdict({ sha, runs: [run], jobsByRun: new Map() }).state).toBe("missing");
+  });
+});
+
+describe("a commit whose own CI never reached a verdict is released on the same tree", () => {
+  // 21 Dec 2026: three deploys were refused across both surfaces because each commit's only CI run was
+  // cancelled by the next push. The tree is the bytes that ship, so a green run of a different commit on the
+  // identical tree is the evidence the gate was missing. It may only ever replace "nothing tested this
+  // commit": a red, failed, missing or running run still refuses or waits exactly as before.
+  const evaluate = (gh: ReturnType<typeof fake>) => evaluateRelease({ gh, sha: T, target: "api", runId: "999" });
+  const cancelled = (id = 11) => run({ id, conclusion: "cancelled" });
+  const greenRun = (extra: Partial<Run> = {}) => run({ id: 12, head_sha: NEWER, ...extra });
+
+  it("passes on a green run of another commit with the identical tree, naming the run and the tested commit", async () => {
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("green");
+    expect(v.reason).toContain("CI run 12");
+    expect(v.reason).toContain(NEWER);
+    expect(v.reason).toContain("tree-1");
+    expect(v.reason).toContain("byte-identical");
+  });
+
+  it("refuses when the identical tree's green run has a failed job", async () => {
+    const gh = fake({
+      runs: [cancelled()],
+      trees: { [T]: "tree-1", [NEWER]: "tree-1" },
+      greenRuns: [greenRun()],
+      jobsOf: { 12: jobs({ "unit + component + route tests": { conclusion: "failure" } }, NEWER) },
+    });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("cancelled or skipped");
+  });
+
+  it("refuses when that run's jobs did not run on its own commit", async () => {
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, T) } });
+    expect((await evaluate(gh)).state).toBe("red");
+  });
+
+  it("refuses when the other commit's tree differs", async () => {
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1", [NEWER]: "tree-2" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("cancelled or skipped");
+  });
+
+  it("never turns a red verdict into a pass, even on an identical tree", async () => {
+    const gh = fake({
+      runs: [run({ id: 11, conclusion: "failure" })],
+      trees: { [T]: "tree-1", [NEWER]: "tree-1" },
+      greenRuns: [greenRun()],
+      jobsOf: { 11: jobs({ "production build": { conclusion: "failure" } }), 12: jobs({}, NEWER) },
+    });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("red");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("never turns a pending run into a pass", async () => {
+    const gh = fake({ runs: [run({ id: 11, status: "in_progress", conclusion: null })], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("pending");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("never turns a missing run into a pass", async () => {
+    const gh = fake({ runs: [], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()], jobsOf: { 12: jobs({}, NEWER) } });
+    expect((await evaluate(gh)).state).toBe("missing");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("does not look at the tree when the commit's own CI already decided", async () => {
+    const gh = fake({ runs: [run()], trees: { [T]: "tree-1", [NEWER]: "tree-1" }, greenRuns: [greenRun()] });
+    expect((await evaluate(gh)).state).toBe("green");
+    expect(gh.calls).not.toContain("green 10");
+  });
+
+  it("reads no more than ten green runs before refusing", async () => {
+    const many = Array.from({ length: 14 }, (_, i) => greenRun({ id: 100 + i, head_sha: String(i).padStart(40, "b") }));
+    const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1" }, greenRuns: many, jobsOf: {} });
+    expect((await evaluate(gh)).state).toBe("red");
+    expect(gh.calls.filter(c => c.startsWith("tree ")).length).toBeLessThanOrEqual(11);
   });
 });

@@ -10,6 +10,8 @@ import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalDetailPane } from "@/components/goal/GoalDetailPane";
@@ -137,8 +139,15 @@ export default function MyCompanyInbox() {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [openingCapacity, setOpeningCapacity] = useState(false);
   const [routingState, setRoutingState] = useState<RoutingState | null>(null);
+  const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
   const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // QUALITY-referrer-routes-identity (D-PENDING): /queue keeps its registry route's title, description,
+  // canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/queue");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
 
   const companyFetch = async <T extends object>(path: string, init?: RequestInit, early?: Promise<Response | null> | null): Promise<T & { error?: string }> => {
     const token = await getToken();
@@ -151,6 +160,23 @@ export default function MyCompanyInbox() {
     return payload;
   };
 
+  const applyRouting = (home: ReferrerHomePayload | null) => {
+    const state = home?.home?.routing?.state;
+    setRoutingState(state === "paused" || state === "active" || state === "at_capacity" ? state : null);
+  };
+
+  const retryRouting = async () => {
+    if (routingRetrying) return;
+    setRoutingRetrying(true);
+    try {
+      applyRouting(await companyFetch<ReferrerHomePayload>("/api/referrer/home"));
+    } catch {
+      applyRouting(null);
+    } finally {
+      setRoutingRetrying(false);
+    }
+  };
+
   const loadInbox = async () => {
     if (!isSignedIn) return;
     setLoading(true); setError(""); setLoadFailed(false);
@@ -161,8 +187,7 @@ export default function MyCompanyInbox() {
         companyFetch<ReferrerHomePayload>("/api/referrer/home", undefined, takePrefetchedQueue("home")).catch(() => null),
         companyFetch<ReferrerPrefsPayload>("/api/referrer-preferences", undefined, takePrefetchedQueue("prefs")).catch(() => null),
       ]);
-      const state = home?.home?.routing?.state;
-      setRoutingState(state === "paused" || state === "active" || state === "at_capacity" ? state : null);
+      applyRouting(home);
       setNotifyNewAsk(typeof prefs?.preferences?.notifyNewAsk === "boolean" ? prefs.preferences.notifyNewAsk : null);
       const withFunction = (row: QueueItem): QueueItem => ({ ...row, jobFunction: parseJobFunction(row.jobFunction) });
       const freshRows = (fresh.requests || []).map(withFunction);
@@ -235,7 +260,12 @@ export default function MyCompanyInbox() {
       if (recovered) { accepted(recovered); return; }
       // A declined attempt closes the sheet so the poster sees the plain error beside the request.
       if (decision === "declined") setPassOpen(false);
-      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you." : message);
+      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed";
+      setError(message.includes("no longer available")
+        ? decision === "approved"
+          ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you."
+          : "Pass failed - Another employee accepted this request a moment earlier. Nothing changed for you."
+        : message);
     }
     finally { setWorking(false); }
   };
@@ -356,11 +386,17 @@ export default function MyCompanyInbox() {
     />
   ) : routingState === "active" ? (
     <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
-  ) : (
+  ) : routingState === "at_capacity" ? (
     <GoalEmptyState
       title="Ready to help?"
       body="Open one real referral slot. Only the next private request for your company is notified."
       action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
+    />
+  ) : (
+    <GoalErrorState
+      title="We couldn't check your referral capacity"
+      body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
+      retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
     />
   );
   else body = (
@@ -496,8 +532,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       ] as (ReactNode | null)[]).filter(entry => entry !== null) as ReactNode[]}
       phoneBack={{ href: "/queue", label: "Referral queue" }}
       phonePosition={<GoalNum>{index + 1} / {count}</GoalNum>}
+      dockPlacement="start"
       dock={item.status === "pending" ? (
-        <section aria-labelledby="queue-decision-next-step" className="m-3 border border-g-hairline px-3 py-3 gdesk:m-4 gdesk:px-4">
+        <section aria-labelledby="queue-decision-next-step" className="border border-g-hairline px-3 py-3 gdesk:px-4">
           <h2 id="queue-decision-next-step" className="mb-3 text-g-heading text-g-ink">Your next step</h2>
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>
@@ -612,7 +649,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       {passOpen ? <Suspense fallback={null}><GoalSheet open={passOpen} onOpenChange={onPassOpen} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
         {/* RULES (D-517 (4)): a rules request may be declined naming the rule the seeker did not follow. */}
         <Suspense fallback={null}><PostRulesDeclineChoices rules={preview?.rules ?? null} working={working} onDecline={onDeclineRule} /></Suspense>
-        <ul className="mt-3 space-y-1" role="radiogroup" aria-label="Pass reason">
+        <ul className="mt-3 space-y-1" role="group" aria-label="Pass reason">
           {PASS_REASON_OPTIONS.map((option, optionIndex) => (
             <li key={option.code}>
               <button type="button" disabled={working} onClick={() => onPass(option.code)} className="flex min-h-11 w-full items-center gap-3 rounded-g-tile px-3 text-left text-g-label text-g-ink hover:bg-g-surface-hover">

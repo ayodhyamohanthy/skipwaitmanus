@@ -139,6 +139,9 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/auth/passkey/availability") return json(200, { available: false });
     if (url.pathname === "/api/auth/passkey/list") return json(200, { passkeys: [] });
     // CIRCLE-release (D-565): the composer's circle coverage reads the seeker's circles; this seeker is in none.
+    // PERF-first-api-cold-start (D-1024): the shell starts the API container at parse time on a route with no
+    // prefetch of its own. Session-free, answer unused, nothing written - expected, so not an unmocked request.
+    if (url.pathname === "/api/health") return json(200, { ok: true });
     if (url.pathname === "/api/circles" && method === "GET") return json(200, { circles: [] });
     // OPEN-release: the sent state offers "Open to referrals"; this seeker has not opted in.
     if (url.pathname === "/api/open-referrals/seeker/state" && method === "GET") return json(200, { consent: false });

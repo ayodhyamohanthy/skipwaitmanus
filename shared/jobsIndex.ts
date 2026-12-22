@@ -5,7 +5,6 @@
 // Released by SEARCH-jobs-index-release (Dec 10 2026); nothing here names a person, a query or an account.
 import { z } from "zod";
 import { discoveredCompanySchema } from "./companies";
-import { jobCatalogProviderSchema } from "./jobCatalog";
 
 /**
  * On since SEARCH-jobs-index-release (real-MySQL admission, cap race, catalog sync and title-search proof in
@@ -44,8 +43,28 @@ export const JOBS_INDEX_COMPANY_ADDED_ACTION = "jobs_index.company_added";
 export const JOBS_INDEX_SOURCE_ADDED_ACTION = "jobs_index.source_added";
 export const JOBS_INDEX_CHECKED_ACTION = "jobs_index.checked";
 
-export const JOBS_INDEX_PROVIDERS = jobCatalogProviderSchema.options;
-export const jobsIndexProviderSchema = jobCatalogProviderSchema;
+/**
+ * D-607: the recorded lane's own attempt record. A board the seed names is read once even while the shared answer
+ * cache still holds an older "no board" for that domain (a company the sweep gave up on before its board was
+ * recorded), and the lane's own answer then keeps it quiet for the same recheck window.
+ */
+export const JOBS_INDEX_RECORDED_CHECKED_ACTION = "jobs_index.recorded_checked";
+
+/**
+ * Hosted board providers only (D-432 (3)). Official public-sector feeds such as JobTech are catalog sources
+ * (JOBS-official-feeds-wire), not hosted boards: they have no board host or discovery ladder, so the index
+ * keeps its seven hosted providers even though the catalog now accepts the feed.
+ */
+export const JOBS_INDEX_PROVIDERS = [
+  "greenhouse",
+  "ashby",
+  "lever",
+  "workable",
+  "personio",
+  "teamtailor",
+  "recruitee",
+] as const;
+export const jobsIndexProviderSchema = z.enum(JOBS_INDEX_PROVIDERS);
 export type JobsIndexProvider = z.infer<typeof jobsIndexProviderSchema>;
 
 /** Exact hosts for path boards, or suffixes under one company DNS label for tenant boards. */
@@ -57,6 +76,7 @@ export const JOBS_INDEX_BOARD_HOSTS: Readonly<Record<JobsIndexProvider, readonly
   personio: ["jobs.personio.de", "jobs.personio.com"],
   teamtailor: ["teamtailor.com"],
   recruitee: ["recruitee.com"],
+
 };
 
 /** A board slug, never a URL (the same shape server/discoveredJobBoards.ts reads). */

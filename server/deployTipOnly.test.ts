@@ -16,8 +16,14 @@ describe("DEPLOY-tip-only", () => {
     expect(workflow).toContain("https://skipwait.me/api/health");
   });
 
-  it("stops a stale run at the release gate and never skips a manual dispatch", () => {
-    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n {4}if: github\.event_name == 'workflow_dispatch' \|\| needs\.resolve-target\.outputs\.is_tip == 'true'/);
+  it("stops a stale run at the release gate, and a dispatched run obeys the same decision", () => {
+    // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept a dispatch as an alternative to the
+    // resolve-target decision. Every automatic deploy is a dispatch, so that exemption discarded the decision and
+    // five runs rebuilt the commit production already served while reporting success. A dispatch now obeys it too.
+    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
+    // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
+    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
   });
 
   it("records the commit it deployed rather than assuming it got the tip", () => {
@@ -31,42 +37,32 @@ describe("DEPLOY-tip-only", () => {
 });
 
 /**
- * DEPLOY-newest-tested (19 Dec, live run 1229): the resolve step's verdict reader was spliced into
- * `node -e` as a shell-quoted JSON literal, which the shell flattened into a string, so the first
- * candidate crashed the whole step with "want.every is not a function" and every later job was
- * skipped - no deploy at all. The list is an env var now, parsed as JSON, and this runs the real
- * script out of the workflow against the three answers it must give.
+ * DEPLOY-newest-tested-at-execution (21 Dec 2026, PR #4208): resolve-target asks CI which main commit it
+ * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`) instead of
+ * walking back a fixed 60 commits, and falls back to this run's commit when CI reports none. The commit
+ * deployed is still one whose own CI concluded green. This runs the real reader script out of the
+ * workflow against the answers it must give.
  */
-describe("DEPLOY-newest-tested: the candidate verdict reader", () => {
-  const script = /REQUIRED_CHECKS="\$required" node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
-  const REQUIRED = ["typecheck", "unit + component + route tests", "production build", "e2e journeys"];
-  const verdict = (checkRuns: unknown, required: string[] = REQUIRED) =>
-    execFileSync(process.execPath, ["-e", script as string], {
-      input: JSON.stringify({ check_runs: checkRuns }),
-      env: { ...process.env, REQUIRED_CHECKS: JSON.stringify(required) },
-      encoding: "utf8",
-    }).trim();
+describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", () => {
+  const script = /status=success&per_page=1" \\\n\s+\| node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
+  const read = (body: string) =>
+    execFileSync(process.execPath, ["-e", script as string], { input: body, encoding: "utf8" }).trim();
 
-  it("reads the required list from the environment as JSON, never spliced into the script", () => {
-    expect(script, "the workflow must keep the verdict reader in a node -e").toBeTruthy();
-    expect(script).toContain('JSON.parse(process.env.REQUIRED_CHECKS||"[]")');
-    expect(script).not.toContain("$required");
+  it("asks CI for the newest successful main run and reads its head_sha", () => {
+    expect(script, "the workflow must keep the newest-green-run reader in a node -e").toBeTruthy();
+    expect(workflow).toContain("/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
+    expect(read(JSON.stringify({ workflow_runs: [{ head_sha: "a".repeat(40) }] }))).toBe("a".repeat(40));
   });
 
-  it("answers green only when every required check ran and passed", () => {
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })))).toBe("green");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "skipped" })))).toBe("green");
+  it("answers empty when CI reports no successful run or an unreadable body, so the fallback runs", () => {
+    expect(read(JSON.stringify({ workflow_runs: [] }))).toBe("");
+    expect(read(JSON.stringify({}))).toBe("");
+    expect(read("not json")).toBe("");
   });
 
-  it("answers red on a failure, a cancellation or a required check that never ran", () => {
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: name === "e2e journeys" ? "failure" : "success" })))).toBe("red");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: name === "typecheck" ? "cancelled" : "success" })))).toBe("red");
-    expect(verdict(REQUIRED.slice(1).map((name) => ({ name, conclusion: "success" })))).toBe("pending");
-  });
-
-  it("answers pending while a check is still running, and never crashes on an empty list", () => {
-    expect(verdict([{ name: "typecheck", conclusion: null }])).toBe("pending");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })), [])).toBe("pending");
+  it("falls back to this run's commit with a warning when CI reports no successful main run", () => {
+    expect(workflow).toContain("CI reports no successful run on main yet; falling back to this run's commit");
+    expect(workflow).toContain("target=$HEAD_SHA");
   });
 });
 
