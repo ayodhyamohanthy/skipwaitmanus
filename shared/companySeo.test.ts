@@ -167,6 +167,41 @@ describe("company SEO identity resolver built once over a directory", () => {
   });
 });
 
+describe("company SEO resolver cache (P0-company-seo-resolver-cpu)", () => {
+  const slugLookup = (slug: string): CompanySeoLookup => ({ version: 1, kind: "directory", slug });
+  it("reuses one validated resolver while the records array is unchanged", () => {
+    const record: CompanySeoDirectoryRecord = { ...directory[0] };
+    let reads = 0;
+    Object.defineProperty(record, "slug", { get() { reads += 1; return "cedar-labs"; }, enumerable: true });
+    const records = [record, ...directory.slice(1)];
+    const resolverFor = createCompanySeoResolverCache();
+    const resolver = resolverFor(records);
+    const afterBuild = reads;
+    expect(afterBuild).toBeGreaterThan(0);
+    expect(resolverFor(records)).toBe(resolver);
+    for (let index = 0; index < 500; index += 1) {
+      expect(resolverFor(records)(lookup("cedar-research.com")).status).toBe("resolved");
+      expect(resolverFor(records)(slugLookup("cedar-labs")).status).toBe("resolved");
+      expect(resolverFor(records)(lookup("missing.com")).status).toBe("candidate");
+    }
+    expect(reads).toBe(afterBuild);
+  });
+  it("rebuilds when a replacement records array hides a slug or an alias", () => {
+    const resolverFor = createCompanySeoResolverCache();
+    const listed = resolverFor(directory);
+    expect(listed(slugLookup("cedar-labs")).status).toBe("resolved");
+    expect(listed(lookup("cedar-research.com")).status).toBe("resolved");
+    const hidden = resolverFor([{ ...directory[0], status: "hidden" }, ...directory.slice(1)]);
+    expect(hidden).not.toBe(listed);
+    expect(hidden(slugLookup("cedar-labs"))).toEqual({ status: "not_found" });
+    expect(hidden(lookup("cedar-research.com"))).toEqual({ status: "not_found" });
+    const aliasHidden = resolverFor([directory[0], ...directory.slice(1), { slug: "alias-owner", primaryDomain: "alias-owner.com", aliasDomains: ["cedar-research.com"], status: "hidden" }]);
+    expect(aliasHidden).not.toBe(hidden);
+    expect(aliasHidden(slugLookup("cedar-labs")).status).toBe("resolved");
+    expect(aliasHidden(lookup("cedar-research.com"))).toEqual({ status: "not_found" });
+  });
+});
+
 describe("strict version-one public company documents", () => {
   it("roundtrips a single sourced live job, independent of presence or popularity", () => {
     for (const presence of ["unknown", "none", "present"]) {
