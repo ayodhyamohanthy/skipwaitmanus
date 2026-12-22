@@ -95,4 +95,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- ASK-touch-targets: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- ASK-touch-targets: in progress — DeepSeek V4.1 Flash 1214 · 9291 — 2026-12-22 — branch agent/queue/ask-touch-targets.
