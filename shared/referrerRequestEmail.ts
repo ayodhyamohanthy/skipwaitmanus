@@ -30,9 +30,35 @@ export const REFERRER_REQUEST_EMAIL_PATH = "/referrer";
 
 export const REFERRER_REQUEST_EMAIL_SUBJECT = "A referral request is waiting for you";
 
-/** The one direct link: the signed-in referrer page, never a tokenized URL. */
-export function referrerRequestEmailLink(origin: string): string {
-  return `${origin.replace(/\/+$/, "")}${REFERRER_REQUEST_EMAIL_PATH}`;
+/** Where the link lands: the door a referrer can see before they are verified (REFER-door-arrival). */
+export const REFERRER_REQUEST_EMAIL_ARRIVAL_PATH = "/refer";
+
+export type ReferrerRequestEmailArrival = {
+  /** The company as the email names it, so the door's h1 can read it out loud with no call. */
+  company: string;
+  requestId: number;
+  role: string | null;
+  location?: string | null;
+  employment?: string | null;
+  posted?: string | null;
+};
+
+/**
+ * The one direct link. It carries the company, the request and the role so the door can show the shape of
+ * the request without a single call - and never the candidate's note, name or resume: a URL lands in a mail
+ * client, a browser history and whatever the referrer forwards it to (owner, 22 Dec 2026).
+ */
+export function referrerRequestEmailLink(origin: string, arrival?: ReferrerRequestEmailArrival): string {
+  const base = origin.replace(/\/+$/, "");
+  if (!arrival) return `${base}${REFERRER_REQUEST_EMAIL_PATH}`;
+  const params = new URLSearchParams();
+  params.set("company", arrival.company);
+  params.set("request", String(arrival.requestId));
+  if (arrival.role) params.set("role", arrival.role);
+  if (arrival.location) params.set("location", arrival.location);
+  if (arrival.employment) params.set("employment", arrival.employment);
+  if (arrival.posted) params.set("posted", arrival.posted);
+  return `${base}${REFERRER_REQUEST_EMAIL_ARRIVAL_PATH}?${params.toString()}`;
 }
 
 export const referrerRequestEmailMessageSchema = z.strictObject({
@@ -45,8 +71,11 @@ export type ReferrerRequestEmailMessage = z.infer<typeof referrerRequestEmailMes
  * Subject and body. It names the role and the company, because that is what the referrer decides on, and says
  * nothing about the candidate: the request stays hidden until they accept.
  */
-export function referrerRequestEmailMessage(input: { origin: string; role: string | null; company: string }): ReferrerRequestEmailMessage {
+export function referrerRequestEmailMessage(input: { origin: string; role: string | null; company: string; requestId?: number; location?: string | null; employment?: string | null; posted?: string | null }): ReferrerRequestEmailMessage {
   const role = (input.role ?? "").trim();
+  const arrival: ReferrerRequestEmailArrival | undefined = Number.isSafeInteger(input.requestId)
+    ? { company: input.company, requestId: input.requestId as number, role: input.role, location: input.location, employment: input.employment, posted: input.posted }
+    : undefined;
   const opening = role ? `A candidate has asked for a referral to ${role} at ${input.company}.` : `A candidate has asked for a referral at ${input.company}.`;
   return referrerRequestEmailMessageSchema.parse({
     subject: REFERRER_REQUEST_EMAIL_SUBJECT,
@@ -56,7 +85,7 @@ export function referrerRequestEmailMessage(input: { origin: string; role: strin
       "Referrals are free for you: nobody pays you for one, and the employer's own hiring process decides what happens next.",
       "",
       "Open your referrer page to accept or pass:",
-      referrerRequestEmailLink(input.origin),
+      referrerRequestEmailLink(input.origin, arrival),
     ].join("\n"),
   });
 }

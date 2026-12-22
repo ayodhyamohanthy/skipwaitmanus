@@ -126,7 +126,7 @@ export function createReferrerRequestEmailSweep(db: ReferrerRequestEmailDb, deps
           continue;
         }
         const origin = deps.publicOrigin?.() ?? configuredPublicOrigin() ?? DEFAULT_PUBLIC_ORIGIN;
-        const message = referrerRequestEmailMessage({ origin, role: request.roleTitle ?? null, company: request.company });
+        const message = referrerRequestEmailMessage({ origin, role: request.roleTitle ?? null, company: request.company, requestId: request.id });
         let delivery: TransactionalEmailResult;
         try { delivery = await sendEmail({ to: email, subject: message.subject, text: message.text }); }
         catch { delivery = { sent: false, reason: "delivery_failed" }; }

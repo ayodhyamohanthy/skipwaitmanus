@@ -35,7 +35,14 @@ describe("referrerRequestEmail sweep", () => {
     expect(input.to).toBe("referrer@example.test");
     expect(input.subject).toBe(REFERRER_REQUEST_EMAIL_SUBJECT);
     expect(String(input.text)).toContain("Backend Engineer at Razorpay");
-    expect(String(input.text)).toContain(`${ORIGIN}/referrer`);
+    // REFER-door-arrival: the link lands on the door with the company, the request and the role in it, so the
+    // page can name both without a call - and it carries nothing the candidate wrote.
+    const link = String(input.text).split("\n").find(line => line.startsWith(`${ORIGIN}/refer`)) ?? "";
+    expect(link).toContain(`${ORIGIN}/refer?`);
+    expect(link).toContain("company=");
+    expect(link).toContain("request=");
+    expect(link).toContain("role=");
+    expect(link).not.toContain("note=");
     expect(String(input.text)).not.toContain("Secret pitch");
     expect(store.rows(referrerRequestEmailOutbox)[0]).toMatchObject({ status: "sent", providerMessageId: "prov-1", leaseOwner: null, attemptCount: 1 });
     expect(await sweepOf(new Date(NOW.getTime() + 3_600_000), { sendEmail: send })).toEqual({ claimed: 0, sent: 0, skipped: 0, failed: 0 });
