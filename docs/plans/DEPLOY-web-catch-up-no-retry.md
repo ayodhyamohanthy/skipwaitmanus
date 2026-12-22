@@ -10,6 +10,7 @@
 
 ## Status
 
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 5) · 4634 — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — D-986 verification: the timer left the web commit unchanged; recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 9623 — 23 Dec 2026 — [#4365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4365) merged as `d355b02b8`; the timer dispatched Pages, but recovery without a push remains unverified (§3).
 
 ## 1. Which commit to verify
@@ -50,19 +51,26 @@ the tip is red (D-1106). Pages still resolves its own target from the API and ru
    `Verify live site carries the deployed commit`. Read `release/web-target` for that run or its
    `SYNC OK` log, then compare the canonical web marker with the API commit (D-1085).
 3. Record the run IDs, both SHAs and elapsed time. Check `main` push events across the whole
-   interval, including docs pushes. Close only when the web catches up without a push or manual dispatch.
+   interval, including docs pushes. Close only when the web advances from its pre-retry commit
+   to the verified API commit with no intervening push or operator dispatch.
 
-**Readback on `c5538972f` (times UTC, 22 Dec 2026).** [CI catch-up](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962210265)
+**Readback (times UTC, 22 Dec 2026).** [CI catch-up](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962210265)
 skipped because a deploy was active. The [timer](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962656321/job/157328617421)
 then saw web `3d4472641` behind green candidate `bdc8d831f` and dispatched at 03:24:41.
 [Pages](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962827085/job/157333508689)
-passed verification at 03:35:29, 10m48s later. Pushes [392abb73a](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962844440)
-and [0d3961778](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50963609446) occurred during that interval.
+logged `SYNC OK` for `3d4472641` at 03:35:29, 10m48s after dispatch. The verified web commit
+matched the pre-retry value. Pages resolved the older commit and the web did not advance.
+Two pushes to `main` also occurred during that interval:
+[392abb73a](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962844440) at 03:24:49
+and [0d3961778](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50963609446) at 03:30:03.
 
 At 21:49:31 the [CI-triggered decision](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51178527751/job/158066648625)
 skipped dispatch because the web commit was unreadable. At 21:53:12 the API was ready on
 `7eee15126`, matching `api-runtime`. The homepage returned HTTP 500 (Cloudflare 1101) at both
 1280 and 390 with no commit marker ([incident #4804](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4804)).
+At 22:36:27 an uncached `/api/health/ready` returned HTTP 200, ready on `c5538972f`, matching
+the `api-runtime` tag. At 22:36:31 clean Chromium sessions at 1280×840 and 390×844 (touch)
+both received HTTP 200 from the homepage. Its `git-commit` marker still read `a4f3ebfaa`.
 
 ## 4. The shape of the mistake, recorded
 
