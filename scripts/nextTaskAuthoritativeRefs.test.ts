@@ -375,4 +375,40 @@ describe("authoritative refs in the real picker CLI", () => {
     expect(output(result)).not.toContain("STOP: complete history is required");
     expect(execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: shallow, encoding: "utf8" }).trim()).toBe("false");
   }));
+
+  // PICKER-claim-report-tolerance (D-470, D-324): the shared report log moves constantly while a claim reads
+  // GitHub, so another task's report landing before the write used to spend the three snapshot rereads and STOP.
+  // A scoped write now adopts an existing report log that moved only by other tasks' empty Report markers.
+  it("claims while another task's reports keep arriving", () => check(f => {
+    const ref = "agent/reports/log";
+    const initial = f.marker(ref, `Report W: green — ${OTHER}`, f.head, true);
+    const result = f.run({ mutation: { ref, repeat: true, subject: `Report W: green — ${OTHER}` } });
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(result.stderr).not.toContain("kept changing");
+    expect(result.stderr).not.toContain("snapshot changed");
+    expect(f.git("rev-parse", `${f.remoteTip(A)}^`)).toBe(f.head);
+    expect(f.pushes()).toHaveLength(1);
+    expect(f.git("merge-base", "--is-ancestor", initial, f.remoteTip(ref))).toBe("");
+  }));
+
+  it("still stops a claim when a same-task report arrives while it reads", () => check(f => {
+    const ref = "agent/reports/log";
+    f.marker(ref, `Report W: green — ${OTHER}`, f.head, true);
+    const result = f.run({ mutation: { ref, repeat: true, subject: `Report A: green — ${OTHER}` } });
+    expect(result.status, output(result)).toBe(2);
+    expect(result.stderr).toContain("STOP: authoritative refs kept changing");
+    expect(spawnSync("test", ["-f", f.attempts]).status).toBe(1);
+    expect(f.remoteSet()).not.toContain(`refs/heads/${A}`);
+  }));
+
+  it("still stops a claim when a non-report commit lands on the report log", () => check(f => {
+    const ref = "agent/reports/log";
+    f.marker(ref, `Report W: green — ${OTHER}`, f.head, true);
+    const result = f.run({ mutation: { ref, repeat: true, subject: "Fixture snapshot moved" } });
+    expect(result.status, output(result)).toBe(2);
+    expect(result.stderr).toContain("STOP: authoritative refs kept changing");
+    expect(spawnSync("test", ["-f", f.attempts]).status).toBe(1);
+    expect(f.remoteSet()).not.toContain(`refs/heads/${A}`);
+  }));
 });

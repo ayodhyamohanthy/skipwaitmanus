@@ -155,12 +155,12 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // paging, filters and sort) is one link away on /jobs, for the same words and place.
   const seeAll = splitEmploymentType
     ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
-      ? `/jobs?${new URLSearchParams({ ...(splitWorkMode ? { workMode: splitWorkMode } : {}), employmentType: splitEmploymentType, ...(state.splitQuery ? { q: state.splitQuery } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
+      ? `/jobs?${new URLSearchParams({ ...(splitWorkMode ? { workMode: splitWorkMode } : {}), employmentType: splitEmploymentType, ...(state.splitQuery ? { q: state.splitQuery } : {}), ...(rankedLocation ? { loc: rankedLocation } : {}) }).toString()}`
       : null)
     // D-892: a career-stage answer keeps its level and kept words in the /jobs link.
     : splitLevel !== undefined
       ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
-        ? `/jobs?${new URLSearchParams({ ...(state.splitQuery ? { q: state.splitQuery } : {}), level: String(splitLevel), ...(splitWorkMode ? { workMode: splitWorkMode } : {}), ...(rankedLocation ? { location: rankedLocation } : {}) }).toString()}`
+        ? `/jobs?${new URLSearchParams({ ...(state.splitQuery ? { q: state.splitQuery } : {}), level: String(splitLevel), ...(splitWorkMode ? { workMode: splitWorkMode } : {}), ...(rankedLocation ? { loc: rankedLocation } : {}) }).toString()}`
         : null)
     : splitPlaceOnly
     ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
@@ -173,7 +173,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
       : remoteJobs
         ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT ? "/jobs?workMode=remote" : null)
         : !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
-          ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
+          ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { loc: alertLocation } : {}) }).toString()}` : null;
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
   // relevance with the chosen place first (D-441). Short answers keep the plain list below.
   // D-811: a work-mode answer pages in that work mode with the split role words (or no words for a bare phrase).
@@ -185,11 +185,13 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.
   const namedLabel = state.kind === "company-website" && named ? named.name : state.query.trim();
-  // D-1020: the link names the set it opens — the place-filtered count and place when the paged answer has
-  // locationTotal, the worldwide total when there is no place, and the numberless label when neither is known.
-  const seeAllCount = paged ? (rankedLocation ? pagedCounts.data?.locationTotal : pagedCounts.data?.total) : undefined;
+  // D-1020/D-1029: the link names the set it opens — for a ranked-place link, the full ranked total (total,
+  // never locationTotal and never "in <place>"); for a strict-filter link, the filtered count and place when
+  // that answer is cached; numberless when neither is known.
+  const rankedPlaceLink = Boolean(splitEmploymentType) || splitLevel !== undefined || (!splitPlaceOnly && !splitWorkMode && !remoteJobs);
+  const seeAllCount = paged ? ((rankedPlaceLink || !rankedLocation) ? pagedCounts.data?.total : pagedCounts.data?.locationTotal) : undefined;
   const seeAllLabel = seeAllCount !== undefined
-    ? `See all ${seeAllCount.toLocaleString()} ${seeAllCount === 1 ? "job" : "jobs"} for “${namedLabel}”${rankedLocation ? ` in ${rankedLocation}` : ""}`
+    ? `See all ${seeAllCount.toLocaleString()} ${seeAllCount === 1 ? "job" : "jobs"} for “${namedLabel}”${!rankedPlaceLink && rankedLocation ? ` in ${rankedLocation}` : ""}`
     : `See all jobs for “${namedLabel}”`;
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (

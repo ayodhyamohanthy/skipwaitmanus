@@ -418,3 +418,31 @@ describe("queue empty state follows routing state", () => {
     });
   });
 });
+
+describe("REFER-queue-phone-decision: the decision block comes before the evidence in the detail pane", () => {
+  it("renders Your next step, the locked panel, Pass privately and Accept & connect before the evidence", async () => {
+    stubFetch((url) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    const detail = await screen.findByTestId("goal-detail-pane");
+    const decisionHeading = await within(detail).findByRole("heading", { name: "Your next step" });
+    const decision = decisionHeading.closest("section");
+    expect(decision).toBeTruthy();
+    // The unchanged decision block: locked panel, accept note, both actions.
+    expect(within(decision!).getByText("Identity and resume are shared after you accept")).toBeTruthy();
+    expect(within(decision!).getByRole("button", { name: /Pass privately/ })).toBeTruthy();
+    expect(within(decision!).getByRole("button", { name: /Accept & connect/ })).toBeTruthy();
+    // One decision block, and it comes after the title/meta but before the evidence.
+    expect(within(detail).getAllByRole("heading", { name: "Your next step" })).toHaveLength(1);
+    const title = within(detail).getByRole("heading", { level: 2, name: "Private referral request" });
+    expect(title.compareDocumentPosition(decision!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const evidence = await within(detail).findByRole("heading", { name: "Why me" });
+    expect(decision!.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(detail).getByText(/Job posting/)).toBeTruthy();
+  });
+});

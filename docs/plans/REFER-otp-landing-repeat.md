@@ -1,0 +1,126 @@
+# REFER-otp-landing-repeat: a work-email sign-in lands on /inbox from every later /referrer visit in the same tab
+
+| Field | Value |
+|---|---|
+| Task / tier | `REFER-otp-landing-repeat` / Tier 2 |
+| Lane / branch | `refer-otp-landing-repeat` / `agent/queue/refer-otp-landing-repeat` |
+| Packet | `docs/plans/REFER-otp-landing-repeat.md` |
+| Checked | main `1f5b29b9c`, D-PENDING |
+| Depends on | none |
+
+## Why
+
+`GoalReferrer` (`client/src/pages/goal/referrer/GoalReferrer.tsx`) redirects a verified referrer
+to `/inbox` (or `returnTo=/post-opportunity`) once after sign-in. The redirect effect runs on every
+mount and treats the legacy session key `skipwait:employee-sign-in-email` as a permanent trigger:
+
+```ts
+const employeeSignInEmail = typeof window === "undefined" ? "" : window.sessionStorage.getItem("skipwait:employee-sign-in-email")?.trim().toLowerCase() || ""; // :353
+...
+useEffect(() => {
+  if (!isSignedIn || !verified || !inboxReady || claimedRequest || hasClaimedRequestId || inboxError || view !== "overview") return;
+  if (employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding()) go(safeReturnTo || "/inbox"); // :424-427
+}, [...]);
+```
+
+`employeeSignInEmail` is a plain string read from sessionStorage on every render, not a one-shot.
+The key is written by the goal work-email code sign-in (`GoalOtpSignIn.tsx:29-38`, also called by the
+password and passkey success paths at `:88`/`:96-99`) and by the legacy enrollment form
+(`components/WorkEmailSignIn.tsx:22-28`). Nothing in the signed-in flow removes it: the only removal
+is `logoutPrivacy.ts:20,22` at sign-out. The enrollment effect (`GoalReferrer.tsx:391-407`) does not
+remove it either; it only removes `skipwait:company-coverage-invite` (`:401`).
+
+So a referrer who signs in with a work-email code on `/referrer`:
+
+1. reloads onto `/referrer`, the enrollment effect posts `/api/company-referrals/verify-work-email`,
+   and the effect at `:424-427` redirects to `/inbox` (the intended first landing);
+2. later, in the same tab, opening `/referrer` again (the "Overview" link in `GoalWorkspaceNav` on
+   `/referrer` and `/referrer/impact`, a bookmark, or browser back) runs the same effect with the
+   key still present and redirects to `/inbox` again — the Overview workspace (`GoalOverview`,
+   "Preview incoming referral requests") cannot be reached until sign-out clears sessionStorage.
+
+Every later visit also re-posts `/api/company-referrals/verify-work-email` (`:397`). Code, password
+and passkey sign-in all write the key, so all three paths repeat.
+
+The existing test `client/src/pages/referrer.otp.test.tsx:173-189` (and the coverage-invite test at
+`:192-210`) pins only the first landing (`sessionStorage.setItem("skipwait:employee-sign-in-email",
+...)`, render `/referrer`, expect `/inbox`); no test renders `/referrer` a second time after the
+landing. `consumeReferrerOtpLanding()` is a one-shot for the dialog path only; the `employeeSignInEmail`
+branch bypasses it and is never consumed.
+
+D-913 flagged the sibling `skipwait:referrer-otp-landing` marker left set (fixed by
+`REFER-password-signin-landing`); this is the same user-visible symptom from the other session key
+and is untouched by that fix.
+
+No open row or pull request covers it (board and open PRs checked 22 Dec 2026):
+`REFER-password-signin-landing` (D-913) is the password path's marker and navigation;
+`REFER-coverage-invite-goal-otp` (D-990) introduced the key storage; `REFER-door-referrer-pages`
+(D-973) and `REFER-door-remaining-entries` (D-1017) are the `/refer` door; none names this repeat.
+
+## What to build (`owns`)
+
+- **`client/src/pages/goal/referrer/GoalReferrer.tsx`**: make the post-sign-in landing one-shot.
+  The first landing after a work-email sign-in still goes to `safeReturnTo || "/inbox"`; after that
+  landing, a later `/referrer` visit in the same tab stays on the overview (`view === "overview"`)
+  and does not redirect or re-post `/api/company-referrals/verify-work-email`. Keep `safeReturnTo`
+  and the dialog path's `consumeReferrerOtpLanding()` behaviour unchanged, keep the enrollment effect
+  and invite redemption working on the first load, and keep the one-time work-email push offer's
+  read of `skipwait:employee-sign-in-email` working on the first signed-in load
+  (`client/src/components/push/WebPushControls.tsx:358-369` and `webPushControls.test.tsx:290-299`).
+  For example, consume a one-shot landing trigger (the existing dialog marker, or a dedicated
+  one-shot key written by the sign-in paths) instead of treating `employeeSignInEmail` itself as a
+  permanent trigger, or clear the landing effect's trigger after it fires while preserving the push
+  offer's first-load read; whichever mechanism is chosen must satisfy the tests below.
+- **`client/src/pages/referrer.otp.test.tsx`** (red first) and/or a focused sibling:
+  - with the key set and a verified signed-in session, the first render lands on `/inbox` (existing);
+  - after that landing, a later render of `/referrer` in the same tab stays on `/referrer`, shows the
+    overview ("Preview incoming referral requests"), and does not navigate to `/inbox` or re-post
+    `verify-work-email`;
+  - a fresh code sign-in still lands once, and the coverage-invite redemption still posts
+    `verify-work-email` once with the invite code (existing tests);
+  - the work-email push offer still appears once after sign-in (`webPushControls.test.tsx`).
+- **This packet**: Status line and evidence.
+- **`docs/plans/tasks/1362-REFER-otp-landing-repeat.json`** and **`docs/plans/assignments.json`**:
+  the row (added with `node scripts/taskRows.mjs --write`).
+
+Keep every other sign-in surface, copy, label, header, API and server contract unchanged. No server,
+API shape, schema, migration, route, switch, environment key, dependency, price, money, login,
+identity, privacy, legal or ranking-order change.
+
+## 10/10 precheck (D-437)
+
+- **Any referrer, desktop and phone:** a work-email code, password or passkey sign-in on `/referrer`
+  lands once on the inbox (or `returnTo`), and every later `/referrer` visit stays on the overview.
+  No repeated redirect and no repeated enrollment POST.
+- **Truth (D-153):** the "Overview" link opens the overview on every later visit.
+- **Keyboard and screen reader:** no control, label, focus or ARIA change.
+- **No new cost or risk:** a client-side sessionStorage/effect change only; no fetch, no server
+  change, no data or privacy change.
+
+## Acceptance
+
+- Red-first `client/src/pages/referrer.otp.test.tsx` (fails before the change, passes after);
+  affected sign-in, referral-desk and push-offer suites pass; `pnpm check`, design-token audit,
+  migration lint, deploy-trigger check and `pnpm build` pass; required CI green on the exact head
+  (D-082).
+- After deploy, a referrer who signs in with a work-email code on `/referrer` lands on `/inbox`
+  once; opening `/referrer` again in the same tab (Overview link, bookmark, back) at 1280 and 390
+  stays on the overview.
+- No schema, migration, switch, environment key, dependency, price, money, login, identity,
+  privacy, legal or ranking-order change.
+
+## Sources
+
+- Code read 22 Dec 2026 (main `1f5b29b9c`):
+  `client/src/pages/goal/referrer/GoalReferrer.tsx:353,391-407,424-427`;
+  `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:24-39,88,96-99`;
+  `client/src/components/WorkEmailSignIn.tsx:22-28`;
+  `client/src/lib/logoutPrivacy.ts:20,22`;
+  `client/src/components/referrer/ReferrerSignInDialog.tsx:1-29`;
+  `client/src/pages/referrer.otp.test.tsx:173-210`;
+  `client/src/components/push/WebPushControls.tsx:358-369`, `webPushControls.test.tsx:290-299`.
+- D-913, D-990, D-064, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- todo — registered by CEO review (D-PENDING), 22 Dec 2026.
