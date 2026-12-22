@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Deploy the API so a visitor never meets a half-started release.
+#
+# What went wrong without this (measured 22 Dec 2026): `wrangler deploy` sets the new version to 100% of
+# traffic the moment it returns, and Cloudflare's own documentation says container images roll out after
+# that - "Worker code goes live on deploy before any application-wide Container rollout finishes". Our
+# Worker also names the container instance by release (`skipwaitmanus-api-${releaseOf(env)}` in
+# src/worker.ts), so every deploy asks for a brand-new, cold container while the previous release's
+# container is the warm one. The readiness gate that followed was an acceptance check on traffic that had
+# already been served, not a gate on it: at 20:07 a single merge produced 130 pages on the 503 fallback and
+# 47 with no answer at all, and nothing rolled back.
+#
+# The order below keeps the old version serving until the new one has answered its own sha:
+#   1. upload the new version with the release's secrets - it serves nothing
+#   2. put it in the deployment at 0% of traffic, old version still at 100%
+#   3. request the readiness endpoint through a version override, which reaches the new version at 0% and
+#      starts its container. An answer from the old version is "not ready yet", never a failure.
+#   4. only when the new version answers its own sha, promote it to 100%, leaving the old one at 0% so a
+#      rollback is one command.
+#   5. if step 3 never succeeds, leave the old version at 100% and fail the run. No visitor reached the new
+#      version, so the cost of a bad release is a deploy that did not happen.
+#
+# The override header is proven, not assumed: on 22 Dec a scratch Worker served version A at 100% and
+# version B at 0%, a plain request answered A on five of five calls, and a request carrying
+# `Cloudflare-Workers-Version-Overrides: canary-vo-check="<B>"` answered B on ten of ten after propagation.
+# Propagation matters: for roughly forty seconds after the 0% deployment, some edge locations ignored the
+# override and answered with the old version. That is why step 3 polls rather than testing once.
+set -euo pipefail
+: "${EXPECTED_SHA:?}" "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}"
+
+READY_URL=https://skipwait.me/api/health/ready
+WORKER_NAME=skipwaitmanus
+# Pinned in devDependencies (DEPLOY-wrangler-pinned): `npx wrangler` used to resolve whatever was latest at
+# deploy time, so the toolchain could change between two deploys with nothing in the repo recording it.
+WRANGLER=${WRANGLER:-npx --no-install wrangler}
+# How long the new version may take to answer its own sha before we give up on it and leave the old one live.
+WARM_TIMEOUT_SECONDS=${WARM_TIMEOUT_SECONDS:-1800}
+
+. "$(dirname "$0")/poll-cloudflare-readiness.sh"
+
+head=$(git rev-parse HEAD)
+[[ "$head" == "$EXPECTED_SHA" ]] || { echo '::error::Checked-out HEAD differs from expected SHA'; exit 3; }
+stamped=$(node -e 'let s=require("fs").readFileSync("wrangler.jsonc","utf8");let m=s.match(/"API_RELEASE":\s*"([^"]+)"/);process.stdout.write(m?.[1]||"")')
+[[ "$stamped" == "$EXPECTED_SHA" ]] || { echo '::error::Stamped API_RELEASE mismatch'; exit 3; }
+
+# OPS-deploy-secrets-file (D-369): secrets ride the release. Cloudflare refuses a separate secret edit
+# (API 10215) while a Workers Builds branch preview is the newest version. `--secrets-file` uploads them with
+# this version instead; it is additive, so a secret not in the file is kept. Values never reach the log.
+secrets_dir=$(mktemp -d)
+trap 'rm -rf "$secrets_dir"' EXIT
+secrets_file="$secrets_dir/secrets.json"
+node "$(dirname "$0")/build-deploy-secrets.mjs" "$secrets_file"
+
+json_field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String((j.versions||[]).map(v=>v.version_id).filter(Boolean)[0]||""))}catch{process.stdout.write("")}})'; }
+
+current=$($WRANGLER deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const vs=j.versions||[];const full=vs.find(v=>Number(v.percentage)===100)||vs[0];process.stdout.write(String(full?.version_id||""))}catch{process.stdout.write("")}})')
+[[ -n "$current" ]] || { echo '::error::Could not read the version serving production; refusing to deploy blind'; exit 3; }
+echo "production serves version $current; uploading release $EXPECTED_SHA"
+
+# 1. Upload. This creates a version and serves none of it.
+upload_log="$secrets_dir/upload.log"
+set +e
+$WRANGLER versions upload --secrets-file "$secrets_file" 2>&1 | tee "$upload_log"
+upload_status=${PIPESTATUS[0]}
+set -e
+(( upload_status == 0 )) || { echo '::error::wrangler versions upload failed; production unchanged'; exit "$upload_status"; }
+
+new=$(grep -oE 'Version ID:[[:space:]]*[0-9a-f-]{36}' "$upload_log" | tail -1 | grep -oE '[0-9a-f-]{36}' || true)
+[[ -n "$new" ]] || new=$($WRANGLER versions list --json | json_field)
+[[ -n "$new" ]] || { echo '::error::Could not read the uploaded version id; production unchanged'; exit 3; }
+[[ "$new" != "$current" ]] || { echo '::error::Upload produced the version already serving; refusing to continue'; exit 3; }
+echo "uploaded version $new (serving 0%)"
+
+# 2. Put it in the deployment at 0%: the override can reach it, ordinary traffic cannot.
+$WRANGLER versions deploy "${current}@100%" "${new}@0%" -y
+
+# 3. Warm it through the override. The poll treats an old-version answer as "not ready", which is exactly
+# what an edge location that has not yet received the 0% deployment will send.
+if ! READY_TIMEOUT_SECONDS="$WARM_TIMEOUT_SECONDS" poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA" "Cloudflare-Workers-Version-Overrides: ${WORKER_NAME}=\"${new}\""; then
+  echo "::error::Release $EXPECTED_SHA never answered its own sha on version $new; production stays on $current"
+  $WRANGLER versions deploy "${current}@100%" -y || echo '::warning::Could not re-state the old version at 100%; the 0% version is still serving no traffic'
+  exit 1
+fi
+echo "version $new answered $EXPECTED_SHA at 0% of traffic"
+
+# 4. Promote, keeping the previous version in the deployment at 0% so a rollback is one command.
+$WRANGLER versions deploy "${new}@100%" "${current}@0%" -y
+
+# 4b. Apply triggers (routes, custom domains, crons). `versions deploy` deliberately does not touch them, so a
+# deploy that edits wrangler.jsonc routes would otherwise ship code without its route. The tolerance below is
+# carried over unchanged from the old single-shot script: a zone-scoped token can create the one configured route
+# and then fail while listing all zone routes, and only that exact partial-trigger failure is forgiven - the
+# exact-SHA readiness gate and the direct-origin probe below still have to pass afterwards.
+deploy_triggers(){
+  local log="$secrets_dir/triggers.log" status
+  set +e
+  $WRANGLER triggers deploy 2>&1 | tee "$log"
+  status=${PIPESTATUS[0]}
+  set -e
+  if [[ $status -eq 0 ]]; then return 0; fi
+  if grep -q "Uploaded skipwaitmanus" "$log" \
+    && grep -Eq "SUCCESS.*Modified application skipwaitmanus-api|no changes skipwaitmanus-api" "$log" \
+    && grep -Eq "Applied changes|No changes to be made" "$log" \
+    && grep -q "/workers/routes" "$log" \
+    && grep -q "Authentication error \[code: 10000\]" "$log" \
+    && grep -q '"workers_dev": false' wrangler.jsonc \
+    && grep -q '"pattern": "skipwait.me/api/\*"' wrangler.jsonc; then
+    echo "::warning::Wrangler could not list all zone routes after applying the configured trigger; deferring acceptance to canonical exact-SHA and direct-origin gates"
+    return 0
+  fi
+  return "$status"
+}
+deploy_triggers
+
+# 5. The acceptance gate on real traffic, unchanged in what it demands.
+set +e
+READY_TIMEOUT_SECONDS=1800 poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA"
+ready_status=$?
+set -e
+if (( ready_status == 0 )); then
+  direct_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://skipwaitmanus.ayodhya-711.workers.dev/api/health/ready || true)
+  [[ "$direct_status" == "404" ]] || { echo "::error::Public workers.dev origin returned $direct_status, expected 404"; exit 3; }
+  echo "::notice::Release $EXPECTED_SHA is live on version $new; the previous version $current stays at 0% for rollback"
+  exit 0
+fi
+exit "$ready_status"
