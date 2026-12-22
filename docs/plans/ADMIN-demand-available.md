@@ -5,7 +5,7 @@
 | Task / tier | `ADMIN-demand-available` / Tier 2 |
 | Lane / branch | `admin-demand-available` / `agent/queue/admin-demand-available` |
 | Packet | `docs/plans/ADMIN-demand-available.md` |
-| Checked | main `0d3961778`, D-1078 |
+| Checked | main `0d3961778`, D-1092 |
 | Depends on | none |
 
 ## Why
@@ -94,4 +94,4 @@ legal-text or ranking-order change.
 
 ## Status
 
-- ADMIN-demand-available: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- ADMIN-demand-available: todo — registered by CEO review (D-1092), 2026-12-22.
