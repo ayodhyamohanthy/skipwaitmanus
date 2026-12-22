@@ -238,4 +238,42 @@ describe("Workday posting facts come from the posting page's JSON-LD, never from
     expect(parseWorkdayPostingJsonLd(sparse)).toEqual({ title: "Designer", postedAt: null, country: null, locality: null, reqId: null });
   });
 });
+
+describe("Workday spacing and budget, because the limit is a short window per client", () => {
+  const full = () => Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
+
+  it("holds the host's minimum interval between two requests instead of firing back to back", async () => {
+    const slept: number[] = [];
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 0, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, maxPages: 2, sleep: async ms => { slept.push(ms); } },
+    );
+    expect(calls).toBe(2);
+    expect(slept).toHaveLength(1);
+    expect(slept[0]).toBeGreaterThan(0);
+    expect(slept[0]).toBeLessThanOrEqual(3_000);
+  });
+
+  it("stops at its page budget and says the read is not the whole board, rather than returning a truncated list as complete", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, pageBudget: 3, sleep: async () => undefined },
+    );
+    expect(result).toEqual({ ok: false, reason: "budget_exhausted" });
+    expect(calls).toBe(3);
+  });
+
+  it("does not spend a budget stop on a board that simply ends", async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ total: 0, jobPostings: [posting(1)] }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { fetchImpl, pageBudget: 3, sleep: async () => undefined },
+    );
+    expect(result.ok).toBe(true);
+  });
+});
 });
