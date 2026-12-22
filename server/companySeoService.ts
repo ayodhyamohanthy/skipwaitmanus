@@ -279,7 +279,13 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     // COMPANY-seo-fast-fallback: a company that exists but has not been gathered answers with its own page rather
     // than a 503 - for the worldwide door, which is where the alerts came from. A directory door keeps its 503: its
     // page already has honest states for a failing, stale or expired source, and its contract is pinned by e2e.
-    const status = target.kind === "worldwide" ? 200 : 503;
+    // COMPANY-seo-thin-page (owner, 22 Dec 2026): a directory page for a company we know exists answered 503 with
+    // "Company pages are unavailable right now. Try again in a minute." 83 times between 17 and 22 Dec, which told a
+    // visitor the product was broken when the truth was "not gathered yet". It answers its own page now, the same
+    // way the worldwide door has since 21 Dec, and that door's 503 stream stopped the same day it changed. The
+    // document still says state "unavailable", indexable false and no-store, and the lookup event still records
+    // outcome "unavailable" with its door, so a thin page is countable in our logs and can never pass for a real one.
+    const status = 200;
     return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
   }
 
