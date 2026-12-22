@@ -97,6 +97,44 @@ describe("the live release adapter reads exact, independently deployed evidence"
     expect(f.calls).toContain(`/actions/workflows/ci.yml/runs?head_sha=${HEAD}&event=pull_request&per_page=10`);
   });
 
+  it("REL-web-target-verify: expectedWeb is the release/web-target status on the newest successful Deploy Web run's head, not its head_sha", async () => {
+    const f = fixture();
+    f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
+    f.data.set(`/commits/${HEAD}/status?per_page=100`, { sha: HEAD, statuses: [
+      { context: "release/web-target", state: "success", description: WEB, created_at: DATE, updated_at: DATE },
+    ] });
+    const result = await f.read();
+    expect(result.sha).toBe(WEB);
+    expect(result.lights[4]).toMatchObject({ label: "Verified live", state: "green" });
+    expect(f.calls).toContain(`/commits/${HEAD}/status?per_page=100`);
+  });
+
+  it("REL-web-target-verify: falls back to the run head when the release/web-target status is absent", async () => {
+    const f = fixture();
+    f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
+    f.data.set(`/commits/${HEAD}/status?per_page=100`, { sha: HEAD, statuses: [] });
+    const result = await f.read();
+    expect(result.lights[4].state).toBe("red");
+  });
+
+  it("REL-web-target-verify: falls back to the run head when the release/web-target description is malformed", async () => {
+    const f = fixture();
+    f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
+    f.data.set(`/commits/${HEAD}/status?per_page=100`, { sha: HEAD, statuses: [
+      { context: "release/web-target", state: "success", description: "not-a-sha", created_at: DATE, updated_at: DATE },
+    ] });
+    const result = await f.read();
+    expect(result.lights[4].state).toBe("red");
+  });
+
+  it("REL-web-target-verify: an unreadable release/web-target status falls back to the run head and warns", async () => {
+    const f = fixture();
+    f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
+    const result = await f.read();
+    expect(result.lights[4].state).toBe("red");
+    expect(f.warnings.some(w => w.includes("release/web-target unreadable"))).toBe(true);
+  });
+
   it("does not compare the API to web or current main and ignores a newer failed web as an expected identity", async () => {
     const f = fixture();
     f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [

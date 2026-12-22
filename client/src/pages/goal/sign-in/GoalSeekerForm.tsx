@@ -15,7 +15,7 @@ import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { passwordStepSchema } from "@shared/passwordAuth";
 import { postPasswordAuth } from "@/lib/passwordAuthClient";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { EMAIL_SIGN_IN_LINK_ENABLED, PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
@@ -248,7 +248,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbac
           Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.
         </p>
         <p className="text-g-meta text-g-ink-3 leading-relaxed">
-          Give referrals? You can <a href={referrerSignInHref()} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">sign in with your work email</a>.
+          Give referrals? You can <a href={referDoorHref()} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">sign in with your work email</a>.
         </p>
         <GoalButton type="button" variant="ghost" className="w-full" onClick={() => { setStage("credentials"); setPassword(""); setError(""); }}>Use a different email</GoalButton>
       </div>
@@ -325,7 +325,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbac
       <FormError text={error} />
       {workEmail ? (
         <p className="text-g-meta text-g-crimson">
-          <a href={referrerSignInHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a>
+          <a href={referDoorHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a>
         </p>
       ) : null}
       {!online ? <p role="status" className="text-g-meta text-g-ink-2">{OFFLINE_REASON}</p> : null}

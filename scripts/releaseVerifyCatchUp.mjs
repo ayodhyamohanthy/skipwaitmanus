@@ -12,7 +12,7 @@
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { boundedGitReader } from "./provenanceGitOutput.mjs";
-import { STATUS_CONTEXT, activeDeployRun, expectedApiSha, expectedWebSha, liveReleaseSettled, parseJsonBody, readGitCommitMeta } from "./releaseSmokeCore.mjs";
+import { STATUS_CONTEXT, activeDeployRun, expectedApiSha, expectedWebSha, liveReleaseSettled, parseJsonBody, readGitCommitMeta, webTargetOf } from "./releaseSmokeCore.mjs";
 
 export const RELEASE_VERIFY_WORKFLOW = "Release verify";
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -111,7 +111,15 @@ async function main(env = process.env) {
     readLiveRelease(base),
   ]);
   const runs = [...(webRuns.workflow_runs ?? []), ...(apiRuns.workflow_runs ?? [])];
-  const webSha = expectedWebSha(webRuns.workflow_runs ?? []);
+  // REL-web-target-verify: the newest successful Deploy Web run records the target it deployed as
+  // release/web-target on its head commit; fall back to the run head when the status is absent or unreadable.
+  const webHead = expectedWebSha(webRuns.workflow_runs ?? []);
+  let webTarget = null;
+  if (webHead) {
+    try { webTarget = webTargetOf((await get(`/commits/${webHead}/status?per_page=100`))?.statuses); }
+    catch { /* fall back to the run head */ }
+  }
+  const webSha = webTarget ?? webHead;
   const apiSha = expectedApiSha(git("ls-remote", "origin", "refs/tags/api-runtime"));
   const activeDeploy = activeDeployRun(runs);
   const activeVerify = activeVerifyRun(verifyRuns.workflow_runs ?? []);

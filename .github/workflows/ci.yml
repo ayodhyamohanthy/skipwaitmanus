@@ -104,6 +104,14 @@ jobs:
       # dropping a line main carries fails, naming the file and how many lines would be lost.
       - name: Shared doc files keep main's lines (D-868)
         run: node scripts/sharedFileDrift.mjs
+      # Two branches can take the same next free decision id and nothing notices until one merges: each
+      # branch's own tree is consistent. This fails the branch that loses, before merge, so the loser
+      # renumbers while its change is still its own.
+      - name: No two open pull requests claim the same decision id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/decisionIdCollision.mjs
 
   check:
     name: typecheck

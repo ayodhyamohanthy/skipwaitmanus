@@ -1,6 +1,6 @@
 // Read-only D-212 observations; every provider boundary is parsed before use.
 import { z } from "zod";
-import { readGitCommitMeta } from "./releaseSmokeCore.mjs";
+import { readGitCommitMeta, webTargetOf } from "./releaseSmokeCore.mjs";
 import { releaseLights } from "./nextTaskReleaseCore.mjs";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -10,6 +10,7 @@ const runs = z.object({ workflow_runs: z.array(run) });
 const issue = z.object({ number: z.number().int().positive(), title: z.string(), state: z.literal("open"),
   pull_request: z.object({}).optional() });
 const statuses = z.object({ sha, statuses: z.array(z.object({ context: z.string(), state: z.string(),
+  description: z.string().nullable().optional(),
   created_at: z.string().datetime(), updated_at: z.string().datetime() })) });
 const pull = z.object({ number: z.number().int().positive(), merged_at: z.string().nullable(), merge_commit_sha: sha.nullable(),
   head: z.object({ sha, ref: z.string() }), base: z.object({ ref: z.string(), repo: z.object({ full_name: z.string() }) }) });
@@ -82,9 +83,18 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     // D-370: CI is the evidence; a successful review step alone never proves it.
     return { landed, checks: ci };
   }) : null;
-  const [downIssues, verified, governance] = await Promise.all([downIssuesRead, verifiedRead, governanceRead]);
+  // REL-web-target-verify: after REL-web-follows-api a Pages run deploys the API's commit (the target), not its
+  // head_sha. The workflow records the target as release/web-target on the run's head commit; fall back to the
+  // head when the status is absent (runs before this change) or unreadable.
+  const newestWeb = newest((webRuns ?? []).filter(r => r.status === "completed" && r.conclusion === "success"));
+  const webTargetRead = newestWeb ? safe("release/web-target", async () => {
+    const data = statuses.parse(await get(`/commits/${newestWeb.head_sha}/status?per_page=100`));
+    if (data.sha !== newestWeb.head_sha) throw new Error("status SHA mismatch");
+    return webTargetOf(data.statuses);
+  }) : null;
+  const [downIssues, verified, governance, webTarget] = await Promise.all([downIssuesRead, verifiedRead, governanceRead, webTargetRead]);
   return releaseLights({ mainCi, ...governance, deployApi: newest(apiRuns ?? []), deployWeb: newest(webRuns ?? []),
-    expectedApi, expectedWeb: newest((webRuns ?? []).filter(r => r.status === "completed" && r.conclusion === "success"))?.head_sha,
+    expectedApi, expectedWeb: webTarget ?? newestWeb?.head_sha,
     liveApi, liveWeb, verified, incidents: incidents.issues, incidentsComplete: incidents.complete,
     downIssues: downIssues.issues, downIssuesComplete: downIssues.complete, jobs: jobHealth });
 }

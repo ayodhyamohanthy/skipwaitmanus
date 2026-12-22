@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { isKnownRoute, KNOWN_ROUTE_PATTERNS, onRequest } from "../functions/_middleware";
 import { STATIC_ROUTES } from "../functions/sitemap.xml";
-import { PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import * as companySeoContract from "../shared/companySeo";
 
@@ -135,6 +135,12 @@ describe("the indexable surface stays inside the screens that exist", () => {
   it("only advertises paths the app can render", () => {
     for (const { route } of PUBLIC_ROUTES) {
       expect(isKnownRoute(route), `${route} is advertised for indexing but is not a real screen`).toBe(true);
+    }
+  });
+
+  it("only declares entry routes the app can render (QUALITY-signed-in-routes-identity)", () => {
+    for (const { route } of ENTRY_ROUTES) {
+      expect(isKnownRoute(route), `${route} is an entry route but is not a real screen`).toBe(true);
     }
   });
 

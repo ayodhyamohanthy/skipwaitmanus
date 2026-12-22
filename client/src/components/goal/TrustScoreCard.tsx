@@ -4,10 +4,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNum, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TRUST_SCORING_ENABLED, twoSidedScoreSummaryResponseSchema } from "@shared/twoSidedScoring";
 import { getJson } from "@/components/referrer-home/referrerData";
+import { takePrefetchedTrust } from "@/lib/shellPrefetch";
 
 const LOAD_FAILED = "We could not load your private trust score. Try again.";
 
@@ -26,7 +29,7 @@ function TrustScoreCardInner({ role, userId }: { role?: "referrer" | "seeker"; u
   const headingId = useId();
   const summary = useQuery({
     queryKey: ["trust-score-summary", userId],
-    queryFn: async () => getJson("/api/trust/score-summary", getAccessToken, twoSidedScoreSummaryResponseSchema, LOAD_FAILED),
+    queryFn: async () => getJson("/api/trust/score-summary", getAccessToken, twoSidedScoreSummaryResponseSchema, LOAD_FAILED, takePrefetchedTrust()),
     retry: false,
     refetchOnWindowFocus: false,
   });

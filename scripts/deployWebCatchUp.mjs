@@ -76,9 +76,12 @@ export function incidentSuperseded({ incidentCommit, liveCommit, liveHealthy, li
 /** Pure decision. `notice: true` marks a skip a person should look at. */
 export function decideCatchUp(c) {
   const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
-  if (c.ciConclusion !== "success") return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
-  if (c.ciEvent !== "push" || c.ciBranch !== "main") return skip(`CI on ${c.ciHead} was not a push to main (${c.ciEvent} on ${c.ciBranch})`);
+  // DEPLOY-red-tip-still-deploys (D-1106): a red head does not stop the catch-up when an earlier green main
+  // commit exists - that commit is the target, and skipping on the head's own CI is what kept the live web behind
+  // for half an hour at a time on 22 Dec 2026.
   const target = c.target ?? c.ciHead;
+  if (c.ciConclusion !== "success" && target === c.ciHead) return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
+  if (c.ciEvent !== "push" || c.ciBranch !== "main") return skip(`CI on ${c.ciHead} was not a push to main (${c.ciEvent} on ${c.ciBranch})`);
   if (!c.liveSha) return skip(`could not read the live web commit from ${SITE}; dispatch Deploy Web by hand if it is behind`, true);
   if (c.liveSha === target) return skip(`${target} is already live`);
   if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${target} (a rollback or a divergence); not overriding it`, true);
