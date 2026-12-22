@@ -19749,7 +19749,7 @@
       "tier": 1,
       "lane": "group-schema",
       "branch": "agent/queue/group-schema",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
