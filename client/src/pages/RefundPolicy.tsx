@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { ReceiptText } from "lucide-react";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
-import { CREDIT_RULE, EXTRA_REFERRAL_SALE_LINE, LEGACY_PACKS_PAUSED_LINE, PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
+import { CREDIT_RULE, EXTRA_REFERRALS_SALE_LINE, LEGACY_PACKS_PAUSED_LINE, PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
 import { EXTRA_REFERRAL_PRICE_LINES, PLAN_PRICE_LINES, VOLUME_DISCOUNT_LINE } from "@shared/policyPrices";
 
 /**
@@ -37,7 +37,7 @@ export default function RefundPolicy() {
     </PolicySection>
 
     <PolicySection number="02" title="What is on sale and what it costs">
-      <p>{PLANS_ON_SALE_LINE} {EXTRA_REFERRAL_SALE_LINE}</p>
+      <p>{PLANS_ON_SALE_LINE} {EXTRA_REFERRALS_SALE_LINE}</p>
       <ul>
         {PLAN_PRICE_LINES.map(line => <li key={line.label}><strong>{line.label}:</strong> {line.detail}.</li>)}
         <li><strong>Extra referrals</strong>, priced by the level of the role they are used on: {EXTRA_REFERRAL_PRICE_LINES.join("; ")}. {VOLUME_DISCOUNT_LINE}</li>

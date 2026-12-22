@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { CircleSlash } from "lucide-react";
-import { EXTRA_REFERRAL_SALE_LINE, LEGACY_PACKS_PAUSED_LINE, PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
+import { EXTRA_REFERRALS_SALE_LINE, LEGACY_PACKS_PAUSED_LINE, PLANS_ON_SALE_LINE } from "@shared/moneyCopy";
 import { EXTRA_REFERRAL_PRICE_LINES, PLAN_PRICE_LINES, VOLUME_DISCOUNT_LINE } from "@shared/policyPrices";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
@@ -39,7 +39,7 @@ export default function CancellationPolicy() {
     </PolicySection>
 
     <PolicySection number="03" title="Cancelling extra referrals">
-      <p>{EXTRA_REFERRAL_SALE_LINE} One referral, priced by the level of the role it is used on: {EXTRA_REFERRAL_PRICE_LINES.join("; ")}. {VOLUME_DISCOUNT_LINE}</p>
+      <p>{EXTRA_REFERRALS_SALE_LINE} One referral, priced by the level of the role it is used on: {EXTRA_REFERRAL_PRICE_LINES.join("; ")}. {VOLUME_DISCOUNT_LINE}</p>
       <p>{LEGACY_PACKS_PAUSED_LINE} The rights below still apply to eligible existing purchases.</p>
       <ul>
         <li>You can cancel a one-off referral purchase and get a refund for <strong>unused purchased credits within 14 days</strong> of purchase. Credits already used on accepted referrals are not refundable, and unused ones from the refunded payment are removed from your balance when the refund is approved.</li>

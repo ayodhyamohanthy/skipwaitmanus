@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
-import { CREDIT_RULE, EXTRA_REFERRAL_SALE_LINE, ON_SALE_SENTENCE } from "@shared/moneyCopy";
+import { CREDIT_RULE, EXTRA_REFERRALS_SALE_LINE, ON_SALE_SENTENCE } from "@shared/moneyCopy";
 import { EXTRA_REFERRAL_PRICE_LINES, PLAN_PRICE_LINES, VOLUME_DISCOUNT_LINE } from "@shared/policyPrices";
 
 /**
@@ -58,7 +58,7 @@ export default function Terms() {
         <li><strong>Plan prices.</strong> Each plan is a monthly subscription, charged in INR in India and in USD elsewhere. The price that applies to you is shown before checkout, with no GST added.
           <ul>{PLAN_PRICE_LINES.map(line => <li key={line.label}><strong>{line.label}:</strong> {line.detail}.</li>)}</ul>
         </li>
-        <li><strong>Extra referrals.</strong> {EXTRA_REFERRAL_SALE_LINE} One referral, priced by the level of the role it is used on: {EXTRA_REFERRAL_PRICE_LINES.join("; ")}. {VOLUME_DISCOUNT_LINE} A purchased referral never expires, and buying one never unlocks a level your plan does not cover.</li>
+        <li><strong>Extra referrals.</strong> {EXTRA_REFERRALS_SALE_LINE} One referral, priced by the level of the role it is used on: {EXTRA_REFERRAL_PRICE_LINES.join("; ")}. {VOLUME_DISCOUNT_LINE} A purchased referral never expires, and buying one never unlocks a level your plan does not cover.</li>
         <li><strong>Refunds and cancellation.</strong> Unused purchased referrals can be refunded on request within 14 days of purchase. When a refund is approved, the unused referrals from that payment are removed from your balance at the same time; referrals already used are not refunded and are never taken back as a negative balance - a person reviews that case instead. Cancelling a plan stops renewal at the end of the paid cycle, and the plan and its allowance stay active until then. The <Link href="/refunds" className="font-semibold text-g-ink">Refunds &amp; cancellation policy</Link> sets out both in full.</li>
         <li>Payments are processed by a hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). Purchased referral balance is added only after the payment is verified. Refund and cancellation rules are in the <Link href="/refunds" className="font-semibold text-g-ink">Refunds & cancellation policy</Link>.</li>
         <li>Basic reviewing and referring is free for Referrers. Employees are never paid by skipwait.me for a referral and decide independently under their employer's own process.</li>
