@@ -10,7 +10,13 @@
 // source has failed 3 syncs in a row (failing at 3 consecutive hourly checks; a streak resets once the source
 // reads verified again). Each condition alerts at most once per UTC day, and nothing runs while the catalog is
 // switched off (JOB_CATALOG_ENABLED false). Streaks and alerts are durable operationalActivityLogs rows.
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+//
+// JOBS-empty-admission (owner, 22 Dec 2026): a source can also be admitted, read, and publish nothing, which no
+// alert covered - a zero-posting read is a success, so it is never "failing", and the page then serves an empty
+// company with nothing to distinguish it from one whose wiring never worked. A third condition alerts on a
+// verified source that has returned zero postings on JOB_FRESHNESS_EMPTY_SYNCS consecutive hourly checks and has
+// never written a single catalog row.
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { catalogJobs, companies, companyJobSources, operationalActivityLogs } from "../drizzle/schema";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
@@ -24,6 +30,14 @@ export const JOB_FRESHNESS_WATCHDOG_JOB = "jobs-freshness-watchdog";
 export const JOB_FRESHNESS_STALE_MS = 3 * 60 * 60_000;
 /** Consecutive hourly checks seeing a source failing before it alerts. */
 export const JOB_FRESHNESS_FAILED_SYNCS = 3;
+/**
+ * Consecutive hourly checks seeing a verified source return zero postings with no catalog row ever written before
+ * it alerts. Three, the same streak the failing condition uses, because the sync and this job both run hourly: three
+ * checks are three real reads, and that is longer than the sync's 50-minute refresh plus one missed or throttled
+ * sweep, so a single skipped run cannot raise it. A source that has published before is not counted: its board
+ * closing its roles is the employer's quiet week, not a wiring fault, and its old rows are already closed by the sync.
+ */
+export const JOB_FRESHNESS_EMPTY_SYNCS = 3;
 /** Two checks are consecutive while the previous recorded check is at most this old. */
 export const JOB_FRESHNESS_STREAK_MAX_GAP_MS = 2 * 60 * 60_000;
 /** A check this soon after the previous one is the same hourly cycle (a retry) and does not advance a streak. */
@@ -35,7 +49,7 @@ export const JOB_FRESHNESS_ALERT_SOURCE_LINES = 50;
 export const JOB_FRESHNESS_STATE_ACTION = "jobs_freshness.state";
 export const JOB_FRESHNESS_ALERT_ACTION = "jobs_freshness.alert";
 
-export const JOB_FRESHNESS_CONDITIONS = ["stale_catalog", "failing_sources"] as const;
+export const JOB_FRESHNESS_CONDITIONS = ["stale_catalog", "failing_sources", "empty_sources"] as const;
 export type JobFreshnessCondition = (typeof JOB_FRESHNESS_CONDITIONS)[number];
 const conditionSchema = z.enum(JOB_FRESHNESS_CONDITIONS);
 
@@ -49,17 +63,37 @@ export type FailingJobSource = {
 };
 export type FailingJobSourceWithStreak = FailingJobSource & { failedSyncs: number };
 
-/** Source id (string) → consecutive failed syncs seen so far. */
-export type WatchdogStreakState = { failing: Record<string, number> };
+/** A verified source that has returned zero postings and has never written a catalog row. */
+export type EmptyJobSource = {
+  id: number;
+  companyId: number;
+  companyName: string | null;
+  provider: string;
+  boardToken: string;
+  lastCount: number | null;
+  lastFetchedAt: Date | null;
+  verifiedAt: Date | null;
+  createdAt: Date | null;
+};
+export type EmptyJobSourceWithStreak = EmptyJobSource & { emptySyncs: number };
+
+/** Source id (string) → consecutive failed syncs seen so far, and → consecutive empty checks seen so far. */
+export type WatchdogStreakState = { failing: Record<string, number>; empty?: Record<string, number> };
 export type WatchdogStateRecord = { at: Date; state: WatchdogStreakState };
 export type JobFreshnessAlertNote =
   | { newestPostedAt: string | null }
-  | { sources: ReadonlyArray<{ id: number; provider: string; boardToken: string; failedSyncs: number; lastFetchedAt: string | null }> };
+  | { sources: ReadonlyArray<{ id: number; provider: string; boardToken: string; failedSyncs: number; lastFetchedAt: string | null }> }
+  | { emptySources: ReadonlyArray<{ id: number; provider: string; boardToken: string; emptySyncs: number; lastCount: number | null; lastFetchedAt: string | null; verifiedAt: string | null }> };
 
 export type JobFreshnessWatchdogStore = {
   /** The newest open catalog job's board posting time (publishedAt), or null when there is none. */
   newestOpenJobPostedAt(): Promise<Date | null>;
   listFailingSources(): Promise<FailingJobSource[]>;
+  /**
+   * Verified sources that have returned zero postings and have never written a catalog row. Optional so a harness
+   * written before this condition still satisfies the type; a store that cannot answer reports none.
+   */
+  listEmptySources?(): Promise<EmptyJobSource[]>;
   readLastState(): Promise<WatchdogStateRecord | null>;
   recordState(state: WatchdogStreakState, now: Date): Promise<void>;
   /**
@@ -81,6 +115,8 @@ export type JobFreshnessWatchdogDeps = {
 
 const stateSchema = z.strictObject({
   failing: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(1_000_000)),
+  // Optional: state rows written before the empty-source condition carry no `empty` key and must still parse.
+  empty: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(1_000_000)).optional(),
 });
 
 /** The UTC day [start, end) a moment falls in; computed in JS, never from the database clock. */
@@ -92,19 +128,38 @@ export function utcDayStart(nowMs: number): Date {
 
 /** Advances each failing source's streak from the previous check: +1 while consecutive, else 1. */
 export function nextFailingStreaks(previous: WatchdogStateRecord | null, sources: readonly FailingJobSource[], nowMs: number, maxGapMs: number = JOB_FRESHNESS_STREAK_MAX_GAP_MS): Record<string, number> {
+  return advanceStreaks(previous?.state.failing, previous, sources.map(source => source.id), nowMs, maxGapMs);
+}
+
+/** Advances each verified-but-empty source's streak on the same rules as the failing streak. */
+export function nextEmptyStreaks(previous: WatchdogStateRecord | null, sources: readonly EmptyJobSource[], nowMs: number, maxGapMs: number = JOB_FRESHNESS_STREAK_MAX_GAP_MS): Record<string, number> {
+  return advanceStreaks(previous?.state.empty, previous, sources.map(source => source.id), nowMs, maxGapMs);
+}
+
+/**
+ * The one streak rule both conditions use: a retry inside the same hourly cycle keeps the count, a consecutive cycle
+ * advances it, a gap longer than two hours starts again at 1, and a source that left the list drops out.
+ */
+function advanceStreaks(
+  held: Record<string, number> | undefined,
+  previous: WatchdogStateRecord | null,
+  ids: readonly number[],
+  nowMs: number,
+  maxGapMs: number,
+): Record<string, number> {
   const gap = previous === null ? Number.POSITIVE_INFINITY : nowMs - previous.at.getTime();
   const sameCycle = previous !== null && gap >= 0 && gap < JOB_FRESHNESS_MIN_STEP_MS;
   const consecutive = previous !== null && gap >= JOB_FRESHNESS_MIN_STEP_MS && gap <= maxGapMs;
-  const prior = previous !== null && (sameCycle || consecutive) ? previous.state.failing : {};
+  const prior = previous !== null && (sameCycle || consecutive) ? held ?? {} : {};
   const next: Record<string, number> = {};
-  for (const source of sources) {
-    const id = String(source.id);
-    const held = prior[id];
-    if (typeof held === "number" && Number.isSafeInteger(held) && held > 0) {
+  for (const id of ids) {
+    const key = String(id);
+    const priorCount = prior[key];
+    if (typeof priorCount === "number" && Number.isSafeInteger(priorCount) && priorCount > 0) {
       // A retry inside the same cycle keeps the count; a consecutive cycle advances it.
-      next[id] = sameCycle ? Math.min(held, 1_000_000) : consecutive ? Math.min(held + 1, 1_000_000) : 1;
+      next[key] = sameCycle ? Math.min(priorCount, 1_000_000) : consecutive ? Math.min(priorCount + 1, 1_000_000) : 1;
     } else {
-      next[id] = 1;
+      next[key] = 1;
     }
   }
   return next;
@@ -116,14 +171,18 @@ export function formatJobFreshnessAlert(input: {
   newestPostedAt: Date | null;
   nowMs: number;
   failing: readonly FailingJobSourceWithStreak[];
+  /** Verified sources that have never published; empty when the store cannot answer or there are none. */
+  empty?: readonly EmptyJobSourceWithStreak[];
   /** The newest successful source read, when the store can answer; null or absent prints "unknown". */
   lastSuccessfulSyncAt?: Date | null;
 }): { subject: string; text: string } {
   const { conditions, newestPostedAt, nowMs, failing } = input;
   const broken = failing.filter(source => source.failedSyncs >= JOB_FRESHNESS_FAILED_SYNCS);
+  const empty = (input.empty ?? []).filter(source => source.emptySyncs >= JOB_FRESHNESS_EMPTY_SYNCS);
   const parts: string[] = [];
   if (conditions.includes("stale_catalog")) parts.push("catalog stale");
   if (conditions.includes("failing_sources")) parts.push(`${broken.length} source${broken.length === 1 ? "" : "s"} failing`);
+  if (conditions.includes("empty_sources")) parts.push(`${empty.length} source${empty.length === 1 ? "" : "s"} verified and empty`);
   const subject = `skipwait.me jobs freshness watchdog · ${parts.join(", ")}`;
   const lines: string[] = ["The hourly jobs freshness watchdog found a problem.", ""];
   // Which condition fired, in words, so a posting-age alert is never read as a broken pipeline (19 Dec 2026: a
@@ -131,6 +190,7 @@ export function formatJobFreshnessAlert(input: {
   const fired = [
     ...(conditions.includes("stale_catalog") ? ["catalog freshness: no board has posted in over 3 hours"] : []),
     ...(conditions.includes("failing_sources") ? [`${broken.length} source${broken.length === 1 ? "" : "s"} failing 3 syncs in a row`] : []),
+    ...(conditions.includes("empty_sources") ? [`${empty.length} verified source${empty.length === 1 ? "" : "s"} that has never published a job`] : []),
   ];
   lines.push(`Condition that fired: ${fired.join("; ")}.`);
   lines.push("A posting-age alert means boards have not published; it does not by itself mean ingestion stopped.");
@@ -160,11 +220,23 @@ export function formatJobFreshnessAlert(input: {
     if (more > 0) lines.push(`...and ${more} more failing source(s) not shown.`);
     lines.push("Check those boards and the hourly job-catalog-sync run.", "");
   }
+  if (conditions.includes("empty_sources")) {
+    lines.push(`Sources verified and never publishing (zero postings on ${JOB_FRESHNESS_EMPTY_SYNCS} consecutive hourly checks, no job row ever written):`);
+    for (const source of empty.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES)) {
+      const name = source.companyName?.trim() || `company #${source.companyId}`;
+      const admitted = source.verifiedAt ?? source.createdAt;
+      const lastRead = source.lastFetchedAt === null ? "never read" : `last read ${source.lastFetchedAt.toISOString()}`;
+      lines.push(`- ${name} (${source.provider} ${source.boardToken}, source #${source.id}): admitted ${admitted === null ? "at an unknown time" : admitted.toISOString()}, ${lastRead}, board count ${source.lastCount ?? "never recorded"}; ${source.emptySyncs} consecutive empty checks`);
+    }
+    const more = empty.length - Math.min(empty.length, JOB_FRESHNESS_ALERT_SOURCE_LINES);
+    if (more > 0) lines.push(`...and ${more} more verified-empty source(s) not shown.`);
+    lines.push("Read one of those boards by hand: if it lists roles, our reader is not parsing them and the company page is empty for a wiring reason; if it lists none, the employer is quiet and the source should be left unverified or removed rather than served as wired.", "");
+  }
   lines.push(`Checked at ${new Date(nowMs).toISOString()}. One alert per condition per UTC day.`);
   return { subject, text: `${lines.join("\n").trimEnd()}\n` };
 }
 
-/** One hourly run: record streaks, alert on a stale catalog or a source failing 3 checks in a row. */
+/** One hourly run: record streaks, alert on a stale catalog, a source failing 3 checks in a row, or a verified source that never publishes. */
 export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) {
   const enabled = deps.enabled ?? (() => JOB_CATALOG_ENABLED);
   const sendAlert = deps.sendAlert ?? (input => sendAdminAlertEmail(undefined, input));
@@ -176,19 +248,24 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
     try {
       const store = await storeOf();
       const now = new Date(nowMs);
-      const [newestPostedAt, sources, previous, lastSuccessfulSyncAt] = await Promise.all([
+      const [newestPostedAt, sources, previous, lastSuccessfulSyncAt, emptySources] = await Promise.all([
         store.newestOpenJobPostedAt(),
         store.listFailingSources(),
         store.readLastState(),
         store.latestSourceSyncAt ? store.latestSourceSyncAt() : Promise.resolve(null),
+        store.listEmptySources ? store.listEmptySources() : Promise.resolve([] as EmptyJobSource[]),
       ]);
       const streaks = nextFailingStreaks(previous, sources, nowMs);
       const failing = sources.map(source => ({ ...source, failedSyncs: streaks[String(source.id)] ?? 1 }));
       const broken = failing.filter(source => source.failedSyncs >= JOB_FRESHNESS_FAILED_SYNCS);
+      const emptyStreaks = nextEmptyStreaks(previous, emptySources, nowMs);
+      const empty = emptySources.map(source => ({ ...source, emptySyncs: emptyStreaks[String(source.id)] ?? 1 }));
+      const neverPublished = empty.filter(source => source.emptySyncs >= JOB_FRESHNESS_EMPTY_SYNCS);
       const stale = newestPostedAt === null || nowMs - newestPostedAt.getTime() > JOB_FRESHNESS_STALE_MS;
       const triggered: JobFreshnessCondition[] = [];
       if (stale) triggered.push("stale_catalog");
       if (broken.length > 0) triggered.push("failing_sources");
+      if (neverPublished.length > 0) triggered.push("empty_sources");
 
       let failed = 0;
       let firstError: unknown;
@@ -197,7 +274,7 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
         const due = triggered.filter(condition => !alreadyAlerted.has(condition));
         if (due.length > 0) {
           const message = formatJobFreshnessAlert({
-          lastSuccessfulSyncAt, conditions: due, newestPostedAt, nowMs, failing });
+          lastSuccessfulSyncAt, conditions: due, newestPostedAt, nowMs, failing, empty });
           let sent = false;
           try {
             sent = (await sendAlert(message)).sent === true;
@@ -209,17 +286,27 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
           for (const condition of due) {
             const note: JobFreshnessAlertNote = condition === "stale_catalog"
               ? { newestPostedAt: newestPostedAt === null ? null : newestPostedAt.toISOString() }
-              : {
-                sources: broken.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES).map(source => ({
-                  id: source.id, provider: source.provider, boardToken: source.boardToken,
-                  failedSyncs: source.failedSyncs, lastFetchedAt: source.lastFetchedAt === null ? null : source.lastFetchedAt.toISOString(),
-                })),
-              };
+              : condition === "empty_sources"
+                ? {
+                  emptySources: neverPublished.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES).map(source => ({
+                    id: source.id, provider: source.provider, boardToken: source.boardToken, emptySyncs: source.emptySyncs,
+                    lastCount: source.lastCount, lastFetchedAt: source.lastFetchedAt === null ? null : source.lastFetchedAt.toISOString(),
+                    verifiedAt: source.verifiedAt === null ? null : source.verifiedAt.toISOString(),
+                  })),
+                }
+                : {
+                  sources: broken.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES).map(source => ({
+                    id: source.id, provider: source.provider, boardToken: source.boardToken,
+                    failedSyncs: source.failedSyncs, lastFetchedAt: source.lastFetchedAt === null ? null : source.lastFetchedAt.toISOString(),
+                  })),
+                };
             await store.recordAlert(condition, sent, now, note);
           }
         }
       }
-      await store.recordState({ failing: streaks }, now);
+      // The empty map is written only when it holds a streak, so a state row keeps the shape it had before this
+      // condition existed whenever nothing is verified-and-empty.
+      await store.recordState({ failing: streaks, ...(Object.keys(emptyStreaks).length > 0 ? { empty: emptyStreaks } : {}) }, now);
       return { processed: 1, failed, ...(firstError === undefined ? {} : { firstError }) };
     } catch (error) {
       // A store failure is a visible failed run, never a silent pass.
@@ -274,6 +361,31 @@ export async function createDrizzleJobFreshnessWatchdogStore(resolveDb: () => Pr
         .orderBy(asc(companyJobSources.id))
         .limit(JOB_FRESHNESS_SOURCE_READ_LIMIT);
       return rows.map(row => ({ ...row, lastFetchedAt: toDate(row.lastFetchedAt) }));
+    },
+    async listEmptySources() {
+      const db = await requireDb();
+      // Never written a row: no catalogJobs row carries this source id. The count is the last read's answer, so a
+      // source the sync has not read yet (lastCount null) is included too - either way nothing was published.
+      const rows = await db.select({
+        id: companyJobSources.id, companyId: companyJobSources.companyId, companyName: companies.name,
+        provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
+        lastCount: companyJobSources.lastCount, lastFetchedAt: companyJobSources.lastFetchedAt,
+        verifiedAt: companyJobSources.verifiedAt, createdAt: companyJobSources.createdAt,
+      }).from(companyJobSources)
+        .leftJoin(companies, eq(companies.id, companyJobSources.companyId))
+        .where(and(
+          eq(companyJobSources.status, "verified"),
+          or(eq(companyJobSources.lastCount, 0), isNull(companyJobSources.lastCount)),
+          sql`NOT EXISTS (SELECT 1 FROM ${catalogJobs} WHERE ${catalogJobs.sourceId} = ${companyJobSources.id})`,
+        ))
+        .orderBy(asc(companyJobSources.id))
+        .limit(JOB_FRESHNESS_SOURCE_READ_LIMIT);
+      return rows.map(row => ({
+        ...row,
+        lastFetchedAt: toDate(row.lastFetchedAt),
+        verifiedAt: toDate(row.verifiedAt),
+        createdAt: toDate(row.createdAt),
+      }));
     },
     async readLastState() {
       const db = await requireDb();
