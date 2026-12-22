@@ -7,7 +7,7 @@
   "lane": "agent-act-quote",
   "branch": "agent/queue/agent-act-quote",
   "status": "todo",
-  "syncedTo": "D-1082",
+  "syncedTo": "D-1080",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
