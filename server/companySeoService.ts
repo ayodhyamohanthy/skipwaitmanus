@@ -144,10 +144,20 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   };
 
   async function stillCurrent(target: CompanySeoTarget): Promise<boolean> {
-    const view = await deps.loadDirectory();
-    const current = targetOf(resolveCompanySeoIdentity(lookupOf(target.identity), view.records), view);
-    return current !== null && sameIdentity(current.identity, target.identity)
-      && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    const isCurrent = (view: CompanySeoDirectoryView): boolean => {
+      const current = targetOf(resolveCompanySeoIdentity(lookupOf(target.identity), view.records), view);
+      return current !== null && sameIdentity(current.identity, target.identity)
+        && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    };
+    if (isCurrent(await deps.loadDirectory())) return true;
+    // P0-company-seo-still-current: a refresh started from a fresh directory read must not be marked superseded by
+    // the cached view that missed the newly listed company in the first place.
+    if (!deps.loadDirectoryFresh) return false;
+    try {
+      return isCurrent(await deps.loadDirectoryFresh());
+    } catch {
+      return false;
+    }
   }
 
   /**
