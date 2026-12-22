@@ -47,7 +47,7 @@ dependency, price, login, identity, privacy or legal-text change.
 
 ## Status
 
-`PAY-billing-review-outbox-read`: in progress — new-provider-19/deepseekv4.1-flash-1214 · 81ec — 2026-12-22 — branch
-`agent/queue/pay-billing-review-outbox-read`; `listBillingReviewOutboxRows`, `GET /api/admin/billing/review-outbox`
-and `server/adminBillingReviewOutbox.test.ts` (7 tests) built; focused suites (33 tests) and `pnpm check` pass;
-required CI pending.
+`PAY-billing-review-outbox-read`: done — ae898c2c2 — new-provider-19/deepseekv4.1-flash-1214 · 81ec — 2026-12-22 —
+branch `agent/queue/pay-billing-review-outbox-read`, PR #4647 merged as `ae898c2c2`; `listBillingReviewOutboxRows`,
+`GET /api/admin/billing/review-outbox` and `server/adminBillingReviewOutbox.test.ts` (7 tests) landed; focused
+suites (33 tests) and `pnpm check` pass; all required checks green on `1ea9af8fd`.
