@@ -35606,7 +35606,7 @@
       "lane": "agent-act-quote",
       "branch": "agent/queue/agent-act-quote",
       "status": "todo",
-      "syncedTo": "D-1077",
+      "syncedTo": "D-1080",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35657,7 +35657,7 @@
       "lane": "quality-signed-in-routes-identity",
       "branch": "agent/queue/quality-signed-in-routes-identity",
       "status": "todo",
-      "syncedTo": "D-1078",
+      "syncedTo": "D-1082",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35671,6 +35671,87 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live web d4bf1111f, API 62eec4c47): plain HTTP fetches of /requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives and /referrer/impact each return <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and no robots meta; the dynamic token routes (/conversation/:requestId, /email-review/:linkToken, /company/dashboard/:slug, /r/:token, /request-share/:token, /share-card/:token, /w/:token, /proof/:token, /history/:token, /appeal/:token, /refer/:companySlug/:vanityAlias, /fast/:linkCode, /circles/join/:code, /groups/claim/:token, /jobs/:jobPath, /p/:handle, /explore/:slug, /companies/:domain, /admin/approvals/:kind/:id, /admin/users/:id/support, /thread/:requestId, /drive/:driveSlug) answer the same shell; only /request-share/ and /proof/ carry X-Robots-Tag: noindex in functions/_middleware.ts:351-354. Code read 22 Dec 2026 (main 6bc9aa234): shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the 41 static signed-in routes; scripts/prerender-public-pages.tsx entrySnapshots() has no snapshot for them; scripts/agentReadPublicPages.test.ts INFO/ENTRY/NEWER_ENTRY cover 19 routes; client/src/lib/seo.ts:101 applyPageTitle sets only title and og:title, so the canonical and description stay the landing ones after hydration too; QUALITY-public-agent-read (D-528) covered 15 public/entry routes, QUALITY-newer-routes-identity (D-1054) covered /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link, and QUALITY-referrer-routes-identity (open PR #4560) covers /queue, /referrer-home and /referrer-setup. Fix per packet docs/plans/QUALITY-signed-in-routes-identity.md: add the 41 static signed-in routes to ENTRY_ROUTES (noindex, not in the sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; in functions/_middleware.ts set X-Robots-Tag: noindex, follow for every known route not in PUBLIC_ROUTES or ENTRY_ROUTES (dynamic token routes and /admin/* pages), keeping /request-share/ and /proof/ as they are; extend scripts/agentReadPublicPages.test.ts with the static routes and keep scripts/seoRouteCoverage.test.ts green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; do not add the DEV-only /components showcase. Packet docs/plans/QUALITY-signed-in-routes-identity.md."
+    },
+    {
+      "id": "SEEKER-dialog-trigger-state",
+      "title": "Five seeker dialog triggers (Share this request, Invite someone you know, Invite a colleague, Record outcome/Correct, Choose companies and roles) open a dialog or sheet without aria-haspopup=\"dialog\" or aria-expanded, unlike the referrer pass buttons and GoalDecisionBar (D-153, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-dialog-trigger-state.md",
+      "tier": 2,
+      "lane": "seeker-dialog-trigger-state",
+      "branch": "agent/queue/seeker-dialog-trigger-state",
+      "status": "todo",
+      "syncedTo": "D-1077",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/requests/RequestShareSheet.tsx",
+        "client/src/components/requests/AskInviteSheet.tsx",
+        "client/src/components/requests/CoverageInviteSheet.tsx",
+        "client/src/components/outcomes/OutcomePanel.tsx",
+        "client/src/components/requests/OpenToReferralsPrompt.tsx",
+        "client/src/components/requests/RequestShareSheet.test.tsx",
+        "client/src/pages/myRequests.invite.test.tsx",
+        "client/src/components/requests/coverageInviteSheet.test.tsx",
+        "client/src/components/outcomes/outcomePanel.test.tsx",
+        "client/src/components/requests/openToReferralsPrompt.test.tsx",
+        "docs/plans/SEEKER-dialog-trigger-state.md",
+        "docs/plans/tasks/1373-SEEKER-dialog-trigger-state.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md."
+    },
+    {
+      "id": "REFER-signin-touch-targets",
+      "title": "The referrer sign-in surfaces' disclosure summaries and the /referrer dialog's close button are below the 44x44 phone target rule: the five employer-rules points and How it works are 20px tall and the close button is 32x32 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-signin-touch-targets.md",
+      "tier": 2,
+      "lane": "refer-signin-touch-targets",
+      "branch": "agent/queue/refer-signin-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1078",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/refer/ReferrerFears.tsx",
+        "client/src/components/refer/ReferDoorBand.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx",
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "docs/plans/REFER-signin-touch-targets.md",
+        "docs/plans/tasks/1373-REFER-signin-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f, API 62eec4c47), Playwright on https://skipwait.me/referrer signed out with the auto-opened dialog: at 390x844 the close button is 32x32 (top 37), the How it works summary is 93x20 (top 260), the five employer-rules summaries are 274x20 (tops 513, 557, 601, 645, 709) and Sign in with password instead is 184x20 (top 854); at 320x568 the close button is 32x32 (top 37), How it works is 93x20 (top 285), the five summaries are 204x20/40 (tops 580, 624, 668, 732, 796) and Sign in with password instead is 184x20 (top 941); on /sign-in?intent=referrer&returnTo=%2Fqueue at 390 the five summaries are 332x20 and Sign in with password instead 184x20 (320: 262x20/40); on /refer at 390 the five band summaries are 316x20 (320: 246x20/40). Code read (main 0d3961778): client/src/pages/goal/referrer/GoalReferrer.tsx:131 and :188 close buttons h-8 w-8 (32x32); client/src/pages/goal/referrer/GoalOtpSignIn.tsx:142 How it works summary, :159 Not you? Forget this email, :162 Sign in with password instead (20px tall); client/src/components/refer/ReferrerFears.tsx:33 and client/src/components/refer/ReferDoorBand.tsx:34 summaries (20px tall); the repo's 44px mechanisms are GoalIconButton (max-gdesk:size-11, GoalIconButton.tsx:27), GoalButton (max-gdesk:h-11, GoalButton.tsx:54) and .g-hit (client/src/index.css:406,473-474, --g-touch: 44px), none of which these controls carry. No open row or PR covers it: REFER-signin-dialog-close-label (D-1053, PR #4539) is the close button aria-label; REFER-signin-dialog-phone-action (D-1078) is the phone fold of Send my code; REFER-door-referrer-pages (D-973, PR #4198) is the /refer door routing; REFER-door-remaining-entries (D-1017, PR #4452) is the remaining door entries; REFER-fears-signin (D-511) is the fears copy; AUTH-referrer-passkey-surfaces (D-817) is the passkey order; REFER-password-reset-intent (D-PENDING) is the reset intent; no row references DEVICE_PRINCIPLES or 44x44. Fix per packet docs/plans/REFER-signin-touch-targets.md: give the ReferrerFearsMarks and ReferDoorBand summaries a 44px-tall phone target (flex min-h-11 items-center or g-hit); give GoalOtpSignIn's How it works summary and the two text buttons min-h-11 inline-flex items-center; give the two GoalReferrer dialog close buttons max-gdesk:h-11 max-gdesk:w-11 (or GoalIconButton); red-first test pinning the phone target classes; 320/390 captures and measured rects showing every target >= 44x44. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-signin-touch-targets.md."
+    },
+    {
+      "id": "REL-web-target-verify",
+      "title": "The release reader and release verification compare the live web with the Pages run's head, not the target it deployed: after REL-web-follows-api the live web serves the API's commit, so light 5 stays red and holds every landing (D-212, D-520 (5), D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-web-target-verify.md",
+      "tier": 2,
+      "lane": "rel-web-target-verify",
+      "branch": "agent/queue/rel-web-target-verify",
+      "status": "todo",
+      "syncedTo": "D-1082",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/release-smoke.mjs",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/rollbackTarget.test.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-web-target-verify.md",
+        "docs/plans/tasks/1374-REL-web-target-verify.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, board's red, blocked and re-sync rows focus; D-212, D-520 (5), D-509, D-200, D-085): live 22 Dec 2026 (main 4bd956618): the live web git-commit meta is 3d447264; the newest successful Deploy Web run 50964189649 (head 0d39617784, created 03:33:52Z, success 03:42:51Z) deployed target 3d447264 (log: SYNC OK: live site carries 3d447264...); the live API is 6bc9aa2344 (api-runtime tag). After REL-web-follows-api (owner, 21 Dec 2026) a Pages run deploys the commit the live API serves when the run starts (the target), not its head_sha. Three readers still use the run's head_sha: scripts/nextTaskReleaseRead.mjs:87 expectedWeb = newest successful web run head_sha (0d39617784 != 3d447264) -> light 5 Verified live red -> releaseLandingHold (scripts/nextTaskCore.mjs:2215) holds every landing except a registered release fix or a documentation-only pull request (D-520 (5)), and the picker hands a CEO review stand-in; scripts/releaseSmokeCore.mjs:272-275 expectedWebSha(runs) = head_sha and planVerification :379 uses it as webSha, so checkHome (:77-86) would fail git-commit 3d447264, expected 0d39617784 and open a Release not verified incident; planVerification :402 sets statusSha = trigger.head_sha for a workflow_run event, so release-verify.yml (:81,:104,:155) records release/verified on the run head (0d39617784), not the deployed target (3d447264), and the picker's verifiedRead (nextTaskReleaseRead.mjs:61-68) reads statuses on liveWeb (3d447264) and finds none. The 21 Dec DECISION-REVIEW called this web lag and expected the catch-up target fix #4371 to clear it; the catch-up landed and the web now deploys the API's commit, but light 5 stays red because the readers compare the wrong sha. No open row or PR covers it: REL-verify-moving-main (D-951) is the busy-deploy-queue verification; DEPLOY-web-catch-up-no-retry is the catch-up re-arm; DEPLOY-web-target-503-retry (PR #4468) is the web-target 503 retry; DEPLOY-pages-target-checkout is the missing checkout; REL-release-verify and REL-release-verify-settle are done. Fix per packet docs/plans/REL-web-target-verify.md: deploy-pages.yml adds statuses: write and records the target on the run head commit as status release/web-target (state success, description = target sha) after the live-site verification; nextTaskReleaseRead.mjs expectedWeb = that target (fallback head_sha); releaseSmokeCore.mjs webTargetOf(statuses) + planVerification webSha = target and statusSha = webSha for workflow_run; release-smoke.mjs --plan and releaseVerifyCatchUp.mjs read the target status; red-first tests in releaseSmoke.test.ts, releaseVerifyCatchUp.test.ts, rollbackTarget.test.ts and the release reader test. No change to the release gate, required checks, target resolution, smoke checks, incident path, landing hold or the web-follows-API rule; no schema, migration, switch, price, money, login, identity, privacy or legal-text change. Packet docs/plans/REL-web-target-verify.md."
     }
   ]
 }

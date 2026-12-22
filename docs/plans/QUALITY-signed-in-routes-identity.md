@@ -5,7 +5,7 @@
 | Task / tier | `QUALITY-signed-in-routes-identity` / Tier 2 |
 | Lane / branch | `quality-signed-in-routes-identity` / `agent/queue/quality-signed-in-routes-identity` |
 | Packet | `docs/plans/QUALITY-signed-in-routes-identity.md` |
-| Checked | main `6bc9aa234` (live web `d4bf1111f`, API `62eec4c47`), D-1078 |
+| Checked | main `17694c748` (live web `d4bf1111f`, API `62eec4c47`), D-1082 |
 | Depends on | none |
 
 ## Why
@@ -110,6 +110,21 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 - `docs/plans/QUALITY-ten.md` (`QUALITY-public-agent-read`), `docs/plans/QUALITY-newer-routes-identity.md`,
   D-528, D-443, D-430, D-153, D-437, D-434, D-200, D-085.
 
+## Re-sync (D-1082)
+
+Re-synced 22 Dec 2026 against main `17694c748`, D-1082 (D-202). Newer decisions read in full:
+
+- **D-1079 (`QUALITY-referrer-routes-identity`)** assigns `/queue`, `/referrer-home` and
+  `/referrer-setup` to the sibling row (PR #4560). This packet's route list excludes those three, so
+  the two rows do not overlap and this packet's list and fix are unchanged.
+- **D-1080 (`AGENT-ACT-quote`)** is the agent banded-quote read route; it does not touch the route
+  metadata, prerender snapshots, middleware or tests this packet owns. Unaffected.
+- **D-1081 (`REFER-password-reset-intent`)** is the referrer password-reset intent; it does not touch
+  the route metadata, prerender snapshots, middleware or tests this packet owns. Unaffected.
+- **D-1082** is this row's registration decision; its route list and fix match this packet. No change.
+
+No code, scope, owns or acceptance change; `syncedTo` set to `D-1082`.
+
 ## Status
 
-- QUALITY-signed-in-routes-identity: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- QUALITY-signed-in-routes-identity: todo — registered by CEO review (D-1082) — 2026-12-22; re-synced to D-1082.
