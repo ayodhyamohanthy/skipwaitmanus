@@ -35,6 +35,20 @@ const RETRY_SECONDS = 60;
 export const COMPANY_SEO_LOOKUP_DEADLINE_MS = 2_500;
 /** How long a document we already served may stand in for a lookup that ran past the deadline. */
 export const COMPANY_SEO_FALLBACK_MAX_AGE_MS = 5 * 60_000;
+
+/**
+ * D-1104: how much longer a lookup may run when this process has never served the page.
+ *
+ * The 2.5s deadline exists so a request answers inside the edge's patience, and it is right for a warm process:
+ * there is a page to fall back on. A cold process has nothing to fall back on, and its first lookup for a slug is
+ * the slow one - it reads the company's live board before it can write the document. On 22 Dec 2026 that read
+ * took longer than 2.5s on a container that had started 4m45s earlier, so `/api/company-seo/directory/biorender`
+ * answered 503 "Company pages are unavailable right now" for a company whose page was ready a second later
+ * (SKIPWAIT-BACKEND-3M, 603 events in 5 days, regressed after the morning's fix covered only the warm path).
+ * A 503 is an answer about us, not about the company, so a cold lookup gets this much longer to finish before
+ * anyone is told the pages are down.
+ */
+export const COMPANY_SEO_COLD_LOOKUP_GRACE_MS = 6_000;
 /** The directory is a slow-moving public index; reading all of it on every lookup was the slowness. */
 export const COMPANY_SEO_DIRECTORY_TTL_MS = 60_000;
 
@@ -139,8 +153,15 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_LOOKUP_DEADLINE_MS); });
     let answer: CompanySeoAnswer | "deadline";
+    const inFlight = deps.service().lookup(lookup);
     try {
-      answer = await Promise.race([deps.service().lookup(lookup), deadline]);
+      answer = await Promise.race([inFlight, deadline]);
+      // Nothing served for this page yet: a cold first lookup is still reading a live board, and the only honest
+      // alternative to waiting is telling a person our pages are down. Give it the cold grace before that.
+      if (answer === "deadline" && !lastServed.has(key)) {
+        const grace = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_COLD_LOOKUP_GRACE_MS); });
+        answer = await Promise.race([inFlight, grace]);
+      }
     } catch (error) {
       captureServerError(error, { route });
       answer = { kind: "unreadable" };
