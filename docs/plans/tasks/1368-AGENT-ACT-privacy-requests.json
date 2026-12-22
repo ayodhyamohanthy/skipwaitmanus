@@ -7,7 +7,7 @@
   "lane": "agent-act-privacy-requests",
   "branch": "agent/queue/agent-act-privacy-requests",
   "status": "todo",
-  "syncedTo": "D-1076",
+  "syncedTo": "D-1077",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
