@@ -7,7 +7,7 @@
   "lane": "agent-act-account-sessions",
   "branch": "agent/queue/agent-act-account-sessions",
   "status": "todo",
-  "syncedTo": "D-1067",
+  "syncedTo": "D-1073",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
