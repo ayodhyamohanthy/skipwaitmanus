@@ -31367,7 +31367,7 @@
       "tier": 2,
       "lane": "search-role-typos",
       "branch": "agent/queue/search-role-typos",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-999",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34843,14 +34843,14 @@
     },
     {
       "id": "REFER-verify-gate-copy",
-      "title": "The /referrer verify gate promises the resume and a forwardable note before acceptance: state the acceptance boundary truthfully (D-1022, D-019(e), D-153)",
+      "title": "The /referrer verify gate says 'Your name and resume' to the referrer: name the seeker's private documents (D-1022, D-019(e), D-153)",
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-verify-gate-copy.md",
       "tier": 2,
       "lane": "refer-verify-gate-copy",
-      "branch": "agent/queue/refer-verify-gate-copy",
-      "status": "done",
-      "syncedTo": "D-1022",
+      "branch": "agent/queue/refer-verify-gate-copy-seeker-20261222",
+      "status": "todo",
+      "syncedTo": "D-1117",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -34858,9 +34858,10 @@
         "client/src/components/referrerPrivacyCopy.test.tsx",
         "docs/plans/REFER-verify-gate-copy.md",
         "docs/plans/tasks/1353-REFER-verify-gate-copy.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/referrer/goalReferrer.verifyGate.test.tsx"
       ],
-      "note": "D-1022 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-019(e), D-012(3), D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (web 433200ca9, API 010c3e05d), signed in as an unverified account at 390, /referrer prints 'Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.' (client/src/pages/goal/referrer/GoalReferrer.tsx:86, the GoalVerifyGate rendered for access.status === 'unverified' at :458). The resume stays locked until the referrer accepts (D-019(e), D-012(3)): the queue detail says 'Resume and profile shared after acceptance' (client/src/pages/conversation/ReferrerConversation.tsx:376) and 'Identity and resume are shared after you accept' (client/src/pages/MyCompanyInbox.tsx:504), and the sign-in copy was already corrected by UI-referrer-privacy-copy (packet docs/plans/UI-referrer-privacy-copy.md) to 'You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.' (client/src/pages/goal/referrer/GoalOtpSignIn.tsx:117); the regression client/src/components/referrerPrivacyCopy.test.tsx:64-66 covers only ReferrerOtpSignIn, WorkEmailSignIn and GoalOtpSignIn, not GoalReferrer, so the same promise survived on the verify gate. Fix per packet docs/plans/REFER-verify-gate-copy.md: replace the gate sentence with the truthful boundary — the role and note can be reviewed before choosing, the seeker's name and resume stay hidden until the referrer accepts, and resume access after acceptance needs active document access; never promise a forwardable packet before the server supplies it; keep the /verify link, layout, Goal primitives and every handler unchanged; extend the privacy-copy regression to the gate, red-first. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/REFER-verify-gate-copy.md."
+      "note": "22 Dec 2026 execution correction under existing D-1022, not a new decision: reopen this row in its original FIFO slot. Original runtime 8f050ba79 landed in PR #4401 (merge 8a4b917dc); PR #4415 (merge 4485ff6d8) later carried the done marker; both merges are ancestors of base b61c9ccf5. Primary observed sanitized /referrer gate DOM in personal signed-in/unverified access at 390x844 and 1280x900, web c8eaf4028dacfcb8a9fbb4b6d21ae2c39ee26739: 'Your name and resume stay hidden until you accept.' Source client/src/pages/goal/referrer/GoalReferrer.tsx:92 and focused sibling client/src/pages/goal/referrer/goalReferrer.verifyGate.test.tsx:15 pin that wrong subject. D-1022 requires 'The seeker's name and resume stay hidden until you accept.' Make exact seeker-subject and negative 'Your name and resume' checks red-first; preserve role/note wording, the full active-document-access sentence, /verify and encoded company-query semantics, layout and handlers. Checked newer decisions through D-1117; D-1096 leaves the row migration deferred. Correction rated 7/10: trust wording, not an access defect; no measured conversion effect or P0/P1 priority override (D-509). Docs-only registration, not a runtime landing; remaining correction not built and live acceptance unverified. DOM observation is not visual acceptance or completed referrer review/accept proof; publish no personal data or identity-bearing captures. No auth, privacy-access, legal, money or other behavior change. Packet docs/plans/REFER-verify-gate-copy.md."
     },
     {
       "id": "REFER-queue-pass-sheet-radiogroup",
@@ -36108,7 +36109,7 @@
       "tier": 2,
       "lane": "ask-role-title-slogan",
       "branch": "agent/queue/ask-role-title-slogan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1104",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36170,7 +36171,7 @@
       "tier": 2,
       "lane": "p0-sw-cached-404",
       "branch": "agent/queue/p0-sw-cached-404",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1117",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36182,6 +36183,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey search/request; D-1110, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 0e5275f78) in a browser with the service worker registered, cache skipwait-shell-0e5275f78 holds 404 responses for /assets/jobLocation-CsW8E05S.js and /assets/CookieConsent-CNrvprjp.js; /jobs, /ask, /explore/stripe and /explore/cambly render the error boundary Something went wrong. while /plans renders; curl of the chunk answers 200 (1027 bytes) and a cache-busted fetch answers 200 (1025 bytes), the plain fetch answers 404 with an 80537-byte body; code read main aa4172aa2: client/public/sw.js:7-9 caches every /assets/ response including 404s and serves caches.match first, so a transient 404 during a deploy is served cache-first for the rest of the build; lazyWithReload's one reload gets the same cached 404. No open row or PR covers the worker cache (board and open PRs checked 22 Dec 2026). Fix per packet docs/plans/P0-sw-cached-404.md: cache an /assets/ response only when response.ok, serve a cached entry only when cached.ok, delete non-OK entries on activate; red-first client/src/lib/swCache.test.ts; live check that /jobs, /ask and /explore/<company> render after deploy. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/P0-sw-cached-404.md."
+    },
+    {
+      "id": "EXPLORE-company-touch-targets",
+      "title": "The company page's Company dashboard and Work at <Company>? Verify your work email links are below the 44x44 phone target rule: 128x16 and 235x20 at 390 and 320, and the demand-line/list verify links use the same bare text-link class (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-company-touch-targets.md",
+      "tier": 2,
+      "lane": "explore-company-touch-targets",
+      "branch": "agent/queue/explore-company-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1092",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/components/demand/CompanyDemandLine.tsx",
+        "client/src/components/demand/CompanyDemandList.tsx",
+        "client/src/pages/explore/companyTouchTargets.test.tsx",
+        "design/goal-ui/captures/explore-company-touch-targets/",
+        "docs/plans/EXPLORE-company-touch-targets.md",
+        "docs/plans/tasks/1381-EXPLORE-company-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
     }
   ]
 }
