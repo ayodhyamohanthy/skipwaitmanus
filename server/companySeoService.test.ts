@@ -127,19 +127,6 @@ function documentOf(answer: Awaited<ReturnType<ReturnType<typeof createCompanySe
 }
 
 describe("directory company documents", () => {
-  it("confirms a cached directory miss with one fresh read, so a company added since the cache was read is never answered not_found", async () => {
-    const freshDomains = [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true), domain(9, "newco.com", true)];
-    const h = harness({ source: null, view: () => directory(), freshView: () => directory({ extra: [company(9, "new-co", "New Co")], domains: freshDomains }) });
-    expect(await h.service.lookup(dir("cedar-labs"))).toMatchObject({ kind: "document", status: 200 });
-    expect(h.deps.loadDirectoryFresh).not.toHaveBeenCalled();
-    const added = await h.service.lookup(dir("new-co"));
-    expect(added.kind).toBe("document");
-    expect(added.kind === "document" ? added.document.state : null).not.toBe("not_found");
-    expect(h.deps.loadDirectoryFresh).toHaveBeenCalledTimes(1);
-    expect(await h.service.lookup(dir("no-such-company"))).toMatchObject({ kind: "document", status: 404 });
-    expect(h.deps.loadDirectoryFresh).toHaveBeenCalledTimes(2);
-  });
-
   it("publishes only unclosed jobs of the exact selected verified source, with fresh presence and demand and no private field", async () => {
     const h = harness({ demandPeople: 4, jobs: [catalogJob(1), catalogJob(2), catalogJob(3, { closedAt: iso(T0 - HOUR) }), catalogJob(4, { sourceId: 71 }), catalogJob(5, { companyId: 9 }), catalogJob(6, { applyUrl: "https://elsewhere.example.org/jobs/6" })] });
     const answer = await h.service.lookup(dir("cedar-labs"));
@@ -244,6 +231,24 @@ describe("directory company documents", () => {
     const ambiguous = harness({ view: () => directory({ extra: [company(9, "cedar-copy", "Cedar Copy")], domains: [domain(7, "cedar-labs.com", true), domain(9, "cedar-copy.com", true), domain(9, "cedarlabs.io", false), domain(7, "cedarlabs.io", false)] }) });
     expect(await ambiguous.service.lookup(world("cedarlabs.io"))).toMatchObject({ status: 404 });
     expect(h.memory.rows.size).toBe(0);
+  });
+
+  it("P0-company-seo-directory-cache: re-reads the directory fresh when the cached view misses a newly listed company", async () => {
+    const freshView = directory({ extra: [company(9, "new-co", "New Co")], domains: [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true), domain(9, "new-co.com", true)] });
+    let freshLoads = 0;
+    const h = harness({ view: () => directory(), freshView: () => { freshLoads += 1; return freshView; } });
+    const answer = await h.service.lookup(dir("new-co"));
+    expect(freshLoads).toBe(1);
+    expect(answer).toMatchObject({ kind: "document", status: 503, document: { state: "unavailable", name: "New Co" } });
+    expect(documentOf(answer).state).not.toBe("not_found");
+  });
+
+  it("P0-company-seo-directory-cache: still answers not_found when the fresh directory also lacks the company", async () => {
+    let freshLoads = 0;
+    const h = harness({ view: () => directory(), freshView: () => { freshLoads += 1; return directory(); } });
+    const answer = await h.service.lookup(dir("nobody-here"));
+    expect(freshLoads).toBe(1);
+    expect(answer).toMatchObject({ kind: "document", status: 404, document: { state: "not_found" } });
   });
 
   it("re-resolves visibility on read: a company hidden after publishing is 404 and leaves the feed", async () => {
