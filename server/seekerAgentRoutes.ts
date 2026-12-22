@@ -127,6 +127,7 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentTrustScoreResponseSchema,
   agentSubscriptionCancelResponseSchema,
   agentSupplyRewardsResponseSchema,
   agentVerifiedHistoryResponseSchema,
@@ -144,6 +145,8 @@ import {
   type AgentCompanyAlertView,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
+import type { TwoSidedScoringSummaryResult } from "./twoSidedScoringService";
 import type { SupplyRewardSummary } from "../shared/supplyReward";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
@@ -736,6 +739,17 @@ export type SeekerAgentRouteDeps = {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
   };
+  /**
+   * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
+   * the same two-sided scoring service, canonical person, bands and checks the person's own
+   * `/api/trust/score-summary` route uses, always on the grant owner's user id. Optional so an
+   * older caller answers 503 until wired.
+   */
+  trustScore?: {
+    getScoreSummary: (userId: number) => Promise<TwoSidedScoringSummaryResult>;
+  };
+  /** D-443 (2), AGENT-ACT-trust-score: defaults to the live TRUST_SCORING_ENABLED rollback switch. */
+  trustScoreEnabled?: () => boolean;
   /**
    * D-443 (2), D-1007 (AGENT-ACT-best-bets): the grant owner's own deterministic best bets
    * (`getBestBets` in server/bestBets.ts), the same ranked list and strict response the person's
@@ -4930,6 +4944,41 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-trust-score (D-443 (2)): the grant owner's own private referral score ----
+  // Same two-sided scoring service, canonical person, bands and checks as the person's
+  // /api/trust/score-summary route. Any live grant reads the grant owner's own seeker block only;
+  // the referrer block stays in the person's signed-in session; nothing is sent, spent or
+  // recomputed; the audit detail never records a score, ratio, check or summary.
+  const trustScoreLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const trustScoreOn = () => (deps.trustScoreEnabled ? deps.trustScoreEnabled() : TRUST_SCORING_ENABLED);
+
+  app.get("/api/agent/v1/trust-score", trustScoreLimit, async (req, res) => {
+    const action = "agent.trust_score_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!trustScoreOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.trustScore) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.trustScoreUnavailable });
+    }
+    try {
+      const result = await deps.trustScore.getScoreSummary(grant.userId);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not available" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.trustScoreNotAvailable });
+      }
+      const view = agentTrustScoreResponseSchema.parse({ enabled: true, seeker: result.summary.seeker });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.trustScoreUnavailable });
     }
   });
 
