@@ -50,7 +50,7 @@ jobs:
   # DEPLOY-tip-only: a push to main starts one run per commit, and this workflow
   # runs serially (concurrency: deploy-api, cancel-in-progress: false), so with
   # several merges a minute every queued run did a full typecheck, build,
-  # two-phase Cloudflare deploy and release verification of its own older commit
+  # gated Cloudflare deploy and release verification of its own older commit
   # while production trailed main by about half an hour (19 Dec 2026: /api/health
   # on 9f66257c0, main on b4454422).
   #
@@ -418,7 +418,7 @@ jobs:
       - name: Deploy container image + worker
         id: deploy
         if: steps.changes.outputs.classification == 'runtime'
-        run: bash scripts/deploy-cloudflare-two-phase.sh
+        run: bash scripts/deploy-cloudflare-gated.sh
         env:
           NEWDB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
           NEWDB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
