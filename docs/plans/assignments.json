@@ -36404,7 +36404,7 @@
       "tier": 2,
       "lane": "ci-deploy-head-move",
       "branch": "agent/queue/ci-deploy-head-move",
-      "status": "in_progress",
+      "status": "in-review",
       "syncedTo": "D-1130",
       "dependsOn": [],
       "epic": "CI",
