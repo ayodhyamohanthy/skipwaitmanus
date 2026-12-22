@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseDecisionFile, mergeDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -1559,6 +1559,13 @@ async function state({ withRelease = false } = {}) {
   if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  // PROCESS-decisions-files (docs/decisions/README.md): the oldest rows live in docs/decisions/D-<id>.md, read with
+  // the table from the same pinned commit, so a row's syncedTo still finds its decision and the newest decision is
+  // the newest across both. A missing directory names no files; an unreadable file names no decision.
+  const decisionPaths = (tryGit("ls-tree", "-r", "--name-only", listCommit, "docs/decisions") ?? "")
+    .split("\n").filter(path => /^docs\/decisions\/D-\d+\.md$/.test(path));
+  const decisionFiles = decisionPaths.map(path => parseDecisionFile(tryGit("show", `${listCommit}:${path}`))).filter(Boolean);
+  register = mergeDecisionRegister(register, decisionFiles);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from

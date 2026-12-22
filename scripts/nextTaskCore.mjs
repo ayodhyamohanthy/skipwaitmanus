@@ -957,6 +957,44 @@ export function parseDecisionRegister(markdown) {
   return entries;
 }
 
+/**
+ * PROCESS-decisions-files (docs/decisions/README.md): the oldest rows move out of the shared table into
+ * `docs/decisions/D-<id>.md`, four front-matter fields (id, date, status, affects) and a body whose first bold
+ * line is the decision. Read one into the same { id, number, date, title, affects } shape as a table row; null
+ * when the text is not a decision file (so an unreadable or unrelated file names no decision).
+ */
+export function parseDecisionFile(text) {
+  const lines = String(text ?? "").split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") return null;
+  const end = lines.findIndex((line, i) => i > 0 && line.trim() === "---");
+  if (end < 0) return null;
+  const meta = {};
+  for (const line of lines.slice(1, end)) {
+    const match = /^([A-Za-z]+):\s*(.*)$/.exec(line);
+    if (match) meta[match[1].toLowerCase()] = match[2].trim();
+  }
+  const id = meta.id ?? "";
+  if (!/^D-\d{3,}$/.test(id)) return null;
+  const date = meta.date ?? "";
+  if (!REGISTER_DATE.test(date)) return null;
+  const body = lines.slice(end + 1).join("\n");
+  const bold = /\*\*([\s\S]+?)\*\*/.exec(body)?.[1];
+  const title = stripInlineMarkdown(bold ?? body.trim().split(/\r?\n/)[0] ?? "").slice(0, TITLE_MAX);
+  if (!title) return null;
+  return { id, number: Number(id.slice(2)), date, title, affects: parseAffects(meta.affects ?? "") };
+}
+
+/**
+ * The table's rows and the decision files' entries as one register in ID order. A duplicate id keeps the table
+ * row (the table is the source for the rows still in it); a file that names an id already in the table is ignored.
+ */
+export function mergeDecisionRegister(entries, fileEntries = []) {
+  const byId = new Map();
+  for (const entry of entries ?? []) byId.set(entry.id, entry);
+  for (const entry of fileEntries ?? []) if (entry && !byId.has(entry.id)) byId.set(entry.id, entry);
+  return [...byId.values()].sort((a, b) => a.number - b.number);
+}
+
 /** Every problem with the task list, or [] when it is valid. register: parseDecisionRegister output. */
 export function validateAssignments(doc, packetExists, register = null) {
   const errors = [];

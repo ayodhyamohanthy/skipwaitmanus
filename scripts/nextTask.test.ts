@@ -2,13 +2,13 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseDecisionFile, mergeDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
@@ -17,7 +17,11 @@ import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
 const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+const decisionDir = path.join(root, "docs/decisions");
+const decisionFileEntries = existsSync(decisionDir)
+  ? readdirSync(decisionDir).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(decisionDir, name), "utf8"))).filter(Boolean)
+  : [];
+const realRegister = mergeDecisionRegister(parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")), decisionFileEntries);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;
@@ -2177,6 +2181,49 @@ describe("D-202: reading the decision register", () => {
     expect(register[1].affects).toEqual(["A"]);
     expect(() => parseDecisionRegister("| D-10 | 2026-10-01 | **Ten** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
     expect(() => parseDecisionRegister("| D-abc | 2026-10-01 | **Bad** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+  });
+});
+
+describe("PROCESS-decisions-files: the picker reads the decision files beside the table", () => {
+  const file = (id: string, date: string, title: string, affects = "—") =>
+    `---\nid: ${id}\ndate: ${date}\nstatus: active\naffects: ${affects}\n---\n**${title}**\n\nBody text.\n`;
+
+  it("reads a decision file into the register entry shape", () => {
+    const entry = parseDecisionFile(file("D-082", "2026-10-20", "Nothing reaches `main` unless everything is green."));
+    expect(entry).toMatchObject({ id: "D-082", number: 82, date: "2026-10-20" });
+    expect(entry?.title).toBe("Nothing reaches main unless everything is green.");
+    expect(entry?.affects).toBeNull();
+  });
+
+  it("reads the Affects tasks trailer from a file's affects field and ignores prose", () => {
+    expect(parseDecisionFile(file("D-010", "2026-10-09", "Ten", "Affects tasks: A, B. Docs: docs/x.md"))?.affects).toEqual(["A", "B"]);
+    expect(parseDecisionFile(file("D-011", "2026-10-09", "Eleven", "Affects `AGENTS.md` and D-003"))?.affects).toBeNull();
+  });
+
+  it("returns null for text that is not a decision file", () => {
+    expect(parseDecisionFile("")).toBeNull();
+    expect(parseDecisionFile("# not a decision")).toBeNull();
+    expect(parseDecisionFile("---\nid: D-12\ndate: 2026-10-09\n---\n**Bad**\n")).toBeNull();
+    expect(parseDecisionFile("---\nid: D-012\ndate: October\n---\n**Bad**\n")).toBeNull();
+    expect(parseDecisionFile("---\nid: D-012\ndate: 2026-10-09\n---\nno title\n")?.title).toBe("no title");
+  });
+
+  it("merges the table and the files in ID order, keeping the table row on a duplicate id", () => {
+    const table = parseDecisionRegister([
+      "| D-200 | 2026-10-24 | **Two hundred** | e | — | adopted |",
+      "| D-082 | 2026-10-20 | **Table row** | e | — | adopted |",
+    ].join("\n"));
+    const files = [parseDecisionFile(file("D-082", "2026-10-20", "File row")), parseDecisionFile(file("D-001", "2026-10-09", "One"))];
+    const merged = mergeDecisionRegister(table, files);
+    expect(merged.map(e => e.id)).toEqual(["D-001", "D-082", "D-200"]);
+    expect(merged.find(e => e.id === "D-082")?.title).toBe("Table row");
+  });
+
+  it("finds a moved decision's id for a row's syncedTo (the D-082 case)", () => {
+    const table = parseDecisionRegister("| D-200 | 2026-10-24 | **Two hundred** | e | — | adopted |");
+    const merged = mergeDecisionRegister(table, [parseDecisionFile(file("D-082", "2026-10-20", "Nothing reaches main"))]);
+    const errors = validateAssignments({ version: 1, repo: "o/r", tasks: [task("A", { syncedTo: "D-082" })] }, exists, merged);
+    expect(errors).toEqual([]);
   });
 });
 
