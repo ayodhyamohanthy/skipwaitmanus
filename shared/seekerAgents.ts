@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { BandedAskQuote } from "./acceptedAskCost";
+import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
@@ -677,6 +677,21 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-quote: the pre-send quote an agent reads for a job link, catalog job or
+ * opportunity — the same strict `bandedAskQuoteSchema` the person's ask form shows when banded
+ * sales is on, and the legacy `{ level, cost, totalAvailable, shortfall }` shape otherwise.
+ */
+export const agentLegacyAskQuoteSchema = z.strictObject({
+  level: z.number().int().min(1).max(10),
+  cost: z.number().int().min(1),
+  totalAvailable: z.number().int().min(0).nullable(),
+  shortfall: z.number().int().min(0).nullable(),
+});
+export type AgentLegacyAskQuote = z.infer<typeof agentLegacyAskQuoteSchema>;
+export const agentAskQuoteResponseSchema = z.union([bandedAskQuoteSchema, agentLegacyAskQuoteSchema]);
+export type AgentAskQuoteResponse = z.infer<typeof agentAskQuoteResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
  * route lists them — the same device label and timestamps the Settings page shows, never a
  * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
@@ -861,4 +876,8 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), AGENT-ACT-quote: the quote needs a job link, a catalog job or an opportunity. */
+  quoteTarget: "Give a job link, a catalog job or an opportunity to quote",
+  /** D-443 (2), AGENT-ACT-quote: the same retryable sentence the person's quote route answers. */
+  quoteUnavailable: "We could not price this referral request just now. Try again in a moment.",
 } as const;
