@@ -33072,7 +33072,7 @@
       "tier": 2,
       "lane": "p0-deploy-api-workflow-assert",
       "branch": "agent/queue/p0-deploy-api-workflow-assert",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-932",
       "dependsOn": [],
       "epic": "QUEUE",
