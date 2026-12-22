@@ -116,17 +116,17 @@ describe("/refer, the referrer's door", () => {
     expect(screen.getByTestId("refer-request-outcome").textContent).toBe(REFER_DOOR.art.passed);
   });
 
-  it("prints the five employer-rules points word for word, each behind a closed mark", () => {
+  it("prints the five employer-rules points word for word, all of them open (owner, 22 Dec 2026)", () => {
     render(<ReferDoor />);
     const facts = screen.getByTestId("refer-facts");
-    const details = Array.from(facts.querySelectorAll("details"));
-    expect(details).toHaveLength(EMPLOYER_RULES_POINTS.length);
+    // Open, not collapsed: a person arriving anxious must not have to click five times for the reassurance.
+    expect(facts.querySelectorAll("details")).toHaveLength(0);
+    const items = Array.from(facts.querySelectorAll("li"));
+    expect(items).toHaveLength(EMPLOYER_RULES_POINTS.length);
     EMPLOYER_RULES_POINTS.forEach((point, index) => {
-      const mark = details[index]!;
-      expect(mark.open).toBe(false);
-      expect(mark.querySelector("summary")?.textContent).toBe(point.title);
-      // The sentence is in the HTML even while the mark is closed (D-443).
-      expect(mark.textContent).toContain(point.body);
+      const item = items[index]!;
+      expect(item.textContent).toContain(point.title);
+      expect(item.textContent).toContain(point.body);
     });
   });
 
