@@ -31,7 +31,9 @@ export function ReferDoorBand() {
 
       <div className="mt-8 border-t border-g-hairline pt-6">
         <h3 className="text-g-label text-g-ink-2">{REFER_DOOR.band.factsLabel}</h3>
-        <ul data-testid="refer-facts" className="mt-3 grid gap-5 gdesk:grid-cols-5 gdesk:gap-6">
+        {/* Two columns, not five (owner, 22 Dec 2026): the page's reading column gives five columns about 110px each,
+            which turns every point into four-word fragments. Two columns keeps a line length a person can read. */}
+        <ul data-testid="refer-facts" className="mt-3 grid gap-5 gdesk:grid-cols-2 gdesk:gap-x-10">
           {EMPLOYER_RULES_POINTS.map(point => (
             <li key={point.title} className="min-w-0">
               <p className="flex items-start gap-2 text-g-label text-g-ink">
