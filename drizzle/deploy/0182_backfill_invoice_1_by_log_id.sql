@@ -32,7 +32,12 @@ SELECT
       )
     )
   ),
-  'pending', 'never_submitted', 0, NOW(3), NOW(3), a.createdAt
+  'pending', 'never_submitted', 0,
+  -- A backfilled row goes to the reconciler first, not to a founder's inbox. The retry job emails a pending row once it
+  -- is due, and an invoice we already understand does not need that email; two hours is two hourly reconciler sweeps,
+  -- after which a row that is still parked is a genuine difference and does deserve a person. The reconciler reads by
+  -- status, not by nextAttemptAt, so it answers this row on its next sweep regardless of this wait.
+  DATE_ADD(NOW(3), INTERVAL 2 HOUR), NOW(3), a.createdAt
 FROM `operationalActivityLogs` a
 WHERE a.id = 216412
   AND a.action = 'billing.payment_unmatched'
