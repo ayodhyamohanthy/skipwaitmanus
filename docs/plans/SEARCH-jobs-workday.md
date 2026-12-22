@@ -1,6 +1,6 @@
 # SEARCH-jobs-workday
 
-Status: `todo` — registered 22 Dec 2026 from issue #4521, the Workday adapter.
+Status: `done` — retired 22 Dec 2026 by D-1096 under D-469 (Workday is not read; the reader stays on main dark with no tenant admitted; reopen only on new evidence recorded as a new decision).
 
 ## What
 
@@ -37,3 +37,12 @@ truncated list when the budget runs out.
 ## Acceptance
 
 Nothing is done until the acceptance run passes. A throttled probe is not a failed acceptance and it is not a pass.
+
+## Ruling (D-1096)
+
+Retired under D-469 (22 Dec 2026): Workday job boards are not read by any endpoint, crawler or proxy, and the measured
+endpoint is not the new evidence D-469 (4) requires (Workday publishing terms or a documented feed that permits
+automated reading, recorded as a new decision). The block report `96e724bba` stands: PR #4548 is superseded by merged
+PR #4570 (`5a53adf04`), the reader is on main with `ADMITTED_WORKDAY_TARGETS = []`, and Cloudflare answers
+`429 cf-mitigated: challenge` to the Node client (D-452 (4) forbids evading). Do not merge PR #4548. No runtime,
+switch, schema, migration, price, money, login, identity, privacy, legal or ranking-order change.

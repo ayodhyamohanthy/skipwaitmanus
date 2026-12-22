@@ -35521,10 +35521,10 @@
       "tier": 2,
       "lane": "search-jobs-workday",
       "branch": "agent/queue/search-jobs-workday",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
-      "syncedTo": "D-1073",
-      "note": "Issue #4521. Accenture alone has 94 India-located design postings readable over plain HTTP (measured 22 Dec 2026, six pages of 20 for searchText design: 120 scanned, 90 India-located by my own read, total 2000 which is the board cap, not a count). The provider is behind Cloudflare and rate-limits a short window per client - six pages fine at 06:23, seven in a row earned a 429 at 07:01 - so the reader spaces requests per host and holds a per-sweep page budget. Order: Accenture end to end first (count against the portal, seeker page, a posting opening through to Accenture with its title and India location from the posting page's JSON-LD), then the five zero-job Workday employers each with its own robots read, then Expedia with its site name read from its own careers page."
+      "syncedTo": "D-1096",
+      "note": "Retired by D-1096 (22 Dec 2026) under D-469: Workday job boards are not read by any endpoint, crawler or proxy; the reader on main stays dark with ADMITTED_WORKDAY_TARGETS=[] (no tenant admitted) and PR #4548 is superseded by merged PR #4570 (5a53adf04) and must not be merged. Reopen only on new evidence (Workday publishing terms or a documented feed that permits automated reading) recorded as a new decision. No build, switch or release."
     },
     {
       "id": "AGENT-ACT-verified-history",
