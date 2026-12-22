@@ -160,6 +160,7 @@ import { PaymentReviewRefusedError, closeRefundedPaymentReviewTx } from "./payme
 import { PAYMENT_REVIEW_NOTE_MAX, paymentReviewKind, paymentReviewRefusal, type PaymentReviewDecision, type PaymentReviewOutcome, type RefundReviewReason } from "../shared/paymentReview";
 import { recordPaidEvidenceTx, recordedRefundsCoverPaymentTx, refundEventRecordedTx, settleRefundOfNonCreditedPaymentTx, summariseRecordedRefunds } from "./paymentRefundEvents";
 import { validateOpportunityTargetUrl } from "./opportunityTargetUrl";
+import { employerPostingDomain, readEmployerPosting } from "./employerPosting";
 import { publicDisplayNameOf, publicFirstNameOf } from "./publicName";
 import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
@@ -8277,6 +8278,35 @@ export async function listEmployerOpportunities(userId: number) {
   const rows = await db.select({ id: companyOpportunities.id, companyDomain: companyOpportunities.companyDomain, kind: companyOpportunities.kind, roleTitle: companyOpportunities.roleTitle, location: companyOpportunities.location, compensation: companyOpportunities.compensation, isActive: companyOpportunities.isActive, sponsoredTier: companyOpportunities.sponsoredTier, sponsoredUntil: companyOpportunities.sponsoredUntil, createdAt: companyOpportunities.createdAt }).from(companyOpportunities).where(eq(companyOpportunities.ownerId, userId)).orderBy(desc(companyOpportunities.createdAt)).limit(50);
   const now = Date.now();
   return rows.map(row => ({ ...row, isSponsored: Boolean(row.sponsoredUntil && row.sponsoredUntil.getTime() > now) }));
+}
+
+/**
+ * EMPLOYER-post-urgent-role: an approved employer account posts an urgent
+ * (hiring_now) role. Publishing an opportunity used to require a personal
+ * verified work email, so an approved employer had no way to post at all; the
+ * approved employer account is the authority here, and its directory identity
+ * names the company (server/employerPosting.ts). The role link is validated
+ * against that company's domains, and the posting allowance and expiry clock
+ * are the ones an employee post uses (D-022). A paid placement still buys no
+ * priority (D-040).
+ */
+export async function publishEmployerOpportunity(userId: number, body: unknown) {
+  const parsed = readEmployerPosting(body);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const account = (await db.select({ companyName: employerAccounts.companyName, billingEmail: employerAccounts.billingEmail, approvalStatus: employerAccounts.approvalStatus }).from(employerAccounts).where(eq(employerAccounts.userId, userId)).limit(1))[0];
+  if (!account || account.approvalStatus !== "approved") throw new Error("Employer access is required");
+  const identity = { companyName: account.companyName, billingEmail: account.billingEmail };
+  const company = employerPostingDomain(identity, await resolveEmployerDirectoryCompany(db, identity));
+  if (!company.ok) throw new Error(company.error);
+  const family = await resolveListedCompanyDomainFamily(db, company.domain);
+  const targetRoleUrl = await validateOpportunityTargetUrl(parsed.value.targetRoleUrl, family.domains.length ? family.domains : [company.domain], resolveEmployerDomainFromTargetUrl);
+  const [openRow] = await db.select({ n: count() }).from(companyOpportunities).where(and(eq(companyOpportunities.ownerId, userId), liveOpportunityCondition()));
+  const [dayRow] = await db.select({ n: count() }).from(companyOpportunities).where(and(eq(companyOpportunities.ownerId, userId), gt(companyOpportunities.createdAt, new Date(Date.now() - 86_400_000))));
+  const blocked = checkPostingAllowance({ openCount: Number(openRow?.n ?? 0), lastDayCount: Number(dayRow?.n ?? 0) });
+  if (blocked) throw new Error(blocked);
+  const result = await db.insert(companyOpportunities).values({ ownerId: userId, companyDomain: family.primaryDomain, kind: "hiring_now", roleTitle: parsed.value.roleTitle, targetRoleUrl, location: parsed.value.location, compensation: parsed.value.compensation, isActive: true, showPosterFirstName: false, expiresAt: opportunityWindowEnd(Date.now()) });
+  return { id: Number(result[0].insertId), companyDomain: family.primaryDomain, kind: "hiring_now" as const, roleTitle: parsed.value.roleTitle, location: parsed.value.location, compensation: parsed.value.compensation };
 }
 
 // D-040: a paid placement never buys priority. Employee posts stay newest-first
