@@ -35347,7 +35347,7 @@
       "lane": "agent-act-account-sessions",
       "branch": "agent/queue/agent-act-account-sessions",
       "status": "done",
-      "syncedTo": "D-1074",
+      "syncedTo": "D-1076",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
