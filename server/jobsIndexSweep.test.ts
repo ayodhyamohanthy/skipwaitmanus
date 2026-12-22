@@ -237,6 +237,42 @@ describe("bounded worldwide jobs-index sweep", () => {
       await expect(sweep(run)).resolves.toMatchObject({ processed: 3, added: 2 });
       expect(indexed).toEqual([acme.domain, beta.domain, gamma.domain]);
     });
+
+    it("keeps seed order when a throttle stops the ladder before a recorded reach pick starts", async () => {
+      const fam = { name: "Fam", domain: "famapp.in" };
+      const seed = [gamma, delta, fam, beta];
+      const meter = createReadMeter();
+      const fake = store({
+        listReachCandidates: async () => [as(acme, "reach"), as(fam, "reach", false)],
+        listCoveredDomains: async domains => new Set(domains.filter(domain => domain === gamma.domain)),
+        listRecordedChecked: async () => new Set([delta.domain]),
+      });
+      const indexed: [string, string, number | undefined][] = [];
+      const sweep = sweepOf({
+        enabled: () => true, concurrency: 1, meter, store: fake, discoverySource: null,
+        seed, recordedBoards: new Set(seed.map(company => company.domain)), recordedLaneLimit: 1,
+        indexCandidate: async (candidate, _now, context) => {
+          indexed.push([candidate.domain, context.origin ?? "", context.dailyLimit]);
+          if (candidate.domain === acme.domain) { meter.record("throttled"); return { status: "unavailable" }; }
+          return { status: "added" };
+        },
+      });
+      await expect(sweep(run)).resolves.toEqual({ processed: 2, added: 1, failed: 0 });
+      expect(indexed).toEqual([[acme.domain, "reach", JOBS_INDEX_DAILY_ADDITION_LIMIT], [fam.domain, "seed", JOBS_INDEX_CAP_CEILING]]);
+      expect(fake.laneChecks).toEqual([fam.domain]);
+    });
+
+    it("does not retry a failed reach check or spend the next seed's lane slot on it", async () => {
+      const fake = store({ listReachCandidates: async () => [as(beta, "reach")] });
+      const indexCandidate = vi.fn(added).mockRejectedValueOnce(new Error("check failed"));
+      const sweep = sweepOf({
+        enabled: () => true, concurrency: 1, store: fake, discoverySource: null, indexCandidate,
+        seed: [beta, gamma], recordedBoards: recorded, recordedLaneLimit: 1,
+      });
+      await expect(sweep(run)).resolves.toMatchObject({ processed: 2, added: 1, failed: 1 });
+      expect(indexCandidate).toHaveBeenNthCalledWith(1, beta, new Date(T0), { origin: "reach", nameTrusted: true, dailyLimit: JOBS_INDEX_DAILY_ADDITION_LIMIT });
+      expect(fake.laneChecks).toEqual([gamma.domain]);
+    });
   });
 
   it("never runs more checks at once than could still be additions under the cap", async () => {

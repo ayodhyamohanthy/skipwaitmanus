@@ -5,8 +5,8 @@
 // D-423 company lookup's exact official-domain match. The daily cap comes from the D-465 (5) ladder (200, then
 // 1,000, then 5,000), read from durable run rows; each run checks enough companies for that cap within two
 // minutes and records its reads. Board reads honour each host's robots.txt (and its crawl delay) for the named
-// user agent, go one at a time per host, and a 429 or 403 leaves the host alone for an hour and ends the run's
-// new checks (D-452 (4)). A company's answer is cached (not proven: 30 days; unreachable: a day). Off while
+// user agent, go one at a time per host, and a 429 or 403 leaves the host alone for an hour and ends that phase's
+// new checks (D-452 (4), D-749). A company's answer is cached (not proven: 30 days; unreachable: a day). Off while
 // JOBS_INDEX_ENABLED is false.
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -343,7 +343,7 @@ export type JobsIndexSweepDeps = {
   /** Discovery candidates join only while BOARD_DISCOVERY_ENABLED is on (D-465 §7); off means zero reads. */
   discoverySource?: DiscoveryIndexSource | null;
   discoveryEnabled?: () => boolean;
-  /** D-607: seed domains whose proven board is recorded; they are checked in the recorded lane only. */
+  /** D-607: seed domains checked in the recorded lane unless a higher-priority source already tried them. */
   recordedBoards?: ReadonlySet<string>;
   recordedLaneLimit?: number;
 };
@@ -394,7 +394,6 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     meter.reset();
 
     const checked = await store.listRecentlyChecked(context.nowMs);
-    const laneChecked = await store.listRecordedChecked(context.nowMs);
     const picked: SweepItem[] = [];
     const seen = new Set<string>();
     const sinceDay = new Date(context.nowMs - JOBS_INDEX_REACH_DAYS * DAY_MS).toISOString().slice(0, 10);
@@ -436,25 +435,6 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     }
     await pickSource(() => store.listDirectoryGaps(JOBS_INDEX_CANDIDATE_LIMIT));
     await pickSource(async () => seed.filter(company => !recordedBoards.has(company.domain)).map(company => ({ ...company, origin: "seed" as const, nameTrusted: true })));
-    // D-607: the recorded lane, picked after the usual sources and checked against the ceiling, not the ladder.
-    const lane: SweepItem[] = [];
-    if (laneRemaining > 0) {
-      const fresh = seed.filter(company => recordedBoards.has(company.domain) && !seen.has(company.domain) && !laneChecked.has(company.domain)
-        && jobsIndexCandidateSchema.safeParse({ name: company.name, domain: company.domain }).success);
-      const head = fresh.slice(0, recordedLaneLimit * 4);
-      const covered = head.length > 0 ? await store.listCoveredDomains(head.map(company => company.domain)) : new Set<string>();
-      for (const company of head) {
-        if (lane.length >= recordedLaneLimit) break;
-        seen.add(company.domain);
-        if (!covered.has(company.domain)) lane.push({ kind: "candidate", candidate: { ...company, origin: "seed", nameTrusted: true }, lane: true });
-      }
-    }
-    // D-608: the proofed discovery boards follow the recorded seed boards in the same lane and its limit.
-    for (const item of laneDiscovery) {
-      if (lane.length >= recordedLaneLimit) break;
-      lane.push(item);
-    }
-    if (remaining <= 0 && lane.length === 0) return { processed: 0, added: 0, failed: 0, skipped: "daily_cap" };
 
     const started = clock();
     const now = new Date(context.nowMs);
@@ -503,13 +483,37 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     // Start a check only while every running one could still be an addition inside today's cap, and none
     // after a host answered 429 or 403 this run (D-452 (4): back off, never push through).
     const running = new Set<Promise<void>>();
+    const ladderAttempts = new Set<string>();
     for (const item of picked) {
       while (running.size > 0 && running.size >= Math.min(concurrency, remaining)) await Promise.race(running);
       if (remaining <= 0 || clock() - started >= budgetMs || meter.totals().throttled > 0) break;
+      if (item.kind === "candidate") ladderAttempts.add(item.candidate.domain);
       const task: Promise<void> = check(item).finally(() => running.delete(task));
       running.add(task);
     }
     await Promise.all(running);
+
+    // D-749: a throttle, cap or timeout can leave ladder picks unstarted. Only actual attempts (even failed
+    // ones) exclude a domain from the recorded lane; select in seed order before applying its limit.
+    const lane: SweepItem[] = [];
+    if (laneRemaining > 0) {
+      const laneChecked = await store.listRecordedChecked(context.nowMs);
+      const fresh = seed.filter(company => recordedBoards.has(company.domain) && !ladderAttempts.has(company.domain) && !laneChecked.has(company.domain)
+        && jobsIndexCandidateSchema.safeParse({ name: company.name, domain: company.domain }).success);
+      const head = fresh.slice(0, recordedLaneLimit * 4);
+      const covered = head.length > 0 ? await store.listCoveredDomains(head.map(company => company.domain)) : new Set<string>();
+      for (const company of head) {
+        if (lane.length >= recordedLaneLimit) break;
+        if (!covered.has(company.domain)) lane.push({ kind: "candidate", candidate: { ...company, origin: "seed", nameTrusted: true }, lane: true });
+      }
+    }
+    // D-608: the proofed discovery boards follow the recorded seed boards in the same lane and its limit.
+    for (const item of laneDiscovery) {
+      if (lane.length >= recordedLaneLimit) break;
+      lane.push(item);
+    }
+    if (processed === 0 && remaining <= 0 && lane.length === 0) return { processed: 0, added: 0, failed: 0, skipped: "daily_cap" };
+
     // D-607: then the recorded lane, against the ceiling, with its own time budget and the same back-off.
     // A throttle on a ladder host (for example a Workable token that answers 429) leaves that host alone for an
     // hour through the host guard; it must not stop the recorded lane, whose boards are on other hosts. A throttle

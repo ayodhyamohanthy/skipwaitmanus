@@ -25,12 +25,18 @@ is source coverage, not a broken fetch.
    (D-452 (4)), but no longer blocks the recorded lane's boards on other hosts. This is why batches 3–4
    (2,277 proven boards) had stalled after batches 1–2 were admitted.
 
+   **Preserve unstarted recorded boards (D-749).** A host can return 429 or 403 and stop the seeker
+   queue before it reaches a board also in the recorded seed. Under the proposed fix, that board keeps
+   its turn in the recorded lane. The sweep never retries a domain it already tried, and the host
+   backoff and throttle rules stay the same.
+
 ## Tests
 
 - `server/jobsIndexSweep.test.ts`: red-first test that a ladder-host throttle does not stop the
   recorded lane; the existing test that a throttle inside the lane stops it stays green.
 - `server/jobsIndexSeedBoards.test.ts`: the three Indian boards are first and carry `country: "IN"`.
-- Focused suites: `jobsIndexSweep`, `jobsIndexSeedBoards`, `jobsIndex`, `jobsIndexSeed` (96 tests).
+- Focused suites: `jobsIndexSweep`, `jobsIndexSeedBoards`, `jobsIndex`, `jobsIndexSeed`.
+  Original D-749 run: 96/96 passed. Proposed repair: 101/101 passed.
 
 ## Not changed
 
@@ -39,3 +45,7 @@ privacy or legal-text change. Razorpay's Greenhouse board (`razorpaysoftwarepriv
 its token is not the domain label and the board does not link `razorpay.com`, so it fails the D-424 (3)
 proof; a proof extension or another Indian source needs the owner's ruling. Indian manufacturing
 employers on Workday/SmartRecruiters/Darwinbox/Keka/Zoho/custom sites stay unread (D-452 (4), D-469).
+
+## Status
+
+**2026-12-23 · GPT-6.3 Astra · f585:** Original PR #3603 merged at `e71f3a09f`. Proposed repair: 101/101 focused tests passed. Live API `a4f3ebfaa`, 02:10–02:11 IST: `/api/health/jobs` showed `jobs-index-sweep` not overdue; `/api/companies` and `/api/jobs/results?company=fam&company=athena-education&company=playpower-labs` listed Fam 8, Athena Education 2, Playpower Labs 1. The repair release and live acceptance of the first sweep and pending batches remain unverified.
