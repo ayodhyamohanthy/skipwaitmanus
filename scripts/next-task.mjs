@@ -2117,11 +2117,15 @@ async function runCommand(args) {
     // D-324 / PICKER-claim-race-reread: a rival's claim on the picked task is a lost race, not a
     // snapshot dead end. Re-pick inside this bounded loop; churn on any other scoped ref keeps the
     // existing three-reread stop, so a task whose own heartbeat keeps moving still ends in STOP.
+    // PICKER-claim-race-lock: the ref a pick writes is its task's branch, its work branch or its lock (the
+    // architect lock for a resync/architect pick, the review lock for a review/fix), so a rival's claim on any
+    // of those is the same lost race and re-picks instead of spending the three rereads on the same task.
     let claimed = false;
     try {
       claimed = claim(pick, who, branches, args.provenance ? `provenance ${args.provenance}` : undefined);
     } catch (error) {
-      if (!(error instanceof RefSnapshotChanged) || !pick.task || !error.changed?.includes(pick.task.branch)) throw error;
+      const written = [pick.task?.branch, pick.work, pick.lock].filter(Boolean);
+      if (!(error instanceof RefSnapshotChanged) || !pick.task || !error.changed?.some(ref => written.includes(ref))) throw error;
       dropNamedRowAfterLostRace(`next-task: another agent claimed ${pick.task.id} first`, attempt);
       continue;
     }
