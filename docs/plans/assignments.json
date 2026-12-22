@@ -35647,6 +35647,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-030, D-494, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f, API 62eec4c47), Playwright at 390 on /sign-in?intent=referrer&returnTo=%2Fqueue: Sign in with password instead -> Forgot password? links to /forgot-password with no intent; /forgot-password's Back to sign in links to /sign-in (seeker default) and the field is labelled Account email with 'Enter the email you use for SkipWait.'; the emailed reset link is /reset-password?token=<token> with no intent (server/passwordLinks.ts:24-28), the reset page's Go to sign in (GoalResetPassword.tsx:138) and Back to sign in (:175) link to /sign-in, and the reset confirm for a work-email account returns redirectTo '/sign-in' (server/passwordResetRoutes.ts:22,86-89) which the client ignores anyway (GoalResetPassword.tsx:105-107). Code read (main 392abb73a): ReferrerPasswordForm.tsx:67 <Link href='/forgot-password'>; GoalForgotPassword.tsx:55 back /sign-in, :67 sent Back to sign in /sign-in, :74 Account email; GoalResetPassword.tsx:130 invalid Send a new link /forgot-password, :138 Go to sign in /sign-in, :175 back /sign-in; passwordLinks.ts:24-28 passwordResetLink(origin, token) has no intent while requestWorkosPasswordReset knows emailStanding === 'referrer_work_email' at :42; passwordResetRoutes.ts:22 sendResetDone redirectTo. No open row or PR covers it: AUTH-reset-link-preflight (done) is the retired preflight; AUTH-reset-two-emails (owner) is the WorkOS dashboard URL; D-048-p3-signin (done) is the goal pages; REFER-password-signin-landing (done) is the password sign-in landing; REFER-otp-landing-repeat (D-990, PR #4526) is the code landing marker; REFER-signin-dialog-phone-action (D-1078) is the phone dialog fold; REFER-surface-signin-intent (D-721) is the signed-out shell menu and Find-candidates gate. Fix per packet docs/plans/REFER-password-reset-intent.md: carry intent=referrer from ReferrerPasswordForm's Forgot password link, through GoalForgotPassword and GoalResetPassword (back/sent/go-to-sign-in links use referrerSignInHref(); work-email label/reason when intent=referrer; invalid Send a new link keeps the intent), add intent=referrer to passwordResetLink only when emailStanding is referrer_work_email, and return redirectTo '/sign-in?intent=referrer' for the work-email reset branch; red-first tests in client/src/pages/signInGoal.test.tsx and server/passwordReset.test.ts. No login method, password policy, WorkOS call, email copy, route path, API shape, schema, migration, switch, environment key, dependency, price, money, identity, privacy or legal-text change; the forgot answer stays neutral. Packet docs/plans/REFER-password-reset-intent.md."
+    },
+    {
+      "id": "ADMIN-demand-available",
+      "title": "The D-064 corridor list shows verified referrers, not how many are available now: a company whose only referrer is paused or at capacity reads as covered in \"Waiting demand by company\" while its waiting requests are still uncovered (D-064, D-018, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-demand-available.md",
+      "tier": 2,
+      "lane": "admin-demand-available",
+      "branch": "agent/queue/admin-demand-available",
+      "status": "todo",
+      "syncedTo": "D-1078",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/flowBaseline.ts",
+        "shared/flowBaseline.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-demand-available.md",
+        "docs/plans/tasks/1373-ADMIN-demand-available.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-018, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 0d3961778): server/flowBaseline.ts:220 builds each demand row with verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 and no available count, while the coverage table beside it computes availableReferrers and pausedOrFull with isOpenReferrer (server/flowBaseline.ts:100-101) and GoalFlowBaselinePanel.tsx:99 renders the demand table head [\"Company\", \"Waiting asks\", \"Oldest waiting\", \"Verified referrers\"] under the subtitle \"choose a corridor from this, never from a guess\" (:96); the flow-health \"Company coverage gaps\" table also excludes the company because listCoverageGaps filters verifiedCoverage === 0 (shared/flowBaseline.ts:264) and countVerifiedCoverageByDomain counts verified referrers (:175-184); the existing fixture shows the case (server/flowBaseline.test.ts:165: beta.com verifiedReferrers: 1, availableReferrers: 0, pausedOrFull: 1, waitingAsks: 1). Fix per packet docs/plans/ADMIN-demand-available.md: add availableReferrers and pausedOrFull to demandRows (server/flowBaseline.ts:220) and the demand schema (shared/flowBaseline.ts:73-74), show Available now and Paused or full in the Waiting demand by company table (GoalFlowBaselinePanel.tsx:99), red-first server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx; keep the sort, slice, demandSummary and every other table unchanged. No server route, API shape beyond the additive baseline fields, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-demand-available.md."
     }
   ]
 }
