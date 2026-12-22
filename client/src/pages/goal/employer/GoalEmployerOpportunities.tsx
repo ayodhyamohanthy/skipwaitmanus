@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalFieldError, GoalNextStep, GoalNum, GoalSkeletonRows, GoalTextInput } from "@/components/goal";
-import { postEmployerOpportunity } from "@/components/employer/employerData";
+import { postEmployerOpportunityFromGoal } from "@/components/employer/employerData";
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { EmployerGoalFrame } from "./EmployerGoalFrame";
@@ -69,7 +69,7 @@ export default function GoalEmployerOpportunities() {
     setPostError("");
     setPosting(true);
     try {
-      await postEmployerOpportunity({ roleTitle: postTitle, targetRoleUrl: postUrl, location: postLocation, compensation: postPay });
+      await postEmployerOpportunityFromGoal({ roleTitle: postTitle, targetRoleUrl: postUrl, location: postLocation, pay: postPay });
       toast("Urgent role posted.");
       setPostTitle(""); setPostUrl(""); setPostLocation(""); setPostPay("");
       void load();

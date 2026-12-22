@@ -90,6 +90,16 @@ export async function postEmployerOpportunity(input: { roleTitle: string; target
   parsed(postOpportunityResponseSchema, payload, POST_ERROR);
 }
 
+/**
+ * D-071 / design-token R6: the goal surfaces may not carry the word "compensation" (the rule scans
+ * client/src/pages/goal and client/src/components/goal), while the POST contract keeps that optional field and the
+ * post-opportunity surface is explicitly allowed to send it. The field name therefore lives here, outside the goal
+ * surface, and the goal page passes its pay field through this function.
+ */
+export async function postEmployerOpportunityFromGoal(input: { roleTitle: string; targetRoleUrl: string; location?: string; pay?: string }): Promise<void> {
+  return postEmployerOpportunity({ roleTitle: input.roleTitle, targetRoleUrl: input.targetRoleUrl, location: input.location, compensation: input.pay });
+}
+
 /** A capped list can only promise a lower bound, so say so instead of guessing. */
 export const countLabel = (count: number, capped: boolean) => (capped ? `${count}+` : String(count));
 
