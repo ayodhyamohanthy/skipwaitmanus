@@ -1,7 +1,7 @@
 // SEARCH-board-discovery (D-452/D-465): unproven discovery candidates only.
 // Extraction never reads a board, guesses a company's domain or grants ownership proof.
 import { z } from "zod";
-import { JOBS_INDEX_BOARD_TOKEN, jobsIndexCandidateSchema } from "./jobsIndex";
+import { JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING, jobsIndexCandidateSchema } from "./jobsIndex";
 
 /**
  * Monthly discovery runs while true (SEARCH-board-discovery-release, D-497): false is the one-line rollback
@@ -13,7 +13,11 @@ export const BOARD_DISCOVERY_MAX_URL_LENGTH = 2_000;
 export const BOARD_DISCOVERY_MAX_ENTITY_ID_LENGTH = 21;
 
 /** Never inherit the broader detector list: prohibited/unimplemented readers stay out. */
-export const BOARD_DISCOVERY_PROVIDERS = ["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee"] as const;
+// D-1108: smartrecruiters joins the discovery lane now that the lane can read it - its board root is a path on its
+// API host (api.smartrecruiters.com/v1/companies/<token>/postings) and its token is the identifier SmartRecruiters
+// itself uses, capitalised, so the shared token schema is the permissive superset and the provider's own grammar in
+// shared/jobsIndex.ts decides.
+export const BOARD_DISCOVERY_PROVIDERS = ["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee", "smartrecruiters"] as const;
 export const boardDiscoveryProviderSchema = z.enum(BOARD_DISCOVERY_PROVIDERS);
 export type BoardDiscoveryProvider = z.infer<typeof boardDiscoveryProviderSchema>;
 export const BOARD_DISCOVERY_SOURCES = ["common_crawl", "wikidata"] as const;
@@ -26,7 +30,7 @@ const RESERVED_TOKENS = new Set([
 ]);
 /** Same shape as the existing readers, excluding provider infrastructure routes/tenants. */
 export const boardDiscoveryTokenSchema = z.string().max(BOARD_DISCOVERY_MAX_TOKEN_LENGTH)
-  .regex(JOBS_INDEX_BOARD_TOKEN).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
+  .regex(JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
 export type BoardDiscoveryToken = z.infer<typeof boardDiscoveryTokenSchema>;
 
 /**

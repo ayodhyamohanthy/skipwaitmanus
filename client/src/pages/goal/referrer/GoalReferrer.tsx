@@ -18,20 +18,20 @@ import { Link } from "wouter";
 import { GoalButton, GoalErrorState, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
 import { coverageInviteSessionKey } from "@/components/WorkEmailSignIn";
 import { ReferralCoverageInviteBanner } from "@/components/referrer/CoverageInviteBanner";
-import { consumeReferrerOtpLanding, markReferrerOtpLanding } from "@/components/referrer/ReferrerSignInDialog";
+import { consumeReferrerOtpLanding } from "@/components/referrer/ReferrerSignInDialog";
 import { ClaimedReview, DecisionRecorded, ReviewFrame, type ClaimedCompanyRequest } from "@/components/referrer/ClaimedReview";
 import { CAPACITY_MAX, CAPACITY_MIN, WORK_FUNCTIONS, capacitySettingsKey, fetchCapacitySettings, orderAreas, saveCapacitySettings, type CapacitySettings, type TokenSource } from "@/components/referrer/capacitySettingsData";
 import { saveReferrerPreferences } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import { normalizeAlertDomain } from "@shared/alerts";
 import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
-import { GoalOtpSignIn } from "./GoalOtpSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
 type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
@@ -59,14 +59,16 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   );
 }
 
-function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
+function GoalOverview({ onPreviewAsks, nextHref }: { onPreviewAsks?: () => void; nextHref?: string }) {
   return (
     <section className="mt-6 grid grid-cols-1 gap-4">
       <div className="max-w-[640px]">
         <GoalNextStep>
           <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
           <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
-          <div className="mt-4"><GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton></div>
+          <div className="mt-4">{nextHref
+            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -106,39 +108,6 @@ function trapTab(event: KeyboardEvent, container: HTMLElement | null) {
   const active = document.activeElement;
   if (event.shiftKey && (active === first || !container.contains(active))) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && (active === last || !container.contains(active))) { event.preventDefault(); first.focus(); }
-}
-
-function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompany?: string; inviteCode?: string; onClose: () => void }) {
-  const dialogRef = useRef<HTMLElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    markReferrerOtpLanding(true);
-    dialogRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Tab") { trapTab(event, dialogRef.current); return; }
-      if (event.key !== "Escape") return;
-      markReferrerOtpLanding(false);
-      closeRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  const close = () => { markReferrerOtpLanding(false); onClose(); };
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={close}>
-      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8">
-        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
-        <Kicker>REFERRER SETUP</Kicker>
-        {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
-        <div className="mt-5">
-          <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
-          <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email.</h2>
-        </div>
-        <GoalOtpSignIn inviteCode={inviteCode} />
-      </section>
-    </div>
-  );
 }
 
 const SETUP_LAST_STEP = 2;
@@ -334,9 +303,12 @@ export function GoalCapacityPanel({ isSignedIn, getToken, onSignIn }: { isSigned
 }
 
 export default function GoalReferrer() {
-  const [, go] = useLocation();
-  const params = new URLSearchParams(useSearch());
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [location, go] = useLocation();
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const currentPath = `${location}${search ? `?${search}` : ""}`;
+  const doorHref = referDoorHref(currentPath);
+  const { isSignedIn, getToken } = useAuth();
   const queryClient = useQueryClient();
   const access = useReferrerAccess();
   const verified = access.status === "verified";
@@ -349,10 +321,7 @@ export default function GoalReferrer() {
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
   const safeReturnTo = params.get("returnTo") === "/post-opportunity" ? "/post-opportunity" : "";
-  const wantsSignIn = Boolean(inviteCompany || params.get("setup") === "work-email" || safeReturnTo || hasClaimedRequestId);
   const employeeSignInEmail = typeof window === "undefined" ? "" : window.sessionStorage.getItem("skipwait:employee-sign-in-email")?.trim().toLowerCase() || "";
-  const [signInOpen, setSignInOpen] = useState(wantsSignIn);
-  const [signInDismissed, setSignInDismissed] = useState(false);
   const [setupStep, setSetupStep] = useState<number | null>(null);
   const [decision, setDecision] = useState<"" | "approved" | "passed">("");
   const [deciding, setDeciding] = useState(false);
@@ -366,20 +335,13 @@ export default function GoalReferrer() {
   const [workEmailError, setWorkEmailError] = useState("");
   const [coverageRewardMessage, setCoverageRewardMessage] = useState("");
   const [employeeEnrollmentReady, setEmployeeEnrollmentReady] = useState(false);
-  // REFER-dialog-background-inert (D-1094): the page behind either dialog is inert while it is open, and
-  // closing returns focus to the opener (or the heading when the sign-in dialog auto-opened on load).
+  // REFER-dialog-background-inert (D-1094): the page behind the setup dialog is inert while it is open,
+  // and closing returns focus to the opener. REFER-door-referrer-pages (D-973): signed-out visitors go to
+  // the /refer door instead of a sign-in dialog on this page.
   const openerRef = useRef<HTMLButtonElement | null>(null);
-  const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const signInOpenedBy = useRef<"auto" | "opener">("auto");
-  const signInDialogOpen = signInOpen && !isSignedIn && isLoaded !== false;
   const setupDialogOpen = setupStep !== null && isSignedIn;
-  const dialogOpen = signInDialogOpen || setupDialogOpen;
-  const wasSignInOpen = useRef(signInDialogOpen);
+  const dialogOpen = setupDialogOpen;
   const wasSetupOpen = useRef(setupDialogOpen);
-  useEffect(() => {
-    if (wasSignInOpen.current && !signInDialogOpen) (signInOpenedBy.current === "opener" ? openerRef.current : headingRef.current)?.focus();
-    wasSignInOpen.current = signInDialogOpen;
-  }, [signInDialogOpen]);
   useEffect(() => {
     if (wasSetupOpen.current && !setupDialogOpen) openerRef.current?.focus();
     wasSetupOpen.current = setupDialogOpen;
@@ -388,9 +350,6 @@ export default function GoalReferrer() {
   useEffect(() => {
     applySeo({ title: "Verify a work email to review private referrals", description: "Verify a company email once, then review private referral requests for your own company and choose whether to help. Reviewing never costs you anything.", path: "/referrer" });
   }, []);
-  useEffect(() => {
-    if (isLoaded !== false && !isSignedIn && !signInDismissed && view !== "setup") { signInOpenedBy.current = "auto"; setSignInOpen(true); }
-  }, [isLoaded, isSignedIn, signInDismissed, view]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
   // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
   useEffect(() => {
@@ -482,13 +441,13 @@ export default function GoalReferrer() {
   const overviewAlert = isSignedIn && view === "overview" ? workEmailError || inboxError : "";
 
   const workspace = (() => {
-    if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
+    if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview nextHref={doorHref} />;
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
     if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
-    return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
+    return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
   })();
 
   return (
@@ -497,10 +456,12 @@ export default function GoalReferrer() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Kicker>REFERRAL DESK</Kicker>
-            <h1 ref={headingRef} tabIndex={-1} className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] outline-none">{REFERRAL_DESK_PITCH}</h1>
+            <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
             <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
           </div>
-          <GoalButton ref={openerRef} variant="outline" onClick={() => { if (isSignedIn) setSetupStep(0); else { signInOpenedBy.current = "opener"; setSignInOpen(true); } }}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+          {isSignedIn
+            ? <GoalButton ref={openerRef} variant="outline" onClick={() => setSetupStep(0)}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+            : <GoalButton variant="outline" asChild><Link href={doorHref}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>}
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
           <GoalWorkspaceNav view={view} />
@@ -510,7 +471,6 @@ export default function GoalReferrer() {
         {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
         {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
       </div>
-      {signInDialogOpen ? <GoalSignInDialog inviteCompany={inviteCompany || undefined} inviteCode={inviteCode || undefined} onClose={() => { setSignInOpen(false); setSignInDismissed(true); }} /> : null}
       {setupDialogOpen ? <GoalSetupDialog initialStep={setupStep ?? 0} access={access} onClose={() => setSetupStep(null)} /> : null}
     </main>
   );

@@ -97,3 +97,21 @@ load after the entry instead of competing with it. The shell graph is **50 modul
 - This is still a local synthetic measurement. Live acceptance remains a signed-in Live QA
   `network-seeker` run at 390 on a release containing this change; the QA filer closes #2665
   only on that pass (D-409).
+
+## BUG-4774: data reads after expiry reconciliation (22 Dec 2026)
+
+The live [network QA run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51132911619)
+reported the 390px next step usable at 17,857 ms against a 5,000 ms budget (API and web `8856a116`).
+That web release already served the `/requests` shell with its route preload. The `/mine` handler
+still waited for the list and its projections before making independent slot and history reads.
+Those reads now start together, after expiry reconciliation. The list's block check and private
+projections still run as before; unavailable slots and history retain their existing fallbacks.
+
+In a local A/B using the actual Express route, the same production web assets (Brotli-5), a
+synthetic signed-in seeker, and the 390px slow-4G settings above, independent store reads were
+assigned identical delays in both arms (expiry 100 ms, list 900 ms, block check and company
+identity 100 ms each, slots 800 ms, history 500 ms). The `/mine` handler went from 2,507–2,508 ms
+to 1,201–1,204 ms; the same `Read update` link to the same conversation went from 5,092–5,135 ms
+to 3,800–3,832 ms. The route regression failed twice on the serialized read order before the fix.
+This proves one avoidable delay, not the cause of the entire 17.9 s live sample. The issue stays
+open for matching live QA on a release containing the change (D-409).

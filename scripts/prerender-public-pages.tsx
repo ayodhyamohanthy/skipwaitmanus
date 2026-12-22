@@ -31,6 +31,7 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
+import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
 import { GUIDES, guideInlinePlainText } from "../client/src/content/guides";
 import { HELP_ANSWERS, SAFETY_ANSWERS } from "../client/src/pages/goal/support/supportContent";
@@ -305,11 +306,11 @@ export function publicSnapshots(): PublicSnapshot[] {
       // inserts): no count, no availability, no role, no person, no address.
       // The live page then renders the server directory.
       route: "/explore",
-      markup: `<main data-skipwait-snapshot="explore"><h1>Where would you love to work next?</h1><p>Start with a company. We’ll help you make a thoughtful ask.</p><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><h2>Work at one of these companies?</h2><p>Open another door. You control every request you accept. <a href="/referrer">I can refer</a></p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="explore"><h1>Where would you love to work next?</h1><p>Start with a company. We’ll help you make a thoughtful ask.</p><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><h2>Work at one of these companies?</h2><p>Open another door. You control every request you accept. <a href="${REFER_DOOR_ROUTE}">I can refer</a></p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
     },
     {
       route: "/wall",
-      markup: `<main data-skipwait-snapshot="wall"><h1>Referrals offered by verified employees.</h1><p>Employees who verified a company email offer referrals here for roles at their own company: hiring-now roles, walk-in events and 30-day referral drives. Filter by company, role or location. Each listing shows the company, the role, any rules the poster set, and whether it is employee-shared or a labelled paid placement — never an employee name, a candidate name or a resume unless the poster chose to show a first name.</p><p>Public, read-only JSON: <code>GET /api/opportunities</code> lists live posts newest first; <code>GET /api/drives</code> lists live referral drives while referral drives are on. Neither carries a person, a request, an outcome or a per-referrer count.</p><p><a href="/wall">See referrals offered</a> · <a href="/jobs">Browse roles worth a referral</a> · <a href="/explore">Explore companies</a> · <a href="/post-opportunity">Share a role you can refer for</a> · <a href="/referrer">Verify a work email to offer referrals</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="wall"><h1>Referrals offered by verified employees.</h1><p>Employees who verified a company email offer referrals here for roles at their own company: hiring-now roles, walk-in events and 30-day referral drives. Filter by company, role or location. Each listing shows the company, the role, any rules the poster set, and whether it is employee-shared or a labelled paid placement — never an employee name, a candidate name or a resume unless the poster chose to show a first name.</p><p>Public, read-only JSON: <code>GET /api/opportunities</code> lists live posts newest first; <code>GET /api/drives</code> lists live referral drives while referral drives are on. Neither carries a person, a request, an outcome or a per-referrer count.</p><p><a href="/wall">See referrals offered</a> · <a href="/jobs">Browse roles worth a referral</a> · <a href="/explore">Explore companies</a> · <a href="/post-opportunity">Share a role you can refer for</a> · <a href="${REFER_DOOR_ROUTE}">Verify a work email to offer referrals</a></p></main>`,
     },
     {
       // FIRSTVISIT-pricing-consistency: the same words as the page, from shared/moneyCopy.ts
@@ -325,7 +326,7 @@ export function publicSnapshots(): PublicSnapshot[] {
     },
     {
       route: "/referrer",
-      markup: `<main data-skipwait-snapshot="referrer"><h1>Verify a work email to review private referrals.</h1><p>Employees verify a company email with a one-time code, then see private referral requests for their own company only. Review the role, the resume, and the candidate’s note together, and choose whether to help. Reviewing and accepting never cost you anything, and your identity stays hidden from the Job Seeker unless you accept.</p><p><a href="/referrer">Verify a work email</a> · <a href="/wall">See openings shared by verified employees</a> · <a href="/explore">See the companies you can refer into</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer"><h1>Verify a work email to review private referrals.</h1><p>Employees verify a company email with a one-time code, then see private referral requests for their own company only. Review the role, the resume, and the candidate’s note together, and choose whether to help. Reviewing and accepting never cost you anything, and your identity stays hidden from the Job Seeker unless you accept.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email</a> · <a href="/wall">See openings shared by verified employees</a> · <a href="/explore">See the companies you can refer into</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/employer",
@@ -411,11 +412,11 @@ export function entrySnapshots(): PublicSnapshot[] {
   return [
     {
       route: "/sign-in",
-      markup: `<main data-skipwait-snapshot="sign-in"><h1>Sign in to find or give a referral.</h1><p>Find a referral: ask verified employees for a referral. Browsing needs no account, and you can use your personal email or Google.</p><p>Give a referral: see referral requests for your company and choose who you refer. Basic referring is free. Sign in with your company email, and a one-time code proves where you work.</p><p><a href="/explore">Explore companies</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/forgot-password">Forgot password</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="sign-in"><h1>Sign in to find or give a referral.</h1><p>Find a referral: ask verified employees for a referral. Browsing needs no account, and you can use your personal email or Google.</p><p>Give a referral: see referral requests for your company and choose who you refer. Basic referring is free. Sign in with your company email, and a one-time code proves where you work.</p><p><a href="/explore">Explore companies</a> · <a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/forgot-password">Forgot password</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/verify",
-      markup: `<main data-skipwait-snapshot="verify"><h1>Refer someone at your company.</h1><p>A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p><p>Sign in with your work email, pick the company you work at, enter your company email, then enter the six-digit code. The code expires in 10 minutes. Work email only: never a personal address, and never a social login.</p><p><a href="/referrer">Verify a work email</a> · <a href="/suggest-company">Suggest a company</a> · <a href="/support">Support</a> · <a href="/safety">Safety</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="verify"><h1>Refer someone at your company.</h1><p>A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p><p>Sign in with your work email, pick the company you work at, enter your company email, then enter the six-digit code. The code expires in 10 minutes. Work email only: never a personal address, and never a social login.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email</a> · <a href="/suggest-company">Suggest a company</a> · <a href="/support">Support</a> · <a href="/safety">Safety</a></p></main>`,
     },
     {
       route: "/reviewer-sign-in",

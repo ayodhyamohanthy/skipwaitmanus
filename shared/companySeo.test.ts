@@ -5,7 +5,7 @@ import {
   companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema, companySeoPublicationPageSchema,
   createCompanySeoDocumentSchema, createCompanySeoPublicationSchema, createCompanySeoPublicationPageSchema,
   companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
-  createCompanySeoResolver,
+  createCompanySeoResolver, createCompanySeoResolverCache,
   isCompanySeoIndexable, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
   type CompanySeoDirectoryRecord, type CompanySeoDocument, type CompanySeoLookup, type CompanySeoPublicationPage,
 } from "./companySeo";
@@ -137,6 +137,19 @@ describe("company SEO identity resolver built once over a directory", () => {
       for (const item of lookups) expect(resolver(item)).toEqual(resolveCompanySeoIdentity(item, records));
       for (const item of lookups) expect(resolver(item)).toEqual(resolveCompanySeoIdentity(item, records));
     }
+  });
+  it("reuses the resolver for one loaded directory and reindexes a replacement view", () => {
+    const resolverFor = createCompanySeoResolverCache();
+    const original = [...directory];
+    const before = resolverFor(original);
+    expect(resolverFor(original)).toBe(before);
+    expect(before(slugLookup("cedar-labs")).status).toBe("resolved");
+
+    const afterHide = original.map(record => record.slug === "cedar-labs" ? { ...record, status: "hidden" as const } : record);
+    const after = resolverFor(afterHide);
+    expect(after).not.toBe(before);
+    expect(after(slugLookup("cedar-labs"))).toEqual({ status: "not_found" });
+    expect(after(lookup("cedar-research.com"))).toEqual({ status: "not_found" });
   });
   it("validates the directory once however many lookups it answers", () => {
     const record: CompanySeoDirectoryRecord = { slug: "cedar-labs", primaryDomain: "cedar-labs.com", aliasDomains: ["cedar-research.com"], status: "listed" };

@@ -4,9 +4,15 @@ name: Live behind main watch
 # 20 minutes? If so, open (or update) one "PRODUCTION BEHIND MAIN" issue naming the live commit, the green
 # target and the deploy run that skipped, so production behind main is never silent. When the gap closes, close it.
 # D-1102: the deploy gate stays exactly as it is; this only fixes the silence.
+# D-1112: three callers, so the check runs when deploys do not. CI completing is the event that makes a commit
+# deployable, so that is when the lag starts being real; the deploy workflows run it too (D-1107), and the
+# cron stays as the third backstop because GitHub throttles schedules on this repo.
 on:
   schedule:
     - cron: "*/10 * * * *"
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -18,42 +24,13 @@ permissions:
   issues: write
 
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: scripts
-      - name: Compare live with the newest green main commit
-        id: probe
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
-          LIVE_BEHIND_THRESHOLD_MINUTES: "20"
-        # The script writes behind/reason/live/target/green_since/minutes/skipped_run to $GITHUB_OUTPUT and
-        # exits 1 when production is behind, which is the alert rather than a job failure.
-        run: |
-          node scripts/liveBehindMain.mjs > "$RUNNER_TEMP/behind.json" || true
-          cat "$RUNNER_TEMP/behind.json"
-      - name: Open or update the PRODUCTION BEHIND MAIN issue
-        if: steps.probe.outputs.behind == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DETAIL: ${{ steps.probe.outputs.reason }}
-          LIVE: ${{ steps.probe.outputs.live }}
-          TARGET: ${{ steps.probe.outputs.target }}
-          GREEN_SINCE: ${{ steps.probe.outputs.green_since }}
-          MINUTES: ${{ steps.probe.outputs.minutes }}
-          SKIPPED: ${{ steps.probe.outputs.skipped_run }}
-        run: |
-          body=$(printf 'Production is serving a commit older than the newest green main commit, for longer than 20 minutes.\n\n- live: %s\n- newest green main: %s (green since %s)\n- behind for: %s minutes\n- last deploy run that did not ship: %s\n\nThe deploy gate is unchanged: a catch-up skips a head whose CI failed, and the reconcile only asks for a commit whose own CI passed. This issue exists so that being behind is visible instead of silent. It closes itself when the gap closes.\n' "$LIVE" "$TARGET" "$GREEN_SINCE" "$MINUTES" "$SKIPPED")
-          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'PRODUCTION BEHIND MAIN in:title' --json number --jq '.[0].number // empty')
-          if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "PRODUCTION BEHIND MAIN" --body "$body"; fi
-      - name: Close the issue when production has caught up
-        if: steps.probe.outputs.behind != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'PRODUCTION BEHIND MAIN in:title' --json number --jq '.[0].number // empty')
-          if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Production has caught up with the newest green main commit. Closing." && gh issue close "$n" --repo "$GITHUB_REPOSITORY"; fi
+  # One implementation, in live-behind-check.yml (D-1107): this workflow is the backstop schedule, and the same
+  # check also runs inside deploy-reconcile and both deploy workflows, where it is driven by an event.
+  behind:
+    # A CI run on a pull request says nothing about production; only main's CI makes a commit deployable.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

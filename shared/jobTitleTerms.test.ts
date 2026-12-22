@@ -4,6 +4,7 @@ import {
   buildJobTitleTermPlans,
   buildPhraseCollapsedGroups,
   classifyTextSearchKind,
+  correctedRoleTypoQuery,
   jobTitleTermPattern,
   normalizeTitleText,
   rankJobTitleWithSynonyms,
@@ -491,5 +492,39 @@ describe("SEARCH-for-connector-query (D-964): the connector for between a role a
     expect(stripRoleAtConnector("engineer stripe")).toBe("engineer stripe");
     expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("SEARCH-role-typos: misspelled role words (D-498 budget)", () => {
+  it.each([
+    ["sofware engineer", "software engineer"],
+    ["software enginer", "software engineer"],
+    ["enginer", "engineer"],
+    ["product manger", "product manager"],
+    ["develper", "developer"],
+    ["recruter", "recruiter"],
+  ])("corrects %j to %j", (typed, corrected) => {
+    expect(correctedRoleTypoQuery(typed)).toBe(corrected);
+  });
+
+  it("keeps valid role words, short tokens, ambiguous typos and company or place words unchanged", () => {
+    for (const query of [
+      "software engineer", "engineer", "product manager", "developer", "recruiter",
+      "pm", "qa", "hr", "dev", "sre", "sales", "data",
+      "stripe engineer", "london engineer", "bengaluru developer", "xyzzy engineer", "recru",
+    ]) {
+      expect(correctedRoleTypoQuery(query)).toBeNull();
+    }
+  });
+
+  it("never invents a role outside the reviewed vocabulary", () => {
+    expect(correctedRoleTypoQuery("wizard")).toBeNull();
+    expect(correctedRoleTypoQuery("ninja")).toBeNull();
+    expect(correctedRoleTypoQuery("rockstar")).toBeNull();
+  });
+
+  it("preserves the other words and their order", () => {
+    expect(correctedRoleTypoQuery("senior sofware enginer remote")).toBe("senior software engineer remote");
+    expect(correctedRoleTypoQuery("sofware engineer at stripe")).toBe("software engineer at stripe");
   });
 });
