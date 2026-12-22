@@ -26,7 +26,7 @@ function setup(over: Partial<GroupClaimRouteDeps> = {}, signedIn = true) {
         return true;
       },
       accountState: async () => ({ suspended: false, deleted: false }),
-      readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS), consumedAt: null }),
+      readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS) }),
       consumeToken: async hash => { state.consumed.push(hash); return true; },
       recordEvent: async () => undefined,
     },
@@ -59,7 +59,7 @@ describe("GET resolves without consuming", () => {
       ...base.deps,
       store: {
         ...base.deps.store,
-        readToken: async () => ({ allocationId: 21, allocationUuid, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS), consumedAt: null }),
+        readToken: async () => ({ allocationId: 21, allocationUuid, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS) }),
         getById: async () => ({ ...base.state.allocation, allocationUuid }) as never,
       },
     });
@@ -72,10 +72,10 @@ describe("GET resolves without consuming", () => {
   });
 
   it("answers a generic 404 for an unknown, used or expired token, and never echoes the token", async () => {
+    // A used token is not a separate case: consuming clears the hash, so it reads as unknown here.
     const readers = [
       async () => undefined,
-      async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + 1000), consumedAt: NOW }),
-      async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() - 1), consumedAt: null }),
+      async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() - 1) }),
     ];
     for (const readToken of readers) {
       const base = setup();
