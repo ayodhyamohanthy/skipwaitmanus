@@ -40,6 +40,14 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
   // /sitemap.xml then the /job/ pages. The rows go in with the reader; the company pages stay honestly empty until a
   // sweep has actually produced rows.
   {
+    companySlug: "capgemini",
+    provider: "sitemap",
+    boardToken: "careers.capgemini.com",
+    evidenceUrl: "https://careers.capgemini.com/sitemap.xml",
+    verifiedAt: "2026-12-22T14:35:00.000Z",
+    status: "verified",
+  },
+  {
     companySlug: "wipro",
     provider: "sitemap",
     boardToken: "careers.wipro.com",
