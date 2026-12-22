@@ -7,14 +7,14 @@
   "lane": "ask-role-title-slogan",
   "branch": "agent/queue/ask-role-title-slogan",
   "status": "todo",
-  "syncedTo": "D-1102",
+  "syncedTo": "D-1104",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "server/jobLinkPreview.ts",
     "server/jobLinkPreview.roleTitle.test.ts",
     "docs/plans/ASK-role-title-slogan.md",
-    "docs/decisions/D-1102.md",
+    "docs/decisions/D-1104.md",
     "docs/plans/tasks/1379-ASK-role-title-slogan.json",
     "docs/plans/assignments.json",
     "docs/decisions/INDEX.md"

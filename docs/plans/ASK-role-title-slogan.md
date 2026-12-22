@@ -5,7 +5,7 @@
 | Task / tier | `ASK-role-title-slogan` / Tier 2 |
 | Lane / branch | `ask-role-title-slogan` / `agent/queue/ask-role-title-slogan` |
 | Packet | `docs/plans/ASK-role-title-slogan.md` |
-| Checked | main `6e7f42dbe`, D-1102 |
+| Checked | main `6e7f42dbe`, D-1104 |
 | Depends on | none |
 
 ## Why
@@ -82,7 +82,7 @@ stored display title; `FIRSTVISIT-job-link-company` is company resolution;
     send path.
 - **`server/jobLinkPreview.roleTitle.test.ts`**: red-first tests for the three live titles and the
   existing controls.
-- **This packet**, **`docs/decisions/D-1102.md`**, **`docs/plans/tasks/1379-ASK-role-title-slogan.json`**,
+- **This packet**, **`docs/decisions/D-1104.md`**, **`docs/plans/tasks/1379-ASK-role-title-slogan.json`**,
   **`docs/plans/assignments.json`** and **`docs/decisions/INDEX.md`**: status and evidence only.
 
 No other files are owned. No server route, API shape, schema, migration, switch, environment key,
@@ -132,4 +132,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- ASK-role-title-slogan: todo — registered by CEO review (D-1102) — 2026-12-22.
+- ASK-role-title-slogan: todo — registered by CEO review (D-1104) — 2026-12-22.
