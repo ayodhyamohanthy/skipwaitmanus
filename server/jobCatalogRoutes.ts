@@ -8,7 +8,7 @@
 
 import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobsIndexBoardSourceSchema } from "../shared/jobsIndex";
 import { jobMatchesLocation } from "../shared/jobLocation";
@@ -154,6 +154,31 @@ async function readBoardWithin(
   }
 }
 
+/** Rows one company's page considers when it picks the source to serve; a company has a handful, never twenty. */
+export const JOB_SOURCE_ROWS_PER_COMPANY = 20;
+/** Published-row lookups are bounded; a company's catalog rows are in the hundreds, not the tens of thousands. */
+export const JOB_SOURCE_PUBLISHED_ROWS = 5_000;
+
+/**
+ * Z7 (owner, 22 Dec 2026): which source row answers for a company. The newest row used to answer, so attaching a
+ * second board to a company that was already serving jobs could blank its page: a brand-new unverified row shadowed
+ * the working one, and the route answered "no source" while the old source's rows sat in the table. The page is
+ * served by the source that has actually published, and only then by freshness:
+ *   0. a source with published rows (any row in catalogJobs) - real jobs beat every other consideration;
+ *   1. a source that could publish (verified or failing) but has not yet;
+ *   2. an unverified source, which the catalog never reads.
+ * Inside a rank the freshest read wins, then the newest row.
+ */
+export function pickServedSource<T extends { id: number; status: "verified" | "unverified" | "failing"; lastFetchedAt?: Date | null }>(
+  rows: readonly T[],
+  publishedSourceIds: ReadonlySet<number>,
+): T | null {
+  if (rows.length === 0) return null;
+  const rank = (row: T) => (publishedSourceIds.has(row.id) ? 0 : row.status === "unverified" ? 2 : 1);
+  const freshness = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+  return [...rows].sort((a, b) => rank(a) - rank(b) || freshness(b) - freshness(a) || b.id - a.id)[0] ?? null;
+}
+
 const STALE_AFTER_MS = 60 * 60 * 1000; // fetch on open when older than 1 hour
 const REFRESH_CACHE_MS = 60 * 1000; // at most one refresh trigger per minute
 
@@ -204,14 +229,18 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const company = await deps.store.findCompanyBySlug(String(req.params.slug).slice(0, 48));
       if (!company) return res.status(404).json({ error: "Unknown company" });
       const source = await deps.store.getSourceForCompany(company.id);
-      if (!source || source.status === "unverified") {
+      // Z7 (owner, 22 Dec 2026): a company with a registered row is never served as "no source at all". An unverified
+      // row answers with the row and its status, so a wired-but-unverified company says so instead of looking like one
+      // nobody ever touched; only a company with no row answers the empty "unavailable" body.
+      if (!source) {
         res.set("Cache-Control", "public, max-age=60");
         return res.json(unavailable);
       }
       // Fetch on open: a source stale for over an hour refreshes, at most one
-      // trigger per minute.
+      // trigger per minute. An unverified row is never synced (the catalog reads only verified and failing), so
+      // opening the page must not publish it either.
       const fetchedAt = source.lastFetchedAt?.getTime() ?? 0;
-      if (now().getTime() - fetchedAt > STALE_AFTER_MS) {
+      if (source.status !== "unverified" && now().getTime() - fetchedAt > STALE_AFTER_MS) {
         const last = lastRefreshAt.get(source.id) ?? 0;
         if (now().getTime() - last > REFRESH_CACHE_MS) {
           lastRefreshAt.set(source.id, now().getTime());
@@ -609,10 +638,16 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       return rows[0] ?? null;
     },
     async getSourceForCompany(companyId) {
-      // Newest first, not whatever the database returns: a replacement source is a newer row, and an unordered
-      // read let the page keep serving the stale board a replacement was meant to fix.
-      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId)).orderBy(desc(companyJobSources.id)).limit(1);
-      const row = rows[0];
+      // Z7 (owner, 22 Dec 2026): the page is served by the row that has published, not by the newest row. A company
+      // can hold a replacement board, a re-pointed row and an unverified one at the same time, and the newest of them
+      // is often the one with nothing behind it.
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId))
+        .orderBy(desc(companyJobSources.id)).limit(JOB_SOURCE_ROWS_PER_COMPANY);
+      if (rows.length === 0) return null;
+      const published = await db.select({ sourceId: catalogJobs.sourceId }).from(catalogJobs)
+        .where(inArray(catalogJobs.sourceId, rows.map(candidate => candidate.id)))
+        .limit(JOB_SOURCE_PUBLISHED_ROWS);
+      const row = pickServedSource(rows, new Set(published.map(item => item.sourceId)));
       if (!row) return null;
       return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
     },
@@ -760,7 +795,9 @@ export function sourceLookupWithSeed<T>(
       if (!(await seeded)) return null;
       found = await getSource(companyId);
     }
-    if (!found || !publish) return found;
+    // An unverified row is not admitted to the catalog sync, so opening the page must not publish it either: it is
+    // served as registered-and-unverified, which the route can now say out loud.
+    if (!found || !publish || (found as { status?: string }).status === "unverified") return found;
     let published = false;
     try {
       published = await publish(found);
