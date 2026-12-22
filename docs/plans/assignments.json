@@ -34503,7 +34503,7 @@
       "branch": "agent/queue/ci-touched-paths",
       "status": "done",
       "dependsOn": [],
-      "syncedTo": "D-082",
+      "syncedTo": "D-1092",
       "note": "Owner, 21 Dec 2026, on the measurement: median branch run 10.5 minutes of execution, three unit shards at 6.8/6.4/6.1 and four e2e shards at 5.6 down to 4.7. Branch pushes now run vitest --changed against the diff base, and run the journeys only when the diff can reach the UI; main and merge_group run everything, so the guarantee that production never serves a commit its own CI has not passed is unchanged. Required check names in ruleset 25433342 are untouched. DONE 2026-12-21: PR #4330 merged as 402f47bfc (10:58Z). Its effect is measured on the next branch push (touched paths only rather than every shard), which has not been read back yet; the merge itself is the only proof so far."
     },
     {
