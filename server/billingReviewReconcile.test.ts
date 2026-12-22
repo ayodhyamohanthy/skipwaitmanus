@@ -150,4 +150,19 @@ describe("PAY-invoice-reconcile runner", () => {
     expect(decision.status).toBe("resolve");
     expect(decision.status === "resolve" && decision.note).not.toContain("INR matches");
   });
+
+  // The retry job emails a parked row and marks it accepted. If that lands before this sweep, the row is closed with no
+  // evidence of what closed it - which is the same silence in a different place. The runner is given rows of both kinds
+  // and answers each the same way; what it must never do is skip a row because something else already touched it.
+  it("answers a row that was closed without evidence, not only a pending one", async () => {
+    const resolved: Array<{ id: number; note: string }> = [];
+    const outcome = await reconcileParkedInvoices({
+      listPending: async () => [row(11, INCIDENT_PAYLOAD)],
+      heldTerm: async () => HELD,
+      resolve: async (id, input) => { resolved.push({ id, note: input.note }); },
+      stayParked: async () => { throw new Error("must not stay"); },
+    });
+    expect(outcome.resolved).toBe(1);
+    expect(resolved[0].note).toContain("wallet:tokenBalances#42");
+  });
 });
