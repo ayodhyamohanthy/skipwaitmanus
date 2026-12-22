@@ -435,3 +435,179 @@ describe("PICKER-bug-fix-lookup: the issue's own branch PR is looked up by head 
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 });
+
+// PICKER-bug-post-fix-evidence (D-993): a merged PR is fix evidence only when it changed a deployed path; an
+// own-branch or superseded PR that changed only docs/scripts with a still-failing newest QA comment re-offers the
+// fresh round branch instead of reading done, and a mentioning non-deployed PR never marks an issue landed.
+function bugPostFixEvidenceFixture(setup: {
+  ownPaths?: string[] | null;
+  mentionPaths?: string[] | null;
+  supersededPaths?: string[] | null;
+  qa: "failing" | "passing" | "ambiguous" | "pre-fix";
+  issuesAlwaysOpen?: boolean;
+}) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "picker-bug-evidence-"));
+  const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
+  mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8", stdio: "pipe" }).trim();
+  execFileSync("git", ["init", "--bare", remote], { stdio: "pipe" });
+  git("init", "-b", "main");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.test");
+  git("remote", "add", "origin", remote);
+  const task = { id: "W", title: "W title", row: "W", packet: "docs/plans/test.md", tier: 2,
+    lane: "w", branch: "agent/queue/w", status: "todo", dependsOn: [], syncedTo: "D-001" };
+  writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
+  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+  writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
+    "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
+  git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
+  const writePath = (file: string, content: string) => {
+    mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
+    writeFileSync(path.join(work, file), content);
+  };
+  const mergeBranch = (branch: string, files: string[]) => {
+    git("switch", "-c", branch);
+    for (const file of files) writePath(file, `export const fixture = ${JSON.stringify(file)};\n`);
+    git("add", "-A"); git("commit", "-m", branch); git("push", "origin", "HEAD");
+    const head = git("rev-parse", "HEAD");
+    git("switch", "main"); git("merge", "--no-ff", "-m", branch, branch);
+    return { head, merge: git("rev-parse", "HEAD") };
+  };
+  const number = 2665;
+  const title = "Live QA: network-seeker /requests — LCP 4096 ms exceeds 4000 ms";
+  const baseBranch = bugIssueBranch({ number, title });
+  let preWeb: string | null = null;
+  if (setup.qa === "pre-fix") { git("commit", "--allow-empty", "-m", "release web (pre-fix)"); preWeb = git("rev-parse", "HEAD"); }
+  const own = setup.ownPaths ? mergeBranch(baseBranch, setup.ownPaths) : null;
+  const mention = setup.mentionPaths ? mergeBranch("agent/queue/qa-scheduled-capture-starvation", setup.mentionPaths) : null;
+  const superseded = setup.supersededPaths ? mergeBranch("agent/queue/perf-requests-usable", setup.supersededPaths) : null;
+  if (setup.qa !== "pre-fix") git("commit", "--allow-empty", "-m", "release web (post-fix)");
+  const web = setup.qa === "pre-fix" ? preWeb! : git("rev-parse", "HEAD");
+  git("push", "origin", "main");
+  const live = { ...liveIssue(number, ["bug", "automated"]), title };
+  const release8 = web.slice(0, 8);
+  const body = setup.qa === "failing" || setup.qa === "pre-fix"
+    ? `Still failing in https://github.com/example/repo/actions/runs/50073538696\n\nSigned-in live QA as the demo seeker found problems on \`/requests\`.\n\n- **390px** (document 200):\n  - LCP 7748 ms exceeds 4000 ms\n\nRelease: API \`${release8}\` · web \`${release8}\``
+    : setup.qa === "passing"
+      ? `Passed in https://github.com/example/repo/actions/runs/50073538696. Closing (D-409).`
+      : `Still failing in https://github.com/example/repo/actions/runs/50073538696\n\nNo release line.`;
+  const comments = [{ user: { login: "github-actions[bot]" }, created_at: "2026-12-20T12:33:00Z", body }];
+  const closedPulls: unknown[] = [];
+  if (mention) closedPulls.push({ number: 3987, state: "closed", merged_at: "2026-12-20T11:06:00Z", merge_commit_sha: mention.merge,
+    head: { ref: "agent/queue/qa-scheduled-capture-starvation", sha: mention.head }, body: `Refs #${number}` });
+  const headPulls: unknown[] = own ? [{ number: 3271, state: "closed", merged_at: "2026-12-18T00:00:00Z", merge_commit_sha: own.merge,
+    head: { ref: baseBranch, sha: own.head }, body: `Refs #${number}` }] : [];
+  const openPulls: unknown[] = superseded ? [{ number: 3644, state: "open", html_url: "https://github.com/o/r/pull/3644",
+    body: "Superseded: PR #3641 (BUG-3629)", head: { ref: baseBranch, sha: "f".repeat(40), repo: { full_name: "o/r" } } }] : [];
+  const supersededPull = superseded ? { number: 3641, state: "closed", merged_at: "2026-12-17T00:00:00Z",
+    merge_commit_sha: superseded.merge, head: { ref: "agent/queue/perf-requests-usable", sha: superseded.head }, body: "" } : null;
+  writeFileSync(mock, `
+import { readFileSync } from 'node:fs';
+const setup = JSON.parse(process.env.REF_FIXTURE);
+const response = body => ({ ok: true, status: 200, json: async () => body });
+let lists = 0;
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/issues?')) return response(lists++ === 0 || setup.issuesAlwaysOpen ? setup.openIssues : []);
+  if (url.includes('/issues/2665/comments')) return response(setup.comments);
+  if (/\\/issues\\/\\d+\\/comments/.test(url)) return response([]);
+  if (url.includes('/issues/3644/events')) return response([]);
+  if (url.includes('/pulls/3641')) return response(setup.supersededPull);
+  if (url.includes('head=')) return response(setup.headPulls);
+  if (/\\/issues\\/\\d+$/.test(url)) return response(setup.liveIssue);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) return response({ workflow_runs: [{ status: 'completed', conclusion: 'success', head_sha: setup.mainHead, updated_at: new Date().toISOString() }] });
+  if (url.includes('/actions/workflows/ci.yml/runs?')) return response({ workflow_runs: [] });
+  if (url.includes('/pulls?state=open')) return response(setup.openPulls);
+  if (url.includes('/pulls?state=closed')) return response(setup.closedPulls);
+  throw Error('unexpected fixture fetch: ' + url);
+};
+`);
+  const run = () => spawnSync(process.execPath, ["--import", mock, CLI, "--claim", "Fixture · bugclaim"], {
+    cwd: work, encoding: "utf8", timeout: 25_000, env: { ...process.env,
+      NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-only",
+      REF_FIXTURE: JSON.stringify({ mainHead: web, openIssues: [live], liveIssue: live, comments, headPulls, closedPulls, openPulls, supersededPull, issuesAlwaysOpen: Boolean(setup.issuesAlwaysOpen) }) },
+  });
+  const remoteHas = (branch: string) => spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", `refs/heads/${branch}`]).status === 0;
+  return { dir, run, remoteHas, baseBranch, round: bugIssueBranch({ number, title }, { round: 1 }) };
+}
+
+describe("PICKER-bug-post-fix-evidence: a non-deployed merge never counts as a fix (D-993)", () => {
+  const withFixture = (setup: Parameters<typeof bugPostFixEvidenceFixture>[0], test: (f: ReturnType<typeof bugPostFixEvidenceFixture>) => void) => {
+    const f = bugPostFixEvidenceFixture(setup);
+    try { test(f); } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  };
+
+  it("re-offers the fresh round branch when the own-branch merge changed only docs/scripts and QA still fails", () => withFixture({ ownPaths: ["scripts/live-qa-network.mjs"], qa: "failing" }, f => {
+    const result = f.run();
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: FIX BUG #2665");
+    expect(result.stdout).toContain(f.round);
+    expect(result.stdout).toContain("Round 1 fix");
+    expect(f.remoteHas(f.round)).toBe(true);
+  }));
+
+  it("never lets a mentioning docs/scripts PR mark the issue landed", () => withFixture({ mentionPaths: ["scripts/live-qa-network.mjs"], qa: "failing" }, f => {
+    const result = f.run();
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: FIX BUG #2665");
+    expect(result.stdout).toContain(f.baseBranch);
+    expect(result.stdout).not.toContain(f.round);
+    expect(f.remoteHas(f.round)).toBe(false);
+  }));
+
+  it("is not fix evidence when a Superseded note names a merged docs/scripts PR, and re-offers the fresh round branch", () => withFixture({ supersededPaths: ["docs/plans/x.md", "scripts/live-qa-network.mjs"], qa: "failing" }, f => {
+    const result = f.run();
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: FIX BUG #2665");
+    expect(result.stdout).toContain(f.round);
+    expect(result.stdout).toContain("Round 1 fix");
+    expect(f.remoteHas(f.round)).toBe(true);
+  }));
+
+  it("still counts a Superseded note naming a merged deployed fix, and re-offers the round on a proven post-fix failure", () => withFixture({ supersededPaths: ["client/src/pages/requests.tsx"], qa: "failing" }, f => {
+    const result = f.run();
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: FIX BUG #2665");
+    expect(result.stdout).toContain(f.round);
+    expect(f.remoteHas(f.round)).toBe(true);
+  }));
+
+  it("keeps today's state for a pre-fix, passing or ambiguous QA comment on a non-deployed own-branch merge", () => {
+    for (const qa of ["pre-fix", "passing", "ambiguous"] as const) {
+      withFixture({ ownPaths: ["scripts/live-qa-network.mjs"], qa }, f => {
+        const result = f.run();
+        expect(result.status, `${qa}: ${output(result)}`).toBe(0);
+        expect(result.stdout, qa).toContain("NEXT: BUILD W");
+        expect(result.stdout, qa).not.toContain("FIX BUG #2665");
+        expect(f.remoteHas(f.round), qa).toBe(false);
+      });
+    }
+  });
+});
+
+// PICKER-bug-round-branch-claim: a fresh round branch (agent/bug/<n>-r<k>-<slug>) is chosen only by the bug-issue
+// augmentation, after the branch map was loaded. Before the fix the view had no entry for the round branch, so an
+// active claim on it read as no claim: every picker run offered the round build and its claim push always failed
+// non-fast-forward ("another agent pushed first" six times), jamming the queue on the first open round issue.
+describe("PICKER-bug-round-branch-claim: a fresh round branch that already carries a claim is in progress", () => {
+  it("reads the round branch's claim and hands the next eligible row instead of failing to claim it", () => {
+    const f = bugPostFixEvidenceFixture({ ownPaths: ["client/src/pages/requests.tsx"], qa: "failing", issuesAlwaysOpen: true });
+    try {
+      const work = path.join(f.dir, "work");
+      const g = (...args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" }).trim();
+      g("switch", "-c", f.round);
+      g("commit", "--allow-empty", "-m", "Claim BUG-2665: Other session · z9z9");
+      g("push", "origin", "HEAD");
+      const claimedTip = g("rev-parse", "HEAD");
+      g("switch", "main");
+      const result = f.run();
+      expect(result.status, output(result)).toBe(0);
+      expect(result.stdout).toContain("NEXT: BUILD W");
+      expect(result.stdout).not.toContain("FIX BUG #2665");
+      expect(output(result)).not.toContain("another agent pushed first");
+      const tip = execFileSync("git", ["--git-dir", path.join(f.dir, "origin.git"), "rev-parse", f.round], { encoding: "utf8" }).trim();
+      expect(tip).toBe(claimedTip);
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+});

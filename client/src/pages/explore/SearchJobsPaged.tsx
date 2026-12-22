@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { GoalButton, GoalErrorState, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import type { JobLevel } from "@shared/jobCatalog";
 import { jobsResultsPageOffset, jobsResultsPageSchema, jobsResultsPagination, type JobsResultsEmploymentType } from "@shared/jobsResults";
 import { wallJobAskHref } from "@shared/wallJobMarker";
@@ -123,7 +126,7 @@ export function SearchJobsPaged({ query, location, workMode, employmentType, lev
         : <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />}
       <JobsResultsPagination
         pagination={jobsResultsPagination(page, data.total)}
-        filters={{ q: query, location: location || undefined, industry: undefined, ...(workMode ? { workMode } : {}), ...(employmentType ? { employmentType } : {}) }}
+        filters={{ q: query, location: undefined, loc: location || undefined, industry: undefined, ...(workMode ? { workMode } : {}), ...(employmentType ? { employmentType } : {}) }}
         selectedId={null}
         disabled={!online}
         onGo={next => { setPage(next); writeExplorePage(next); }}

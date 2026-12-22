@@ -23,7 +23,7 @@ export function clampCatalogLocations(locations: readonly string[]): string[] {
   return locations.slice(0, JOB_CATALOG_MAX_LOCATIONS);
 }
 
-/** Catalog providers supported by the existing and D-465 source readers. */
+/** Catalog providers supported by the existing, D-465 and D-452 (4) JobTech source readers. */
 export const jobCatalogProviderSchema = z.enum([
   "greenhouse",
   "ashby",
@@ -32,6 +32,17 @@ export const jobCatalogProviderSchema = z.enum([
   "personio",
   "teamtailor",
   "recruitee",
+  // D-1033 (owner, 21 Dec 2026): admitted per tenant, never as a blanket provider - see sourceAdmission.
+  "successfactors",
+  // SEARCH-jobs-workday (issue #4521): admitted per host+site, never as a blanket provider - see sourceAdmission.
+  "workday",
+  "jobtech",
+  // JOBS-careers-page (owner, 22 Dec 2026): a company's own careers site, read through the same own-domain
+  // JobPosting interface that is already admitted as "schema" - the token is the company host.
+  "careers_page",
+  // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): a public, keyless postings API; the token is the
+  // company identifier SmartRecruiters uses in its own URLs.
+  "smartrecruiters",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 

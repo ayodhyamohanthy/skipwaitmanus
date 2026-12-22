@@ -9,15 +9,15 @@
 // migration-first, the --once rechecks, canonical exact-SHA verification) runs unchanged.
 //
 // Owed only when every check holds, in this order (docs/plans/DEPLOY-api-catch-up.md, "Decision rule"):
-// a green push CI on main whose head is still main's tip; a readable live API commit that differs from the
-// head and is its ancestor; an API-path change since it (deploy-api.yml's own push paths, never copied);
+// a green push CI on main; a readable live API commit that differs from the deploy target and is its
+// ancestor; an API-path change since it (deploy-api.yml's own push paths, never copied);
 // no rollback in force or under way; no Deploy API run queued or running; the newest finished Deploy API
 // run did not fail after its release gate passed (that is a real failure for a person, not a refusal); and
 // a merge deploys (the ten-minute deploy window was removed on 20 Dec 2026: founder, speed not gates).
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { matchesAnyPath } from "./deployWebCatchUp.mjs";
-import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
+import { deployQueueBlocked, deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 /**
  * The API paths whose change means the live API is owed a deploy.
@@ -93,19 +93,35 @@ export function decideApiCatchUp(c) {
   const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
   if (c.ciConclusion !== "success") return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
   if (c.ciEvent !== "push" || c.ciBranch !== "main") return skip(`CI on ${c.ciHead} was not a push to main (${c.ciEvent} on ${c.ciBranch})`);
-  if (c.ciHead !== c.mainTip) return skip(`main moved on to ${c.mainTip}; that commit's own CI decides`);
+  // DEPLOY-api-target-not-tip (22 Dec 2026): the dispatch builds the newest green main commit, not the head
+  // this CI completion was raised for, so that commit is what every check below is about. The tip requirement
+  // that the web twin dropped on 21 Dec 2026 stayed here and cost the same deploy: main takes merges every
+  // couple of minutes, so a green CI that was no longer the tip skipped with "main moved on", and when the
+  // tip's own CI concluded red, nothing shipped the green commit underneath it at all. Measured 22 Dec 2026:
+  // 9409c6b10 (04:38:41Z), 13cfbbf85 (04:40:28Z), b3b19eaa0 (04:41:07Z) and 2fad18ac1 (04:42:51Z) all
+  // concluded green on main; the catch-up raised at 04:43:47Z answered "main moved on to ef7ee8542; that
+  // commit's own CI decides"; and the four fixes only went live because a later commit's own Deploy API run
+  // resolved c8e3963c1 as its target. The strictly-behind check below stays, so this is never a rollback path.
+  const target = c.newestGreen ?? c.ciHead;
   if (!c.liveSha) return skip(`could not read the live API commit from ${HEALTH}; dispatch Deploy API on main by hand if it is behind`, true);
-  if (c.liveSha === c.ciHead) return skip(`${c.ciHead} is already live`);
-  if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${c.ciHead} (a divergence); not overriding it`, true);
+  // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the dispatched run resolves its own target - the newest green main
+  // commit - so that, not this CI head, is what a dispatch would build. When production already serves it, the
+  // dispatch starts a run that rebuilds the live commit, verifies it and reports a success nobody can act on.
+  if (c.newestGreen) {
+    const question = deployWouldShipNothing({ live: c.liveSha, target });
+    if (!question.dispatch) return skip(question.reason);
+  }
+  if (c.liveSha === target) return skip(`${target} is already live`);
+  if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${target} (a divergence); not overriding it`, true);
   const api = c.changedFiles.filter(f => matchesAnyPath(f, c.paths));
-  if (!api.length) return skip(`no API-path change between live ${c.liveSha} and ${c.ciHead}`);
+  if (!api.length) return skip(`no API-path change between live ${c.liveSha} and ${target}`);
   if (c.rollback === "under-way") return skip(`a rollback is queued or running; its outcome decides`, true);
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
   if (c.activeDeploy) return skip(`a Deploy API run is already queued or running (${c.activeDeployReason}); its outcome decides and the next green main CI checks again`);
   if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
   // DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no
   // longer waits between deploys. `lastDeployCompletedAt` is still read and reported, never used to skip.
-  return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${c.ciHead} with ${api.length} API-path file(s) changed, e.g. ${api[0]}` };
+  return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${target} with ${api.length} API-path file(s) changed, e.g. ${api[0]}` };
 }
 
 const git = boundedGitReader();
@@ -147,9 +163,17 @@ async function readRunState(get, liveSha) {
   return { activeDeploy, activeDeployReason: queue.reason, newestFinished, lastDeployCompletedAt, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
 }
 
+/** The commit resolve-target in deploy-api.yml will pick: the newest main commit whose own CI concluded success. */
+async function readNewestGreen(get) {
+  const runs = (await get(`/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`)).workflow_runs ?? [];
+  const sha = runs[0]?.head_sha;
+  return typeof sha === "string" && FULL_SHA.test(sha) ? sha : null;
+}
+
 async function readLiveSha() {
   try {
-    const res = await fetch(HEALTH, { headers: { "cache-control": "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+    // DEPLOY-health-cache-busted: a plain read can answer the previous deploy for a few seconds around a swap.
+    const res = await fetch(`${HEALTH}?cb=${Date.now()}`, { headers: { "cache-control": "no-cache", pragma: "no-cache", accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
     return res.ok ? liveApiShaOf(await res.text()) : null;
   } catch {
     return null;
@@ -161,14 +185,20 @@ async function main(env = process.env) {
   if (!FULL_SHA.test(ciHead)) throw new Error(`CI_HEAD_SHA is not a full SHA: ${ciHead}`);
   const paths = apiPathsOf(readFileSync(new URL("./classify-api-changes.sh", import.meta.url), "utf8"));
   const mainTip = git("rev-parse", "HEAD");
-  const ciOk = env.CI_CONCLUSION === "success" && env.CI_EVENT === "push" && env.CI_BRANCH === "main" && ciHead === mainTip;
+  // A green push CI on main is the only event that raises this decision; being main's tip is not required
+  // (DEPLOY-api-target-not-tip, 22 Dec 2026).
+  const ciOk = env.CI_CONCLUSION === "success" && env.CI_EVENT === "push" && env.CI_BRANCH === "main";
   const liveSha = ciOk ? await readLiveSha() : null;
+  // The commit a dispatched run would build, read before the ancestry checks because it, not the CI head, is
+  // what those checks are about (DEPLOY-api-target-not-tip, 22 Dec 2026).
+  const newestGreen = liveSha && ciOk ? await readNewestGreen(github(env)) : null;
+  const target = newestGreen ?? ciHead;
   const reachable = sha => { try { git("cat-file", "-e", `${sha}^{commit}`); return true; } catch { return false; } };
-  const liveIsAncestor = Boolean(liveSha && reachable(liveSha) && (() => { try { git("merge-base", "--is-ancestor", liveSha, ciHead); return true; } catch { return false; } })());
-  const changedFiles = liveSha && liveIsAncestor && liveSha !== ciHead ? git("diff", "--name-only", liveSha, ciHead).split("\n").filter(Boolean) : [];
+  const liveIsAncestor = Boolean(liveSha && reachable(liveSha) && (() => { try { git("merge-base", "--is-ancestor", liveSha, target); return true; } catch { return false; } })());
+  const changedFiles = liveSha && liveIsAncestor && liveSha !== target ? git("diff", "--name-only", liveSha, target).split("\n").filter(Boolean) : [];
   const facts = {
     ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip,
-    liveSha, liveIsAncestor, changedFiles, paths, rollback: "none", activeDeploy: false, newestFinished: "none",
+    liveSha, liveIsAncestor, changedFiles, paths, rollback: "none", activeDeploy: false, newestFinished: "none", newestGreen, target,
     lastDeployCompletedAt: null, now: Date.now(),
   };
   // Steps 1-7 need no GitHub read; only a deploy they owe pays for steps 8-10. A read error throws (red run, no dispatch).

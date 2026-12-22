@@ -112,8 +112,90 @@ pending. The listing renders, the job drawer opens and the screenshots are in th
 request is the harness's 405 `/api/auth/one-tap/ceremony` artifact. The 1280 sample 2 is the slowest
 (3784/4420 ms) and still inside both budgets.
 
+## PERF-jobs-lcp-live: the remaining live cause and fix (D-925, Refs #3633)
+
+Measured 21 Dec 2026 on live web `1bec87b3` (API `d9d5eb90d`) at 390 × 844 with the live QA throttle,
+selectors and GET-only network guard (`design/goal-ui/captures/perf-jobs-lcp/live.mjs`,
+`live-waterfall-390.json`):
+
+| Live sample | TTFB | Document response end | DOMContentLoaded | LCP | Commit usable |
+|---|---:|---:|---:|---:|---:|
+| 1 (cold `/api/jobs/results`) | 776 ms | 8,462 ms | 9,070 ms | 9,200 ms | 9,199 ms |
+| 2 (warm API) | 885 ms | 942 ms | 4,364 ms | 2,916 ms | 4,834 ms |
+| 3 (warm API) | 831 ms | 971 ms | 4,325 ms | 2,724 ms | 4,791 ms |
+
+`GET /api/jobs/results?offset=0` took 5–8 s on its first (cold) request and ~0.7 s after. The streamed
+document stays open until the function's `readPublicPageJson` read answers; with a cold API that is the
+first 2.5 s attempt timing out plus a retry bounded at 6 s, so the document closed at 8.4 s. Module
+scripts run only after the document is parsed, so React could not mount until then, and the live QA
+harness reads commit usable after `domcontentloaded` (`scripts/live-qa-network.mjs`). Even a warm API
+left only ~170 ms of commit budget on this capture (4,791–4,834 ms); the deployed web `1bec87b3`
+predates the entry split (#4126), so its entry is still `/assets/index-C5wxhIhz.js` at 367,361 B Brotli
+(raw 1,182,084 B) and its `/jobs` shell loads 29 asset files totalling 461,997 B Brotli.
+
+The local production build on current main has entry `index-DpJgyIB2.js` at 153,259 B Brotli (raw
+550,104 B) and the `/jobs` shell preloads 61 assets totalling 333,623 B Brotli.
+
+### Fix
+
+- `shared/jobsListPageHtml.ts`: the streamed head now carries an inline classic
+  `<script>import("/assets/index-<hash>.js");</script>` immediately before `<div id="root">`
+  (`streamEntryStartScript` / `streamedEntryModule`). A classic inline script runs during parsing, so
+  the app entry's module graph evaluates as soon as it is ready instead of waiting for the document to
+  close; the deferred `<script type="module">` tag later resolves to the already-evaluated module and
+  runs it once. Shells without exactly one same-origin module entry are unchanged.
+- `functions/jobs/index.ts`: `STREAMED_LIST_WAIT_MS = 2000` bounds how long the streamed page holds
+  the document open for the server-rendered list. An answer within 2 s (warm API ~0.7 s) still injects
+  the whole no-JS list, page links, JSON-LD and the same headers; after the bound the shell closes
+  and the app loads its own results. Pages past the end and HEAD keep the full render.
+- No visible content, copy, URL, layout, dependency, switch or schema changed.
+
+### Local slow-4G A/B (production build, current main, live API proxy)
+
+Capture: `design/goal-ui/captures/perf-jobs-lcp/capture.mjs`; same throttle (390/1280, 150 ms latency,
+200,000 B/s down, 93,750 B/s up, 4× CPU, cache off, service workers blocked), 4 s settle and selectors
+as `scripts/live-qa-network.mjs`. `PERF_API_DELAY_MS=5000` delays the `/api/jobs/results` answer
+(honouring the read's abort signal), reproducing the measured cold API deterministically.
+
+| Build | Width | LCP (ms) | Commit usable (ms) | Artifacts |
+|---|---|---:|---:|---|
+| before (`PERF_LABEL=before`, cold 5000 ms) | 390 | 9,016; 8,952 | 9,012; 8,949 | `results-cold5000-before.json` |
+| before (`PERF_LABEL=before`, cold 5000 ms) | 1280 | 8,960; 7,648 | 8,949; 8,151 | `results-cold5000-before.json` |
+| fixed (cold 5000 ms) | 390 | 3,332; 3,304 | 3,338; 3,318 | `results-cold5000.json` |
+| fixed (cold 5000 ms) | 1280 | 3,348; 3,336 | 3,357; 3,343 | `results-cold5000.json` |
+| fixed (live API, 3 samples) | 390 | 1,960; 1,908; 1,920 | 3,392; 3,278; 3,297 | `results.json` |
+| fixed (live API, 3 samples) | 1280 | 3,300; 2,220; 1,912 | 3,308; 3,459; 3,303 | `results.json` |
+
+All fixed samples are GREEN (LCP ≤ 4000 ms, commit ≤ 5000 ms). In the cold run the page shows the H1,
+search, filters and skeleton rows at ~3.3 s and fills in when `/api/jobs/results` answers; in the warm
+run the server-rendered list ("2,985 jobs match this search") is in the injected chunk and the page is
+complete. Screenshots: `jobs-390-cold5000-sample1.png`, `jobs-1280-cold5000-sample1.png`,
+`jobs-390-sample1.png`, `jobs-1280-sample1.png` (and the before pair).
+
+Post-merge spot check on the merged head build (`PERF_LABEL=merged`, one sample each): warm 390 LCP
+3,356 / commit 3,360 ms, 1280 LCP 3,328 / commit 3,350 ms; cold 5000 ms 390 LCP 3,332 / commit 3,348 ms,
+1280 LCP 3,336 / commit 3,349 ms (`results-merged.json`, `results-cold5000-merged.json`). The warm 390
+sample this time hit a >2 s `/api/jobs/results` answer, so it exercised the bounded-wait path too and
+still met both budgets.
+
+### Tests
+
+- `shared/jobsListPageHtml.test.ts`: red first — streamed head starts the single same-origin entry module
+  before `#root`, keeps the whole no-JS list in the body; shells with no entry, a foreign URL or two
+  module scripts get no starter.
+- `scripts/jobsListPageFunction.test.ts`: red first — the first chunk carries the entry starter while the
+  API is pending; the page closes at `STREAMED_LIST_WAIT_MS` when the API stays pending, still holding the
+  no-JS list injection for an answer inside the bound.
+- Focused: `shared/jobsListPageHtml.test.ts`, `scripts/jobsListPageFunction.test.ts`,
+  `scripts/routePreload.test.ts`, `scripts/prerenderOutput.test.ts`, `client/src/pages/jobs` — 13 files,
+  289 tests pass; `pnpm check` passes.
+
 ## Unverified
 
 Live acceptance is a signed-in Live QA `network-public` run at 390 on a web release containing the fix
 showing `/jobs` LCP at or below 4000 ms and commit usable at or below 5000 ms; the QA filer closes #3528 on
 that pass (D-409).
+
+PERF-jobs-lcp-live: the post-deploy signed-in Live QA `network-public` 390 run on a web release containing
+this merge has not run yet; the QA filer closes #3633 on that pass (D-409). Everything above is the live
+baseline measurement and a local production-build A/B.

@@ -494,8 +494,10 @@ const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
 // (media -> Médéa/Mehdya, center -> Ózd/Tallmadge, art -> Watertown, ops -> Sinop, law -> Lawton,
 // mobile -> Mobile, ios -> Ilhéus, ml -> Mali, it -> Italy) are never a trailing or leading place,
 // so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
-// typed instead of split.
-const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
+// typed instead of split. SEARCH-for-connector-query (D-964) adds the connector "for" (Fortaleza
+// alias FOR), so "for software engineer", "engineer for" and "remote jobs for software engineer"
+// keep the connector in the title reading instead of splitting a Fortaleza place.
+const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it", "for"]);
 // SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations that are exact gazetteer
 // aliases (qa -> Qatar, ai -> Anguilla, hr -> Croatia, bi -> Burundi, pr -> Puerto Rico, pm -> Saint
 // Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing place, so

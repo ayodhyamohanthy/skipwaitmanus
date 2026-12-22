@@ -102,6 +102,9 @@ describe("D-315: a review held by external provenance does not make the session 
     const src = path.dirname(new URL(import.meta.url).pathname);
     const dir = mkdtempSync(path.join(os.tmpdir(), "nowait-"));
     copyFileSync(path.join(src, "nextTaskCore.mjs"), path.join(dir, "nextTaskCore.mjs"));
+    // PICKER-priority-strict: the core now refuses rather than guessing when the priority rules are missing (D-509),
+    // so the standalone probe has to carry them; the wait this test is about is the provenance hold, not the module.
+    copyFileSync(path.join(src, "nextTaskPriority.mjs"), path.join(dir, "nextTaskPriority.mjs"));
     const t = { id: "T", title: "t", row: "T", packet: "docs/plans/t.md", tier: 1, lane: "t", branch: "agent/queue/t", status: "todo", dependsOn: [], syncedTo: "D-001" };
     const n = { ...t, id: "N", row: "N", lane: "n", branch: "agent/queue/n", tier: 2 };
     const head = "c".repeat(40);

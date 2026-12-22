@@ -43,6 +43,31 @@ describe("the one public header", () => {
   });
 });
 
+describe("the phone Menu disclosure", () => {
+  it("has a scrim over the page and a bounded panel, so it reads as a menu instead of text floating on the page", () => {
+    // SCORECARD-phone-menu: the panel used to sit over the page with nothing behind it and no height bound.
+    const { container } = render(<PublicHeader />);
+    const scrim = container.querySelector("details .bg-g-scrim");
+    expect(scrim, "the menu has a scrim").not.toBeNull();
+    expect(scrim?.className).toContain("fixed");
+    expect(scrim?.className).toContain("inset-0");
+    const panel = container.querySelector("details .shadow-g-popover");
+    expect(panel, "the menu has its own panel").not.toBeNull();
+    expect(panel?.className).toContain("max-h-[70vh]");
+    expect(panel?.className).toContain("overflow-y-auto");
+    expect(panel?.className).toContain("bg-g-surface");
+  });
+
+  it("closes when the scrim is tapped", () => {
+    const { container } = render(<PublicHeader />);
+    const details = container.querySelector("details");
+    if (!details) throw new Error("no menu disclosure");
+    details.open = true;
+    fireEvent.click(container.querySelector("details .bg-g-scrim") as Element);
+    expect(details.open).toBe(false);
+  });
+});
+
 describe("every public frame renders it", () => {
   it("the reading frame (policies, guides, /refer, /pricing) has Pricing and Plans", () => {
     const html = renderToStaticMarkup(<GoalStaticFrame status="Free to read"><p>body</p></GoalStaticFrame>);
@@ -77,5 +102,21 @@ describe("the app shell on a phone can reach the price", () => {
     fireEvent.click(screen.getByRole("button", { name: /More/ }));
     expect(screen.getByRole("menuitem", { name: "Pricing" }).getAttribute("href")).toBe("/pricing");
     expect(screen.getByRole("menuitem", { name: "Plans" }).getAttribute("href")).toBe("/plans");
+  });
+});
+
+describe("the phone Menu panel cannot hang off a narrow screen", () => {
+  it("anchors the panel to the viewport with an inset on both sides", () => {
+    // SCORECARD-phone-menu-360 (owner, 21 Dec 2026): anchored to the trigger, the panel's left edge fell outside a
+    // 360-wide screen and its rows were cut. A viewport anchor with inset-x holds at 320, 360 and 390 alike, so the
+    // guard is on the class the panel carries rather than on a measured pixel.
+    const { container } = render(<PublicHeader current="/what-is-skipwait" />);
+    const details = container.querySelector("details");
+    expect(details).not.toBeNull();
+    const panel = Array.from(details!.querySelectorAll("div")).find(node => node.className.includes("max-h-[70vh]"));
+    expect(panel).toBeDefined();
+    expect(panel!.className).toContain("fixed");
+    expect(panel!.className).toContain("inset-x-4");
+    expect(panel!.className).not.toContain("absolute right-0");
   });
 });

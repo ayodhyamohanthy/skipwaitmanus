@@ -11,7 +11,8 @@
 // It passes only when all of these hold, and refuses (exit 1) on anything else: a red,
 // cancelled, skipped, missing or still-running check, a GitHub error, or a timeout.
 //   - The workflow runs for a push to main or a manual dispatch of main (GITHUB_REF).
-//   - The commit (GITHUB_SHA) is on main.
+//   - The commit to judge (RELEASE_TARGET_SHA when it is a full 40-hex SHA, else
+//     GITHUB_SHA; --recovery uses RECOVERY_COMMIT) is on main.
 //   - Every CI run of that commit on main (push or workflow_dispatch; a pull_request run
 //     tests a merge ref, not this commit) is completed and succeeded in its newest attempt,
 //     and in each one the jobs "typecheck", "unit + component + route tests" and
@@ -39,6 +40,8 @@
 //
 // Environment (GitHub Actions sets the first five): GITHUB_SHA, GITHUB_REF, GITHUB_EVENT_NAME,
 // GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_API_URL; optional
+// RELEASE_TARGET_SHA (the resolved API deploy target; when it is a full 40-hex SHA the
+// gate judges it instead of GITHUB_SHA),
 // RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
 // RELEASE_GATE_INTERVAL_SECONDS (30). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
@@ -368,7 +371,8 @@ async function main() {
   const recovery = args.includes("--recovery");
   const env = process.env;
   const intent = recovery ? { system: env.RECOVERY_SYSTEM, commit: env.RECOVERY_COMMIT, confirm: env.RECOVERY_CONFIRM, reason: env.RECOVERY_REASON } : null;
-  const sha = (recovery ? env.RECOVERY_COMMIT : env.GITHUB_SHA) || "";
+  const releaseTarget = env.RELEASE_TARGET_SHA ?? "";
+  const sha = (recovery ? env.RECOVERY_COMMIT : (FULL_SHA.test(releaseTarget) ? releaseTarget : env.GITHUB_SHA)) || "";
   const result = await runGate({
     gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN }),
     sha, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "", target, runId: env.GITHUB_RUN_ID ?? "", once,

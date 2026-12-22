@@ -112,18 +112,19 @@ async function deployAlreadyHandled(sha, now) {
 }
 
 /**
- * D-982: a Deploy Web run for this commit already queued or running means the tick is answered; a
- * Deploy Web run that failed for this head within the last half hour is left alone. A run for another
- * commit does not block: the push trigger keeps replacing pending runs for newer commits, and the
- * clock reconcile is what breaks that livelock.
+ * D-982: ask the same queue question as the API reconcile about every Deploy Web run, not only the
+ * ones for this head: a dispatch while any Deploy Web run is pending replaces that run instead of
+ * queueing behind it, and the dispatched run's head is main's tip at dispatch time, not the target.
+ * The shared guard's staleness window still lets a stuck run be bypassed. A Deploy Web run that
+ * failed for this head within the last half hour is left alone.
  */
 async function webDeployAlreadyHandled(sha, now) {
-  const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`);
-  const forThisHead = runs.workflow_runs ?? [];
-  const active = forThisHead.find(run => run.status !== "completed");
-  if (active) return `a Deploy Web run for ${sha.slice(0, 9)} is already ${active.status} since ${active.created_at ?? "unknown"}; its outcome decides and the next check looks again`;
-  const failedRecently = forThisHead.some(run => {
-    if (run.conclusion !== "failure") return false;
+  const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?per_page=20`);
+  const all = runs.workflow_runs ?? [];
+  const queue = deployQueueBlocked(all, now);
+  if (queue.blocked) return queue.reason;
+  const failedRecently = all.some(run => {
+    if (run.head_sha !== sha || run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
     return Number.isFinite(finished) && now - finished < 30 * 60_000;
   });

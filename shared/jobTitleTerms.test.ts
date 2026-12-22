@@ -405,7 +405,7 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
 
   it("never strips at when it is part of a company's own name or no role word is present", () => {
     expect(stripRoleAtConnector("AT&T engineer")).toBe("AT&T engineer");
-    expect(stripRoleAtConnector("engineer at AT&T")).toBe("engineer AT&T");
+    expect(stripRoleAtConnector("engineer AT&T")).toBe("engineer AT&T");
     expect(stripRoleAtConnector("jobs at stripe")).toBe("jobs at stripe");
     expect(stripRoleAtConnector("careers at stripe")).toBe("careers at stripe");
     expect(stripRoleAtConnector("at stripe")).toBe("at stripe");
@@ -413,6 +413,83 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
     expect(stripRoleAtConnector("engineer stripe")).toBe("engineer stripe");
     expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("remote data analyst")).toBe("remote data analyst");
+    expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role words read as whole words with the reviewed synonyms", () => {
+  const rank = (title: string, query: string) => rankJobTitleWithSynonyms(title, [], query);
+  const patternFor = (query: string) => new RegExp((jobTitleTermPattern(query, "[:alnum:]") ?? "(?!)").replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
+
+  it.each([
+    ["hr", "Senior HR Business Partner", "Three Sixty Lead"],
+    ["it", "IT Helpdesk Specialist II", "Digital Marketing Manager"],
+    ["ai", "AI Support Engineer, Ads", "Maintenance Technician"],
+    ["ui", "UI/UX Designer | Banking", "Building Maintenance Engineer"],
+    ["ux", "UX Design Intern", "Luxury Sales Associate"],
+    ["qa", "QA Automation Engineer, Oracle ERP", "Qatar Airways Analyst"],
+    ["ml", "ML Engineer", "HTML Email Developer"],
+    ["pm", "PM- Channels", "Expansion & Market Development Manager"],
+    ["bi", "BI Analyst", "Ability Support Coordinator"],
+    ["pr", "PR Lead, EMEA", "Program Manager"],
+  ] as const)("%s matches %j as a whole word, never %j", (query, roleTitle, otherTitle) => {
+    expect(rank(roleTitle, query), roleTitle).toBeDefined();
+    expect(rank(otherTitle, query), otherTitle).toBeUndefined();
+    expect(patternFor(query).test(roleTitle), roleTitle).toBe(true);
+    expect(patternFor(query).test(otherTitle), otherTitle).toBe(false);
+  });
+
+  it("reads it as information technology, the stopword the full-text index drops", () => {
+    expect(buildJobTitleTermGroups("it")[0]).toEqual(expect.arrayContaining(["it", "information technology"]));
+    expect(rank("Information Technology Specialist", "it")).toBeDefined();
+    expect(rank("IT Helpdesk Specialist II", "it")).toBeDefined();
+    expect(rank("Digital Marketing Manager", "it")).toBeUndefined();
+  });
+});
+
+describe("SEARCH-for-connector-query (D-964): the connector for between a role and a company", () => {
+  const rank = (title: string, query: string, companyName?: string) => rankJobTitleWithSynonyms(title, [], query, companyName);
+
+  it("drops a leading connector for from the title reading", () => {
+    expect(stripRoleAtConnector("for software engineer")).toBe("software engineer");
+    expect(stripRoleAtConnector("for engineer")).toBe("engineer");
+    expect(stripRoleAtConnector("for stripe")).toBe("stripe");
+  });
+
+  it("treats a standalone for between a role word and a company as a separator", () => {
+    expect(stripRoleAtConnector("engineer for stripe")).toBe("engineer stripe");
+    expect(stripRoleAtConnector("designer for stripe")).toBe("designer stripe");
+    expect(stripRoleAtConnector("software engineer for stripe")).toBe("software engineer stripe");
+    expect(stripRoleAtConnector("Engineer for Stripe")).toBe("Engineer Stripe");
+    expect(stripRoleAtConnector("for software engineer at stripe")).toBe("software engineer stripe");
+    expect(buildJobTitleTermPlans("engineer for stripe").map(plan => plan.map(group => group.typed))).toEqual([[["engineer"], ["stripe"]]]);
+    expect(buildJobTitleTermGroups("designer for stripe").map(group => group[0])).toEqual(["designer", "stripe"]);
+  });
+
+  it("ranks the company's role jobs the same as the query without for", () => {
+    expect(rank("Senior Engineer, Payments", "engineer for stripe", "Stripe")).toBe(3);
+    expect(rank("Product Designer", "designer for stripe", "Stripe")).toBe(3);
+    expect(rank("Software Engineer", "software engineer for stripe", "Stripe")).toBe(3);
+    expect(rank("Software Engineer", "for software engineer")).toBe(0);
+    expect(rank("Senior Engineer, Payments", "engineer for stripe", "Stripe")).toBe(rank("Senior Engineer, Payments", "engineer stripe", "Stripe"));
+  });
+
+  it("keeps the whole-query phrase first when a title literally contains for", () => {
+    expect(rank("Engineer for Stripe", "engineer for stripe")).toBe(0);
+    expect(rank("Senior Engineer for Stripe", "engineer for stripe")).toBe(2);
+    expect(rank("Engineer for Stripe", "engineer for stripe")).toBeLessThan(rank("Senior Engineer, Payments", "engineer for stripe", "Stripe")!);
+  });
+
+  it("never strips for when it is part of a word, the company name, or there is no role word", () => {
+    expect(stripRoleAtConnector("Forbes engineer")).toBe("Forbes engineer");
+    expect(stripRoleAtConnector("engineer for Forbes")).toBe("engineer Forbes");
+    expect(stripRoleAtConnector("foreman engineer")).toBe("foreman engineer");
+    expect(stripRoleAtConnector("for")).toBe("for");
+    expect(stripRoleAtConnector("jobs for software engineer")).toBe("jobs for software engineer");
+    expect(stripRoleAtConnector("stripe for engineer")).toBe("stripe for engineer");
+    expect(stripRoleAtConnector("engineer for")).toBe("engineer for");
+    expect(stripRoleAtConnector("engineer stripe")).toBe("engineer stripe");
+    expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
   });
 });

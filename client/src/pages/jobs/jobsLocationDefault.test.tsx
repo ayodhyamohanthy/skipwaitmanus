@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import JobsResultsPage from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", vi.fn()] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", vi.fn()],
+}));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;
@@ -88,5 +91,15 @@ describe("/jobs starts in the seeker's country (D-514)", () => {
     await waitFor(() => expect(resultUrls(fetchMock)).toContain("/api/jobs/results?location=India&locDefault=1&offset=50"));
     expect(screen.getByRole("link", { name: "Page 2" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("heading", { name: "Platform Engineer 51", level: 2 })).toBeTruthy();
+  });
+  it("D-1029: a loc= link is a chosen place, so the country default never adds a strict location filter", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer&loc=Bengaluru");
+    const fetchMock = stub();
+    mount();
+    await waitFor(() => expect(resultUrls(fetchMock).length).toBeGreaterThan(0));
+    expect(resultUrls(fetchMock)[0]).toBe("/api/jobs/results?q=engineer&loc=Bengaluru&offset=0");
+    await waitFor(() => expect(screen.queryByRole("status", { name: /Loading/i })).toBeNull());
+    expect(window.location.search).toBe("?q=engineer&loc=Bengaluru");
+    expect(screen.queryByTestId("jobs-location-default")).toBeNull();
   });
 });

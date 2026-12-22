@@ -128,6 +128,17 @@ describe("useAskQuote failure handling (BUG-2030)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("a quote whose balance could not be read still prices the ask", async () => {
+    // BUG-quote-500: the server prices from the target role, so an unreadable balance answers with a cost and a null
+    // balance. Dropping that to unpriceable would deny the user a price the server had already worked out.
+    const { fetchMock } = script({ status: 200, body: { ...QUOTE, totalAvailable: null, shortfall: null } });
+    const { result } = renderQuote();
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const quote = result.current.status === "ready" ? result.current.quote : null;
+    expect(quote).toMatchObject({ cost: QUOTE.cost, totalAvailable: null, shortfall: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("retry after an unpriceable answer asks again once and takes the new answer", async () => {
     const quote = script({ status: 400, body: { error: "Invalid catalog job" } });
     const { result } = renderQuote();

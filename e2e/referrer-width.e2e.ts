@@ -63,6 +63,9 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
         const replies = procedures.map(() => ({ result: { data: { json: null } } }));
         return json(url.searchParams.get("batch") === "1" ? replies : replies[0]);
       }
+      // PERF-first-api-cold-start (D-1024): the shell starts the API container at parse time on a route with no
+      // prefetch of its own. Session-free, reads nothing, writes nothing.
+      if (url.pathname === "/api/health") return json({ ok: true });
       if (url.pathname === "/api/auth/device-auto-prompt/availability") return json({ enabled: false });
       // Released D-408: the signed-out referrer dialog probes its public passkey availability.
       if (url.pathname === "/api/auth/passkey/referrer/availability") return json({ enabled: false });
@@ -71,16 +74,17 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     });
     await page.goto(`${ORIGIN}/referrer`);
     const main = page.locator("main[data-skipwait-screen]");
-    await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     const dialog = page.getByRole("dialog");
     const signInHeading = dialog.getByRole("heading", { name: "Sign in with your work email.", exact: true });
     await expect(signInHeading).toBeVisible();
     await dialog.getByRole("button", { name: "Close setup" }).click();
     await expect(dialog).toHaveCount(0);
+    // REFER-dialog-background-inert (D-1094): the page behind the open dialog is inert; it is visible again on close.
+    await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const geometry = await page.evaluate(() => {
       const main = document.querySelector<HTMLElement>("main[data-skipwait-screen]");
-      const grid = main?.querySelector<HTMLElement>(":scope > section");
+      const grid = main?.querySelector<HTMLElement>(":scope > div > section, :scope > section");
       const card = main?.querySelector<HTMLElement>('section[aria-labelledby="goal-next-step-heading"]');
       const button = card?.querySelector<HTMLButtonElement>("button[data-g-primary]");
       const list = grid?.querySelector<HTMLElement>("ul");

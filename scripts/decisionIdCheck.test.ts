@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decisionIdViolations, decisionRows } from "./decision-id-check.mjs";
@@ -79,7 +80,17 @@ describe("PROCESS-id-check", () => {
   });
 
   it("main's own register and deploy migrations have no duplicates today", () => {
-    const text = readFileSync("docs/DECISIONS.md", "utf8");
+    // PROCESS-id-assign: main's register is read as committed on origin/main, not from the working tree, so a
+    // branch may carry an unassigned D-PENDING row while main may not.
+    const committed = (() => {
+      try {
+        return execFileSync("git", ["show", "origin/main:docs/DECISIONS.md"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      } catch {
+        return readFileSync("docs/DECISIONS.md", "utf8");
+      }
+    })();
+    // A branch may carry an unassigned D-PENDING row; main may not, and `decisions:check` is the gate for that.
+    const text = committed.split("\n").filter(line => !/^\| D-PENDING \|/.test(line)).join("\n");
     const migrations = readdirSync("drizzle/deploy").map(name => `drizzle/deploy/${name}`);
     expect(decisionRows(text).length).toBeGreaterThan(100);
     expect(decisionIdViolations({ base: text, main: text, head: text, baseMigrations: migrations, mainMigrations: migrations, headMigrations: migrations })).toEqual([]);

@@ -29,10 +29,23 @@ export const boardDiscoveryTokenSchema = z.string().max(BOARD_DISCOVERY_MAX_TOKE
   .regex(JOBS_INDEX_BOARD_TOKEN).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
 export type BoardDiscoveryToken = z.infer<typeof boardDiscoveryTokenSchema>;
 
+/**
+ * D-1025 (owner, 21 Dec 2026): a Teamtailor board can be served on the employer's own domain, and its token records
+ * where the feed actually lives - a hostname, lowercased, no scheme. A dotted token is accepted for teamtailor only:
+ * every other provider's token is still the bare identifier, so this cannot loosen validation anywhere else.
+ */
+export const TEAMTAILOR_HOST_TOKEN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+export const teamtailorHostTokenSchema = z.string().max(253).regex(TEAMTAILOR_HOST_TOKEN);
+
 const boardAddressSchema = z.strictObject({
   provider: boardDiscoveryProviderSchema,
-  token: boardDiscoveryTokenSchema,
+  token: z.union([boardDiscoveryTokenSchema, teamtailorHostTokenSchema]),
   boardUrl: z.string().min(1).max(BOARD_DISCOVERY_MAX_URL_LENGTH),
+}).superRefine((value, ctx) => {
+  // A dotted token is a host, and only Teamtailor serves its feed on the employer's own domain.
+  if (value.token.includes(".") && value.provider !== "teamtailor") {
+    ctx.addIssue({ code: "custom", path: ["token"], message: "A hostname token is only for a teamtailor board" });
+  }
 });
 type BoardAddress = z.infer<typeof boardAddressSchema>;
 

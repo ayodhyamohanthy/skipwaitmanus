@@ -11,12 +11,12 @@ const CLI = fileURLToPath(new URL("./next-task.mjs", import.meta.url));
 const ME = "Fixture · refs", OTHER = "Fixture · holder";
 const A = "agent/queue/a";
 interface Mutation { ref?: string; sha?: string; unavailable?: boolean; repeat?: boolean; subject?: string; }
-interface RunOptions { args?: string[]; mutation?: Mutation; reject?: string; rejectAs?: string; failUnshallow?: boolean; }
+interface RunOptions { args?: string[]; mutation?: Mutation; mutations?: Mutation[]; reject?: string; rejectAs?: string; failUnshallow?: boolean; }
 
 function fixture(mainOnly = true) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "authoritative-refs-"));
   const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
-  const attempts = path.join(dir, "pushes.json"), mutations = path.join(dir, "mutations.json");
+  const attempts = path.join(dir, "pushes.json"), mutationsFile = path.join(dir, "mutations.json");
   mkdirSync(path.join(work, "docs/plans"), { recursive: true });
   const git = (...args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8", stdio: "pipe" }).trim();
   execFileSync("git", ["init", "--bare", remote], { stdio: "pipe" });
@@ -52,6 +52,7 @@ import { syncBuiltinESMExports } from 'node:module';
 const setup = JSON.parse(process.env.REF_FIXTURE);
 const spawn = cp.spawnSync, exec = cp.execFileSync;
 let changed = false, rejected = false;
+const fired = new Set();
 const record = (file, value) => writeFileSync(file, JSON.stringify([...JSON.parse(existsSync(file) ? readFileSync(file, 'utf8') : '[]'), value]));
 cp.spawnSync = (command, args, options) => {
   // HYGIENE-picker-bootstrap: simulate the one automatic unshallow fetch failing.
@@ -72,9 +73,9 @@ const response = body => ({ ok: true, status: 200, json: async () => body });
 globalThis.fetch = async input => {
   const url = String(input);
   if (url.includes('/runs?branch=main')) {
-    if (setup.mutation && (!changed || setup.mutation.repeat)) {
-      changed = true;
-      const m = setup.mutation;
+    for (const [index, m] of (setup.mutations ?? []).entries()) {
+      if (fired.has(index) && !m.repeat) continue;
+      fired.add(index);
       if (m.unavailable) renameSync(setup.remote, setup.remote + '.offline');
       else if (m.repeat) {
         let current;
@@ -83,7 +84,7 @@ globalThis.fetch = async input => {
         const next = exec('git', ['--git-dir', setup.remote, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit-tree', current + '^{tree}', '-p', current, '-m', m.subject ?? 'Fixture snapshot moved'], { encoding: 'utf8' }).trim();
         exec('git', ['--git-dir', setup.remote, 'update-ref', 'refs/heads/' + m.ref, next]);
       } else exec('git', ['--git-dir', setup.remote, 'update-ref', ...(m.sha ? ['refs/heads/' + m.ref, m.sha] : ['-d', 'refs/heads/' + m.ref])]);
-      record(setup.mutations, m);
+      record(setup.mutationsFile, m);
     }
     return response({ workflow_runs: [{ status: 'completed', conclusion: 'success', head_sha: setup.head, updated_at: new Date().toISOString() }] });
   }
@@ -91,13 +92,14 @@ globalThis.fetch = async input => {
   throw Error('unexpected fixture fetch: ' + url);
 };
 `);
-  const run = ({ args = ["--claim", ME], mutation, reject, rejectAs = OTHER, failUnshallow = false }: RunOptions = {}, cwd = work) => {
+  const run = ({ args = ["--claim", ME], mutation, mutations, reject, rejectAs = OTHER, failUnshallow = false }: RunOptions = {}, cwd = work) => {
+    const moved = mutations ?? (mutation ? [mutation] : []);
     const parent = reject ? remoteTip(reject) : head;
     const rival = reject ? marker("fixture-rival", `Heartbeat A: ${rejectAs}`, parent) : undefined;
     const result = spawnSync(process.execPath, ["--import", mock, CLI, ...args], {
       cwd, encoding: "utf8", timeout: 25_000, env: { ...process.env,
         NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-only",
-        REF_FIXTURE: JSON.stringify({ head, remote, attempts, mutations, mutation, reject, rival, failUnshallow }) },
+        REF_FIXTURE: JSON.stringify({ head, remote, attempts, mutationsFile, mutations: moved, reject, rival, failUnshallow }) },
     });
     if (existsOffline()) renameSync(remote + ".offline", remote);
     return result;
@@ -175,7 +177,7 @@ describe("authoritative refs in the real picker CLI", () => {
     expect(f.pushes()).toHaveLength(1);
   }));
 
-  it.each(["agent/reports/log", "agent/queue/landing", "agent/review/a", "agent/architect/a"])("invalidates a created %s input", ref => check(f => {
+  it.each(["agent/reports/log", "agent/review/a", "agent/architect/a"])("invalidates a created %s input", ref => check(f => {
     f.marker(A, `Claim A: ${OTHER}`, f.head, true);
     const next = f.marker("fixture-next", "Fixture input changed");
     const result = f.run({ mutation: { ref, sha: next } });
@@ -183,6 +185,44 @@ describe("authoritative refs in the real picker CLI", () => {
     expect(result.stderr).toContain("snapshot changed");
     expect(f.pushes()).toHaveLength(1);
     expect(f.remoteTip(ref)).toBe(next);
+  }));
+
+  // PICKER-claim-stable-inputs (owner, 22 Dec 2026: "The picker is currently returning STOP: authoritative refs kept
+  // changing after 3 retries because of heavy concurrent agent activity on the clone"). The landing slot and every
+  // red-main lock were in every write's scope, so another agent's landing or fix-main claim during a pick's reads
+  // invalidated a claim on a row neither one touches, and three such races in a row ended in the STOP. Neither ref
+  // decides whether this row may be claimed, so the claim no longer compares them.
+  it("does not invalidate a claim when another agent takes the landing slot", () => check(f => {
+    const slot = f.marker("fixture-slot", `Land claim W: ${OTHER}`, f.head);
+    const result = f.run({ mutation: { ref: "agent/queue/landing", sha: slot } });
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(result.stderr).not.toContain("snapshot changed");
+    expect(f.remoteTip("agent/queue/landing")).toBe(slot);
+    expect(f.pushes()).toHaveLength(1);
+  }));
+
+  it("claims while another agent keeps landing and other tasks keep reporting", () => check(f => {
+    f.marker("agent/reports/log", `Report W: green — ${OTHER}`, f.head, true);
+    f.marker("agent/queue/landing", `Land claim W: ${OTHER}`, f.head, true);
+    const result = f.run({ mutations: [
+      { ref: "agent/reports/log", repeat: true, subject: `Report W: green — ${OTHER}` },
+      { ref: "agent/queue/landing", repeat: true, subject: `Land claim W: ${OTHER}` },
+    ] });
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(result.stderr).not.toContain("kept changing");
+    expect(f.git("rev-parse", `${f.remoteTip(A)}^`)).toBe(f.head);
+    expect(f.pushes()).toHaveLength(1);
+  }));
+
+  it("claims while another agent keeps a red-main fix", () => check(f => {
+    const result = f.run({ mutations: [{ ref: "agent/queue/fix-main-deadbeef", repeat: true, subject: `Claim fix-main-deadbeef: ${OTHER}` }] });
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(result.stderr).not.toContain("kept changing");
+    expect(f.git("rev-parse", `${f.remoteTip(A)}^`)).toBe(f.head);
+    expect(f.pushes()).toHaveLength(1);
   }));
 
   it("refuses all writes if origin disappears during revalidation", () => check(f => {
@@ -287,6 +327,8 @@ describe("authoritative refs in the real picker CLI", () => {
     const result = f.run({ args: ["--claim", "Fixture"], mutation: { ref: "agent/heartbeat/a", repeat: true } });
     expect(result.status, output(result)).toBe(2);
     expect(result.stderr).toContain("STOP: authoritative refs kept changing");
+    // The STOP names what churned, so the next report of it is diagnosable without guessing (PICKER-claim-stable-inputs).
+    expect(result.stderr).toContain("moved: agent/heartbeat/a");
     expect(result.stdout.match(/Your session name is/g)).toHaveLength(1);
     expect(spawnSync("test", ["-f", f.attempts]).status).toBe(1);
     expect(f.remoteSet()).not.toContain(`refs/heads/${A}`);
@@ -374,5 +416,41 @@ describe("authoritative refs in the real picker CLI", () => {
     expect(output(result)).toContain("fetching the full history once");
     expect(output(result)).not.toContain("STOP: complete history is required");
     expect(execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: shallow, encoding: "utf8" }).trim()).toBe("false");
+  }));
+
+  // PICKER-claim-report-tolerance (D-470, D-324): the shared report log moves constantly while a claim reads
+  // GitHub, so another task's report landing before the write used to spend the three snapshot rereads and STOP.
+  // A scoped write now adopts an existing report log that moved only by other tasks' empty Report markers.
+  it("claims while another task's reports keep arriving", () => check(f => {
+    const ref = "agent/reports/log";
+    const initial = f.marker(ref, `Report W: green — ${OTHER}`, f.head, true);
+    const result = f.run({ mutation: { ref, repeat: true, subject: `Report W: green — ${OTHER}` } });
+    expect(result.status, output(result)).toBe(0);
+    expect(result.stdout).toContain("NEXT: BUILD A");
+    expect(result.stderr).not.toContain("kept changing");
+    expect(result.stderr).not.toContain("snapshot changed");
+    expect(f.git("rev-parse", `${f.remoteTip(A)}^`)).toBe(f.head);
+    expect(f.pushes()).toHaveLength(1);
+    expect(f.git("merge-base", "--is-ancestor", initial, f.remoteTip(ref))).toBe("");
+  }));
+
+  it("still stops a claim when a same-task report arrives while it reads", () => check(f => {
+    const ref = "agent/reports/log";
+    f.marker(ref, `Report W: green — ${OTHER}`, f.head, true);
+    const result = f.run({ mutation: { ref, repeat: true, subject: `Report A: green — ${OTHER}` } });
+    expect(result.status, output(result)).toBe(2);
+    expect(result.stderr).toContain("STOP: authoritative refs kept changing");
+    expect(spawnSync("test", ["-f", f.attempts]).status).toBe(1);
+    expect(f.remoteSet()).not.toContain(`refs/heads/${A}`);
+  }));
+
+  it("still stops a claim when a non-report commit lands on the report log", () => check(f => {
+    const ref = "agent/reports/log";
+    f.marker(ref, `Report W: green — ${OTHER}`, f.head, true);
+    const result = f.run({ mutation: { ref, repeat: true, subject: "Fixture snapshot moved" } });
+    expect(result.status, output(result)).toBe(2);
+    expect(result.stderr).toContain("STOP: authoritative refs kept changing");
+    expect(spawnSync("test", ["-f", f.attempts]).status).toBe(1);
+    expect(f.remoteSet()).not.toContain(`refs/heads/${A}`);
   }));
 });
