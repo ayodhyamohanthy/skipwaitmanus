@@ -256,6 +256,9 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
       let context;
       try {
         context = await browser.newContext();
+        // SENTRY-qa-traffic (D-1091): our own walks mark the page before any script runs, so they never file
+        // production errors. WEBAPP-2G was this walk on a six-hourly cron, 1,747 events of it.
+        await context.addInitScript(() => { window.__swQaTraffic = true; });
         let response;
         try {
           response = await context.request.post(`${ORIGIN}/api/auth/reviewer/sign-in`, { data: { email: ACCOUNTS[role].email, password: passwords[role] }, failOnStatusCode: false, maxRedirects: 0 });

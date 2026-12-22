@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "agent-act-account-sessions",
   "branch": "agent/queue/agent-act-account-sessions",
-  "status": "todo",
-  "syncedTo": "D-1006",
+  "status": "done",
+  "syncedTo": "D-1076",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

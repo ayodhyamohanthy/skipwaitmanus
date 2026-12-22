@@ -14,7 +14,7 @@ const payloadSchema = z.object({ version: z.literal(1), classification: z.enum([
 const frozenEnvelopeSchema = z.object({ version: z.literal(1), bytes: z.string().max(16384) }).strict();
 export const reviewStateSchema = z.object({
   obligationKey: z.string().regex(/^[0-9a-f]{64}$/),
-  status: z.enum(["pending", "accepted", "unknown"]),
+  status: z.enum(["pending", "accepted", "unknown", "resolved"]),
   submissionState: z.enum(["never_submitted", "known_rejected", "ambiguous"]),
   attempts: z.number().int().nonnegative(),
   leaseOwner: z.string().min(1).max(64).nullable(), leaseUntil: z.date().nullable(),
