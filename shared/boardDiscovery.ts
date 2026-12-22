@@ -1,7 +1,7 @@
 // SEARCH-board-discovery (D-452/D-465): unproven discovery candidates only.
 // Extraction never reads a board, guesses a company's domain or grants ownership proof.
 import { z } from "zod";
-import { JOBS_INDEX_BOARD_TOKEN, jobsIndexCandidateSchema } from "./jobsIndex";
+import { JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING, jobsIndexCandidateSchema } from "./jobsIndex";
 
 /**
  * Monthly discovery runs while true (SEARCH-board-discovery-release, D-497): false is the one-line rollback
@@ -13,7 +13,10 @@ export const BOARD_DISCOVERY_MAX_URL_LENGTH = 2_000;
 export const BOARD_DISCOVERY_MAX_ENTITY_ID_LENGTH = 21;
 
 /** Never inherit the broader detector list: prohibited/unimplemented readers stay out. */
-export const BOARD_DISCOVERY_PROVIDERS = ["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee"] as const;
+// D-1105: smartrecruiters joins the discovery lane. Its board root is a path on its API host
+// (api.smartrecruiters.com/v1/companies/<token>/postings) and its token is the identifier SmartRecruiters itself
+// uses, capitalised - so it is validated by that provider's own grammar in shared/jobsIndex.ts, never rewritten.
+export const BOARD_DISCOVERY_PROVIDERS = ["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee", "smartrecruiters"] as const;
 export const boardDiscoveryProviderSchema = z.enum(BOARD_DISCOVERY_PROVIDERS);
 export type BoardDiscoveryProvider = z.infer<typeof boardDiscoveryProviderSchema>;
 export const BOARD_DISCOVERY_SOURCES = ["common_crawl", "wikidata"] as const;
@@ -24,9 +27,13 @@ const RESERVED_TOKENS = new Set([
   "www", "api", "app", "apply", "jobs", "careers", "help", "support", "status", "blog",
   "static", "cdn", "assets", "login", "embed", "j", "v0", "v1", "posting-api", "postings",
 ]);
-/** Same shape as the existing readers, excluding provider infrastructure routes/tenants. */
+/**
+ * Same shape as the existing readers, excluding provider infrastructure routes/tenants. The grammar here is the
+ * permissive superset; the provider's own grammar is enforced by `jobsIndexBoardSourceSchema` in the refine below,
+ * so a capitalised smartrecruiters identifier validates and a capitalised greenhouse token does not (D-1105).
+ */
 export const boardDiscoveryTokenSchema = z.string().max(BOARD_DISCOVERY_MAX_TOKEN_LENGTH)
-  .regex(JOBS_INDEX_BOARD_TOKEN).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
+  .regex(JOBS_INDEX_BOARD_TOKEN_CASE_PRESERVING).refine(token => !RESERVED_TOKENS.has(token), "Use a company board token");
 export type BoardDiscoveryToken = z.infer<typeof boardDiscoveryTokenSchema>;
 
 /**
