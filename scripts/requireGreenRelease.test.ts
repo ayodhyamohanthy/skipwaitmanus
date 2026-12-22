@@ -535,7 +535,7 @@ function workflow(file: string) {
   return { text, jobs, needs, steps };
 }
 const has = (step: Step, pattern: RegExp) => step.body.some(l => pattern.test(l));
-const PRODUCTION = /wrangler|deploy-cloudflare-two-phase|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime/;
+const PRODUCTION = /wrangler|deploy-cloudflare-gated|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime/;
 const RECHECK = (target: string) => new RegExp(`node scripts/require-green-release\\.mjs --target ${target} --once`);
 
 describe.each([
@@ -720,7 +720,7 @@ describe("rollback.yml: deliberate API recovery", () => {
     expect(trusted).toBeGreaterThanOrEqual(0);
     expect(has(recover[trusted], /^ {10}ref:/)).toBe(false);
     expect(has(recover[target], /path: target/)).toBe(true);
-    for (const s of recover) if (has(s, /require-green-release|deploy-cloudflare-two-phase|verify-cloudflare-container-release/)) expect(has(s, /trusted\/scripts\//)).toBe(true);
+    for (const s of recover) if (has(s, /require-green-release|deploy-cloudflare-gated|verify-cloudflare-container-release/)) expect(has(s, /trusted\/scripts\//)).toBe(true);
   });
 
   it("never lets the older target's install or build reach the GitHub token", () => {
@@ -739,7 +739,7 @@ describe("rollback.yml: deliberate API recovery", () => {
 
   it("re-checks before the first production write, deploys and verifies the target SHA, then moves the marker, with no migrations", () => {
     const recheck = at(/node trusted\/scripts\/require-green-release\.mjs --target api --recovery --once/);
-    const deploy = at(/deploy-cloudflare-two-phase\.sh/);
+    const deploy = at(/deploy-cloudflare-gated\.sh/);
     const verify = at(/verify-cloudflare-container-release\.sh/);
     const marker = at(/git\/refs\/tags\/api-runtime/);
     expect(recheck).toBeGreaterThanOrEqual(0);
