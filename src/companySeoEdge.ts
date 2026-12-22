@@ -116,21 +116,25 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
     const response = await fetchWithDeadline(deps.containerFetch, containerDocumentRequest(route.lookup), deadlineMs);
     result = await readContainerResponse(response, route.lookup, now);
   } catch {
-    return fallbackResponse(request, 503);
+    return staleOrFallback(request, route.lookup, 503);
   }
   if (result.kind === "redirect") {
     const location = safeDirectoryRedirectPath(result.location, url);
-    return location === null ? fallbackResponse(request, 503)
+    return location === null ? staleOrFallback(request, route.lookup, 503)
       : new Response(null, { status: 308, headers: { location, "cache-control": "no-store" } });
   }
-  if (result.kind === "invalid") return fallbackResponse(request, 503);
+  if (result.kind === "invalid") return staleOrFallback(request, route.lookup, 503);
   // D-536: an unlisted verified domain's live opening has a real company page at /explore/:slug. A listed
   // directory company always wins (the SEO directory resolves it before this), so only a directory
   // not_found asks whether that opening-only page exists; it renders through Pages with its own client data.
   if (route.lookup.kind === "directory" && result.document.state === "not_found") {
     const openingPage = await checkUnlistedOpeningPage(route.lookup.slug, deps, deadlineMs);
     if (openingPage === "page") return deps.originFetch(request);
-    if (openingPage === "unavailable") return fallbackResponse(request, 503);
+    if (openingPage === "unavailable") return staleOrFallback(request, route.lookup, 503);
+  }
+  if (result.document.state === "unavailable") {
+    const stale = await readStaleCopy(staleKeyOf(route.lookup));
+    if (stale) return stale;
   }
   return respondWithDocument(request, result.document, result.evaluatedAtMs, deps, deadlineMs);
 }
@@ -434,6 +438,60 @@ function standaloneHtml(rendered: CompanySeoHtml): string {
     + renderCompanySeoHeadHtml(rendered) + `</head><body>${rendered.rootHtml}</body></html>`;
 }
 
+// DEPLOY-window-stale-page (owner, 22 Dec 2026): a container swap makes the company read answer 5xx for a minute
+// or two. The last rendered copy for a company is kept in the shared cache under the same internal key
+// functions/explore/[slug].ts uses, and served marked stale (no-store) when the read fails just now. A 404 never
+// serves a stale copy: a company that has genuinely gone says so. With no cached copy the behaviour is unchanged.
+const STALE_PREFIX = "https://skipwait.invalid/company-page-stale/";
+const STALE_TTL_SECONDS = 86_400;
+const staleKeyFor = (key: string) => new Request(`${STALE_PREFIX}${encodeURIComponent(key)}`, { method: "GET" });
+const staleKeyOf = (lookup: CompanySeoLookup) => lookup.kind === "directory" ? lookup.slug : `domain:${lookup.domain}`;
+const staleKeyOfDocument = (document: CompanySeoDocument) => document.state === "not_found" ? null
+  : document.identity.kind === "directory" ? document.identity.slug : `domain:${document.identity.domain}`;
+
+type StaleCache = { put(request: Request, response: Response): Promise<void>; match(request: Request): Promise<Response | undefined> };
+function staleCache(): StaleCache | null {
+  const store = (globalThis as { caches?: { default?: StaleCache } }).caches;
+  return store?.default ?? null;
+}
+
+/** Keeps the rendered page as the last-known-good copy. Best effort: a cache that refuses never breaks the page. */
+async function keepStaleCopy(key: string, html: string): Promise<void> {
+  try {
+    const cache = staleCache();
+    if (!cache) return;
+    await cache.put(staleKeyFor(key), new Response(html, {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": `public, max-age=${STALE_TTL_SECONDS}` },
+    }));
+  } catch { /* a page that rendered is not made worse by a cache that refused */ }
+}
+
+/** The last rendered copy for a company, marked stale, or null when there is none. */
+async function readStaleCopy(key: string): Promise<Response | null> {
+  try {
+    const cache = staleCache();
+    if (!cache) return null;
+    const hit = await cache.match(staleKeyFor(key));
+    if (!hit) return null;
+    return new Response(await hit.text(), {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-skipwait-stale": "1",
+      },
+    });
+  } catch { return null; }
+}
+
+async function staleOrFallback(request: Request, lookup: CompanySeoLookup, status: 503 | 404): Promise<Response> {
+  if (status === 503) {
+    const stale = await readStaleCopy(staleKeyOf(lookup));
+    if (stale) return stale;
+  }
+  return fallbackResponse(request, status);
+}
+
 async function fallbackResponse(request: Request, status: 503 | 404): Promise<Response> {
   const path = new URL(request.url).pathname;
   const notFound = status === 404;
@@ -463,6 +521,7 @@ async function respondWithDocument(
   const rendered = renderCompanySeoHtml(document, nowMs);
   const status = document.state === "ready" || document.state === "empty" ? 200
     : document.state === "not_found" ? 404 : 503;
+  const staleKey = staleKeyOfDocument(document);
   const template = await fetchTemplate(request, deps, deadlineMs);
   if (template === null) {
     if (document.state === "not_found" || document.state === "unavailable") {
@@ -472,6 +531,8 @@ async function respondWithDocument(
       if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
       return pageResponse(request, standaloneHtml(rendered), status, headers);
     }
+    const stale = staleKey === null ? null : await readStaleCopy(staleKey);
+    if (stale) return stale;
     return fallbackResponse(request, 503);
   }
   let html: string;
@@ -485,6 +546,8 @@ async function respondWithDocument(
       if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
       return pageResponse(request, standaloneHtml(rendered), status, headers);
     }
+    const stale = staleKey === null ? null : await readStaleCopy(staleKey);
+    if (stale) return stale;
     return fallbackResponse(request, 503);
   }
   const headers = new Headers(template.headers);
@@ -492,5 +555,6 @@ async function respondWithDocument(
   if (mediaType(headers.get("content-type")) !== HTML_TYPE) headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", status === 200 ? successCacheControl(document, nowMs) : "no-store");
   if (document.state === "unavailable") headers.set("retry-after", String(RETRY_AFTER_SECONDS));
+  if (status === 200 && staleKey !== null) await keepStaleCopy(staleKey, html);
   return pageResponse(request, html, status, headers);
 }
