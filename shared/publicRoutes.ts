@@ -116,6 +116,10 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/circles", title: "Circles", description: "Create or join a private circle for alumni, a cohort or a laid-off team. Members see aggregate company coverage only, never who works where or is job-hunting.", changefreq: "monthly", priority: "0.2" },
   { route: "/referrer/find-candidates", title: "Find candidates", description: "Verified employees search opted-in people at their own company by job facts and send one interest for a role. Anonymous cards: no name, photo, email or resume.", changefreq: "monthly", priority: "0.2" },
   { route: "/referrer/wall-link", title: "Public link", description: "One opt-in, revocable public page listing the roles you refer for at your company. Off by default; nothing is posted for you.", changefreq: "monthly", priority: "0.2" },
+  // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
+  { route: "/queue", title: "Referral queue", description: "Review private referral requests for your company: read the role, the note and the resume, then accept or pass privately. Names stay hidden until you accept.", changefreq: "monthly", priority: "0.2" },
+  { route: "/referrer-home", title: "Referrer home", description: "Your referral requests waiting for review, your monthly capacity and your private record. Verified employees choose who to help; referrers are never paid.", changefreq: "monthly", priority: "0.2" },
+  { route: "/referrer-setup", title: "Referrer setup", description: "Choose the roles and levels you can review, a monthly request limit and whether to get new-request emails. Change or pause them at any time.", changefreq: "monthly", priority: "0.2" },
 ];
 
 export const PUBLIC_ROUTE_BY_PATH: ReadonlyMap<string, PublicRoute> = new Map([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => [route.route, route]));
