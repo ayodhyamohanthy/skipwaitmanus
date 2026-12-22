@@ -3,7 +3,7 @@
 Generated from `docs/decisions/D-<id>.md` by `scripts/decisions-index.mjs`. Never edit this file: a hand edit is
 reverted by the next generation, and `--check` fails when it is stale.
 
-159 decisions.
+160 decisions.
 
 | ID | Date | Title | Status | Affects |
 | --- | --- | --- | --- | --- |
@@ -165,4 +165,5 @@ reverted by the next generation, and `--check` fails when it is stale.
 | D-1097 | 2026-12-22 | AGENT-ACT-subscription-cancel: an agent acting for a seeker cannot cancel the person's paid plan renewal — POST /api/chargebee/subscription-cancel is session-only, the agent API has no cancel route, and llms.txt says a plan change stays person-only (changeable; rated 7/10). | active | AGENT-ACT-subscription-cancel |
 | D-1098 | 2026-12-22 | CEO review (D-515 stand-in, referrer journey review/accept; D-517, D-437, D-153, D-434, D-200, D-085): the /queue and /conversation phone pass sheet (GoalSheet) has no max-height or scroll, so on a request with rules the sheet is taller than the phone viewport and its top — the title, the rule-named decline choices and the first general reasons — is clipped off-screen with no way to scroll — register Tier 2 row `REFER-pass-sheet-scroll` to constrain GoalSheet to the viewport and make its content scroll (changeable; rated 7/10). | active | REFER-pass-sheet-scroll |
 | D-1099 | 2026-12-22 | Unblock ruling on `SEARCH-jobs-workday` under D-200/D-469/D-452 (4): the block stands and the row retires — Workday is not read by any endpoint, crawler or proxy, and the merged reader stays dark with no tenant admitted. | active | SEARCH-jobs-workday |
+| D-1100 | 2026-12-22 | CEO review (agent readiness, D-443; D-178, D-141, D-153, D-437, D-434, D-200, D-085): the AGENT-ACT-supply-rewards row is marked done on main, but its build PR #4493 is still open and conflicting and the agent route /api/agent/v1/supply-rewards is not on main or live (404) — register Tier 2 row AGENT-ACT-supply-rewards-land to land the build (changeable; rated 7/10). | active | AGENT-ACT-supply-rewards-land |
 | D-1101 | 2026-12-22 | AUTH-email-link-return: the emailed one-click sign-in link drops the seeker's returnTo and a new tab loses the half-written ask draft, so a seeker who wrote their job link and reasons lands on /explore with an empty form — carry the validated same-site returnTo in the link and keep the signed-out ask draft in a one-hour device store across tabs (changeable; rated 8/10). | active | AUTH-email-link-return |
