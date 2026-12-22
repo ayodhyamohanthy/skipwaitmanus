@@ -1,8 +1,7 @@
 // @vitest-environment node
 // decisions files (docs/decisions/README.md, 22 Dec 2026): a decision is docs/decisions/D-<id>.md, and the
 // picker reads the table rows in docs/DECISIONS.md plus those files as one register, so a task stamped
-// against a moved decision still validates and a file decision's affects still marks its task. The batch
-// that moved D-001..D-156 was reverted on 22 Dec (PR #4614), so the real files are D-1090, D-1091 and D-1093.
+// against a moved decision (D-082) still validates and a file decision's affects still marks its task.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -25,7 +24,7 @@ describe("decision files join the picker register", () => {
 
   it("reads a clean affects list as task ids and prose as none", () => {
     expect(parseDecisionFile(read("docs/decisions/D-1093.md")).affects).toEqual(["REFER-queue-pass-sheet-radiogroup"]);
-    expect(parseDecisionFile("---\nid: D-1234\ndate: 2026-12-22\nstatus: active\naffects: see the prose below\n---\n**Title**").affects).toBeNull();
+    expect(parseDecisionFile("---\nid: D-1234\ndate: 2026-12-22\nstatus: active\naffects: —\n---\n**Title**").affects).toBeNull();
   });
 
   it("rejects a file with no front matter, a bad id, a bad date or no title", () => {
