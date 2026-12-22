@@ -19852,7 +19852,7 @@
       "tier": 1,
       "lane": "group-payments",
       "branch": "agent/queue/group-payments-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-checkout"
@@ -36207,6 +36207,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
+    },
+    {
+      "id": "REL-api-sample-truth",
+      "title": "One /api/health answer names a container instance, not the release: the web deploy target reads until it sees the commit refs/tags/api-runtime names, and a served API that is an ancestor of that tag is a rollout in flight for a bounded window (light 5 not-green, not red) instead of holding every landing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-api-sample-truth.md",
+      "tier": 2,
+      "lane": "rel-api-sample-truth",
+      "branch": "agent/queue/rel-api-sample-truth",
+      "status": "todo",
+      "syncedTo": "D-1119",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/rollbackTarget.mjs",
+        "scripts/nextTaskReleaseCore.mjs",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/rollbackTarget.test.ts",
+        "scripts/nextTaskRelease.test.ts",
+        "docs/plans/REL-api-sample-truth.md",
+        "docs/plans/tasks/1383-REL-api-sample-truth.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-434, D-437, D-153, D-200; D-1119, D-1113, D-1106, D-212, D-520 (5)): measured 22 Dec 2026 UTC — refs/tags/api-runtime named a1ab409da (target dated 13:07:45Z) while Deploy Web run #1724 (head 4653cc59e) recorded release/web-target b61c9ccf at 13:37:11Z from a single /api/health/ready sample taken at ~13:28Z, and the live web has carried b61c9ccf since; the same endpoint answered a1ab409da state=ready at 13:44:24Z. Two answers naming different commits nine minutes apart means more than one container version answers during a rollout, so one sample names an instance, not the release (scripts/rollbackTarget.mjs web-target is one fetch; liveApiCommit accepts any 200 ready). Between those reads the picker printed 'live release b61c9ccf is red on light 5; only a registered release fix or a documentation-only pull request lands', and the green PRs #4354 and #4424 reported themselves held by that light. A red light 5 bounds every non-docs landing (D-212/D-520 (5)), so a reader that calls a proceeding rollout breakage stops the queue's output while builds stay green. Fix per packet docs/plans/REL-api-sample-truth.md: web-target samples up to 5 times over 60s and takes the newest answer that is equal to or an ancestor of the api-runtime tag (never a commit off the tag's line, still fail-closed when unreadable); in nextTaskReleaseCore.mjs the API half of light 5 is green when served equals the tag, unknown when served is an ancestor and the newest Deploy API run is younger than 60 minutes, red when off the tag's line or when the ancestor outlives the window; ancestry decided with local git merge-base --is-ancestor so no GitHub read is added (D-1113); red-first tests in the existing scripts/rollbackTarget.test.ts and scripts/nextTaskRelease.test.ts. Web identity, release/verified, releaseLandingHold and the docs-only path are unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REL-api-sample-truth.md."
     },
     {
       "id": "REFER-appshell-door",
