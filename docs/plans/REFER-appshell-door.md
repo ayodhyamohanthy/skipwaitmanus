@@ -5,13 +5,15 @@
 | Task / tier | `REFER-appshell-door` / Tier 2 |
 | Lane / branch | `refer-appshell-door` / `agent/queue/refer-appshell-door` |
 | Packet | `docs/plans/REFER-appshell-door.md` |
-| Checked | main `16203a388df1e15d87e1a5adf8746243b478a732`, D-1121 |
+| Checked | main `942b4310e292299c04505d7295e4df110bab2849`, D-1121 |
 | Depends on | none |
 
 ## Decision sync
 
 D-1118 expressly matches this packet's existing header policy-door behavior: signed-out referrers
-use `referDoorHref()`, preserving seeker and signed-in behavior. D-1121 (`PUBLIC-chrome-touch-targets`)
+use `referDoorHref()`, preserving seeker and signed-in behavior. D-1119 (the `/api/health` release
+reader and `REL-api-sample-truth`) is a deploy-verification rule and does not touch this row's
+AppShell, auth or route scope. D-1121 (`PUBLIC-chrome-touch-targets`)
 owns PublicNav, static and landing footers, breadcrumbs, guide navigation and cookie controls; it
 does not alter this row's AppShell, auth or route scope. This docs-only re-sync makes no runtime
 change; implementation and 390/1280 live acceptance remain pending.
