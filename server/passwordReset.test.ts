@@ -226,6 +226,20 @@ describe("every reset path and a referrer's work email (D-078 ruling 3, D-494)",
     expect(wos.createPasswordReset).toHaveBeenCalledWith({ email: EMAIL });
     expect(zepto).toHaveBeenCalledTimes(2);
   });
+
+  it("passwordResetLink adds intent=referrer only when asked, and the work-email reset email carries it while a seeker's does not", async () => {
+    await buildApp();
+    const { passwordResetLink, requestWorkosPasswordReset } = await import("./passwordLinks");
+    expect(passwordResetLink("https://skipwait.me", TOKEN)).toBe(`https://skipwait.me/reset-password?token=${TOKEN}`);
+    expect(passwordResetLink("https://skipwait.me", TOKEN, "referrer")).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer`);
+    const ctx = { emailStanding: async (email: string) => (email === "asha@wipro.com" ? "referrer_work_email" : "unknown") as never, store: createMemoryDurableLimitStore(), now: () => Date.now(), sendEmail: zepto };
+    await requestWorkosPasswordReset(ctx, wos, "asha@wipro.com", "reset");
+    await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset");
+    const [workMail, seekerMail] = zepto.mock.calls.map(call => call[0] as { text: string });
+    expect(workMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer`);
+    expect(seekerMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}`);
+    expect(seekerMail.text).not.toContain("intent=referrer");
+  });
 });
 
 describe("reset password (WorkOS sets it; this browser signs in, every other session out)", () => {
@@ -319,7 +333,7 @@ describe("reset password (WorkOS sets it; this browser signs in, every other ses
     wos.resetPassword.mockResolvedValueOnce({ user: workosUser({ id: "user_ref", email: "asha@wipro.com" }) });
     const workEmail = await post(app, CONFIRM, { token: TOKEN, password: "Newpassword1!", confirm: "Newpassword1!" });
     expect(workEmail.status).toBe(200);
-    expect(workEmail.body).toEqual({ ok: true, signedIn: false, redirectTo: "/sign-in" });
+    expect(workEmail.body).toEqual({ ok: true, signedIn: false, redirectTo: "/sign-in?intent=referrer" });
     expect(cookieOf(workEmail, "app_session_id")).toBeUndefined();
     expect(resolveLoginIdentity).not.toHaveBeenCalled();
     expect(revokeUserSessions).not.toHaveBeenCalled();

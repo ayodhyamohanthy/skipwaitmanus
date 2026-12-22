@@ -1,4 +1,5 @@
-import React, { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import React, { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { AuthKitProvider as WorkOSAuthKitProvider, useAuth as useWorkOSAuth } from "@workos-inc/authkit-react";
 import { setGlobalAccessToken } from "./accessToken";
 import { trpc } from "@/lib/trpc";
@@ -8,7 +9,10 @@ import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
 // PERF-phone-budget-2500 (issue 2239): the device prompt and push bookkeeping are not needed for the
 // first paint; loading them on demand keeps them out of the entry bundle.
-const DeviceAutoPrompt = lazy(() => import("@/components/auth/DeviceAutoPrompt").then(module => ({ default: module.DeviceAutoPrompt })));
+// BUG-stale-chunk: a tab opened before a deploy asks for a chunk the deploy replaced. The auto-prompt is optional, so
+// a stale chunk reloads once (lib/lazyWithReload) instead of throwing "Failed to fetch dynamically imported module"
+// at a person on every route. This was the second-largest live family in Sentry: SKIPWAIT-WEBAPP-4S.
+const DeviceAutoPrompt = lazyWithReload(() => import("@/components/auth/DeviceAutoPrompt").then(module => ({ default: module.DeviceAutoPrompt })));
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.

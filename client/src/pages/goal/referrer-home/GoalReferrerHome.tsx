@@ -28,6 +28,8 @@ import { ReferrerBonusTracker } from "@/components/bonus/referrerBonus";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 
 export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
@@ -198,6 +200,12 @@ function Metric({ label, value }: { label: ReactNode; value: string | number }) 
 
 export default function GoalReferrerHome() {
   useGoalPageTitle("referrerHome");
+  // QUALITY-referrer-routes-identity (D-PENDING): /referrer-home keeps its registry route's title,
+  // description, canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/referrer-home");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
   const { isSignedIn, userId, getToken } = useAuth();
   const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
   const fetchToken = usePersistFn(getToken);
