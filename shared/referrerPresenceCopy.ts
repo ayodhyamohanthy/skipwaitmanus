@@ -30,3 +30,15 @@ export function noReferrerYetExplainer(companyName: string): string {
 export function requestWaitsNote(): string {
   return "Your request stays private while it waits, and nothing is spent until an employee can see it.";
 }
+
+/**
+ * The one-request line on a company page (P0, coordinator, 22 Dec 2026): "One request to a verified employee of this
+ * company." claimed an employee existed even where none had verified a work email, and the signed-in page said it
+ * beside the line that says nobody has - the same page saying both things. This says what is true either way: one
+ * request, open until an employee answers it or the seeker withdraws it. It names no availability and no employee, so
+ * it stays coverage-neutral (coverageNeutral.test.tsx pins the forbidden strings).
+ */
+export function oneRequestSentence(companyName: string | null | undefined): string {
+  const name = companyName?.trim() || "this company";
+  return `Send one request to ${name}. It stays open until an employee there answers it, or you withdraw it.`;
+}
