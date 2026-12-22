@@ -95,4 +95,4 @@ money, login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- P0-sw-cached-404: todo — registered by CEO review (D-1117) — 2026-12-22.
+- P0-sw-cached-404: done — 512931a3c — DeepSeek V4.1 Flash 1214 · 9291 — 2026-12-22 — branch agent/queue/p0-sw-cached-404. `client/public/sw.js` serves a cached `/assets/` or brand-icon entry only when `cached.ok`, caches a response only when `response.ok`, and on `activate` deletes any non-OK entry from the current cache after removing old caches; red-first `client/src/lib/swCache.test.ts` failed 3/4 before the change and passes 4/4 after, `webPush.test.ts` stays green (26/26 together); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass (built `dist/public/sw.js` carries the fix); full local vitest 30,968 passed / 70 skipped with 9 failed files that are the 4 known macOS script flakes (`branchHygiene`, `classifyCiChange`, `syncClone`, `syncTidy`) and 5 load flakes that pass alone (`jobAsk`, `referralBonusRoutes`, `seekerAgentAccountSessions`, `seekerAgentCompanyAlerts`, `seekerAgentInterests` 91/91).
