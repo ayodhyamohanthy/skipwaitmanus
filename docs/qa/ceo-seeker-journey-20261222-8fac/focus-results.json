@@ -1,0 +1,101 @@
+{
+  "at": "2026-12-22T14:04:54.637Z",
+  "runs": [
+    {
+      "viewport": { "width": 1280, "height": 900 },
+      "captures": [
+        "1280-focus-opener.png",
+        "1280-focus-after-escape.png",
+        "1280-focus-next-tab.png"
+      ],
+      "http": [
+        { "method": "GET", "path": "/api/locations/default", "status": 200 },
+        { "method": "GET", "path": "/api/trpc/auth.me", "status": 200 },
+        { "method": "GET", "path": "/api/companies", "status": 200 },
+        { "method": "GET", "path": "/api/search", "status": 200 },
+        { "method": "GET", "path": "/api/wall/job-markers", "status": 200 },
+        { "method": "GET", "path": "/api/jobs/results", "status": 200 },
+        { "method": "GET", "path": "/api/auth/device-auto-prompt/availability", "status": 200 },
+        { "method": "GET", "path": "/api/wall/job-markers", "status": 200 }
+      ],
+      "documentStatus": 200,
+      "webSha": "a1ab409da1b5fe414d93af1faff41345e8451735",
+      "qaMarker": true,
+      "before": {
+        "tag": "BUTTON", "role": null, "name": "Ask for a referral", "connected": true,
+        "x": 764, "y": 430, "width": 140, "height": 40,
+        "outline": "rgb(10, 10, 10) none 3px", "boxShadow": "none"
+      },
+      "inDialog": {
+        "tag": "INPUT", "role": null, "name": "https://careers.sarvam.ai/…", "connected": true,
+        "x": 823.9304809570312, "y": 522, "width": 431.99993896484375, "height": 40,
+        "outline": "rgb(10, 10, 10) none 3px",
+        "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px"
+      },
+      "afterEscape": {
+        "tag": "BODY", "role": null, "name": "[body]", "connected": true,
+        "x": 0, "y": -795, "width": 1280, "height": 6716,
+        "outline": "rgb(10, 10, 10) none 3px", "boxShadow": "none"
+      },
+      "triggerFocused": false,
+      "finalUrl": "https://skipwait.me/explore?q=product+designer&location=India",
+      "firstTabAfterEscape": {
+        "tag": "A", "role": null, "name": "Skip to main content", "connected": true,
+        "x": 0, "y": 0, "width": 167.5, "height": 44,
+        "outline": "rgb(10, 10, 10) solid 2px", "boxShadow": "none"
+      },
+      "apiRelease": {
+        "status": 200, "state": "ready", "commitSha": "e623838a925bb008fe1173822d1ba49917d0348a"
+      },
+      "complete": true
+    },
+    {
+      "viewport": { "width": 390, "height": 844 },
+      "captures": [
+        "390-focus-opener.png",
+        "390-focus-after-escape.png",
+        "390-focus-next-tab.png"
+      ],
+      "http": [
+        { "method": "GET", "path": "/api/locations/default", "status": 200 },
+        { "method": "GET", "path": "/api/trpc/auth.me", "status": 200 },
+        { "method": "GET", "path": "/api/companies", "status": 200 },
+        { "method": "GET", "path": "/api/auth/device-auto-prompt/availability", "status": 200 },
+        { "method": "GET", "path": "/api/search", "status": 200 },
+        { "method": "GET", "path": "/api/wall/job-markers", "status": 200 },
+        { "method": "GET", "path": "/api/jobs/results", "status": 200 },
+        { "method": "GET", "path": "/api/wall/job-markers", "status": 200 }
+      ],
+      "documentStatus": 200,
+      "webSha": "a1ab409da1b5fe414d93af1faff41345e8451735",
+      "qaMarker": true,
+      "before": {
+        "tag": "BUTTON", "role": null, "name": "Ask for a referral", "connected": true,
+        "x": 16, "y": 372, "width": 140, "height": 44,
+        "outline": "rgb(10, 10, 10) none 3px", "boxShadow": "none"
+      },
+      "inDialog": {
+        "tag": "INPUT", "role": null, "name": "https://careers.sarvam.ai/…", "connected": true,
+        "x": 16, "y": 467, "width": 358, "height": 48,
+        "outline": "rgb(10, 10, 10) none 3px",
+        "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px"
+      },
+      "afterEscape": {
+        "tag": "BODY", "role": null, "name": "[body]", "connected": true,
+        "x": 0, "y": -1193, "width": 390, "height": 11148,
+        "outline": "rgb(10, 10, 10) none 3px", "boxShadow": "none"
+      },
+      "triggerFocused": false,
+      "finalUrl": "https://skipwait.me/explore?q=product+designer&location=India",
+      "firstTabAfterEscape": {
+        "tag": "A", "role": null, "name": "Skip to main content", "connected": true,
+        "x": 0, "y": 0, "width": 167.5, "height": 44,
+        "outline": "rgb(10, 10, 10) solid 2px", "boxShadow": "none"
+      },
+      "apiRelease": {
+        "status": 200, "state": "ready", "commitSha": "e623838a925bb008fe1173822d1ba49917d0348a"
+      },
+      "complete": true
+    }
+  ]
+}

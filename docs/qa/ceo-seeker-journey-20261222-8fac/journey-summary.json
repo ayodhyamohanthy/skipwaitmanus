@@ -1,0 +1,81 @@
+{
+  "session": "GPT-6.1 Sol · 8fac",
+  "scope": "Sanitized summary of existing read-only signed-out audit results; not a new run or release acceptance.",
+  "originalJsonFiles": ["recon-results.json", "journey-results.json"],
+  "originalsIncluded": false,
+  "query": "product designer",
+  "locale": "en-US",
+  "qaTrafficMarker": true,
+  "allowedBrowserMethods": ["GET", "HEAD", "OPTIONS"],
+  "prohibitedActions": "No sign-in, email, signup, request creation, checkout, payment, messaging or production write performed.",
+  "reconnaissance": {
+    "at": "2026-12-22T13:49:17.697Z",
+    "baseline": "e623838a925bb008fe1173822d1ba49917d0348a",
+    "webSha": "b61c9ccf5884b69d7313ef57d89aa61f9bb2677d",
+    "apiHealth": { "status": 200, "commitSha": "a1ab409da1b5fe414d93af1faff41345e8451735", "schemaReconcileState": "ready" },
+    "apiReadiness": { "status": 200, "state": "ready", "commitSha": "a1ab409da1b5fe414d93af1faff41345e8451735" },
+    "views": [
+      { "viewport": { "width": 1280, "height": 900 }, "path": "/", "documentStatus": 200, "browserApiStatusCounts": { "200": 4 }, "uncaughtPageErrors": 0, "clientWidth": 1280, "scrollWidth": 1280 },
+      { "viewport": { "width": 1280, "height": 900 }, "path": "/plans", "documentStatus": 200, "browserApiStatusCounts": { "200": 4 }, "uncaughtPageErrors": 0, "clientWidth": 1280, "scrollWidth": 1280 },
+      { "viewport": { "width": 390, "height": 844 }, "path": "/", "documentStatus": 200, "browserApiStatusCounts": { "200": 4 }, "uncaughtPageErrors": 0, "clientWidth": 390, "scrollWidth": 390 },
+      { "viewport": { "width": 390, "height": 844 }, "path": "/plans", "documentStatus": 200, "browserApiStatusCounts": { "200": 4 }, "uncaughtPageErrors": 0, "clientWidth": 390, "scrollWidth": 390 }
+    ],
+    "blockedPostCounts": { "/cdn-cgi/rum": 4, "/api/auth/one-tap/ceremony": 2 }
+  },
+  "journey": {
+    "at": "2026-12-22T13:56:53.516Z",
+    "webSha": "b61c9ccf5884b69d7313ef57d89aa61f9bb2677d",
+    "apiReleaseSampled": false,
+    "searchResultOpened": { "title": "Product Designer", "company": "Sarvam AI", "location": "Bengaluru" },
+    "jobDetailsOpened": { "catalogJobId": 506328, "title": "AI Phone - Product Designer", "company": "Act" },
+    "runs": [
+      {
+        "viewport": { "width": 1280, "height": 900 },
+        "complete": true,
+        "browserApiStatusCounts": { "200": 20 },
+        "uncaughtPageErrors": 0,
+        "steps": [
+          { "step": "landing", "status": 200 },
+          { "step": "jobs-list", "via": "See all jobs link" },
+          { "step": "request-entry", "path": "/ask" }
+        ],
+        "measuredStates": ["title-search", "search-referral-drawer", "jobs-list", "job-detail", "ask-entry", "ask-commit", "plans-explained", "plans-claim", "plans-usd-query"],
+        "eachMeasuredState": { "clientWidth": 1280, "scrollWidth": 1280 },
+        "plansExplanationExpanded": "true",
+        "currencyControlCount": 0,
+        "blockedPostCounts": { "/cdn-cgi/rum": 11, "/api/auth/one-tap/ceremony": 1, "/api/job-link/preview": 2 }
+      },
+      {
+        "viewport": { "width": 390, "height": 844 },
+        "complete": true,
+        "browserApiStatusCounts": { "200": 25 },
+        "uncaughtPageErrors": 0,
+        "steps": [
+          { "step": "landing", "status": 200 },
+          { "step": "jobs-list", "via": "existing public jobs route, same title" },
+          { "step": "request-entry", "path": "/ask" }
+        ],
+        "measuredStates": ["title-search", "search-referral-drawer", "jobs-list", "job-detail", "ask-entry", "ask-commit", "plans-explained", "plans-claim", "plans-usd-query"],
+        "eachMeasuredState": { "clientWidth": 390, "scrollWidth": 390 },
+        "plansExplanationExpanded": "true",
+        "currencyControlCount": 0,
+        "blockedPostCounts": { "/cdn-cgi/rum": 12, "/api/auth/one-tap/ceremony": 1, "/api/job-link/preview": 2 }
+      }
+    ],
+    "referralCommit": "Sign in and send: focused, not activated",
+    "planCommit": "Claim Mid to Senior: focused, not activated",
+    "previewResolutionTested": false
+  },
+  "combinedObservations": {
+    "recordedBrowserApiResponses": { "reconnaissance": 16, "journey": 45, "focus": 16, "total": 77, "statusCounts": { "200": 77 } },
+    "directHealthReadsIncludedInTotal": false,
+    "focusSource": "focus-results.json",
+    "uncaughtPageErrors": { "count": 0, "collectorCoverage": ["reconnaissance", "journey"], "focusCollected": false },
+    "horizontalOverflow": { "count": 0, "measuredSnapshots": 22, "coverage": ["reconnaissance", "journey"], "focusMeasured": false }
+  },
+  "limitations": [
+    "Journey complete means only the bounded script finished; it is not signed-in, preview-resolution, send, checkout or payment proof.",
+    "Live responses and public job ordering can change; original journey/recon screenshots and scripts are not included in this summary.",
+    "No full-surface quality, real-device, screen-reader, all-language, offline, empty or error-state pass is established."
+  ]
+}
