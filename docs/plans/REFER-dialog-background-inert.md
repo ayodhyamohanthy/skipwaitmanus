@@ -86,4 +86,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- REFER-dialog-background-inert: todo — registered by CEO review (D-1094), 2026-12-22.
+- REFER-dialog-background-inert: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/refer-dialog-background-inert.

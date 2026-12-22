@@ -5,7 +5,8 @@ import { resolveLoginIdentity } from "../db";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import { workEmailOtpService } from "../workEmailOtp";
 import { sandboxSeekerAdmitted, type SandboxEmailTransportConfig } from "../sandboxEmailTransport";
-import { isTrustedAuthPost } from "./authPostGuard";
+import { configuredPublicOrigin, isTrustedAuthPost } from "./authPostGuard";
+import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 import { requestIp } from "./passwordLimits";
@@ -69,8 +70,12 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
     if (!EMAIL.test(email) || email.length > 320) return res.status(400).json({ error: "Enter a valid email address" });
     try {
       if ((await standing(email)) === "referrer_work_email" && !sandboxSeekerAdmitted(email, deps.sandboxTransport)) { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
+      // D-1101: the emailed link returns the seeker to the page that asked for sign-in. An absent, malformed or
+      // external value is ignored (today's link) and never shown as an error.
+      const origin = configuredPublicOrigin() ?? `${req.protocol}://${req.get("host") ?? "localhost"}`;
+      const returnTo = safeSignInReturnTo(req.body?.returnTo, origin);
       // P0-email-code-server (D-491 (2)): the visitor's own address, never the container's.
-      const result = await service.sendCode(email, { ip: requestIp(req), seeker: true, plane: "s" });
+      const result = await service.sendCode(email, { ip: requestIp(req), seeker: true, plane: "s", ...(returnTo ? { returnTo } : {}) });
       if (result.sent) { event(req, "success", { reason: "check_email" }); return res.set("Cache-Control", "no-store").json({ sent: true }); }
       event(req, result.reason === "rate_limited" ? "denied" : "failure", { reason: result.reason === "rate_limited" ? "rate_limited" : result.reason === "invalid_domain" || result.reason === "invalid_email" ? "invalid_request" : result.reason === "not_configured" ? "unavailable" : "provider_error" });
       if (result.reason === "rate_limited") {
