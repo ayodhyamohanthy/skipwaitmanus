@@ -923,7 +923,7 @@ describe("Explore resolved-company reach actions", () => {
     const fetchMock = exploreFetch(resolved);
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: query } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: query } });
     if (kind === "company" || kind === "website") await screen.findByRole("option", { name: "Wipro" });
     else await screen.findByTestId("universal-search-results");
     expect(recorded(fetchMock)).toEqual([]);
@@ -940,7 +940,7 @@ describe("Explore resolved-company reach actions", () => {
     const resolved = answer({ query: kind === "link" ? posting.applyUrl : "product designer", kind: kind === "link" ? "job-link" : "job-title", jobLink: kind === "link" ? link : null, jobs: kind === "title" ? [posting] : [] });
     const fetchMock = exploreFetch(resolved);
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: resolved.query } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: resolved.query } });
     const results = await screen.findByTestId("universal-search-results");
     const postingLink = within(results).getByRole("link", { name: new RegExp(posting.title) });
     postingLink.addEventListener("click", event => event.preventDefault(), { once: true });
@@ -961,7 +961,7 @@ describe("Explore resolved-company reach actions", () => {
       return attempts === 1 ? pending.promise.then(() => json(503, {})) : Promise.reject(new Error("private-query-canary"));
     });
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "product designer" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "product designer" } });
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
@@ -1024,7 +1024,7 @@ describe("SEARCH-company-role-typos (D-835): a corrected mixed query on /explore
     const stripeJob = job({ title: "Payments Engineer", companyName: "Stripe", companySlug: "stripe" });
     exploreFetch(answer({ query: "stirpe engineer", correctedQuery: "Stripe engineer", jobs: [stripeJob] }));
     render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "stirpe engineer" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "stirpe engineer" } });
     const line = await screen.findByTestId("company-search-corrected");
     expect(line.textContent).toContain("Showing results for Stripe engineer.");
     expect(line.textContent).toContain("Search instead for “stirpe engineer”");
@@ -1065,7 +1065,7 @@ describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
   it("carries a pasted job link to /ask?jobUrl= and never tells the seeker to paste it again", async () => {
     exploreFetch(answer({ query: link, kind: "job-link" }));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: link } });
     const empty = await screen.findByTestId("company-search-no-match");
     const action = within(empty).getByRole("link", { name: "Request a referral with this job link" });
     expect(action.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
@@ -1078,7 +1078,7 @@ describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
     const hit = job({ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511" });
     exploreFetch(answer({ query: link, kind: "job-link", companies: [stripeHit], jobs: [hit] }));
     renderExplore();
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: link } });
     const results = await screen.findByTestId("universal-search-results");
     expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe(hit.applyUrl);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();

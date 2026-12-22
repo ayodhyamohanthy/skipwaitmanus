@@ -135,12 +135,21 @@ describe("Find a referral directory", () => {
     window.localStorage.removeItem("skipwait:cookie-consent");
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Job title, company or job link" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Find your company" })).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
     expect(document.querySelector("[data-goal-bottom-bar]")).toBeTruthy();
     window.localStorage.removeItem("skipwait:cookie-consent");
+  });
+  it("D-506: names the search box for what it searches, never \"Search companies\"", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Get referred.")).toBeTruthy();
+    const boxes = screen.getAllByRole("searchbox");
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(box.getAttribute("aria-label")).toBe("Job title, company or job link");
+    expect(screen.queryByRole("searchbox", { name: "Search companies" })).toBeNull();
   });
   it("keeps the desktop cookie choices as the floating card with its reserved space", async () => {
     stubDirectory();
@@ -217,7 +226,7 @@ describe("Find a referral directory", () => {
     stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     fireEvent.change(search, { target: { value: "tcs" } });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
     expect(screen.queryByRole("link", { name: /^Wipro / })).toBeNull();
@@ -273,7 +282,7 @@ describe("Find a referral directory", () => {
     const list = screen.getByRole("list", { name: "Companies" });
     fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
     expect(within(list).getAllByRole("link")).toHaveLength(48);
-    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
     fireEvent.change(search, { target: { value: "Company 0" } });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^9 companies$/);
     expect(within(list).getAllByRole("link")).toHaveLength(9);
@@ -324,7 +333,7 @@ describe("Find a referral directory", () => {
     stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: "zzz-no-such-company" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Job title, company or job link" }), { target: { value: "zzz-no-such-company" } });
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
     expect(screen.getByText("Try a wider search. If your company is missing, request it and we’ll open the door.")).toBeTruthy();
     expect(screen.queryAllByRole("link", { name: /open to requests|not open yet/ })).toHaveLength(0);
@@ -718,7 +727,7 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(container).toBeTruthy();
@@ -728,7 +737,7 @@ describe("Goal redesign of the find surfaces", () => {
     stubDirectory();
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Unlisted Widgets" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Unlisted Widgets" } });
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
     expect(go).toHaveBeenCalledWith("/ask");
     expect(container).toBeTruthy();
@@ -741,11 +750,11 @@ describe("Goal redesign of the find surfaces", () => {
     try {
       renderWithQuery(<Explore />);
       await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
-      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Engineer in Bengaluru" } });
+      fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "Engineer in Bengaluru" } });
       expect(window.location.pathname).toBe("/explore");
       expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer in Bengaluru");
       expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
-      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "" } });
+      fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "" } });
       expect(new URLSearchParams(window.location.search).get("q")).toBeNull();
       expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
     } finally {
@@ -764,7 +773,7 @@ describe("Goal redesign of the find surfaces", () => {
     }));
     const { container } = renderWithQuery(<Explore />);
     await screen.findByRole("button", { name: "Find your company" });
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     const commit = within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" });
     expect(commit.getAttribute("aria-disabled")).toBe("true"); // the commit waits, honestly
     fireEvent.click(commit);
@@ -779,7 +788,7 @@ describe("Goal redesign of the find surfaces", () => {
     }));
     const { container } = renderWithQuery(<Explore />);
     await screen.findByText("We couldn’t load companies.");
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     const commit = within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" });
     expect(commit.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(commit);
@@ -792,7 +801,7 @@ describe("Goal redesign of the find surfaces", () => {
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro has no Design function; the query still matches
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
     expect(go).not.toHaveBeenCalledWith("/ask");
     expect(container).toBeTruthy();
@@ -821,7 +830,7 @@ describe("Goal redesign of the find surfaces", () => {
     const { container } = renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro has no Design function
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "Wipro" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "Wipro" } });
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
     expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(container).toBeTruthy();
@@ -832,7 +841,7 @@ describe("Goal redesign of the find surfaces", () => {
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
     fireEvent.click(screen.getByRole("button", { name: "Design" })); // Wipro and TCS have no Design function
-    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "technology services" } });
+    fireEvent.change(screen.getByLabelText("Job title, company or job link"), { target: { value: "technology services" } });
     const step = screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL });
     expect(within(step).getByRole("button", { name: "Find your company" }).getAttribute("aria-disabled")).toBe("true");
     expect(within(step).getByText("Clear the filters to see matching companies.")).toBeTruthy();
@@ -973,7 +982,7 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     await screen.findByTestId("goal-directory-summary");
     return screen.getByTestId("search-dual-bar");
   };
-  const words = () => screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement;
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
   const place = () => screen.getByRole("combobox", { name: "Your location" }) as HTMLInputElement;
   afterEach(() => {
     flags.typeahead = false;
@@ -983,7 +992,7 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
 
   it("holds the words, a place field and the one black commit in one bordered pill", async () => {
     const bar = await barOf();
-    expect(within(bar).getByRole("combobox", { name: "Search companies" })).toBeTruthy();
+    expect(within(bar).getByRole("combobox", { name: "Job title, company or job link" })).toBeTruthy();
     expect(within(bar).getByRole("combobox", { name: "Your location" })).toBeTruthy();
     expect(words().placeholder).toBe("Job title, company or job link");
     expect(place().placeholder).toBe("City, country or Remote");
@@ -1183,12 +1192,12 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
     const bar = screen.getByTestId("search-dual-bar");
-    expect(within(bar).getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
+    expect(within(bar).getByRole("searchbox", { name: "Job title, company or job link" })).toBeTruthy();
     expect(within(bar).queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Your location" })).toBeNull();
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
-    expect((screen.getByRole("searchbox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Stripe");
+    expect((screen.getByRole("searchbox", { name: "Job title, company or job link" }) as HTMLInputElement).value).toBe("Stripe");
   });
 });
 
@@ -1224,7 +1233,7 @@ describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
     stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    expect((screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Engineer");
+    expect((screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement).value).toBe("Engineer");
     expect(place().value).toBe("Bengaluru");
     expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
     expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
@@ -1268,7 +1277,7 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
   const typeSales = async () => {
     stubDirectory(ALL_OPEN, [], { search: salesAnswer });
     renderWithQuery(<Explore />);
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "sales" } });
     await screen.findByRole("option", { name: "Salesloft" });
     return box;
@@ -1293,7 +1302,7 @@ describe("job-title answer commit (SEARCH-job-title-word-company, D-802)", () =>
   it("an exact Salesloft company answer still opens /explore/salesloft on Enter", async () => {
     stubDirectory(ALL_OPEN, [], { search: { ...salesAnswer, kind: "company-name", query: "Salesloft", jobs: [] } });
     renderWithQuery(<Explore />);
-    const box = screen.getByRole("combobox", { name: "Search companies" });
+    const box = screen.getByRole("combobox", { name: "Job title, company or job link" });
     fireEvent.change(box, { target: { value: "Salesloft" } });
     await screen.findByRole("option", { name: "Salesloft" });
     fireEvent.keyDown(box, { key: "Enter" });
