@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   companySeoMetadata, createCompanySeoDocumentSchema,
   type CompanySeoDocument, type CompanySeoLookup,
@@ -732,5 +732,64 @@ describe("directory alias redirects", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("location")).toBeNull();
+  });
+});
+
+// DEPLOY-window-stale-page (owner, 22 Dec 2026): a container swap makes the company read answer 5xx for a minute
+// or two. The edge serves the last rendered copy for the company, marked stale and no-store, instead of the 503
+// failure page; a 404 never serves a stale copy. The 5xx-versus-404 distinction is the branch that matters.
+describe("deploy-window stale company page", () => {
+  const cache = new Map<string, string>();
+  const installCache = () => {
+    const store = {
+      default: {
+        put: async (request: Request, response: Response) => { cache.set(request.url, await response.text()); },
+        match: async (request: Request) => (cache.has(request.url) ? new Response(cache.get(request.url), { headers: { "content-type": "text/html" } }) : undefined),
+      },
+    };
+    (globalThis as unknown as { caches?: unknown }).caches = store;
+    return store;
+  };
+  const STALE_KEY = "https://skipwait.invalid/company-page-stale/cedarworks";
+  afterEach(() => { cache.clear(); delete (globalThis as unknown as { caches?: unknown }).caches; });
+
+  it("keeps the rendered page and serves it with a stale marker when the container read fails, and answers 503 when there is none", async () => {
+    installCache();
+    const first = makeDeps();
+    const rendered = await handleCompanySeoEdge(new Request(requestUrl), first.deps);
+    expect(rendered.status).toBe(200);
+    expect(cache.has(STALE_KEY)).toBe(true);
+
+    const failed = makeDeps({ containerFetch: vi.fn(async () => { throw new Error("network down"); }) });
+    const stale = await handleCompanySeoEdge(new Request(requestUrl), failed.deps);
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get("x-skipwait-stale")).toBe("1");
+    expect(stale.headers.get("cache-control")).toBe("no-store");
+    expect(await stale.text()).toContain("Cedarworks");
+    expect(failed.originFetch).not.toHaveBeenCalled();
+
+    cache.clear();
+    const none = await handleCompanySeoEdge(new Request(requestUrl), failed.deps);
+    expect(none.status).toBe(503);
+    expect(none.headers.get("x-skipwait-stale")).toBeNull();
+  });
+
+  it("serves the stale copy when the container answers an unreadable body", async () => {
+    installCache();
+    cache.set(STALE_KEY, "<html>last good Cedarworks page</html>");
+    const { deps } = makeDeps({ containerFetch: vi.fn(async () => new Response("{not json", { status: 200, headers: { "content-type": "application/json" } })) });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-stale")).toBe("1");
+    expect(await response.text()).toContain("last good Cedarworks page");
+  });
+
+  it("never serves a stale copy for a 404: a company that has gone says so", async () => {
+    installCache();
+    cache.set(STALE_KEY, "<html>last good Cedarworks page</html>");
+    const { deps } = makeDeps({ containerFetch: vi.fn(async () => jsonResponse(notFound(), 404)) });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("x-skipwait-stale")).toBeNull();
   });
 });
