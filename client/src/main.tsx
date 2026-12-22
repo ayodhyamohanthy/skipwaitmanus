@@ -21,7 +21,7 @@ import "./index.css";
 import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
-import { lazyWithReload, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { lazyWithReload, recoverFromStaleChunk, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { QuietBoundary } from "./components/app-states/QuietBoundary";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
@@ -54,8 +54,18 @@ if (import.meta.env.DEV) {
   console.info(`[Clarity] replay reporting ${clarityActive ? "ACTIVE" : "INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"}`);
 }
 if (typeof window !== "undefined") {
-  window.addEventListener("error", event => captureClientError(event.error ?? event.message, { source: "window.onerror" }));
-  window.addEventListener("unhandledrejection", event => captureClientError(event.reason, { source: "unhandledrejection" }));
+  // SENTRY-chunk-anywhere: an import that failed outside a lazy route used to leave a blank page with no
+  // recovery. Any stale-chunk failure a window handler sees now gets the same single reload, and only a failure
+  // that is not one reaches Sentry as an error.
+  window.addEventListener("error", event => {
+    const reason = event.error ?? event.message;
+    if (recoverFromStaleChunk(reason)) return;
+    captureClientError(reason, { source: "window.onerror" });
+  });
+  window.addEventListener("unhandledrejection", event => {
+    if (recoverFromStaleChunk(event.reason)) return;
+    captureClientError(event.reason, { source: "unhandledrejection" });
+  });
 }
 
 const queryClient = new QueryClient();
