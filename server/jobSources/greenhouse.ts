@@ -213,7 +213,7 @@ export async function fetchJobBoard(
   }
   if (source.provider === "careers_page") {
     const { fetchCareersPageJobBoard } = await import("./careersPage");
-    return fetchCareersPageJobBoard(source, opts);
+    return fetchCareersPageJobBoard(source);
   }
   if (source.provider === "jobtech") {
     // JobTech has no host-style board token: the source row carries the employer
