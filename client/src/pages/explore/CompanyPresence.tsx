@@ -11,6 +11,10 @@ interface CompanyPresenceProps {
   path: string;
   /** Which part to render: the presence line and explainer, the share prompt, or both. */
   part?: "all" | "line" | "share";
+  /** Optional labels when the shared URL is a specific page rather than the company page. */
+  copyLabel?: string;
+  shareLabel?: string;
+  copiedText?: string;
 }
 
 /**
@@ -18,7 +22,10 @@ interface CompanyPresenceProps {
  * share prompt, shared by the ready jobs list and the empty/unavailable careers-source state so a
  * company with no listed jobs keeps them after hydration.
  */
-export function CompanyPresence({ presence, name, path, part = "all" }: CompanyPresenceProps) {
+export function CompanyPresence({
+  presence, name, path, part = "all",
+  copyLabel = "Copy company link", shareLabel = "Share company page", copiedText = "Company link copied.",
+}: CompanyPresenceProps) {
   const known = presence === "present" || presence === "none";
   const url = new URL(path, SITE_ORIGIN).href;
   return <>
@@ -28,7 +35,7 @@ export function CompanyPresence({ presence, name, path, part = "all" }: CompanyP
     </> : null}
     {part !== "line" && presence === "none" ? <div className="mt-4 text-g-meta text-g-ink-3">
       <p>Know someone at {name}? Share this page so your request reaches them sooner.</p>
-      <GoalShareButton title={`${name} on SkipWait`} text={`Work at ${name}? Verify your work email on SkipWait to see referral requests for your company. You decide each one.`} url={url} copyLabel="Copy company link" shareLabel="Share company page" copiedText="Company link copied." />
+      <GoalShareButton title={`${name} on SkipWait`} text={`Work at ${name}? Verify your work email on SkipWait to see referral requests for your company. You decide each one.`} url={url} copyLabel={copyLabel} shareLabel={shareLabel} copiedText={copiedText} />
     </div> : null}
   </>;
 }

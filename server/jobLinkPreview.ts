@@ -6,6 +6,7 @@ import { directEmployerDomainFromTargetUrl, isHostedJobPlatform, type EmployerDo
 import { isValidTargetRoleUrl } from "../shared/referralUrl";
 import { BoundedTtlCache } from "./boundedTtlCache";
 import type { EmployerSuggestion } from "./employerSuggestion";
+import { permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
 
 export type EmployerConfidence = "verified"|"direct-domain"|"ambiguous"|"unreachable";
 export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; catalogListed?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
@@ -198,22 +199,53 @@ function jobPostingTitle(body: string): string | undefined {
   }
   return undefined;
 }
-/** The role title from a body already fetched, or undefined: JSON-LD JobPosting, og:title, <title>. Never a second request (D-094 item 2). */
-export function extractRoleTitle(body: string, companyName?: string): string | undefined {
-  let ogTitle: string | undefined;
-  let from = 0;
-  for (let seen = 0; seen < TAG_SCAN_LIMIT; seen += 1) {
-    const tag = nextOpenTag(body, "meta", from, 0);
-    if (!tag) break;
-    const value = metaContent(tag.attributes, "og:title");
-    if (typeof value === "string" && value.trim()) { ogTitle = value; break; }
-    from = tag.contentStart;
+const JOB_POSTING_PATH_WORDS = new Set(["jobs", "job", "careers", "positions", "openings", "roles", "vacancies", "apply"]);
+const JOB_POSTING_ID = /^(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const JOB_POSTING_QUERY_KEYS = ["gh_jid", "jobId", "job_id", "jid"];
+/**
+ * ASK-careers-page-role-title: true only when the URL names one job posting: a permitted board's job page, a
+ * numeric or UUID path segment after a job path word, or a job id query parameter. A board root, a careers
+ * page or a home page is not a job posting.
+ */
+export function isJobPostingUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (permittedJobBoardFromUrl(value)?.isJobUrl === true) return true;
+    const parts = url.pathname.split("/").filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      if (JOB_POSTING_PATH_WORDS.has(parts[index].toLowerCase()) && JOB_POSTING_ID.test(parts[index + 1])) return true;
+    }
+    return JOB_POSTING_QUERY_KEYS.some(key => {
+      const found = url.searchParams.get(key);
+      return found !== null && JOB_POSTING_ID.test(found);
+    });
+  } catch { return false; }
+}
+// A careers or job-board page title is a slogan, not a role (ASK-careers-page-role-title).
+const CAREERS_PAGE_TITLE = /\b(?:careers?|open roles|open positions|job openings|all jobs|browse jobs|find jobs|search jobs|current openings|join our team|join us|work with us|life at|is hiring|talent community|home|stage)\b|hiring!/i;
+/** The role title from a body already fetched, or undefined: JSON-LD JobPosting, then a job post's og:title, <title>. Never a second request (D-094 item 2). */
+export function extractRoleTitle(body: string, companyName?: string, { jobPostingUrl = true }: { jobPostingUrl?: boolean } = {}): string | undefined {
+  const postingTitle = jobPostingTitle(body);
+  let fallbackTitle: string | undefined;
+  // ASK-careers-page-role-title: a page's og:title/<title> is a role title only from a job posting, never a careers
+  // page, board root or home page; a JSON-LD JobPosting title is always a role title.
+  if (postingTitle === undefined && jobPostingUrl) {
+    let ogTitle: string | undefined;
+    let from = 0;
+    for (let seen = 0; seen < TAG_SCAN_LIMIT; seen += 1) {
+      const tag = nextOpenTag(body, "meta", from, 0);
+      if (!tag) break;
+      const value = metaContent(tag.attributes, "og:title");
+      if (typeof value === "string" && value.trim()) { ogTitle = value; break; }
+      from = tag.contentStart;
+    }
+    fallbackTitle = ogTitle ?? tagText(body, "title");
   }
-  const documentTitle = tagText(body, "title");
-  const raw = jobPostingTitle(body) ?? ogTitle ?? documentTitle;
+  const raw = postingTitle ?? fallbackTitle;
   if (typeof raw !== "string") return undefined;
   const title = cleanTitle(raw).slice(0, ROLE_TITLE_LIMIT).trim();
   if (!title) return undefined;
+  if (postingTitle === undefined && CAREERS_PAGE_TITLE.test(title)) return undefined;
   if (companyName && title.toLowerCase() === companyName.trim().toLowerCase()) return undefined;
   return title;
 }
@@ -235,10 +267,13 @@ export async function previewJobLink(input: string, resolve: EmployerDomainResol
     const requestedBody = Boolean(direct || host === "boards.greenhouse.io" || host === "job-boards.greenhouse.io");
     let reachable = Boolean(reviewed);
     let body: string | undefined;
+    let finalUrl: string | undefined;
     if (requestedBody) {
-      try { body = (await fetcher(canonicalUrl)).body; reachable = true; } catch { reachable = false; }
+      try { const fetched = await fetcher(canonicalUrl); body = fetched.body; finalUrl = fetched.canonicalUrl; reachable = true; } catch { reachable = false; }
     }
-    const roleTitle = body === undefined ? undefined : extractRoleTitle(body, companyName);
+    // ASK-careers-page-role-title: the page title comes from the final URL after redirects, so a dead job link that
+    // lands on the board page (or a careers page) is not a job posting, and its slogan is not the role title.
+    const roleTitle = body === undefined ? undefined : extractRoleTitle(body, companyName, { jobPostingUrl: isJobPostingUrl(finalUrl ?? canonicalUrl) });
     // FIRSTVISIT-job-link-company: a hosted link the send would route (an exact board-slug or page match)
     // is named here too, so the composer refuses only what the send refuses. A direct domain still needs its page.
     const routedHostedLink = evidence?.evidence === "legacy" && !direct;

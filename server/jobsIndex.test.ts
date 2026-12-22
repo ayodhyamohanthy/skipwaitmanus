@@ -226,6 +226,18 @@ describe("D-424 (3) board proof", () => {
     const boards = new Map([["acme.com", { provider: "lever" as const, token: "acme-inc", region: "eu" as const }], ["beta.io", { provider: "ashby" as const, token: "beta" }]]);
     expect(recordedSeedBoard(company, boards)).toEqual({ provider: "lever", token: "acme-inc", boardUrl: "https://jobs.eu.lever.co/acme-inc" });
     expect(recordedSeedBoard({ name: "Beta", domain: "beta.io" }, boards)).toEqual({ provider: "ashby", token: "beta", boardUrl: "https://jobs.ashbyhq.com/beta" });
+  });
+
+  // D-1103 (4): the silent null. A recorded board naming a provider the discovery lane does not know is a seed
+  // defect and must fail with the provider named, so the next person gets a red build instead of an empty board.
+  // smartrecruiters is the provider that exposed this: recording it before it is registered returned null and the
+  // company page simply stayed empty.
+  it("refuses a recorded board whose provider is not registered, naming the provider", () => {
+    // The name moved from smartrecruiters to workday when smartrecruiters registered (D-1105): the test is about
+    // a provider that is not registered at all, so it names one that is not.
+    const boards = new Map([["acme.com", { provider: "workday", token: "acme" }]]);
+    expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/workday/);
+    expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/not a registered discovery provider/);
     expect(recordedSeedBoard({ name: "Gamma", domain: "gamma.dev" }, boards)).toBeNull();
   });
 

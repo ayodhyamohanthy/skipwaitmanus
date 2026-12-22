@@ -245,11 +245,13 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
   State 21 Dec 2026: the Pages build env line and the config-contract pin are on main (PR #3905, D-823; proof in
   `docs/qa/mixpanel-release.md`); the owner added the public project token as the repository variable
-  `VITE_MIXPANEL_TOKEN` on 2026-12-20 (`gh variable list` updated 2026-12-20T23:14:18Z), so the remaining live
-  arrival proof is row `ANALYTICS-mixpanel-live` (D-962): live web `1bec87b3a` still serves a bundle with an empty
-  token because no Pages deploy has shipped since (incident #4166), and the Mixpanel snippet-stub defect found on the
-  local proof is fixed in PR #4226 (`docs/qa/mixpanel-live.md`); the live proof waits on a Pages deploy after the
-  variable.
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20 (`gh variable list` updated 2026-12-20T23:14:18Z), and the Mixpanel
+  snippet-stub defect found on the local proof is fixed in PR #4226 (`docs/qa/mixpanel-live.md`). Deploy Web shipped
+  `528555206` (bundle `assets/index-CI-dO5aH.js`) and incident #4166 closed; the live proof at 1280 and 390 shows the
+  bundle carries the token, the consent gate keeps the SDK silent before "Accept all", after "Essential only" and
+  after withdrawal, and `landing_view` and `signup_start` are sent with their labels after "Accept all";
+  `signup_complete` and `first_qualified_action` remain unverified live (signed-in journey needs the demo seeker
+  password from repository secrets). Proof: `docs/qa/mixpanel-live.md`.
 
 
 ### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
@@ -272,9 +274,10 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
   `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
   D-641).
 - Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823), whose wiring landed and whose row is
-  done while the sink stays dark without the repository variable; the remaining live arrival proof is row
-  `ANALYTICS-mixpanel-live` at `todo` (D-962): the owner added the repository variable `VITE_MIXPANEL_TOKEN` on
-  2026-12-20 and the live proof waits on a Pages deploy (incident #4166).
+  done; the live arrival proof row `ANALYTICS-mixpanel-live` (D-962) is done: the owner added the repository variable
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20, Deploy Web shipped `528555206`, and the live proof at 1280 and 390 shows the
+  bundle token, the consent gate and `landing_view`/`signup_start` with their labels (`signup_complete` and
+  `first_qualified_action` unverified live; `docs/qa/mixpanel-live.md`).
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
 
@@ -345,5 +348,36 @@ token; this switch is a `VITE_*` value read from a repository secret that was ne
   secret `VITE_CLARITY_PROJECT_ID` (clarity.microsoft.com → Settings → Overview), and proves the consent-gated replay
   loads only after "Accept all"; rollback removes the secret or the line. Packet:
   `docs/plans/ANALYTICS-clarity-release.md`.
-  State 21 Dec 2026: the row `ANALYTICS-clarity-release` is open with PR #4215 green (waiting to land once the live
-  release recovers); `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`, so the owner step remains.
+  State 21 Dec 2026 (corrected by D-1034): `ANALYTICS-clarity-release` merged PR #4215 (`2cd97c00c`) and its row is
+  `done`, while `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`; live web `7c7a3e437` (newer than the merge)
+  serves `assets/index-CVQ45jxe.js` whose Clarity project-id reader still inlines `""` beside the loader
+  `https://www.clarity.ms/tag/`, so Clarity never loads (the live "Accept all" banner comes from the configured Mixpanel
+  token, not Clarity). The open finishing row is `ANALYTICS-clarity-live` (D-1034, `owner`, packet
+  `docs/plans/ANALYTICS-clarity-live.md`): the owner adds the repository secret, then the live 1280/390 proof.
+
+### 5.11 December 21 recount: every off switch still has a finishing row or a recorded deliberate-off decision (D-481, D-865)
+
+A recount on main `a8ea85b03` of every switch that is off in production — the `= false` code constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` string switches, the billing env flags (`server/billingSettings.ts`) and the client `VITE_*` flags —
+found no switched-off feature without a finishing row or a recorded deliberate-off decision. No new row is needed.
+The Mixpanel lines in §5.5 and §5.6 are corrected by `ANALYTICS-mixpanel-live` (D-962, done), and the Clarity state
+in §5.10 is corrected by D-1034 (PR #4215 merged and done, no `VITE_CLARITY_PROJECT_ID` secret, open finishing row
+`ANALYTICS-clarity-live` at `owner`).
+
+- Finishing rows still open: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner), `PAYFORWARD-ui-release`
+  (todo), `FREE-credits-card-release` (owner), `PRIVACY-erasure-release` (owner), `PUSH-notifications` (owner),
+  `REACH-dashboard` (owner), `REASONS-coach-release` (owner), `D-057-referrer-continuity.release` (owner) and
+  `.employment-release` (todo), `GROUP-release` (owner), `QA-demo-test-billing-release` (owner),
+  `ANALYTICS-clarity-live` (owner, D-1034; `ANALYTICS-clarity-release` and `ANALYTICS-mixpanel-live` are done).
+- Deliberate off, added to the D-865 list (it named only the code constants and the Worker/Pages switches): the
+  billing env flags `HUMAN_REVIEWERS_STAFFED` (`server/billingSettings.ts:32`, D-041, D-046, D-031: human review and
+  live sessions are not sold until someone can deliver them), `USD_RECURRING_CONFIRMED` (`:27`, D-005, D-046, D-219:
+  legacy USD passes stay one-time and passes are paused; banded sales use Razorpay through Chargebee for both
+  currencies) and `INDIA_GST_REGISTERED` (`:22`, D-007: not GST-registered), and the recorded-but-unsold plan
+  products `REFERRER_PLANS.chargeable: false` (`shared/planFamily.ts:151`, D-219 (7)) and `COMPANY_PLANS.built: false`
+  (`:168`, D-040, D-219 (7)).
+- Not a dark switch: `VITE_PLAN_FAMILY_V2` is absent from the Pages build env and `PLAN_FAMILY_V2_CLIENT` is
+  `import.meta.env.VITE_PLAN_FAMILY_V2 !== "false"` (`client/src/lib/planFamilyFlag.ts:11`), so the banded PlansV2
+  page is on in production; `.env.example`'s `false` is a local example only, and the server helper
+  `planFamilyV2Enabled` (`shared/planFamily.ts:195`) has no callers.

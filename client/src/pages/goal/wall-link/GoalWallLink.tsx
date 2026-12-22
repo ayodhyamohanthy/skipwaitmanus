@@ -32,6 +32,7 @@ export default function GoalWallLink() {
   const queryClient = useQueryClient();
   const [shareLine, setShareLine] = useState("");
   const [copied, setCopied] = useState<"link" | "line" | null>(null);
+  const [copyError, setCopyError] = useState<"link" | "line" | null>(null);
   const verified = access.status === "verified";
   const query = useQuery({
     queryKey: MANAGE_KEY,
@@ -73,7 +74,8 @@ export default function GoalWallLink() {
   });
 
   const copy = async (kind: "link" | "line", value: string) => {
-    try { await navigator.clipboard.writeText(value); setCopied(kind); } catch { setCopied(null); }
+    setCopyError(null);
+    try { await navigator.clipboard.writeText(value); setCopied(kind); } catch { setCopied(null); setCopyError(kind); }
   };
   const busy = save.isPending || revoke.isPending;
   const error = save.isError ? (save.error instanceof Error ? save.error.message : SAVE_ERROR) : revoke.isError ? (revoke.error instanceof Error ? revoke.error.message : SAVE_ERROR) : null;
@@ -107,6 +109,7 @@ export default function GoalWallLink() {
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <GoalButton variant="outline" onClick={() => { if (data.url) void copy("link", data.url); }}>Copy link</GoalButton>
             {copied === "link" ? <p role="status" className="text-g-meta text-g-ink-2">Link copied.</p> : null}
+            {copyError === "link" ? <p role="status" className="text-g-meta text-g-ink-2">Copy is unavailable in this browser. Select the link and copy it.</p> : null}
           </div>
           <p className="mt-2 text-g-meta text-g-ink-3">Shown as {data.showFirstName ? "your first name" : "a verified employee"}{data.companyName ? ` at ${data.companyName}` : ""}. No counts, no requests and no seekers appear on it.</p>
         </section>
@@ -118,6 +121,7 @@ export default function GoalWallLink() {
             <GoalButton variant="outline" busy={busy} busyLabel="Saving…" onClick={() => save.mutate({ enabled: true, shareLine })}>Save share line</GoalButton>
             <GoalButton variant="outline" onClick={() => { void copy("line", shareLine); }}>Copy share line</GoalButton>
             {copied === "line" ? <p role="status" className="text-g-meta text-g-ink-2">Line copied.</p> : null}
+            {copyError === "line" ? <p role="status" className="text-g-meta text-g-ink-2">Copy is unavailable in this browser. Select the line and copy it.</p> : null}
           </div>
         </section>
         <section aria-label="Name shown on your public link" className="mt-6">

@@ -324,6 +324,9 @@ function safeDirectoryRedirectPath(location: string, originalUrl: URL): string |
 function templateHeaders(request: Request): Headers {
   const headers = new Headers();
   headers.set("accept", HTML_TYPE);
+  // PERF-explore-company-lcp (D-925): the edge rewrites #root and the head itself, so Pages only has to
+  // return the pristine shell; without this marker the Pages Function also awaits the company APIs.
+  headers.set("x-skipwait-company-shell", "1");
   const language = request.headers.get("accept-language");
   if (language) headers.set("accept-language", language);
   return headers;

@@ -110,6 +110,20 @@ describe("Goal /referrer workspace", () => {
     expect(go).toHaveBeenCalledWith("/refer?returnTo=%2Freferrer%3Fview%3Dsetup");
   });
 
+  it("makes the page behind the setup dialog inert and returns focus to the opener (D-1094)", async () => {
+    authState.isSignedIn = true;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const setupCta = await screen.findByRole("button", { name: /Set up as a referrer/ });
+    fireEvent.click(setupCta);
+    const dialog = await screen.findByRole("dialog");
+    expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
+    expect(dialog.closest("[inert], [aria-hidden='true']")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(setupCta);
+  });
+
   it("opens the work-email step directly for ?setup=work-email links when signed in", async () => {
     search.value = "setup=work-email";
     authState.isSignedIn = true;
@@ -133,6 +147,19 @@ describe("Goal /referrer workspace", () => {
     const link = await screen.findByRole("link", { name: /Verify with a one-time code/ });
     expect(link.getAttribute("href")).toBe("/verify");
     expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/verify-work-email"))).toBe(false);
+  });
+
+  it("makes the page behind the setup dialog inert and returns focus to the opener on close", async () => {
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const setupCta = await screen.findByRole("button", { name: /Set up as a referrer/ });
+    fireEvent.click(setupCta);
+    const dialog = await screen.findByRole("dialog");
+    expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
+    expect(dialog.closest("[inert], [aria-hidden='true']")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(setupCta);
   });
 
   it("shows the in-session work-email step-up in the setup dialog for a code_required session", async () => {

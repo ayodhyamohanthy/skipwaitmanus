@@ -78,5 +78,6 @@ whoever lands second merges current main and keeps both changes.
 
 ## Status
 
+- `OUTCOME-capture-wire`: in progress — new-provider-19/deepseekv4.1-flash-1214 · cc05 — 2026-12-21 — branch agent/queue/outcome-capture-wire — registered `outcome-capture-sweep` in `server/scheduledJobRegistry.ts` and `shared/scheduledJobs.ts` (hourly, 5 min lease, before the two search sweeps), mounted `OutcomeCapturePrompt` beside the accepted `OutcomePanel` in `SeekerConversation.tsx` and `ReferrerConversation.tsx`, and corrected `GOAL_UI_COVERAGE.md` and `FEATURE-map-gaps.md`; focused tests pass (registry 4, contract 12, askExpirySweep 5, mount 2, conversation/outcome suites 115); 1280/390 captures and the live readback remain unverified until deploy.
 - `OUTCOME-capture-wire`: registered by CEO review D-985 on 21 Dec 2026 (main `aa9bddfed`);
   build not started.

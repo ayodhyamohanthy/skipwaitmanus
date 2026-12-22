@@ -612,3 +612,52 @@ it("one-tap pay sign-in release turns the Pages build flag on and keeps the loca
   expect(build).toMatch(/^\s+VITE_ONE_TAP_PAY_SIGNIN:\s+"true"$/m);
   expect(workerPassthroughKeys()).not.toContain("VITE_ONE_TAP_PAY_SIGNIN");
 });
+
+// ANALYTICS-clarity-release (D-490 A5/D-481/D-881): the public Clarity project id comes from the
+// owner's repository secret; an unset secret expands empty and Clarity never loads. The release
+// comment beside the line records the rollback (remove the secret or the line), .env.example stays
+// blank, and no Clarity secret or Worker/container value is added.
+describe("clarity replay release config contract (D-490 A5, D-481, D-881)", () => {
+  it("declares VITE_CLARITY_PROJECT_ID blank in .env.example and no Clarity secret", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_CLARITY_PROJECT_ID=$/m);
+    expect(example).not.toMatch(/^CLARITY_(SECRET|SERVICE_ACCOUNT|API_KEY)=/m);
+    expect(readFileSync(join(ROOT, "client/src/lib/clarityConfig.ts"), "utf8")).toContain("VITE_CLARITY_PROJECT_ID");
+  });
+
+  it("keeps the client project id out of the Worker and the API container", () => {
+    expect(workerPassthroughKeys()).not.toContain("VITE_CLARITY_PROJECT_ID");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_CLARITY_PROJECT_ID");
+    }
+  });
+
+  it("the Pages build env reads the public project id from the repository secret with its rollback comment", () => {
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const lines = build.split("\n");
+    const idLines = lines.filter(line => /VITE_CLARITY_PROJECT_ID\s*:/.test(line));
+    expect(idLines).toHaveLength(1);
+    expect(idLines[0]).toMatch(/^\s+VITE_CLARITY_PROJECT_ID:\s*\$\{\{\s*secrets\.VITE_CLARITY_PROJECT_ID\s*\}\}\s*$/);
+    const index = lines.findIndex(line => /VITE_CLARITY_PROJECT_ID\s*:/.test(line));
+    const comment = lines.slice(Math.max(0, index - 3), index).join("\n");
+    expect(comment).toMatch(/ANALYTICS-clarity-release/);
+    expect(comment).toMatch(/D-490 A5\/D-481\/D-881/);
+    expect(comment).toMatch(/Rollback: remove the secret or the line/);
+  });
+});
+
+// JOBS-company-registries-wire (D-609, JOBS-engine §3.18): the owner's free UK Companies House API key is a
+// server-only Worker secret. It is declared blank in .env.example and forwarded to the container like
+// USAJOBS_API_KEY; without it Companies House stays no_key and the other registries still answer.
+describe("company registry config contract (JOBS-company-registries-wire, D-609)", () => {
+  it("declares COMPANIES_HOUSE_API_KEY blank in .env.example and never as a VITE_ key", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^COMPANIES_HOUSE_API_KEY=$/m);
+    expect(example).not.toMatch(/^VITE_COMPANIES_HOUSE_API_KEY=/m);
+  });
+
+  it("forwards COMPANIES_HOUSE_API_KEY to the container", () => {
+    expect(workerPassthroughKeys()).toContain("COMPANIES_HOUSE_API_KEY");
+  });
+});

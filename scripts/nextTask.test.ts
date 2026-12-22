@@ -2,13 +2,13 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
@@ -17,7 +17,11 @@ import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
 const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+// decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
+const realRegister = mergeDecisionRegister([
+  ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;
@@ -32,12 +36,13 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
 const claimBy = (who: string, id: string, hoursAgo = 1, merged = false): Branch =>
   ({ tipMs: NOW - hoursAgo * HOUR, tipSha: "a".repeat(40), merged, markers: [{ verb: "Claim", id, who }] });
 type Report = { id: string; status: string; who: string; at: number; note: string };
-type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister> };
+type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister>; prFacts?: [string, Record<string, unknown>][] };
 const pick = (tasks: ReturnType<typeof task>[], opts: PickOpts = {}) =>
   pickNextTask({
     tasks, mainCi: opts.ci ?? green, branches: new Map(opts.branches ?? []), openPrs: opts.prs === null ? null : new Map(opts.prs ?? []),
     prCi: new Map((opts.prCi ?? []).map(([b, state]) => [b, { state, ...(state === "green" ? { sha: "a".repeat(40) } : {}), at: new Map(opts.prCiAt ?? []).get(b) }])), reports: opts.reports ?? [],
     mergedHeads: opts.merged === null ? null : new Map((opts.merged ?? []).map(([b, shas]) => [b, new Set(shas)])),
+    prFacts: new Map(opts.prFacts ?? []),
     now: NOW, claimant: opts.claimant ?? null, register: opts.register ?? [],
   });
 type Outcome = { kind: string; id: string | null };
@@ -89,7 +94,7 @@ const restatedLevels = (tasks: ReturnType<typeof task>[], register: RegisterEntr
     else if (/^D-048-K-/.test(t.id) || t.status === "architect" || t.status === "owner") own = 3;
     // An override needs its decision and never lowers a computed P0.
     const set = ["P0", "P1", "P2", "P3"].indexOf(row.priority ?? "");
-    if (own !== 0 && set >= 0 && /^D-\d{3}$/.test(row.priorityBy ?? "")) { level.set(t.id, set); placed.add(t.id); }
+    if (own !== 0 && set >= 0 && /^D-\d{3,}$/.test(row.priorityBy ?? "")) { level.set(t.id, set); placed.add(t.id); }
     else level.set(t.id, own);
   }
   // A dependency of a P0 row is P0, and of a P1 row P1, through every open link; a row is only ever raised.
@@ -2166,6 +2171,27 @@ describe("D-202: reading the decision register", () => {
     expect(() => parseDecisionRegister("| D-12 | 2026-10-01 | **One** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
     expect(() => parseDecisionRegister("| D-001 | 2026-10-01 | **One** | e | — | adopted |\n| D-001 | 2026-10-02 | **Two** | e | — | adopted |")).toThrow(/duplicate D-001/);
   });
+
+  it("reads a four-digit decision id after D-999 (D-1000)", () => {
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Nine nine nine** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **One thousand** | e | Affects tasks: A | adopted |",
+    ].join("\n"));
+    expect(register.map(e => e.id)).toEqual(["D-999", "D-1000"]);
+    expect(register[1].number).toBe(1000);
+    expect(register[1].affects).toEqual(["A"]);
+    expect(() => parseDecisionRegister("| D-10 | 2026-10-01 | **Ten** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+    expect(() => parseDecisionRegister("| D-abc | 2026-10-01 | **Bad** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+  });
+});
+
+describe("block evidence accepts four-digit decision ids", () => {
+  it("round-trips a D-1000 decision reference and refuses a two-digit one", () => {
+    const evidence = { version: 1, work: [], decisions: ["D-1000"], doneDependencies: [] };
+    const body = core.blockedReportBody("Needs evidence", evidence);
+    expect(core.parseReportBody(body)).toEqual({ note: "Needs evidence", evidence });
+    expect(() => core.parseReportBody('Needs evidence\nblock-evidence {"version":1,"work":[],"decisions":["D-10"],"doneDependencies":[]}')).toThrow(/block evidence/i);
+  });
 });
 
 describe("D-202: syncedTo is validated against the register", () => {
@@ -2178,6 +2204,17 @@ describe("D-202: syncedTo is validated against the register", () => {
     expect(errorsOf({ syncedTo: "D-9" })).toContain("syncedTo");
     expect(errorsOf({ syncedTo: "D-009" })).toContain("D-009");
     expect(errorsOf({ syncedTo: "D-001" })).toBe("");
+  });
+
+  it("accepts a four-digit syncedTo and still refuses a two-digit one", () => {
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Nine nine nine** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **One thousand** | e | — | adopted |",
+    ].join("\n"));
+    const errors = (extra: Record<string, unknown>) =>
+      validateAssignments({ version: 1, repo: "o/r", tasks: [task("A", extra)] }, exists, register).join("\n");
+    expect(errors({ syncedTo: "D-1000" })).toBe("");
+    expect(errors({ syncedTo: "D-10" })).toContain("syncedTo");
   });
 
   it("lets a done task omit it, but never lets one name a missing entry", () => {
@@ -2305,10 +2342,31 @@ describe("D-942: the latest report and the assignment row agree", () => {
   const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
     statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
 
-  it("withholds a latest-landed row still marked todo from open-build hand-off and shows it stale", () => {
-    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
+  it("withholds a latest-landed row still marked todo from build, hands its landed-report re-sync and shows it stale", () => {
+    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(pick([row("A")], { reports: [report("A", "landed")] }).kind).not.toBe("build");
+    // Once the row is marked done, the row is withheld from build and the next build (B) is handed.
+    expect(pick([row("A", { status: "done" }), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
     const rows = board([row("A")], [report("A", "landed")]);
     expect(rows[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("tells the landed-report re-sync to set the row done, keep its fields and report landed", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed")] });
+    const text = renderPick(picked as never, { who: "Kimi · r1", date: "2026-10-20", claimed: true, register: registerOf([]) });
+    expect(text).toContain('set A\'s "status" to "done"');
+    expect(text).toContain('preserving its "syncedTo", "owns", "note"');
+    expect(text).toContain("--report landed --task A");
+  });
+
+  it("shows a landed bug-issue task done with no report gap and keeps it out of the latest-landed mismatch list", () => {
+    const bug = row("BUG-3632", { row: "PICKER-bug-issues", bugIssue: true, issueNumber: 3632 });
+    const rows = board([bug], [report("BUG-3632", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "BUG-3632", state: "done", reportGap: null });
+    expect(rows.filter(r => r.reportGap)).toEqual([]);
+    expect(pick([bug], { reports: [report("BUG-3632", "landed")] })).toMatchObject({ kind: "none" });
+    // The audit flag for an assignment row stays: a done row whose latest report is not landed is still flagged.
+    expect(board([row("A", { status: "done" })], [report("A", "review")])[0]).toMatchObject({ state: "done", reportGap: "done-row-without-landed-report" });
   });
 
   it("keeps a latest-landed row whose assignment row is done clean", () => {
@@ -2331,6 +2389,59 @@ describe("D-942: the latest report and the assignment row agree", () => {
   it("does not invent a report gap for an old done row that never had a report", () => {
     const rows = board([row("A", { status: "done" })], []);
     expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+});
+
+describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request merged is verified, never rebuilt", () => {
+  const merge = "b".repeat(40);
+  const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
+  const apiPaging = () => {
+    const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
+      ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
+      ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
+    if (!found) throw new Error("SEARCH-api-paging row missing from assignments.json");
+    return { ...(found as Record<string, unknown>), status: "todo" };
+  };
+
+  it("hands SEARCH-api-paging as a verification re-sync, not a build, when its own branch PR merged", () => {
+    const row = apiPaging();
+    const picked = pick([row as ReturnType<typeof task>], { prFacts: [[String(row.branch), { ownBranchPull: mergedPull(3638) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "SEARCH-api-paging" }, mergedBranchPr: { number: 3638, mergeSha: merge } });
+    expect(picked.kind).not.toBe("build");
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("verification re-sync");
+    expect(text).toContain("#3638");
+    expect(text).toContain("live acceptance");
+  });
+
+  it("keeps a merged PR whose live acceptance is still open as a verification re-sync and never marks the row done from the PR alone", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001, mergeSha: merge } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("A merged pull request alone never marks the row done");
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    expect(text).toContain("otherwise leave the row open with the remaining leg recorded");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: mergedPull(4001) }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "verify (merged PR)", health: "progress" });
+  });
+
+  it("keeps today's state on an unreadable lookup and never invents a verification re-sync", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: { unreadable: true } }]] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: { unreadable: true } }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo" });
+  });
+
+  it("keeps bug-issue rows on their bug path and ignores a task-style own-branch fact there", () => {
+    const bug = task("BUG-9", { bugIssue: true, issueNumber: 9, row: "PICKER-bug-issues" });
+    const picked = pick([bug], { prFacts: [[bug.branch, { ownBranchPull: mergedPull(77) }]] });
+    expect(picked).not.toHaveProperty("mergedBranchPr");
+  });
+
+  it("hands the verification re-sync ahead of its dependencies without build hand-off when nothing else is free", () => {
+    const picked = pick([task("A", { dependsOn: ["LATER"] }), task("LATER", { status: "owner" })], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4002) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4002 }, ahead: ["LATER"] });
   });
 });
 
@@ -2432,7 +2543,7 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
-  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+  it("reads N linear refs in two git processes, plus one ordered read for every merge-holding range together", () => {
     const f = fixture();
     try {
       const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
@@ -2440,9 +2551,29 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
       expect(f.calls()).toBe(2);
       f.reset();
-      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
-      expect(f.calls()).toBe(4);
+      // PICKER-branch-order-batch: two merge-holding ranges with no commit in common share one `rev-list --reverse`
+      // instead of one `git log` each, so the scan costs two batched reads plus one ordered read.
+      const disjoint = branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(3);
       for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      for (const tip of [f.tips.sideMerge, f.tips.mainMergedIn]) expect(disjoint.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps its own ordered read for a range that shares a commit with another merge-holding range", () => {
+    const f = fixture();
+    try {
+      // A takeover built on the merge-holding branch reaches every commit of that branch: the combined walk could
+      // interleave them differently, so both keep their own read (2 batched + 2 ordered) and both stay exact.
+      const takeover = f.commit(f.mainTree, [f.tips.sideMerge], "Claim TASK-5: Fixture · gggg");
+      f.reset();
+      const shared = branchFactsBatched([f.tips.sideMerge, takeover], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of [f.tips.sideMerge, takeover]) expect(shared.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      // The takeover's order is the branch's own order plus its claim last, never the combined walk's interleaving.
+      const side = branchFactsPerRef(f.tips.sideMerge, f.read);
+      expect(shared.get(takeover)?.commits.map(c => c.subject))
+        .toEqual([...side.commits.map(c => c.subject), "Claim TASK-5: Fixture · gggg"]);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 

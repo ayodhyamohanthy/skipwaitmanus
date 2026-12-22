@@ -8,7 +8,7 @@
 // cases here now pin the goal landing, and the Kit-only suites are removed with
 // their assertions accounted for in the retirement pull request.
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 import { GOAL_LANDING_H1 } from "@shared/landingContent";
@@ -61,51 +61,52 @@ describe("signed-in home (D-048-p3-home-signed-in)", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("shows the fetch-free frame while auth loads, never the landing", () => {
+  it("shows the fetch-free frame while auth loads, never the landing", async () => {
     auth.isLoaded = false;
     render(<Home />);
-    expect(screen.getByRole("status").textContent).toContain("Opening skipwait.me");
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect((await screen.findByRole("status")).textContent).toContain("Opening skipwait.me");
     expect(screen.queryByRole("navigation", { name: "Website navigation" })).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it("keeps the frame while the server verdict is being checked", () => {
+  it("keeps the frame while the server verdict is being checked", async () => {
     auth.isSignedIn = true;
     verdict({ status: "checking" });
     render(<Home />);
-    expect(screen.getByRole("status").textContent).toContain("Checking your referral access");
+    expect((await screen.findByRole("status")).textContent).toContain("Checking your referral access");
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("sends a verified referrer to /referrer-home by the server verdict (D-055)", () => {
+  it("sends a verified referrer to /referrer-home by the server verdict (D-055)", async () => {
     auth.isSignedIn = true;
     verdict({ status: "verified", access: { verified: true } });
     render(<Home />);
-    expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true }));
   });
 
-  it("still routes a verified referrer whose session needs the work-email step-up to /referrer-home", () => {
+  it("still routes a verified referrer whose session needs the work-email step-up to /referrer-home", async () => {
     auth.isSignedIn = true;
     verdict({ status: "code_required", access: { verified: true, codeRequired: true } });
     render(<Home />);
-    expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/referrer-home", { replace: true }));
   });
 
-  it("sends a seeker with no verified work email to /explore", () => {
+  it("sends a seeker with no verified work email to /explore", async () => {
     auth.isSignedIn = true;
     verdict({ status: "unverified", access: { verified: false } });
     render(<Home />);
-    expect(navigate).toHaveBeenCalledWith("/explore", { replace: true });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/explore", { replace: true }));
   });
 
-  it("never guesses a destination when the verdict check fails: it says so and retries", () => {
+  it("never guesses a destination when the verdict check fails: it says so and retries", async () => {
     auth.isSignedIn = true;
     verdict({ status: "error", error: new Error("We could not check access"), retrying: false, retry });
     render(<Home />);
     expect(navigate).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toContain("We couldn't check your referral access");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("We couldn't check your referral access");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
 

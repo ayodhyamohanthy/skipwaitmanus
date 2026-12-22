@@ -21,6 +21,8 @@ vi.mock("@/components/goal", async importOriginal => ({
   ...await importOriginal<typeof Goal>(),
   GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main>,
 }));
+// PERF-phone-budget-2500-next: CompanySeoDirectory imports GoalAppShell directly, so the stub is registered on its module too.
+vi.mock("@/components/goal/GoalAppShell", () => ({ GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main> }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
@@ -143,6 +145,18 @@ describe("directory company SEO navigation", () => {
     expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
     expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
     expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("keeps the no-referrer waiting request door for a JobTech employer source (D-439, D-501)", async () => {
+    const ready = {
+      ...documentFor(),
+      sources: [{ key: "board-1", provider: "jobtech", boardUrl: "https://arbetsformedlingen.se/platsbanken/annonser", checkedAt: checked }],
+    };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? ready : { company })));
+    mount();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).length).toBeGreaterThan(0);
   });
 
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {

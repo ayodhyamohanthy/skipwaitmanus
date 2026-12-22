@@ -15,6 +15,37 @@ export const CONSUMER_EMAIL_DOMAINS = [
 const CONSUMER_PROVIDER_FAMILY = /^(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)(?:\.[a-z]{2,3}){1,2}$/;
 const CONSUMER_EXACT = new Set<string>([...CONSUMER_EMAIL_DOMAINS, "mail.ru", "bk.ru", "list.ru", "inbox.ru", "skiff.com", "mailfence.com", "duck.com", "pm.me"]);
 
+/**
+ * COMPANY-import-consumer-domain (owner, 21 Dec 2026): the company question and the work-email question are separate
+ * and never share a list again.
+ *
+ * This is the company list: only hosts whose own site is never an employer's page. Everything else is allowed as a
+ * company's domain, including zoho.com and yahoo.com, because those are companies with their own careers pages. There
+ * is no per-company exception anywhere: a host is either a mailbox provider with no employer page, or it is a domain a
+ * company may hold.
+ *
+ * The work-email list above is untouched, so a zoho.com address still fails work-email verification.
+ */
+export const DIRECTORY_MAILBOX_DOMAINS = [
+  "gmail.com", "googlemail.com", "hotmail.com", "outlook.com", "live.com", "msn.com", "icloud.com", "me.com",
+  "aol.com", "mail.com", "gmx.com", "mail.ru", "ymail.com", "protonmail.com", "proton.me",
+  // Disposable hosts: never an employer's page, and never a work email either.
+  "mailinator.com", "guerrillamail.com", "yopmail.com", "10minutemail.com", "tempmail.com", "trashmail.com",
+] as const;
+
+const DIRECTORY_MAILBOX_SET = new Set<string>(DIRECTORY_MAILBOX_DOMAINS);
+
+/** Whether a domain can be a company's own domain. Wider than work-email verification, never narrower. */
+export function isCompanyDomain(domain: string): boolean {
+  const host = (domain ?? "").trim().toLowerCase().replace(/\.$/, "");
+  if (!host || !host.includes(".")) return false;
+  if (DIRECTORY_MAILBOX_SET.has(host)) return false;
+  for (const mailbox of DIRECTORY_MAILBOX_DOMAINS) {
+    if (host.endsWith(`.${mailbox}`)) return false;
+  }
+  return true;
+}
+
 export function isCorporateEmailDomain(domain: string): boolean {
   const host = (domain ?? "").trim().toLowerCase().replace(/\.$/, "");
   if (!host) return false;
