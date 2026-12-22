@@ -4,7 +4,7 @@
 // second session: "all agents should finish p0 tasks then only should go to p1 or p2 or the next". Every open row
 // gets a level on every run, nobody hand-sorts, and the picker hands out the highest level with eligible work first.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -463,7 +463,13 @@ describe("auto-land takes the highest level first (D-509, D-371)", () => {
 
 describe("the live queue (docs/plans/assignments.json)", () => {
   const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-  const register = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+  // docs/decisions/README.md: the register is the table plus the decision files; rows move to files in batches.
+  const register = parseDecisionRegister(
+    readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"),
+    readdirSync(path.join(root, "docs/decisions"))
+      .filter(name => /^D-\d+\.md$/.test(name))
+      .map(name => ({ path: `docs/decisions/${name}`, text: readFileSync(path.join(root, "docs/decisions", name), "utf8") })),
+  );
   const later = laterRowsOf(readFileSync(path.join(root, "docs/plans/ROADMAP-versions.md"), "utf8"));
 
   it("gives every open row exactly one level and the rule that set it", () => {

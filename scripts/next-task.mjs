@@ -36,7 +36,7 @@ import {
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
+import { GIT_OUTPUT_LIMIT_BYTES, boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand, supersededByOf, supersededText } from "./autoLand.mjs";
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
@@ -75,6 +75,7 @@ const { changedPathsOf, findGateRow, reviewGateViolation } = await loadPickerMod
 
 const LIST = "docs/plans/assignments.json";
 const REGISTER = "docs/DECISIONS.md";
+const DECISIONS_DIR = "docs/decisions";
 const LIST_REF = process.env.NEXT_TASK_LIST_REF || "origin/main";
 const CLAIMABLE = ["build", "takeover", "fix-main", "review", "fix", "green", "land", "architect", "resync", "unblock", "continue"];
 const EXIT = { stop: 2, wait: 4, none: 5, ineligible: 6 };
@@ -89,6 +90,42 @@ const MAIN_CI_RUN_PAGES = 5;
 // regression exercises these exact bindings instead of a copy of them.
 export const git = boundedGitReader({ env: GIT_ENV });
 export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
+
+/**
+ * docs/decisions/README.md: a decision is a file `docs/decisions/D-<id>.md`, and rows move out of the shared
+ * table in batches. The register at a commit is the table plus every decision file at that commit; reading
+ * only the table made validateAssignments refuse the whole task list once the first batch moved D-082.
+ * Returns null when the table is missing, and throws when the files cannot be read (never a partial register).
+ */
+export function readRegisterAt(commit) {
+  const table = tryGit("show", `${commit}:${REGISTER}`);
+  if (table === null) return null;
+  const listed = tryGit("ls-tree", "-r", "--name-only", commit, "--", DECISIONS_DIR);
+  const paths = (listed ?? "").split("\n").filter(p => /^docs\/decisions\/D-\d+\.md$/.test(p));
+  if (!paths.length) return parseDecisionRegister(table);
+  const input = paths.map(p => `${commit}:${p}`).join("\n") + "\n";
+  // cat-file reports each object's size in bytes, so the batch output is parsed as bytes and each file decoded
+  // as UTF-8; slicing a JS string by a byte count drifts on the first non-ASCII character.
+  const res = spawnSync("git", ["cat-file", "--batch"], { input: Buffer.from(input, "utf8"), encoding: "buffer", env: GIT_ENV, maxBuffer: GIT_OUTPUT_LIMIT_BYTES, timeout: gitTimeoutMs() });
+  if (res.status !== 0 || !Buffer.isBuffer(res.stdout)) {
+    throw new Error(`cannot read ${DECISIONS_DIR} at ${commit.slice(0, 8)}: ${String(res.stderr ?? res.error?.message ?? "git cat-file failed").trim()}`);
+  }
+  const out = res.stdout;
+  const files = [];
+  let at = 0;
+  for (const path of paths) {
+    const nl = out.indexOf(0x0a, at);
+    if (nl < 0) throw new Error(`cannot read ${path} at ${commit.slice(0, 8)}: truncated cat-file output`);
+    const header = out.subarray(at, nl).toString("utf8");
+    at = nl + 1;
+    const m = /^\S+ \S+ (\d+)$/.exec(header);
+    if (!m) throw new Error(`cannot read ${path} at ${commit.slice(0, 8)}: ${header}`);
+    const size = Number(m[1]);
+    files.push({ path, text: out.subarray(at, at + size).toString("utf8") });
+    at += size + 1;
+  }
+  return parseDecisionRegister(table, files);
+}
 
 /**
  * Successful exact-path reads belong only to this immutable state load; failed reads may recover.
@@ -556,10 +593,10 @@ function mainInputsUnchanged(scope) {
   if (tryGit("fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) return null;
   const current = tryGit("rev-parse", "refs/remotes/origin/main");
   const raw = current && tryGit("show", `${current}:${LIST}`);
-  const registerRaw = current && tryGit("show", `${current}:${REGISTER}`);
-  if (!raw || !registerRaw) return null;
+  if (!raw) return null;
   let tasks, register;
-  try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
+  try { tasks = JSON.parse(raw).tasks; register = readRegisterAt(current); } catch { return null; }
+  if (!register) return null;
   if (!Array.isArray(tasks)) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
   // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
@@ -1349,7 +1386,8 @@ function loadReports(context) {
         // time. Recover the actual main history rather than that stale tree.
         const mainAt = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, "origin/main");
         const oldList = mainAt ? tryGit("show", `${mainAt}:${LIST}`) : null;
-        const oldRegister = mainAt ? tryGit("show", `${mainAt}:${REGISTER}`) : null;
+        let oldRegister = null;
+        try { oldRegister = mainAt ? readRegisterAt(mainAt) : null; } catch { oldRegister = null; }
         if (oldList && oldRegister) {
           const historicalTasks = JSON.parse(oldList).tasks;
           const oldTask = historicalTasks.find(row => row.id === report.id) ?? task;
@@ -1358,7 +1396,7 @@ function loadReports(context) {
             const tipSha = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, originRef(name));
             if (tipSha) historicalBranches.set(name, { tipSha });
           }
-          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: parseDecisionRegister(oldRegister) });
+          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: oldRegister });
         }
       }
     }
@@ -1555,10 +1593,9 @@ async function state({ withRelease = false } = {}) {
   try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
-  const registerRaw = tryGit("show", `${listCommit}:${REGISTER}`);
-  if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
-  try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  try { register = readRegisterAt(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  if (register === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from

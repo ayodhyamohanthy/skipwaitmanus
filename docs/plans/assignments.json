@@ -35780,6 +35780,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-018, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 0d3961778): server/flowBaseline.ts:220 builds each demand row with verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 and no available count, while the coverage table beside it computes availableReferrers and pausedOrFull with isOpenReferrer (server/flowBaseline.ts:100-101) and GoalFlowBaselinePanel.tsx:99 renders the demand table head [\"Company\", \"Waiting asks\", \"Oldest waiting\", \"Verified referrers\"] under the subtitle \"choose a corridor from this, never from a guess\" (:96); the flow-health \"Company coverage gaps\" table also excludes the company because listCoverageGaps filters verifiedCoverage === 0 (shared/flowBaseline.ts:264) and countVerifiedCoverageByDomain counts verified referrers (:175-184); the existing fixture shows the case (server/flowBaseline.test.ts:165: beta.com verifiedReferrers: 1, availableReferrers: 0, pausedOrFull: 1, waitingAsks: 1). Fix per packet docs/plans/ADMIN-demand-available.md: add availableReferrers and pausedOrFull to demandRows (server/flowBaseline.ts:220) and the demand schema (shared/flowBaseline.ts:73-74), show Available now and Paused or full in the Waiting demand by company table (GoalFlowBaselinePanel.tsx:99), red-first server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx; keep the sort, slice, demandSummary and every other table unchanged. No server route, API shape beyond the additive baseline fields, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-demand-available.md."
+    },
+    {
+      "id": "PICKER-register-files",
+      "title": "Picker: the register readers read docs/decisions/D-<id>.md files as well as the table, so the split cannot break validateAssignments",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-register-files.md",
+      "tier": 2,
+      "lane": "picker-register-files",
+      "branch": "agent/queue/picker-register-files",
+      "status": "todo",
+      "syncedTo": "D-1093",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/decision-id-assign.mjs",
+        "scripts/decision-id-check.mjs",
+        "scripts/decisionRegisterFiles.test.ts",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-register-files.md",
+        "docs/plans/assignments.json",
+        "scripts/nextTaskPriority.test.ts"
+      ],
+      "note": "docs/decisions/README.md: a decision is a file docs/decisions/D-<id>.md and rows move out of the shared table in batches. Batch one (22 Dec 2026, 144565341) moved D-001..D-156 into files, and the picker read only the table, so validateAssignments refused the whole task list (task P0-ci-branch-touched-paths: syncedTo D-082 is not an entry in docs/DECISIONS.md) and every picker command failed on main. Fix: parseDecisionFile + parseDecisionRegister(markdown, files) in scripts/nextTaskCore.mjs; readRegisterAt(commit) in scripts/next-task.mjs reads the table and every docs/decisions/D-<id>.md at the commit (one git cat-file --batch, parsed as bytes) and is used in state(), mainInputsUnchanged() and the block-evidence restore; decision-id-assign and decision-id-check count file ids too. Red-first scripts/decisionRegisterFiles.test.ts; scripts/nextTask.test.ts reads the real register from the table plus the files. No product, route, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

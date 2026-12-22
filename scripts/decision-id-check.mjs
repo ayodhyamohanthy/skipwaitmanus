@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
+const DECISIONS_DIR = "docs/decisions";
 const DEPLOY_DIR = "drizzle/deploy";
 const SAME_ROW_PREFIX = 120;
 const ROW_ID = /^\| (D-(\d+)) \|/;
@@ -100,6 +101,19 @@ const fileAt = (ref, path) => {
   try { return git(["show", `${ref}:${path}`]); } catch { return ""; }
 };
 const migrationsAt = ref => git(["ls-tree", "--name-only", `${ref}:${DEPLOY_DIR}`]).split("\n").filter(Boolean);
+/** docs/decisions/README.md: a decision file `docs/decisions/D-<id>.md` is a register row too, as a synthetic table line. */
+const decisionFileRowsAt = ref => {
+  try {
+    const paths = git(["ls-tree", "-r", "--name-only", ref, "--", DECISIONS_DIR]).split("\n").filter(p => /^docs\/decisions\/D-\d+\.md$/.test(p));
+    return paths.flatMap(p => {
+      const text = fileAt(ref, p);
+      const id = /^id:\s*(D-\d+)\s*$/m.exec(text)?.[1];
+      const title = /^\*\*(.+?)\*\*/m.exec(text)?.[1] ?? "";
+      return id ? [`| ${id} | 2026-12-22 | **${title}** |`] : [];
+    }).join("\n");
+  } catch { return ""; }
+};
+const registerAt = ref => [fileAt(ref, DECISIONS), decisionFileRowsAt(ref)].filter(Boolean).join("\n");
 
 /**
  * Run the check. From scope-check it runs on pull requests only (`local: false`); run on its own it
@@ -114,9 +128,9 @@ export function runDecisionIdCheck({ local = false } = {}) {
     const head = pullRequestHead() ?? git(["rev-parse", "HEAD"]);
     const base = git(["merge-base", "origin/main", head]);
     const violations = decisionIdViolations({
-      head: fileAt(head, DECISIONS),
-      main: fileAt("origin/main", DECISIONS),
-      base: fileAt(base, DECISIONS),
+      head: registerAt(head),
+      main: registerAt("origin/main"),
+      base: registerAt(base),
       headMigrations: migrationsAt(head),
       mainMigrations: migrationsAt("origin/main"),
       baseMigrations: migrationsAt(base),

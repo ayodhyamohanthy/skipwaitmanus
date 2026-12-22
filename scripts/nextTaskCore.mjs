@@ -927,11 +927,47 @@ function parseAffects(row) {
 }
 
 /**
+ * docs/decisions/README.md: a decision is a file `docs/decisions/D-<id>.md` with four front-matter fields
+ * (id, date, status, affects) and a bold one-line title. Read it into the same entry shape as a table row.
+ * The front-matter `affects` is a task-id list in new files and prose in the rows moved from the table, so
+ * only a clean comma-separated list of ids becomes `affects`; prose names no task.
+ */
+export function parseDecisionFile(text) {
+  const raw = String(text ?? "");
+  const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw);
+  if (!front) return null;
+  const field = key => {
+    const m = new RegExp(`^${key}:\\s*(.*)$`, "m").exec(front[1]);
+    return m ? m[1].trim() : "";
+  };
+  const id = field("id");
+  if (!/^D-\d{3,}$/.test(id)) return null;
+  const date = field("date");
+  if (!REGISTER_DATE.test(date)) return null;
+  const body = raw.slice(front[0].length).replace(/^\s+/, "");
+  const bold = /^\*\*([\s\S]+?)\*\*/.exec(body)?.[1];
+  const title = stripInlineMarkdown(bold ?? "").slice(0, TITLE_MAX);
+  if (!title) return null;
+  const affectsField = field("affects");
+  let affects = null;
+  if (/^\s*none\b/i.test(affectsField)) affects = [];
+  else if (affectsField) {
+    const ids = affectsField.split(",").map(s => s.trim().replace(/^`|`$/g, "")).filter(Boolean);
+    if (ids.length && ids.every(t => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(t) && /[A-Z0-9]/.test(t) && !/\.(md|markdown|json|ya?ml|ts|tsx|mjs|js|css|sh)$/i.test(t))) affects = ids;
+  }
+  return { id, number: Number(id.slice(2)), date, title, affects };
+}
+
+/**
  * D-202: read `docs/DECISIONS.md` into [{ id, number, date, title, affects }] in register order.
  * A malformed row or a duplicate id throws with the line number: the picker must stop,
  * never guess which entry is real.
+ *
+ * docs/decisions/README.md: rows move from the table to `docs/decisions/D-<id>.md` files in batches, so the
+ * register is the table plus every decision file. `files` are those file texts (or `{ path, text }`), merged
+ * and sorted by decision number; a file that duplicates a table row is a duplicate id like any other.
  */
-export function parseDecisionRegister(markdown) {
+export function parseDecisionRegister(markdown, files = []) {
   const entries = [], seen = new Set();
   String(markdown ?? "").split(/\r?\n/).forEach((row, i) => {
     if (!REGISTER_ROW.test(row)) return;
@@ -953,8 +989,17 @@ export function parseDecisionRegister(markdown) {
     seen.add(id);
     entries.push({ id, number: Number(id.slice(2)), date, title, affects: parseAffects(row) });
   });
+  for (const file of files ?? []) {
+    const text = typeof file === "string" ? file : file?.text;
+    const name = typeof file === "string" ? "docs/decisions" : (file?.path ?? "docs/decisions");
+    const entry = parseDecisionFile(text);
+    if (!entry) throw new Error(`${name}: a decision file needs id, date, a bold title and front matter`);
+    if (seen.has(entry.id)) throw new Error(`${name}: duplicate ${entry.id}`);
+    seen.add(entry.id);
+    entries.push(entry);
+  }
   if (!entries.length) throw new Error("DECISIONS.md: no decision rows found");
-  return entries;
+  return entries.sort((a, b) => a.number - b.number);
 }
 
 /** Every problem with the task list, or [] when it is valid. register: parseDecisionRegister output. */

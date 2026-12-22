@@ -16,28 +16,40 @@
  * `decision-id-check.mjs` refuses a register on main that still carries a placeholder, which is
  * how the step is enforced after the fact when a merge forgets it.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
+const DECISIONS_DIR = "docs/decisions";
 const ROW_ID = /^\| D-(\d+) \|/;
 const PENDING = /^\| D-PENDING \|/;
 
 const decisionId = n => `D-${String(n).padStart(3, "0")}`;
 
+/** docs/decisions/README.md: a decision is a file `docs/decisions/D-<id>.md`; its id counts like a table row. */
+export function decisionFileIds(dir = DECISIONS_DIR) {
+  try {
+    return readdirSync(dir).flatMap(name => {
+      const m = /^D-(\d+)\.md$/.exec(name);
+      return m ? [Number(m[1])] : [];
+    });
+  } catch { return []; }
+}
+
 /** Every id in a register, in file order, and the next free number above them. */
-export function registerIds(text) {
+export function registerIds(text, fileIds = []) {
   const ids = String(text ?? "").split("\n").flatMap(line => {
     const m = ROW_ID.exec(line);
     return m ? [Number(m[1])] : [];
   });
+  for (const n of fileIds) if (Number.isInteger(n) && n > 0) ids.push(n);
   const highest = ids.reduce((max, n) => (n > max ? n : max), 0);
   return { ids, next: highest + 1 };
 }
 
 /** The register with each `| D-PENDING |` row given the next free id, in file order. */
-export function assignPendingIds(text) {
-  const { next } = registerIds(text);
+export function assignPendingIds(text, fileIds = []) {
+  const { next } = registerIds(text, fileIds);
   let assigned = 0;
   const lines = String(text ?? "").split("\n").map(line => {
     if (!PENDING.test(line)) return line;
@@ -55,6 +67,7 @@ export function pendingRows(text) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const check = process.argv.includes("--check");
   const before = readFileSync(DECISIONS, "utf8");
+  const fileIds = decisionFileIds();
   if (check) {
     const pending = pendingRows(before);
     if (pending > 0) {
@@ -63,7 +76,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     }
     console.log(`${DECISIONS} has no pending decision id.`);
   } else {
-    const { text, assigned, ids } = assignPendingIds(before);
+    const { text, assigned, ids } = assignPendingIds(before, fileIds);
     if (assigned === 0) {
       console.log(`${DECISIONS} has no pending decision id.`);
     } else {
