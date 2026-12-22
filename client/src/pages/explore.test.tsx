@@ -1047,6 +1047,31 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(empty.textContent).not.toContain("stripe careers job link");
   });
 
+  it("SEARCH-universal (D-463, D-441): says the city had no jobs, from the server's own verdict", async () => {
+    searchState.value = "?q=product%20manager%20in%20bengaluru";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product manager in bengaluru", splitQuery: "product manager", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Manager", locations: ["Pune"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+      locationResult: { location: "bengaluru", state: "none" },
+    } });
+    renderWithQuery(<Explore />);
+    const line = await screen.findByTestId("search-city-empty");
+    expect(line.textContent).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+    expect(line.getAttribute("role")).toBe("status");
+  });
+
+  it("SEARCH-universal: no city-empty line when the server says the place matched", async () => {
+    searchState.value = "?q=engineer%20in%20bengaluru";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "engineer in bengaluru", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Software Engineer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none", locationMatch: true }],
+      locationResult: { location: "bengaluru", state: "matched" },
+    } });
+    renderWithQuery(<Explore />);
+    await screen.findByText("Software Engineer");
+    expect(screen.queryByTestId("search-city-empty")).toBeNull();
+  });
+
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
     await barOf();
     fireEvent.change(place(), { target: { value: "Pune" } });
