@@ -164,3 +164,4 @@ schema/migration, any switch or environment key, and any change to the person ro
 ## Status
 
 - Registered by CEO review (D-PENDING), 22 Dec 2026, main `4d2c14c64`; build pending.
+- AGENT-ACT-verified-history: in progress — Claude Sonnet 4.5 · b607 — 2026-12-22 — branch agent/queue/agent-act-verified-history
