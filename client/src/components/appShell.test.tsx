@@ -123,14 +123,14 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
   });
 
-  it("signed out, referrer routes link Sign in to the work-email sign-in and seeker routes keep /sign-in (D-030, D-721)", () => {
+  it("signed out, referrer routes link Sign in to the employer-policy door and seeker routes keep /sign-in (D-030, D-508 (5), D-721)", () => {
     state.signedIn = false;
     for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       const links = screen.getAllByRole("link", { name: "Sign in" });
       expect(links.length, route).toBeGreaterThan(0);
-      for (const link of links) expect(link.getAttribute("href"), route).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+      for (const link of links) expect(link.getAttribute("href"), route).toBe("/refer?returnTo=%2Freferrer-setup");
       unmount();
     }
     state.path = "/requests";
