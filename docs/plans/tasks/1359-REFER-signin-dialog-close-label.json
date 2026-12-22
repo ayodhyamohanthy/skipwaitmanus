@@ -7,13 +7,14 @@
   "lane": "refer-signin-dialog-close-label",
   "branch": "agent/queue/refer-signin-dialog-close-label",
   "status": "todo",
-  "syncedTo": "D-1039",
+  "syncedTo": "D-1075",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/goal/referrer/GoalReferrer.tsx",
     "client/src/pages/referrer.otp.test.tsx",
     "client/src/pages/referrerGoal.test.tsx",
+    "e2e/referrer-width.e2e.ts",
     "docs/plans/REFER-signin-dialog-close-label.md",
     "docs/plans/tasks/1359-REFER-signin-dialog-close-label.json",
     "docs/plans/assignments.json"

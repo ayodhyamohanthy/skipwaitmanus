@@ -78,7 +78,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     const dialog = page.getByRole("dialog");
     const signInHeading = dialog.getByRole("heading", { name: "Sign in with your work email.", exact: true });
     await expect(signInHeading).toBeVisible();
-    await dialog.getByRole("button", { name: "Close setup" }).click();
+    await dialog.getByRole("button", { name: "Close sign in" }).click();
     await expect(dialog).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     const geometry = await page.evaluate(() => {
@@ -155,7 +155,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await page.goto(`${ORIGIN}/referrer`);
     await page.reload();
     await expect(signInHeading).toBeVisible();
-    await dialog.getByRole("button", { name: "Close setup" }).click();
+    await dialog.getByRole("button", { name: "Close sign in" }).click();
     await main.getByRole("button", { name: "Set up as a referrer", exact: true }).click();
     await expect(signInHeading).toBeVisible();
     await expect(dialog.getByLabel("Work email", { exact: true })).toHaveAttribute("type", "email");
@@ -166,7 +166,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await dialog.getByRole("button", { name: "Sign in with password instead" }).click();
     await expect(dialog.getByLabel("Password")).toBeVisible();
     await expect(dialog.getByLabel("Work email")).toBeVisible();
-    await dialog.getByRole("button", { name: "Close setup" }).click();
+    await dialog.getByRole("button", { name: "Close sign in" }).click();
     await writeFile(testInfo.outputPath(`activity-${width}.json`), JSON.stringify({ unexpected, errors, consoleMessages }, null, 2));
     expect(unexpected).toEqual([]);
     expect(errors).toEqual([]);

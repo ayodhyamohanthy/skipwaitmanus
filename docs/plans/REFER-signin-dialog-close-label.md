@@ -38,6 +38,9 @@ door entries.
   update the two clicks (`:146` and `:83`) to the new name; add a red-first assertion that the
   sign-in dialog's close button is not named "Close setup" and the setup dialog's stays "Close
   setup".
+- **`e2e/referrer-width.e2e.ts`**: update the three sign-in dialog close-button clicks (`:81`,
+  `:158`, `:169`) from `"Close setup"` to `"Close sign in"`; the test clicks the sign-in dialog's
+  close button, so the rename must reach it too.
 - **This packet**: Status line and evidence.
 - **`docs/plans/tasks/1359-REFER-signin-dialog-close-label.json`** and
   **`docs/plans/assignments.json`**: the row (`node scripts/taskRows.mjs --write` canonical form).
@@ -53,7 +56,7 @@ login method, identity, privacy, legal-text or ranking-order change.
 - **Known behaviour unchanged:** closing the sign-in dialog still dismisses it and keeps the
   overview reachable; the setup dialog is unchanged.
 - **Failure stays honest:** no new error path.
-- **No new cost or risk:** one aria-label and two test updates.
+- **No new cost or risk:** one aria-label and the unit and e2e test updates.
 
 ## Acceptance
 
@@ -73,4 +76,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-signin-dialog-close-label: review — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/refer-signin-dialog-close-label — built ahead of the hold (D-399): `client/src/pages/goal/referrer/GoalReferrer.tsx` sign-in dialog close button `aria-label` changed from "Close setup" to "Close sign in"; the setup dialog keeps "Close setup". Red-first `client/src/pages/referrer.otp.test.tsx` and `client/src/pages/referrerGoal.test.tsx` updated to click "Close sign in" and assert the sign-in close is "Close sign in" (not "Close setup") while the setup close stays "Close setup"; 2 files 50/50; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 29,563 passed / 70 skipped with only the known macOS script flakes and load flakes that pass alone (59/59). Draft pull request #4539 only; never landed, row not marked done, block not cleared; required CI pending on the new head.
+- REFER-signin-dialog-close-label: review — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/refer-signin-dialog-close-label — built ahead of the hold (D-399): `client/src/pages/goal/referrer/GoalReferrer.tsx` sign-in dialog close button `aria-label` changed from "Close setup" to "Close sign in"; the setup dialog keeps "Close setup". Red-first `client/src/pages/referrer.otp.test.tsx` and `client/src/pages/referrerGoal.test.tsx` updated to click "Close sign in" and assert the sign-in close is "Close sign in" (not "Close setup") while the setup close stays "Close setup"; `e2e/referrer-width.e2e.ts` updated to click "Close sign in" on the sign-in dialog (three clicks); 2 unit files 50/50; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 29,563 passed / 70 skipped with only the known macOS script flakes and load flakes that pass alone (59/59). Draft pull request #4539 only; never landed, row not marked done, block not cleared; required CI pending on the new head.
