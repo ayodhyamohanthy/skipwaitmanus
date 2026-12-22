@@ -15,7 +15,7 @@ beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForT
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
 
 describe("workday admission", () => {
-  it("admits no tenant in production, because none answers our client today", () => {
+  it("admits no tenant in production, because none answers our client today", async () => {
     expect(ADMITTED_WORKDAY_TARGETS).toEqual([]);
     setAdmittedWorkdayTargetsForTests(null);
     await expect(fetchWorkdayJobBoard({ provider: "workday", boardToken: ACCENTURE })).resolves.toEqual({ ok: false, reason: "invalid_input" });
