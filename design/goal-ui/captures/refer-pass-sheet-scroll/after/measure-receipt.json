@@ -1,0 +1,99 @@
+{
+  "route": "/queue?request=7",
+  "fixture": "design/goal-ui/captures/refer-pass-sheet-scroll/fixtures/queue__rules.json",
+  "viewports": {
+    "320": {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "sheetTop": 8,
+      "sheetBottom": 568,
+      "sheetHeight": 560,
+      "sheetInsideViewport": true,
+      "sheetOverflowY": "visible",
+      "sheetMaxHeight": "560px",
+      "bodyScrollHeight": 836,
+      "bodyClientHeight": 448,
+      "bodyScrolls": true,
+      "bodyOverflowY": "auto",
+      "titleText": "Pass privately",
+      "titleVisibleAtStart": true,
+      "firstRuleText": "Didn't follow: Meet every must-have in the job post",
+      "firstRuleVisibleAtEnd": true,
+      "cancelPresent": true,
+      "cancelVisibleAtStart": false,
+      "cancelReachableAtEnd": true,
+      "reasonPresent": true,
+      "reasonReachableAtEnd": true,
+      "generalReasonCount": 7,
+      "lastReasonReachableAtEnd": true,
+      "ruleChoiceCount": 5,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sheetTop": 8,
+      "sheetBottom": 844,
+      "sheetHeight": 836,
+      "sheetInsideViewport": true,
+      "sheetOverflowY": "visible",
+      "sheetMaxHeight": "836px",
+      "bodyScrollHeight": 796,
+      "bodyClientHeight": 724,
+      "bodyScrolls": true,
+      "bodyOverflowY": "auto",
+      "titleText": "Pass privately",
+      "titleVisibleAtStart": true,
+      "firstRuleText": "Didn't follow: Meet every must-have in the job post",
+      "firstRuleVisibleAtEnd": true,
+      "cancelPresent": true,
+      "cancelVisibleAtStart": false,
+      "cancelReachableAtEnd": true,
+      "reasonPresent": true,
+      "reasonReachableAtEnd": true,
+      "generalReasonCount": 7,
+      "lastReasonReachableAtEnd": true,
+      "ruleChoiceCount": 5,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sheetTop": 36,
+      "sheetBottom": 900,
+      "sheetHeight": 864,
+      "sheetInsideViewport": true,
+      "sheetOverflowY": "visible",
+      "sheetMaxHeight": "892px",
+      "bodyScrollHeight": 772,
+      "bodyClientHeight": 772,
+      "bodyScrolls": false,
+      "bodyOverflowY": "auto",
+      "titleText": "Pass privately",
+      "titleVisibleAtStart": true,
+      "firstRuleText": "Didn't follow: Meet every must-have in the job post",
+      "firstRuleVisibleAtEnd": true,
+      "cancelPresent": true,
+      "cancelVisibleAtStart": true,
+      "cancelReachableAtEnd": true,
+      "reasonPresent": true,
+      "reasonReachableAtEnd": true,
+      "generalReasonCount": 7,
+      "lastReasonReachableAtEnd": true,
+      "ruleChoiceCount": 5,
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    }
+  }
+}
