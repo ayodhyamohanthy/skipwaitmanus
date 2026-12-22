@@ -215,8 +215,19 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
     expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
-    for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
-      expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
+    const entryFiles = new Set(ENTRY_ROUTES.map(route => fileFor(route.route)));
+    for (const file of ROUTE_SHELL_FILES) {
+      const html = readFileSync(path.join(dist, file), "utf8");
+      expect(html, file).not.toContain('data-skipwait-snapshot="landing"');
+      if (entryFiles.has(file)) {
+        // QUALITY-public-agent-read and QUALITY-signed-in-routes-identity (D-1082): an entry route replaces
+        // its bare shell with its own noindex page, while it stays out of the indexable public routes.
+        expect(html, file).toContain('data-skipwait-snapshot=');
+        expect(html, file).toContain('<meta name="robots" content="noindex, follow" />');
+        expect(html, file).toContain(`<link rel="canonical" href="https://skipwait.me/${file.replace(/\.html$/, "")}" />`);
+      } else {
+        expect(html, file).toBe(SHELL);
+      }
     }
     for (const file of ROUTE_SHELL_FILES) {
       expect(PUBLIC_ROUTES.map(route => fileFor(route.route)), file).not.toContain(file);
