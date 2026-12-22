@@ -89,7 +89,7 @@ function GoalVerifyGate({ inviteCompany, inviteCode }: { inviteCompany?: string;
   return (
     <section className="mt-6 max-w-[640px]">
       {inviteCompany ? <div className="mb-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
-      <GoalNextStep reason="Confirm a company email with a one-time code to review the role and note before you choose. Your name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.">
+      <GoalNextStep reason="Confirm a company email with a one-time code to review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.">
         <div className="mt-4"><GoalButton variant="primary" asChild><Link href={verifyHref}>Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
       </GoalNextStep>
     </section>
