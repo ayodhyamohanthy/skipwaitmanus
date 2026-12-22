@@ -5297,7 +5297,7 @@
       "tier": 1,
       "lane": "agent-pay-contracts",
       "branch": "agent/queue/agent-pay-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [],
       "epic": "ROADMAP",
