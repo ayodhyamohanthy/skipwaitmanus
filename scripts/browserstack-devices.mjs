@@ -77,7 +77,10 @@ export function planVerdict(plan, sessionCount = 1) {
       : { ok: false, parallel, minutes, sessions, reason: `only ${minutes} minutes left; ${sessions} session(s) need ${needed}` };
   }
   const name = String(plan?.automate_plan ?? plan?.plan_name ?? "").trim().toLowerCase();
-  const free = /free|student|open ?source|trial/.test(name);
+  // "Automate Mobile" is the student plan this account runs on (D-482): real mobile devices, no billing path. Any
+  // marker of a paid state (an overage, a top-up, a billing profile) refuses the run instead.
+  const paid = Object.keys(plan ?? {}).some(key => /overage|topup|top_up|billing|invoice|autopay|auto_pay/i.test(key));
+  const free = !paid && /free|student|open ?source|trial|automate mobile/.test(name);
   return free
     ? { ok: true, parallel, minutes: null, sessions, reason: `plan "${name || "unnamed"}" reports no minute balance and has no billing path` }
     : { ok: false, parallel, minutes: null, sessions, reason: `the plan reports neither a minute balance nor a free/student name ("${name || "unnamed"}")` };
@@ -167,7 +170,9 @@ async function main(argv, { env = process.env, fetchImpl = fetch } = {}) {
   }
   if (command === "plan") {
     const sessions = Number(flag("--sessions") ?? 1);
-    const verdict = planVerdict(await readPlan(env, fetchImpl), sessions);
+    const plan = await readPlan(env, fetchImpl);
+    console.log(`plan fields: ${Object.keys(plan ?? {}).sort().join(",")}`);
+    const verdict = planVerdict(plan, sessions);
     console.log(`device plan: ${verdict.ok ? "ok" : "REFUSED"} - ${verdict.reason}`);
     return verdict.ok ? 0 : refuse(verdict.reason);
   }
@@ -175,6 +180,7 @@ async function main(argv, { env = process.env, fetchImpl = fetch } = {}) {
     const tier = flag("--tier") === "full" ? "full" : "quick";
     const classes = tier === "full" ? DEVICE_CLASSES : DEVICE_CLASSES.filter(group => QUICK_CLASSES.includes(group.id));
     const plan = await readPlan(env, fetchImpl);
+    console.log(`plan fields: ${Object.keys(plan ?? {}).sort().join(",")}`);
     const { resolved, missing } = resolveDevices(availableDevices(await readDevices(env, fetchImpl)), classes);
     if (missing.length) return refuse(`the account offers no device for ${missing.join(", ")}`);
     const verdict = planVerdict(plan, resolved.length);
