@@ -1,42 +1,34 @@
-# NEXT-FOR-ASTRA: what is actually open
+# NEXT-FOR-ASTRA: build rows only, P0 first, P1 fills the rest
 
-Board status lags the code by weeks, and a row can be taken by another lane minutes after it
-looks free. Two checks before you pick a row, both cheap:
+Astra's access goes into writing missing code, never into verification. A row earns a place here
+only if the code it needs does not exist on main and no lane holds it. Take the highest row that is
+free; never a P1 while a free P0 is unclaimed.
 
-    # 1. is the row's branch already on the remote? (empty = free)
-    git ls-remote --heads https://github.com/ayodhyamohanthy/skipwaitmanus.git | grep -i '<row-id-or-lane>'
+Checked against main `037648f4f`, every `todo` row on the board (157 of them), their `owns` lists,
+their packets, and the 1166 branches on the remote.
 
-    # 2. does the row's owned code exist on main? ("(switch only)" annotations are stripped first)
-    jq -r '.tasks[]|select(.id=="<ROW-ID>")|.owns[]' docs/plans/assignments.json \
-      | sed 's/ (.*//' | grep -vE '^(docs|design|scripts)/' \
-      | while read p; do [ -e "$p" ] || echo "absent: $p"; done
+## Open P0 build rows: none
 
-## Verified open, and free on the remote (checked against main 037648f4f)
+No `todo` row on the board has an owned code file missing from main. The P0 rows that look open on
+the board are all held by a lane:
 
-1. `SEARCH-job-pages` (tier 1, lane `search-job-pages`, branch `agent/instinct/search-job-pages`) — the row owns `functions/jobs/[id].ts`, which does not exist; job query URLs still leave the sitemap with no real job path.
-2. `EXPLORE-alias-redirect` (tier 2, lane `explore-alias-redirect`, branch `agent/instinct/explore-alias-redirect`) — `functions/explore/[slug].ts` does not exist, so a retired /explore address still falls back to the home page instead of answering 301 from the Pages Function.
-3. `TECH-board-token-case` (tier 1, lane `tech-board-token-case`, branch `agent/instinct/board-token-case`) — a job link must keep its employer when the board token's case differs; `server/boardDiscoveryProviders.test.ts` has no differing-case case (its only "case" string is a token named `throttle-case`), so the behaviour is unproven.
-4. `JOBS-single-job-outage-triage` (tier 1, lane `jobs-single-job-outage-triage`, branch `agent/instinct/jobs-single-job-outage-triage`) — a failed single-job read must show a retry, not claim the role does not exist; no single-job outage handling exists under that name in `server/` or `client/src`.
-
-## Audit says open, code says check first
-
-These rows the 23 Dec board audit left open and no lane holds, but their owned files all exist on
-main, so the remaining gap is behaviour or acceptance rather than a missing file. Read the packet
-and prove the gap before writing code; if the code already does it, close the row instead.
-
-- `PRIVACY-chat-check-line` (tier 1) — the owner-approved D-530 §03 sentence in `/privacy`; `client/src/pages/TrustPrivacy.tsx` exists, so check the published wording matches D-530 word for word.
-- `CLARIFY-contracts` (tier 1) — strict one-question/one-reply contracts and the PII warning guard.
-- `QUEUE-deploy-reconcile` (tier 1) — deploy API livelock when CI completion queues a run that replaces the pending one.
-- `DEPLOY-web-catch-up-no-retry` (tier 1) — deploy web catch-up skips while main moves and is never raised again.
-- `PUSH-backend` (tier 1) — default-off push enrollment, encrypted endpoint storage, fenced recovery.
-- `TECH-catalog-deadline` (tier 1) — the public price book answering in seconds, never 25.
-- `TRUST-scoring-contracts` (tier 1) — the scoring contracts behind the trust card that already shipped.
-- `JOBS-careers-page-provider` (tier 2) — careers-page provider resolution.
-
-## Taken — do not pick
-
-- `PUBLIC-chrome-touch-targets` — `agent/queue/public-chrome-touch-targets` @ `4c4d7ada1`, "Takeover PUBLIC-chrome-touch-targets: GPT-6.3 Astra". Includes the frame footer targets, a 134-line `publicChromeTouchTargets.test.tsx`, a measure script and a 390px capture.
+- `PAYFORWARD-contracts-backend` (tier 1) — `agent/heartbeat/payforward-contracts-backend`.
+- `PUBLIC-chrome-touch-targets` (tier 1) — `agent/queue/public-chrome-touch-targets` @ `4c4d7ada1`, "Takeover PUBLIC-chrome-touch-targets: GPT-6.3 Astra".
 - `LOC-typeahead` — `agent/architect/loc-typeahead` @ `b922c1177`.
+- `PITCH-*` — `agent/heartbeat/pitch-release`, `agent/queue/payforward-ui-release`.
+
+Do not invent a P0 to fill this space. If a session opens and this section is still empty, say the
+board has no free P0 build row rather than guessing one.
+
+## Open P1 build rows
+
+1. `FEEDBACK-ui` (tier 2, lane `feedback-ui`, branch `agent/queue/feedback-ui`) — `docs/plans/FEEDBACK-give-feedback.md` line 137 puts `server/feedbackScreenshots.ts` and `server/feedbackScreenshots.test.ts` in this row's owns list, and neither file exists on main. The build: screenshot upload for `POST /api/feedback/screenshot` with PNG/JPEG/WebP magic-byte checks and a 5 MB cap into private R2, plus the admin signed-URL read. `GoalFeedbackModal.tsx` and `goalFeedbackModal.test.tsx` already exist, so the client half is not the work.
+
+## Checked and rejected (do not list these)
+
+- `D-048-R-home-signed-in`, `D-048-K-kit-*` — their packets name `client/src/lib/goalSurfaces.ts`, a path that no longer exists anywhere in the tree. The rows are stale, not buildable.
+- `TRUST-scoring-contracts`, `CLARIFY-contracts`, `PUSH-backend` — the only missing artifact is a single test file; that is verification work, which is not Astra's.
+- `DM-KIT-release`, `PITCH-contracts` — the component they name, `PayForwardInsiderCard.tsx`, belongs to the `PAYFORWARD` family, which a lane already holds.
 
 ## Verified built — do not pick
 
@@ -50,6 +42,19 @@ One line of evidence each, read from the code on main:
 - `TRUST-scoring-ui` — card mounted on `/referrer-home`, `/requests` and `/ask`; its own test landed on `agent/queue/trust-scoring-ui`.
 - `AGENT-ACT-quote` — `quoteCost` is wired in `server/seekerAgentRoutes.ts` (line 3034).
 - `PRIVACY-azure-processor` — `client/src/pages/TrustPrivacy.tsx` line 57 names Microsoft Azure as the database processor, and `client/src/pages/trustPrivacy.test.tsx` pins the sentence.
+- `SEARCH-job-pages` — `functions/jobs/[id].ts` is in the tree on main.
+- `EXPLORE-alias-redirect` — `functions/explore/[slug].ts` is in the tree on main.
+
+## One command before you write anything
+
+    jq -r '.tasks[]|select(.status=="todo")|.id as $id | .owns[]? | [$id, (sub(" \\(.*\\)$";""))] | @tsv' \
+      docs/plans/assignments.json \
+      | grep -vE '\t(docs|design|scripts)/' \
+      | while IFS=$'\t' read -r id p; do [ -e "$p" ] || echo "MISSING $id $p"; done
+
+Then confirm no lane holds the row:
+
+    git ls-remote --heads https://github.com/ayodhyamohanthy/skipwaitmanus.git | grep -i '<row-id-or-lane>'
 
 Rules that still hold: work on the row's own branch `agent/queue/<lane>`, keep the row's required
 checks, run the row's own tests locally before pushing, and close the row with its own acceptance
