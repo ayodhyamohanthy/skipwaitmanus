@@ -132,4 +132,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- REFER-appshell-door: todo — GPT-6.1 Sol · 5785, 2026-12-22: docs-only re-sync (D-1121); no runtime change or proof; implementation and 390/1280 live acceptance pending.
+- REFER-appshell-door: in progress — DeepSeek V4.1 Flash 1214 · f2bd — 2026-12-22 — branch agent/queue/refer-appshell-door
