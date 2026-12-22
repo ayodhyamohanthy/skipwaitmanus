@@ -7,6 +7,7 @@ import Referrer, { ReferralCoverageInviteBanner } from "./Referrer";
 // Warm the real chunk; assertions still exercise the lazy route entrypoint.
 import "./goal/referrer/GoalReferrer";
 import { REFERRER_OTP_LANDING_KEY } from "@/components/referrer/ReferrerSignInDialog";
+import { GoalReferrerCodeForm } from "./goal/sign-in/GoalReferrerCodeForm";
 
 const authState = vi.hoisted(() => {
   const emailAddress = {
@@ -425,10 +426,10 @@ describe("Referrer compat OTP session (no legacy sessionStorage enrollment key)"
   });
 });
 
-// D-990 / D-064: the goal /referrer dialog signs the invited colleague in by work-email code,
-// then the existing enrollment effect POSTs /api/company-referrals/verify-work-email once with
-// the verified work email and the link's invite code, removes the invite key and shows the
-// join-from-invite line. No invite in the link means no invite code and no reward line.
+// D-990 / D-064 / D-973: the door hands /sign-in a safe returnTo that keeps the coverage invite;
+// the goal work-email sign-in carries the verified work email and invite code to /referrer's
+// enrollment effect, which POSTs /api/company-referrals/verify-work-email once, removes the invite
+// key and shows the join-from-invite line. No invite in the link means no invite code and no reward line.
 describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries the coverage invite", () => {
   const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
 
@@ -453,7 +454,6 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
   }
 
   async function completeGoalCodeSignIn(email: string) {
-    await screen.findByRole("dialog", { name: "Sign in with your work email." });
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: email } });
     fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
@@ -465,9 +465,9 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
   it("stores the verified work email and invite code on a goal work-email code sign-in, then redeems the invite once on the next load", async () => {
     resetReferrerState();
     authState.isSignedIn = false;
-    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    window.history.pushState({}, "", `/sign-in?intent=referrer&returnTo=${encodeURIComponent("/referrer?company=acme.com&invite=cov-acme-1")}`);
     const { fetchMock, enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: true, tokenCount: 1 } });
-    renderWithQuery(<Referrer />);
+    render(<GoalReferrerCodeForm compact />);
 
     await completeGoalCodeSignIn("employee@acme.com");
     await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
@@ -490,9 +490,9 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
   it("stores no invite code and posts no reward when the goal work-email code sign-in has no invite", async () => {
     resetReferrerState();
     authState.isSignedIn = false;
-    window.history.pushState({}, "", "/referrer?setup=work-email");
+    window.history.pushState({}, "", `/sign-in?intent=referrer&returnTo=${encodeURIComponent("/referrer?setup=work-email")}`);
     const { enrollBodies } = stubGoalSignInEnrollment();
-    renderWithQuery(<Referrer />);
+    render(<GoalReferrerCodeForm compact />);
 
     await completeGoalCodeSignIn("employee@acme.com");
     await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
@@ -507,14 +507,13 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
     expect(screen.queryByText(/You joined from an invite/)).toBeNull();
   });
 
-  it("carries the invite code through the /referrer dialog's work-email password sign-in", async () => {
+  it("carries the invite code through the goal work-email password sign-in", async () => {
     resetReferrerState();
     authState.isSignedIn = false;
-    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-pw");
+    window.history.pushState({}, "", `/sign-in?intent=referrer&returnTo=${encodeURIComponent("/referrer?company=acme.com&invite=cov-acme-pw")}`);
     stubGoalSignInEnrollment();
-    renderWithQuery(<Referrer />);
+    render(<GoalReferrerCodeForm compact />);
 
-    await screen.findByRole("dialog", { name: "Sign in with your work email." });
     fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "employee@acme.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "hunter2pass" } });

@@ -25,6 +25,24 @@ import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
 
+/** Same keys WorkEmailSignIn and GoalOtpSignIn write; /referrer's enrollment effect reads them (D-990 / D-064). */
+const EMPLOYEE_SIGN_IN_EMAIL_KEY = "skipwait:employee-sign-in-email";
+const COVERAGE_INVITE_KEY = "skipwait:company-coverage-invite";
+
+/** D-990 / D-064: hand the verified work email and the door returnTo's coverage invite to /referrer's enrollment effect. */
+function rememberGoalWorkEmail(email: string): void {
+  if (typeof window === "undefined") return;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return;
+  try {
+    window.sessionStorage.setItem(EMPLOYEE_SIGN_IN_EMAIL_KEY, normalized);
+    const returnTo = new URLSearchParams(window.location.search).get("returnTo") ?? "";
+    const invite = new URLSearchParams(returnTo.split("?")[1] ?? "").get("invite")?.trim();
+    if (invite) window.sessionStorage.setItem(COVERAGE_INVITE_KEY, invite);
+    else window.sessionStorage.removeItem(COVERAGE_INVITE_KEY);
+  } catch { /* storage is best effort; the sign-in still stands */ }
+}
+
 type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
 export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: { onSignedIn?: () => void; compact?: boolean; passwordEveryoneEnabled?: boolean; referrerPasskeysEnabled?: boolean } = {}) {
@@ -43,6 +61,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
   const passkeyLeading = shouldLeadWithPasskey("referrer");
   const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
   const passkeyPrimary = passkeyLeading && passkeyReady;
+  const passkeySignedIn = () => { rememberGoalWorkEmail(rememberedSignInEmail("referrer") || email); if (onSignedIn) onSignedIn(); else window.location.reload(); };
 
   const send = async () => {
     if (busy) return;
@@ -82,6 +101,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.signedIn) { setError(body.error || "That code could not be verified."); return; }
       rememberSignInEmail("referrer", email);
+      rememberGoalWorkEmail(email);
       recordReferDoorSignInFinish();
       const normalized = email.trim().toLowerCase();
       if (passwordEveryoneEnabled) markFirstSignInDone(normalized, "referrer");
@@ -94,7 +114,11 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
   };
 
   if (passwordEveryoneEnabled && mode === "password") {
-    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />;
+    return (
+      <div className="w-full" onChange={event => { if (event.target instanceof HTMLInputElement && event.target.id === "goal-referrer-password-email") setEmail(event.target.value); }}>
+        <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { rememberGoalWorkEmail(email); if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />
+      </div>
+    );
   }
   if (passwordEveryoneEnabled && mode === "save") {
     return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
@@ -117,7 +141,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
           <p className="text-g-small leading-[1.6] text-g-ink">You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
           <p className="mt-2 text-g-meta text-g-ink-3">Work email verifies company access; it stays private.</p>
         </>}
-        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={onSignedIn} /></div> : null}
+        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={passkeySignedIn} /></div> : null}
         <div className="mt-4">
           <GoalField label={compact ? "Work email" : "Company email"} htmlFor="goal-otp-referrer-email">
             <GoalTextInput id="goal-otp-referrer-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" placeholder="you@company.com" value={email}
@@ -126,7 +150,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
           </GoalField>
         </div>
         {compact ? <ReferrerFearsLines /> : <ReferrerFears />}
-        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={onSignedIn} /> : null}
+        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={passkeySignedIn} /> : null}
         {remembered ? <button type="button" className="g-hit mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
         <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={compact ? "w-full" : undefined} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton></div>
