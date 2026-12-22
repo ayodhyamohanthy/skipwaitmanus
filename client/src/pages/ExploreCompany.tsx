@@ -28,7 +28,7 @@ import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
 import type { CompanyResponseSignal } from "@shared/companyResponseSignal";
 import { ASK_COST_SENTENCE, MONEY_SENTENCE } from "@shared/moneyCopy";
-import { requestWaitsNote } from "@shared/referrerPresenceCopy";
+import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCopy";
 // ASK_COST_SENTENCE stays for the SEO description below; the block states the
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
@@ -215,12 +215,12 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
           {/* P0 (owner, 22 Dec 2026): a company with no verified referrer is never told it has one. The ask
               stays, and the reason says where the request actually goes and that nothing is spent until
               somebody can see it - the same words the rest of the product uses (D-439, D-034/D-047). */}
-          <GoalNextStep reason={company.referrerPresence === "none" ? requestWaitsNote() : "One request to a verified employee of this company."}>
+          <GoalNextStep reason={company.referrerPresence === "none" ? requestWaitsNote() : oneRequestSentence(company.name)}>
             <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Company dashboard</Link>.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">Company dashboard</Link>.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
         {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
