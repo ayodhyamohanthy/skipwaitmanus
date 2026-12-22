@@ -86,6 +86,25 @@ describe("My Company Inbox pending states", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/7/one-click-review", expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit", passReason: "not_my_team" }) })));
   });
 
+  it("announces the pass sheet's one-tap reasons as a labelled group of buttons, not a radiogroup (D-1023)", async () => {
+    stubFetch((url) => {
+      if (url.includes("/preview")) return previewPayload;
+      if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
+      if (url.includes("/inbox")) return { requests: [] };
+      return {};
+    });
+    render(<Queue />);
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
+    const sheet = await screen.findByTestId("goal-sheet");
+    // WAI-ARIA 1.2: a radiogroup must own role="radio" children; these are one-tap buttons with no checked state.
+    expect(within(sheet).queryByRole("radiogroup")).toBeNull();
+    const group = within(sheet).getByRole("group", { name: "Pass reason" });
+    const buttons = within(group).getAllByRole("button");
+    expect(buttons).toHaveLength(7);
+    expect(buttons.every(button => button.getAttribute("role") === null)).toBe(true);
+  });
+
   it("keeps the queue intact and offers Try again when the inbox fails to load", async () => {
     let attempts = 0;
     const fetchMock = stubFetch((url) => {
