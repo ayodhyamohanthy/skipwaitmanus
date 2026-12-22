@@ -86,7 +86,7 @@ needs no new status; but the smoke needs an exact expected web sha to check the 
 - **`scripts/releaseVerifyCatchUp.mjs`**: `expectedWebSha` = the target from the status on the
   newest successful Deploy Web run's head_sha.
 - **Tests**: `scripts/releaseSmoke.test.ts`, `scripts/releaseVerifyCatchUp.test.ts`,
-  `scripts/nextTaskRelease*.test.ts`, `scripts/rollbackTarget.test.ts` (workflow shape: statuses
+  `scripts/nextTaskReleaseRead.test.ts`, `scripts/rollbackTarget.test.ts` (workflow shape: statuses
   permission, the record step after the verification, the target in the description).
 - **`docs/DEPLOY.md`**, **`docs/plans/REL-web-target-verify.md`**, **`docs/plans/assignments.json`**.
 
@@ -108,4 +108,4 @@ migration, switch, price, money, login, identity, privacy or legal-text change.
 
 ## Status
 
-- REL-web-target-verify: in progress — new-provider-18/deepseekv4.1-flash-1214 · d45b — 2026-12-22 — branch agent/queue/rel-web-target-verify
+- REL-web-target-verify: in progress — new-provider-18/deepseekv4.1-flash-1214 · d45b — 2026-12-22 — branch agent/queue/rel-web-target-verify; deploy-pages records release/web-target, the reader/planner/smoke plan/catch-up read it, tests green; full gate and PR pending
