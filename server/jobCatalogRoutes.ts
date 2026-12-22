@@ -387,7 +387,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId, action: "job_source.verify_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}. The source is unchanged.`,
         code: "board_unproven",
       });
     }
@@ -434,7 +434,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${next.provider} board: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        error: `The board did not answer as a ${next.provider} board: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}. The source is unchanged.`,
         code: "board_unproven",
       });
     }
@@ -497,7 +497,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId, action: "job_source.create_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}`,
+        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}`,
         code: "board_unproven",
       });
     }
