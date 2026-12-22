@@ -36229,6 +36229,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-508 (5), D-511 (1), D-973, D-1017, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5, 390x844, signed out): /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new header Sign in points at /sign-in?intent=referrer&returnTo=%2Freferrer-setup (the work-email sign-in), while /queue and /post-opportunity point at /refer?returnTo=%2Freferrer-setup (the door); on /referrer/find-candidates the page CTA goes to /refer?returnTo=%2Freferrer%2Ffind-candidates while the header beside it skips the door. Code read main e623838a9: client/src/components/AppShell.tsx:18,69 renders onReferrerSurface ? referrerSignInHref() : \"/sign-in\", while client/src/components/goal/GoalAppShell.tsx:6,65 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; isReferrerSurfacePath in client/src/lib/referrerSignIn.ts:33-35 covers /queue, /referrer*, /verify, /post-opportunity, /drives/new and /verified-history; AppShell-wrapped referrer routes are client/src/App.tsx:201,223,226,232,291,312,322,325; pins in client/src/components/appShell.test.tsx:126-133 and client/src/pages/loginRule.test.tsx:174-176. No open row or PR covers the door on AppShell (board and open PRs checked 22 Dec 2026): REFER-surface-signin-intent (D-721) is still todo but its fix (work-email sign-in in AppShell and the Find-candidates gate) is already on main (22e77301b) and its packet predates the door; REFER-door-remaining-entries (D-1017, PR #4452) explicitly left AppShell.tsx to D-721; REFER-door-invite-links (D-987) owns only AskInviteLink.tsx and RequestShare.tsx. Fix per packet docs/plans/REFER-appshell-door.md: in client/src/components/AppShell.tsx import referDoorHref instead of referrerSignInHref and render onReferrerSurface ? referDoorHref() : \"/sign-in\" for the signed-out menu (same rule as GoalAppShell.tsx:65), keeping the signed-in menu, the seeker /sign-in link and the shell's other behaviour unchanged; update the pins in client/src/components/appShell.test.tsx (referrer routes' Sign in is /refer?returnTo=%2Freferrer-setup, seeker route stays /sign-in) and client/src/pages/loginRule.test.tsx (AppShell source pin expects referDoorHref()); red-first tests; 390/1280 live readback. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-appshell-door.md."
+    },
+    {
+      "id": "EXPLORE-drawer-focus-return",
+      "title": "Restore the exact keyboard opener after closing the Explore referral drawer without stealing intended desktop outside focus (existing GoalDrawer §4.10 contract, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-drawer-focus-return.md",
+      "tier": 2,
+      "lane": "explore-drawer-focus-return",
+      "branch": "agent/queue/explore-drawer-focus-return",
+      "status": "todo",
+      "syncedTo": "D-1122",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/goal/GoalDrawer.tsx",
+        "client/src/components/goal/goalComposites.test.tsx",
+        "docs/plans/EXPLORE-drawer-focus-return.md",
+        "docs/decisions/D-1122.md",
+        "docs/plans/tasks/1383-EXPLORE-drawer-focus-return.json",
+        "docs/plans/assignments.json",
+        "docs/qa/explore-drawer-focus-return/"
+      ],
+      "note": "CEO REVIEW standby registration only (GPT-6.1 Sol · 8fac; D-200/D-085, D-434/D-437/D-153, L6). Canonical read-only focus probe 2026-12-22T14:04:54.637Z: signed-out 1280x900 and 390x844, /explore?q=product+designer&location=India, Sarvam AI · Bengaluru Ask for a referral -> Enter -> Request a referral -> Escape/hidden -> BODY (triggerFocused false) -> Tab -> Skip to main content; web a1ab409da1b5fe414d93af1faff41345e8451735, API ready HTTP200 e623838a925bb008fe1173822d1ba49917d0348a; all mutations aborted. Read-only evidence docs/qa/ceo-seeker-journey-20261222-8fac.md and matching focus-results.json/six PNGs. Existing D-048-phase-2-spec §4.10 already requires trigger focus return. Initially only GoalDrawer.tsx + goalComposites.test.tsx runtime scope: red-first controlled external-opener Escape/Close closure and exact focus in both media modes, multiple invokers/reopen, cold lazy capture before autofocus, safe absent/disconnected/deep-link fallback, no desktop outside-focus theft; coordinate before any caller expansion. Preserve modal/URL/filter/draft/scroll/44px/reduced-motion contracts. Rating 7/10 changeable, not P0; pointer/touch continuation and skip-link recovery remain, no measured conversion effect. Queue/decisions/fetched-origin registration search found no exact duplicate; earlier 89-PR title scan is not exhaustive current metadata/file clearance because GraphQL and REST quotas later exhausted: runtime builder rechecks overlap. No dependencies or priority override. Runtime tests, full gate, approved signed-in seeker path, 1280/390/320 proof, exact-head CI and canonical baked-web-SHA verification remain; no 10/10, Gauge 8/8 or Agent 4/4 claim. No server/API/schema/env/dependency/provider/money/login/identity/privacy/legal/ranking/notification change. Packet docs/plans/EXPLORE-drawer-focus-return.md."
     }
   ]
 }

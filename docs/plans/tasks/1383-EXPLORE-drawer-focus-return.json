@@ -1,0 +1,23 @@
+{
+  "id": "EXPLORE-drawer-focus-return",
+  "title": "Restore the exact keyboard opener after closing the Explore referral drawer without stealing intended desktop outside focus (existing GoalDrawer §4.10 contract, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXPLORE-drawer-focus-return.md",
+  "tier": 2,
+  "lane": "explore-drawer-focus-return",
+  "branch": "agent/queue/explore-drawer-focus-return",
+  "status": "todo",
+  "syncedTo": "D-1122",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/GoalDrawer.tsx",
+    "client/src/components/goal/goalComposites.test.tsx",
+    "docs/plans/EXPLORE-drawer-focus-return.md",
+    "docs/decisions/D-1122.md",
+    "docs/plans/tasks/1383-EXPLORE-drawer-focus-return.json",
+    "docs/plans/assignments.json",
+    "docs/qa/explore-drawer-focus-return/"
+  ],
+  "note": "CEO REVIEW standby registration only (GPT-6.1 Sol · 8fac; D-200/D-085, D-434/D-437/D-153, L6). Canonical read-only focus probe 2026-12-22T14:04:54.637Z: signed-out 1280x900 and 390x844, /explore?q=product+designer&location=India, Sarvam AI · Bengaluru Ask for a referral -> Enter -> Request a referral -> Escape/hidden -> BODY (triggerFocused false) -> Tab -> Skip to main content; web a1ab409da1b5fe414d93af1faff41345e8451735, API ready HTTP200 e623838a925bb008fe1173822d1ba49917d0348a; all mutations aborted. Read-only evidence docs/qa/ceo-seeker-journey-20261222-8fac.md and matching focus-results.json/six PNGs. Existing D-048-phase-2-spec §4.10 already requires trigger focus return. Initially only GoalDrawer.tsx + goalComposites.test.tsx runtime scope: red-first controlled external-opener Escape/Close closure and exact focus in both media modes, multiple invokers/reopen, cold lazy capture before autofocus, safe absent/disconnected/deep-link fallback, no desktop outside-focus theft; coordinate before any caller expansion. Preserve modal/URL/filter/draft/scroll/44px/reduced-motion contracts. Rating 7/10 changeable, not P0; pointer/touch continuation and skip-link recovery remain, no measured conversion effect. Queue/decisions/fetched-origin registration search found no exact duplicate; earlier 89-PR title scan is not exhaustive current metadata/file clearance because GraphQL and REST quotas later exhausted: runtime builder rechecks overlap. No dependencies or priority override. Runtime tests, full gate, approved signed-in seeker path, 1280/390/320 proof, exact-head CI and canonical baked-web-SHA verification remain; no 10/10, Gauge 8/8 or Agent 4/4 claim. No server/API/schema/env/dependency/provider/money/login/identity/privacy/legal/ranking/notification change. Packet docs/plans/EXPLORE-drawer-focus-return.md."
+}

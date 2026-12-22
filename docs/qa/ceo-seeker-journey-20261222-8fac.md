@@ -114,8 +114,9 @@ Exclude existing overlap: [#4683 SEARCH-universal-acceptance](https://github.com
 The saved 14:06 UTC PR-title/queue filters were narrow discovery. Primary's later Git-only
 duplicate search found no focus-return registration across the queue, decisions or remote
 registration commits. **Unreadable PR metadata remains uncertainty**, so this is not a
-complete duplicate or file-ownership clearance. New focus registration remains **pending
-a separate follow-up**; no row or decision ID is invented and no registry is changed.
+complete duplicate or file-ownership clearance. This branch registers the unbuilt
+[`EXPLORE-drawer-focus-return`](../plans/EXPLORE-drawer-focus-return.md) row under
+[D-1122](../decisions/D-1122.md); the registration is not landed, and no runtime row is claimed.
 
 Primary's coordination handoff records publication blocked at **13:52 UTC** by shared
 GraphQL **and** REST quotas. **Coordination was not delivered.** The later read-only
@@ -145,8 +146,8 @@ a browser or making network requests. This proves dependency resolution only, no
 availability or successful execution. The documented adapter records observations, not a
 passing focus assertion; the live Sarvam row must still uniquely match or the run cannot complete.
 
-Remaining: publish the coordination/evidence through the protected docs path with required
-CI; recheck duplicates/ownership before any registration or runtime assignment; reproduce
+Remaining: publish the coordination/evidence and registration through the protected docs path
+with required CI; recheck duplicates/ownership before runtime assignment; reproduce
 red then test every close path and sensible fallback; prove exact-release desktop/phone
 focus continuity, screen-reader/keyboard behavior and authorized signed-in journeys.
 Preview resolution, sign-in/return preservation, sends and test-mode payment acceptance
