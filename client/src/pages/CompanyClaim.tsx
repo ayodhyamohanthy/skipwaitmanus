@@ -6,6 +6,8 @@ import { BadgeCheck } from "lucide-react";
 import { PublicHeader } from "@/components/nav/PublicNav";
 import { useAuth } from "@/_core/auth";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 import content from "../../../design/goal-ui/content.json";
 const copy = content.claimCompany;
 export const companyClaimVisible = () => import.meta.env.VITE_COMPANY_CLAIM === "true";
@@ -52,6 +54,19 @@ export default function CompanyClaim() {
     void call<Dashboard>(`dashboard/${encodeURIComponent(params.slug)}`).then(value => { if (active) setDashboard(value); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : copy.error); });
     return () => { active = false; };
   }, [isDashboard, isSignedIn, params?.slug]);
+  // QUALITY-newer-routes-identity (D-1054): /company/claim keeps its registry route's title, description, canonical
+  // and noindex after hydration (the home shell title no longer sticks); the private dashboard names itself and
+  // never claims the home canonical. Copy, API calls, sign-in and the claim flow are unchanged.
+  useEffect(() => {
+    if (isDashboard) {
+      const name = dashboard?.company.name;
+      applySeo({ title: name ? `${name} · Company dashboard` : "Company dashboard", path: window.location.pathname, canonicalUrl: null, robots: "noindex, nofollow" });
+      return;
+    }
+    if (!companyClaimVisible()) { applySeo({ title: "Page not available", path: "/company/claim", canonicalUrl: null, robots: "noindex, nofollow" }); return; }
+    const route = publicRoute("/company/claim");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, [isDashboard, dashboard?.company.name]);
   // SCORECARD-employer-claim (owner, 21 Dec 2026): the employer's first page was a bespoke marketing
   // frame - its own header, an all-caps eyebrow, three stacked benefit cards, a "what we never show you"
   // block, and the work-email form last. It now sits on the one public reading frame, with the next step

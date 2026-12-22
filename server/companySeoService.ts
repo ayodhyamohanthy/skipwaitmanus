@@ -55,6 +55,8 @@ export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; ki
 export type CompanySeoServiceDeps = {
   store: CompanySeoStore;
   loadDirectory: () => Promise<CompanySeoDirectoryView>;
+  /** P0-company-seo-directory-cache: uncached read used only when the cached view misses a lookup, so a newly listed company is not answered 404 for the cache TTL. */
+  loadDirectoryFresh?: () => Promise<CompanySeoDirectoryView>;
   sources: Pick<CompanySeoSources, "nameOf" | "readDirectory" | "readWorldwide">;
   presence: CompanySeoPresenceReader;
   demand: CompanySeoDemandReader;
@@ -142,10 +144,20 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   };
 
   async function stillCurrent(target: CompanySeoTarget): Promise<boolean> {
-    const view = await deps.loadDirectory();
-    const current = targetOf(resolveCompanySeoIdentity(lookupOf(target.identity), view.records), view);
-    return current !== null && sameIdentity(current.identity, target.identity)
-      && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    const isCurrent = (view: CompanySeoDirectoryView): boolean => {
+      const current = targetOf(resolveCompanySeoIdentity(lookupOf(target.identity), view.records), view);
+      return current !== null && sameIdentity(current.identity, target.identity)
+        && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    };
+    if (isCurrent(await deps.loadDirectory())) return true;
+    // P0-company-seo-still-current: a refresh started from a fresh directory read must not be marked superseded by
+    // the cached view that missed the newly listed company in the first place.
+    if (!deps.loadDirectoryFresh) return false;
+    try {
+      return isCurrent(await deps.loadDirectoryFresh());
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -280,12 +292,22 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         record({ event: "lookup", outcome: "unreadable" });
         return { kind: "unreadable" };
       }
-      const resolution = resolveCompanySeoIdentity(lookup, view.records);
+      let resolution = resolveCompanySeoIdentity(lookup, view.records);
+      let target = targetOf(resolution, view);
+      if (!target && deps.loadDirectoryFresh) {
+        // P0-company-seo-directory-cache: the cached directory view can lag a newly listed company by its TTL;
+        // a miss re-reads the directory once before answering not_found.
+        try {
+          const fresh = await deps.loadDirectoryFresh();
+          const freshResolution = resolveCompanySeoIdentity(lookup, fresh.records);
+          const freshTarget = targetOf(freshResolution, fresh);
+          if (freshTarget) { view = fresh; resolution = freshResolution; target = freshTarget; }
+        } catch { /* keep the cached miss */ }
+      }
       if (resolution.status === "resolved" && resolution.redirect) {
         record({ event: "lookup", outcome: "redirect", kind: "worldwide" });
         return { kind: "redirect", location: companySeoRedirectPath(resolution.identity) };
       }
-      const target = targetOf(resolution, view);
       if (!target) {
         record({ event: "lookup", outcome: "not_found", kind: lookup.kind });
         return { kind: "document", status: 404, document: notFoundDocument(now()) };
