@@ -82,14 +82,32 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
  * and the posting pages answer unauthenticated. The read is limited to the search endpoint and posting pages - no
  * apply, no account, no form submission, nothing behind a login. If a site's robots change, its admission is withdrawn.
  */
-export const ADMITTED_WORKDAY_TARGETS = ["accenture.wd103.myworkdayjobs.com/AccentureCareers"] as const;
+// Measured 22 Dec 2026, and the reason the list is empty rather than one entry: the Accenture career site serves a
+// Cloudflare managed challenge to our HTTP client. From one egress, the same POST and body answered 200 in 2.4s to
+// curl with our own user-agent and `total: 2000` of real postings, and answered 429 `cf-mitigated: challenge` ("Security
+// Check Enable JavaScript and cookies to continue") to the Node client the API runtime uses, with our user-agent and
+// with a browser one. So the URL, the body and the parse are right and the client is refused. Reading it would mean
+// defeating someone else's bot protection, which we do not do (owner, 22 Dec 2026). A permanently failing source is
+// worse than an honest absence, so no tenant is admitted until one answers our client. The reader, its guard and its
+// tests stay on main; admitting a target is a one-line change plus the live read that proves it.
+export const ADMITTED_WORKDAY_TARGETS = [] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
+
+let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;
+
+/**
+ * Test seam only: the reader's own tests exercise a target that production does not admit, because no Workday tenant
+ * answers our client today. Pass null to go back to the production list. Nothing in the server calls this.
+ */
+export function setAdmittedWorkdayTargetsForTests(targets: readonly string[] | null): void {
+  admittedWorkdayTargets = targets ?? ADMITTED_WORKDAY_TARGETS;
+}
 
 /** Admitted only on an exact host+site match: no suffix match, no wildcard, no bare host, no extra segment. */
 export function workdayTargetAdmitted(target: { host: string; site: string | null }): boolean {
   if (!target.site) return false;
   const wanted = `${target.host}/${target.site}`.toLowerCase();
-  return (ADMITTED_WORKDAY_TARGETS as readonly string[]).some(entry => entry.toLowerCase() === wanted);
+  return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted);
 }
 export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)[number];
 
@@ -132,7 +150,7 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
   // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.
-  if (key === "workday") return typeof host === "string" && (ADMITTED_WORKDAY_TARGETS as readonly string[]).some(entry => entry.toLowerCase() === host.toLowerCase());
+  if (key === "workday") return typeof host === "string" && admittedWorkdayTargets.some(entry => entry.toLowerCase() === host.toLowerCase());
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";
