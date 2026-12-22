@@ -130,6 +130,12 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
       const host = token.toLowerCase();
       if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
       return [`https://${host}/`];
+    // JOBS-sitemap (owner, 22 Dec 2026): the token is the host, and the board a reader proves itself against is that
+    // host's own sitemap.
+    case "sitemap": {
+      const host = token.toLowerCase();
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
+      return [`https://${host}/sitemap.xml`];
     }
   }
 }

@@ -1,0 +1,276 @@
+// JOBS-sitemap (owner, 22 Dec 2026): HCLTech and Wipro are SuccessFactors Career Site Builder sites whose search
+// page renders from /services/recruiting/v1/jobs. Both hosts' robots.txt disallow /services/ outright, so the JSON
+// endpoint their own page calls is not ours to read, however easy it would be - measured 22 Dec 2026, and the owner
+// ruled that a path a site says not to read is not a technical obstacle to work around.
+//
+// What both hosts do publish for crawlers is /sitemap.xml, and neither disallows /job/ or the sitemap itself:
+//   careers.hcltech.com/sitemap.xml  200, 2.4 MB, 13,518 /job/ URLs
+//   careers.wipro.com/sitemap.xml    200, 1.1 MB,  6,216 /job/ URLs, 5,108 of them carrying an India city or IND in
+//                                   the slug, e.g. /job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/1341155655/
+// A posting page is server-rendered and carries the title in <title> and the country/location in the SuccessFactors
+// header spans (`India` then `| Bangalore, KarnatakaHyderabad, Telangana`), measured on HCLTech's Senior Designer page.
+//
+// So this reader walks a permitted surface: the sitemap for the URL list, the /job/ page for the facts. It is a crawl,
+// not a sweep - 13,518 pages is more than one read - so each read takes a slice of the list and stores the next cursor,
+// and the slices rotate until the whole list has been covered. The cursor lives in the source row's `etag` column as
+// `cursor:<n>`, which is a string the row already stores and no other provider uses for this reader.
+//
+// Every URL is checked against the host's own robots.txt before it is requested, and a URL the file disallows is
+// dropped rather than read. That guard is the reason this file exists in the shape it does, and it has its own test.
+import { BoundedTtlCache } from "../boundedTtlCache";
+import { robotsAllows } from "./careerRobots";
+import { fetchGuardedText, type GuardedFetchOptions } from "./fetch";
+import type { FetchJobBoardResult, NormalizedCatalogJob } from "./greenhouse";
+import { sitemapHostAdmitted } from "./sourceAdmission";
+
+export const SITEMAP_MAX_BYTES = 6 * 1024 * 1024;
+export const SITEMAP_PAGE_MAX_BYTES = 1024 * 1024;
+/** Pages one read may fetch. A sweep is not a crawl; the rest of the list waits for the next read. */
+export const SITEMAP_DEFAULT_BUDGET = 40;
+export const SITEMAP_MAX_BUDGET = 200;
+/** The sitemap and a posting page both change slowly, so both are cached: re-crawling 6,000 pages to find two new
+ *  ones is waste, and the cache is what makes a rotating slice cheap. */
+export const SITEMAP_TTL_MS = 6 * 60 * 60_000;
+export const SITEMAP_PAGE_TTL_MS = 7 * 24 * 60 * 60_000;
+
+const sitemapCache = new BoundedTtlCache<string, string[]>(16);
+const sitemapTextCache = new BoundedTtlCache<string, string>(8);
+const pageTextCache = new BoundedTtlCache<string, string>(400);
+const pageCache = new BoundedTtlCache<string, SitemapJobFacts>(4_000);
+const robotsCache = new BoundedTtlCache<string, string>(16);
+
+/** Tests only: every cache starts empty so one test cannot pass on another's cached answer. */
+export function resetSitemapCachesForTests(): void {
+  sitemapCache.clear();
+  sitemapTextCache.clear();
+  pageCache.clear();
+  pageTextCache.clear();
+  robotsCache.clear();
+}
+
+const HOSTNAME = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+
+/** The host a sitemap source reads, or null when the token is not a host. A path or scheme is refused, not cleaned. */
+export function sitemapHost(token: string): string | null {
+  const host = String(token ?? "").trim().toLowerCase();
+  return HOSTNAME.test(host) ? host : null;
+}
+
+/** Every <loc> in a sitemap, in document order. An unreadable sitemap is an empty list, never a guess. */
+export function parseSitemapLocs(xml: string): string[] {
+  const text = String(xml ?? "");
+  const locs: string[] = [];
+  for (const match of text.matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)) {
+    const value = match[1]?.trim();
+    if (value) locs.push(value);
+  }
+  return locs;
+}
+
+/**
+ * The posting URLs on this host. A sitemap may name other hosts and other kinds of page, so only a same-host
+ * `/job/...` URL is a posting here; everything else is dropped rather than fetched.
+ */
+export function jobUrlsForHost(locs: readonly string[], host: string): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const loc of locs) {
+    let parsed: URL;
+    try { parsed = new URL(loc); } catch { continue; }
+    if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.port || parsed.username || parsed.password) continue;
+    if (!/^\/job\/[A-Za-z0-9%._~!$&'()*+,;=:@/-]+$/.test(parsed.pathname) || parsed.pathname.includes("..")) continue;
+    if (!parsed.pathname.startsWith("/job/")) continue;
+    const href = `https://${host}${parsed.pathname}`;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    urls.push(href);
+  }
+  return urls;
+}
+
+/** The URLs this host's own robots.txt allows. A disallowed one is dropped here, before any request is made. */
+export function allowedSitemapUrls(robotsText: string, urls: readonly string[]): string[] {
+  return urls.filter(url => {
+    try { return robotsAllows(robotsText, new URL(url).pathname); } catch { return false; }
+  });
+}
+
+/** The India cities and country tokens a Wipro slug carries, so India is filtered from the sitemap before any page
+ *  is read. HCLTech's slugs carry no location at all (0 of 13,518), so its India filter has to come from the page. */
+const INDIA_TOKENS = [
+  "india", "ind", "bengaluru", "bangalore", "chennai", "hyderabad", "pune", "mumbai", "noida", "gurugram",
+  "gurgaon", "kolkata", "kochi", "coimbatore", "ahmedabad", "delhi", "trivandrum", "thiruvananthapuram",
+  "bhubaneswar", "vadodara", "jaipur", "indore", "nagpur", "mysore", "mysuru", "chandigarh", "visakhapatnam",
+];
+
+/** True when the URL's own path names an India place, which is the only India signal available before a page read. */
+export function slugNamesIndia(url: string): boolean {
+  const path = (() => { try { return new URL(url).pathname.toLowerCase(); } catch { return ""; } })();
+  return INDIA_TOKENS.some(token => path.includes(`-${token}-`) || path.includes(`-${token}/`) || path.endsWith(`-${token}`) || path.includes(`/${token}/`));
+}
+
+/**
+ * The slice of the list this read takes, and where the next read starts. A cursor past the end wraps to 0, so a
+ * rotating cursor eventually covers the whole list without the reader ever claiming one read was the whole board.
+ */
+export function sitemapSlice(urls: readonly string[], cursor: number, budget: number): { slice: string[]; nextCursor: number; wrapped: boolean } {
+  const size = Math.max(1, Math.min(Math.floor(budget) || SITEMAP_DEFAULT_BUDGET, SITEMAP_MAX_BUDGET));
+  if (urls.length === 0) return { slice: [], nextCursor: 0, wrapped: false };
+  const start = Number.isFinite(cursor) && cursor >= 0 ? Math.floor(cursor) % urls.length : 0;
+  const end = start + size;
+  const wrapped = end >= urls.length;
+  const slice = wrapped ? urls.slice(start) : urls.slice(start, end);
+  return { slice, nextCursor: wrapped ? 0 : end, wrapped };
+}
+
+/** The cursor a source row's `etag` carries, or 0. Anything else in that column is not a cursor. */
+export function cursorOfEtag(etag: string | null | undefined): number {
+  const match = /^cursor:(\d+)$/.exec(String(etag ?? "").trim());
+  const value = match ? Number(match[1]) : 0;
+  return Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+export type SitemapJobFacts = { title: string; country: string | null; location: string | null };
+
+/**
+ * Title, country and location out of a SuccessFactors posting page, which is server-rendered. The title is the
+ * document title with its " Job Details | Employer" suffix removed; the country and the location are the header's
+ * own spans, the first naming the country and the next the city list after a pipe. Nothing is invented: a page that
+ * states neither returns nulls.
+ */
+export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
+  const text = String(html ?? "");
+  const rawTitle = /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim() ?? "";
+  const title = rawTitle.replace(/\s+(?:Job Details|Jobs?|Careers?)\s*\|.*$/i, "").replace(/\s*\|\s*.*$/, "").trim();
+  if (!title) return null;
+  const spans = Array.from(text.matchAll(/<span[^>]*class="[^"]*rtltextaligneligible[^"]*"[^>]*>([^<]{1,120})<\/span>/gi)).map(match => match[1].trim()).filter(Boolean);
+  const country = spans[0] ?? null;
+  const location = spans[1] ? spans[1].replace(/^\|\s*/, "").trim() || null : null;
+  return { title, country, location };
+}
+
+/** One posting as a catalog job. The list a sitemap gives carries no date and no work mode, so none is invented. */
+export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCatalogJob | null {
+  const title = facts.title.trim();
+  if (!title) return null;
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return null; }
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  const reqId = [...segments].reverse().find(segment => /^\d{5,}$/.test(segment)) ?? segments[segments.length - 1] ?? url;
+  const location = facts.location?.trim() || null;
+  return {
+    externalId: reqId,
+    title,
+    rawLocation: location,
+    locations: location ? [location] : [],
+    workMode: "unknown",
+    department: null,
+    applyUrl: `https://${parsed.hostname}${parsed.pathname}`,
+    snippet: "",
+    publishedAt: null,
+  };
+}
+
+async function readCached(url: string, host: string, ttlMs: number, maxBytes: number, fetchImpl: GuardedFetchOptions["fetchImpl"], cache: BoundedTtlCache<string, string>): Promise<string | null> {
+  const hit = cache.get(url);
+  if (hit !== undefined) return hit;
+  const read = await fetchGuardedText(url, { allowedHost: [host], maxBytes, fetchImpl });
+  if (!read.ok) return null;
+  cache.set(url, read.text, ttlMs);
+  return read.text;
+}
+
+/**
+ * The canonical URL a posting redirects to, or null. A sitemap's URL can be stale: careers.wipro.com's entry
+ * /job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/1341155655/ answers 302 to the same posting at
+ * /job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/135284-en_US/. One hop is followed when the target is the
+ * same host and still a /job/ page, and the canonical URL becomes the job's apply URL; anything else is refused.
+ */
+export function canonicalJobUrl(location: string, host: string): string | null {
+  let parsed: URL;
+  try { parsed = new URL(location, `https://${host}`); } catch { return null; }
+  if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.port || parsed.username || parsed.password) return null;
+  if (!parsed.pathname.startsWith("/job/") || parsed.pathname.includes("..")) return null;
+  return `https://${host}${parsed.pathname}`;
+}
+
+/** One posting page's text and the URL it was actually read from, following the single canonical hop described above. */
+async function readJobPage(
+  url: string,
+  host: string,
+  fetchImpl: GuardedFetchOptions["fetchImpl"],
+): Promise<{ text: string; url: string } | null> {
+  const cached = pageTextCache.get(url);
+  if (cached !== undefined) return { text: cached, url };
+  const read = await fetchGuardedText(url, { allowedHost: [host], maxBytes: SITEMAP_PAGE_MAX_BYTES, fetchImpl });
+  if (read.ok) {
+    pageTextCache.set(url, read.text, SITEMAP_PAGE_TTL_MS);
+    return { text: read.text, url };
+  }
+  if (read.reason !== "redirect_refused" || !read.location) return null;
+  const canonical = canonicalJobUrl(read.location, host);
+  if (!canonical || canonical === url) return null;
+  const hop = await fetchGuardedText(canonical, { allowedHost: [host], maxBytes: SITEMAP_PAGE_MAX_BYTES, fetchImpl });
+  if (!hop.ok) return null;
+  pageTextCache.set(url, hop.text, SITEMAP_PAGE_TTL_MS);
+  pageTextCache.set(canonical, hop.text, SITEMAP_PAGE_TTL_MS);
+  return { text: hop.text, url: canonical };
+}
+
+/**
+ * Reads one slice of a host's sitemap and the posting pages in it, and returns the jobs plus the cursor for the next
+ * read. A URL the host's robots.txt disallows is never requested; a page that fails to read is skipped rather than
+ * ending the slice, so one bad page cannot hide the rest.
+ */
+export async function fetchSitemapJobBoard(
+  source: { provider: string; boardToken: string; etag?: string | null },
+  opts: {
+    fetchImpl?: GuardedFetchOptions["fetchImpl"];
+    budget?: number;
+    /** Read every page in the list instead of one slice. Tests only: a sweep must never do this. */
+    wholeList?: boolean;
+    /** Skip the India prefilter, for a host whose slugs carry no location. */
+    indiaOnly?: boolean;
+    now?: () => number;
+  } = {},
+): Promise<FetchJobBoardResult> {
+  const host = sitemapHost(source.boardToken);
+  if (!host || !sitemapHostAdmitted(host)) return { ok: false, reason: "invalid_input" };
+  const robots = await readCached(`https://${host}/robots.txt`, host, SITEMAP_TTL_MS, 64 * 1024, opts.fetchImpl, robotsCache);
+  if (robots === null) return { ok: false, reason: "http_error", status: 403 };
+  if (!robotsAllows(robots, "/sitemap.xml")) return { ok: false, reason: "invalid_input" };
+  let urls = sitemapCache.get(host);
+  if (!urls) {
+    const xml = await readCached(`https://${host}/sitemap.xml`, host, SITEMAP_TTL_MS, SITEMAP_MAX_BYTES, opts.fetchImpl, sitemapTextCache);
+    if (xml === null) return { ok: false, reason: "invalid_payload" };
+    urls = allowedSitemapUrls(robots, jobUrlsForHost(parseSitemapLocs(xml), host));
+    sitemapCache.set(host, urls, SITEMAP_TTL_MS);
+  }
+  if (urls.length === 0) return { ok: false, reason: "invalid_payload" };
+  // India first, not India only: the slug prefilter decides the order, so the roles the catalog wants most are read
+  // first, and the rest of the list still gets covered as the cursor rotates instead of being dropped for good.
+  const list = opts.indiaOnly === false ? urls : [...urls.filter(slugNamesIndia), ...urls.filter(url => !slugNamesIndia(url))];
+  const { slice, nextCursor } = opts.wholeList
+    ? { slice: list, nextCursor: 0 }
+    : sitemapSlice(list, cursorOfEtag(source.etag), opts.budget ?? SITEMAP_DEFAULT_BUDGET);
+  const jobs: NormalizedCatalogJob[] = [];
+  const seen = new Set<string>();
+  let bytes = 0;
+  for (const url of slice) {
+    if (!robotsAllows(robots, new URL(url).pathname)) continue;
+    let facts = pageCache.get(url);
+    let readFrom = url;
+    if (!facts) {
+      const page = await readJobPage(url, host, opts.fetchImpl);
+      if (page === null) continue;
+      const parsed = parseSitemapJobPage(page.text);
+      if (!parsed) continue;
+      facts = parsed;
+      readFrom = page.url;
+      pageCache.set(url, facts, SITEMAP_PAGE_TTL_MS);
+    }
+    const job = sitemapJobOf(readFrom, facts);
+    if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
+  }
+  return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${nextCursor}` };
+}
