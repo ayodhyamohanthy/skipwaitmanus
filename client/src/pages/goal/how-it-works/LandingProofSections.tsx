@@ -7,6 +7,7 @@ import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { LandingFaq } from "../home/LandingFaq";
 import { AskCardArt, COST_COPY, FAIR_RULES, FOOTER_COLS, Kicker, Reveal } from "../../GoalLanding";
 import { GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingSteps, goalLandingTrust } from "@shared/landingContent";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const V9_STEPS = goalLandingSteps(COST_COPY);
 const V9_TRUST = goalLandingTrust(COST_COPY);
@@ -116,7 +117,7 @@ export function LandingProofSections() {
             <Kicker>For employees</Kicker>
             <h2 className="mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{GOAL_LANDING_EMPLOYEE_H2}</h2>
             <p className="mt-4 max-w-[440px] text-g-body leading-[1.6] text-g-ink-2">{GOAL_LANDING_EMPLOYEE_LEAD}</p>
-            <Link href="/referrer" className="mt-6 inline-flex h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-g-small font-semibold hover:bg-g-surface-hover">Join as a referrer <span aria-hidden="true">&rarr;</span></Link>
+            <Link href={REFER_DOOR_ROUTE} className="mt-6 inline-flex h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-g-small font-semibold hover:bg-g-surface-hover">Join as a referrer <span aria-hidden="true">&rarr;</span></Link>
           </Reveal>
           <Reveal className="justify-self-center"><AskCardArt /></Reveal>
         </div>
