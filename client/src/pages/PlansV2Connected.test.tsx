@@ -171,10 +171,7 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
 
   it.each([
     ["malformed", "/plans?claim=free", offerOf()],
-    ["off-sale", "/plans?claim=mid_to_senior", { onSale: false }],
-    ["cap-full", "/plans?claim=mid_to_senior", offerOf({ places: { mid_to_senior: 0 } })],
     ["by-application", "/plans?claim=senior_to_executive", offerOf({ byApplication: ["senior_to_executive"] })],
-    ["member-plan", "/plans?claim=mid_to_senior", offerOf({ memberPlan: "early_to_mid" })],
   ])("strips a %s claim with no POST", async (_label, url, offer) => {
     auth.isSignedIn = true;
     window.history.pushState({}, "", url);
@@ -184,6 +181,33 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
     expect(planPosts(fetchMock)).toEqual([]);
     expect(window.location.search).toBe("");
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  // P0-plans-cart (22 Dec 2026): a claim that arrives before the availability answer is no longer pre-judged
+  // on the client. It posts once and the server's own refusal (off sale, cap full, already a member) is shown.
+  it.each([
+    ["off-sale", { onSale: false }, 409, "not_on_sale"],
+    ["cap-full", offerOf({ places: { mid_to_senior: 0 } }), 409, "founding_full"],
+    ["member-plan", offerOf({ memberPlan: "early_to_mid" }), 409, "active_subscription"],
+  ])("a %s claim posts once and shows the server's refusal", async (_label, offer, status, code) => {
+    auth.isSignedIn = true;
+    window.history.pushState({}, "", "/plans?claim=mid_to_senior");
+    let release: (value: Response) => void = () => undefined;
+    const pending = new Promise<Response>(resolve => { release = resolve; });
+    const fetchMock = stubOffer(offer, () => json(status, { code, error: "server words" }));
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url) === "/api/chargebee/banded/offer") return pending;
+      return original(url, init);
+    });
+    renderConnected();
+    await waitFor(() => expect(planPosts(fetchMock)).toHaveLength(1));
+    expect(await screen.findByText(/Nothing has been charged\.$/)).toBeTruthy();
+    expect(window.location.search).toBe("");
+    expect(redirect).not.toHaveBeenCalled();
+    release(json(200, offer));
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(planPosts(fetchMock)).toHaveLength(1);
   });
 
   it("strips a claim on a referrer visit without reading the offer or posting", async () => {
@@ -197,7 +221,7 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
     expect(window.location.search).toBe("?role=referrer");
   });
 
-  it("waits while the offer is loading, then resumes once", async () => {
+  it("resumes while the offer is still loading, so a slow check never blocks the claim", async () => {
     auth.isSignedIn = true;
     window.history.pushState({}, "", "/plans?claim=mid_to_senior");
     let release: (value: Response) => void = () => undefined;
@@ -210,10 +234,11 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
     });
     renderConnected();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/chargebee/banded/offer")).toBe(true));
-    expect(planPosts(fetchMock)).toEqual([]);
-    expect(window.location.search).toBe("?claim=mid_to_senior");
-    release(json(200, offerOf()));
     await waitFor(() => expect(planPosts(fetchMock)).toHaveLength(1));
     expect(window.location.search).toBe("");
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith(HOSTED.checkoutUrl));
+    release(json(200, offerOf()));
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(planPosts(fetchMock)).toHaveLength(1);
   });
 });

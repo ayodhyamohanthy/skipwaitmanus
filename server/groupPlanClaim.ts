@@ -53,7 +53,8 @@ export type GroupClaimStore = {
   /** One conditional update: false when another binder won or the row is not claimable. */
   bindClaim: (input: { allocationId: number; canonicalPersonId: number; userId: number; now: Date }) => Promise<boolean>;
   accountState: (canonicalPersonId: number, userId: number) => Promise<{ suspended: boolean; deleted: boolean }>;
-  readToken?: (tokenHash: string) => Promise<{ allocationId: number; allocationUuid?: string; expiresAt: Date; consumedAt: Date | null } | undefined>;
+  // No consumedAt: the store cannot supply one (groupPlanEmailOutbox has no such column) and nothing reads it.
+  readToken?: (tokenHash: string) => Promise<{ allocationId: number; allocationUuid?: string; expiresAt: Date } | undefined>;
   consumeToken?: (tokenHash: string, now: Date) => Promise<boolean>;
   recordEvent: (input: { action: string; outcome: "success" | "denied" | "failure"; allocationId?: number; canonicalPersonId?: number; detail?: string }) => Promise<void>;
 };
@@ -67,7 +68,6 @@ export type ClaimRefusal =
   | "buyer_cannot_claim"
   | "already_claimed"
   | "token_expired"
-  | "token_used"
   | "token_unknown";
 
 export type ClaimResult =
@@ -89,7 +89,9 @@ const lookupToken = async (token: string, store: GroupClaimStore, now: Date) => 
   if (!store.readToken) return deny("token_unknown");
   const row = await store.readToken(hashedClaimToken(token));
   if (!row) return deny("token_unknown");
-  if (row.consumedAt) return deny("token_used");
+  // A consumed token is refused because the adapter clears its hash, so readToken finds no row at all
+  // and the caller gets token_unknown. There is no consumedAt to read: groupPlanEmailOutbox has no such
+  // column, and the old branch here could never fire (22 Dec).
   if (row.expiresAt.getTime() <= now.getTime()) return deny("token_expired");
   return { ok: true as const, allocationId: row.allocationId, ...(row.allocationUuid ? { allocationUuid: row.allocationUuid } : {}) };
 };

@@ -37,7 +37,7 @@ const paidAllocation = (over: Partial<GroupAllocationFacts> = {}): GroupAllocati
 function store(over: Partial<GroupClaimStore> = {}) {
   const events: Array<Record<string, unknown>> = [];
   const allocations = new Map<number, GroupAllocationFacts>([[21, paidAllocation()]]);
-  const tokens = new Map<string, { id: number; allocationId: number; expiresAt: Date; consumedAt: Date | null }>();
+  const tokens = new Map<string, { id: number; allocationId: number; expiresAt: Date }>();
   const base: GroupClaimStore = {
     findAllocationByEmail: async email => [...allocations.values()].find(a => a.recipientEmail === email),
     getById: async id => allocations.get(id),
@@ -142,7 +142,7 @@ describe("the claim token is never authority", () => {
   it("refuses an expired token", async () => {
     const { store: s } = store({
       findAllocationByEmail: async () => undefined,
-      readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() - 1), consumedAt: null }),
+      readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() - 1) }),
     });
     expect(await readAllocationForToken("gpc_secret", { store: s, now: NOW })).toMatchObject({ ok: false, code: "token_expired" });
   });
@@ -150,7 +150,7 @@ describe("the claim token is never authority", () => {
   it("refuses a replayed token: reading for display never consumes, the confirmed claim does", async () => {
     const consumed: string[] = [];
     const { store: s } = store({
-      readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS), consumedAt: null }),
+      readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS) }),
       consumeToken: async hash => { consumed.push(hash); return true; },
     });
     // GET: resolves the allocation for display and consumes nothing.
@@ -160,12 +160,13 @@ describe("the claim token is never authority", () => {
     // POST: the confirmed claim consumes it, and a replay finds it gone.
     expect(await claim({ store: s, token: "gpc_secret" })).toMatchObject({ ok: true });
     expect(consumed).toHaveLength(1);
-    const replay = await claimAllocation({ allocationId: 21, caller: candidate, now: NOW, store: { ...s, readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + 1), consumedAt: consumed[0] ? new Date() : null }) }, token: "gpc_secret" });
-    expect(replay).toMatchObject({ ok: false, code: "token_used" });
+    // A spent token's hash is cleared, so a replay finds no row at all rather than a consumed one.
+    const replay = await claimAllocation({ allocationId: 21, caller: candidate, now: NOW, store: { ...s, readToken: async () => (consumed.length ? undefined : { allocationId: 21, expiresAt: new Date(NOW.getTime() + GROUP_CLAIM_TOKEN_TTL_MS) }) }, token: "gpc_secret" });
+    expect(replay).toMatchObject({ ok: false, code: "token_unknown" });
   });
 
   it("a token never replaces the signed-in verified alias", async () => {
-    const { store: s } = store({ readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + 1000), consumedAt: null }) });
+    const { store: s } = store({ readToken: async () => ({ allocationId: 21, expiresAt: new Date(NOW.getTime() + 1000) }) });
     const wrongPerson = { ...candidate, userId: 16, canonicalPersonId: 10, verifiedEmails: ["wrong@example.test"] };
     expect(await claim({ store: s, caller: wrongPerson, token: "gpc_secret" })).toMatchObject({ ok: false, code: "email_mismatch" });
   });
