@@ -5,8 +5,13 @@
 // banded offer passed in as `sales`: with no offer, or an offer that is not on
 // sale, every card keeps the read-only "not switched on" state.
 import { useEffect, useId, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Gift } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
+import { z } from "zod";
+import { useAuth } from "@/_core/auth";
+import { CardValidationAction } from "@/components/SeekerCreditsCard";
+import { creditSummarySchema } from "@/components/plans/billingApi";
 import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import {
   BAND_LEVELS,
@@ -54,7 +59,49 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
   );
 }
 
-function FreePlanCard({ book }: { book: PlanPriceBook }) {
+function FreePlanLink() {
+  return <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>;
+}
+
+const freeCardSummary = z.object({
+  summary: creditSummarySchema.pick({ plan: true, freeCreditsLocked: true, cardValidated: true }),
+});
+const freeCheckError = "We couldn’t check your free referrals.";
+
+// D-1126: only mount the account check when the card requirement is on.
+function FreePlanAction({ sales }: { sales?: BandedSales }) {
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const isReferrer = new URLSearchParams(useSearch()).get("role") === "referrer";
+  const offer = sales?.offer;
+  const canCheck = isLoaded && isSignedIn && Boolean(userId) && !isReferrer &&
+    (!offer || (offer.status === "ready" && (!offer.offer.onSale || offer.offer.memberPlan === null)));
+  const check = useQuery({
+    queryKey: ["free-card-validation", "job_seeker", userId],
+    enabled: canCheck,
+    retry: false,
+    networkMode: "always",
+    queryFn: async ({ signal }) => {
+      const token = await getToken();
+      const response = await fetch("/api/credits/summary?role=job_seeker", {
+        credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {}, signal,
+      });
+      if (!response.ok) throw new Error(freeCheckError);
+      const { summary } = freeCardSummary.parse(await response.json());
+      return summary.plan === "free" && summary.freeCreditsLocked === true && summary.cardValidated === false;
+    },
+  });
+  if (!canCheck) return <FreePlanLink />;
+  if (check.isPending) return <p role="status" className="text-g-badge text-g-ink-2">Checking your free referrals…</p>;
+  if (check.isError) return (
+    <>
+      <p role="alert" className="mb-2 text-g-badge text-g-ink-2">{freeCheckError}</p>
+      <button type="button" className={outlineButton} onClick={() => { void check.refetch(); }}>Try again</button>
+    </>
+  );
+  return check.data ? <CardValidationAction variant="outline" /> : <FreePlanLink />;
+}
+
+function FreePlanCard({ book, sales }: { book: PlanPriceBook; sales?: BandedSales }) {
   return (
     <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-2.5 gdesk:p-5">
       <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] gdesk:text-[19px]">Free</h2>
@@ -65,7 +112,7 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
         {FREE_REFERRALS_PER_MONTH} free referrals every month.
       </p>
       <div className="mt-auto pt-2">
-        <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>
+        {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? <FreePlanAction sales={sales} /> : <FreePlanLink />}
       </div>
     </section>
   );
@@ -196,7 +243,7 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
       </div>
       <OfferError sales={sales} />
       <div className="mt-3 grid grid-cols-2 gap-2 gdesk:mt-6 min-[1024px]:grid-cols-4">
-        <FreePlanCard book={book} />
+        <FreePlanCard book={book} sales={sales} />
         {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={book} sales={sales} earlyBirdEnabled={earlyBirdEnabled} />)}
       </div>
       <TopUpTable book={book} />
