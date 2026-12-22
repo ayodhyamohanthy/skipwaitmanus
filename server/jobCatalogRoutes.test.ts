@@ -738,7 +738,9 @@ describe("a verified source that has written no rows is not complete (owner, 21 
 
 describe("re-pointing a job source at a different provider", () => {
   const board = (provider: string, boardToken: string, boardUrl: string) => ({ provider, boardToken, evidenceUrl: `${boardUrl}#skipwait-jobs-index-proof-v1` });
-  const freshworks = board("smartrecruiters", "Freshworks", "https://api.smartrecruiters.com/v1/companies/Freshworks/postings");
+  // OPS-repoint-company-guard: the body names the company the source must belong to, so an id that belongs to a
+  // different company is refused instead of re-pointed.
+  const freshworks = { ...board("smartrecruiters", "Freshworks", "https://api.smartrecruiters.com/v1/companies/Freshworks/postings"), companyId: 10 };
   const leverRow = { id: 5, companyId: 10, provider: "lever", boardToken: "freshworks", evidenceUrl: "https://jobs.lever.co/freshworks#skipwait-jobs-index-proof-v1", status: "verified" as const, lastFetchedAt: null, lastCount: 0 };
   const harness = (over: { readBoard?: (input: unknown) => Promise<{ ok: boolean; jobs: number; reason?: string }>; row?: typeof leverRow } = {}) => {
     const repointSource = vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number }) =>
@@ -795,11 +797,74 @@ describe("re-pointing a job source at a different provider", () => {
     expect(repointSource).not.toHaveBeenCalled();
   });
 
+  // The measured mistake of 22 Dec 2026: a re-point meant for company 258 was sent to source id 258, which is
+  // company 297's row, and Odeko's source was moved onto Freshworks' board. The guard is the fix.
+  it("refuses a source that belongs to a different company than the body names", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 114 }));
+    const { app, repointSource } = harness({ readBoard });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send({ ...freshworks, companyId: 258 });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("company_mismatch");
+    expect(response.body.error).toContain("belongs to company 10, not 258");
+    expect(repointSource).not.toHaveBeenCalled();
+    // Refused before the board was read: a wrong id must not even cause a fetch.
+    expect(readBoard).not.toHaveBeenCalled();
+  });
+
+  it("requires the body to name the company", async () => {
+    const { app, repointSource } = harness();
+    const { companyId: _omitted, ...withoutCompany } = freshworks;
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(withoutCompany);
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("company_id_required");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
   it("refuses a board that is not a canonical root", async () => {
     const { app, repointSource } = harness();
     const response = await request(app).post("/api/admin/job-sources/5/repoint").send({ provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: "https://jobs.smartrecruiters.com/Freshworks" });
     expect(response.status).toBe(400);
     expect(response.body.code).toBe("invalid_board");
     expect(repointSource).not.toHaveBeenCalled();
+  });
+});
+
+describe("listing job sources, the read half of every admin write", () => {
+  // OPS-job-sources-list: re-pointing needs the SOURCE id, and nothing could list the rows, so an operator with a
+  // company id had to guess. Guessing is how a wrong row was written on 22 Dec 2026.
+  const row = (id: number, companyId: number) => ({ id, companyId, provider: "greenhouse", boardToken: `b${id}`, evidenceUrl: `https://boards.greenhouse.io/b${id}#skipwait-jobs-index-proof-v1`, status: "verified" as const, lastFetchedAt: null, lastCount: 3 });
+  const harness = () => {
+    const listJobSources = vi.fn(async (filter: { companyId?: number; limit: number }) =>
+      [row(9, 10), row(8, 10), row(7, 11)].filter(item => filter.companyId === undefined || item.companyId === filter.companyId).slice(0, filter.limit));
+    const app = express();
+    app.use(express.json());
+    registerJobCatalogRoutes(app, {
+      enabled: true,
+      resolveIdentity: async (req: { header?: (name: string) => string | undefined }) => {
+        const who = req.header?.("x-test-user");
+        if (who === "admin") return { account: { id: 1, role: "admin" } };
+        return who ? { account: { id: 2, role: "user" } } : null;
+      },
+      recordActivity: async () => undefined,
+      store: { listJobSources, findCompanyBySlug: async (slug: string) => (slug === "acme" ? { id: 10, slug } : null) } as never,
+      maybeRefresh: vi.fn(),
+    } as never);
+    return { app, listJobSources };
+  };
+
+  it("returns the rows for a company named by slug, with the ids an operator needs", async () => {
+    const { app, listJobSources } = harness();
+    const response = await request(app).get("/api/admin/job-sources?slug=acme").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body.sources.map((item: { id: number }) => item.id)).toEqual([9, 8]);
+    expect(response.body.sources[0].evidenceUrl).toContain("greenhouse.io/b9");
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: 10, limit: 50 });
+  });
+
+  it("refuses anyone who is not an admin, and an unknown company", async () => {
+    const { app } = harness();
+    expect((await request(app).get("/api/admin/job-sources")).status).toBe(401);
+    expect((await request(app).get("/api/admin/job-sources").set("x-test-user", "seeker")).status).toBe(403);
+    expect((await request(app).get("/api/admin/job-sources?slug=nobody").set("x-test-user", "admin")).status).toBe(404);
   });
 });
