@@ -5,7 +5,7 @@
 | Task / tier | `REFER-pass-sheet-scroll` / Tier 2 |
 | Lane / branch | `refer-pass-sheet-scroll` / `agent/queue/refer-pass-sheet-scroll` |
 | Packet | `docs/plans/REFER-pass-sheet-scroll.md` |
-| Checked | main `554bc4191`, D-1101 |
+| Checked | main `b1afc31c1`, D-1104 |
 | Depends on | none |
 
 ## Why
@@ -142,6 +142,22 @@ Re-synced 22 Dec 2026 against main `554bc4191`, D-1101 (D-202). Newer decisions 
 
 No code, scope, owns or acceptance change; `syncedTo` set to `D-1101`.
 
+## Re-sync (D-1104)
+
+Re-synced 22 Dec 2026 against main `b1afc31c1`, D-1104 (D-202). Newer decisions read in full:
+
+- **D-1100** registers `AGENT-ACT-supply-rewards-land` for the missing `/api/agent/v1/supply-rewards`
+  route; it touches the agent routes, `shared/seekerAgents.ts` and `llms.txt`, not `GoalSheet` or
+  the pass sheets. Unaffected.
+- **D-1102** adds the production-behind-main monitor (`scripts/liveBehindMain.mjs`,
+  `.github/workflows/live-behind-watch.yml`); it changes release monitoring, not the pass sheet.
+  Unaffected.
+- **D-1104** registers `ASK-role-title-slogan` for the job-link preview's slogan role title; it
+  touches `server/jobLinkPreview.ts` and the ask composer, not `GoalSheet` or the pass sheets.
+  Unaffected.
+
+No code, scope, owns or acceptance change; `syncedTo` set to `D-1104`.
+
 ## Status
 
-- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22; re-synced to D-1101.
+- REFER-pass-sheet-scroll: todo — registered by CEO review (D-1098) — 2026-12-22; re-synced to D-1104.
