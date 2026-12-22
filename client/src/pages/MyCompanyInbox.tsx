@@ -646,7 +646,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       <GoalSheet open={passOpen} onOpenChange={onPassOpen} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
         {/* RULES (D-517 (4)): a rules request may be declined naming the rule the seeker did not follow. */}
         <PostRulesDeclineChoices rules={preview?.rules ?? null} working={working} onDecline={onDeclineRule} />
-        <ul className="mt-3 space-y-1" role="radiogroup" aria-label="Pass reason">
+        <ul className="mt-3 space-y-1" role="group" aria-label="Pass reason">
           {PASS_REASON_OPTIONS.map((option, optionIndex) => (
             <li key={option.code}>
               <button type="button" disabled={working} onClick={() => onPass(option.code)} className="flex min-h-11 w-full items-center gap-3 rounded-g-tile px-3 text-left text-g-label text-g-ink hover:bg-g-surface-hover">
