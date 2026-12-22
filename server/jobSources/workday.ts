@@ -34,6 +34,18 @@ export const WORKDAY_PAGE_SIZE = 20;
  *   - requests to a host are sequential (one page at a time), which is the in-flight cap.
  */
 export const WORKDAY_BASE_BACKOFF_MS = 5_000;
+/**
+ * The measured shape of Workday's limit: six pages in one burst were fine at 06:23, seven in a row earned the first 429
+ * at 07:01, and single spaced requests still succeeded in between. So it is a short-window rate per client, and the
+ * answer is spacing plus a budget rather than backoff alone (owner, 22 Dec 2026):
+ *   - at least this long between two requests to the same host - sequential is not enough if sequential means back to
+ *     back;
+ *   - at most WORKDAY_SWEEP_PAGE_BUDGET pages per host per read, so one big board cannot consume the sweep's allowance
+ *     and starve the other tenants on that host.
+ */
+export const WORKDAY_MIN_HOST_INTERVAL_MS = 3_000;
+export const WORKDAY_SWEEP_PAGE_BUDGET = 6;
+const hostLastRequestAt = new Map<string, number>();
 export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
 const hostThrottle = new Map<string, { until: number; strikes: number }>();
 
@@ -45,6 +57,7 @@ export function workdayHostReadyAt(host: string): number {
 /** Forget every host's wait. Tests only. */
 export function resetWorkdayThrottleForTests(): void {
   hostThrottle.clear();
+  hostLastRequestAt.clear();
 }
 
 /** Record a refusal: the provider's own Retry-After wins, otherwise a jittered exponential backoff per host. */
@@ -227,6 +240,10 @@ export async function fetchWorkdayJobBoard(
      * not used for this either, for the same reason it is not used to stop.
      */
     knownExternalIds?: readonly string[];
+    /** Pages this read may spend on the host. The sweep's own allowance, not the board's size. */
+    pageBudget?: number;
+    /** Test seam: never actually sleep. */
+    sleep?: (ms: number) => Promise<void>;
   } = {}
 ): Promise<FetchJobBoardResult> {
   const target = workdayTargetOf(source.boardToken);
@@ -234,6 +251,8 @@ export async function fetchWorkdayJobBoard(
   if (!target || !url) return { ok: false, reason: "invalid_input" };
   if (!workdayTargetAdmitted(target) || !isSourceAdmitted("workday", `${target.host}/${target.site}`)) return { ok: false, reason: "invalid_input" };
   const pages = Math.max(1, Math.min(opts.maxPages ?? WORKDAY_MAX_PAGES, WORKDAY_MAX_PAGES));
+  const budget = Math.max(1, Math.min(opts.pageBudget ?? WORKDAY_SWEEP_PAGE_BUDGET, pages));
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const searchText = opts.searchText ?? "";
   const jobs: NormalizedCatalogJob[] = [];
   const seen = new Set<string>();
@@ -245,6 +264,13 @@ export async function fetchWorkdayJobBoard(
     const now = opts.now?.() ?? Date.now();
     const readyAt = workdayHostReadyAt(target.host);
     if (readyAt > now) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
+    // Never back to back: hold the host's minimum interval before each request after the first.
+    const last = hostLastRequestAt.get(target.host);
+    if (last !== undefined) {
+      const wait = WORKDAY_MIN_HOST_INTERVAL_MS - (now - last);
+      if (wait > 0) await sleep(wait);
+    }
+    hostLastRequestAt.set(target.host, opts.now?.() ?? Date.now());
     const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, page * WORKDAY_PAGE_SIZE), {
       allowedHost: [target.host], fetchImpl: opts.fetchImpl,
     });
@@ -274,6 +300,9 @@ export async function fetchWorkdayJobBoard(
     })) break;
     // The only stop that means anything: a page shorter than the page size. `total` is ignored on purpose.
     if (postings.length < WORKDAY_PAGE_SIZE) break;
+    // A full page and no budget left is NOT the end of the board: say so, so a truncated read is never stored as a
+    // complete one. The next sweep gets a fresh budget and carries on from the top.
+    if (page + 1 >= budget) return { ok: false, reason: "budget_exhausted" };
   }
   clearWorkdayThrottle(target.host);
   return { ok: true, notModified: false, jobs, bytes, etag: null };
