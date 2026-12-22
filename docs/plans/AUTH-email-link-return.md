@@ -129,5 +129,6 @@ the D-494 renewal/confirm link, the code/CSRF/expiry rules and the button-click 
 
 ## Status
 
+- `AUTH-email-link-return`: in progress — new-provider-18/deepseekv4.1-flash-1214 · 8669 — 2026-12-22 — branch agent/queue/auth-email-link-return
 - `AUTH-email-link-return` registered by the CEO review (Claude Code · 2ca0) on 22 Dec 2026, status `todo`, synced to
   D-1101. No build yet. Live proof waits for the fix's release.
