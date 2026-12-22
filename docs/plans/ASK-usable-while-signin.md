@@ -62,3 +62,7 @@ send offered, the cost line neutral, and the way back in place.
 
 The cold start itself. That is `PERF-first-api-cold-start`: the wait is the container, not the page, and hiding it
 better is not the same as making it shorter.
+
+## Status
+
+- ASK-usable-while-signin: done — 22 Dec 2026 — PR #4377 merged; D-921 applied with live web `55dfa843e` at 360 and `auth.me` delayed 5 s: the job-link input is visible and enabled while sign-in is pending, the status line reads "Checking sign-in — fill this in now; sending waits for it.", the cost line reads "The cost and your balance show once sign-in is checked.", the send button is disabled as "Checking sign-in…", and the All companies back link is present.
