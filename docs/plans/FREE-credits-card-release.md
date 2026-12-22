@@ -128,3 +128,4 @@ ranking-order change. The free allowance stays 3 a month at any level with no ca
 - FREE-credits-card-release: owner — registered by CEO review (D-939), 2026-12-20. Waits for the
   owner's yes to the D-219 (3) verified-card rule; then the client entry point, Chargebee TEST-site
   QA and the flip.
+- FREE-credits-card-release: in progress — DeepSeek V4.1 Flash 1214 · 30fa — 2026-12-21 — branch agent/queue/free-credits-card-release. Build ahead of the owner hold (D-399): restored the card-validation entry point behind `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (false) in `SeekerCreditsCard.tsx` and the `/plans` Free card, with red-first tests; the switch flip and Chargebee TEST-site QA wait for the owner's yes. Owner question: confirm the D-219 (3) verified-card rule is to be enabled (yes/no).

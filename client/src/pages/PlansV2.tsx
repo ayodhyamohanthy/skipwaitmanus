@@ -5,8 +5,9 @@
 // banded offer passed in as `sales`: with no offer, or an offer that is not on
 // sale, every card keeps the read-only "not switched on" state.
 import { useEffect, useId, useRef, useState } from "react";
-import { Gift } from "lucide-react";
+import { Gift, ShieldCheck } from "lucide-react";
 import { Link } from "wouter";
+import { useAuth } from "@/_core/auth";
 import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import {
   BAND_LEVELS,
@@ -54,6 +55,50 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
   );
 }
 
+function FreeCardValidation() {
+  const { isSignedIn, getToken } = useAuth();
+  const [locked, setLocked] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getToken();
+        const response = await fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (!response.ok) return;
+        const body = await response.json().catch(() => null);
+        const summary = body && typeof body === "object" ? (body as { summary?: { freeCreditsLocked?: unknown } }).summary : undefined;
+        if (!cancelled && summary?.freeCreditsLocked === true) setLocked(true);
+      } catch { /* the free card still renders without the entry point */ }
+    })();
+    return () => { cancelled = true; };
+  }, [isSignedIn, getToken]);
+  if (!isSignedIn || !locked) return null;
+  const start = async () => {
+    setValidating(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/chargebee/card-validation", { method: "POST", credentials: "include" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body?.url !== "string") throw new Error(body?.error || "unavailable");
+      window.location.assign(body.url);
+    } catch {
+      setError("Card validation is unavailable right now. Nothing has been charged.");
+      setValidating(false);
+    }
+  };
+  return (
+    <div className="mt-2">
+      <button type="button" disabled={validating} onClick={() => { void start(); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-g-control bg-g-ink px-3 py-2 text-g-badge font-semibold text-g-ink-inverse disabled:opacity-60">
+        <ShieldCheck aria-hidden="true" className="size-4" /> {validating ? "Opening card validation…" : "Validate your card"}
+      </button>
+      {error ? <p role="alert" className="mt-1 text-g-meta text-g-ink-2">{error}</p> : null}
+    </div>
+  );
+}
+
 function FreePlanCard({ book }: { book: PlanPriceBook }) {
   return (
     <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-2.5 gdesk:p-5">
@@ -64,6 +109,7 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
       <p className="mt-1.5 border-t border-g-hairline pt-1.5 text-g-badge text-g-ink-2">
         {FREE_REFERRALS_PER_MONTH} free referrals every month.
       </p>
+      {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? <FreeCardValidation /> : null}
       <div className="mt-auto pt-2">
         <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>
       </div>
