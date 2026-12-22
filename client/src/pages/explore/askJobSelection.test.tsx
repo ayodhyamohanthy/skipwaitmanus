@@ -27,14 +27,17 @@ describe("askJobFromSearchHit (KEYWORD-ask)", () => {
       id: 4127,
       title: "Senior Product Designer",
       applyUrl: "https://careers.wipro.com/jobs/4127-senior-product-designer",
+      locations: ["Bengaluru"],
     });
   });
 
   it("invents nothing the search hit does not carry", () => {
     const selection = askJobFromSearchHit(hit);
-    expect(Object.keys(selection).sort()).toEqual(["applyUrl", "id", "title"]);
+    expect(Object.keys(selection).sort()).toEqual(["applyUrl", "id", "locations", "title"]);
     expect(selection).not.toHaveProperty("companyId");
     expect(selection).not.toHaveProperty("snippet");
+    // The search hit carries no catalog level label, so the drawer says "Level not stated" rather than invent one.
+    expect(selection).not.toHaveProperty("level");
   });
 });
 
