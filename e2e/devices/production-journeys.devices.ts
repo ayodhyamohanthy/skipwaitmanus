@@ -64,6 +64,8 @@ async function signOut(page: Page): Promise<void> {
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await signOut(page);
   await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
+  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
   await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
@@ -96,11 +98,8 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
     });
 
     await step(page, info, "company-search", async () => {
-      await page.goto(`${ORIGIN}/explore`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      const search = page.locator('input[role="combobox"], input[type="search"]').first();
-      await expect(search).toBeVisible({ timeout: STEP_TIMEOUT });
-      await search.fill("Wipro");
-      await search.press("Enter");
+      // The app's own search route (D-508): a phone's /explore has no desktop search box to type into.
+      await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const company = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(company).toBeVisible({ timeout: STEP_TIMEOUT });
       await company.click();
