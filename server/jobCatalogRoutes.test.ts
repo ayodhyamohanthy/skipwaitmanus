@@ -57,6 +57,9 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
       // The row a create just made: never synced, which is what the publish step reads back to start from.
       ? { id: 9, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified" as const, lastFetchedAt: null, lastCount: 24 }
       : null),
+    repointSource: vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }) => id === 5
+      ? { id: 5, companyId: 10, provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, status: "verified" as const, lastFetchedAt: null, lastCount: next.lastCount }
+      : null),
     markSourceVerified: vi.fn(async (id: number, proof: { lastCount: number; lastFetchedAt: Date }) => id === 5
       ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" as const, lastFetchedAt: proof.lastFetchedAt, lastCount: proof.lastCount }
       : null),
@@ -730,5 +733,73 @@ describe("a verified source that has written no rows is not complete (owner, 21 
     expect(rowsRes.status).toBe(200);
     expect(rowsRes.body.completeness).toBe("complete");
     expect(rowsRes.body.jobs.length).toBeGreaterThan(0);
+  });
+});
+
+describe("re-pointing a job source at a different provider", () => {
+  const board = (provider: string, boardToken: string, boardUrl: string) => ({ provider, boardToken, evidenceUrl: `${boardUrl}#skipwait-jobs-index-proof-v1` });
+  const freshworks = board("smartrecruiters", "Freshworks", "https://api.smartrecruiters.com/v1/companies/Freshworks/postings");
+  const leverRow = { id: 5, companyId: 10, provider: "lever", boardToken: "freshworks", evidenceUrl: "https://jobs.lever.co/freshworks#skipwait-jobs-index-proof-v1", status: "verified" as const, lastFetchedAt: null, lastCount: 0 };
+  const harness = (over: { readBoard?: (input: unknown) => Promise<{ ok: boolean; jobs: number; reason?: string }>; row?: typeof leverRow } = {}) => {
+    const repointSource = vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number }) =>
+      id === 5 ? { ...leverRow, provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, lastCount: next.lastCount } : null);
+    const findSourceById = vi.fn(async () => over.row ?? leverRow);
+    const app = express();
+    app.use(express.json());
+    registerJobCatalogRoutes(app, {
+      enabled: true,
+      resolveIdentity: async () => admin,
+      recordActivity: async () => undefined,
+      store: { findSourceById, repointSource } as never,
+      maybeRefresh: vi.fn(),
+      now: () => new Date("2026-12-22T09:30:00Z"),
+      readBoard: over.readBoard ?? (async () => ({ ok: true, jobs: 114 })),
+    } as never);
+    return { app, repointSource, findSourceById };
+  };
+
+  // D-1103 (3)(b): the row is replaced only after the new board answers with jobs. This is the case that made
+  // Freshworks serve 0 jobs on a verified Lever row while its SmartRecruiters board answered 114.
+  it("replaces the board when the new provider answers with jobs", async () => {
+    const { app, repointSource } = harness();
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(200);
+    expect(response.body.changed).toBe(true);
+    expect(response.body.source.provider).toBe("smartrecruiters");
+    expect(response.body.source.boardToken).toBe("Freshworks");
+    expect(repointSource).toHaveBeenCalledWith(5, expect.objectContaining({ provider: "smartrecruiters", boardToken: "Freshworks", lastCount: 114 }));
+  });
+
+  it("leaves the row alone when the new board does not answer", async () => {
+    const { app, repointSource } = harness({ readBoard: async () => ({ ok: false, jobs: 0, reason: "http_error" }) });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe("board_unproven");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  it("leaves the row alone when the new board answers with no jobs", async () => {
+    const { app, repointSource } = harness({ readBoard: async () => ({ ok: true, jobs: 0 }) });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe("board_empty");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  it("is idempotent: a company already on that board writes nothing", async () => {
+    const row = { ...leverRow, provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: freshworks.evidenceUrl, lastCount: 114 };
+    const { app, repointSource } = harness({ row: row as typeof leverRow });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(200);
+    expect(response.body.changed).toBe(false);
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  it("refuses a board that is not a canonical root", async () => {
+    const { app, repointSource } = harness();
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send({ provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: "https://jobs.smartrecruiters.com/Freshworks" });
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("invalid_board");
+    expect(repointSource).not.toHaveBeenCalled();
   });
 });
