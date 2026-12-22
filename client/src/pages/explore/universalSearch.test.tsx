@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_JOB_LIMIT, type SearchJobHit, type SearchResponse } from "@shared/search";
 import { splitLeadingRemote } from "@shared/jobsResults";
-import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, searchNoMatchLine, useUniversalSearch } from "./universalSearch";
+import { UNIVERSAL_SEARCH_DEBOUNCE_MS, cityEmptyNotice, fetchUniversalSearch, isUniversalSearchInvalid, searchNoMatchLine, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
 import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
@@ -1270,5 +1270,24 @@ describe("D-1029: ranked-place See all links use loc and name the ranked total",
     render(<UniversalSearchResults state={state({ query: "hybrid jobs in india", splitWorkMode: "hybrid", location: "india", rankedLocation: "india" })} onOpenJobLink={vi.fn()} />, { wrapper });
     const link = await screen.findByRole("link", { name: "See all 324 jobs for “hybrid jobs in india” in india" });
     expect(link.getAttribute("href")).toBe("/jobs?workMode=hybrid&location=india");
+  });
+});
+
+// SEARCH-universal (D-463, D-441): the city-empty line comes from the server's own verdict, never from a
+// zero-length list, so a degraded or unavailable catalog can never be reported as "no jobs in this city".
+describe("cityEmptyNotice", () => {
+  const base = { query: "product manager", rankedQuery: "product manager", rankedLocation: "Bengaluru" };
+  it("says the place had no jobs and that other cities are shown, from the server's verdict", () => {
+    expect(cityEmptyNotice({ ...base, locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+  });
+  it("stays silent when the server says the place matched or the catalog was unavailable", () => {
+    expect(cityEmptyNotice({ ...base, locationState: "matched" })).toBeNull();
+    expect(cityEmptyNotice({ ...base, locationState: "unavailable" })).toBeNull();
+    expect(cityEmptyNotice({ ...base })).toBeNull();
+  });
+  it("falls back to the typed query, then to a neutral word, and never speaks without a place", () => {
+    expect(cityEmptyNotice({ query: "designer", rankedLocation: "Pune", locationState: "none" })).toBe("No designer jobs in Pune yet. Showing other cities.");
+    expect(cityEmptyNotice({ query: "", rankedLocation: "Pune", locationState: "none" })).toBe("No matching jobs in Pune yet. Showing other cities.");
+    expect(cityEmptyNotice({ ...base, rankedLocation: "", locationState: "none" })).toBeNull();
   });
 });

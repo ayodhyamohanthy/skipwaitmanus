@@ -85,6 +85,9 @@ export interface UniversalSearchState {
   /** D-514/D-441 (BUG-2671): the place the answer actually ranked first when it differs from `location`,
    * because a place typed in the one box won over the connection's country default. */
   rankedLocation?: string;
+  /** SEARCH-universal (D-463, D-441): the server's own verdict for the effective location - "none" means a
+   * successful catalog search found no jobs in that place. Never inferred from a zero result count here. */
+  locationState?: "matched" | "none" | "unavailable";
   /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
   rankedQuery?: string;
   /** D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") answered the Remote work-mode list. */
@@ -173,9 +176,22 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitPlaceOnly || data.splitEmploymentType || (data.splitLevel !== undefined && data.splitQuery === undefined) ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitWorkMode: data.splitWorkMode, splitQuery: data.splitQuery, splitPlaceOnly: data.splitPlaceOnly === true || undefined, splitLocation: data.splitLocation, splitEmploymentType: data.splitEmploymentType, splitLevel: data.splitLevel, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, locationState: data.locationResult?.state, rankedQuery: data.splitPlaceOnly || data.splitEmploymentType || (data.splitLevel !== undefined && data.splitQuery === undefined) ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitWorkMode: data.splitWorkMode, splitQuery: data.splitQuery, splitPlaceOnly: data.splitPlaceOnly === true || undefined, splitLocation: data.splitLocation, splitEmploymentType: data.splitEmploymentType, splitLevel: data.splitLevel, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], aliasFor: data.aliasFor ?? null, noMatch, retry,
   };
+}
+
+/**
+ * SEARCH-universal (D-463, D-441): the city-empty line above the list, built only from the server's own
+ * verdict (`locationResult.state === "none"`). A zero-length list never produces it on its own, so a
+ * degraded or unavailable catalog can never be reported as "no jobs in this city".
+ */
+export function cityEmptyNotice(state: Pick<UniversalSearchState, "locationState" | "rankedLocation" | "rankedQuery" | "query">): string | null {
+  if (state.locationState !== "none") return null;
+  const place = (state.rankedLocation ?? "").trim();
+  if (!place) return null;
+  const words = (state.rankedQuery ?? "").trim() || (state.query ?? "").trim() || "matching";
+  return `No ${words} jobs in ${place} yet. Showing other cities.`;
 }

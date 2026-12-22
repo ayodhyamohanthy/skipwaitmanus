@@ -40,7 +40,7 @@ import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
-import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
+import { cityEmptyNotice, searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { AliasCaption, UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
@@ -683,8 +683,14 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
   // SEARCH-board-job-link (D-763): a pasted job link carries itself to /ask?jobUrl=; it never asks the
   // seeker to paste the link they just pasted.
   const noMatchLine = searchNoMatchLine(query, search.kind);
+  // SEARCH-universal (D-463, D-441): the city-empty line comes from the server's own verdict, so a degraded
+  // or unavailable catalog is never reported as "no jobs in this city".
+  const cityEmpty = cityEmptyNotice(search);
   return (
     <>
+      {cityEmpty && status === "ready" ? (
+        <p data-testid="search-city-empty" role="status" className="mt-3 text-g-meta text-g-ink-2">{cityEmpty}</p>
+      ) : null}
       {status === "ready" ? <SearchCorrection query={query} correctedQuery={search.correctedQuery ?? null} didYouMean={search.didYouMean ?? []} onSearchInstead={() => onSearchInstead(query)} /> : null}
       {search.discoveryState === "degraded" && status === "ready" ? (
         <p data-testid="company-discovery-degraded" role="status" className="mt-3 text-g-meta text-g-ink-3">Worldwide company search is briefly limited, so an unlisted company may not appear right now. Directory companies still show, and the ask page accepts a pasted job link.</p>
