@@ -95,4 +95,8 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- ASK-touch-targets: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- ASK-touch-targets: done — 4f05b254f — DeepSeek V4.1 Flash 1214 · 9291 — 2026-12-22 — branch agent/queue/ask-touch-targets.
+- Implementation: the "Add a piece of work" link and the "Try again" button in `PinnedWorkPicker.tsx`, and the "Sign in" button, "Try again" button and "Add one in Settings" link in `EvidenceChoices.tsx` carry `.g-hit` (the repo's 44px hit area, `client/src/index.css:473-474`), keeping copy, hrefs and behaviour unchanged.
+- Red-first tests: the new cases in `client/src/pages/explore/ask.pinnedWork.test.tsx` and `client/src/components/ask/evidenceChoices.test.tsx` failed before the change (missing `g-hit`) and pass after (16/16).
+- Captures and measured boxes (`design/goal-ui/captures/ask-touch-targets/PROOF.md`, `results.json`): at 320x568 and 390x844 "Add a piece of work" (222x36 / 121x16 + `g-hit` -> 44px tall) and "Sign in" (42x44 + `g-hit` -> 44x44) pass 44x44, 0 failures, 0 overflow; at 1280x900 the boxes stay 36px/16px and 42x44 (desktop layout unchanged).
+- Gate: `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 30,798 passed / 70 skipped with 10 failed files that are the 4 known macOS script flakes (`branchHygiene`, `classifyCiChange`, `syncClone`, `syncTidy`) and 6 load flakes that pass alone (`bothRolesSheet`, `explore`, `jobAsk`, `myCompanyInbox.pendingStates`, `seekerAgentReferralProof`, `skippieRedteam`).
