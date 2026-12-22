@@ -378,6 +378,23 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
+  it("D-1026: a shorthand answer says which company it resolved to, above the results, and a name match says nothing", () => {
+    const aliasFor = { query: "tata", slug: "tcs", name: "TCS" };
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ query: "tata", jobs: [job({ companySlug: "tcs", companyName: "TCS" })], aliasFor })} onOpenJobLink={vi.fn()} />);
+    const caption = screen.getByTestId("alias-caption");
+    expect(caption.textContent).toBe("Showing TCS for tata.");
+    expect(caption.querySelector("button, a")).toBeNull();
+    const heading = screen.getByRole("heading", { name: "Product Designer" });
+    expect(caption.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ query: "TCS", jobs: [job({ companySlug: "tcs", companyName: "TCS" })] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByTestId("alias-caption")).toBeNull();
+    expect(screen.queryByText(/^Showing .+ for .+\.$/)).toBeNull();
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ query: "tata", aliasFor })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByTestId("alias-caption").textContent).toBe("Showing TCS for tata.");
+  });
+
   it("D-755/D-452 (8): shows when the job list was last updated and nothing when the answer has no time", () => {
     const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
     const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: [job()], updatedAt })} onOpenJobLink={vi.fn()} />);

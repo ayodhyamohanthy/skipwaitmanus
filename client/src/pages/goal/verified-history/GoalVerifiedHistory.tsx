@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalNextStep, useOnlineStatus } from "@/components/goal";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
 import {
   VERIFIED_HISTORY_EXPIRY_DAYS, VERIFIED_HISTORY_LINK_RULE_LINE, VERIFIED_HISTORY_PRIVACY_LINE,
@@ -122,7 +122,7 @@ export default function GoalVerifiedHistory() {
   if (isLoaded && !isSignedIn) {
     return frame(
       <GoalNextStep reason="Sign in with your work email to see the companies you proved.">
-        <GoalButton variant="primary" asChild><Link href={referrerSignInHref("/verified-history")}>Sign in with your work email</Link></GoalButton>
+        <GoalButton variant="primary" asChild><Link href={referDoorHref("/verified-history")}>Sign in with your work email</Link></GoalButton>
       </GoalNextStep>,
     );
   }

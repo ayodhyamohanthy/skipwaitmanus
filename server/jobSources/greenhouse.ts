@@ -145,7 +145,9 @@ export type NormalizedCatalogJob = {
 export type FetchJobBoardResult =
   | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
   | { ok: true; notModified: true; bytes: 0; etag: string }
-  | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" });
+  // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
+  // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
+  | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" } | { ok: false; reason: "budget_exhausted" });
 
 export async function fetchGreenhouseJobBoard(
   source: { provider: string; boardToken: string; etag?: string | null },
@@ -190,6 +192,10 @@ export async function fetchJobBoard(
     const { fetchSuccessFactorsJobBoard } = await import("./successFactors");
     return fetchSuccessFactorsJobBoard(source, opts);
   }
+  if (source.provider === "workday") {
+    const { fetchWorkdayJobBoard } = await import("./workday");
+    return fetchWorkdayJobBoard(source, opts);
+  }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }
@@ -204,6 +210,14 @@ export async function fetchJobBoard(
   if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
+  }
+  if (source.provider === "smartrecruiters") {
+    const { fetchSmartRecruitersJobBoard } = await import("./smartRecruiters");
+    return fetchSmartRecruitersJobBoard(source, opts);
+  }
+  if (source.provider === "careers_page") {
+    const { fetchCareersPageJobBoard } = await import("./careersPage");
+    return fetchCareersPageJobBoard(source);
   }
   if (source.provider === "jobtech") {
     // JobTech has no host-style board token: the source row carries the employer

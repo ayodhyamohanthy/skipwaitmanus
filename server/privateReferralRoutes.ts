@@ -168,6 +168,8 @@ export type PrivateReferralRouteDeps = {
   reconfirmWaitingAsk?: typeof reconfirmWaitingAsk;
   /** Safe BYOR status projection only; omitted while the server feature flag is off. */
   listAskInvitesForRequests?: (userId: number, requestIds: number[]) => Promise<Map<number, AskInviteMine>>;
+  /** REFER-coverage-invite-sender (D-1004): the caller's own active company-coverage invite codes, keyed by request id. */
+  listCoverageInviteCodesForRequests?: (userId: number, requestIds: number[]) => Promise<Map<number, string>>;
   hasEverCreatedReferralRequest?: (userId: number) => Promise<boolean>;
   hasEverReviewedReferral?: (userId: number) => Promise<boolean>;
   listMyPaymentReceipts?: (userId: number, role?: "job_seeker" | "referrer") => Promise<unknown[]>;
@@ -1645,6 +1647,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
             });
           } catch (error) { captureServerError(error, { area: "ask_invite_mine_projection" }); }
         }
+      }
+      // REFER-coverage-invite-sender (D-1004): the waiting request already holds an active company-coverage
+      // invitation; project its code to its owner only, never to a covered, non-waiting or other user's row.
+      const coverageEligible = (row: Record<string, unknown>) => row.status === "pending" && (row.waitingForCoverage === true || row.waitingForCoverage === 1) && row.referrerId == null;
+      const coverageIds = requests.filter(coverageEligible).map(row => Number(row.id)).filter(id => Number.isInteger(id) && id > 0);
+      if (coverageIds.length) {
+        try {
+          const listCodes = deps.listCoverageInviteCodesForRequests ?? (await import("./db")).listActiveCoverageInviteCodesForRequests;
+          const codes = await listCodes(identity.account.id, coverageIds);
+          requests = requests.map(row => {
+            if (!coverageEligible(row)) return row;
+            const code = codes.get(Number(row.id));
+            return typeof code === "string" && code ? { ...row, coverageInviteCode: code } : row;
+          });
+        } catch (error) { captureServerError(error, { area: "coverage_invite_mine_projection" }); }
       }
       record({ actorUserId: identity.account.id, action: "company_referral.seeker_home_viewed", outcome: "success", resourceType: "request_home", metadata: { requestCount: requests.length, expiredCount: expiredRequestIds.length } });
       // Counted after the expiry reconcile above, so expired asks have already freed their slots.

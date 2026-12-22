@@ -5,7 +5,8 @@ import { drizzle } from "drizzle-orm/mysql2";
 import type { Pool } from "mysql2/promise";
 import { getDb } from "./db";
 import { workEmailStorageKeys } from "./workEmailKey";
-import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, limiterKey, otpEmailMessage, reportOtpSend } from "./workEmailOtp";
+import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, limiterKey, otpEmailMessage, reportOtpSend, signInEmailMessage, workEmailConfirmMessage } from "./workEmailOtp";
+import { parseEmailSignInHash } from "../shared/emailSignIn";
 
 vi.mock("./db", async () => {
   const { isCorporateEmailDomain } = await import("../shared/const");
@@ -67,6 +68,42 @@ describe("work email OTP message", () => {
     expect(message.subject.startsWith("482913")).toBe(true);
     expect(message.text).toContain("Your skipwait.me verification code is 482913.");
     expect(message.text).toContain("expires in 10 minutes");
+  });
+});
+
+// D-1101: the seeker's emailed link carries the page that asked for sign-in; referrer and confirm links stay unchanged.
+describe("D-1101 sign-in email returnTo", () => {
+  const linkIn = (text: string) => text.match(/https?:\/\/\S+/)?.[0] ?? "";
+
+  it("puts a seeker returnTo in the link query and leaves the fragment unchanged", () => {
+    const message = signInEmailMessage({ to: "ana@gmail.com", code: "123456", seeker: true, returnTo: "/ask" }, { enabled: true, origin: "https://skipwait.me" });
+    const url = new URL(linkIn(message.text));
+    expect(url.search).toBe("?returnTo=%2Fask");
+    expect(parseEmailSignInHash(url.hash)).toEqual({ email: "ana@gmail.com", code: "123456", plane: "s" });
+    expect(message.html).toContain(linkIn(message.text).replace(/&/g, "&amp;"));
+  });
+
+  it("keeps the referrer link and the D-494 confirm link byte-identical without a returnTo", () => {
+    const referrer = signInEmailMessage({ to: "ref@acme.com", code: "654321" }, { enabled: true, origin: "https://skipwait.me" });
+    expect(linkIn(referrer.text)).toBe("https://skipwait.me/sign-in#email-link&e=ref%40acme.com&c=654321&p=r");
+    const withReturnTo = signInEmailMessage({ to: "ref@acme.com", code: "654321", returnTo: "/ask" }, { enabled: true, origin: "https://skipwait.me" });
+    expect(linkIn(withReturnTo.text)).toBe(linkIn(referrer.text));
+    const confirm = workEmailConfirmMessage("ref@acme.com", "654321", "Acme", { origin: "https://skipwait.me" });
+    expect(linkIn(confirm.text)).toBe(linkIn(referrer.text));
+  });
+
+  it("threads the seeker returnTo through sendCode to the sender", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    await createWorkEmailOtpService({ sendEmail, now: () => 1_900_000_000_000 }).sendCode("ana@gmail.com", { seeker: true, returnTo: "/ask" });
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ana@gmail.com", seeker: true, returnTo: "/ask" }));
+  });
+
+  it("never forwards a returnTo on the referrer plane", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    await createWorkEmailOtpService({ sendEmail, now: () => 1_900_000_000_000 }).sendCode("ref@acme.com", { returnTo: "/ask" });
+    expect(sendEmail.mock.calls[0][0]).not.toHaveProperty("returnTo");
   });
 });
 

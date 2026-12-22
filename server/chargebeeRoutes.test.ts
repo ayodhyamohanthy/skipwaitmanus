@@ -146,6 +146,63 @@ describe("Chargebee webhook route", () => {
     expect(alertUnmatchedPayment).toHaveBeenCalledWith(expect.objectContaining({ reason: "unpriced_amount" }));
   });
 
+  // PAY-event-log (owner, 22 Dec 2026): a subscription changing state must leave a trace in the activity log, not
+  // only in the current state - if a customer disputes a cancellation, the moment it changed is the evidence.
+  it("records one activity row per subscription event, applied or parked, with the provider's event id", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "log-secret");
+    const app = express(); app.use(express.json());
+    const activity: Array<{ action: string; outcome?: string; resourceId?: string | number; metadata?: Record<string, unknown> }> = [];
+    const answers = [{ status: "applied" }, { status: "ignored", reason: "unknown_subscription" }];
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      recordActivity: async input => { activity.push(input); },
+      applySubscriptionEvent: async () => answers.shift() ?? { status: "applied" },
+    });
+    const cancelled = { id: "ev_16CYkqVeOCgPKBMoy", event_type: "subscription_cancelled", content: { subscription: { id: "AzqPtjVeO6DFEBGsi", status: "cancelled" } } };
+    const unlinked = { id: "ev_never_seen", event_type: "subscription_cancelled", content: { subscription: { id: "sub_never_seen", status: "cancelled" } } };
+    await request(app).post("/api/chargebee/webhook").set("Authorization", auth("log-secret")).send(cancelled);
+    await request(app).post("/api/chargebee/webhook").set("Authorization", auth("log-secret")).send(unlinked);
+    expect(activity).toContainEqual(expect.objectContaining({
+      action: "billing.subscription_event", outcome: "success", resourceId: "AzqPtjVeO6DFEBGsi",
+      metadata: expect.objectContaining({ eventId: "ev_16CYkqVeOCgPKBMoy", eventType: "subscription_cancelled", status: "applied" }),
+    }));
+    expect(activity).toContainEqual(expect.objectContaining({
+      action: "billing.subscription_event", outcome: "failure", resourceId: "sub_never_seen",
+      metadata: expect.objectContaining({ eventId: "ev_never_seen", status: "ignored", reason: "unknown_subscription" }),
+    }));
+  });
+
+  // PAY-invoice-queued (owner, 22 Dec 2026): invoice #1 was parked as an activity line only, so when the subscription
+  // landed 39 minutes later nothing could go back and resolve it. The park is now a queue row as well as an alert.
+  it("queues an unmatched paid invoice durably, carrying its subscription id, and still alerts at once", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = express(); app.use(express.json());
+    const queued: Array<{ eventId: string; reason: string; detail?: string; subscriptionId?: string }> = [];
+    const alerted: unknown[] = [];
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      resolveHostedPage: vi.fn(async () => undefined),
+      fulfillPayment: vi.fn(async () => ({ status: "credited" })),
+      applySubscriptionEvent: vi.fn(async () => ({ status: "applied" })),
+      recordActivity: vi.fn(async () => undefined),
+      alertUnmatchedPayment: vi.fn(async input => { alerted.push(input); }),
+      enqueueBillingReview: async input => { queued.push(input); },
+    });
+    const payload = { id: "ev_inv_1", event_type: "payment_succeeded", content: { transaction: { amount: 22900, currency_code: "INR" }, invoice: { id: "1", subscription_id: "AzqPtjVeO6DFEBGsi" } } };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ eventId: "ev_inv_1", reason: "unapplied_event", subscriptionId: "AzqPtjVeO6DFEBGsi" });
+    expect(queued[0].detail).toContain("invoice=1");
+    expect(queued[0].detail).toContain("amount=22900 INR");
+    // The alert still fires: a queue row nobody reads is slower than an email.
+    expect(alerted).toHaveLength(1);
+    vi.unstubAllEnvs();
+  });
+
   it("keeps a credit-pack payment on the pack path and never on the plan arm", async () => {
     vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
     const app = express(); app.use(express.json());

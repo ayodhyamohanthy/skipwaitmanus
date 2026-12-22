@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNum, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { trackClarityEvent } from "@/lib/clarity";
 import { COLLEAGUE_INVITE_ENABLED, COLLEAGUE_INVITE_PATH, colleagueInviteResponseSchema, colleagueInviteUrl } from "@shared/colleagueInvite";

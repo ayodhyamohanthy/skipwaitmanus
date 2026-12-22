@@ -217,7 +217,10 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
   };
 
-  const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 }))
+  const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => {
+    const coverage = coverageByDomain.get(companyDomain);
+    return { companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverage?.verified ?? 0, availableReferrers: coverage?.available ?? 0, pausedOrFull: coverage?.pausedOrFull ?? 0 };
+  })
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.oldestWaitingDays - a.oldestWaitingDays || a.companyDomain.localeCompare(b.companyDomain));
   const demand = demandRows.slice(0, MAX_COMPANY_ROWS);
   // D-799: the demand table's top-12 slice reports how many companies with waiting demand exist in full.

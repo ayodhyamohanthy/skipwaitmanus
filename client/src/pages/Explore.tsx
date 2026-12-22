@@ -15,29 +15,23 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
-import {
-  GoalAppShell,
-  GoalButton,
-  GoalCompanyRow,
-  GoalEmptyState,
-  GoalErrorState,
-  GoalFilterChip,
-  GoalNextStep,
-  GoalNum,
-  GoalSkeletonRows,
-  useIsDesktop,
-} from "@/components/goal";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
+import { GoalCompanyRow } from "@/components/goal/GoalListRow";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useIsDesktop } from "@/components/goal/useIsDesktop";
 import { LocationPicker } from "@/components/location/LocationPicker";
-import BestBets from "@/components/home/BestBets";
 import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
-import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
+import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
-import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
@@ -47,18 +41,22 @@ import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { AliasCaption, UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
-import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 import { SkippyEntry } from "./explore/SkippyEntry";
 import CookieConsent from "@/components/CookieConsent";
 
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
+// PERF-phone-budget-2500-next: the below-the-fold panels (best bets, company demand, discovered-company
+// jobs) are not needed for the first paint; loading them on demand keeps their chunks out of the graph.
+const BestBets = lazy(() => import("@/components/home/BestBets"));
+const CompanyDemandList = lazy(() => import("@/components/demand/CompanyDemandList").then(module => ({ default: module.CompanyDemandList })));
+const DiscoveredCompanyJobs = lazy(() => import("./explore/DiscoveredCompanyJobs").then(module => ({ default: module.DiscoveredCompanyJobs })));
 
 /** Keep other params and the hash; carry the typed words as `q` and the chosen place as `location` so the search URL is shareable and reloads (#2908, D-602). */
 export function exploreSearchHref(currentHref: string, query: string, location?: string): string {
@@ -397,7 +395,7 @@ export default function Explore() {
       <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
-        <BestBets />
+        <Suspense fallback={null}><BestBets /></Suspense>
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search for your company, then request a referral.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
@@ -481,7 +479,7 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
-        {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
             and any results it returned, so they can never sit over the search, the commit or a result. */}
         {phone ? <CookieConsent variant="inline" /> : null}
@@ -494,7 +492,7 @@ export default function Explore() {
         </div>
         {directoryBody}
         {/* D-086.mount: the browse state only (empty search); renders nothing while the switch is off. */}
-        {!query.trim() && !fn ? <div className="mt-10"><CompanyDemandList /></div> : null}
+        {!query.trim() && !fn ? <div className="mt-10"><Suspense fallback={null}><CompanyDemandList /></Suspense></div> : null}
         <section className="mt-10" aria-label="How it goes">
           <h2 className="text-g-heading text-g-ink">How it goes</h2>
           <ol className="mt-3 divide-y divide-g-hairline border-t border-g-hairline">
@@ -623,28 +621,31 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       {/* SEARCH-dual-bar-chips (D-477): the bar stays one row, so the suggestions and the confirm card drop
           below it as a panel (like the place field's own listbox), never growing the pill. */}
       {open ? (
-        <ul id={listId} role="listbox" aria-label="Company suggestions" className="absolute inset-x-0 top-full z-30 mt-1 grid rounded-g-control border border-g-control-edge bg-g-surface py-1 shadow-g-popover">
-          {options.map((option, index) => (
-            <li
-              key={option.kind === "directory" ? option.item.slug : option.item.domain}
-              id={optionId(index)}
-              role="option"
-              aria-selected={index === active}
-              onMouseDown={event => { event.preventDefault(); choose(option); }}
-              className={`cursor-pointer px-3 py-2.5 text-g-body text-g-ink max-gdesk:py-3 ${index === active ? "bg-g-surface-hover" : "hover:bg-g-surface-hover"}`}
-            >
-              {option.kind === "directory" ? (
-                option.item.name
-              ) : (
-                <span className="flex items-center gap-2" data-testid="company-discovery-option">
-                  <DiscoveredLogo name={option.item.name} logoUrl={option.item.logoUrl} />
-                  <span>{option.item.name}</span>
-                  <span className="text-g-meta text-g-ink-3">{option.item.domain}</span>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="absolute inset-x-0 top-full z-30 mt-1 rounded-g-control border border-g-control-edge bg-g-surface shadow-g-popover">
+          <AliasCaption aliasFor={search.aliasFor} className="px-3 pt-2 pb-1" />
+          <ul id={listId} role="listbox" aria-label="Company suggestions" className="grid py-1">
+            {options.map((option, index) => (
+              <li
+                key={option.kind === "directory" ? option.item.slug : option.item.domain}
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === active}
+                onMouseDown={event => { event.preventDefault(); choose(option); }}
+                className={`cursor-pointer px-3 py-2.5 text-g-body text-g-ink max-gdesk:py-3 ${index === active ? "bg-g-surface-hover" : "hover:bg-g-surface-hover"}`}
+              >
+                {option.kind === "directory" ? (
+                  option.item.name
+                ) : (
+                  <span className="flex items-center gap-2" data-testid="company-discovery-option">
+                    <DiscoveredLogo name={option.item.name} logoUrl={option.item.logoUrl} />
+                    <span>{option.item.name}</span>
+                    <span className="text-g-meta text-g-ink-3">{option.item.domain}</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {confirm ? (
         <div data-testid="company-discovery-confirm" className="absolute inset-x-0 top-full z-30 mt-1 grid gap-1 rounded-g-control border border-g-control-edge bg-g-surface p-3 shadow-g-popover">

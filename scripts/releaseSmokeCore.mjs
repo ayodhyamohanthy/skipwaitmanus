@@ -8,6 +8,7 @@ export const DEPLOY_API_WORKFLOW = "Deploy API (Cloudflare Containers)";
 export const DEPLOY_WEB_WORKFLOW = "Deploy Web (Cloudflare Pages)";
 export const DEPLOY_WORKFLOWS = [DEPLOY_API_WORKFLOW, DEPLOY_WEB_WORKFLOW];
 export const STATUS_CONTEXT = "release/verified";
+export const WEB_TARGET_CONTEXT = "release/web-target";
 export const INCIDENT_LABEL = "incident";
 export const RELEASE_INCIDENT_PREFIX = "Release not verified: ";
 
@@ -275,6 +276,27 @@ export function expectedWebSha(runs) {
 }
 
 /**
+ * REL-web-target-verify: the commit a Deploy Web run deployed, from the
+ * release/web-target status the workflow records on the run's head commit.
+ * After REL-web-follows-api a run deploys the API's commit (the target), not
+ * its own head_sha. The newest success whose description is a 40-hex sha;
+ * anything else is null so the caller falls back to the run head.
+ */
+export function webTargetOf(statuses) {
+  if (!Array.isArray(statuses)) return null;
+  const at = status => {
+    const ms = Date.parse(status?.created_at ?? status?.updated_at ?? "");
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  let newest = null;
+  for (const status of statuses) {
+    if (!status || status.context !== WEB_TARGET_CONTEXT || status.state !== "success" || !isSha(status.description)) continue;
+    if (!newest || at(status) >= at(newest)) newest = status;
+  }
+  return newest ? newest.description : null;
+}
+
+/**
  * API: the commit refs/tags/api-runtime points to, from `git ls-remote origin
  * refs/tags/api-runtime`. deploy-api.yml moves that tag only after a verified
  * runtime deploy. An annotated tag lists its commit on the ^{} line.
@@ -375,8 +397,9 @@ export function supersededBy(trigger, runs, { liveSettled = false } = {}) {
  *   any incident by the web SHA the live release was expected to serve, so two
  *   completions over the same live SHAs share one incident.
  */
-export function planVerification({ event, trigger = null, dispatchSha = null, runs = [], apiTagOutput = "", liveWebSha = null, liveApiSha = null }) {
-  const webSha = expectedWebSha(runs);
+export function planVerification({ event, trigger = null, dispatchSha = null, runs = [], apiTagOutput = "", liveWebSha = null, liveApiSha = null, webTarget = null }) {
+  // REL-web-target-verify: the deployed target the Pages run recorded on its head commit, else the run head.
+  const webSha = isSha(webTarget) ? webTarget : expectedWebSha(runs);
   const apiSha = expectedApiSha(apiTagOutput);
   const settled = liveReleaseSettled({ liveWebSha, liveApiSha, webSha, apiSha });
   let statusSha;
@@ -399,7 +422,9 @@ export function planVerification({ event, trigger = null, dispatchSha = null, ru
       if (!apiSha) return { action: "fail", reason: "refs/tags/api-runtime not found", statusSha: null, incidentSha: webSha, webSha, apiSha };
       return { action: "verify", reason, statusSha: null, incidentSha: webSha, webSha, apiSha };
     }
-    statusSha = trigger.head_sha;
+    // REL-web-target-verify: release/verified goes on the deployed web target (the live web SHA the picker
+    // reads), not on the run's head, which may be newer than what the run deployed.
+    statusSha = webSha;
   } else {
     return { action: "skip", reason: `unsupported event ${event}` };
   }

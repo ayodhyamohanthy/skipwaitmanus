@@ -10,6 +10,7 @@ import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
+import { jobsIndexBoardSourceSchema } from "../shared/jobsIndex";
 import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -60,6 +61,11 @@ export type JobCatalogStore = {
   deleteJobSource(id: number): Promise<{ deleted: boolean; jobs: number }>;
   /** Re-verifies a source that already exists: the board answered, so the row stops being unverified in place. */
   markSourceVerified(id: number, proof: { lastCount: number; lastFetchedAt: Date }): Promise<StoredJobSource | null>;
+  /**
+   * D-1103 (3)(b): replaces a source's board after a different provider proved itself on a live read. The old
+   * board is only ever replaced by a caller that has already read the new one and counted its jobs.
+   */
+  repointSource(id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }): Promise<StoredJobSource | null>;
   findSourceById(id: number): Promise<StoredJobSource | null>;
 };
 
@@ -71,7 +77,7 @@ export type JobCatalogRouteDeps = {
   maybeRefresh: (source: CatalogSourceRow) => void;
   now?: () => Date;
   /** Reads the board once before a source is created, the same reader the catalog sync uses. */
-  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
+  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>;
   /** How long a create may wait for the board read. Defaults to BOARD_READ_TIMEOUT_MS. */
   boardReadTimeoutMs?: number;
   /** How long the whole create may take before it answers with the step it reached. Defaults to CREATE_DEADLINE_MS. */
@@ -108,13 +114,15 @@ export class JobSourceAlreadyRegisteredError extends Error {
  * only "verified" and "failing", and no route could verify one, so an attached board was never fetched. Reading
  * the board here keeps the evidence requirement instead of trusting the admin: a wrong token fails at the door.
  */
-async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }> {
   const read = await readOneSource({
     id: 0, companyId: 0, provider: input.provider, boardToken: input.boardToken, evidenceUrl: input.evidenceUrl,
     status: "unverified", lastFetchedAt: null, etag: null, lastCount: null,
   } as CatalogSourceRow);
   const result = read.result;
-  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer" };
+  // D-1111: a reader that can say what it saw says it here, so the admin's refusal is diagnosable.
+  const detail = (result as { detail?: string }).detail;
+  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer", ...(detail ? { detail } : {}) };
   return { ok: true, jobs: result.notModified ? 0 : result.jobs.length };
 }
 
@@ -126,11 +134,11 @@ async function readBoardOnce(input: { provider: string; boardToken: string; evid
  */
 export const BOARD_READ_TIMEOUT_MS = 20_000;
 async function readBoardWithin(
-  read: Promise<{ ok: boolean; jobs: number; reason?: string }>,
+  read: Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>,
   timeoutMs: number,
-): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+): Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<{ ok: false; jobs: 0; reason: string }>((resolve) => {
+  const timeout = new Promise<{ ok: false; jobs: 0; reason: string; detail?: string }>((resolve) => {
     timer = setTimeout(() => resolve({ ok: false, jobs: 0, reason: `the board did not answer within ${Math.round(timeoutMs / 1000)} seconds` }), timeoutMs);
   });
   try {
@@ -381,7 +389,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId, action: "job_source.verify_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        error: `The board did not answer as a ${source.provider} board for this source: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}. The source is unchanged.`,
         code: "board_unproven",
       });
     }
@@ -394,6 +402,59 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (enabled) deps.maybeRefresh({ ...updated });
     return res.json({ source: { ...updated, jobs: read.jobs } });
   }
+
+  /**
+   * D-1103 (3)(b): re-point a company's job source at a different provider, proof-gated.
+   *
+   * A deployed provider does not re-point an existing row: Freshworks served 0 jobs on a verified Lever row while
+   * its SmartRecruiters board answered 114. The supported write paths could add a source but never replace one, so
+   * the only way to fix it was a hand edit of production, which is exactly what this refuses to be.
+   *
+   * The new board is read first, and the row is replaced only when that read returns jobs. A read that fails, or
+   * answers with nothing, leaves the row exactly as it was and says why. Re-running it on a company already on the
+   * new board writes nothing and says so.
+   */
+  app.post("/api/admin/job-sources/:id/repoint", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_denied", outcome: "denied" }).catch(() => undefined);
+      return res.status(403).json({ error: "Admin only" });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
+    const parsed = jobsIndexBoardSourceSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid board", code: "invalid_board" });
+    const next = parsed.data;
+    const source = await deps.store.findSourceById(id);
+    if (!source) return res.status(404).json({ error: "Unknown job source" });
+    const unchanged = source.provider === next.provider && source.boardToken === next.boardToken && source.evidenceUrl === next.evidenceUrl;
+    const read = await readBoardWithin(
+      (deps.readBoard ?? readBoardOnce)({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl }),
+      deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
+    );
+    if (!read.ok) {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(422).json({
+        error: `The board did not answer as a ${next.provider} board: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}. The source is unchanged.`,
+        code: "board_unproven",
+      });
+    }
+    if (read.jobs < 1) {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(422).json({ error: `The ${next.provider} board answered with no jobs, which does not prove it is this company's. The source is unchanged.`, code: "board_empty" });
+    }
+    if (unchanged) {
+      // Idempotent: the company is already on this board and it still answers. Nothing is written.
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_unchanged", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.json({ changed: false, source: { ...source, jobs: read.jobs }, reason: "the source already names this board" });
+    }
+    const updated = await deps.store.repointSource(id, { provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, lastCount: read.jobs, verifiedAt: (deps.now ?? (() => new Date()))() });
+    if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repointed", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+    if (enabled) deps.maybeRefresh({ ...updated });
+    return res.json({ changed: true, from: { provider: source.provider, boardToken: source.boardToken }, source: { ...updated, jobs: read.jobs } });
+  });
 
   /**
    * JOBS-source-delete (owner, 21 Dec 2026): a source could be created and never removed, and the catalog read
@@ -438,7 +499,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     if (!read.ok) {
       void deps.recordActivity?.({ actorUserId, action: "job_source.create_refused", outcome: "denied", resourceType: "company_job_source" }).catch(() => undefined);
       return res.status(422).json({
-        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}`,
+        error: `The board did not answer as a ${body.provider} board for this token: ${read.reason ?? "no jobs returned"}${read.detail ? ` - ${read.detail}` : ""}`,
         code: "board_unproven",
       });
     }
@@ -527,6 +588,17 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       // lastFetchedAt is the catalog's last successful sync and only the sync writes it; the proof's time is the
       // verification time. Writing it here made a never-synced source look fetched (PERF-source-never-synced).
       await db.update(companyJobSources).set({ status: "verified", lastCount: proof.lastCount, verifiedAt: proof.lastFetchedAt }).where(eq(companyJobSources.id, id));
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+    },
+    async repointSource(id, next) {
+      // The etag belongs to the board that answered, so it is cleared: the next sync must read the new board in
+      // full rather than be told "not modified" by the old one's tag.
+      await db.update(companyJobSources)
+        .set({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, status: "verified", lastCount: next.lastCount, verifiedAt: next.verifiedAt, etag: null })
+        .where(eq(companyJobSources.id, id));
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
@@ -678,6 +750,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       createJobSource: async (input) => (await store()).createJobSource(input),
       deleteJobSource: async (id) => (await store()).deleteJobSource(id),
       markSourceVerified: async (id, proof) => (await store()).markSourceVerified(id, proof),
+      repointSource: async (id, next) => (await store()).repointSource(id, next),
       findSourceById: async (id) => (await store()).findSourceById(id),
     },
     maybeRefresh: createJobCatalogRefresher(),

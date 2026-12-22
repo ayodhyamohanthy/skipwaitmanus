@@ -37,9 +37,11 @@ import {
   parseJsonBody,
   readGitCommitMeta,
   incidentShaFor,
+  expectedWebSha,
   planVerification,
   smokeVerdict,
   summarize,
+  webTargetOf,
 } from "./releaseSmokeCore.mjs";
 
 const argv = process.argv.slice(2);
@@ -225,9 +227,17 @@ async function plan() {
     runs.push(...(page.workflow_runs || []));
   }
   const apiTagOutput = execFileSync("git", ["ls-remote", "origin", "refs/tags/api-runtime"], { encoding: "utf8" });
+  // REL-web-target-verify: the newest successful Deploy Web run records the target it deployed as
+  // release/web-target on its head commit; fall back to the run head when the status is absent or unreadable.
+  const webHead = expectedWebSha(runs);
+  let webTarget = null;
+  if (webHead) {
+    try { webTarget = webTargetOf((await github(`/repos/${repo}/commits/${webHead}/status?per_page=100`))?.statuses); }
+    catch { /* fall back to the run head */ }
+  }
   const base = (option("base", process.env.RELEASE_BASE_URL || "https://skipwait.me") || "").replace(/\/+$/, "");
   const live = await readLiveRelease(base);
-  const decision = planVerification({ event, trigger, dispatchSha, runs, apiTagOutput, liveWebSha: live.webSha, liveApiSha: live.apiSha });
+  const decision = planVerification({ event, trigger, dispatchSha, runs, apiTagOutput, liveWebSha: live.webSha, liveApiSha: live.apiSha, webTarget });
   const lines = {
     action: decision.action,
     reason: decision.reason || "",

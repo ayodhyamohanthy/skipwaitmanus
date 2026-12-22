@@ -152,8 +152,9 @@ export function successFactorsHostOf(token: string): string | null {
 }
 
 /**
- * Reads a SuccessFactors career site: page after page by `startrow` until the portal's own total is reached, a page
- * yields nothing new, or the page cap is hit. An unadmitted host is refused before any request, and only the admitted
+ * Reads a SuccessFactors career site: page after page by `startrow` until the portal's own total is reached or the
+ * portal repeats a byte-identical page. A failed page, the page cap or the two-changed-page stop before the total is a
+ * failed read, never a shorter board (D-175). An unadmitted host is refused before any request, and only the admitted
  * host can be requested at all.
  */
 export async function fetchSuccessFactorsJobBoard(
@@ -169,17 +170,35 @@ export async function fetchSuccessFactorsJobBoard(
   const seen = new Set<string>();
   let bytes = 0;
   let total: number | null = null;
+  // A page that adds nothing new ends the read - unless the page itself changed. Startrow paging over a list that
+  // shifts between requests (postings added or withdrawn while we walk it) can serve a page we have already seen,
+  // and stopping there left Deloitte 131 postings short of the portal's own total on 22 Dec 2026. A portal that
+  // ignores startrow answers every page with the same bytes, and that still stops at once.
+  let repeatedPage = "";
+  let stalePages = 0;
+  let complete = false;
   for (let page = 0; page < pages; page += 1) {
     const read = await fetchGuardedText(successFactorsPageUrl(origin, page * SUCCESS_FACTORS_PAGE_SIZE), {
       allowedHost: [host], maxBytes: 2 * 1024 * 1024, fetchImpl: opts.fetchImpl,
     });
-    if (!read.ok) return page === 0 ? { ok: false, reason: read.reason } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    // A failed page is a failed read, not a shorter board: the rows read so far are never returned as complete.
+    if (!read.ok) return { ok: false, reason: read.reason };
     bytes += read.bytes;
     if (total === null) total = successFactorsTotal(read.text);
     const fresh = parseSuccessFactorsJobs(read.text, origin).filter(job => !seen.has(job.externalId));
     for (const job of fresh) { seen.add(job.externalId); jobs.push(job); }
-    if (!fresh.length) break;
-    if (total !== null && jobs.length >= total) break;
+    if (!fresh.length) {
+      // A portal that ignores startrow repeats the same bytes: that natural end is a complete read.
+      if (read.text === repeatedPage) { complete = true; break; }
+      stalePages += 1;
+      if (stalePages >= 2) break;
+    } else {
+      stalePages = 0;
+    }
+    repeatedPage = read.text;
+    if (total !== null && jobs.length >= total) { complete = true; break; }
   }
+  // The page cap or the two-changed-page stop before the portal's total is not a complete board (D-175).
+  if (!complete) return { ok: false, reason: "invalid_payload" };
   return { ok: true, notModified: false, jobs, bytes, etag: null };
 }
