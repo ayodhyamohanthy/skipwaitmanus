@@ -1276,7 +1276,8 @@ describe("D-1029: ranked-place See all links use loc and name the ranked total",
 // SEARCH-universal (D-463, D-441): the city-empty line comes from the server's own verdict, never from a
 // zero-length list, so a degraded or unavailable catalog can never be reported as "no jobs in this city".
 describe("cityEmptyNotice", () => {
-  const base = { query: "product manager", rankedQuery: "product manager", rankedLocation: "Bengaluru" };
+  const job = { id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Manager", locations: ["Pune"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" as const };
+  const base = { query: "product manager", rankedQuery: "product manager", rankedLocation: "Bengaluru", jobs: [job] };
   it("says the place had no jobs and that other cities are shown, from the server's verdict", () => {
     expect(cityEmptyNotice({ ...base, locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
   });
@@ -1285,13 +1286,16 @@ describe("cityEmptyNotice", () => {
     expect(cityEmptyNotice({ ...base, locationState: "unavailable" })).toBeNull();
     expect(cityEmptyNotice({ ...base })).toBeNull();
   });
+  it("drops the promise of other cities when the page shows none", () => {
+    expect(cityEmptyNotice({ ...base, jobs: [], locationState: "none" })).toBe("No product manager jobs in Bengaluru yet.");
+  });
   it("capitalises the place the server answers in lower case", () => {
-    expect(cityEmptyNotice({ query: "product manager", rankedQuery: "product manager", rankedLocation: "bengaluru", locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
-    expect(cityEmptyNotice({ query: "designer", rankedLocation: "new york", locationState: "none" })).toBe("No designer jobs in New York yet. Showing other cities.");
+    expect(cityEmptyNotice({ query: "product manager", rankedQuery: "product manager", rankedLocation: "bengaluru", jobs: [job], locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+    expect(cityEmptyNotice({ query: "designer", rankedLocation: "new york", jobs: [job], locationState: "none" })).toBe("No designer jobs in New York yet. Showing other cities.");
   });
   it("falls back to the typed query, then to a neutral word, and never speaks without a place", () => {
-    expect(cityEmptyNotice({ query: "designer", rankedLocation: "Pune", locationState: "none" })).toBe("No designer jobs in Pune yet. Showing other cities.");
-    expect(cityEmptyNotice({ query: "", rankedLocation: "Pune", locationState: "none" })).toBe("No matching jobs in Pune yet. Showing other cities.");
+    expect(cityEmptyNotice({ query: "designer", rankedLocation: "Pune", jobs: [job], locationState: "none" })).toBe("No designer jobs in Pune yet. Showing other cities.");
+    expect(cityEmptyNotice({ query: "", rankedLocation: "Pune", jobs: [job], locationState: "none" })).toBe("No matching jobs in Pune yet. Showing other cities.");
     expect(cityEmptyNotice({ ...base, rankedLocation: "", locationState: "none" })).toBeNull();
   });
 });

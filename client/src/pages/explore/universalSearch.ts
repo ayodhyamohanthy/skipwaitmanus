@@ -195,10 +195,14 @@ function displayPlace(value: string | undefined): string {
  * verdict (`locationResult.state === "none"`). A zero-length list never produces it on its own, so a
  * degraded or unavailable catalog can never be reported as "no jobs in this city".
  */
-export function cityEmptyNotice(state: Pick<UniversalSearchState, "locationState" | "rankedLocation" | "rankedQuery" | "query">): string | null {
+export function cityEmptyNotice(state: Pick<UniversalSearchState, "locationState" | "rankedLocation" | "rankedQuery" | "query" | "jobs">): string | null {
   if (state.locationState !== "none") return null;
   const place = displayPlace(state.rankedLocation);
   if (!place) return null;
   const words = (state.rankedQuery ?? "").trim() || (state.query ?? "").trim() || "matching";
-  return `No ${words} jobs in ${place} yet. Showing other cities.`;
+  // "Showing other cities" is only said when another city's jobs are actually on the page: with nothing to
+  // show, the no-match line already speaks and a promise of alternatives would be untrue.
+  return state.jobs.length > 0
+    ? `No ${words} jobs in ${place} yet. Showing other cities.`
+    : `No ${words} jobs in ${place} yet.`;
 }
