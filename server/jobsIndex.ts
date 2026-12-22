@@ -86,8 +86,18 @@ const SEED_BOARD_HOST = { greenhouse: "job-boards.greenhouse.io", ashby: "jobs.a
 export function recordedSeedBoard(candidate: JobsIndexCandidate, boards: ReadonlyMap<string, JobsIndexSeedBoard> = JOBS_INDEX_SEED_BOARD_BY_DOMAIN): DiscoveryBoardTarget | null {
   const board = boards.get(candidate.domain) ?? boards.get(registrableDomain(candidate.domain));
   if (!board) return null;
+  // D-1103 (4): a recorded board whose provider is not a registered discovery provider is a defect in the seed,
+  // not a company without a board. Returning null here made the mistake invisible: the sweep read no board, the
+  // company page stayed empty, and every run reported success. It fails loudly instead, naming the provider.
+  const provider = board.provider as string;
+  if (!(provider in SEED_BOARD_HOST)) {
+    throw new Error(`recorded board for ${candidate.domain} names provider "${provider}", which is not a registered discovery provider (${Object.keys(SEED_BOARD_HOST).join(", ")}); register it in BOARD_DISCOVERY_PROVIDERS and give it a canonical board root before recording it`);
+  }
   const parsed = discoveryBoardTargetSchema.safeParse({ provider: board.provider, token: board.token, boardUrl: `https://${board.region === "eu" ? "jobs.eu.lever.co" : SEED_BOARD_HOST[board.provider]}/${board.token}` });
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) {
+    throw new Error(`recorded board for ${candidate.domain} (provider "${provider}", token "${board.token}") failed validation: ${parsed.error.issues.map(issue => issue.message).join("; ")}`);
+  }
+  return parsed.data;
 }
 
 /**

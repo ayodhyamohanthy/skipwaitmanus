@@ -102,15 +102,16 @@ describe("REFER-signin-touch-targets: disclosure summaries and text buttons carr
 describe("REFER-workspace-nav-touch-targets: the workspace nav and Your private impact link carry the 44px hit area", () => {
   it("gives the three workspace nav links a 44px hit area", async () => {
     renderWithQuery(<GoalReferrer />);
-    const nav = await screen.findByRole("navigation", { name: "Referrer workspace" });
-    const links = within(nav).getAllByRole("link");
+    // The sign-in dialog auto-opens signed out and makes the background inert (D-1094); the links are still there.
+    const nav = await screen.findByRole("navigation", { name: "Referrer workspace", hidden: true });
+    const links = within(nav).getAllByRole("link", { hidden: true });
     expect(links.map(link => link.textContent)).toEqual(["Overview", "Request queue", "Setup & capacity"]);
     for (const link of links) expect(classesOf(link)).toContain("g-hit");
   });
 
   it("gives the Your private impact link a 44px hit area", async () => {
     renderWithQuery(<GoalReferrer />);
-    const impact = await screen.findByRole("link", { name: /Your private impact/ });
+    const impact = await screen.findByRole("link", { name: /Your private impact/, hidden: true });
     expect(classesOf(impact)).toContain("g-hit");
   });
 });
