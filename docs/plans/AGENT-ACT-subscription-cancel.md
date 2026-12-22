@@ -136,5 +136,6 @@ price, credit rule or legal-text change.
 
 ## Status
 
+- AGENT-ACT-subscription-cancel: in progress — new-provider-19/deepseekv4.1-flash-1214 · 11ae — 2026-12-22 — branch agent/queue/agent-act-subscription-cancel
 - Registered by CEO review (D-085; D-515 stand-in), 22 Dec 2026, main `486792855`, live API
   `ed5a98ad1`; build pending.
