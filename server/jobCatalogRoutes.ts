@@ -77,7 +77,7 @@ export type JobCatalogRouteDeps = {
   maybeRefresh: (source: CatalogSourceRow) => void;
   now?: () => Date;
   /** Reads the board once before a source is created, the same reader the catalog sync uses. */
-  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string }>;
+  readBoard?: (input: { provider: string; boardToken: string; evidenceUrl: string }) => Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }>;
   /** How long a create may wait for the board read. Defaults to BOARD_READ_TIMEOUT_MS. */
   boardReadTimeoutMs?: number;
   /** How long the whole create may take before it answers with the step it reached. Defaults to CREATE_DEADLINE_MS. */
@@ -114,13 +114,15 @@ export class JobSourceAlreadyRegisteredError extends Error {
  * only "verified" and "failing", and no route could verify one, so an attached board was never fetched. Reading
  * the board here keeps the evidence requirement instead of trusting the admin: a wrong token fails at the door.
  */
-async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string }> {
+async function readBoardOnce(input: { provider: string; boardToken: string; evidenceUrl: string }): Promise<{ ok: boolean; jobs: number; reason?: string; detail?: string }> {
   const read = await readOneSource({
     id: 0, companyId: 0, provider: input.provider, boardToken: input.boardToken, evidenceUrl: input.evidenceUrl,
     status: "unverified", lastFetchedAt: null, etag: null, lastCount: null,
   } as CatalogSourceRow);
   const result = read.result;
-  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer" };
+  // D-1111: a reader that can say what it saw says it here, so the admin's refusal is diagnosable.
+  const detail = (result as { detail?: string }).detail;
+  if (!result.ok) return { ok: false, jobs: 0, reason: result.reason ?? "the board did not answer", ...(detail ? { detail } : {}) };
   return { ok: true, jobs: result.notModified ? 0 : result.jobs.length };
 }
 
