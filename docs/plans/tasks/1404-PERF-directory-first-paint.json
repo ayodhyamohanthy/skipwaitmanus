@@ -1,0 +1,28 @@
+{
+  "id": "PERF-directory-first-paint",
+  "title": "/explore's first paint waits on the directory read behind 548 KB of first-visit assets; the JSON is 18.7 KB Brotli and its ETag/304 already ships, so the fix is to server-render the first screen (D-521, #2566)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-directory-first-paint.md",
+  "tier": 2,
+  "lane": "perf-directory-first-paint",
+  "branch": "agent/queue/perf-directory-first-paint",
+  "status": "todo",
+  "syncedTo": "D-521",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "priority": "P1",
+  "priorityBy": "D-521",
+  "owns": [
+    "client/src/pages/Explore.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "shared/companyDirectoryHtml.ts",
+    "shared/companyDirectoryHtml.test.ts",
+    "docs/plans/PERF-directory-first-paint.md",
+    "docs/qa/perf-directory-first-paint.md",
+    "design/goal-ui/captures/perf-directory-first-paint/**",
+    "docs/plans/tasks/1404-PERF-directory-first-paint.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-521, Refs #2566 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409). Live 23 Dec 2026 01:20-01:23 IST, 390x844 with the live-QA throttle: cold /explore LCP 2724-2908 ms, repeat visits 860-1424 ms with nothing re-fetched; GET /api/companies is 138,594 B JSON, 18,727 B Brotli on the wire, etag W/\"21d62-...\" with cache-control public, max-age=60 and a working 304 on If-None-Match, so the validator leg is already live and only the first visit's critical path is left. The LCP element is a directory list item that answers at 2459-2628 ms behind 548 KB of first-visit assets; server-rendering the first screen of the directory into explore.html is the change that moves it. No dependency, paid service, switch, environment key, price, schema, copy or visual change."
+}
