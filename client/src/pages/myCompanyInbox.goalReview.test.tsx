@@ -15,7 +15,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 import { setDeviceNativeForTests } from "@/lib/deviceNative";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 
 const { go, getToken, authState, accessState } = vi.hoisted(() => ({
   authState: { signedIn: true },
@@ -353,8 +352,7 @@ describe("Quillmint company inbox goal review", () => {
     const fetchMock = stubFetch();
     render(<Queue />);
     const action = await screen.findByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe(referrerSignInHref("/queue"));
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });

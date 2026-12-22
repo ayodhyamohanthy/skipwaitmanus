@@ -373,9 +373,26 @@ describe("UniversalSearchResults", () => {
     expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getAllByRole("link")).toEqual([posting]);
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-1026: a shorthand answer says which company it resolved to, above the results, and a name match says nothing", () => {
+    const aliasFor = { query: "tata", slug: "tcs", name: "TCS" };
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ query: "tata", jobs: [job({ companySlug: "tcs", companyName: "TCS" })], aliasFor })} onOpenJobLink={vi.fn()} />);
+    const caption = screen.getByTestId("alias-caption");
+    expect(caption.textContent).toBe("Showing TCS for tata.");
+    expect(caption.querySelector("button, a")).toBeNull();
+    const heading = screen.getByRole("heading", { name: "Product Designer" });
+    expect(caption.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ query: "TCS", jobs: [job({ companySlug: "tcs", companyName: "TCS" })] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByTestId("alias-caption")).toBeNull();
+    expect(screen.queryByText(/^Showing .+ for .+\.$/)).toBeNull();
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ query: "tata", aliasFor })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByTestId("alias-caption").textContent).toBe("Showing TCS for tata.");
   });
 
   it("D-755/D-452 (8): shows when the job list was last updated and nothing when the answer has no time", () => {
@@ -396,7 +413,7 @@ describe("UniversalSearchResults", () => {
       : input === "/api/seeker-job-alerts" ? json(200, { alerts: [] }) : json(404, {})));
     render(<UniversalSearchResults state={ready({ jobs: [hit] })} onOpenJobLink={onOpenJobLink} />, { wrapper });
     await waitFor(() => expect(screen.getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role"));
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith(`/ask?post=42&job=${encodeURIComponent(hit.applyUrl)}`);
     expect(onOpenJobLink).not.toHaveBeenCalled();
   });
@@ -557,7 +574,7 @@ describe("UniversalSearchResults", () => {
     expect(posting.getAttribute("target")).toBe("_blank");
     expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://boards.greenhouse.io/acme/jobs/123");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
@@ -568,7 +585,7 @@ describe("UniversalSearchResults", () => {
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/zeta/jobs/1", companySlug: null, companyName: null, roleTitle: "Engineer", employerConfidence: "ambiguous", status: "fresh" } })}
       onOpenJobLink={onOpenJobLink}
     />);
-    expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ask for a referral/ })).toBeNull();
     expect(screen.getByText(/We could not match this posting to a company in the directory\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
     expect(screen.getByRole("link", { name: "Engineer" }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
@@ -929,7 +946,7 @@ describe("Explore resolved-company reach actions", () => {
     postingLink.addEventListener("click", event => event.preventDefault(), { once: true });
     fireEvent.click(postingLink);
     expect(recorded(fetchMock)).toEqual([]);
-    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
@@ -946,7 +963,7 @@ describe("Explore resolved-company reach actions", () => {
     renderExplore();
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "product designer" } });
     const results = await screen.findByTestId("universal-search-results");
-    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
     expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(attempts).toBe(1));
@@ -985,7 +1002,7 @@ describe("Explore resolved-company reach actions", () => {
     exploreFetch(answer({ jobs: [posting] }));
     renderExplore();
     const results = await screen.findByTestId("universal-search-results");
-    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(results).getByRole("button", { name: /Ask for a referral/ }));
     expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
   });
 });

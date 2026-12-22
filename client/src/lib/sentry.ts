@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react";
+import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
 import {
   scrubTelemetryBreadcrumb,
   scrubTelemetryEvent,
@@ -141,6 +142,21 @@ export function scrubClientTelemetryUrl(value: string, origin: string): string {
 /** Tests only: a capturing transport, so a privacy test sees exactly what would be sent. */
 export type ClientSentryTestOverrides = Pick<Sentry.BrowserOptions, "transport">;
 
+/**
+ * D-1110: a page file the deploy replaced fails as "Failed to fetch dynamically imported module" and the app
+ * reloads once to fix it. That reload works, but the error was still reported as an error, so the count read as
+ * broken pages rather than recovered reloads - and the bar "no Failed to fetch above ten events a day" was not
+ * measurable while it did. An event whose reload has already started is tagged and downgraded, so the number means
+ * what it looks like and a genuinely fatal chunk error still stands out.
+ */
+export function tagRecoveredStaleChunk<Event extends { tags?: Record<string, unknown>; level?: string; exception?: { values?: { value?: string; type?: string }[] } }>(event: Event): Event {
+  if (!staleChunkReloadStarted()) return event;
+  const values = event.exception?.values ?? [];
+  const stale = values.some(value => typeof value?.value === "string" && /dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed/i.test(value.value));
+  if (!stale) return event;
+  return { ...event, tags: { ...(event.tags ?? {}), stale_chunk: "recovered" }, level: "warning" };
+}
+
 export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
   if (initialized || typeof window === "undefined") return initialized;
   // Our own QA walks mark the page before it boots; they never report as production user errors.
@@ -156,7 +172,7 @@ export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boo
     tracesSampleRate: 0.1,
     sendDefaultPii: false,
     beforeSend(event) {
-      const scrubbed = scrubEvent(event, origin);
+      const scrubbed = tagRecoveredStaleChunk(scrubEvent(event, origin));
       if (scrubbed.user) {
         delete scrubbed.user.ip_address;
         delete scrubbed.user.email;

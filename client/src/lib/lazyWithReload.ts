@@ -22,18 +22,39 @@ const browserDeps: StaleChunkReloadDeps = {
   reload: () => window.location.reload(),
 };
 
+/**
+ * The in-memory copy of the reload time, for browsers that refuse sessionStorage (some private modes).
+ *
+ * D-1110: refusing storage used to mean refusing the reload, so a person in a private-mode browser got the error
+ * screen for a page file a single reload would have fixed. An in-memory flag cannot survive a navigation, which is
+ * why it is the fallback and not the primary - but within one page it is enough to prove a reload has not already
+ * happened, and that is all the loop guard needs.
+ */
+let reloadedInThisPageAt = 0;
+
+/** True once this page has started a stale-chunk reload, so the Sentry event can be tagged as recovered. */
+export function staleChunkReloadStarted(): boolean {
+  return reloadedInThisPageAt > 0;
+}
+
 /** Starts one reload for a stale page file and returns true, or returns false when one already ran in the window. */
 export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps): boolean {
+  const now = deps.now();
   try {
     const storage = deps.storage();
-    // Without storage there is no way to know a reload already happened, so never risk a loop.
-    if (!storage) return false;
-    const last = Number(storage.getItem(RELOAD_KEY));
-    if (last > 0 && deps.now() - last < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
-    storage.setItem(RELOAD_KEY, String(deps.now()));
+    if (storage) {
+      const last = Number(storage.getItem(RELOAD_KEY));
+      if (last > 0 && now - last < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+      storage.setItem(RELOAD_KEY, String(now));
+    } else {
+      // No storage: the in-memory flag is the only proof available, and it is enough for one reload per page.
+      if (reloadedInThisPageAt > 0 && now - reloadedInThisPageAt < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+    }
   } catch {
-    return false;
+    // Storage exists but threw (quota, policy). The in-memory flag still guards the loop.
+    if (reloadedInThisPageAt > 0 && now - reloadedInThisPageAt < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
   }
+  reloadedInThisPageAt = now;
   deps.reload();
   return true;
 }

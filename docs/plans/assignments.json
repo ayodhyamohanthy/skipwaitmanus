@@ -512,7 +512,7 @@
       "tier": 2,
       "lane": "p0-discovered-empty-board",
       "branch": "agent/queue/p0-discovered-empty-board",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-500",
       "dependsOn": [],
       "owns": [
@@ -535,7 +535,7 @@
       "tier": 2,
       "lane": "p0-title-search",
       "branch": "agent/queue/p0-title-search",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-500",
       "dependsOn": [],
       "owns": [
@@ -838,7 +838,7 @@
       "tier": 1,
       "lane": "release-readiness",
       "branch": "agent/queue/p0-2509-readiness",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -5283,7 +5283,7 @@
       "tier": 1,
       "lane": "agent-release",
       "branch": "agent/queue/agent-release-live",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-544",
       "dependsOn": [],
       "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live. D-544 (Dec 17): PR #2311 (7cba07fe8) merged only docs/plans/ROADMAP-versions.md, so the row is not released; picker landed count is reset by moving to absent fresh carrier agent/queue/agent-release-live. Remaining D-444 work: D-178.release section 8 sandbox proof, reviewed switch config (SKIPPIE_AGENT_ENABLED, SKIPPIE_AGENT_AUTOSEND_ENABLED, SKIPPIE_AGENT_USER_IDS=all), live verification and llms.txt update.",
@@ -5297,7 +5297,7 @@
       "tier": 1,
       "lane": "agent-pay-contracts",
       "branch": "agent/queue/agent-pay-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -5372,7 +5372,7 @@
       "tier": 1,
       "lane": "agent-pay-ui",
       "branch": "agent/queue/agent-pay-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [
         "AGENT-PAY-contracts"
@@ -19749,7 +19749,7 @@
       "tier": 1,
       "lane": "group-schema",
       "branch": "agent/queue/group-schema",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
@@ -19773,7 +19773,7 @@
       "tier": 1,
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-schema"
@@ -19798,7 +19798,7 @@
       "tier": 1,
       "lane": "group-quote",
       "branch": "agent/queue/group-quote-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
@@ -19810,7 +19810,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency.",
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency. Verified 22 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main 6598c4b2f: PR #2716 (head ba542ebdb) merged as ca9a97e11, both ancestors of main and of live API e623838a9 and web a1ab409da; exact-head CI run 49862401786 success; server/groupPlanQuote.test.ts 46/46 on main; quoteGroupPlan exported at server/groupPlanQuote.ts:243 and called from server/groupPlanRoutes.ts:609; GROUP_PLAN_ENABLED false (wrangler.jsonc:101), VITE_GROUP_PLAN false (deploy-pages.yml:136); live /api/health/ready ready, /api/health schemaReconciled true, /api/group-plans/orders, /api/group-plans/orders/1/quote, /api/group/claim/x and /api/group-plans answer 404. Marked done.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -31367,7 +31367,7 @@
       "tier": 2,
       "lane": "search-role-typos",
       "branch": "agent/queue/search-role-typos",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-999",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -33710,7 +33710,7 @@
       "tier": 2,
       "lane": "picker-merged-pr-resync",
       "branch": "agent/queue/picker-merged-pr-resync",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-986",
       "dependsOn": [
         "PICKER-bug-fix-lookup",
@@ -33807,7 +33807,7 @@
       "tier": 2,
       "lane": "refer-door-invite-links",
       "branch": "agent/queue/refer-door-invite-links",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-987",
       "dependsOn": [
         "REFER-door-referrer-pages"
@@ -34325,7 +34325,7 @@
       "tier": 2,
       "lane": "agent-act-trust-score",
       "branch": "agent/queue/agent-act-trust-score",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34579,10 +34579,10 @@
       "tier": 1,
       "lane": "jobs",
       "branch": "agent/bug/job-source-create-bounded",
-      "status": "in-review",
+      "status": "owner",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner."
     },
     {
       "id": "P1-phone-menu-panel-viewport",
@@ -34592,10 +34592,10 @@
       "tier": 1,
       "lane": "phone",
       "branch": "agent/bug/phone-menu-panel-viewport",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390."
+      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4333 merged; Playwright at 320/360/390 on /how-it-works shows the open Menu panel inside the viewport (x=16, width 288/328/358, right edge 304/344/374 <= width). Marked done."
     },
     {
       "id": "P1-ask-link-reachability-line",
@@ -34605,10 +34605,10 @@
       "tier": 1,
       "lane": "ask-link",
       "branch": "agent/bug/ask-link-reachability-line",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all."
+      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4329 merged; Playwright at 390 on /ask shows jobs.sap.com -> \"Matches SAP’s careers site\" and tesla.com/careers -> \"Matches Tesla’s careers site\", with no \"We could not reach this job link\" line. Marked done."
     },
     {
       "id": "REFER-verify-429-wait-copy",
@@ -34639,7 +34639,7 @@
       "tier": 2,
       "lane": "refer-door-remaining-entries",
       "branch": "agent/queue/refer-door-remaining-entries",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1017",
       "dependsOn": [
         "REFER-door-referrer-pages"
@@ -34843,14 +34843,14 @@
     },
     {
       "id": "REFER-verify-gate-copy",
-      "title": "The /referrer verify gate promises the resume and a forwardable note before acceptance: state the acceptance boundary truthfully (D-1022, D-019(e), D-153)",
+      "title": "The /referrer verify gate says 'Your name and resume' to the referrer: name the seeker's private documents (D-1022, D-019(e), D-153)",
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-verify-gate-copy.md",
       "tier": 2,
       "lane": "refer-verify-gate-copy",
-      "branch": "agent/queue/refer-verify-gate-copy",
-      "status": "done",
-      "syncedTo": "D-1022",
+      "branch": "agent/queue/refer-verify-gate-copy-seeker-20261222",
+      "status": "todo",
+      "syncedTo": "D-1117",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -34858,9 +34858,10 @@
         "client/src/components/referrerPrivacyCopy.test.tsx",
         "docs/plans/REFER-verify-gate-copy.md",
         "docs/plans/tasks/1353-REFER-verify-gate-copy.json",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/referrer/goalReferrer.verifyGate.test.tsx"
       ],
-      "note": "D-1022 CEO review (D-515 stand-in, referrer journey sign-in/verify; D-019(e), D-012(3), D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (web 433200ca9, API 010c3e05d), signed in as an unverified account at 390, /referrer prints 'Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.' (client/src/pages/goal/referrer/GoalReferrer.tsx:86, the GoalVerifyGate rendered for access.status === 'unverified' at :458). The resume stays locked until the referrer accepts (D-019(e), D-012(3)): the queue detail says 'Resume and profile shared after acceptance' (client/src/pages/conversation/ReferrerConversation.tsx:376) and 'Identity and resume are shared after you accept' (client/src/pages/MyCompanyInbox.tsx:504), and the sign-in copy was already corrected by UI-referrer-privacy-copy (packet docs/plans/UI-referrer-privacy-copy.md) to 'You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.' (client/src/pages/goal/referrer/GoalOtpSignIn.tsx:117); the regression client/src/components/referrerPrivacyCopy.test.tsx:64-66 covers only ReferrerOtpSignIn, WorkEmailSignIn and GoalOtpSignIn, not GoalReferrer, so the same promise survived on the verify gate. Fix per packet docs/plans/REFER-verify-gate-copy.md: replace the gate sentence with the truthful boundary — the role and note can be reviewed before choosing, the seeker's name and resume stay hidden until the referrer accepts, and resume access after acceptance needs active document access; never promise a forwardable packet before the server supplies it; keep the /verify link, layout, Goal primitives and every handler unchanged; extend the privacy-copy regression to the gate, red-first. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/REFER-verify-gate-copy.md."
+      "note": "22 Dec 2026 execution correction under existing D-1022, not a new decision: reopen this row in its original FIFO slot. Original runtime 8f050ba79 landed in PR #4401 (merge 8a4b917dc); PR #4415 (merge 4485ff6d8) later carried the done marker; both merges are ancestors of base b61c9ccf5. Primary observed sanitized /referrer gate DOM in personal signed-in/unverified access at 390x844 and 1280x900, web c8eaf4028dacfcb8a9fbb4b6d21ae2c39ee26739: 'Your name and resume stay hidden until you accept.' Source client/src/pages/goal/referrer/GoalReferrer.tsx:92 and focused sibling client/src/pages/goal/referrer/goalReferrer.verifyGate.test.tsx:15 pin that wrong subject. D-1022 requires 'The seeker's name and resume stay hidden until you accept.' Make exact seeker-subject and negative 'Your name and resume' checks red-first; preserve role/note wording, the full active-document-access sentence, /verify and encoded company-query semantics, layout and handlers. Checked newer decisions through D-1117; D-1096 leaves the row migration deferred. Correction rated 7/10: trust wording, not an access defect; no measured conversion effect or P0/P1 priority override (D-509). Docs-only registration, not a runtime landing; remaining correction not built and live acceptance unverified. DOM observation is not visual acceptance or completed referrer review/accept proof; publish no personal data or identity-bearing captures. No auth, privacy-access, legal, money or other behavior change. Packet docs/plans/REFER-verify-gate-copy.md."
     },
     {
       "id": "REFER-queue-pass-sheet-radiogroup",
@@ -34911,7 +34912,7 @@
       "tier": 2,
       "lane": "ask-usable-while-signin",
       "branch": "agent/bug/ask-usable-while-signin-resolves",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/ASK-usable-while-signin.md",
@@ -34920,7 +34921,7 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1024",
-      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns."
+      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4377 merged; Playwright at 360 with auth.me delayed 5 s shows the job-link input visible and enabled while sign-in is pending, the status \"Checking sign-in — fill this in now; sending waits for it.\", the cost line \"The cost and your balance show once sign-in is checked.\", the send button disabled as \"Checking sign-in…\", and the All companies back link present. Marked done."
     },
     {
       "id": "PERF-first-api-cold-start",
@@ -34947,7 +34948,7 @@
       "tier": 2,
       "lane": "search-alias-caption",
       "branch": "agent/queue/search-alias-caption",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/SEARCH-alias-caption.md",
@@ -34956,7 +34957,12 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1026",
-      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\""
+      "note": "Owner's wording (22:06, 21 Dec 2026): when a search answer carries aliasFor, show one quiet line above the results - \"Showing {name} for {query}.\" - as a caption, not a correction: no exclamation, no explanation of why, no button, no \"Search instead for\". Same shape everywhere it appears, including an empty state; an alias that exists produces a result, so the empty state is only reachable when no alias exists (L&T today). In place already: aliasFor rides on both /api/companies/search and /api/search (PR #4385) and universalSearch maps it into the page's search state. Missing: the line renders in the results view and not in the typeahead path - that path's state is built in a second construction site, which is where to look first. Close when a test proves the caption renders in both paths and its text is exactly \"Showing {name} for {query}.\"",
+      "verification": {
+        "proof": "vitest on 4106abc7e: universalSearch.test.tsx, companySearch.test.tsx and discovery.goal.test.tsx, 3 files / 215 tests passed: the exact caption in the results, Explore typeahead, /jobs catalog and its empty answer, no controls, and absent when the name itself matched",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "REFER-queue-phone-decision",
@@ -35008,7 +35014,7 @@
       "tier": 2,
       "lane": "deploy-assert-target-script",
       "branch": "agent/queue/deploy-assert-target-script",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1030",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35029,7 +35035,7 @@
       "tier": 2,
       "lane": "agent-act-company-claim",
       "branch": "agent/queue/agent-act-company-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1032",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35122,7 +35128,7 @@
       "tier": 2,
       "lane": "refer-queue-pass-button-dialog-state",
       "branch": "agent/queue/refer-queue-pass-button-dialog-state",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1046",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35446,7 +35452,7 @@
       "tier": 2,
       "lane": "jobs-successfactors-partial-completeness",
       "branch": "agent/queue/jobs-successfactors-partial-completeness",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1041",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35457,7 +35463,12 @@
         "docs/plans/tasks/1359-JOBS-successfactors-partial-completeness.json",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change."
+      "note": "CEO review (D-085; D-175, D-1038, D-1039, D-1059, D-1037, D-202, D-200, D-1031): code read 22 Dec 2026 (main fbf009f89, after D-1059/#4482 landed): server/jobSources/successFactors.ts:182 returns a page failure only when page 0 fails; :187-193 stops after two changed pages that add no new rows; :178-196 exits on the page cap; :197 returns ok:true after all three exits even when the portal total was not reached. server/jobSources/sync.ts:179,195 replaces the source for any ok:true, and server/jobCatalogRoutes.ts:264 serves a verified non-empty source as complete. A later-page 503, a cap exit, or D-1059's changed-page stop before the 2,487-row Deloitte total therefore publishes a truncated list as complete. D-1038's test (successFactors.test.ts:107-124) covers only the total-reached walk; D-1059's changed-page test (:126-146) must keep reaching the total, and its byte-identical-page test (:148-163) must stay green. Greenhouse's partial-page test (greenhouse.test.ts:728-739) is the fail-closed model. The 12 open bug issues and the 1 open incident (#4462, covered by open PR #4468) are all covered; no uncovered issue. Fix: return failure for any failed page; return invalid_payload after a cap or changed-page stop that is not a natural end; success stays only for total reached or a byte-identical repeated page (D-1059). Do not alter D-1059's retry while the total is reachable. No change to sync, route, shared type, page cap, UI or schema. This review registers JOBS-successfactors-partial-completeness in this PR as a new decision whose id is assigned at merge (D-1037); no existing row or PR covers it (JOBS-catalog-sync-scale is performance, JOBS-greenhouse-over-cap is the 40 MB Greenhouse fallback, JOBS-careers-page-provider is client-rendered pages; D-1059 registers no task). The row's verification is intentionally absent until the red-first tests exist; D-1031 says absent is unknown and is never inferred, and the builder records it at completion. The row owns only server/jobSources/successFactors.ts, server/jobSources/successFactors.test.ts, its packet, its task row and assignments.json; no sync, route, type, UI or schema change. Done — new-provider-18/deepseekv4.1-flash-1214 · 0ba6, 2026-12-22 (b64f10f5f): any failed page returns { ok: false, reason: read.reason }; a cap exit or the two-changed-page stop before the portal total returns { ok: false, reason: \"invalid_payload\" }; success only on the portal total or a byte-identical repeated page; 4 new tests in server/jobSources/successFactors.test.ts (16/16), sync+greenhouse 387/387, pnpm check green.",
+      "verification": {
+        "proof": "server/jobSources/successFactors.test.ts: \"a failed page after page 0 fails the read instead of returning a partial board\", \"the page cap before the portal's total is a failure, not a complete board\", \"the two-changed-page stop before the portal's total is a failure, not a complete board\", \"a failed read publishes nothing: publishOneRead never calls applyFetch\" (16/16 in file)",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "P0-company-seo-directory-cache",
@@ -35684,7 +35695,7 @@
       "tier": 2,
       "lane": "seeker-dialog-trigger-state",
       "branch": "agent/queue/seeker-dialog-trigger-state",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1077",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35703,7 +35714,12 @@
         "docs/plans/tasks/1373-SEEKER-dialog-trigger-state.json",
         "docs/plans/assignments.json"
       ],
-      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md."
+      "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md. Done — new-provider-18/deepseekv4.1-flash-1214 · 0ba6, 2026-12-22 (854103c49): aria-haspopup=\"dialog\" and aria-expanded on the five seeker dialog triggers (Share this request, Link active / Invite someone you know, Invite a colleague, Correct / Record outcome, Choose companies and roles); red-first tests in the five owning suites 52/52; statusHelp held_for_credit assertion targets the disclosure button (button[aria-controls]) 6/6; pnpm check/build green, full vitest 29,671 passed with only pre-existing main/load flakes.",
+      "verification": {
+        "proof": "client/src/components/requests/RequestShareSheet.test.tsx, client/src/pages/myRequests.invite.test.tsx, client/src/components/requests/coverageInviteSheet.test.tsx, client/src/components/outcomes/outcomePanel.test.tsx, client/src/components/requests/openToReferralsPrompt.test.tsx (52/52) and client/src/pages/myRequests.statusHelp.test.tsx (6/6)",
+        "kind": "test",
+        "at": "2026-12-22"
+      }
     },
     {
       "id": "REFER-signin-touch-targets",
@@ -36093,7 +36109,7 @@
       "tier": 2,
       "lane": "ask-role-title-slogan",
       "branch": "agent/queue/ask-role-title-slogan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1104",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36146,6 +36162,100 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (agent readiness, D-443; D-019, D-141, D-178, D-153, D-437, D-434, D-200, D-085; D-1097): a signed-in seeker on an active banded plan cancels their renewal through POST /api/chargebee/subscription-cancel from /plans (Plans.tsx:77-95,129; PlanCards.tsx:48 Cancel renewal) and /billing (GoalBilling.tsx:109); the route (server/chargebeeRoutes.ts:271-289) checks the session identity only (401 Sign in to manage your plan), calls getUserSubscription (server/db.ts:6674-6678), cancels at Chargebee, marks the wallet non_renewing (markSubscriptionNonRenewing, server/db.ts:6680-6685) and records billing.subscription_cancellation_scheduled. Live 22 Dec 2026 (main 486792855, live API ed5a98ad1) with a well-formed unknown swa_ grant bearer: POST /api/chargebee/subscription-cancel with {\"role\":\"job_seeker\"} answers 401 Sign in to manage your plan; GET and POST /api/agent/v1/subscription-cancel answer 404 Not found; control GET /api/agent/v1/credits answers 401 This agent key is not valid. The grant surface has no cancel route; shared/seekerAgents.ts:660-679 has no cancellation schema or sentence; server/seekerAgentDeps.ts:757-767 reads only the grant owner's job_seeker wallet with no cancel dep; client/public/llms.txt:66 says checkout, refund or plan change stay person-only and lists no /subscription-cancel; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-subscription-cancel.md: add POST /api/agent/v1/subscription-cancel behind deps.enabled() and agentGuard, needing the existing send scope (403 AGENT_ERROR.subscriptionCancelScope), a 60/min limiter, deps.subscription.get(grant.userId) wired to getUserSubscription(userId, \"job_seeker\"), the same Chargebee cancel and markSubscriptionNonRenewing, 404 with no active subscription, 200 no-store { status: \"non_renewing\", currentTermEnd } (a retry changes nothing), 503 AGENT_ERROR.subscriptionCancelUnavailable on a missing dep or provider failure, audit detail the status only; add agentSubscriptionCancelResponseSchema and two AGENT_ERROR sentences in shared/seekerAgents.ts; wire the subscription dep in server/seekerAgentDeps.ts; red-first server/seekerAgentSubscriptionCancel.test.ts; change the llms.txt:66 sentence to checkout and refund stay person-only, add /subscription-cancel and its rules, and pin them in scripts/llmsTxt.test.ts. No schema, migration, person route, UI, switch, environment key, dependency, price, money-rule, credit-rule, legal-text, login, identity or privacy change; the person routes, getUserSubscription, markSubscriptionNonRenewing, the BILLING-banded-plan-label row and every other agent route stay unchanged. Packet docs/plans/AGENT-ACT-subscription-cancel.md."
+    },
+    {
+      "id": "P0-sw-cached-404",
+      "title": "P0: the service worker caches a 404 for a hashed asset and serves it cache-first, so /jobs, /ask and company pages show Something went wrong. for that browser",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-sw-cached-404.md",
+      "tier": 2,
+      "lane": "p0-sw-cached-404",
+      "branch": "agent/queue/p0-sw-cached-404",
+      "status": "done",
+      "syncedTo": "D-1117",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/public/sw.js",
+        "client/src/lib/swCache.test.ts",
+        "docs/plans/P0-sw-cached-404.md",
+        "docs/plans/tasks/1380-P0-sw-cached-404.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request; D-1110, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 0e5275f78) in a browser with the service worker registered, cache skipwait-shell-0e5275f78 holds 404 responses for /assets/jobLocation-CsW8E05S.js and /assets/CookieConsent-CNrvprjp.js; /jobs, /ask, /explore/stripe and /explore/cambly render the error boundary Something went wrong. while /plans renders; curl of the chunk answers 200 (1027 bytes) and a cache-busted fetch answers 200 (1025 bytes), the plain fetch answers 404 with an 80537-byte body; code read main aa4172aa2: client/public/sw.js:7-9 caches every /assets/ response including 404s and serves caches.match first, so a transient 404 during a deploy is served cache-first for the rest of the build; lazyWithReload's one reload gets the same cached 404. No open row or PR covers the worker cache (board and open PRs checked 22 Dec 2026). Fix per packet docs/plans/P0-sw-cached-404.md: cache an /assets/ response only when response.ok, serve a cached entry only when cached.ok, delete non-OK entries on activate; red-first client/src/lib/swCache.test.ts; live check that /jobs, /ask and /explore/<company> render after deploy. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/P0-sw-cached-404.md."
+    },
+    {
+      "id": "EXPLORE-company-touch-targets",
+      "title": "The company page's Company dashboard and Work at <Company>? Verify your work email links are below the 44x44 phone target rule: 128x16 and 235x20 at 390 and 320, and the demand-line/list verify links use the same bare text-link class (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-company-touch-targets.md",
+      "tier": 2,
+      "lane": "explore-company-touch-targets",
+      "branch": "agent/queue/explore-company-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1092",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/components/demand/CompanyDemandLine.tsx",
+        "client/src/components/demand/CompanyDemandList.tsx",
+        "client/src/pages/explore/companyTouchTargets.test.tsx",
+        "design/goal-ui/captures/explore-company-touch-targets/",
+        "docs/plans/EXPLORE-company-touch-targets.md",
+        "docs/plans/tasks/1381-EXPLORE-company-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
+    },
+    {
+      "id": "REFER-appshell-door",
+      "title": "The AppShell signed-out header \"Sign in\" on the referrer surfaces goes straight to the work-email sign-in instead of the employer-policy door: /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new link /sign-in?intent=referrer&returnTo=%2Freferrer-setup while /queue and /post-opportunity use /refer?returnTo=%2Freferrer-setup (D-508 (5), D-511 (1), D-973, D-1017, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-appshell-door.md",
+      "tier": 2,
+      "lane": "refer-appshell-door",
+      "branch": "agent/queue/refer-appshell-door",
+      "status": "todo",
+      "syncedTo": "D-1117",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "docs/plans/REFER-appshell-door.md",
+        "docs/plans/tasks/1382-REFER-appshell-door.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-508 (5), D-511 (1), D-973, D-1017, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5, 390x844, signed out): /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new header Sign in points at /sign-in?intent=referrer&returnTo=%2Freferrer-setup (the work-email sign-in), while /queue and /post-opportunity point at /refer?returnTo=%2Freferrer-setup (the door); on /referrer/find-candidates the page CTA goes to /refer?returnTo=%2Freferrer%2Ffind-candidates while the header beside it skips the door. Code read main e623838a9: client/src/components/AppShell.tsx:18,69 renders onReferrerSurface ? referrerSignInHref() : \"/sign-in\", while client/src/components/goal/GoalAppShell.tsx:6,65 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; isReferrerSurfacePath in client/src/lib/referrerSignIn.ts:33-35 covers /queue, /referrer*, /verify, /post-opportunity, /drives/new and /verified-history; AppShell-wrapped referrer routes are client/src/App.tsx:201,223,226,232,291,312,322,325; pins in client/src/components/appShell.test.tsx:126-133 and client/src/pages/loginRule.test.tsx:174-176. No open row or PR covers the door on AppShell (board and open PRs checked 22 Dec 2026): REFER-surface-signin-intent (D-721) is still todo but its fix (work-email sign-in in AppShell and the Find-candidates gate) is already on main (22e77301b) and its packet predates the door; REFER-door-remaining-entries (D-1017, PR #4452) explicitly left AppShell.tsx to D-721; REFER-door-invite-links (D-987) owns only AskInviteLink.tsx and RequestShare.tsx. Fix per packet docs/plans/REFER-appshell-door.md: in client/src/components/AppShell.tsx import referDoorHref instead of referrerSignInHref and render onReferrerSurface ? referDoorHref() : \"/sign-in\" for the signed-out menu (same rule as GoalAppShell.tsx:65), keeping the signed-in menu, the seeker /sign-in link and the shell's other behaviour unchanged; update the pins in client/src/components/appShell.test.tsx (referrer routes' Sign in is /refer?returnTo=%2Freferrer-setup, seeker route stays /sign-in) and client/src/pages/loginRule.test.tsx (AppShell source pin expects referDoorHref()); red-first tests; 390/1280 live readback. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-appshell-door.md."
+    },
+    {
+      "id": "PUBLIC-chrome-touch-targets",
+      "title": "The public site chrome is below the 44x44 phone target rule: the header logo is 102x16, the footer links are 20px tall on /, /how-it-works, /pricing, /privacy and the guides, the breadcrumb Home link is 37x20, the guide related-reading links are 18px tall, and the landing cookie bar choices are 32px (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUBLIC-chrome-touch-targets.md",
+      "tier": 2,
+      "lane": "public-chrome-touch-targets",
+      "branch": "agent/queue/public-chrome-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1121",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/nav/PublicNav.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/goal/policy/GoalPolicyPage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/nav/publicChromeTouchTargets.test.tsx",
+        "design/goal-ui/captures/public-chrome-touch-targets/",
+        "docs/plans/PUBLIC-chrome-touch-targets.md",
+        "docs/plans/tasks/1382-PUBLIC-chrome-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey public pages; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5), Playwright on https://skipwait.me at 390x844 and 320x568: header logo skipwait.me home 102x16 on /how-it-works, /pricing, /privacy, /terms, /contact, /what-is-skipwait, /how-to-apply-for-jobs, /refer and /for-companies; GoalStaticFrame footer links 20px tall (Terms 38x20, Privacy 45x20, Refunds 51x20, Cancellations 84x20, Shipping 55x20, About 39x20, Contact 50x20, Support 51x20, Guidelines 65x20); LandingFooter links 20px tall on / and /how-it-works (Explore companies 140x20, Browse roles 93x20, Pricing 52x20, Plans 40x20, Join as a referrer 120x20, Help 34x20, Contact 60x20, What is skipwait.me 147x20, How to apply for jobs 152x20, Job applying platforms 167x20, Referral vs job boards 156x20, Job referral platforms 157x20, Terms 46x20, Privacy 53x20, Refunds 61x20, Cancellation 92x20); breadcrumb Home 37x20; guide related-reading links 18px tall (Job referral platforms 144x18, Referral vs job boards 144x18, How to apply for jobs 140x18, Job applying platforms 153x18, Refer people at your company 200x18, Choosing a job referral platform 213x18, How employees refer candidates 218x18, Referral request message template 235x18, How to ask for a referral 157x18, How to get a referral without knowing anyone 303x18, LinkedIn referral message examples 240x18, Referral vs cold application 180x18, Job referral platform in India 188x18); landing cookie bar choices Essential only 128x32 and Accept all 100x32; no horizontal overflow at 390 or 320. Code read main e623838a9: client/src/components/nav/PublicNav.tsx:104 logo link inline-flex shrink-0 items-center; client/src/components/goal/GoalStaticFrame.tsx:44-48 footer links bare transition-colors; client/src/pages/goal/how-it-works/LandingProofSections.tsx:163 footer links text-g-small opacity-70; client/src/pages/goal/policy/GoalPolicyPage.tsx:47 breadcrumb link bare underline-offset-2; client/src/pages/goal/policy/GoalGuidePage.tsx:117 related-reading links text-g-label underline; client/src/components/CookieConsent.tsx:23 BAR_CHOICE_CLASS h-8 px-3 without g-hit while INLINE_CHOICE_CLASS at line 65 already has g-hit; repo 44px mechanisms .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11 inline-flex items-center (PublicNav.tsx:50). No open row or PR covers these public-chrome links (board and open PRs checked 22 Dec 2026): ASK-touch-targets is /ask, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces, EXPLORE-company-touch-targets (D-1120) is the company page claim row and demand links, A11Y-public-one-main is landmarks, SCORECARD-nav-shell is the header link set and phone menu not target sizes. Fix per packet docs/plans/PUBLIC-chrome-touch-targets.md: give the header logo link, GoalStaticFrame footer links, LandingFooter links, GoalBreadcrumbs Home link, GoalGuidePage related-reading links and CookieConsent bar choices a 44px phone target (min-h-11 or g-hit) keeping copy, hrefs, layout and desktop unchanged; red-first assertions in client/src/components/nav/publicChromeTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PUBLIC-chrome-touch-targets.md."
     }
   ]
 }

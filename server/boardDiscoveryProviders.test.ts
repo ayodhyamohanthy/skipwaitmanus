@@ -110,4 +110,28 @@ describe("canonical discovery provider adapter", () => {
     expect(result).toMatchObject({ ok: true, notModified: false, jobs: [{ externalId: "one", title: "Engineer" }] });
     expect(calls).toEqual(["https://apply.workable.com/robots.txt", "https://apply.workable.com/api/v1/widget/accounts/acme"]);
   });
+
+  // D-1108: smartrecruiters is read through its own adapter, not the career-board readers. The transport is
+  // injected so this proves the wiring without the network; the adapter's own pagination and refusal rules are
+  // covered by server/jobSources/smartRecruiters.test.ts.
+  it("reads a smartrecruiters board through its own adapter", async () => {
+    const payload = {
+      totalFound: 2,
+      content: [
+        { id: "744000168299699", name: "RVP, Sales (Enterprise/Strategic)", releasedDate: "2026-12-20T00:00:00Z", location: { city: "Boston", country: "us", fullLocation: "Boston, MA, United States", remote: false, hybrid: true }, department: { label: "Sales" } },
+        { id: "744000168299700", name: "Staff Engineer", releasedDate: "2026-12-19T00:00:00Z", location: { city: "Chennai", country: "in", fullLocation: "Chennai, India", remote: true }, department: { label: "Engineering" } },
+      ],
+    };
+    const fetchImpl = (async () => new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } })) as never;
+    const probe = await readDiscoveryBoard(
+      { provider: "smartrecruiters", token: "Freshworks", boardUrl: "https://api.smartrecruiters.com/v1/companies/Freshworks/postings" },
+      { smartRecruitersFetch: fetchImpl },
+    );
+    expect(probe.status).toBe("found");
+    if (probe.status !== "found") return;
+    expect(probe.jobs).toHaveLength(2);
+    expect(probe.jobs[0]).toMatchObject({ externalId: "744000168299699", title: "RVP, Sales (Enterprise/Strategic)" });
+    expect(probe.jobs[1]).toMatchObject({ workMode: "remote" });
+    expect(probe.evidence.jobHosts).toEqual(["api.smartrecruiters.com"]);
+  });
 });
