@@ -56,39 +56,124 @@ export function sitemapHost(token: string): string | null {
   return HOSTNAME.test(host) ? host : null;
 }
 
-/** Every <loc> in a sitemap, in document order. An unreadable sitemap is an empty list, never a guess. */
-export function parseSitemapLocs(xml: string): string[] {
+export type SitemapEntry = { loc: string; lastmod: string | null };
+
+/**
+ * Every <loc> in a sitemap with its <lastmod> when the file carries one, in document order. An unreadable sitemap is
+ * an empty list, never a guess. careers.hcltech.com's sitemap does carry it - `<lastmod>2026-12-19</lastmod>` on the
+ * first entry, measured 22 Dec 2026 - which is what lets a bounded slice be ordered newest-first instead of by
+ * document position, and document position on a 13,518-entry file is not a plan.
+ */
+export function parseSitemapEntries(xml: string): SitemapEntry[] {
   const text = String(xml ?? "");
-  const locs: string[] = [];
-  for (const match of text.matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)) {
-    const value = match[1]?.trim();
-    if (value) locs.push(value);
+  const entries: SitemapEntry[] = [];
+  for (const block of text.matchAll(/<url>\s*([\s\S]*?)\s*<\/url>/gi)) {
+    const body = block[1] ?? "";
+    const loc = /<loc>\s*([^<\s][^<]*?)\s*<\/loc>/i.exec(body)?.[1]?.trim();
+    if (!loc) continue;
+    const lastmod = /<lastmod>\s*([^<\s][^<]*?)\s*<\/lastmod>/i.exec(body)?.[1]?.trim() || null;
+    entries.push({ loc, lastmod });
   }
-  return locs;
+  // A file that lists <loc> outside any <url> block still names postings: fall back to the flat read, not to nothing.
+  if (entries.length === 0) {
+    for (const match of text.matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)) {
+      const value = match[1]?.trim();
+      if (value) entries.push({ loc: value, lastmod: null });
+    }
+  }
+  return entries;
+}
+
+/** The locs alone, in document order. */
+export function parseSitemapLocs(xml: string): string[] {
+  return parseSitemapEntries(xml).map(entry => entry.loc);
+}
+
+/** A lastmod as a sortable number, or null when it is absent or not a date. */
+function lastmodTime(value: string | null): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+/**
+ * A host whose sitemap lists a posting URL form that no longer answers, with the form that does.
+ *
+ * careers.snap.com's sitemap lists /careers/job?id=<reqId>, which answers 302 to /404, while /job?id=<reqId> answers
+ * 200 with the posting's own title in <title> and og:title (measured 22 Dec 2026: /job?id=R0047561, 148 KB,
+ * "Manager, Policy Communications & Public Affairs"). The rewrite is one declared path per host, so it can never
+ * rewrite another site's URLs, and the page facts still have to come from the page itself.
+ */
+export const SITEMAP_URL_REWRITES: Readonly<Record<string, { pattern: RegExp; replace: string }>> = {
+  "careers.snap.com": { pattern: /^\/careers\/job$/, replace: "/job" },
+};
+
+/** The live form of a posting URL, when the host's sitemap names an older one. */
+export function rewrittenJobUrl(url: string, host: string): string {
+  const rule = SITEMAP_URL_REWRITES[host];
+  if (!rule) return url;
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return url; }
+  if (!rule.pattern.test(parsed.pathname)) return url;
+  return `https://${host}${rule.replace}${parsed.search}`;
 }
 
 /**
  * The posting URLs on this host. A sitemap may name other hosts and other kinds of page, so only a same-host
  * `/job/...` URL is a posting here; everything else is dropped rather than fetched.
  */
-export function jobUrlsForHost(locs: readonly string[], host: string): string[] {
+export function jobUrlsForHost(entries: readonly (SitemapEntry | string)[], host: string): string[] {
   const seen = new Set<string>();
-  const urls: string[] = [];
-  for (const loc of locs) {
+  const found: { url: string; at: number | null; index: number }[] = [];
+  for (const entry of entries) {
+    const loc = typeof entry === "string" ? entry : entry.loc;
+    const at = typeof entry === "string" ? null : lastmodTime(entry.lastmod);
     let parsed: URL;
     try { parsed = new URL(loc); } catch { continue; }
     if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.port || parsed.username || parsed.password) continue;
-    if (!/^\/job\/[A-Za-z0-9%._~!$&'()*+,;=:@/-]+$/.test(parsed.pathname) || parsed.pathname.includes("..")) continue;
-    if (!parsed.pathname.startsWith("/job/")) continue;
-    const href = `https://${host}${parsed.pathname}`;
+    // The rewrite comes before the path check: a host whose sitemap names an older form must still be recognised.
+    const live = new URL(rewrittenJobUrl(`https://${host}${parsed.pathname}${parsed.search}`, host));
+    // A posting path is /job/<segment> or a bare /job that carries its id in the query (careers.snap.com/job?id=).
+    if (!/^\/job(?:\/[A-Za-z0-9%._~!$&'()*+,;=:@/-]+)?$/.test(live.pathname) || live.pathname.includes("..")) continue;
+    const href = `https://${host}${live.pathname}${live.search}`;
     if (seen.has(href)) continue;
     seen.add(href);
-    urls.push(href);
+    found.push({ url: href, at, index: found.length });
   }
-  return urls;
-}
-
-/** The URLs this host's own robots.txt allows. A disallowed one is dropped here, before any request is made. */
+  // Newest first when the file dates its entries, so a bounded slice spends itself on the postings a person would
+  // actually apply to. An undated entry keeps its document position after the dated ones rather than jumping the queue.
+  const distinctDates = new Set(found.map(entry => entry.at).filter((value): value is number => value !== null));
+  if (distinctDates.size >= 2) {
+    found.sort((a, b) => {
+      if (a.at === null && b.at === null) return a.index - b.index;
+      if (a.at === null) return 1;
+      if (b.at === null) return -1;
+      return b.at - a.at || a.index - b.index;
+    });
+    return found.map(entry => entry.url);
+  }
+  // Every entry carries the same lastmod, so the file dates itself but the date orders nothing: careers.hcltech.com's
+  // whole 13,519-entry file is dated 2026-12-19 and its <priority> is a constant 0.9 (measured 22 Dec 2026). What is
+  // left is the SuccessFactors requisition id at the end of the path, which is issued in sequence, so a higher id is a
+  // newer posting. That is a PROXY, not a date: it is used only when the file dates itself uselessly, a file with no
+  // dates at all keeps its document order, and the reader never claims a posting date from it.
+  if (found.some(entry => entry.at !== null)) {
+    const idOf = (url: string): number | null => {
+      const match = /\/(\d{6,})\/?$/.exec(new URL(url).pathname);
+      const id = match ? Number(match[1]) : NaN;
+      return Number.isFinite(id) ? id : null;
+    };
+    found.sort((a, b) => {
+      const left = idOf(a.url);
+      const right = idOf(b.url);
+      if (left === null && right === null) return a.index - b.index;
+      if (left === null) return 1;
+      if (right === null) return -1;
+      return right - left || a.index - b.index;
+    });
+  }
+  return found.map(entry => entry.url);
+}/** The URLs this host's own robots.txt allows. A disallowed one is dropped here, before any request is made. */
 export function allowedSitemapUrls(robotsText: string, urls: readonly string[]): string[] {
   return urls.filter(url => {
     try { return robotsAllows(robotsText, new URL(url).pathname); } catch { return false; }
@@ -130,6 +215,18 @@ export function cursorOfEtag(etag: string | null | undefined): number {
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
+/** The five entities a SuccessFactors title actually uses, decoded so a reader never stores "&amp;" as a title. */
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .trim();
+}
+
 export type SitemapJobFacts = { title: string; country: string | null; location: string | null };
 
 /**
@@ -140,10 +237,16 @@ export type SitemapJobFacts = { title: string; country: string | null; location:
  */
 export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
   const text = String(html ?? "");
-  const rawTitle = /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim() ?? "";
-  const title = rawTitle.replace(/\s+(?:Job Details|Jobs?|Careers?)\s*\|.*$/i, "").replace(/\s*\|\s*.*$/, "").trim();
+  // A host with no " Job Details | Employer" suffix carries the posting's name in og:title too, so that is the
+  // fallback when <title> names the site rather than the role.
+  // og:title on a posting page is the posting own name; <title> may name the site instead ("Life at Snap"), so the
+  // posting name is preferred and <title> is the fallback.
+  const rawTitle = /<meta[^>]+property="og:title"[^>]+content="([^"]{1,300})"/i.exec(text)?.[1]?.trim()
+    || /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim()
+    || "";
+  const title = decodeEntities(rawTitle.replace(/\s+(?:Job Details|Jobs?|Careers?)\s*\|.*$/i, "").replace(/\s*\|\s*.*$/, "")).trim();
   if (!title) return null;
-  const spans = Array.from(text.matchAll(/<span[^>]*class="[^"]*rtltextaligneligible[^"]*"[^>]*>([^<]{1,120})<\/span>/gi)).map(match => match[1].trim()).filter(Boolean);
+  const spans = Array.from(text.matchAll(/<span[^>]*class="[^"]*rtltextaligneligible[^"]*"[^>]*>([^<]{1,120})<\/span>/gi)).map(match => decodeEntities(match[1])).filter(Boolean);
   const country = spans[0] ?? null;
   const location = spans[1] ? spans[1].replace(/^\|\s*/, "").trim() || null : null;
   return { title, country, location };
@@ -156,7 +259,12 @@ export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCat
   let parsed: URL;
   try { parsed = new URL(url); } catch { return null; }
   const segments = parsed.pathname.split("/").filter(Boolean);
-  const reqId = [...segments].reverse().find(segment => /^\d{5,}$/.test(segment)) ?? segments[segments.length - 1] ?? url;
+  // The requisition id is the path's trailing number, or the `id` query parameter on a host that carries it there
+  // (careers.snap.com/job?id=R0047561), which is what makes a duplicate check stable.
+  const reqId = parsed.searchParams.get("id")?.trim()
+    || [...segments].reverse().find(segment => /^\d{5,}$/.test(segment))
+    || segments[segments.length - 1]
+    || url;
   const location = facts.location?.trim() || null;
   return {
     externalId: reqId,
@@ -165,7 +273,7 @@ export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCat
     locations: location ? [location] : [],
     workMode: "unknown",
     department: null,
-    applyUrl: `https://${parsed.hostname}${parsed.pathname}`,
+    applyUrl: `https://${parsed.hostname}${parsed.pathname}${parsed.search}`,
     snippet: "",
     publishedAt: null,
   };
@@ -243,7 +351,7 @@ export async function fetchSitemapJobBoard(
   if (!urls) {
     const xml = await readCached(`https://${host}/sitemap.xml`, host, SITEMAP_TTL_MS, SITEMAP_MAX_BYTES, opts.fetchImpl, sitemapTextCache);
     if (xml === null) return { ok: false, reason: "invalid_payload" };
-    urls = allowedSitemapUrls(robots, jobUrlsForHost(parseSitemapLocs(xml), host));
+    urls = allowedSitemapUrls(robots, jobUrlsForHost(parseSitemapEntries(xml), host));
     sitemapCache.set(host, urls, SITEMAP_TTL_MS);
   }
   if (urls.length === 0) return { ok: false, reason: "invalid_payload" };
