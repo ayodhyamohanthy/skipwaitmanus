@@ -73,3 +73,7 @@ privacy or legal-text change; the person route `/api/supply-rewards/me`, the sto
 - Live readback after the release: `GET https://skipwait.me/api/agent/v1/supply-rewards` with an
   unknown grant bearer answers `401 {"error":"This agent key is not valid"}` (the route exists and
   the guard runs), not `404`.
+
+## Status
+
+- AGENT-ACT-supply-rewards-land: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/agent-act-supply-rewards-land.
