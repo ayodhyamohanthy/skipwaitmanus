@@ -21233,7 +21233,7 @@
       "tier": 2,
       "lane": "trust-scoring-ui",
       "branch": "agent/queue/trust-scoring-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "TRUST-scoring-backend"
@@ -21249,7 +21249,7 @@
         "docs/plans/TRUST-two-sided-scoring.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-478 v1.1 Goal TrustScoreCard displaying referrals/requests vs landed interviews ratio, building-record state below 3, and non-blocking pre-send readiness check."
+      "note": "D-478 v1.1 Goal TrustScoreCard displaying referrals/requests vs landed interviews ratio, building-record state below 3, and non-blocking pre-send readiness check. | Built and closed 23 Dec 2026: the card was mounted on /referrer-home, /requests and /ask but had no test of its own; client/src/components/goal/trustScoreCard.test.tsx now pins that it renders nothing while TRUST_SCORING_ENABLED is off or the reader is signed out, shows the private ratios and the 0-100 score the server answered, says it is offline instead of pretending the score is missing, and offers a retry when the read fails. 5/5 pass."
     },
     {
       "id": "TRUST-scoring-release",
