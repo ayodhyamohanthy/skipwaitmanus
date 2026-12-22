@@ -96,4 +96,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- REFER-workspace-nav-touch-targets: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- REFER-workspace-nav-touch-targets: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/refer-workspace-nav-touch-targets.
