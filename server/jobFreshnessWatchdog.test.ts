@@ -10,8 +10,10 @@ import {
   JOB_FRESHNESS_STATE_ACTION,
   JOB_FRESHNESS_WATCHDOG_JOB,
   createJobFreshnessWatchdog,
+  nextEmptyStreaks,
   nextFailingStreaks,
   utcDayStart,
+  type EmptyJobSource,
   type FailingJobSource,
   type JobFreshnessAlertNote,
   type JobFreshnessCondition,
@@ -324,5 +326,101 @@ describe("jobs-freshness-watchdog once a day", () => {
   it("records the state row under the documented action and UTC day helper", () => {
     expect(JOB_FRESHNESS_STATE_ACTION).toBe("jobs_freshness.state");
     expect(utcDayStart(NOW).toISOString()).toBe("2026-12-19T00:00:00.000Z");
+  });
+});
+
+// JOBS-empty-admission (owner, 22 Dec 2026): a source can be admitted, read on time, and publish nothing, and no
+// alert covered it - a zero-posting read is a success, so the source is never "failing", and the company page then
+// serves an empty company that cannot be told apart from one whose wiring never worked.
+describe("a verified source that never publishes alerts after three hourly checks", () => {
+  const emptySource = (id: number, overrides: Partial<EmptyJobSource> = {}): EmptyJobSource => ({
+    id, companyId: id * 10, companyName: `Company ${id}`, provider: "careers_page", boardToken: `board-${id}.example`,
+    lastCount: 0, lastFetchedAt: new Date(NOW - 40 * 60_000), verifiedAt: new Date(NOW - 3 * HOUR), createdAt: new Date(NOW - 3 * HOUR),
+    ...overrides,
+  });
+
+  function emptyHarness(emptySources: EmptyJobSource[]) {
+    const sent: Array<{ subject: string; text: string }> = [];
+    const recordedAlerts: RecordedAlert[] = [];
+    const recordedStates: Array<{ state: WatchdogStreakState; at: Date }> = [];
+    let lastState: { at: Date; state: WatchdogStreakState } | null = null;
+    let sources = emptySources;
+    // The catalog stays fresh at every check, so only the empty-source condition can fire in these tests.
+    let clock = NOW;
+    const runner = createJobFreshnessWatchdog({
+      store: {
+        newestOpenJobPostedAt: async () => new Date(clock - 10 * 60_000),
+        listFailingSources: async () => [],
+        listEmptySources: async () => sources,
+        readLastState: async () => lastState,
+        recordState: async (state, at) => { recordedStates.push({ state, at }); lastState = { at, state }; },
+        listAlertedToday: async (dayStart, conditions) => new Set(recordedAlerts
+          .filter(alert => alert.sent && alert.at.getTime() >= dayStart.getTime() && conditions.includes(alert.condition))
+          .map(alert => alert.condition)),
+        recordAlert: async (condition, isSent, at, note) => { recordedAlerts.push({ condition, sent: isSent, at, note }); },
+      },
+      sendAlert: async input => { sent.push(input); return { sent: true }; },
+    });
+    const run = (ctx: { nowMs: number; windowKey: string }) => { clock = ctx.nowMs; return runner(ctx); };
+    return { run, sent, recordedAlerts, recordedStates, setSources: (next: EmptyJobSource[]) => { sources = next; } };
+  }
+
+  it("stays quiet on the first two checks and alerts on the third, naming the source", async () => {
+    const h = emptyHarness([emptySource(7)]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    expect(h.sent).toHaveLength(0);
+    await h.run(at(NOW + 2 * HOUR));
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0].subject).toContain("verified and empty");
+    expect(h.sent[0].text).toContain("Company 7");
+    expect(h.sent[0].text).toContain("careers_page board-7.example, source #7");
+    expect(h.sent[0].text).toContain("3 consecutive empty checks");
+    // The email says what to do next, so it is not a second dead end.
+    expect(h.sent[0].text).toContain("our reader is not parsing them");
+    expect(h.recordedAlerts).toEqual([expect.objectContaining({ condition: "empty_sources", sent: true })]);
+  });
+
+  it("does not alert while the catalog is otherwise healthy and nothing is empty", async () => {
+    const h = emptyHarness([]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    await h.run(at(NOW + 2 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    expect(h.recordedStates.at(-1)?.state.empty).toBeUndefined();
+  });
+
+  it("resets the streak when a source publishes, and starts again if it goes empty later", async () => {
+    const h = emptyHarness([emptySource(7)]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    // The board lists a role: the source leaves the empty list, so its streak is gone.
+    h.setSources([]);
+    await h.run(at(NOW + 2 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    expect(h.recordedStates.at(-1)?.state.empty).toBeUndefined();
+    // Empty again: it takes three fresh checks, not one.
+    h.setSources([emptySource(7)]);
+    await h.run(at(NOW + 3 * HOUR));
+    await h.run(at(NOW + 4 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    await h.run(at(NOW + 5 * HOUR));
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it("starts the streak again after a gap longer than the consecutive window", async () => {
+    const h = emptyHarness([emptySource(7)]);
+    await h.run(at(NOW));
+    await h.run(at(NOW + HOUR));
+    // Three hours later the previous check is too old to count as consecutive.
+    await h.run(at(NOW + 4 * HOUR));
+    expect(h.sent).toHaveLength(0);
+    expect(h.recordedStates.at(-1)?.state.empty).toEqual({ "7": 1 });
+  });
+
+  it("reads a state row written before this condition without losing the failing streaks", () => {
+    const previous = { at: new Date(NOW - HOUR), state: { failing: { "11": 2 } } as WatchdogStreakState };
+    expect(nextFailingStreaks(previous, [source(11)], NOW)).toEqual({ "11": 3 });
+    expect(nextEmptyStreaks(previous, [emptySource(7)], NOW)).toEqual({ "7": 1 });
   });
 });

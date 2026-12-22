@@ -5,6 +5,27 @@ describe("health planes",()=>{
  it("readiness is opaque and never triggers schema work",async()=>{const r=await request(appFor({ready:false,error:"CREATE INDEX secret_table"})).get("/api/health/ready");expect(r.status).toBe(503);expect(r.body).toEqual({ok:false,state:"failed",service:"skipwait-api",commitSha:"abc123"});expect(JSON.stringify(r.body)).not.toMatch(/CREATE|INDEX|secret_table|http|mysql/i)});
  it("high-rate probes stay read-only",async()=>{const app=appFor({ready:false});const rs=await Promise.all(Array.from({length:20},()=>request(app).get("/api/health/ready")));expect(rs.every(r=>r.status===503&&r.body.state==="validating")).toBe(true)});
  it("reports ready",async()=>{const r=await request(appFor({ready:true})).get("/api/health/ready");expect(r.status).toBe(200);expect(r.body.state).toBe("ready")});
+ // READY-exercises-product (owner, 22 Dec 2026 23:48): the check said ready while the API took 3-5s and 255 of 316
+ // pages served the 503 fallback, because it only reported schema reconciliation. A ready process now has to answer a
+ // real directory read and a real company page read inside the budget.
+ const probed=(probe:()=>Promise<{directoryMs:number;pageMs:number}>,budget=2500)=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>true,lastError:()=>undefined,productProbe:probe,readyBudgetMs:budget});return app};
+ it("is not ready when a real product read misses the budget",async()=>{
+  const r=await request(probed(async()=>({directoryMs:4200,pageMs:90}))).get("/api/health/ready");
+  expect(r.status).toBe(503);
+  expect(r.body).toEqual({ok:false,state:"degraded",service:"skipwait-api",commitSha:"abc123"});
+  expect(JSON.stringify(r.body)).not.toMatch(/directoryMs|pageMs|http|mysql|SELECT/i);
+ });
+ it("is not ready when the product read fails or never answers",async()=>{
+  const failed=await request(probed(async()=>{throw new Error("SELECT * FROM profiles WHERE secret")})).get("/api/health/ready");
+  expect(failed.status).toBe(503);
+  expect(failed.body.state).toBe("degraded");
+  expect(JSON.stringify(failed.body)).not.toMatch(/profiles|SELECT|secret/i);
+ });
+ it("stays ready when both product reads answer inside the budget",async()=>{
+  const r=await request(probed(async()=>({directoryMs:120,pageMs:80}))).get("/api/health/ready");
+  expect(r.status).toBe(200);
+  expect(r.body.state).toBe("ready");
+ });
  // DEPLOY-restart-503 observability (owner, 20 Dec): the retry count rides on /api/health beside the commit sha,
  // so a deploy or a probe can see whether the retry has ever fired without reading Workers Logs.
  it("reports the container retry count on /api/health, and only there",async()=>{
