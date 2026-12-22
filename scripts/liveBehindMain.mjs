@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// LIVE-behind-watch (D-1097): production behind main must never be silent.
+// LIVE-behind-watch (D-1102): production behind main must never be silent.
 //
 // The deploy gate is right and stays as it is: deploy-*-catch-up skips a head whose CI concluded failure, and
 // deploy-reconcile only ever asks for a commit whose own CI passed. What was missing on 22 Dec 2026 is the

@@ -3,7 +3,7 @@ name: Live behind main watch
 # Every 10 minutes: is the live web commit behind the newest main commit whose own CI is green, for longer than
 # 20 minutes? If so, open (or update) one "PRODUCTION BEHIND MAIN" issue naming the live commit, the green
 # target and the deploy run that skipped, so production behind main is never silent. When the gap closes, close it.
-# D-1097: the deploy gate stays exactly as it is; this only fixes the silence.
+# D-1102: the deploy gate stays exactly as it is; this only fixes the silence.
 on:
   schedule:
     - cron: "*/10 * * * *"
