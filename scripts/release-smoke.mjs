@@ -25,6 +25,7 @@ import {
   SIGNED_OUT_PROBE,
   checkAdminGate,
   checkCatalog,
+  checkCompanies,
   checkHealth,
   checkHome,
   checkLatency,
@@ -100,12 +101,13 @@ async function readLiveRelease(base) {
 async function httpChecks(base, webSha, apiSha) {
   const email = adminEmail();
   const adminUrl = `${base}${ADMIN_GATE_PATH}?email=${encodeURIComponent(email)}`;
-  const [home, health, ready, latency, catalog, sitemap, signedOut, admin] = await Promise.all([
+  const [home, health, ready, latency, catalog, companies, sitemap, signedOut, admin] = await Promise.all([
     get(`${base}/`),
     get(`${base}/api/health`),
     get(`${base}/api/health/ready`),
     get(`${base}/api/health/latency`),
     get(`${base}/api/plans/catalog`),
+    get(`${base}/api/companies`),
     get(`${base}/sitemap.xml`),
     get(`${base}${SIGNED_OUT_PROBE}`),
     email ? get(adminUrl, { redirect: "manual" }) : Promise.resolve({ error: "SKIPWAIT_ADMIN_EMAIL not found in wrangler.jsonc" }),
@@ -116,6 +118,7 @@ async function httpChecks(base, webSha, apiSha) {
     checkReady(ready),
     checkLatency(latency),
     checkCatalog(catalog),
+    checkCompanies(companies),
     checkSitemap(sitemap),
     checkSignedOut(signedOut),
     checkAdminGate(admin),
@@ -164,6 +167,25 @@ async function browserChecks(base) {
       }
       checks.push(evaluatePage({ route, pageErrors, responses, consoleErrors, navigationError }));
       if (context) await context.close().catch(() => {});
+    }
+    // DEPLOY-verify-claim-button (23 Dec 2026): the claim button on the plans page is the step a signed-out visitor
+    // takes toward paying, and it has broken silently before (#4770). The catalog answering 200 is not the button
+    // rendering, so the button itself is asserted, by its accessible name, on the page a visitor actually lands on.
+    let claimContext = null;
+    try {
+      if (!browser.isConnected()) browser = await launch();
+      claimContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await claimContext.newPage();
+      await page.goto(`${base}/plans`, { waitUntil: "load", timeout: 45_000 });
+      const claimButtons = page.getByRole("button", { name: /^(?:Claim|Buy) / });
+      const claimCount = await claimButtons.count();
+      checks.push(claimCount > 0
+        ? { name: "plans claim button renders", ok: true, detail: `${claimCount} claim/buy button(s) on /plans` }
+        : { name: "plans claim button renders", ok: false, detail: "no Claim or Buy button on /plans" });
+    } catch (error) {
+      checks.push({ name: "plans claim button renders", ok: false, detail: firstLine(error) });
+    } finally {
+      if (claimContext) await claimContext.close().catch(() => {});
     }
   } finally {
     await browser.close().catch(() => {});

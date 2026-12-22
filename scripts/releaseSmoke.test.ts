@@ -11,6 +11,7 @@ import {
   activeDeployRun,
   checkAdminGate,
   checkCatalog,
+  checkCompanies,
   checkHealth,
   checkHome,
   checkLatency,
@@ -744,5 +745,27 @@ describe("deploy workflow notices", () => {
     const marker = text.indexOf("- name: Update deployed runtime marker");
     expect(text.indexOf("- name: Verify active Cloudflare container release")).toBeLessThan(marker);
     expect(text.indexOf("- name: Verify administrator sign-in gate")).toBeLessThan(marker);
+  });
+});
+
+// DEPLOY-verify-companies (23 Dec 2026): the company list is what the product breaks on, and a post-deploy pass
+// that never reads it can call a broken release healthy. These pin the rule on fixtures, no network.
+describe("release smoke: the company list", () => {
+  it("passes only on a 200 with at least one company and a slug to follow", () => {
+    expect(checkCompanies(json(200, { companies: [{ slug: "stripe" }, { slug: "wipro" }] })).ok).toBe(true);
+    expect(checkCompanies(json(200, [{ slug: "stripe" }])).ok).toBe(true);
+    expect(checkCompanies(json(200, { companies: [] })).ok).toBe(false);
+    expect(checkCompanies(json(200, { companies: [{}] })).ok).toBe(false);
+    expect(checkCompanies(json(200, { error: "none" })).ok).toBe(false);
+    expect(checkCompanies(json(503, { error: "offline" })).ok).toBe(false);
+    expect(checkCompanies(html(200, HTML_ERROR))).toMatchObject({ ok: false, detail: "body is not JSON" });
+  });
+
+  it("is wired into the smoke run, and so is the plans claim button", () => {
+    const source = readFileSync("scripts/release-smoke.mjs", "utf8");
+    expect(source).toContain("get(`${base}/api/companies`)");
+    expect(source).toContain("checkCompanies(companies)");
+    expect(source).toContain('page.goto(`${base}/plans`');
+    expect(source).toMatch(/getByRole\("button", \{ name: \/\^\(\?:Claim\|Buy\) \/ \}\)/);
   });
 });

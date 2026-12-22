@@ -118,6 +118,26 @@ export function checkLatency(response) {
   return result(name, true, `dbRoundTripMs ${json.dbRoundTripMs}`);
 }
 
+// DEPLOY-verify-companies (23 Dec 2026): the company list is the route the product actually breaks on - the 22:41
+// cutover leaked 312 of 316 company pages, and the 19:54 deploy found /api/companies answering 503 while
+// /api/health/ready said ready. A post-deploy pass that never reads it can call a broken release healthy.
+export const COMPANY_LIST_KEYS = ["companies"];
+
+export function checkCompanies(response) {
+  const name = "/api/companies answers the directory list";
+  const failed = transportFailed(name, response);
+  if (failed) return failed;
+  if (response.status !== 200) return result(name, false, statusDetail(response));
+  const json = parseJsonBody(response.body);
+  if (!json) return result(name, false, "body is not JSON");
+  const rows = Array.isArray(json) ? json : Array.isArray(json.companies) ? json.companies : Array.isArray(json.items) ? json.items : null;
+  if (!rows) return result(name, false, `no list in the body (keys: ${Object.keys(json).join(", ") || "none"})`);
+  if (rows.length === 0) return result(name, false, "the list is empty");
+  const slug = rows[0] && typeof rows[0] === "object" ? rows[0].slug : undefined;
+  if (!slug) return result(name, false, "the first company has no slug");
+  return result(name, true, `${rows.length} companies`);
+}
+
 export function checkCatalog(response) {
   const name = "/api/plans/catalog answers the client's shape";
   const failed = transportFailed(name, response);
