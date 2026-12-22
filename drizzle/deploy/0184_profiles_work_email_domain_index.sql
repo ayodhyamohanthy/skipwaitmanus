@@ -1,4 +1,4 @@
--- 0183: PERF-companies-list (owner, 22 Dec 2026). `profiles`.`workEmailDomain` carried no index, so the directory's
+-- 0184: PERF-companies-list (owner, 22 Dec 2026). `profiles`.`workEmailDomain` carried no index, so the directory's
 -- referrer read (server/companyDirectorySource.ts, loadReferrerCandidates) scanned the whole `profiles` table against
 -- an IN list of every directory domain - 900+ values - and joined `users` and `canonicalPeople` for each matching row.
 -- That read backs the single-company page (getCompanyDirectoryEntry) and the domain presence check
