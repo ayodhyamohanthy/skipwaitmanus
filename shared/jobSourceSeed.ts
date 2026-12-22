@@ -75,6 +75,62 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T16:35:00.000Z",
     status: "verified",
   },
+  // JOBS-source-batch-1 (owner, 23 Dec 2026): six public boards read live and verified one by one, each the company's
+  // own board rather than a namesake. Counts are what the board served at 04:12 IST on 23 Dec 2026.
+  //   Anthropic  greenhouse/anthropic  731 postings
+  //   Affirm     greenhouse/affirm     211
+  //   Adyen      greenhouse/adyen      199
+  //   Appian     greenhouse/appian     159
+  //   Alpaca     greenhouse/alpaca      74
+  //   Benchling  ashby/benchling        56
+  {
+    companySlug: "anthropic",
+    provider: "greenhouse",
+    boardToken: "anthropic",
+    evidenceUrl: "https://boards.greenhouse.io/anthropic",
+    verifiedAt: "2026-12-23T04:12:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "affirm",
+    provider: "greenhouse",
+    boardToken: "affirm",
+    evidenceUrl: "https://boards.greenhouse.io/affirm",
+    verifiedAt: "2026-12-23T04:12:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "adyen",
+    provider: "greenhouse",
+    boardToken: "adyen",
+    evidenceUrl: "https://boards.greenhouse.io/adyen",
+    verifiedAt: "2026-12-23T04:12:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "appian",
+    provider: "greenhouse",
+    boardToken: "appian",
+    evidenceUrl: "https://boards.greenhouse.io/appian",
+    verifiedAt: "2026-12-23T04:12:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "alpaca",
+    provider: "greenhouse",
+    boardToken: "alpaca",
+    evidenceUrl: "https://boards.greenhouse.io/alpaca",
+    verifiedAt: "2026-12-23T04:12:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "benchling",
+    provider: "ashby",
+    boardToken: "benchling",
+    evidenceUrl: "https://jobs.ashbyhq.com/benchling",
+    verifiedAt: "2026-12-23T04:12:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   {
     companySlug: "stripe",
