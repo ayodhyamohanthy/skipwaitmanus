@@ -36042,7 +36042,7 @@
       "tier": 2,
       "lane": "ask-touch-targets",
       "branch": "agent/queue/ask-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1092",
       "dependsOn": [],
       "epic": "ROADMAP",
