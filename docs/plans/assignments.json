@@ -23951,7 +23951,7 @@
       "tier": 2,
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [],
       "epic": "ROADMAP",
