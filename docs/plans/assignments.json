@@ -36439,6 +36439,7 @@
       "owns": [
         "e2e/reasons-coach.e2e.ts",
         "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
         "docs/plans/FIX-e2e-job-link-locator.md",
         "docs/plans/assignments.json"
       ],

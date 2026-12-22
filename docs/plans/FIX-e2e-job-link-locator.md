@@ -21,6 +21,13 @@ never resolves, because D-506 renamed that box to "Job title, company or job lin
 combobox (`client/src/pages/Explore.tsx`, pinned by `client/src/pages/explore.test.tsx:145`). The e2e is stale, not the
 page.
 
+## Third red e2e: shard 3 times out on the mobile app shell
+
+Shard 3 hits its 20-minute job timeout on every branch. Its log shows `e2e/mobile-app-shell-release.e2e.ts` failing
+every journey at 390x664, 360x780 and 320x568: the fast failures (15.9s) are the same D-506 staleness
+(`getByLabel("Search companies", { exact: true })` at 159/219/239 and an `input[aria-label="Search companies"]`
+diagnostic at 176), and the 3-minute ones are `sendRequestFromFind` timing out on the same missing field.
+
 ## What to build (`owns`)
 
 - **`e2e/reasons-coach.e2e.ts`**: anchor the composer field's label at the start (`/^Job link/`), which matches
@@ -28,6 +35,9 @@ page.
 - **`e2e/mobile-v2-release.e2e.ts`**: fill the company search through its current name, inside the visible search
   bar (`[data-testid="goal-search-input"]:visible` → combobox "Job title, company or job link"), and wait for it to
   be visible first so a wrong screen fails in 20s instead of a three-minute fill timeout.
+- **`e2e/mobile-app-shell-release.e2e.ts`**: one `searchBox(page)` helper resolving the current name inside the
+  visible search bar, used by `sendRequestFromFind` and both visibility assertions; the diagnostic selector follows
+  the same name.
 - No product code, label text, copy, price, money, login or other test changes.
 
 ## Status
