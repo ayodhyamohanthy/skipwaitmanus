@@ -83,7 +83,7 @@ stored display title; `FIRSTVISIT-job-link-company` is company resolution;
 - **`server/jobLinkPreview.roleTitle.test.ts`**: red-first tests for the three live titles and the
   existing controls.
 - **This packet**, **`docs/decisions/D-1104.md`**, **`docs/plans/tasks/1379-ASK-role-title-slogan.json`**,
-  **`docs/plans/assignments.json`** and **`docs/decisions/INDEX.md`**: status and evidence only.
+  **`docs/plans/assignments.json`**: status and evidence only.
 
 No other files are owned. No server route, API shape, schema, migration, switch, environment key,
 dependency, price, money, login method, identity, privacy, legal-text or ranking-order change.

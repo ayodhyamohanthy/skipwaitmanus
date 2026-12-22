@@ -31,11 +31,14 @@ rather than a pipe-delimited cell.
    now instead of the table.
 3. **Two lanes never touch the same bytes.** A lane that adds `docs/decisions/D-1240.md` cannot conflict with a lane
    that adds `docs/decisions/D-1241.md`, whatever order they merge in.
-4. **The index is generated, never hand-edited.** `docs/DECISIONS.md` becomes a thin index of id, date, title, status
-   and affects, produced from the files by `scripts/decisions-index.mjs`. A hand edit to the index is reverted by the
-   next generation, which is the point.
-5. **The drift gate checks the generated index**, not a shared table: `scripts/sharedFileDrift.mjs` compares the
-   committed index against what the files generate, so a stale index fails CI instead of a merge conflicting.
+4. **The index is generated on demand, never committed and never hand-edited.** `scripts/decisions-index.mjs`
+   prints an index of id, date, title, status and affects from the files (`--print`), and `--check` fails only
+   when a copy has been committed that no longer matches them. It is not in the repository because it is derived
+   from files that are: committing it gave every lane a shared artifact to collide on without adding a fact
+   (D-1096, 22 Dec 2026).
+5. **The drift gate covers the shared files that still exist** - `docs/DECISIONS.md` and
+   `docs/plans/assignments.json`: `scripts/sharedFileDrift.mjs` fails a pull request that silently drops lines
+   main added after its fork point. A generated file that is not committed has nothing to drift.
 
 ## Migration
 
