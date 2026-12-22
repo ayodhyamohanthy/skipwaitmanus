@@ -35394,7 +35394,7 @@
       "tier": 2,
       "lane": "picker-claim-report-tolerance",
       "branch": "agent/queue/picker-claim-report-tolerance",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1056",
       "dependsOn": [],
       "epic": "D-212",
