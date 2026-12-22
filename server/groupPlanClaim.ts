@@ -8,6 +8,9 @@
  * - Payment alone binds nothing: only `paid` is claimable, and a refund or cancellation refuses.
  * - A claim token is a locator for the email deep link, never login authority: the token holder
  *   must still sign in and pass the exact-verified-alias check.
+ * - The alias alone finds the seat too: a signed-in candidate who lost the link (another device,
+ *   cleared storage, the token-free sign-in return) resolves by their own verified aliases. Two
+ *   matching seats are never guessed between.
  * - GET resolves for display and consumes nothing; the confirmed POST consumes the token once.
  * - The bind is one conditional update, so two racing claims leave exactly one winner.
  *
@@ -57,6 +60,7 @@ export type GroupClaimStore = {
 
 export type ClaimRefusal =
   | "allocation_not_found"
+  | "allocation_ambiguous"
   | "not_paid"
   | "account_unavailable"
   | "email_mismatch"
@@ -93,6 +97,36 @@ const lookupToken = async (token: string, store: GroupClaimStore, now: Date) => 
 /** GET / the deep link: resolve the allocation for display. Nothing is consumed or bound. */
 export async function readAllocationForToken(token: string, deps: { store: GroupClaimStore; now: Date }): Promise<{ ok: true; allocationId: number; allocationUuid?: string } | { ok: false; code: ClaimRefusal }> {
   return lookupToken(token, deps.store, deps.now);
+}
+
+/**
+ * Resolve the caller's own seat by their exact verified aliases alone, for the token-free path:
+ * the candidate signed in on another device, cleared storage, or arrived through the sign-in
+ * return. Every rule the confirmed claim enforces is applied here first, so the screen never
+ * offers a button that can only fail: a store row for an address the caller does not own is
+ * ignored, only paid or already-claimed seats answer, the buyer is refused, and a seat another
+ * person holds is refused. Two matching seats are never guessed between: the link decides.
+ */
+export async function readAllocationForCaller(caller: ClaimCaller, deps: { store: GroupClaimStore }): Promise<{ ok: true; allocationId: number; allocationUuid?: string } | { ok: false; code: ClaimRefusal }> {
+  const aliases = [...new Set(caller.verifiedEmails.map(normalizeClaimEmail).filter(Boolean))];
+  if (aliases.length === 0) return deny("allocation_not_found");
+
+  const rows = await Promise.all(aliases.map(alias => deps.store.findAllocationByEmail(alias)));
+  const seats = new Map<number, GroupAllocationFacts>();
+  for (const row of rows) {
+    if (!row) continue;
+    if (!aliases.includes(normalizeClaimEmail(row.recipientEmail))) continue;
+    if (row.status !== "paid" && row.status !== "claimed") continue;
+    seats.set(row.id, row);
+  }
+
+  if (seats.size === 0) return deny("allocation_not_found");
+  if (seats.size > 1) return deny("allocation_ambiguous");
+
+  const [seat] = [...seats.values()];
+  if (seat.buyerUserId === caller.userId) return deny("buyer_cannot_claim");
+  if (seat.canonicalPersonId != null && seat.canonicalPersonId !== caller.canonicalPersonId) return deny("already_claimed");
+  return { ok: true, allocationId: seat.id, ...(seat.allocationUuid ? { allocationUuid: seat.allocationUuid } : {}) };
 }
 
 /**
