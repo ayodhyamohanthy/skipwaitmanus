@@ -60,6 +60,29 @@ describe("reviewer sign-in", () => {
     const res = await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1");
     expect(res.status).toBe(200); expect(m.updates).toContainEqual({ role: "admin" });
   });
+  // QA-admin-demo-access (D-542): the production admin QA demo needs both the release switch and the hash
+  // derived by the protected reset from the owner's secret; missing either one refuses and grants nothing.
+  it("refuses the admin demo with the switch on but no derived hash, and with a hash but the switch off", async () => {
+    vi.stubEnv("REVIEWER_ALLOW_ADMIN", "true");
+    vi.stubEnv("REVIEWER_ADMIN_PASSWORD_HASH", "");
+    expect((await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1")).status).toBe(401);
+    expect(m.createSessionToken).not.toHaveBeenCalled();
+    expect(m.updates).not.toContainEqual({ role: "admin" });
+    vi.stubEnv("REVIEWER_ALLOW_ADMIN", "");
+    expect((await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1")).status).toBe(401);
+    expect(m.updates).not.toContainEqual({ role: "admin" });
+  });
+  it("signs in only the fixed admin demo identity and never makes the founder an admin demo", async () => {
+    vi.stubEnv("REVIEWER_ALLOW_ADMIN", "true");
+    const res = await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ signedIn: true, role: "admin", redirectTo: "/admin" });
+    expect(m.resolve).toHaveBeenCalledWith(expect.objectContaining({ provider: "reviewer", subject: "admin@reviewer.skipwait.me", email: "admin@reviewer.skipwait.me" }));
+    expect(m.updates).toEqual([{ role: "admin" }]);
+    for (const email of ["ayodhya@skipwait.me", "admin@skipwait.me"]) {
+      expect((await post(app(), email, "admin-pass-1")).status).toBe(401);
+    }
+  });
   it("rate limits repeated failures", async () => {
     const a = app(); let last = 0;
     for (let i = 0; i < 9; i++) last = (await post(a, "seeker@reviewer.skipwait.me", "bad" + i)).status;

@@ -14,7 +14,8 @@ import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
-import { jobLinkPreviewSchema, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
+import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
 function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React.ReactNode }) {
@@ -26,7 +27,17 @@ function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React
   );
 }
 
+const COMPANY_DOMAIN_SHAPE = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+/** A preview reason as one sentence ending in punctuation, or empty when there is none. */
+function sentence(value: string | undefined): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return "";
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 export default function GoalStart() {
+  useGoalPageTitle("start");
   const [, go] = useLocation();
   const { isSignedIn, getToken } = useAuth();
   const referralParams = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
@@ -51,7 +62,6 @@ export default function GoalStart() {
   useEffect(() => { if (targetUrl) saveReferralDraft({ name, targetUrl }); }, [name, targetUrl]);
   const clearAndStartNew = async () => { if (isSignedIn) { const token = await getToken(); const response = await fetch("/api/documents/draft", { method: "DELETE", credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) { setPreviewError("We could not clear the saved resume. Try again."); return; } } await clearPendingResumeFiles().catch(() => undefined); clearReferralDraft(); localStorage.removeItem("bridge-target-url"); localStorage.removeItem("bridge-target-compensation"); localStorage.removeItem("bridge-seeker-attachments"); localStorage.removeItem("skipwait-job-source"); setTargetUrl(""); setDraftSavedAt(0); setPreview(undefined); setPreviewError(""); };
   const draftAge = draftSavedAt ? (() => { const minutes = Math.max(0, Math.floor((Date.now() - draftSavedAt) / 60000)); return minutes < 1 ? "just now" : minutes < 60 ? `${minutes}m ago` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`; })() : "";
-  const fromSampleRole = typeof window !== "undefined" && window.localStorage.getItem("skipwait-job-source") === "sample";
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     const controller = new AbortController();
@@ -64,11 +74,16 @@ export default function GoalStart() {
     const timer = setTimeout(async () => {
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl }), signal: controller.signal });
+        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl, source: previewSourceLabel(), step: "landing_link_valid" }), signal: controller.signal });
         const payload = response.ok ? jobLinkPreviewSchema.safeParse(await response.json()) : null;
         if (requestId !== requestIdRef.current) return;
-        if (payload?.success && payload.data.canonicalUrl === expectedCanonical) setPreview(payload.data);
-        else setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
+        if (payload?.success && payload.data.canonicalUrl === expectedCanonical) {
+          setPreview(payload.data);
+          // BUG-3329: prefill a hosted link's exact-name company suggestion; the seeker confirms it
+          // with Continue (or changes the domain). Nothing is routed without that confirmation.
+          const suggested = payload.data.companySuggestion?.domain?.trim().toLowerCase() ?? "";
+          if (suggested && COMPANY_DOMAIN_SHAPE.test(suggested)) setConfirmedDomain(suggested);
+        } else setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
       } catch {
         if (requestId === requestIdRef.current) setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
       } finally {
@@ -85,8 +100,11 @@ export default function GoalStart() {
   // for the company domain here. The server re-resolves the employer on send
   // and refuses to notify anyone when it cannot, so no request reaches the
   // wrong employer.
-  const domainLooksValid = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(confirmedDomain.trim());
-  const previewNeedsDomain = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl) && (preview.employerConfidence === "ambiguous" || (preview.status === "unreachable" && !previewHasSafeEmployer)));
+  const domainLooksValid = COMPANY_DOMAIN_SHAPE.test(confirmedDomain.trim());
+  const previewIsCurrent = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl));
+  const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
+  const previewReason = preview ? sentence(preview.reason) : "";
+  const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
   const previewOk = Boolean(validTargetUrl && !(previewNeedsDomain && !domainLooksValid));
   // The preview service can fail (offline, rate limit, provider outage) while
   // the link itself is fine. Fall back to the reviewed static employer match
@@ -108,7 +126,7 @@ export default function GoalStart() {
 
           {draftSavedAt && targetUrl ? (
             <p className="mt-6 flex flex-wrap items-center justify-between gap-3 text-g-meta text-g-ink-2">
-              <span>Draft saved on this device · {draftAge}{fromSampleRole ? " · From Sample role" : ""}</span>
+              <span>Draft saved on this device · {draftAge}</span>
               <GoalButton variant="ghost" size="sm" flush onClick={() => { void clearAndStartNew(); }}>Clear and start new</GoalButton>
             </p>
           ) : null}
@@ -138,8 +156,14 @@ export default function GoalStart() {
 
           {previewNeedsDomain ? (
             <div className="mt-3">
-              <GoalField label="Company domain" htmlFor="goal-start-domain" help="The link matches several companies. Name the employer's domain so the right team gets it.">
-                <GoalTextInput id="goal-start-domain" value={confirmedDomain} onChange={event => setConfirmedDomain(event.target.value)} placeholder="company.com" />
+              <GoalField
+                label="Company domain"
+                htmlFor="goal-start-domain"
+                help={companySuggestion
+                  ? `Suggested from the company named in the link. Change it if this isn't ${companySuggestion.name}.`
+                  : "The link matches several companies. Name the employer's domain so the right team gets it."}
+              >
+                <GoalTextInput id="goal-start-domain" value={confirmedDomain} onChange={event => setConfirmedDomain(event.target.value)} placeholder={companySuggestion?.domain ?? "company.com"} />
               </GoalField>
             </div>
           ) : null}
@@ -147,12 +171,16 @@ export default function GoalStart() {
           {previewing ? <p className="mt-3 text-g-meta text-g-ink-3">Checking the link…</p> : null}
 
           {preview ? (
-            <StatusLine tone={preview.companyDomain ? "pass" : "warn"}>
+            <StatusLine tone={preview.companyDomain && !(preview.catalogListed === true && preview.status === "unreachable") ? "pass" : "warn"}>
               {preview.status === "unreachable" && previewHasSafeEmployer
-                ? <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
+                ? preview.catalogListed === true
+                  ? <>Company identified as {preview.companyName || preview.companyDomain}; this role is no longer listed.</>
+                  : <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
                 : preview.companyDomain
-                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && preview.fetched !== false ? <> · {preview.roleTitle}</> : null}</>
-                  : <>{preview.reason} {preview.recoveryAction}</>}
+                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && (preview.fetched !== false || preview.catalogListed === true) ? <> · {preview.roleTitle}</> : null}</>
+                  : companySuggestion
+                    ? <>{previewReason}{previewReason ? " " : ""}Is this {companySuggestion.name}?</>
+                    : <>{preview.reason} {preview.recoveryAction}</>}
             </StatusLine>
           ) : null}
           {reviewedEmployer && !preview ? (

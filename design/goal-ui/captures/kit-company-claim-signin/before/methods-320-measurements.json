@@ -1,0 +1,178 @@
+{
+  "state": "methods",
+  "width": 320,
+  "height": 740,
+  "paths": {
+    "full": "before/methods-320-page.png",
+    "panel": "before/methods-320-panel.png",
+    "initialViewport": "before/methods-320-initial-viewport.png"
+  },
+  "initialScroll": {
+    "x": 0,
+    "y": 0
+  },
+  "viewport": {
+    "width": 320,
+    "height": 740
+  },
+  "scroll": {
+    "x": 0,
+    "y": 769
+  },
+  "pageHeight": 1563,
+  "horizontalOverflowPx": 0,
+  "panelRect": {
+    "x": 20,
+    "y": 92.64,
+    "width": 280,
+    "height": 554.56,
+    "pageY": 861.64
+  },
+  "paragraphs": [
+    {
+      "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+      "className": "",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "New to skipwait.me? Create a free account",
+      "className": "auth-new",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    }
+  ],
+  "alert": null,
+  "controls": [
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "GContinue with Google",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 169.81,
+        "width": 280,
+        "height": 54,
+        "pageY": 938.81
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "MContinue with Microsoft",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 235.81,
+        "width": 280,
+        "height": 54,
+        "pageY": 1004.81
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Continue with GitHub",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 301.81,
+        "width": 280,
+        "height": 54,
+        "pageY": 1070.81
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "inContinue with LinkedIn",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 367.81,
+        "width": 280,
+        "height": 54,
+        "pageY": 1136.81
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "SContinue with Slack",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 433.81,
+        "width": 280,
+        "height": 54,
+        "pageY": 1202.81
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Continue with email",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 524.81,
+        "width": 280,
+        "height": 54,
+        "pageY": 1293.81
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Create a free account",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 74.41,
+        "y": 611.2,
+        "width": 171.17,
+        "height": 36,
+        "pageY": 1380.2
+      },
+      "focused": false
+    }
+  ],
+  "overflowElements": []
+}

@@ -32,6 +32,56 @@ describe("opportunity target URL", () => {
   it("rejects a redirect outside the verified company",async()=>{const fetcher=vi.fn(async()=>({canonicalUrl:"https://google.com/phish",body:""}));await expect(validateOpportunityTargetUrl("https://acme.com/jobs/1","acme.com",async()=>"acme.com",fetcher)).rejects.toThrow(/redirected outside/);});
 });
 
+describe("opportunity links for a listed company family", () => {
+  const family = ["acme.com", " ACME.IO "] as const;
+  const direct = "https://careers.acme.io/jobs/1";
+  const hosted = "https://jobs.lever.co/acme/1";
+  beforeEach(() => { dns.lookup.mockReset(); dns.lookup.mockImplementation(defaultLookup); });
+
+  it("allows a sibling's careers host and resolves the canonical redirect within the family", async () => {
+    const final = "https://acme.com/jobs/1";
+    const resolve = vi.fn(async () => "acme.com");
+    const fetcher = vi.fn(async () => ({ canonicalUrl: `${final}/#apply`, body: "" }));
+    await expect(validateOpportunityTargetUrl(direct, family, resolve, fetcher)).resolves.toBe(final);
+    expect(fetcher).toHaveBeenCalledWith(direct);
+    expect(resolve).toHaveBeenCalledWith(final);
+  });
+
+  it("requires exact employer proof on direct and hosted links", async () => {
+    for (const url of [direct, hosted]) {
+      await expect(validateOpportunityTargetUrl(url, family, async () => " Acme.io ", publicFetch)).resolves.toBe(url);
+      for (const employer of [undefined, "other.com", "staff.acme.io"]) {
+        await expect(validateOpportunityTargetUrl(url, family, async () => employer, publicFetch)).rejects.toThrow(/verified company/);
+      }
+    }
+  });
+
+  it("keeps the original and redirected host checks independent of employer proof", async () => {
+    const unrelated = "https://acme.io.example.org/jobs/1";
+    const fetcher = vi.fn(async () => ({ canonicalUrl: unrelated, body: "" }));
+    const resolve = vi.fn(async () => "acme.com");
+    await expect(validateOpportunityTargetUrl(unrelated, family, resolve, fetcher)).rejects.toThrow(/must belong/);
+    expect(fetcher).not.toHaveBeenCalled();
+    await expect(validateOpportunityTargetUrl(direct, family, resolve, fetcher)).rejects.toThrow(/redirected outside/);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("checks public DNS again after a redirect to a listed sibling", async () => {
+    dns.lookup.mockResolvedValueOnce(PUBLIC_ANSWERS).mockResolvedValue(answers("10.0.0.5"));
+    const fetcher = async () => ({ canonicalUrl: direct, body: "" });
+    await expect(validateOpportunityTargetUrl("https://acme.com/jobs/1", family, async () => "acme.io", fetcher)).rejects.toThrow(/public internet host/);
+  });
+
+  it("keeps legacy filtering synchronous and limited to company hosts and recognized platforms", () => {
+    expect(isLegacyOpportunityUrlSafe(direct, family)).toBe(true);
+    expect(isLegacyOpportunityUrlSafe(hosted, family)).toBe(true);
+    expect(isLegacyOpportunityUrlSafe("https://acme.io.example.org/jobs/1", family)).toBe(false);
+    expect(isLegacyOpportunityUrlSafe("http://acme.io/jobs/1", family)).toBe(false);
+    expect(isLegacyOpportunityUrlSafe(direct, [])).toBe(false);
+    expect(dns.lookup).not.toHaveBeenCalled();
+  });
+});
+
 describe("public internet host gate", () => {
   beforeEach(() => { dns.lookup.mockReset(); dns.lookup.mockImplementation(defaultLookup); });
 

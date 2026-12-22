@@ -2,7 +2,7 @@ import { z } from "zod";
 import { bandedAskQuoteSchema, sameAcceptedAskCost } from "../shared/acceptedAskCost.ts";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "../shared/referrerAccess.ts";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests.ts";
-import { ORIGIN } from "./live-qa-signed-in.mjs";
+import { ACCOUNTS, ORIGIN } from "./live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY, identityProblem, ledgerFor, moneyProblems, seekerRequests } from "./liveQaJourneyContracts.mjs";
 
 export const VIEWPORTS = Object.freeze([{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 900 }]);
@@ -55,6 +55,9 @@ const bodySchema = z.strictObject({
   expectedCost: bandedAskQuoteSchema.shape.acceptedCost,
   confirmedCompanyDomain: z.literal(SANDBOX_COMPANY.domain).optional(), workItemIds: z.array(id).max(0).optional(),
   fastTrackCode: z.string().min(1).optional(), fastTrackCompanySlug: z.literal(SANDBOX_COMPANY.slug).optional(), fastTrackAlias: z.string().min(1).optional(),
+  // FIRSTVISIT-packet-contact (§2.8): the composer prefills the demo seeker's own sign-in email; only that email is admitted.
+  contactEmail: z.literal(ACCOUNTS.seeker.email).optional(),
+  contactPhone: z.string().trim().min(1).max(40).optional(), contactLinkedIn: z.string().trim().min(1).max(500).optional(),
 });
 const mutable = new Set(["pending", "approved"]);
 export function freeQuote(value) {
@@ -97,7 +100,8 @@ export function allowMutation({ audience, email, method, pathname, body, key, ro
   if (audience !== "referrer") return false;
   return match[2] === "step-back" ? row.status === "approved"
     : match[2] === "one-click-review" && row.status === "pending"
-      && body?.decision === "approved" && body?.ethicsConfirmed === true && Object.keys(body).length === 2;
+      // D-511: the demo referrer has never worked with the demo seeker, so its only honest answer is a profile match.
+      && body?.decision === "approved" && body?.ethicsConfirmed === true && body?.vouchBasis === "profile_match" && Object.keys(body).length === 3;
 }
 export function stepResult(step, width, route, action, assertion) {
   return stepSchema.parse({ route: `${route}#${step}`, step, width, audience: "seeker", action, assertion, status: null, captures: [], snapshots: [], fails: [] });
@@ -118,6 +122,21 @@ export function completenessProblems(summary) {
 }
 export function quotedDebitProblems({ quote, displayed, requestId, entries, refunded = false }) {
   return [...displayedQuoteProblems(displayed, quote), ...moneyProblems({ requestId, entries, expect: { spend: true, refund: refunded } })];
+}
+/** BUG-2671: the directory list carries no availability badge (D-176), so an uncovered
+ * company is proven only by its own detail read; a bounded scan never assumes one. */
+export const UNCOVERED_COMPANY_SCAN_LIMIT = 20;
+export async function findUncoveredCompany(companies, readCompany) {
+  const slugs = Array.from(new Set((Array.isArray(companies) ? companies : [])
+    .map(company => company?.slug)
+    .filter(slug => typeof slug === "string" && /^[-a-z0-9]+$/.test(slug))))
+    .slice(0, UNCOVERED_COMPANY_SCAN_LIMIT);
+  for (const slug of slugs) {
+    let detail;
+    try { detail = (await readCompany(slug))?.company; } catch { continue; }
+    if (detail?.slug === slug && detail?.referrerPresence === "none") return detail;
+  }
+  return undefined;
 }
 /** Reconcile after an uncertain write, never send it twice; report response loss even if final state is correct. */
 export async function cleanupOwned(io, state) {

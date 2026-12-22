@@ -1,14 +1,15 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
-import { workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts } from "../drizzle/schema";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts, workEmailOtpSends } from "../drizzle/schema";
 import { getDb, isWorkEmailDomain } from "./db";
-import { sendTransactionalEmail } from "./emailDelivery";
+import { isHardBounceDelivery, sendTransactionalEmail } from "./emailDelivery";
+import { sandboxEmailRecipientDomain, type SandboxEmailTransportConfig } from "./sandboxEmailTransport";
 import { EMAIL_SIGN_IN_LINK_ENABLED, emailSignInLink } from "../shared/emailSignIn";
 import { captureServerError } from "./sentry";
 import { resolve4, resolveMx } from "node:dns/promises";
 
-/** `seeker` names the plane that asked, so a D-406 sign-in link finishes on the right verify endpoint. */
-export type WorkEmailOtpDeliveryInput = { to: string; code: string; seeker?: boolean };
+/** `seeker` names the plane that asked, so a D-406 sign-in link finishes on the right verify endpoint. `confirmCompany` sends the D-494 day-25 / renewal confirm email instead. `returnTo` is the validated seeker page the emailed link returns to (D-1101). */
+export type WorkEmailOtpDeliveryInput = { to: string; code: string; seeker?: boolean; confirmCompany?: string; returnTo?: string };
 export type WorkEmailOtpSendResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "rate_limited" | "invalid_email" | "invalid_domain"; retryAfterSeconds?: number };
 /** The answer to a code check (P0-email-code-server, D-491). Only `ok` signs in; a rate-limited check is never a wrong code. */
 export type OtpVerifyResult =
@@ -18,14 +19,35 @@ export type OtpVerifyResult =
   | { status: "locked"; retryAfterSeconds: number; lockedUntil: Date };
 /** Which sign-in asked: seeker code (`s`), referrer work-email login (`r`), or a work-email code inside the portal (`w`). */
 export type OtpSendPlane = "s" | "r" | "w";
-/** One line per code email sent (D-491 (6)): no email address, code or link. */
-export type OtpSendLine = { event: "otp_send"; plane: OtpSendPlane; latencyMs: number; outcome: "sent" | "not_configured" | "delivery_failed" | "suppressed"; requestId?: string };
+/** One line per code email sent (D-491 (6)): no email address, code or link. `addressHash` is the OTP tables' own one-way fingerprint. */
+export type OtpSendLine = { event: "otp_send"; plane: OtpSendPlane; latencyMs: number; outcome: "sent" | "not_configured" | "delivery_failed" | "suppressed"; requestId?: string; addressHash?: string };
+/** What a report reads back for one send: no address, no code, no link. */
+export type OtpSendRow = { id: number; event: string; plane: string; latencyMs: number; outcome: string; requestId: string | null; addressHash: string | null; createdAt: Date };
+/** Writes one send line to the database so it can be queried (P0-email-code-server). Never throws: the record never changes the answer. */
+export async function recordOtpSend(line: OtpSendLine): Promise<void> {
+  try {
+    const db = await getDb(); if (!db) return;
+    await db.insert(workEmailOtpSends).values({
+      event: line.event, plane: line.plane, latencyMs: Math.max(0, Math.round(line.latencyMs)), outcome: line.outcome,
+      requestId: line.requestId ?? null, addressHash: line.addressHash ?? null,
+    });
+  } catch { /* a missed record never changes the answer */ }
+}
+/** Newest send lines first, for the report that closes the row. An absent database reads as no rows, never an error. */
+export async function readOtpSendRows(options: { limit?: number } = {}): Promise<OtpSendRow[]> {
+  const db = await getDb(); if (!db) return [];
+  const limit = Math.min(Math.max(Math.floor(options.limit ?? 20), 1), 200);
+  const rows = await db.select().from(workEmailOtpSends).orderBy(desc(workEmailOtpSends.createdAt)).limit(limit);
+  return rows as OtpSendRow[];
+}
 const SLOW_SEND_MS = 5_000;
 /** Writes the send line and reports a slow or failed send to Sentry with the same fields. */
-export function reportOtpSend(line: OtpSendLine, sinks: { log?: (text: string) => void; capture?: (error: Error, context: Record<string, unknown>) => void } = {}): void {
+export function reportOtpSend(line: OtpSendLine, sinks: { log?: (text: string) => void; capture?: (error: Error, context: Record<string, unknown>) => void; record?: (line: OtpSendLine) => void } = {}): void {
   const log = sinks.log ?? (text => console.info(text));
   const capture = sinks.capture ?? captureServerError;
   log(JSON.stringify(line));
+  // P0-email-code-server: a line nobody can query is not observability. The console keeps the live tail; the row is what a report reads back.
+  try { (sinks.record ?? (written => { void recordOtpSend(written); }))(line); } catch { /* the record never changes the answer */ }
   // An address that never receives mail (the demo reviewer accounts) is not a provider failure.
   if (line.outcome === "suppressed") return;
   if (line.outcome !== "sent") capture(new Error("Sign-in code email was not sent"), { ...line });
@@ -41,9 +63,13 @@ export { OtpLockedError, OTP_RESEND_COOLDOWN_SECONDS, OTP_LOCK_AFTER_FAILURES, O
 // A whole IP (for example a shared office) is only locked by a much larger spray of failures.
 const OTP_IP_LOCK_AFTER_FAILURES = 30;
 export type WorkEmailOtpDependencies = {
-  sendEmail?: (input: WorkEmailOtpDeliveryInput) => Promise<{ sent: boolean; reason: string; requestId?: string }>;
+  sendEmail?: (input: WorkEmailOtpDeliveryInput) => Promise<{ sent: boolean; reason: string; providerStatus?: number; requestId?: string }>;
   now?: () => number;
   logSend?: (line: OtpSendLine) => void;
+  /** D-494: called when delivery to a work address hard-bounces or is suppressed, so that session goes stale at once. */
+  onHardBounce?: (email: string) => Promise<void>;
+  /** QA-sandbox-email-transport (D-516): server-controlled only; asks the sink's domain for an admitted fixed account. */
+  sandboxTransport?: SandboxEmailTransportConfig;
 };
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -211,11 +237,14 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
     return nowLocked ? locked(nowLocked) : { status: "wrong" };
   }
   return {
-    async sendCode(rawEmail: string, context: { ip?: string; seeker?: boolean; plane?: OtpSendPlane } = {}): Promise<WorkEmailOtpSendResult> {
+    async sendCode(rawEmail: string, context: { ip?: string; seeker?: boolean; plane?: OtpSendPlane; confirmCompany?: string; returnTo?: string } = {}): Promise<WorkEmailOtpSendResult> {
       const email = rawEmail.trim().toLowerCase();
       if (!isValidOtpLoginEmail(email, { seeker: context.seeker })) return { sent: false, reason: "invalid_email" };
       const domain = email.slice(email.lastIndexOf("@") + 1);
-      if (!(await hasDeliverableMailDomain(domain))) return { sent: false, reason: "invalid_domain" };
+      // D-516: an admitted fixed sandbox account uses the derived sink's domain for the MX/A check; every
+      // ordinary recipient keeps its own domain (reviewer mail still has no mail domain and never sends).
+      const deliveryDomain = sandboxEmailRecipientDomain(email, dependencies.sandboxTransport) ?? domain;
+      if (!(await hasDeliverableMailDomain(deliveryDomain))) return { sent: false, reason: "invalid_domain" };
       const db = await getDb(); if (!db) return { sent: false, reason: "not_configured" };
       if (!sendEmail) return { sent: false, reason: "not_configured" };
       const timestamp = now();
@@ -238,13 +267,16 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
       }
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       const startedAt = now();
-      const delivery: { sent: boolean; reason: string; requestId?: string } = await sendEmail({ to: email, code, ...(context.seeker ? { seeker: true } : {}) }).catch(() => ({ sent: false, reason: "delivery_failed" }));
+      const delivery: { sent: boolean; reason: string; providerStatus?: number; requestId?: string } = await sendEmail({ to: email, code, ...(context.seeker ? { seeker: true } : {}), ...(context.confirmCompany ? { confirmCompany: context.confirmCompany } : {}), ...(context.seeker && context.returnTo ? { returnTo: context.returnTo } : {}) }).catch(() => ({ sent: false, reason: "delivery_failed" }));
       const outcome: OtpSendLine["outcome"] = delivery.sent ? "sent" : delivery.reason === "not_configured" ? "not_configured" : delivery.reason === "suppressed" ? "suppressed" : "delivery_failed";
       try {
-        logSend({ event: "otp_send", plane: context.plane ?? (context.seeker ? "s" : "r"), latencyMs: Math.max(0, now() - startedAt), outcome, ...(delivery.requestId ? { requestId: delivery.requestId } : {}) });
+        logSend({ event: "otp_send", plane: context.plane ?? (context.seeker ? "s" : "r"), latencyMs: Math.max(0, now() - startedAt), outcome, addressHash: workEmailStorageKeys(email).write, ...(delivery.requestId ? { requestId: delivery.requestId } : {}) });
       } catch { /* the send line never changes the answer */ }
       if (!delivery.sent) {
         try { await refundLimits(db, perEmail, timestamp); } catch { /* a missed refund only shortens the person's allowance */ }
+        if (!context.seeker && isHardBounceDelivery({ sent: delivery.sent, reason: outcome === "suppressed" ? "suppressed" : "delivery_failed", ...(delivery.providerStatus === undefined ? {} : { providerStatus: delivery.providerStatus }) })) {
+          try { await (dependencies.onHardBounce ?? (async () => undefined))(email); } catch { /* the send answer never changes on a bounce record */ }
+        }
         return { sent: false, reason: outcome === "not_configured" ? "not_configured" : "delivery_failed" };
       }
       await db.insert(workEmailOtpCodes).values({ email: workEmailStorageKeys(email).write, codeHash: hashCode(email, code), expiresAt: new Date(now() + CODE_TTL_MS), attempts: 0, createdAt: new Date(now()) });
@@ -300,7 +332,7 @@ function signInLinkOrigin(): string {
 export function signInEmailMessage(input: WorkEmailOtpDeliveryInput, options: { enabled?: boolean; origin?: string } = {}): { subject: string; text: string; html?: string } {
   const base = otpEmailMessage(input.code);
   if (!(options.enabled ?? EMAIL_SIGN_IN_LINK_ENABLED)) return base;
-  const link = emailSignInLink(options.origin ?? signInLinkOrigin(), { email: input.to, code: input.code, plane: input.seeker ? "s" : "r" });
+  const link = emailSignInLink(options.origin ?? signInLinkOrigin(), { email: input.to, code: input.code, plane: input.seeker ? "s" : "r", ...(input.seeker && input.returnTo ? { returnTo: input.returnTo } : {}) });
   return {
     subject: `${input.code} is your skipwait.me sign-in code`,
     text: `Your skipwait.me sign-in code is ${input.code}. It expires in 10 minutes and works once.\n\nOr sign in with one click:\n${link}\n\nIf you did not request it, ignore this email - nothing changes.`,
@@ -310,4 +342,25 @@ export function signInEmailMessage(input: WorkEmailOtpDeliveryInput, options: { 
       + `<p style="color:#555">The code and link expire in 10 minutes and work once. If you did not request this, ignore this email - nothing changes.</p>`,
   };
 }
-export const workEmailOtpService = createWorkEmailOtpService({ sendEmail: async input => sendTransactionalEmail({ to: input.to, ...signInEmailMessage(input) }) });
+/**
+ * D-494 day-25 / renewal confirm email: "Still at <Company>? Tap to confirm." It carries the same D-406 one-click
+ * link (email, code and plane r in the fragment) plus the code, so tapping it or entering the code renews the
+ * 30-day work-email window without asking the person to sign in again on this screen.
+ */
+export function workEmailConfirmMessage(to: string, code: string, company: string, options: { origin?: string } = {}): { subject: string; text: string; html?: string } {
+  const companyName = company.trim() || "your company";
+  const link = emailSignInLink(options.origin ?? signInLinkOrigin(), { email: to, code, plane: "r" });
+  const subject = `Still at ${companyName}? Tap to confirm.`;
+  return {
+    subject,
+    text: `Still at ${companyName}? Confirm your work email for skipwait.me.\n\nTap to confirm:\n${link}\n\nOr enter this code: ${code}\n\nThe link and code expire in 10 minutes and work once. If you have left ${companyName}, ignore this email.`,
+    html: `<p>Still at ${escapeHtml(companyName)}? Confirm your work email for skipwait.me.</p>`
+      + `<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#0a0a0a;color:#ffffff;border-radius:8px;text-decoration:none">Confirm you still work at ${escapeHtml(companyName)}</a></p>`
+      + `<p>Or enter this code: <strong style="font-size:20px;letter-spacing:3px">${code}</strong></p>`
+      + `<p style="color:#555">The link and code expire in 10 minutes and work once. If you have left ${escapeHtml(companyName)}, ignore this email.</p>`,
+  };
+}
+export const workEmailOtpService = createWorkEmailOtpService({
+  sendEmail: async input => sendTransactionalEmail({ to: input.to, ...(input.confirmCompany ? workEmailConfirmMessage(input.to, input.code, input.confirmCompany) : signInEmailMessage(input)) }),
+  onHardBounce: async email => { try { const { recordWorkEmailBouncedByEmail } = await import("./db"); await recordWorkEmailBouncedByEmail(email); } catch { /* bounce recording never changes the send answer */ } },
+});

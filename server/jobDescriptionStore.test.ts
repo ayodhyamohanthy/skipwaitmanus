@@ -108,7 +108,8 @@ describe("job description read-only store", () => {
   });
 
   it.each([
-    { provider: "workday" }, { provider: "Greenhouse" }, { provider: "x".repeat(21) },
+    // SEARCH-jobs-workday: workday is a catalog provider now, so the unsupported name here is one no adapter reads.
+    { provider: "icims" }, { provider: "Greenhouse" }, { provider: "x".repeat(21) },
     { provider: null }, { companyName: "" }, { companyName: "企".repeat(161) },
     { companyName: null }, { privateEmail: "private@example.test" }, { html: "<script>bad()</script>" },
   ])("rejects unsupported providers, invalid company names and unknown row keys: %j", async change => {

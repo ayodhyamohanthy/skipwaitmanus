@@ -4,7 +4,9 @@ import { resolveMx } from "node:dns/promises";
 import { drizzle } from "drizzle-orm/mysql2";
 import type { Pool } from "mysql2/promise";
 import { getDb } from "./db";
-import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, limiterKey, otpEmailMessage, reportOtpSend } from "./workEmailOtp";
+import { workEmailStorageKeys } from "./workEmailKey";
+import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, limiterKey, otpEmailMessage, reportOtpSend, signInEmailMessage, workEmailConfirmMessage } from "./workEmailOtp";
+import { parseEmailSignInHash } from "../shared/emailSignIn";
 
 vi.mock("./db", async () => {
   const { isCorporateEmailDomain } = await import("../shared/const");
@@ -24,6 +26,10 @@ function connectedDatabase() {
   vi.mocked(getDb).mockResolvedValue(db);
   return { query, db };
 }
+
+/** The code row's own insert, told apart from the send record's insert (P0-email-code-server writes one per send). */
+const codeInserts = (query: ReturnType<typeof connectedDatabase>["query"]) =>
+  query.mock.calls.filter(call => String(call[0]?.sql ?? "").includes("workEmailOtpCodes"));
 
 describe("work email OTP validation", () => {
   it("accepts only plausible company addresses and rejects malformed or consumer ones", () => {
@@ -65,10 +71,46 @@ describe("work email OTP message", () => {
   });
 });
 
+// D-1101: the seeker's emailed link carries the page that asked for sign-in; referrer and confirm links stay unchanged.
+describe("D-1101 sign-in email returnTo", () => {
+  const linkIn = (text: string) => text.match(/https?:\/\/\S+/)?.[0] ?? "";
+
+  it("puts a seeker returnTo in the link query and leaves the fragment unchanged", () => {
+    const message = signInEmailMessage({ to: "ana@gmail.com", code: "123456", seeker: true, returnTo: "/ask" }, { enabled: true, origin: "https://skipwait.me" });
+    const url = new URL(linkIn(message.text));
+    expect(url.search).toBe("?returnTo=%2Fask");
+    expect(parseEmailSignInHash(url.hash)).toEqual({ email: "ana@gmail.com", code: "123456", plane: "s" });
+    expect(message.html).toContain(linkIn(message.text).replace(/&/g, "&amp;"));
+  });
+
+  it("keeps the referrer link and the D-494 confirm link byte-identical without a returnTo", () => {
+    const referrer = signInEmailMessage({ to: "ref@acme.com", code: "654321" }, { enabled: true, origin: "https://skipwait.me" });
+    expect(linkIn(referrer.text)).toBe("https://skipwait.me/sign-in#email-link&e=ref%40acme.com&c=654321&p=r");
+    const withReturnTo = signInEmailMessage({ to: "ref@acme.com", code: "654321", returnTo: "/ask" }, { enabled: true, origin: "https://skipwait.me" });
+    expect(linkIn(withReturnTo.text)).toBe(linkIn(referrer.text));
+    const confirm = workEmailConfirmMessage("ref@acme.com", "654321", "Acme", { origin: "https://skipwait.me" });
+    expect(linkIn(confirm.text)).toBe(linkIn(referrer.text));
+  });
+
+  it("threads the seeker returnTo through sendCode to the sender", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    await createWorkEmailOtpService({ sendEmail, now: () => 1_900_000_000_000 }).sendCode("ana@gmail.com", { seeker: true, returnTo: "/ask" });
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ana@gmail.com", seeker: true, returnTo: "/ask" }));
+  });
+
+  it("never forwards a returnTo on the referrer plane", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    await createWorkEmailOtpService({ sendEmail, now: () => 1_900_000_000_000 }).sendCode("ref@acme.com", { returnTo: "/ask" });
+    expect(sendEmail.mock.calls[0][0]).not.toHaveProperty("returnTo");
+  });
+});
+
 describe("work email OTP delivery", () => {
   it("stores a code when delivery succeeds after nine seconds", async () => {
     vi.useFakeTimers();
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(() => new Promise<{ sent: boolean; reason: string }>(resolve => {
       setTimeout(() => resolve({ sent: true, reason: "sent" }), 9_000);
@@ -76,7 +118,7 @@ describe("work email OTP delivery", () => {
     const pending = createWorkEmailOtpService({ sendEmail }).sendCode("ref@acme.com");
     await vi.advanceTimersByTimeAsync(9_000);
     expect(await pending).toEqual({ sent: true, reason: "sent" });
-    expect(insert).toHaveBeenCalledOnce();
+    expect(codeInserts(query)).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -102,33 +144,34 @@ describe("work email OTP delivery", () => {
   });
 
   it.each(["delivery_failed", "not_configured"])("does not store a code after %s", async reason => {
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(async () => ({ sent: false, reason }));
     expect(await createWorkEmailOtpService({ sendEmail }).sendCode("ref@acme.com")).toEqual({ sent: false, reason });
-    expect(insert).not.toHaveBeenCalled();
+    expect(codeInserts(query)).toHaveLength(0);
   });
 
   it("normalizes a rejected delivery promise without storing a code", async () => {
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(async () => { throw new Error("network unavailable"); });
     await expect(createWorkEmailOtpService({ sendEmail }).sendCode("ref@acme.com")).resolves.toEqual({ sent: false, reason: "delivery_failed" });
-    expect(insert).not.toHaveBeenCalled();
+    expect(codeInserts(query)).toHaveLength(0);
   });
 
   it("seeker send accepts a gmail address and stores the code, while the referrer plane still refuses it", async () => {
-    const { db } = connectedDatabase();
+    const { db, query } = connectedDatabase();
     const insert = vi.spyOn(db, "insert");
     const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
     const service = createWorkEmailOtpService({ sendEmail });
     await expect(service.sendCode("asha@gmail.com", { ip: "1.2.3.4", seeker: true })).resolves.toEqual({ sent: true, reason: "sent" });
     expect(sendEmail).toHaveBeenCalledWith({ to: "asha@gmail.com", code: expect.stringMatching(/^\d{6}$/), seeker: true });
-    expect(insert).toHaveBeenCalledOnce();
+    expect(codeInserts(query)).toHaveLength(1);
+    const storedAfterSeekerSend = codeInserts(query).length;
     sendEmail.mockClear(); insert.mockClear();
     await expect(service.sendCode("asha@gmail.com", { ip: "1.2.3.4" })).resolves.toEqual({ sent: false, reason: "invalid_email" });
     expect(sendEmail).not.toHaveBeenCalled();
-    expect(insert).not.toHaveBeenCalled();
+    expect(codeInserts(query)).toHaveLength(storedAfterSeekerSend);
   });
 
   it("seeker verify reaches the code store for a gmail address, referrer plane short-circuits it", async () => {
@@ -339,7 +382,7 @@ describe("sign-in email codes after the P0 (D-491)", () => {
     let clock = at;
     const sendEmail = vi.fn(async () => { clock += 1_234; return { sent: true, reason: "sent", requestId: "zm-req-1" }; });
     await createWorkEmailOtpService({ sendEmail, now: () => clock, logSend: line => lines.push(line) }).sendCode("asha@gmail.com", { ip: "198.51.100.7", seeker: true });
-    expect(lines).toEqual([{ event: "otp_send", plane: "s", latencyMs: 1_234, outcome: "sent", requestId: "zm-req-1" }]);
+    expect(lines).toEqual([{ event: "otp_send", plane: "s", latencyMs: 1_234, outcome: "sent", addressHash: workEmailStorageKeys("asha@gmail.com").write, requestId: "zm-req-1" }]);
     const code = (sendEmail.mock.calls[0] as unknown as [{ code: string }])[0].code;
     expect(JSON.stringify(lines)).not.toContain("asha");
     expect(JSON.stringify(lines)).not.toContain(code);
@@ -366,5 +409,91 @@ describe("sign-in email codes after the P0 (D-491)", () => {
     reportOtpSend({ event: "otp_send", plane: "s", latencyMs: 3, outcome: "suppressed" }, { log, capture });
     expect(log).toHaveBeenCalledOnce();
     expect(capture).not.toHaveBeenCalled();
+  });
+});
+
+// QA-sandbox-email-transport (D-516): only the exact admitted sandbox accounts use the derived sink's domain for
+// the MX/A check; the code email still carries the canonical recipient and ordinary deliverability is unchanged.
+describe("sandbox email transport delivery check (D-516)", () => {
+  const ON = { enabled: true, env: { TESTMAIL_NAMESPACE: "skipwaitqa" } };
+  const at = 1_900_000_000_000;
+  beforeEach(() => {
+    vi.mocked(resolveMx).mockImplementation(async domain => domain === "inbox.testmail.app" || domain === "acme.com" ? [{ exchange: `mx.${domain}`, priority: 10 }] : []);
+  });
+
+  it("checks the sink domain for the exact sandbox seeker and keeps the canonical recipient and code path", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    const service = createWorkEmailOtpService({ sendEmail, now: () => at, sandboxTransport: ON });
+    await expect(service.sendCode(" Seeker@Reviewer.SkipWait.Me ", { ip: "198.51.100.7", seeker: true, plane: "s" })).resolves.toEqual({ sent: true, reason: "sent" });
+    expect(vi.mocked(resolveMx)).toHaveBeenCalledWith("inbox.testmail.app");
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "seeker@reviewer.skipwait.me", seeker: true }));
+    expect(sendEmail.mock.calls[0]?.[0]?.code).toMatch(/^\d{6}$/);
+    expect(JSON.stringify(sendEmail.mock.calls)).not.toContain("inbox.testmail.app");
+    expect(JSON.stringify(sendEmail.mock.calls)).not.toContain("qa-");
+  });
+
+  it("admits the exact sandbox referrer through its own work-email shape check", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    const service = createWorkEmailOtpService({ sendEmail, now: () => at, sandboxTransport: ON });
+    await expect(service.sendCode("referrer@reviewer.skipwait.me", { ip: "198.51.100.7", plane: "r" })).resolves.toEqual({ sent: true, reason: "sent" });
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "referrer@reviewer.skipwait.me" }));
+  });
+
+  it("keeps the ordinary reviewer-domain refusal with the switch off, invalid namespace or another address", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    for (const sandboxTransport of [undefined, { enabled: false, env: { TESTMAIL_NAMESPACE: "skipwaitqa" } }, { enabled: true, env: { TESTMAIL_NAMESPACE: "Bad.Namespace" } }]) {
+      const service = createWorkEmailOtpService({ sendEmail, now: () => at, sandboxTransport });
+      await expect(service.sendCode("seeker@reviewer.skipwait.me", { seeker: true })).resolves.toEqual({ sent: false, reason: "invalid_domain" });
+    }
+    const service = createWorkEmailOtpService({ sendEmail, now: () => at, sandboxTransport: ON });
+    for (const email of ["seeker+qa@reviewer.skipwait.me", "employer@reviewer.skipwait.me", "seeker@sub.reviewer.skipwait.me"]) {
+      await expect(service.sendCode(email, { seeker: true })).resolves.toEqual({ sent: false, reason: "invalid_domain" });
+    }
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps an ordinary recipient's own domain check with the transport on", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    const service = createWorkEmailOtpService({ sendEmail, now: () => at, sandboxTransport: ON });
+    await expect(service.sendCode("person@fresh-domain-qa.com", { seeker: true })).resolves.toEqual({ sent: false, reason: "invalid_domain" });
+    expect(vi.mocked(resolveMx)).toHaveBeenCalledWith("fresh-domain-qa.com");
+    expect(vi.mocked(resolveMx)).not.toHaveBeenCalledWith("inbox.testmail.app");
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("returns the typed failure when the provider fails for an admitted sandbox account", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: false, reason: "delivery_failed" }));
+    const service = createWorkEmailOtpService({ sendEmail, now: () => at, sandboxTransport: ON });
+    await expect(service.sendCode("seeker@reviewer.skipwait.me", { seeker: true, plane: "s" })).resolves.toEqual({ sent: false, reason: "delivery_failed" });
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "seeker@reviewer.skipwait.me" }));
+  });
+});
+
+// D-494/D-529: the day-25 / renewal confirm email and the persisted bounce signal.
+describe("work-email re-check delivery (D-494)", () => {
+  const at = 1_900_000_000_000;
+  beforeEach(() => { vi.mocked(resolveMx).mockResolvedValue([{ exchange: "mail.acme.com", priority: 10 }]); });
+
+  it("passes the confirm company through to the sender", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    await createWorkEmailOtpService({ sendEmail, now: () => at }).sendCode("ref@acme.com", { plane: "r", confirmCompany: "Acme" });
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ref@acme.com", confirmCompany: "Acme" }));
+  });
+
+  it("reports a hard bounce for a refused recipient or suppression, not for a transient failure or seeker mail", async () => {
+    connectedDatabase();
+    const bounced: string[] = [];
+    const onHardBounce = async (email: string) => { bounced.push(email); };
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed", providerStatus: 422 })), now: () => at, onHardBounce }).sendCode("ref@acme.com", { ip: "198.51.100.7" });
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "suppressed" })), now: () => at, onHardBounce }).sendCode("ref@acme.com", { ip: "198.51.100.8" });
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed", providerStatus: 503 })), now: () => at, onHardBounce }).sendCode("ref@acme.com", { ip: "198.51.100.9" });
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed", providerStatus: 422 })), now: () => at, onHardBounce }).sendCode("asha@gmail.com", { seeker: true, ip: "198.51.100.10" });
+    expect(bounced).toEqual(["ref@acme.com", "ref@acme.com"]);
   });
 });

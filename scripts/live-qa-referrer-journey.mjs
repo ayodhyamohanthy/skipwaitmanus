@@ -207,13 +207,19 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
     await accept.click();
     const group = page.getByRole("group", { name: "Accept this request" });
     const confirm = button(group, "Accept");
+    // REFER-honest-vouch (D-511): the employer form's question opens unanswered, beside the official-process line.
+    const vouch = group.getByRole("group", { name: "How do you know this person?" });
     if (!await shown(group)) fails.push("Accept & connect did not open its confirmation");
     else if (!await isDisabled(confirm)) fails.push("Accept was available before the official-process confirmation");
+    else if (!await shown(vouch)) fails.push("the confirmation did not ask how the referrer knows this person");
+    else if (await vouch.getByRole("radio", { checked: true }).count()) fails.push("an answer to how the referrer knows this person was preselected");
     await shoot(page, "accept-confirm", CONVERSATION, { snapshot: true, at: DESKTOP.width, fails });
     if (fails.length) return;
     await page.setViewportSize(PHONE_WIDTH);
     fails = [];
     await group.getByRole("checkbox").check();
+    if (!await isDisabled(confirm)) { fail(CONVERSATION, "accept-confirm", PHONE_WIDTH.width, "Accept was available before the referrer answered how they know this person"); return; }
+    await vouch.getByRole("radio", { name: "I know their work" }).check();
     await confirm.click();
     const markReferred = button(page, "Mark as referred");
     if (!await shown(markReferred)) fails.push("Accept did not move the request to Accepted");

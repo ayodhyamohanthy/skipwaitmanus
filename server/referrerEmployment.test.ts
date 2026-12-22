@@ -47,7 +47,7 @@ beforeEach(() => {
       await tx.insert(identityLinkAudits).values({ canonicalPersonId: 11, canonicalUserId: 21, action: "test.hand_back", createdAt: now });
       return disposition;
     }),
-    deliverCurrentCompany: vi.fn(async () => {}), reportDeliveryFailure: vi.fn(async () => {}),
+    deliverCurrentCompany: vi.fn(async () => {}), deliverEmploymentHandBack: vi.fn(async () => {}), reportDeliveryFailure: vi.fn(async () => {}),
   };
 });
 async function move() {
@@ -186,6 +186,41 @@ describe("employment service, real receipt/store operations with simulated SQL r
     expect(await move()).toMatchObject({ state: "committed" });
     expect(dependencies.reportDeliveryFailure).toHaveBeenCalledWith(expect.objectContaining({ userId: 21, employmentVersion: 1, operationId }));
     expect(fixture.rows(referrerEmploymentEvents)).toHaveLength(1);
+  });
+
+  it("sends one post-commit hand-back notice after a move and none on replay", async () => {
+    expect(await move()).toMatchObject({ state: "committed" });
+    expect(dependencies.deliverEmploymentHandBack).toHaveBeenCalledTimes(1);
+    expect(dependencies.deliverEmploymentHandBack).toHaveBeenCalledWith(expect.objectContaining({
+      leaverUserId: 21, operationId, companyDomain: "old-company.com", disposition, employmentVersion: 1, now,
+    }));
+    const service = createReferrerEmploymentService({ ...dependencies, enabled: () => false });
+    await service.recoverEmploymentOperation(source, { operationId });
+    expect(dependencies.deliverEmploymentHandBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the hand-back notice after a gap without delivering current-company work", async () => {
+    expect(await createReferrerEmploymentService(dependencies).enterEmploymentGap(source, { operationId, expectedEmploymentVersion: 0 }))
+      .toMatchObject({ state: "committed", result: { disposition } });
+    expect(dependencies.deliverEmploymentHandBack).toHaveBeenCalledTimes(1);
+    expect(dependencies.deliverEmploymentHandBack).toHaveBeenCalledWith(expect.objectContaining({
+      leaverUserId: 21, operationId, companyDomain: "old-company.com", disposition, employmentVersion: 1,
+    }));
+    expect(dependencies.deliverCurrentCompany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the committed move when the hand-back notice fails and reports it", async () => {
+    dependencies.deliverEmploymentHandBack = async () => { throw new Error("Mail unavailable"); };
+    expect(await move()).toMatchObject({ state: "committed" });
+    expect(dependencies.reportDeliveryFailure).toHaveBeenCalledWith({ userId: 21, employmentVersion: 1, operationId });
+    expect(fixture.rows(referrerEmploymentEvents)).toHaveLength(1);
+  });
+
+  it("sends no hand-back notice on a first verified enrollment", async () => {
+    fixture.seed(profiles, [{ id: 31, userId: 21, accountType: "job_seeker", workEmailDomain: null, workEmailVerifiedAt: null }]);
+    fixture.seed(verifiedLoginAliases, personalAliases);
+    expect(await move()).toMatchObject({ state: "committed" });
+    expect(dependencies.deliverEmploymentHandBack).not.toHaveBeenCalled();
   });
 
   it("does not consume another selected session's intent or rebind its receipt", async () => {

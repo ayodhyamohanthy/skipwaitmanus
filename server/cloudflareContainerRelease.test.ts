@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 const verify = readFileSync("scripts/verify-cloudflare-container-release.sh", "utf8");
-const deploy = readFileSync("scripts/deploy-cloudflare-two-phase.sh", "utf8");
+const deploy = readFileSync("scripts/deploy-cloudflare-gated.sh", "utf8");
 const workflow = readFileSync(".github/workflows/deploy-api.yml", "utf8");
 const resetWorkflow = readFileSync(".github/workflows/reviewer-qa-passwords.yml", "utf8");
 const envExample = readFileSync(".env.example", "utf8");
@@ -31,7 +31,7 @@ describe("Cloudflare container acceptance", () => {
     }
   });
   it("uploads secrets with the release instead of editing them afterwards (D-369)", () => {
-    expect(deploy).toContain('npx wrangler deploy --secrets-file "$secrets_file"');
+    expect(deploy).toContain('versions upload --secrets-file "$secrets_file"');
     expect(deploy).toContain('build-deploy-secrets.mjs" "$secrets_file"');
     expect(deploy).toContain("trap 'rm -rf \"$secrets_dir\"' EXIT");
     expect(deploy).not.toContain("wrangler secret put DATABASE_URL");
@@ -57,7 +57,8 @@ describe("Cloudflare container acceptance", () => {
     expect(preflight).not.toContain("CLOUDFLARE_API_TOKEN:");
     expect(preflight).not.toContain("upload-artifact");
     expect(job(workflow, "migrate-db")).toContain("needs: [release-gate, source-retirement, reviewer-reset-preflight]");
-    expect(job(workflow, "deploy")).toContain("needs: migrate-db");
+    // DEPLOY-newest-tested: deploy also needs resolve-target, whose outputs it reads for the shipped commit.
+    expect(job(workflow, "deploy")).toContain("needs: [migrate-db, resolve-target]");
     expect(job(workflow, "deploy")).toContain("REVIEWER_RESET: ${{ inputs.reset_reviewer_passwords == true }}");
     expect(workflow).toContain("Re-check green CI before migrating");
     expect(workflow).toContain("Verify administrator sign-in gate");

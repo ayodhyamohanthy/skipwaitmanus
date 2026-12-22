@@ -31,7 +31,7 @@ function migrationTables(file: string): { tables: string[]; parents: Map<string,
   const tables: string[] = [];
   const parents = new Map<string, string[]>();
   for (const block of sql.split(/(?=CREATE TABLE IF NOT EXISTS )/)) {
-    const name = /^CREATE TABLE IF NOT EXISTS (\w+)/.exec(block)?.[1];
+    const name = /^CREATE TABLE IF NOT EXISTS `?(\w+)`?/.exec(block)?.[1];
     if (!name) continue;
     tables.push(name);
     const body = block.slice(0, block.indexOf(";"));
@@ -55,7 +55,19 @@ describe("e2e migration base (BUG-2366, #2371 follow-up)", () => {
     expect(dirs.none).toEqual([]);
   });
 
-  it.each(["drizzle/deploy/0137_board_discovery.sql", "drizzle/deploy/0138_reasons_coach_budget.sql"])(
+  it.each([
+    "drizzle/deploy/0137_board_discovery.sql",
+    "drizzle/deploy/0138_reasons_coach_budget.sql",
+    "drizzle/deploy/0139_referral_drives.sql",
+    "drizzle/deploy/0143_browser_push.sql",
+    "drizzle/deploy/0145_referral_outcomes.sql",
+    "drizzle/deploy/0162_pre_accept_questions.sql",
+    "drizzle/deploy/0165_referral_circles.sql",
+    "drizzle/deploy/0172_alert_channels.sql",
+    "drizzle/deploy/0173_vouch_evidence.sql",
+    "drizzle/deploy/0174_ats_employer_submit.sql",
+    "drizzle/deploy/0175_ask_reconfirm_email_outbox.sql",
+  ])(
     "leaves every table %s creates for the migration itself, children before parents",
     file => {
       const { deployOwned } = load({});

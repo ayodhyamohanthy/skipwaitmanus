@@ -47,6 +47,9 @@ test("real catalog results paginate and keep one read-only snapshot across concu
         workMode: "remote" as const, department: index % 3 ? "Platform" : null, jobFunction: "Engineering", level: 6,
         applyUrl: `https://snapshot.example/jobs/${q}-${index}`, snippet: index % 3 ? "Build reliable services." : "",
         publishedAt: index === 0 ? null : new Date("2026-12-01T00:00:00.000Z"),
+        employmentType: index % 3 === 0 ? "full_time" as const : index % 3 === 1 ? "contract" as const : null,
+        salaryMin: index % 2 ? 100000 : null, salaryMax: index % 2 ? 150000 : null,
+        salaryCurrency: index % 2 ? "USD" : null, salaryPeriod: index % 2 ? "year" as const : null,
       };
     });
     const inserted = await fx.insert(catalogJobs).values(jobs).$returningId();
@@ -57,7 +60,25 @@ test("real catalog results paginate and keep one read-only snapshot across concu
     expect(page.jobs).toHaveLength(50);
     expect(page.nextOffset).toBe(50);
     expect(page.facets.workModes).toEqual({ remote: 55 });
-    expect(page.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+    // JOBS-filters-more: employment type, posted salary, presence and industry counts and filters on real MySQL.
+    expect(page.facets.employmentTypes).toEqual({ full_time: 19, contract: 18 });
+    expect(page.facets.postedSalary).toEqual({ posted: 27 });
+    expect(page.facets.referrer).toEqual({ verified: 0 });
+    expect(page.facets.industries).toEqual({ Technology: 55 });
+    expect(page.jobs.some(job => job.postedSalary !== null)).toBe(true);
+    const contracts = jobsResultsResponseSchema.parse(await (await request.get("/api/jobs/results", { params: { q, employmentType: "contract" } })).json());
+    expect(contracts.total).toBe(18);
+    expect(contracts.jobs.every(job => job.employmentType === "contract")).toBe(true);
+    expect(contracts.facets.employmentTypes).toEqual({ full_time: 19, contract: 18 });
+    const paid = jobsResultsResponseSchema.parse(await (await request.get("/api/jobs/results", { params: { q, postedSalary: "posted", industry: "Technology" } })).json());
+    expect(paid.total).toBe(27);
+    expect(paid.jobs.every(job => job.postedSalary?.currency === "USD" && job.postedSalary.period === "year")).toBe(true);
+    expect(paid.facets.postedSalary).toEqual({ posted: 27 });
+    const verified = jobsResultsResponseSchema.parse(await (await request.get("/api/jobs/results", { params: { q, referrer: "verified" } })).json());
+    expect(verified.total).toBe(0);
+    expect(verified.facets.referrer).toEqual({ verified: 0 });
+    // One option per place, counted as choosing it filters: every one of these jobs is remote (FIRSTVISIT-location-facets).
+    expect(page.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 28, Remote: 55, London: 27 });
     expect(page.jobs.every(job => job.referrerPresence === "none")).toBe(true);
     const last = await request.get(`/api/jobs/results?q=${q}&offset=50`);
     expect(last.status()).toBe(200);
@@ -74,7 +95,7 @@ test("real catalog results paginate and keep one read-only snapshot across concu
       expect(result.jobs.every(job => job.locations.includes("Bengaluru"))).toBe(true);
       expect(result.facets.workModes).toEqual({ remote: 28 });
       // The location facet removes only its own filter, across the complete catalog.
-      expect(result.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+      expect(result.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 28, Remote: 55, London: 27 });
     }
     const remote = await request.get("/api/jobs/results", { params: { q, location: "Remote" } });
     expect(jobsResultsResponseSchema.parse(await remote.json()).total).toBe(55);
@@ -82,7 +103,7 @@ test("real catalog results paginate and keep one read-only snapshot across concu
     const missing = jobsResultsResponseSchema.parse(await absent.json());
     expect(missing.total).toBe(0);
     expect(missing.jobs).toEqual([]);
-    expect(missing.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+    expect(missing.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 28, Remote: 55, London: 27 });
 
     let firstRead = true;
     const snapshot = createJobExplorerStore({ database: async () => ({
@@ -96,6 +117,7 @@ test("real catalog results paginate and keep one read-only snapshot across concu
           return rows;
         },
         presentCompanyIds: async () => new Set<number>(),
+        presentCompanyIdsAll: async () => new Set<number>(),
       }), JOB_EXPLORER_SNAPSHOT_CONFIG),
     }) });
     const consistent = await snapshot.results(jobsResultsQuerySchema.parse({ q, workMode: "remote" }));

@@ -6,19 +6,55 @@ const worker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8"
 const sitemap = readFileSync(new URL("../functions/sitemap.xml.ts", import.meta.url), "utf8");
 
 describe("Cloudflare API origin boundary", () => {
-  it("disables workers.dev and exposes only the canonical API route", () => {
+  it("disables workers.dev and exposes only the canonical API and company-door routes", () => {
     expect(config).toContain('"workers_dev": false');
     expect(config).toContain('"pattern": "skipwait.me/api/*"');
     expect(config).toContain('"zone_name": "skipwait.me"');
+    // SEO-company-edge (D-430): bounded company families on the canonical host only.
+    expect(config).toContain('"pattern": "skipwait.me/explore/*", "zone_name": "skipwait.me"');
+    expect(config).toContain('"pattern": "skipwait.me/companies/*", "zone_name": "skipwait.me"');
+    expect(config).not.toContain('"pattern": "skipwait.tech/explore/*"');
+    expect(config).not.toContain('"pattern": "skipwait.tech/companies/*"');
+    // skipwait.tech serves the product too, on its own zone (2026-12-16).
+    expect(config).toContain('"pattern": "skipwait.tech/api/*"');
+    expect(config).toContain('"pattern": "www.skipwait.tech/api/*"');
+    expect(config).toContain('"zone_name": "skipwait.tech"');
+    // SEARCH-job-pages-pages: the sitemap index and its page/job child sitemaps are container routes.
+    for (const name of ["sitemap.xml", "sitemap-pages.xml", "sitemap-jobs.xml"]) {
+      expect(config).toContain(`"pattern": "skipwait.me/${name}", "zone_name": "skipwait.me"`);
+      expect(config).toContain(`"pattern": "skipwait.tech/${name}", "zone_name": "skipwait.tech"`);
+    }
   });
 
-  it("rejects noncanonical host, plaintext, and non-API dispatch before the container", () => {
+  it("rejects noncanonical host, plaintext, non-API and non-company dispatch before the container", () => {
     const guard = worker.slice(worker.indexOf("const url = new URL"), worker.indexOf("const release ="));
     expect(guard).toContain('url.protocol !== "https:"');
-    expect(guard).toContain('url.hostname !== "skipwait.me"');
-    expect(guard).toContain('!(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml")');
+    expect(guard).toContain("isCompanySeoEdgePath(url.pathname)");
+    expect(guard).toContain("!allowedHost || !allowedPath");
+    expect(guard).toContain('url.hostname === "skipwait.me"');
+    expect(guard).toContain("PUBLIC_API_HOSTS.has(url.hostname)");
+    expect(guard).toContain('url.pathname === "/sitemap.xml" || url.pathname === "/sitemap-pages.xml" || url.pathname === "/sitemap-jobs.xml"');
     expect(guard).not.toMatch(/forwarded-host|req\.headers/i);
-    expect(guard).toContain('status: 404');
+    expect(guard).toContain("status: 404");
+  });
+
+  it("routes company doors through the edge handler using the container binding and ordinary origin fetch", () => {
+    const fetchHandler = worker.slice(worker.indexOf("async fetch("), worker.indexOf("async scheduled("));
+    expect(fetchHandler).toContain("handleCompanySeoEdge(request");
+    expect(fetchHandler).toContain("containerFetch: next => container.fetch(next)");
+    expect(fetchHandler).toContain("originFetch: next => fetch(next)");
+    // The public API guard still runs after the company branch.
+    expect(fetchHandler.indexOf("isInternalApiPath(url.pathname)")).toBeGreaterThan(0);
+    expect(fetchHandler).toContain("fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)))");
+  });
+
+  it("answers only on the canonical hosts, never a caller-supplied host", () => {
+    const hosts = worker.slice(worker.indexOf("const PUBLIC_API_HOSTS"), worker.indexOf("type WorkerEnv"));
+    for (const host of ["skipwait.me", "www.skipwait.me", "skipwait.tech", "www.skipwait.tech"]) {
+      expect(hosts).toContain(`"${host}"`);
+    }
+    // The list is fixed in source: no request header may widen it.
+    expect(hosts).not.toMatch(/headers\.get\(["']host|x-forwarded-host/i);
   });
 
   it("does not leave internal callers coupled to the public workers.dev origin", () => {

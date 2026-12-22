@@ -8,7 +8,7 @@ import {
 } from "@shared/reach";
 
 export type ReachCompany = ReachResolutionInput["company"];
-export type ReachAction = Readonly<ReachResolutionInput>;
+export type ReachAction = Readonly<Omit<ReachResolutionInput, "company">> & { readonly company: Readonly<ReachCompany> };
 const started = new WeakSet<ReachAction>();
 
 /** Called only by an explicit nonempty-search selection, never a read or effect. */
@@ -19,7 +19,9 @@ export function createReachAction(company: ReachCompany, signedIn: boolean): Rea
       version: 1, actionId: crypto.randomUUID(), actionAt: new Date().toISOString(), company,
       distinctAllowed: signedIn && readCookieConsent() === "all",
     });
-    return parsed.success ? Object.freeze(parsed.data) : null;
+    if (!parsed.success) return null;
+    Object.freeze(parsed.data.company);
+    return Object.freeze(parsed.data);
   } catch {
     captureClientError(new Error("reach_action_unavailable"));
     return null;

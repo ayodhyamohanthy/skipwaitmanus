@@ -15,7 +15,7 @@ import { GoalDrawer } from "./GoalDrawer";
 import { GoalSheet } from "./GoalSheet";
 import { GoalButton } from "./GoalButton";
 import { GoalErrorState, GoalSkeletonRows } from "./GoalStates";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 
 afterEach(cleanup);
@@ -67,7 +67,8 @@ describe("GoalShell", () => {
     const hrefs = navs.flatMap(nav => Array.from(nav.querySelectorAll("a")).map(a => a.getAttribute("href")));
     expect(hrefs).not.toContain("/queue");
     for (const link of screen.getAllByTestId("goal-give-referral")) {
-      expect(link.getAttribute("href")).toBe(referrerSignInHref());
+      expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+      expect(link.getAttribute("href")).toBe("/refer");
     }
   });
 
@@ -278,12 +279,47 @@ describe("GoalPassReasons", () => {
     expect(pass.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("starts clean after Cancel and reopen: no reason checked and Pass aria-disabled until a fresh pick", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><GoalPassReasons {...props} /></div>);
+    fireEvent.click(screen.getAllByRole("radio")[2]);
+    expect(screen.getAllByRole("radio")[2].getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBeNull();
+    rerender(<div className="relative"><GoalPassReasons {...closed} /></div>);
+    rerender(<div className="relative"><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("key 3 checks the third reason without confirming", () => {
     render(<div className="relative"><GoalPassReasons {...props} /></div>);
     fireEvent.keyDown(window, { key: "3" });
     const radios = screen.getAllByRole("radio");
     expect(radios[2].getAttribute("aria-checked")).toBe("true");
     expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("ignores digits typed in a textarea while closed and preselects nothing", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><textarea aria-label="question" /><GoalPassReasons {...closed} /></div>);
+    const textarea = screen.getByLabelText("question");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    rerender(<div className="relative"><textarea aria-label="question" /><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
+
+  it("ignores a digit typed in an input while open", () => {
+    render(<div className="relative"><input aria-label="note" /><GoalPassReasons {...props} /></div>);
+    const input = screen.getByLabelText("note");
+    const event = new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
   });
 });
 
@@ -302,6 +338,22 @@ describe("GoalDrawer and GoalSheet", () => {
     render(<GoalSheet open onOpenChange={() => {}} title="Pass on this ask"><p>body</p></GoalSheet>);
     expect(screen.getByRole("dialog", { name: /pass on this ask/i })).toBeTruthy();
     expect(screen.getByTestId("goal-sheet").className).toContain("g-scope");
+  });
+
+  it("stays inside the viewport and scrolls its body so a tall rules sheet keeps its title and actions reachable (D-517)", () => {
+    render(<GoalSheet open onOpenChange={() => {}} title="Pass privately"><p>body</p></GoalSheet>);
+    const sheet = screen.getByTestId("goal-sheet");
+    expect(sheet.className).toContain("max-h-[calc(100dvh-");
+    expect(sheet.className).toContain("flex-col");
+    expect(sheet.className).toContain("bottom-0");
+    expect(sheet.className).toContain("animate-g-sheet-in");
+    const handle = sheet.querySelector('[aria-hidden="true"]');
+    expect(handle?.className).toContain("shrink-0");
+    const body = screen.getByTestId("goal-sheet-body");
+    expect(body.className).toContain("min-h-0");
+    expect(body.className).toContain("overflow-y-auto");
+    expect(body.textContent).toBe("body");
+    expect(screen.getByRole("dialog", { name: /pass privately/i })).toBeTruthy();
   });
 });
 

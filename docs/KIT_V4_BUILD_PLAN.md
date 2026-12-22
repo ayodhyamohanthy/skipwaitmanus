@@ -364,6 +364,30 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
+**Reserved December 11, 2026:** `0153_referrer_candidate_search.sql` for
+`RSEARCH-migration`, takeover `GPT-6.1 Sol · cd0a`, carrier `agent/queue/rsearch-migration`.
+Replaces the December 9 reservation of 0143, now used by PUSH. The integration
+handoff checked main `6b36b73110` (deploy migrations end at 0151) and 62 distinct
+published `origin/agent/*` deploy trees with no prefix at or above 0153;
+`0152_feedback_upload_settlement.sql` remains reserved at blob
+`b9d8ff48fbb514b4867bf21d5cf706baff08b72e`. Five empty,
+additive consent/exclusion/card-grant/daily-limit/interest tables; no backfill,
+activation, business-row or identity change. The [candidate-search contract](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+requires apply-twice/partial/drift/constraint proof before runtime consumers.
+Regenerated SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`;
+byte-identical to staged 0143 except the header/refusal number, and reproduced
+by a second local MySQL generation (five tables, 162 exact metadata records).
+MySQL 8.0.46 passes all 10 migration scenarios (4.0 s); shared contracts pass
+38/38 (0.967 s) and migration lint passes (3.413 s).
+Recorded CI-style prepare with `MIGRATION_BASE_SHA=6b36b73110` passed with warnings
+(exit 0, 99.794 s): 82 applied, then 0; the 0153 ledger SHA-256 matches the SQL above.
+Warnings: two existing enum-definition differences at `reasonsCoachFundingPools.state`
+and `reasonsCoachReceipts.state`, 20 migration-only tables and 130 migration-only keys;
+zero missing head tables, columns or keys. RSEARCH's five tables are modelled later
+by `RSEARCH-api`. The [packet receipt](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+records the logs; the subsequent main `22a3b7328` integration is docs-only.
+Required CI, production apply/checksum/readiness and feature acceptance remain unverified.
+
 **0143 `browser_push`** is `PUSH-migration` on `agent/queue/push-migration`
 (reserved December 7, 2026, `31aba4b00`; built December 10, 2026). Four empty
 additive tables and three supplemental ENUM guards, exactly the
@@ -373,9 +397,27 @@ byte for byte, or the file refuses before any DDL. MySQL 8.0.46 passes 34
 scenarios (latin1, `NO_BACKSLASH_ESCAPES`, interrupted-install resume, drift)
 and the real base-schema prepare run (74 applied, then 0). SQL SHA-256
 `9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. The open
-RSEARCH-migration branch also names a 0143 file and must renumber. No backfill,
+RSEARCH-migration branch moved its former 0143 file to 0153 in the December 11
+takeover. No backfill,
 runtime reader or activation; `WEB_PUSH_ENABLED=false`. Production
 application/checksum follows the Deploy API `migrate-db` job after merge.
+
+**0147 `seeker_job_alerts`** is `ALERTS-migration` on `agent/queue/alerts-migration`
+(December 10, 2026, Claude Code · db76 takeover). It replaces the December 8 `0143`
+reservation (and the `0144` the 0145 note below expected): main now holds `0141`, `0142`,
+`0143` (PUSH, [PR #2465](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2465)), `0145` and `0146`
+([PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)), and open
+[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) moved its former
+`0143` to `0153` in the December 11 takeover. Two empty additive tables,
+exactly the [packet §3 physical contract](plans/ALERTS-referrer-joins.md#3-additive-storage-alerts-migration):
+`seekerJobAlerts` (12 columns, 3 indexes, person `RESTRICT` and account `CASCADE` keys, both
+`ON UPDATE RESTRICT`) and `seekerAlertDigestReceipts` (8 columns, unique `(canonicalPersonId, utcDay)`,
+no foreign key); InnoDB, `utf8mb4_bin`, no CHECK. A read-only preflight checks both parents and
+every existing target before any DDL. MySQL 8.0.46 passes 43 scenarios and the real base-schema
+prepare run (74 applied, then 0). SQL SHA-256 `eae7f8c0e76511016d630b0f10b2d4b4d9682453d5dbaa9667ebcda7e5bc90b1`.
+Rollback retains both tables and all rows; no runtime reader, `schema.ts` change or activation, and
+`ALERTS_DIGEST_ENABLED` stays `false`. Production application/checksum follows the Deploy API
+`migrate-db` job after merge.
 
 **0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
 (December 10, 2026), per the published OUTCOME reconciliation that released its
@@ -387,6 +429,85 @@ scenarios, latin1 and utf8mb4 CLI replays and the real base-schema prepare run
 (73 applied, then 0). SQL SHA-256 `5f3f22fa96cb17fa0edcb5f814f7d52344ab7a73aeb9ed12f26b48509d915dce`.
 No backfill, runtime reader or activation; production application/checksum
 follows the Deploy API `migrate-db` job after merge.
+
+**0148 `referral_acceptance_vouch`** is `REFER-honest-vouch` (taken over by Claude Code · db76). GPT-6.1 Sol · dea9
+first reserved it as 0147 on December 11, 2026, but 0147 went to `ALERTS-migration` (#2483), so it moved to 0148 on
+main `30b31ee51`. SQL SHA-256 `5dbee9f6f1ccc314db22abc14949068ef916dc9122a53ad6b49d0f6a7c0ebd69`.
+The local real-MySQL proof `e2e/referral-vouch-migration.e2e.ts` passes 9/9 on a fresh CI-prepared base, where 0148
+is applied and replayed as a skip.
+Nullable `referralTransitionEvents.vouchBasis VARCHAR(32) DEFAULT NULL` stores
+`known_work`/`profile_match` only with a genuine acceptance; legacy null stays
+unanswered. No backfill; rollback retains the column and answers. The original
+`agent/queue/refer-honest-vouch` is SQL/MySQL-proof-only, with coordinating docs;
+no model, readiness declaration or runtime. Tests and exact production pipeline
+apply/checksum/schema/readiness proof are pending and precede schema consumers.
+The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
+the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
+
+**0152 `feedbackScreenshotOperations`** — `FEEDBACK-upload-settlement-migration`,
+[§7 receipt contract and proof](plans/FEEDBACK-give-feedback.md#local-settlement-migration-proof-2026-12-13).
+`0152_feedback_upload_settlement.sql` adds an empty table and preserves 0140.
+Main `54c765051` ends at 0151. [Coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7668326612).
+All 28 focused tests passed on 2026-12-13, including fresh SQL and Drizzle installs
+on MySQL 8.0.43. Feedback stays off. Verify guarded production apply, checksum
+and schema before any consumer lands.
+
+**Reserved December 15, 2026:** `0155_catalog_jobs_search.sql` for
+`JOBS-search-scale-migration`, Claude Code · 226f, on
+`agent/queue/jobs-search-scale-migration`
+([coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804)).
+0154 was taken by RULES-migration (`0154_opportunity_ask_rules.sql`, merged
+`a61ab2fa5`). The [§4.3 contract](plans/JOBS-global-search.md#43-jobs-search-scale-migration-tier-1-additive-sql-only)
+adds six nullable catalog columns plus exact FULLTEXT-title/nonunique-dedupe
+indexes, with complete read-only preflight, replay and drift refusal; no backfill
+or runtime change. All migration and mirror proof remains unverified.
+
+**0157 `moderation_appeals`** — AUDIT-appeal-path (D-490 B9), `agent/queue/audit-appeal-path`, Dec 16 2026.
+`0157_moderation_appeals.sql` adds three empty tables: `moderationDecisions` (one enforcement decision with the
+sha256 of its single-use notice token), `moderationAppeals` (one appeal per decision), and
+`moderationAppealAnswers` (one answer per appeal, with email delivery state). Additive only; no backfill;
+rollback retains the tables. Production apply, checksum, schema and readiness remain unverified.
+
+**0159 `work_email_recheck`** — AUTH-password-everyone (D-494, D-529), PR #2723, Dec 16 2026.
+`0159_work_email_recheck.sql` adds two nullable `profiles` columns (`workEmailConfirmSentAt`,
+`workEmailBouncedAt`), guarded and definition-refusing. That number is reserved by open PR #2723.
+
+**0160 `request_share_publications`** — SHARE-publication-migration (D-507 §3.1.3), `agent/queue/share-publication-migration`, Dec 16 2026.
+`0160_request_share_publications.sql` adds the one empty `requestSharePublications` table: `linkId`
+(`INT UNSIGNED` PK, FK to `requestShareLinks` `ON DELETE RESTRICT ON UPDATE RESTRICT`), `companyId`
+(`INT NOT NULL`, no FK to `companies`), `publicationDigest` (`CHAR(64)` ascii_bin, length check) and
+`createdAt` (`DATETIME(3)`). Complete read-only preflight refuses any incompatible existing definition
+before DDL; apply-twice and populated replay leave rows unchanged. SHA-256
+`5973c58b345c3df453b838f92afb90d4a772885525081cc78a6512042c2ee1f8`. Real MySQL 8.0.46 proof passes
+(11/11) and the CI migration gate runs 89 applied then 0 applied with only expected schema-drift warnings.
+0134 untouched, sharing off; production apply/checksum and schema/readiness remain unverified.
+
+**0161 `group_email_day_claim`** — GROUP-email-day-claim (D-522), `agent/queue/group-email-day-claim`, Dec 17 2026.
+`0161_group_email_day_claim.sql` adds one empty additive table, `groupPlanEmailDayClaims`, with primary key
+(`recipientKey`, `utcDay`) and an index on `utcDay`: `recipientKey` is `person:<canonicalPersonId>` or
+`email:<sha256 lowercase hex of the trimmed, lowercased address>`, and `utcDay` is the application-computed
+`YYYY-MM-DD` UTC day. It stores no token, body, address or marketing field, has no foreign key and no backfill;
+the nine 0128 tables are unchanged. Real-MySQL 8.0.46 proof in `e2e/group-email-day-claim-migration.e2e.ts`
+passes 5/5 locally (fresh apply, replay, 0128 preservation, exact shape, concurrent same-day race). Production
+apply, checksum, schema and readiness remain unverified.
+
+**0164 `reach_invite_arrivals`** — REACH-invite-migration (D-450 (5), D-532), `agent/queue/reach-invite-migration`, Dec 17 2026.
+`0164_reach_invite_arrivals.sql` adds two empty additive InnoDB/utf8mb4 tables with ASCII binary keys:
+`reachInviteArrivals` (one private canonical-person arrival event, primary key `canonicalPersonId` as the unique
+dedupe key, application-supplied `arrivedAt` DATETIME(3), channel/role/roleEvidence VARCHAR ASCII binary with paired
+CHECK, FK to `canonicalPeople` ON DELETE CASCADE, channel+arrivedAt and arrivedAt+person indexes for weekly counts and
+90-day retention) and `reachInviteChannelCoverage` (`channel` primary key, nullable `coveredFrom` coverage marker, no
+row/NULL means uncovered). No email, IP, query, token, free text, invitation metadata or per-person admin exposure;
+no backfill, emitter, runtime reader or switch; replay is `IF NOT EXISTS`. SHA-256
+`4e22224d9533896d38d8f8e76ff80f5ccf8ad0a3826ca9063050bc351a549a08`. Drizzle models and
+`server/schemaReconcile.ts` readiness match the migration; real-MySQL apply-twice proof in
+`e2e/reach-invite-migration.e2e.ts`. Production apply, checksum, schema/readiness and any runtime sender remain
+unverified.
+
+**0169 `add_giving_card_preferences`** — GIVING-card (D-557), `agent/queue/giving-card`, Dec 18 2026. Built as 0167;
+renumbered before landing because `main` took 0167 (`0167_referral_request_contacts.sql`) and open #3135 holds
+`0168_wall_referrer_links.sql`. Additive, information_schema-guarded opt-in columns on the existing per-user
+`accountPreferences` row, all off by default; SQL bytes unchanged apart from the header number. Production apply unverified.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

@@ -36,13 +36,21 @@ permissions:
   issues: write
   # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748).
   actions: read
+  # REL-web-target-verify (D-212): the deploy job records the target it deployed as release/web-target on
+  # the run's head commit, so the release reader and release verification compare the live web with the
+  # target, not the run's head_sha.
+  statuses: write
 
 jobs:
   # P1-deploy-green-gate (#748): nothing deploys until CI has passed on this exact
-  # commit. It waits for CI and refuses on red, cancelled, skipped, missing, still
-  # running at the timeout, a GitHub error, or a commit a newer successful deploy
-  # has already moved past. Manual recovery: dispatch this workflow on main once
-  # main's CI is green (dispatch CI on main first if the tip skipped CI).
+  # commit. It reads that commit's existing CI conclusion rather than requiring a
+  # new run, and it refuses on red, missing, still running at the timeout, a GitHub
+  # error, or a commit a newer successful deploy has already moved past. A cancelled
+  # or skipped CI run reached no verdict, so it does not count either way: a green run
+  # of the same commit still releases it, and a commit whose runs were all cancelled
+  # or skipped is refused with the dispatch that would test it. Manual recovery:
+  # dispatch this workflow on main once main's CI is green (dispatch CI on main first
+  # if the tip skipped CI).
   release-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -60,9 +68,23 @@ jobs:
     needs: release-gate
     runs-on: ubuntu-latest
     steps:
-      # Full history: the classifier diffs before..head and the API wait checks ancestry.
+      # REL-web-follows-api (D-212, owner 21 Dec 2026): deploy the commit the live API already serves, not the
+      # tip. "The web is never newer than the API" then holds by construction instead of by waiting: a Pages run
+      # for the tip used to wait twelve minutes for an API that may never reach it while main merges faster than
+      # CI finishes, and every such run failed closed. Fails closed itself: an unreadable API stops the run here.
+      # The target is computed by a script in this repo, so the job has to have the repo before it can run it.
+      # Without this checkout the step ran in an empty workspace and failed with "Cannot find module
+      # scripts/rollbackTarget.mjs" on every run since REL-web-follows-api landed, which stopped the web
+      # deploying at all. The checkout below still pins the deploy to the target commit.
+      - uses: actions/checkout@v4
+      - name: Resolve the web deploy target from the live API
+        id: target
+        run: node scripts/rollbackTarget.mjs web-target
+
+      # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ steps.target.outputs.sha }}
           fetch-depth: 0
 
       # REL-rollback-skew (D-212): does this push change what the API runs?
@@ -86,9 +108,12 @@ jobs:
         run: pnpm build
         env:
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
+          VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
-          VITE_GIT_COMMIT_SHA: ${{ github.sha }}
+          VITE_GIT_COMMIT_SHA: ${{ steps.target.outputs.sha }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          # ANALYTICS-clarity-release (D-490 A5/D-481/D-881); the public Clarity project id comes from the owner's
+          # repository secret; an unset secret expands empty and Clarity never loads. Rollback: remove the secret or the line.
           VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}
           # D-394 (owner, Nov 24): company search-as-you-type with worldwide discovery is live.
           # Rollback: set "false" (or remove the line) and redeploy (client/src/pages/explore/useCompanySearch.ts).
@@ -97,18 +122,40 @@ jobs:
           VITE_BYOR_LINK: "true"
           # SHARE-impact-card-release (D-106/D-426); rollback: set "false" here and SHARE_IMPACT_CARD_ENABLED in the API Worker vars.
           VITE_SHARE_IMPACT_CARD: "true"
+          # COMPANY-claim-release (D-107/D-481); rollback: set "false" here and COMPANY_CLAIM_ENABLED in the API Worker vars.
+          VITE_COMPANY_CLAIM: "true"
+          # D-099-bonus-release (D-099/D-374/D-538); rollback: set "false" here and BONUS_PAGES_ENABLED in the API Worker vars.
+          VITE_BONUS_PAGES: "true"
+          # AUTH-one-tap-pay-release (D-095 item 1/D-481/D-766); rollback: set "false" or remove the line.
+          VITE_ONE_TAP_PAY_SIGNIN: "true"
+          # SHARE-win-card-release (D-105/D-766); rollback: set "false" or remove the line and redeploy.
+          VITE_SHARE_WIN_CARD: "true"
+          # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
+          VITE_COMPANY_RESPONSE_SIGNAL: "true"
+          # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          VITE_GROUP_PLAN: "false"
+          # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
+          # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
+          # the line or clear the variable.
+          VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
-      # descendant. Fail closed: no 200 `state: "ready"` answer within 45 minutes (a
+      # descendant. Fail closed: no 200 `state: "ready"` answer within 12 minutes (a
       # timeout, a 5xx, a 401, an HTML body) fails this step, so the Pages deploy below is
       # skipped and the live web keeps the release its API is running.
-      - name: Wait for the live API to run this commit
+      # The backstop, not the normal path: the target above is already the API's commit, so this converges on
+      # the first poll unless the API moved backwards during this run - which is what a rollback looks like.
+      - name: Wait for the live API to still run this commit
         id: api-wait
-        if: steps.api-changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ github.sha }}
-          RELEASE_API_WAIT_MINUTES: "45"
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
+          # DEPLOY-web-api-wait-bound: this step holds a runner for as long as it waits. At 45 minutes, one web
+          # deploy that ran ahead of its API held a slot for three quarters of an hour while 95 runs queued
+          # behind it (run 50685083857, 21 Dec 2026). Twelve minutes covers an API rollout that has started; a
+          # web deploy that gives up fails closed - the live web keeps its release - and the web catch-up
+          # dispatches again once the API has converged, so giving up sooner loses nothing.
+          RELEASE_API_WAIT_MINUTES: "12"
         run: node scripts/rollbackTarget.mjs wait-api
 
       # The Deploy failed issue says why. The notify step below records the failed run on it.
@@ -118,15 +165,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.workflow }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
-          msg="API did not converge on ${GITHUB_SHA} within 45 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          msg="The web was NOT deployed (REL-rollback-skew): it wanted to serve ${TARGET_SHA}, the commit the live API served when this run started, and the API no longer runs it or a descendant. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           echo "::error::${msg}"
           echo "### ${msg}" >> "$GITHUB_STEP_SUMMARY"
           title="Deploy failed: ${WORKFLOW}"
           gh label create incident --color B60205 >/dev/null 2>&1 || true
-          num=$(gh issue list --label incident --state open --limit 100 --json number,title | TITLE="$title" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=JSON.parse(s||"[]").find(x=>x.title===process.env.TITLE);process.stdout.write(i?String(i.number):"")})' || true)
+          # DEPLOY-incident-close-all (D-827): the notify step below opens the one incident for this failed
+          # run. Comment here on an existing matching incident (title or body marker) and never create a
+          # second one: two steps creating at once is how #3846 and #3847 both opened for one run.
+          num=$(gh issue list --label incident --state open --limit 100 --json number,title,body | TITLE="$title" WORKFLOW="$WORKFLOW" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=process.env.TITLE,w=process.env.WORKFLOW,m=`— workflow: ${w}, commit: `;const i=JSON.parse(s||"[]").find(x=>x.title===t||(/^Deploy [a-z]+ — workflow: /.test(x.body||"")&&(x.body||"").split("\n")[0].includes(m)));process.stdout.write(i?String(i.number):"")})' || true)
           if [ -n "$num" ]; then gh issue comment "$num" --body "$msg" || true
-          else gh issue create --title "$title" --label incident --body "$msg" || true
           fi
 
       # Last look before the production write: CI may have been re-run red since
@@ -134,31 +184,105 @@ jobs:
       - name: Re-check green CI before deploying
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The commit this run ships, not the tip: the target is an older commit when the API is behind main.
+          GITHUB_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
-      - name: Deploy to Cloudflare Pages
-        run: npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-dirty=true
+      # REL-web-gate-before-promotion (owner, 23 Dec 2026): on 23 Dec a Pages deployment went straight to
+      # production and every non-API path answered Cloudflare 1101 for twenty minutes, including static assets,
+      # while a fresh publish of the same known-good tree failed the same way. A deploy that has already taken
+      # traffic cannot be un-taken, and rebuilding an old commit is not a rollback. So the build goes up as its own
+      # preview deployment first, is smoked at its own URL, and only a preview that answers becomes production.
+      # `--commit-dirty=true` is gone with it: a dirty tree must never be uploaded at all.
+      - name: Upload the build as a preview deployment
+        id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          branch="gate-${TARGET_SHA:0:12}"
+          echo "uploading $TARGET_SHA as preview branch $branch"
+          npx wrangler pages deploy dist/public --project-name skipwait --branch "$branch" --commit-hash "$TARGET_SHA" 2>&1 | tee preview-upload.log
+          body=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/skipwait/deployments?per_page=10")
+          fields=$(printf '%s' "$body" | BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{process.stdout.write("|");return}const want=process.env.BRANCH;const d=(j.result||[]).find(x=>((x.deployment_trigger||{}).metadata||{}).branch===want)||{};process.stdout.write([d.id||"",d.url||""].join("|"))})')
+          IFS='|' read -r id url <<< "$fields"
+          if [[ -z "$id" || -z "$url" ]]; then echo "::error::The preview deployment did not appear in the project's deployment list; production untouched"; exit 1; fi
+          echo "preview deployment $id at $url"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
-      - name: Verify live site carries the pushed commit
+      - name: Smoke the preview before it can become production
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -uo pipefail
+          failures=0
+          for path in / /plans /explore /jobs; do
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
+            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code"; failures=$((failures+1));
+            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body"; failures=$((failures+1));
+            else echo "preview ${path} 200"; fi
+            rm -f "$body"
+          done
+          if [ "$failures" != "0" ]; then
+            echo "::error::The preview failed its smoke test; production is untouched and this run fails"
+            exit 1
+          fi
+          echo "::notice::The preview passed its smoke test"
+
+      # Cloudflare's own documentation is explicit that a preview deployment is not a valid rollback target, so the
+      # promotion is a Direct Upload of the same tested output to the production branch: identical bytes to the
+      # preview that just passed, published only after it passed.
+      - name: Publish the tested output to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
+          echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
+
+      - name: Verify live site carries the deployed commit
+        env:
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
         run: |
           for i in $(seq 1 10); do
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
               echo "SYNC OK: live site carries $EXPECTED_SHA"; exit 0
             fi
-            echo "attempt $i: SHA not live yet — waiting"; sleep 15
+            echo "attempt $i: SHA not live yet - waiting"; sleep 15
           done
-          echo "SYNC FAILED: live site does not carry the pushed commit"; exit 1
+          echo "SYNC FAILED: live site does not carry the deployed commit"; exit 1
+
+      # REL-web-target-verify (D-212): after REL-web-follows-api a Pages run deploys the commit the live API
+      # served when the run started (the target), not its own head_sha. Record the target on the run's head
+      # commit so the release reader and release verification compare the live web with what was deployed.
+      # Runs only after the live-site verification passed (the step above exits 1 on failure).
+      - name: Record the deployed web target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          gh api "repos/${GH_REPO}/statuses/${GITHUB_SHA}" \
+            -f state=success -f context=release/web-target \
+            -f description="${TARGET_SHA}" \
+            -f target_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Record sync status in workflow summary
         if: always()
         run: |
           printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+            "${{ github.workflow }}" "${{ steps.target.outputs.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          # REL-web-follows-api (owner, 21 Dec 2026): the web deploys the commit the live API served when this
+          # run started, so a web commit behind main's tip is the design, not drift. A newer merge reaches the
+          # web on the next Pages run after the API ships it.
+          printf -- '- note: the web serves the commit the live API served when this run started; a newer merge reaches the web on the next Pages run after the API ships it\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always()
@@ -169,20 +293,63 @@ jobs:
             // REL-release-verify (D-212): one "Deploy failed: <workflow>" issue
             // labelled incident, opened or updated on failure and closed on the
             // next success, never a comment on whichever issue is newest.
+            // D-982: a superseded incident (the live web is healthy and carries a
+            // commit newer than the incident's commit) closes even when this run
+            // did not succeed, so a cancelled run cannot hold light 7 red after
+            // the web has moved on.
             // Notification must never fail the job: a missing permission only logs.
             const status = `${{ job.status }}`;
             const title = `Deploy failed: ${{ github.workflow }}`;
             const { owner, repo } = context.repo;
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const sha = `${{ steps.target.outputs.sha }}`;
+            const liveCommitOf = async () => {
+              try {
+                const res = await fetch('https://skipwait.me/', { headers: { 'cache-control': 'no-cache' } });
+                if (!res.ok) return null;
+                const match = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+                return match ? match[1] : null;
+              } catch { return null; }
+            };
+            const isAhead = async (base, head) => {
+              try {
+                const compared = await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${base}...${head}` });
+                return compared.data.status === 'ahead';
+              } catch { return false; }
+            };
             try {
               const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'incident', per_page: 100 });
-              const existing = open.find(issue => issue.title === title && !issue.pull_request);
-              if (status === 'success') {
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
-                  await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });
-                  console.log('Closed #' + existing.number);
+              // A person may retitle the incident to name the bug (#2509 was): it is still this workflow's
+              // incident while its body opens with this workflow's marker, so the next success still closes it.
+              const marker = `— workflow: ${{ github.workflow }}, commit: `;
+              const ours = issue => !issue.pull_request && (issue.title === title
+                || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
+              // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
+              // open (#3846 and #3847); a success closes every one of them, not only the first.
+              const matching = open.filter(ours);
+              let remaining = matching;
+              const liveCommit = await liveCommitOf();
+              if (liveCommit) {
+                const superseded = [];
+                for (const issue of matching) {
+                  const incidentCommit = /commit: ([0-9a-f]{40})/.exec(issue.body ?? '')?.[1] ?? null;
+                  if (!incidentCommit || incidentCommit === liveCommit) continue;
+                  if (!(await isAhead(incidentCommit, liveCommit))) continue;
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Superseded: live web carries ${liveCommit}, newer than ${incidentCommit}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed superseded #' + issue.number);
+                  superseded.push(issue.number);
                 }
+                remaining = matching.filter(issue => !superseded.includes(issue.number));
+              }
+              if (status === 'success') {
+                for (const issue of remaining) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed #' + issue.number);
+                }
+              } else if (liveCommit && liveCommit !== sha && await isAhead(sha, liveCommit)) {
+                console.log('Run commit ' + sha + ' is superseded by live web ' + liveCommit + '; no incident opened');
               } else {
                 try {
                   await github.rest.issues.createLabel({ owner, repo, name: 'incident', color: 'B60205' });
@@ -190,9 +357,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
-                  console.log('Updated #' + existing.number);
+                if (remaining.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: remaining[0].number, body });
+                  console.log('Updated #' + remaining[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);
@@ -201,3 +368,14 @@ jobs:
             } catch (err) {
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  behind-check:
+    needs: release-gate
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

@@ -1,6 +1,8 @@
 // AGENT-READ-company-pages (D-443): what a plain fetch of /explore/<slug> reads.
 import { describe, expect, it } from "vitest";
-import { COMPANY_PAGE_JOB_LIMIT, companyPageCompanySchema, companyPageJobsSchema, renderCompanyPage } from "./companyPageHtml";
+import { COMPANY_PAGE_JOB_LIMIT, companyPageCompanySchema, companyPageJobsSchema, companyPageOpeningsSchema, renderCompanyPage } from "./companyPageHtml";
+import { REFERRAL_BONUS_HONESTY } from "./moneyCopy";
+import { publicBonusSchema } from "./referralBonus";
 
 const SHELL = `<!doctype html><html><head><title>Request a job referral — skipwait.me</title><meta name="description" content="home" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:url" content="https://skipwait.me/" /><meta name="twitter:title" content="home" /><meta name="twitter:description" content="home" /></head><body><div id="root"></div></body></html>`;
 const company = (over: Record<string, unknown> = {}) => companyPageCompanySchema.parse({ slug: "openai", name: "OpenAI", industry: "AI research", location: "Global", blurb: "Find a warmer path into OpenAI.", domains: ["openai.com"], referrerPresence: "none", ...over });
@@ -64,5 +66,78 @@ describe("renderCompanyPage", () => {
   it("refuses a company without a valid slug or name", () => {
     expect(companyPageCompanySchema.safeParse({ slug: "../etc", name: "X" }).success).toBe(false);
     expect(companyPageCompanySchema.safeParse({ slug: "openai", name: "" }).success).toBe(false);
+  });
+
+  it("renders employee-posted roles and their rules for readers without JavaScript", () => {
+    const openings = companyPageOpeningsSchema.parse({ opportunities: [
+      { id: 7, roleTitle: "Backend Engineer", rules: [
+        { kind: "check", text: "Meet every must-have in the job post" },
+        { kind: "ask", text: "Tell me in one line why this role" },
+      ] },
+      { id: 8, roleTitle: "Designer", rules: null },
+    ] });
+    const html = renderCompanyPage(SHELL, company(), [], undefined, openings)!;
+    expect(html).toContain("<h2>Roles shared by verified employees</h2>");
+    expect(html).toContain("<p>Backend Engineer</p>");
+    expect(html).toContain("2 rules before you ask");
+    expect(html).toContain("Meet every must-have in the job post (confirm)");
+    expect(html).toContain("Tell me in one line why this role (answer)");
+    expect(html).toContain("<p>Designer</p>");
+    const noRules = renderCompanyPage(SHELL, company(), [], undefined, companyPageOpeningsSchema.parse({ opportunities: [{ id: 9, roleTitle: "Analyst" }] }))!;
+    expect(noRules).not.toContain("rules before you ask");
+    expect(renderCompanyPage(SHELL, company(), [], undefined, null)).not.toContain("Roles shared by verified employees");
+  });
+
+  it("escapes rule text and drops openings that fail the contract", () => {
+    const openings = companyPageOpeningsSchema.parse({ opportunities: [
+      { id: 7, roleTitle: "Engineer <b>", rules: [{ kind: "check", text: "Resume in English & <2 pages" }] },
+      { id: 0, roleTitle: "Bad id" },
+      { id: 8, roleTitle: "Too many rules", rules: Array.from({ length: 6 }, (_, i) => ({ kind: "check", text: `Rule ${i} ok text` })) },
+    ] });
+    expect(openings.map(opening => opening.id)).toEqual([7]);
+    const html = renderCompanyPage(SHELL, company(), [], undefined, openings)!;
+    expect(html).toContain("Engineer &lt;b&gt;");
+    expect(html).toContain("Resume in English &amp; &lt;2 pages");
+    expect(html).not.toContain("Engineer <b>");
+  });
+
+  // AGENT-READ-company-bonus (D-443, D-374): the employer referral-programme fact a person sees is also in the
+  // plain HTML an agent or LLM reads, with its source, checked date and honesty sentence.
+  const bonus = (over: Record<string, unknown> = {}) => publicBonusSchema.parse({
+    amountMinor: 500000, currency: "USD", upTo: true, scopeNote: "for engineering roles",
+    sourceUrl: "https://openai.com/careers/referrals", sourceHost: "openai.com", checkedAt: "2026-12-01T10:00:00.000Z", ...over,
+  });
+
+  it("renders a published referral-bonus fact in the plain HTML with its source, checked date and honesty sentence", () => {
+    const html = renderCompanyPage(SHELL, company(), [], undefined, null, bonus())!;
+    expect(html).toContain("OpenAI&#39;s own referral programme: Up to $5,000 (for engineering roles)");
+    expect(html).toContain('source <a href="https://openai.com/careers/referrals" rel="nofollow noopener">openai.com</a>');
+    expect(html).toContain("checked 1 Dec 2026");
+    expect(html).toContain(REFERRAL_BONUS_HONESTY.replace(/'/g, "&#39;"));
+    // Head facts stay matched and no bonus claim is added to JSON-LD.
+    expect(html).toContain("<title>How to get a referral at OpenAI — skipwait.me</title>");
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/explore/openai" />');
+    expect(ldOf(html).map(node => node["@type"])).toEqual(["WebPage", "Organization", "BreadcrumbList"]);
+  });
+
+  it("renders the page exactly as today when no bonus is given", () => {
+    const without = renderCompanyPage(SHELL, company(), [])!;
+    expect(renderCompanyPage(SHELL, company(), [], undefined, null, null)).toBe(without);
+    expect(without).not.toContain("referral programme");
+    expect(without).not.toContain(REFERRAL_BONUS_HONESTY);
+  });
+
+  it("escapes bonus text and ignores a malformed bonus shape", () => {
+    const html = renderCompanyPage(SHELL, company(), [], undefined, null, bonus({
+      scopeNote: "<script>alert(1)</script> $& $1",
+      sourceHost: "evil<script>.example",
+      sourceUrl: "https://openai.com/careers?a=1&b=2",
+    }))!;
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt; $&amp; $1");
+    expect(html).toContain("evil&lt;script&gt;.example");
+    expect(html).toContain('href="https://openai.com/careers?a=1&amp;b=2"');
+    const bad = renderCompanyPage(SHELL, company(), [], undefined, null, { amountMinor: -1, currency: "usd" } as never)!;
+    expect(bad).toBe(renderCompanyPage(SHELL, company(), [])!);
   });
 });

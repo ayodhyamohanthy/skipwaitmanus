@@ -1,0 +1,505 @@
+{
+  "base": "http://127.0.0.1:54594",
+  "results": [
+    {
+      "mode": "before",
+      "lcp": {
+        "t": 3512,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 12,
+          "d": 973,
+          "size": 54287
+        },
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 12,
+          "d": 2406,
+          "size": 278230
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 2603,
+          "d": 437,
+          "size": 15153
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 2604,
+          "d": 197,
+          "size": 820
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 2604,
+          "d": 391,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 2605,
+          "d": 713,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "after",
+      "lcp": {
+        "t": 2960,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 8,
+          "d": 2254,
+          "size": 278230
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 8,
+          "d": 587,
+          "size": 15153
+        },
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 8,
+          "d": 1060,
+          "size": 54287
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 8,
+          "d": 431,
+          "size": 820
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 8,
+          "d": 775,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 9,
+          "d": 1135,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "after",
+      "lcp": {
+        "t": 2952,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 7,
+          "d": 441,
+          "size": 820
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 7,
+          "d": 589,
+          "size": 15153
+        },
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 7,
+          "d": 1055,
+          "size": 54287
+        },
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 7,
+          "d": 2255,
+          "size": 278230
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 7,
+          "d": 777,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 8,
+          "d": 1143,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "before",
+      "lcp": {
+        "t": 3476,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 9,
+          "d": 978,
+          "size": 54287
+        },
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 9,
+          "d": 2402,
+          "size": 278230
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 2572,
+          "d": 440,
+          "size": 15153
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 2572,
+          "d": 199,
+          "size": 820
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 2573,
+          "d": 394,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 2574,
+          "d": 716,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "before",
+      "lcp": {
+        "t": 3512,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 11,
+          "d": 976,
+          "size": 54287
+        },
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 11,
+          "d": 2409,
+          "size": 278230
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 2601,
+          "d": 433,
+          "size": 15153
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 2601,
+          "d": 208,
+          "size": 820
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 2602,
+          "d": 402,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 2603,
+          "d": 708,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "after",
+      "lcp": {
+        "t": 2956,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 8,
+          "d": 595,
+          "size": 15153
+        },
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 8,
+          "d": 1061,
+          "size": 54287
+        },
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 8,
+          "d": 2261,
+          "size": 278230
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 9,
+          "d": 437,
+          "size": 820
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 9,
+          "d": 776,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 9,
+          "d": 1143,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "after",
+      "lcp": {
+        "t": 2960,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 9,
+          "d": 2259,
+          "size": 278230
+        },
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 9,
+          "d": 1066,
+          "size": 54287
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 9,
+          "d": 437,
+          "size": 820
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 9,
+          "d": 594,
+          "size": 15153
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 10,
+          "d": 782,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 10,
+          "d": 1147,
+          "size": 2572
+        }
+      ]
+    },
+    {
+      "mode": "before",
+      "lcp": {
+        "t": 3468,
+        "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+        "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+        "size": 11385
+      },
+      "title": "Sign in · skipwait.me",
+      "h1": "What brings you here?",
+      "snapshot": false,
+      "resources": [
+        {
+          "n": "index-CD1NP2pO.css",
+          "t": 8,
+          "d": 970,
+          "size": 54287
+        },
+        {
+          "n": "index-CnHwJLpc.js",
+          "t": 8,
+          "d": 2403,
+          "size": 278230
+        },
+        {
+          "n": "SignIn-DucIe4Iu.js",
+          "t": 2573,
+          "d": 438,
+          "size": 15153
+        },
+        {
+          "n": "emailSignIn-CY6h1SKh.js",
+          "t": 2574,
+          "d": 199,
+          "size": 820
+        },
+        {
+          "n": "SeekerSignIn-D8LuNGN3.js",
+          "t": 2574,
+          "d": 385,
+          "size": 798
+        },
+        {
+          "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+          "t": 2575,
+          "d": 706,
+          "size": 2572
+        }
+      ]
+    }
+  ],
+  "deskAfter": {
+    "mode": "after",
+    "lcp": {
+      "t": 2980,
+      "el": "P.",
+      "text": "Ask verified employees for a referral. Browsing needs no acc",
+      "size": 17908
+    },
+    "title": "Sign in · skipwait.me",
+    "h1": "Sign in to find or give a referral.",
+    "snapshot": false,
+    "resources": [
+      {
+        "n": "index-CD1NP2pO.css",
+        "t": 7,
+        "d": 1069,
+        "size": 54287
+      },
+      {
+        "n": "index-CnHwJLpc.js",
+        "t": 7,
+        "d": 2262,
+        "size": 278230
+      },
+      {
+        "n": "emailSignIn-CY6h1SKh.js",
+        "t": 8,
+        "d": 447,
+        "size": 820
+      },
+      {
+        "n": "SignIn-DucIe4Iu.js",
+        "t": 8,
+        "d": 597,
+        "size": 15153
+      },
+      {
+        "n": "SeekerSignIn-D8LuNGN3.js",
+        "t": 8,
+        "d": 783,
+        "size": 798
+      },
+      {
+        "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+        "t": 9,
+        "d": 1151,
+        "size": 2572
+      }
+    ]
+  },
+  "phoneAfter": {
+    "mode": "after",
+    "lcp": {
+      "t": 2948,
+      "el": "P.mt-auto pt-4 text-g-badge text-g-ink-3",
+      "text": "By continuing, you agree to the Terms and acknowledge the Pr",
+      "size": 11385
+    },
+    "title": "Sign in · skipwait.me",
+    "h1": "What brings you here?",
+    "snapshot": false,
+    "resources": [
+      {
+        "n": "SignIn-DucIe4Iu.js",
+        "t": 7,
+        "d": 597,
+        "size": 15153
+      },
+      {
+        "n": "index-CD1NP2pO.css",
+        "t": 7,
+        "d": 1062,
+        "size": 54287
+      },
+      {
+        "n": "index-CnHwJLpc.js",
+        "t": 7,
+        "d": 2262,
+        "size": 278230
+      },
+      {
+        "n": "emailSignIn-CY6h1SKh.js",
+        "t": 7,
+        "d": 448,
+        "size": 820
+      },
+      {
+        "n": "SeekerSignIn-D8LuNGN3.js",
+        "t": 8,
+        "d": 784,
+        "size": 798
+      },
+      {
+        "n": "ReferrerPasskeySignIn-BOY6GiRX.js",
+        "t": 9,
+        "d": 1159,
+        "size": 2572
+      }
+    ]
+  }
+}

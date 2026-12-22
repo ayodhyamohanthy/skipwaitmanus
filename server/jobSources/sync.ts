@@ -7,7 +7,9 @@
 // SEARCH-jobs-index (D-432 (3), D-452 (8)) adds verified boards every day, and every proven board is re-read
 // hourly so a closed job leaves search on the next read. The job runs hourly and reads boards that are due
 // (never fetched, or last fetched 50 minutes ago; a failing board 20 hours after its failure), oldest first,
-// within its budget, so boards left over are read first in the next run. The board's evidence URL
+// within its budget, so boards left over are read first in the next run. JOBS-sync-busy-first (D-614): a board
+// that gained a job in the last 48 hours is read before other due boards, and a board with jobs but none new in
+// 14 days waits 3 hours between reads, so fresher busy boards cost the hosts no extra reads. The board's evidence URL
 // travels with it, so a Lever board on jobs.eu.lever.co is read from the EU API.
 //
 // JOBS-catalog-sync-scale (D-503 (5)): boards of different providers are read side by side, one lane a
@@ -21,20 +23,23 @@
 // The store operations are injectable so the refresh semantics are testable
 // without a database; the transaction boundary lives in catalogSyncStore.ts.
 
-import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
-import { assignJobLevel } from "../../shared/jobLevel";
+import { clampCatalogLocations, JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
+import { catalogJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
+import { computeJobDedupeKey } from "../../shared/jobDedupe";
+import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
-import { fetchJobBoard, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
+import { fetchJobBoard, type CatalogEmploymentType, type CatalogSalaryPeriod, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
 import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 
 export {
-  createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch,
+  createDrizzleCatalogSyncStore, dueOldestFirst, dueBusyFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
   JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
   JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
   planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
+  type CatalogDuplicateRow, type CatalogDedupePlan,
 } from "./catalogSyncStore";
 
 /** A read that fails for a passing reason keeps the board's last good list this long before the source is marked failing. */
@@ -71,6 +76,13 @@ export type CatalogJobUpsert = {
   applyUrl: string;
   snippet: string;
   publishedAt: string | null;
+  /** JOBS-search-scale (0155): the reader's structured fields, null when the reader has none, and the dedupe key. */
+  employmentType: CatalogEmploymentType | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: CatalogSalaryPeriod | null;
+  dedupeKey: string | null;
 };
 
 export type CatalogFetchPublication =
@@ -82,7 +94,7 @@ export type CatalogFetchOutcome =
   | { applied: false; closed: 0; count: 0 };
 
 export type CatalogSyncStore = {
-  /** Due boards, oldest first (see JOB_CATALOG_REFRESH_MS). */
+  /** Due boards: never fetched, then busy, then the rest, oldest first inside each; quiet boards every 3 hours (D-614). */
   loadSources(now?: Date): Promise<CatalogSourceRow[]>;
   /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
   applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
@@ -96,22 +108,33 @@ export type CatalogSyncStore = {
  * refuse the board. The places, work mode, level and function were read from the provider's full text before the cut.
  */
 export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): CatalogJobUpsert {
-  const level = assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl });
+  const level = catalogJobLevel(job);
   const fitted = fitCatalogFields(job);
+  // "LOCATION", "TBD": a board's placeholder is no place to filter by (FIRSTVISIT-location-facets).
+  // D-761: the places are capped to the public contract maximum, so one oversized row cannot fail a results page.
+  const locations = clampCatalogLocations(job.locations.filter(location => !isPlaceholderLocation(location)));
   return {
     companyId: source.companyId,
     sourceId: source.id,
     externalId: job.externalId,
     title: fitted.title,
     rawLocation: fitted.rawLocation,
-    locations: job.locations,
+    locations,
     workMode: job.workMode,
     department: fitted.department,
     jobFunction: classifyJobFunction(`${job.title} ${job.department ?? ""}`),
-    level: level.level,
+    level,
     applyUrl: job.applyUrl,
     snippet: job.snippet,
     publishedAt: job.publishedAt,
+    employmentType: job.employmentType ?? null,
+    salaryMin: job.salaryMin ?? null,
+    salaryMax: job.salaryMax ?? null,
+    salaryCurrency: job.salaryCurrency ?? null,
+    salaryPeriod: job.salaryPeriod ?? null,
+    dedupeKey: computeJobDedupeKey({
+      companyId: source.companyId, title: fitted.title, locations, rawLocation: fitted.rawLocation, applyUrl: job.applyUrl,
+    }),
   };
 }
 
@@ -129,9 +152,11 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   if (result.reason === "http_error") {
     if (status === 429) return "throttled";
     if (status === 403) return "refused";
-    return status !== undefined && (status >= 500 || status === 408 || status === 425) ? "passing" : "lasting";
+    // The raw career readers report a failed feed without an HTTP status; like a 5xx it may clear by itself.
+    return status === undefined || status >= 500 || status === 408 || status === 425 ? "passing" : "lasting";
   }
-  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" ? "passing" : "lasting";
+  // A per-sweep page budget stop is temporary by construction: the next sweep has a fresh budget.
+  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
@@ -232,7 +257,7 @@ export function createJobCatalogSync(
       firstError ??= error;
       captureServerError(error, { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
     };
-    // Due order (oldest first) is kept inside each lane.
+    // Due order (busy first, then oldest first, D-614) is kept inside each lane.
     const lanes = new Map<string, CatalogSourceRow[]>();
     for (const source of sources) {
       const lane = catalogSourceLane(source);
@@ -244,7 +269,7 @@ export function createJobCatalogSync(
       let refusals = 0;
       let lastRequestAt: number | undefined;
       for (const source of queue) {
-        // Boards left over are still due, oldest first, in the next hourly run.
+        // Boards left over are still due, busy first, in the next hourly run.
         if (clock() - started >= budgetMs) break;
         if (gapMs > 0 && lastRequestAt !== undefined) {
           const wait = gapMs - (Date.now() - lastRequestAt);

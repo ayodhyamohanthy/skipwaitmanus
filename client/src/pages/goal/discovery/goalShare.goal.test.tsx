@@ -32,6 +32,7 @@ function stubWall(opportunities: Json[]) {
     const url = String(input);
     if (url === "/api/partners") return ok({ modules: [] });
     if (url === "/api/companies") return ok({ companies: [] });
+    if (url === "/api/drives") return ok({ drives: [] });
     return ok({ opportunities });
   }));
 }
@@ -140,7 +141,7 @@ describe("goal /wall renders the goal share, never the kit one", () => {
   it("an empty wall keeps the kit page's zero-activity share, goal-native", async () => {
     stubWall([]);
     const { container } = render(<GoalWall />);
-    await screen.findByText("No openings shared yet.");
+    await screen.findByText("No referrals offered yet.");
     expect(container.querySelector('[data-skipwait-zero-action="job_seeker"] [data-goal-share]')).toBeTruthy();
     expect(kitClassesIn(container)).toEqual([]);
   });

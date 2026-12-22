@@ -20,9 +20,11 @@ async function withSpendDatabase(run: (connect: () => Promise<Connection>) => Pr
   try {
     await admin.query(`CREATE DATABASE \`${name}\``);
     created = true;
-    for (const table of ["tokenBalances", "tokenTransactions", "bandedReferralBalances"]) {
+    for (const table of ["users", "tokenBalances", "tokenTransactions", "bandedReferralBalances"]) {
       await admin.query(`CREATE TABLE \`${name}\`.\`${table}\` LIKE \`${source}\`.\`${table}\``);
     }
+    // D-450: the released supply-reward read looks up users.canonicalPersonId; user 1 has none, so no reward is active here.
+    await admin.query(`INSERT INTO \`${name}\`.users (id, openId) VALUES (1, 'fixture')`);
     const connect = () => mysql.createConnection({ ...options, database: name });
     const connection = await connect();
     try {

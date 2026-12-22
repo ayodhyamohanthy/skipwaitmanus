@@ -176,6 +176,139 @@ fixes; preserve the 320, real-outcome, screen-reader and exact-release evidence
 gaps until actually closed. Wide seeker outreach remains gated. Registration
 changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
+## GROWTH-activation-metric execution contract (December 6)
+
+**Human:** a seeker sending their first request and a referrer making their first
+choice want quick, trustworthy progress. Measuring friction follows Fogg's effort
+principle in `docs/PSYCHOLOGY.md`; it never pressures either audience or turns
+optional analytics into operational tracking. They should thank us for respecting
+an analytics refusal even when that leaves an unavailable metric.
+
+**10/10 precheck:** reports distinguish missing evidence from a measured zero;
+all clocks use exact UTC/application time; duplicate and out-of-order receipts,
+repeat actions, separate audiences, revoked consent, operator/test traffic,
+empty cohorts, malformed inputs and failed readers have executable checks.
+Reports contain only counts, ratios and medians, never a person's timeline,
+identifier, request, company, URL or provider error. There is no user surface,
+new SDK, account, provider call, database write, migration or email side effect.
+
+The bounded implementation owns `shared/activationMetric.ts`, its contract tests,
+`server/activationMetric.ts`, its aggregation tests, `scripts/activation-metric.ts`,
+`scripts/activationMetricCli.test.ts`, this packet and this row's registry/decision
+review receipt. Exports are `activationMetricExportSchema`,
+`activationMetricReportSchema`, `activationCompletedWeek`,
+`buildActivationMetricReport`, `createActivationMetricReporter`,
+`formatActivationMetricSummary` and `runActivationMetricCli`. The source
+boundary accepts a bounded private export of explicitly consented first-visit and
+first-action events; opaque subject/event keys are transient, never report fields.
+The export must declare complete relevant history and an observation watermark.
+An adapter must resolve canonical people, establish consent and operator/sandbox
+classification, and export every first visit including nonconverters; incomplete
+or truncated exports must declare `history: "partial"`, never claim completeness.
+
+Each run reports the preceding completed Monday-to-Monday UTC week. The
+numerator is people whose first-ever audience action occurs after their earliest
+first visit and before that week's end; the denominator is eligible first visits
+in that same week, including those who take no action. A seeker action is a sent
+request; a referrer action is their first accept/decline decision, never a claim
+or page view. Later-week conversions are excluded from this explicitly labelled
+within-week measure. Returning visitors are not new visitors. Refusal/revocation
+or operator evidence excludes the whole subject across audiences; sandbox traffic
+is excluded from a `consented_export` report. Replayed event IDs add nothing and
+conflicting IDs refuse. Medians use milliseconds; an empty median/rate is null.
+
+**D-480 (2)(e) completion boundary:** current analytics provide no consent-proven
+first-visit export. The read-only CLI accepts an explicitly supplied private
+snapshot, not operational activity or account-creation proxies. JSON reports
+declare `history: "complete"`, `"partial"` or `"unavailable"`; missing, unreadable,
+invalid, partial or short evidence yields unavailable metrics, never zero counts.
+No new SDK, tracking, database, provider, scheduled job or email is introduced.
+The aggregator plus CLI/summary fulfills this row under D-480; a real baseline,
+automatic Clarity export wiring and delivery are not claimed. Item 12 remains
+unticked until its dated real metric exists.
+
+Run locally with the existing `tsx` dependency:
+
+```bash
+pnpm exec tsx scripts/activation-metric.ts --input /private/path/consented-export.json --format json
+pnpm exec tsx scripts/activation-metric.ts --input /private/path/consented-export.json --format summary
+```
+
+Optional `--at <exact UTC timestamp>` selects the preceding completed UTC week
+for reproducible reporting. Without `--input`, output is explicitly unavailable.
+Only a regular file up to 64 MiB and at most 100,000 events is admitted. The
+command writes aggregates to stdout, never the input path, identities or raw
+events. Exit codes: `0` measured report, `1` unavailable evidence, `2` invalid CLI
+options. Keep source snapshots outside the public repository; the CLI never
+writes, uploads, emails or deletes them.
+
+### Activation build read receipt and sandbox proof
+
+December 6 takeover `f5ad571bc` (`Codex GPT-6 Cline1 · abbb`) preserves the
+prior claims `a741085ec`, `9409bfa81` and `71af35cb9`; no implementation or
+PR existed on that carrier. Main integrated for this checkpoint:
+`f639d0acf16d3d2e6a76d2db263ed7cf0e8bbe39`. Read current instructions,
+BRIEF/PRD/AGENTS, BUILD_CONTINUITY, COLLABORATION, delegation, gate, this
+packet, the queue and D-451–D-478; D-204/D-466 retain the analytics boundary.
+No newer decision changes the metric's assigned scope. Goal contribution:
+measure first-win friction truthfully without collecting unconsented timelines.
+
+Contract-first execution reproduced missing-module failures, then a focused
+future-watermark regression. The two focused suites now pass **33 tests**.
+An executed `pnpm exec tsx --eval` sandbox run produced a schema-valid report
+for November 23–30 UTC with one seeker visitor/action, a 2,000 ms median and
+no referrer visitors (null rate/median). Its exact summary is:
+
+```text
+Activation 2026-11-23–2026-11-30 UTC [sandbox]: seekers 1/1 (100.0%), median 2000 ms; referrers 0/0 (n/a), median n/a. Consented first-visit cohorts; actions before week end.
+```
+
+These are synthetic test rows, not published business metrics. The independent
+picker workflow baseline reported **21 passed / 6 failed** across its three
+lock/queue suites (wait-message and FIFO assertions); no test was weakened.
+`pnpm check`, the production `pnpm build`, token, migration and deployment-trigger
+guards pass. The complete suite was stopped after more than six minutes without
+progress beyond its initial Git-fixture file; the full quality gate is not
+certified. `scope-check` exits zero but reports
+`spawnSync git ENOBUFS`, so it supplies no scope proof; direct branch-diff
+inspection confirms only the five owned targets differ from integrated main.
+Required CI, production input, scheduled delivery and canonical acceptance
+remain separate.
+
+Prior checkpoint: Codex GPT-6 Cline1 · abbb, December 6, core `39c7b60c0` on
+PR #2251; the proof above predates D-480 and does not certify the completed CLI.
+
+### December 8 completion proof (D-480)
+
+`GPT-6.1 Sol · b3e0` preserves `39c7b60c0` and historical green
+[CI 47672855172](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47672855172),
+integrating main `b34b0e806` without dropping the separate performance/journey
+evidence. D-480's narrowed contract supplies the completion authority, not a new
+collection or delivery design.
+
+After the final source edit, `LANG=en_US.UTF-8 pnpm vitest run
+shared/activationMetric.test.ts server/activationMetric.test.ts
+scripts/activationMetricCli.test.ts scripts/briefContract.test.ts
+scripts/registerShape.test.ts --maxWorkers=1` passes **116 tests / 5 files**.
+The actual Node/tsx entry proves measured/unavailable/usage exit codes, aggregate
+output, source preservation, both audiences, consent/replay/privacy, partial and
+short history, UTC, malformed/missing/non-file inputs and the exact 64 MiB file
+and 100,000-event limits. A separate executed CLI sandbox report reproduces the
+2,000 ms seeker median above; no-input summary prints `history: unavailable`
+and exits `1`, never a measured zero.
+
+The dependency-closure static check passes: `pnpm exec tsc --noEmit --module
+ESNext --moduleResolution bundler --target ES2022 --esModuleInterop
+--skipLibCheck scripts/activation-metric.ts`. CLI bundling with the installed
+esbuild passes. Registry validation passes all 781 rows, with task order and all
+780 unrelated rows unchanged. Token, migration and deploy-trigger audits pass.
+Root `pnpm check` timed out without diagnostics at 90 seconds and again at
+240 seconds; `pnpm build` timed out at 120 seconds after client transformation
+and chunk/gzip output. Those broader checks are **not certified**. No whole-suite
+run, real production baseline, scheduled delivery, activation or canonical
+journey is claimed. Exact required CI remains mandatory on this integrated head.
+
+
 ## GROWTH-perf-budget execution (D-451, checked through D-478)
 
 **Human:** a seeker cold-loads search or My Requests, or a busy referrer opens
@@ -324,7 +457,7 @@ remain pending; no local MySQL/browser bootstrap or full unit suite was repeated
 
 ## Status
 
-- GROWTH-activation-metric: dependency hold cleared by `GPT-6.1 Sol · 4024` — 2026-12-09 — merged PR #2383 and main CI [48304916484](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48304916484) prove migration preparation, run-2 zero-applied drift checks, database readiness and 362 journeys on current main. PR #2251 remains draft on an older head and must merge current main and pass exact required CI; the pure consent-respecting aggregator, weekly report proof and consented first-visit history remain unverified. No done or activation claim.
+- GROWTH-activation-metric: make-green — ZCode GPT-6.1 Sol · c990 — 2026-12-11 — retained [PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251), integrating main `e9cdb37f1`; checked through D-512 with no scope change; #2383/main CI 48304916484 dependency clearance retained. D-480 CLI/history and prior proofs preserved; 116 focused tests / 5 files pass; exact required CI and landing pending; no real baseline or activation.
 - GROWTH-perf-budget — in progress — GPT-6.1 Sol · d37d — 2026-12-07 — current main `638f509ef` integrated / [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), 141 focused checks pass; exact CI pending. All six valid routes remain over 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
 - GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).

@@ -1,5 +1,7 @@
-// Journey: Report from seeker conversation (D-278, CONV-report-entry).
+// Journey: Report from seeker conversation (D-278, CONV-report-entry), extended for the
+// accepted referrer's carry-through link (D-984, REFER-report-block-entry).
 // A seeker on an accepted conversation clicks "Report or block" carrying ?request=<id>.
+// The accepted referrer's same link opens /report?request=<id> with the block toggle (not submitted).
 // Admin read verifies the safety report and evidence messages.
 // Block toggle placed LAST.
 import { readFileSync } from "node:fs";
@@ -9,6 +11,7 @@ import type { Request } from "playwright/test";
 import {
   attachResume,
   devSignIn,
+  dismissBothRolesPromptIfShown,
   expect,
   expectCreated,
   REFERRER_COMPANY,
@@ -33,10 +36,11 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   await attachResume(seekerPage);
   const { status } = await sendAsk(seekerPage);
   expectCreated(status);
-  await expect(seekerPage.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(seekerPage.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await dismissBothRolesPromptIfShown(seekerPage);
 
   // Seeker opens a referral request from My referrals -> /conversation/<id>
-  await seekerPage.getByRole("link", { name: "See my asks" }).click();
+  await seekerPage.getByRole("link", { name: "See my referrals" }).click();
   await seekerPage.getByRole("link", { name: "View request" }).first().click();
   await expect(seekerPage).toHaveURL(/\/conversation\/\d+/);
   const askUrl = seekerPage.url();
@@ -59,6 +63,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   await referrerPage.getByRole("button", { name: "Accept & connect" }).click();
   // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
   const acceptStep = referrerPage.getByRole("group", { name: "Accept this request" });
+  await acceptStep.getByRole("radio", { name: "I know their work" }).check();
   await acceptStep.getByRole("checkbox").check();
   await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
   await accept;
@@ -74,6 +79,14 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   await seekerPage.getByLabel("Message").fill("Hello from seeker");
   await seekerPage.getByRole("button", { name: "Send" }).click();
   await expect(seekerPage.getByText("Hello from seeker")).toBeVisible();
+
+  // 1b. Referrer's accepted conversation carries the same ask to /report; the block toggle is offered.
+  const referrerReportLink = referrerPage.getByRole("link", { name: "Report or block" });
+  await expect(referrerReportLink).toHaveAttribute("href", `/report?request=${requestId}`);
+  await referrerReportLink.click();
+  await expect(referrerPage).toHaveURL(new RegExp(`/report\\?request=${requestId}$`));
+  await referrerPage.getByRole("button", { name: /continue/i }).click();
+  await expect(referrerPage.getByRole("button", { name: /also block this person/i })).toBeVisible();
 
   // 2. Seeker clicks "Report or block": URL is /report?request=<id> and "Also block this person" is visible
   const acceptedReportLink = seekerPage.getByRole("link", { name: "Report or block" });

@@ -1,15 +1,16 @@
+import { readFileSync } from "node:fs";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { JOB_CATALOG_ENABLED, companyJobsResponseSchema } from "../shared/jobCatalog";
-import { sourceLookupWithSeed, createDrizzleJobCatalogStore } from "./jobCatalogRoutes";
-import { companyJobSources } from "../drizzle/schema";
+import { pickServedSource, sourceLookupWithSeed, createDrizzleJobCatalogStore } from "./jobCatalogRoutes";
+import { catalogJobs, companyJobSources } from "../drizzle/schema";
 import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 import { assignJobLevel } from "../shared/jobLevel";
-import { registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
+import { JobSourceAlreadyRegisteredError, registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 import { captureServerError } from "./sentry";
 
@@ -48,7 +49,20 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
         ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified" as const, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }
         : null),
     listCatalogJobs: vi.fn(async (companyId: number) => rows.filter((r) => r.companyId === companyId)),
-    createJobSource: vi.fn(async (input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string }) => ({ id: 9, status: "unverified" as const, ...input })),
+    createJobSource: vi.fn(async (input: { companyId: number; provider: string; boardToken: string; evidenceUrl: string; status?: "verified" | "unverified" }) => ({ id: 9, status: input.status ?? ("unverified" as const), ...input })),
+    deleteJobSource: vi.fn(async (id: number) => ({ deleted: id === 5, jobs: 0 })),
+    findSourceById: vi.fn(async (id: number) => id === 5
+      ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "unverified" as const, lastFetchedAt: null, lastCount: null }
+      : id === 9
+      // The row a create just made: never synced, which is what the publish step reads back to start from.
+      ? { id: 9, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified" as const, lastFetchedAt: null, lastCount: 24 }
+      : null),
+    repointSource: vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }) => id === 5
+      ? { id: 5, companyId: 10, provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, status: "verified" as const, lastFetchedAt: null, lastCount: next.lastCount }
+      : null),
+    markSourceVerified: vi.fn(async (id: number, proof: { lastCount: number; lastFetchedAt: Date }) => id === 5
+      ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" as const, lastFetchedAt: proof.lastFetchedAt, lastCount: proof.lastCount }
+      : null),
   };
   const app = express();
   app.use(express.json());
@@ -59,11 +73,79 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
     store: store as never,
     maybeRefresh,
     now: () => new Date("2026-10-25T11:30:00Z"),
+    readBoard: vi.fn(async () => ({ ok: true, jobs: 3 })),
     ...over,
   };
   registerJobCatalogRoutes(app, deps);
   return { app, store, maybeRefresh };
 }
+
+describe("POST /api/admin/job-sources reads the board before it is created (D-573 follow-up)", () => {
+  const body = { companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" };
+
+  it("verifies and creates a source when the board answers as that provider's board", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(201);
+    expect(store.createJobSource).toHaveBeenCalledWith({
+      companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
+      status: "verified", lastCount: 24, lastFetchedAt: null,
+    });
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.source.jobs).toBe(24);
+  });
+
+  it("refuses a board that answers but is not this provider's board, and creates nothing", async () => {
+    const readBoard = vi.fn(async () => ({ ok: false, jobs: 0, reason: "the board belongs to another company" }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("greenhouse");
+    expect(res.body.error).toContain("the board belongs to another company");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("refuses a board that does not answer and says what happened", async () => {
+    const readBoard = vi.fn(async () => ({ ok: false, jobs: 0, reason: "http_404" }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.error).toContain("http_404");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("answers instead of hanging when the board read never comes back", async () => {
+    // Owner, 21 Dec 2026: Razorpay's board left this request open for five minutes and then killed the Worker, so
+    // the admin could not tell whether the row had been written. The read is bounded and its timeout is a refusal.
+    const readBoard = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ readBoard, boardReadTimeoutMs: 20 });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("did not answer within");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("answers with JSON, not a worker exception, when the board read throws", async () => {
+    const readBoard = vi.fn(async () => { throw new Error("fetch failed"); });
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe("create_failed");
+    expect(res.body.error).toContain("Nothing was written");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a non-admin before it reads any board", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 1 }));
+    const { app } = appWith({ readBoard, resolveIdentity: async () => member });
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(403);
+    expect(readBoard).not.toHaveBeenCalled();
+  });
+});
 
 describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
   it("passes the stored validator/count and EU evidence to page-open sync without exposing metadata publicly", async () => {
@@ -101,9 +183,75 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     companyJobsResponseSchema.parse(res.body);
     expect(res.body.completeness).toBe("complete");
     expect(res.body.jobs).toHaveLength(2);
-    expect(res.body.facets.locations).toMatchObject({ Bengaluru: 1, Remote: 1 });
+    expect(res.body.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 1, Remote: 1 });
     expect(res.body.facets.functions).toMatchObject({ Engineering: 1, Design: 1 });
     expect(res.body.source.boardToken).toBe("acme");
+  });
+
+  it("FIRSTVISIT-location-facets: one location option per place, counted as choosing it filters, never a placeholder", async () => {
+    const { app } = appWith({}, [
+      jobRow({ locations: ["Dublin, IE"] }),
+      jobRow({ id: 2, externalId: "2", locations: ["Dublin, Ireland", "LOCATION"] }),
+      jobRow({ id: 3, externalId: "3", locations: ["LOCATION"] }),
+      jobRow({ id: 4, externalId: "4", locations: ["Bangalore, India", "Bengaluru"] }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    const options = Object.entries(res.body.facets.locations as Record<string, number>);
+    expect(options.some(([label]) => /location/i.test(label))).toBe(false);
+    const dublin = options.filter(([label]) => label.startsWith("Dublin"));
+    expect(dublin).toHaveLength(1);
+    expect(dublin[0]?.[1]).toBe(2);
+    expect(options.filter(([label]) => label.startsWith("Bengaluru"))).toEqual([["Bengaluru, Karnataka, India", 1]]);
+    const chosen = await request(app).get("/api/companies/acme/jobs").query({ location: dublin[0]?.[0] });
+    expect(chosen.body.jobs.map((job: { id: number }) => job.id).sort()).toEqual([1, 2]);
+  });
+
+  it("D-753: preferLocation picks the busiest matching place in the same response and filters by it", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", title: "Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+      jobRow({ id: 2, externalId: "2", title: "Remote Engineer", locations: ["Remote"], workMode: "remote" }),
+      jobRow({ id: 3, externalId: "3", title: "Hyderabad Engineer", locations: ["Hyderabad, Telangana, India"], workMode: "onsite" }),
+      jobRow({ id: 4, externalId: "4", title: "Another Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "India" });
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.preferredLocation).toEqual({ place: "Bengaluru, Karnataka, India", others: 1 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id).sort()).toEqual([1, 4]);
+    expect(res.body.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 2, Remote: 1, "Hyderabad, Telangana, India": 1 });
+  });
+
+  it("D-753: preferLocation with no matching place returns every job and says so", async () => {
+    const { app } = appWith({}, [jobRow({ id: 1, externalId: "1", locations: ["Remote"], workMode: "remote" })]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "Tokyo" });
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.preferredLocation).toEqual({ place: null, others: 0 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([1]);
+  });
+
+  it("D-753: an explicit location wins over preferLocation and omits the applied preference", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+      jobRow({ id: 2, externalId: "2", locations: ["Remote"], workMode: "remote" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ location: "Remote", preferLocation: "India" });
+    expect(res.status).toBe(200);
+    expect(res.body.preferredLocation).toBeUndefined();
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([2]);
+  });
+
+  it("D-753: preferLocation applies with level/function filters and pages", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", title: "Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite", level: 5, jobFunction: "Engineering" }),
+      jobRow({ id: 2, externalId: "2", title: "Remote Designer", locations: ["Remote"], workMode: "remote", level: 4, jobFunction: "Design" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "Bengaluru", level: "5", function: "Engineering" });
+    expect(res.status).toBe(200);
+    expect(res.body.preferredLocation).toEqual({ place: "Bengaluru, Karnataka, India", others: 0 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([1]);
   });
 
   it("a closed job leaves the API", async () => {
@@ -160,6 +308,51 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(filtered.body.jobs.every((j: { title: string; level: number }) => /analyst/i.test(j.title) && j.level === 2)).toBe(true);
   });
 
+  it("D-872: a plain company jobs call keeps its six keys and omits total", async () => {
+    const { app } = appWith({}, [jobRow()]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(["completeness", "facets", "jobs", "nextCursor", "source", "syncedAt"]);
+    expect(res.body).not.toHaveProperty("total");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("D-872: cursor adds the matching total for the same filters and leaves nextCursor unchanged", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => jobRow({ id: i + 1, externalId: String(i + 1), title: i % 2 ? "Engineer" : "Analyst", level: (i % 10) + 1 }));
+    const { app } = appWith({}, many);
+    const page1 = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(page1.status).toBe(200);
+    expect(page1.body.total).toBe(60);
+    expect(page1.body.nextCursor).toBe("50");
+    expect(page1.body.jobs).toHaveLength(50);
+    companyJobsResponseSchema.parse(page1.body);
+    const page2 = await request(app).get("/api/companies/acme/jobs?cursor=50");
+    expect(page2.status).toBe(200);
+    expect(page2.body.total).toBe(60);
+    expect(page2.body.nextCursor).toBeNull();
+    expect(page2.body.jobs).toHaveLength(10);
+    companyJobsResponseSchema.parse(page2.body);
+    expect(page1.body.jobs.length + page2.body.jobs.length).toBe(page1.body.total);
+    const filtered = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1&cursor=0");
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.total).toBe(6);
+    expect(filtered.body.jobs).toHaveLength(6);
+    companyJobsResponseSchema.parse(filtered.body);
+    const filteredPlain = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1");
+    expect(filteredPlain.body.jobs).toHaveLength(6);
+    expect(filteredPlain.body).not.toHaveProperty("total");
+    expect(filtered.body.total).toBe(filteredPlain.body.jobs.length);
+  });
+
+  it("D-872: an unavailable read omits total even when cursor is sent", async () => {
+    const { app } = appWith({ enabled: false });
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(res.body).not.toHaveProperty("total");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
   it.each(["India", "Karnataka", "Bangalore"])("finds Bengaluru through %s without changing the source text", async location => {
     const { app } = appWith({}, [jobRow(), jobRow({ id: 2, externalId: "2", locations: ["London"] })]);
     const res = await request(app).get("/api/companies/acme/jobs").query({ location });
@@ -182,12 +375,27 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(unknown.body.jobs[0].locations).toEqual(["Orbit Station"]);
   });
 
-  it("a company without a verified source answers unavailable with source null", async () => {
+  it("a company with no source row at all answers unavailable with source null", async () => {
     const { app, store } = appWith();
-    store.getSourceForCompany.mockResolvedValue({ id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "unverified", lastFetchedAt: null });
+    store.getSourceForCompany.mockResolvedValue(null);
     const res = await request(app).get("/api/companies/acme/jobs");
     expect(res.body.completeness).toBe("unavailable");
     expect(res.body.source).toBeNull();
+  });
+
+  // Z7 (owner, 22 Dec 2026): a wired-but-unverified company used to answer exactly like one nobody had ever touched.
+  // It now answers with its row and its status, so the page can say "registered, not verified yet" instead of "no
+  // listed jobs we can read".
+  it("answers a registered-but-unverified source with its row and status, not as no source", async () => {
+    const { app, store, maybeRefresh } = appWith();
+    store.getSourceForCompany.mockResolvedValue({ id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "unverified", lastFetchedAt: null });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.source).toMatchObject({ status: "unverified", provider: "greenhouse", boardToken: "acme" });
+    expect(res.body.completeness).toBe("partial");
+    expect(res.body.jobs).toEqual([]);
+    // An unverified row is never synced, so opening the page must not publish it either.
+    expect(maybeRefresh).not.toHaveBeenCalled();
   });
 
   it("a stale source triggers one refresh per 60 seconds", async () => {
@@ -221,18 +429,77 @@ describe("POST /api/admin/job-sources (D-174-job-catalog)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("registers a source as unverified - verification is a human step", async () => {
+  it("registers a source as verified only because the board answered, and records what it held without claiming a fetch", async () => {
+    // JOBS-sources-review: this used to assert "unverified - verification is a human step". The sync reads only
+    // verified and failing sources and no route could verify one, so a source attached here was never fetched at all.
+    // PERF-source-never-synced: lastFetchedAt is now null here on purpose. The proof read the board; it did not
+    // publish its jobs, and stamping lastFetchedAt made the source read as fetched-and-quiet (three hours' wait)
+    // and sort behind every never-fetched and busy board, so a verified source could sit empty for hours.
     const { app, store } = appWith();
     const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
     expect(res.status).toBe(201);
-    expect(res.body.source.status).toBe("unverified");
-    expect(store.createJobSource).toHaveBeenCalledWith({ companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.body.source.status).toBe("verified");
+    expect(store.createJobSource).toHaveBeenCalledWith({
+      companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers",
+      status: "verified", lastCount: 3, lastFetchedAt: null,
+    });
+  });
+
+  it("publishes the board the proof just read, through the sweep's own write path (PERF-source-never-synced)", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app, store, maybeRefresh } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(201);
+    // The proof read the board; publishing it is what stops a new source sitting verified and empty until the sweep.
+    expect(store.findSourceById).toHaveBeenCalledWith(9);
+    expect(maybeRefresh).toHaveBeenCalledTimes(1);
+    expect(maybeRefresh).toHaveBeenCalledWith(expect.objectContaining({ id: 9, boardToken: "acme", lastFetchedAt: null }));
+  });
+
+  it("publishes on verify too, and publishes nothing while the catalog switch is off", async () => {
+    const verified = appWith();
+    expect((await request(verified.app).post("/api/admin/job-sources/5/verify")).status).toBe(200);
+    expect(verified.maybeRefresh).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
+    const off = appWith({ enabled: false });
+    expect((await request(off.app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" })).status).toBe(201);
+    expect(off.maybeRefresh).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown field in the body", async () => {
     const { app } = appWith();
     const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", surprise: true });
     expect(res.status).toBe(400);
+  });
+
+  // JOBS-empty-admission (owner, 22 Dec 2026): verified means "this board answered as this company's". A proof read
+  // that returns no postings cannot tell a genuinely empty board from a wrong tenant or a page the reader cannot
+  // parse, and a row written that way serves an empty company for as long as the employer stays quiet, with no
+  // alert (a zero read is a success). The re-point route already refused this way; the create path now answers the same.
+  it("refuses a create whose board answered with zero postings, and writes nothing", async () => {
+    const { app, store, maybeRefresh } = appWith({ readBoard: async () => ({ ok: true, jobs: 0 }) });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "careers_page", boardToken: "acme.example", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_empty");
+    // The count travels with the refusal, so an admin can see what the board actually returned.
+    expect(res.body.jobs).toBe(0);
+    expect(store.createJobSource).not.toHaveBeenCalled();
+    expect(maybeRefresh).not.toHaveBeenCalled();
+  });
+
+  it("refuses to verify a row whose board now answers with zero postings", async () => {
+    const { app, store } = appWith({ readBoard: async () => ({ ok: true, jobs: 0 }) });
+    const res = await request(app).post("/api/admin/job-sources/5/verify");
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_empty");
+    expect(res.body.jobs).toBe(0);
+    expect(store.markSourceVerified).not.toHaveBeenCalled();
+  });
+
+  it("still creates a source when the board answered with at least one posting", async () => {
+    const { app } = appWith({ readBoard: async () => ({ ok: true, jobs: 1 }) });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(201);
+    expect(res.body.source.jobs).toBe(1);
   });
 });
 
@@ -245,35 +512,466 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
     expect(res.body.error).toBe("We could not load the job catalog right now");
     expect(captureServerError).toHaveBeenCalled();
   });
+
+  it("D-872: a failed read answers no total even when cursor is sent", async () => {
+    const { app, store } = appWith();
+    store.listCatalogJobs.mockRejectedValueOnce(new Error("db down"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(500);
+    expect(res.body).not.toHaveProperty("total");
+  });
+});
+
+// Z7 (owner, 22 Dec 2026): the page is served by the source that has published, not by the newest row, so adding a
+// second board to a company that was already serving jobs cannot blank its page.
+describe("pickServedSource chooses by published, then by freshness", () => {
+  const row = (id: number, status: "verified" | "unverified" | "failing", lastFetchedAt: Date | null) => ({ id, status, lastFetchedAt });
+  const published = (...ids: number[]) => new Set(ids);
+
+  it("prefers a source with published rows over a newer row that never published", () => {
+    const rows = [row(9, "unverified", null), row(5, "verified", new Date("2026-12-20T10:00:00Z"))];
+    expect(pickServedSource(rows, published(5))?.id).toBe(5);
+  });
+
+  it("picks the freshest read among sources that published", () => {
+    const rows = [row(3, "verified", new Date("2026-12-19T10:00:00Z")), row(7, "failing", new Date("2026-12-22T10:00:00Z"))];
+    expect(pickServedSource(rows, published(3, 7))?.id).toBe(7);
+  });
+
+  it("breaks a freshness tie by the newest row", () => {
+    const at = new Date("2026-12-22T10:00:00Z");
+    expect(pickServedSource([row(3, "verified", at), row(8, "verified", at)], published(3, 8))?.id).toBe(8);
+  });
+
+  it("prefers a source that could publish over an unverified one when neither has published", () => {
+    const rows = [row(9, "unverified", null), row(4, "verified", null)];
+    expect(pickServedSource(rows, published())?.id).toBe(4);
+  });
+
+  it("answers null for a company with no rows", () => {
+    expect(pickServedSource([], published())).toBeNull();
+  });
+});
+
+describe("an unverified row is served, never published on open (Z7)", () => {
+  it("returns the row without calling publish", async () => {
+    const publish = vi.fn(async () => true);
+    const found = { id: 5, status: "unverified" as const, lastFetchedAt: null };
+    const lookup = sourceLookupWithSeed(async () => found, async () => undefined, publish);
+    expect(await lookup(10)).toBe(found);
+    expect(publish).not.toHaveBeenCalled();
+  });
+});
+
+// JOBS-seed-publishes (owner, 22 Dec 2026): a seeded employer is published in the read that admits it, so it is never
+// visible and empty until the hourly sweep. Measured on the live site at 01:13: /api/companies/deloitte/jobs answered
+// 200 with the source present and verified and zero jobs.
+describe("a seeded source publishes in the same read (JOBS-seed-publishes, 22 Dec 2026)", () => {
+  type Row = { id: number; companyId: number; provider: string; boardToken: string; evidenceUrl: string; status: "verified" | "unverified" | "failing"; lastFetchedAt: Date | null };
+
+  function seeded(publishFails = false, publishThrows = false) {
+    const rows = new Map<number, Row>();
+    const jobs: StoredCatalogJob[] = [];
+    const seed = vi.fn(async () => {
+      rows.set(10, { id: 9, companyId: 10, provider: "successfactors", boardToken: "southasiacareers.deloitte.com", evidenceUrl: "https://southasiacareers.deloitte.com/search/?q=&startrow=0", status: "verified" as const, lastFetchedAt: null });
+    });
+    const publish = vi.fn(async (source: Row) => {
+      if (publishThrows) throw new Error("board unreachable");
+      if (source.lastFetchedAt || publishFails) return false;
+      rows.set(10, { ...source, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+      jobs.push(jobRow({ id: 21, externalId: "D-1", title: "Analyst, Deloitte India", applyUrl: "https://southasiacareers.deloitte.com/job/analyst/1/" }));
+      return true;
+    });
+    const store = {
+      findCompanyBySlug: vi.fn(async (slug: string) => (slug === "acme" ? { id: 10, slug: "acme" } : null)),
+      getSourceForCompany: sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, seed, publish),
+      listCatalogJobs: vi.fn(async (companyId: number) => jobs.filter(job => job.companyId === companyId)),
+    };
+    return { store, seed, publish, rows };
+  }
+
+  it("serves the seeded employer's rows on the first read, without waiting for a sweep", async () => {
+    const { store, seed, publish } = seeded();
+    const { app } = appWith({ store: store as never });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.jobs.map((job: { id: number }) => job.id)).toEqual([21]);
+    expect(res.body.source).toMatchObject({ provider: "successfactors", status: "verified" });
+    expect(seed).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("a seeded source that cannot publish answers unavailable rather than verified and empty", async () => {
+    const { store } = seeded(true);
+    const { app } = appWith({ store: store as never });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(res.body.source).toBeNull();
+  });
+
+  it("a publish that throws is reported and the read still answers unavailable, never a crash", async () => {
+    const { store } = seeded(false, true);
+    const { app } = appWith({ store: store as never });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(captureServerError).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ lane: "job-catalog-seed-publish" }));
+  });
 });
 
 // D-394 release: on the day the switch goes on, a company read seeds the reviewed boards once instead of waiting a day.
 describe("sourceLookupWithSeed", () => {
   it("returns a found source without seeding", async () => {
     const seed = vi.fn(async () => undefined);
-    const lookup = sourceLookupWithSeed(async () => ({ id: 1 }), seed);
-    expect(await lookup(10)).toEqual({ id: 1 });
+    const lookup = sourceLookupWithSeed(async () => ({ id: 1, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }), seed);
+    expect(await lookup(10)).toEqual({ id: 1, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
     expect(seed).not.toHaveBeenCalled();
   });
 
   it("seeds once on a miss, looks again, and never seeds twice in the same process", async () => {
-    const rows = new Map<number, { id: number }>();
-    const seed = vi.fn(async () => { rows.set(10, { id: 7 }); });
+    const rows = new Map<number, { id: number; lastFetchedAt: Date | null }>();
+    const seed = vi.fn(async () => { rows.set(10, { id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }); });
     const lookup = sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, seed);
     const [first, second] = await Promise.all([lookup(10), lookup(10)]);
-    expect(first).toEqual({ id: 7 });
-    expect(second).toEqual({ id: 7 });
+    expect(first).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
+    expect(second).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
     expect(await lookup(99)).toBeNull(); // a company with no reviewed board stays unavailable
     expect(seed).toHaveBeenCalledTimes(1);
   });
 
   it("a failed seed answers no source and lets a later read try again", async () => {
     let attempts = 0;
-    const rows = new Map<number, { id: number }>();
-    const seed = vi.fn(async () => { attempts += 1; if (attempts === 1) throw new Error("db down"); rows.set(10, { id: 7 }); });
+    const rows = new Map<number, { id: number; lastFetchedAt: Date | null }>();
+    const seed = vi.fn(async () => { attempts += 1; if (attempts === 1) throw new Error("db down"); rows.set(10, { id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }); });
     const lookup = sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, seed);
     expect(await lookup(10)).toBeNull();
-    expect(await lookup(10)).toEqual({ id: 7 });
+    expect(await lookup(10)).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
     expect(seed).toHaveBeenCalledTimes(2);
+  });
+
+  it("publishes a seeded source once, then costs nothing on the next read", async () => {
+    const rows = new Map<number, { id: number; lastFetchedAt: Date | null }>([[10, { id: 7, lastFetchedAt: null }]]);
+    const publish = vi.fn(async (source: { id: number; lastFetchedAt: Date | null }) => {
+      if (source.lastFetchedAt) return false;
+      rows.set(10, { ...source, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+      return true;
+    });
+    const lookup = sourceLookupWithSeed(async (companyId: number) => rows.get(companyId) ?? null, async () => undefined, publish);
+    expect(await lookup(10)).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+    expect(await lookup(10)).toEqual({ id: 7, lastFetchedAt: new Date("2026-10-25T11:00:00Z") });
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(rows.get(10)?.lastFetchedAt).not.toBeNull();
+  });
+});
+
+describe("DELETE /api/admin/job-sources/:id removes a wrong source (JOBS-source-delete, 21 Dec 2026)", () => {
+  it("deletes the source and the jobs it wrote", async () => {
+    const { app, store } = appWith();
+    const res = await request(app).delete("/api/admin/job-sources/5");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ deleted: true, id: 5, jobs: 0 });
+    expect(store.deleteJobSource).toHaveBeenCalledWith(5);
+  });
+
+  it("answers 404 for a source that is not there", async () => {
+    const { app } = appWith();
+    const res = await request(app).delete("/api/admin/job-sources/999");
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe("Unknown job source");
+  });
+
+  it("refuses a non-admin and a malformed id without touching the store", async () => {
+    const { app, store } = appWith({ resolveIdentity: async () => member });
+    expect((await request(app).delete("/api/admin/job-sources/5")).status).toBe(403);
+    expect(store.deleteJobSource).not.toHaveBeenCalled();
+    const asAdmin = appWith();
+    expect((await request(asAdmin.app).delete("/api/admin/job-sources/not-a-number")).status).toBe(400);
+    expect(asAdmin.store.deleteJobSource).not.toHaveBeenCalled();
+  });
+
+  it("answers JSON, not a worker exception, when the delete throws", async () => {
+    const { app, store } = appWith();
+    store.deleteJobSource.mockRejectedValue(new Error("db down"));
+    const res = await request(app).delete("/api/admin/job-sources/5");
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe("delete_failed");
+  });
+});
+
+describe("the company source read is deterministic so a replacement always wins", () => {
+  it("reads every row the company has and picks by published, then freshness", () => {
+    const source = readFileSync(new URL("./jobCatalogRoutes.ts", import.meta.url), "utf8");
+    // Z7: the read no longer stops at one row, because a newer row that never published must not shadow the one that
+    // is serving jobs.
+    expect(source).toContain(".orderBy(desc(companyJobSources.id)).limit(JOB_SOURCE_ROWS_PER_COMPANY)");
+    expect(source).toContain("pickServedSource(rows, new Set(published.map(item => item.sourceId)))");
+    expect(source).not.toContain(".orderBy(desc(companyJobSources.id)).limit(1)");
+  });
+
+  // The measured regression Z7 names: a second, newer row on a company that was already serving jobs blanked its page.
+  it("serves the source that published, not the newer row that never did", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: null },
+        { id: 9, companyId: 10, provider: "careers_page", boardToken: "acme.example", evidenceUrl: "https://acme.example/jobs", status: "unverified", lastFetchedAt: null, lastCount: null, etag: null },
+      ]],
+      [catalogJobs, [
+        { id: 1, companyId: 10, sourceId: 5, externalId: "a", title: "Real role", locations: "[]" },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    expect(await store.getSourceForCompany(10)).toMatchObject({ id: 5, status: "verified" });
+  });
+
+  it("removes the replaced source's catalog rows as well as the source", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "ashby", boardToken: "talkdesk", evidenceUrl: "https://jobs.ashbyhq.com/talkdesk", status: "verified", lastFetchedAt: null, lastCount: 0, etag: null },
+        { id: 6, companyId: 10, provider: "greenhouse", boardToken: "talkdesk2", evidenceUrl: "https://job-boards.greenhouse.io/talkdesk2", status: "verified", lastFetchedAt: null, lastCount: 44, etag: null },
+      ]],
+      [catalogJobs, [
+        { id: 1, companyId: 10, sourceId: 5, externalId: "a", title: "Wrong board role", locations: "[]" },
+        { id: 2, companyId: 10, sourceId: 6, externalId: "b", title: "Real role", locations: "[]" },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    // The ordering itself is pinned by the source guard above: the in-memory kit returns rows in insertion
+    // order, so it cannot prove an ORDER BY. What it can prove is what the delete removes.
+    expect(await store.deleteJobSource(5)).toEqual({ deleted: true, jobs: 1 });
+    expect((await store.listCatalogJobs(10)).map((job) => job.title)).toEqual(["Real role"]);
+    expect(await store.deleteJobSource(5)).toEqual({ deleted: false, jobs: 0 });
+  });
+});
+
+describe("a create answers with the step it reached when the whole handler runs past its deadline", () => {
+  it("answers 504 naming the board read instead of hanging", async () => {
+    const readBoard = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ readBoard, createDeadlineMs: 20, boardReadTimeoutMs: 60_000 });
+    const res = await request(app).post("/api/admin/job-sources").send({ companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" });
+    expect(res.status).toBe(504);
+    expect(res.body.code).toBe("create_timeout");
+    expect(res.body.step).toBe("board read");
+    expect(res.body.error).toContain("Check whether the source was written before retrying");
+    expect(store.createJobSource).not.toHaveBeenCalled();
+  });
+});
+
+describe("a board that is already registered answers 409 with the source to remove (SKIPWAIT-BACKEND-44)", () => {
+  const body = { companySlug: "acme", provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/" };
+
+  it("names the existing source and the call that removes it instead of a 500", async () => {
+    const { app, store } = appWith();
+    store.createJobSource.mockRejectedValue(new JobSourceAlreadyRegisteredError({ id: 42, companyId: 10, status: "unverified" }));
+    const res = await request(app).post("/api/admin/job-sources").send(body);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("already_registered");
+    expect(res.body.sourceId).toBe(42);
+    expect(res.body.error).toContain("already registered as job source 42");
+    expect(res.body.error).toContain("Delete that source");
+  });
+
+  it("turns a duplicate insert from the store into that 409, not a 500", async () => {
+    const fixture = createInMemoryDrizzle([[companyJobSources, [
+      { id: 42, companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "unverified", lastFetchedAt: null, lastCount: null, etag: null },
+    ]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    await expect(store.createJobSource({ companyId: 10, provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/", status: "verified" }))
+      .rejects.toBeInstanceOf(JobSourceAlreadyRegisteredError);
+  });
+});
+
+describe("POST /api/admin/job-sources/:id/verify re-verifies a row that already exists (owner, 21 Dec 2026)", () => {
+  it("reads the board and marks the existing row verified with the count and the time", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 24 }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(200);
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.source.jobs).toBe(24);
+    expect(readBoard).toHaveBeenCalledWith({ provider: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", evidenceUrl: "https://razorpay.com/jobs/" });
+    expect(store.markSourceVerified).toHaveBeenCalledWith(5, { lastCount: 24, lastFetchedAt: new Date("2026-10-25T11:30:00Z") });
+  });
+
+  it("leaves the row untouched and says why when the board does not answer", async () => {
+    const readBoard = vi.fn(async () => ({ ok: false, jobs: 0, reason: "http_404" }));
+    const { app, store } = appWith({ readBoard });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("board_unproven");
+    expect(res.body.error).toContain("The source is unchanged");
+    expect(store.markSourceVerified).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a source that is not there, and refuses a non-admin without reading anything", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 1 }));
+    const { app } = appWith({ readBoard });
+    expect((await request(app).post("/api/admin/job-sources/999/verify").send({})).status).toBe(404);
+    expect(readBoard).not.toHaveBeenCalled();
+    const member = appWith({ readBoard, resolveIdentity: async () => ({ account: { id: 2, role: "user" as const } }) });
+    expect((await request(member.app).post("/api/admin/job-sources/5/verify").send({})).status).toBe(403);
+    expect(readBoard).not.toHaveBeenCalled();
+  });
+
+  it("answers with the step it reached instead of hanging when the whole verify runs past its deadline", async () => {
+    const readBoard = vi.fn(() => new Promise<{ ok: boolean; jobs: number }>(() => {}));
+    const { app, store } = appWith({ readBoard, createDeadlineMs: 20, boardReadTimeoutMs: 60_000 });
+    const res = await request(app).post("/api/admin/job-sources/5/verify").send({});
+    expect(res.status).toBe(504);
+    expect(res.body.code).toBe("verify_timeout");
+    expect(res.body.step).toBe("board read");
+    expect(store.markSourceVerified).not.toHaveBeenCalled();
+  });
+});
+
+describe("a verified source that has written no rows is not complete (owner, 21 Dec 2026)", () => {
+  it("answers partial while the catalog is empty and complete once rows exist", async () => {
+    const empty = appWith();
+    const emptyRes = await request(empty.app).get("/api/companies/acme/jobs");
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body.completeness).toBe("partial");
+    expect(emptyRes.body.jobs).toEqual([]);
+
+    const withRows = appWith({}, [jobRow()]);
+    const rowsRes = await request(withRows.app).get("/api/companies/acme/jobs");
+    expect(rowsRes.status).toBe(200);
+    expect(rowsRes.body.completeness).toBe("complete");
+    expect(rowsRes.body.jobs.length).toBeGreaterThan(0);
+  });
+});
+
+describe("re-pointing a job source at a different provider", () => {
+  const board = (provider: string, boardToken: string, boardUrl: string) => ({ provider, boardToken, evidenceUrl: `${boardUrl}#skipwait-jobs-index-proof-v1` });
+  // OPS-repoint-company-guard: the body names the company the source must belong to, so an id that belongs to a
+  // different company is refused instead of re-pointed.
+  const freshworks = { ...board("smartrecruiters", "Freshworks", "https://api.smartrecruiters.com/v1/companies/Freshworks/postings"), companyId: 10 };
+  const leverRow = { id: 5, companyId: 10, provider: "lever", boardToken: "freshworks", evidenceUrl: "https://jobs.lever.co/freshworks#skipwait-jobs-index-proof-v1", status: "verified" as const, lastFetchedAt: null, lastCount: 0 };
+  const harness = (over: { readBoard?: (input: unknown) => Promise<{ ok: boolean; jobs: number; reason?: string }>; row?: typeof leverRow } = {}) => {
+    const repointSource = vi.fn(async (id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number }) =>
+      id === 5 ? { ...leverRow, provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, lastCount: next.lastCount } : null);
+    const findSourceById = vi.fn(async () => over.row ?? leverRow);
+    const app = express();
+    app.use(express.json());
+    registerJobCatalogRoutes(app, {
+      enabled: true,
+      resolveIdentity: async () => admin,
+      recordActivity: async () => undefined,
+      store: { findSourceById, repointSource } as never,
+      maybeRefresh: vi.fn(),
+      now: () => new Date("2026-12-22T09:30:00Z"),
+      readBoard: over.readBoard ?? (async () => ({ ok: true, jobs: 114 })),
+    } as never);
+    return { app, repointSource, findSourceById };
+  };
+
+  // D-1103 (3)(b): the row is replaced only after the new board answers with jobs. This is the case that made
+  // Freshworks serve 0 jobs on a verified Lever row while its SmartRecruiters board answered 114.
+  it("replaces the board when the new provider answers with jobs", async () => {
+    const { app, repointSource } = harness();
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(200);
+    expect(response.body.changed).toBe(true);
+    expect(response.body.source.provider).toBe("smartrecruiters");
+    expect(response.body.source.boardToken).toBe("Freshworks");
+    expect(repointSource).toHaveBeenCalledWith(5, expect.objectContaining({ provider: "smartrecruiters", boardToken: "Freshworks", lastCount: 114 }));
+  });
+
+  it("leaves the row alone when the new board does not answer", async () => {
+    const { app, repointSource } = harness({ readBoard: async () => ({ ok: false, jobs: 0, reason: "http_error" }) });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe("board_unproven");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  it("leaves the row alone when the new board answers with no jobs", async () => {
+    const { app, repointSource } = harness({ readBoard: async () => ({ ok: true, jobs: 0 }) });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe("board_empty");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  it("is idempotent: a company already on that board writes nothing", async () => {
+    const row = { ...leverRow, provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: freshworks.evidenceUrl, lastCount: 114 };
+    const { app, repointSource } = harness({ row: row as typeof leverRow });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(freshworks);
+    expect(response.status).toBe(200);
+    expect(response.body.changed).toBe(false);
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  // The measured mistake of 22 Dec 2026: a re-point meant for company 258 was sent to source id 258, which is
+  // company 297's row, and Odeko's source was moved onto Freshworks' board. The guard is the fix.
+  it("refuses a source that belongs to a different company than the body names", async () => {
+    const readBoard = vi.fn(async () => ({ ok: true, jobs: 114 }));
+    const { app, repointSource } = harness({ readBoard });
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send({ ...freshworks, companyId: 258 });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("company_mismatch");
+    expect(response.body.error).toContain("belongs to company 10, not 258");
+    expect(repointSource).not.toHaveBeenCalled();
+    // Refused before the board was read: a wrong id must not even cause a fetch.
+    expect(readBoard).not.toHaveBeenCalled();
+  });
+
+  it("requires the body to name the company", async () => {
+    const { app, repointSource } = harness();
+    const { companyId: _omitted, ...withoutCompany } = freshworks;
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send(withoutCompany);
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("company_id_required");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+
+  it("refuses a board that is not a canonical root", async () => {
+    const { app, repointSource } = harness();
+    const response = await request(app).post("/api/admin/job-sources/5/repoint").send({ provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: "https://jobs.smartrecruiters.com/Freshworks" });
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("invalid_board");
+    expect(repointSource).not.toHaveBeenCalled();
+  });
+});
+
+describe("listing job sources, the read half of every admin write", () => {
+  // OPS-job-sources-list: re-pointing needs the SOURCE id, and nothing could list the rows, so an operator with a
+  // company id had to guess. Guessing is how a wrong row was written on 22 Dec 2026.
+  const row = (id: number, companyId: number) => ({ id, companyId, provider: "greenhouse", boardToken: `b${id}`, evidenceUrl: `https://boards.greenhouse.io/b${id}#skipwait-jobs-index-proof-v1`, status: "verified" as const, lastFetchedAt: null, lastCount: 3 });
+  const harness = () => {
+    const listJobSources = vi.fn(async (filter: { companyId?: number; limit: number }) =>
+      [row(9, 10), row(8, 10), row(7, 11)].filter(item => filter.companyId === undefined || item.companyId === filter.companyId).slice(0, filter.limit));
+    const app = express();
+    app.use(express.json());
+    registerJobCatalogRoutes(app, {
+      enabled: true,
+      resolveIdentity: async (req: { header?: (name: string) => string | undefined }) => {
+        const who = req.header?.("x-test-user");
+        if (who === "admin") return { account: { id: 1, role: "admin" } };
+        return who ? { account: { id: 2, role: "user" } } : null;
+      },
+      recordActivity: async () => undefined,
+      store: { listJobSources, findCompanyBySlug: async (slug: string) => (slug === "acme" ? { id: 10, slug } : null) } as never,
+      maybeRefresh: vi.fn(),
+    } as never);
+    return { app, listJobSources };
+  };
+
+  it("returns the rows for a company named by slug, with the ids an operator needs", async () => {
+    const { app, listJobSources } = harness();
+    const response = await request(app).get("/api/admin/job-sources?slug=acme").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body.sources.map((item: { id: number }) => item.id)).toEqual([9, 8]);
+    expect(response.body.sources[0].evidenceUrl).toContain("greenhouse.io/b9");
+    expect(listJobSources).toHaveBeenCalledWith({ companyId: 10, limit: 50 });
+  });
+
+  it("refuses anyone who is not an admin, and an unknown company", async () => {
+    const { app } = harness();
+    expect((await request(app).get("/api/admin/job-sources")).status).toBe(401);
+    expect((await request(app).get("/api/admin/job-sources").set("x-test-user", "seeker")).status).toBe(403);
+    expect((await request(app).get("/api/admin/job-sources?slug=nobody").set("x-test-user", "admin")).status).toBe(404);
   });
 });

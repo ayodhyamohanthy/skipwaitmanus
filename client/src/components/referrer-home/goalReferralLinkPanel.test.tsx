@@ -18,14 +18,20 @@ import ReferrerHome from "@/pages/ReferrerHome";
 import { GOAL_PAGE as HOME_GOAL } from "@/pages/goal/referrer-home/GoalReferrerHome";
 import { GoalReferralLinkPanel } from "./GoalReferralLinkPanel";
 
-const { switchState, authState, track } = vi.hoisted(() => ({
+const { switchState, dmKitState, authState, track } = vi.hoisted(() => ({
   switchState: { on: true },
+  // D-538 (DM-KIT-release): the DM kit ships on and reads the same referral link; a test can switch it off.
+  dmKitState: { on: true },
   authState: { isSignedIn: true, userId: "11", getToken: vi.fn().mockResolvedValue("test-token") },
   track: vi.fn(),
 }));
 vi.mock("@shared/requestInboxLink", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/requestInboxLink")>();
   return { ...actual, get REQUEST_INBOX_LINK_ENABLED() { return switchState.on; } };
+});
+vi.mock("@shared/referrerDmKit", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/referrerDmKit")>();
+  return { ...actual, get REFERRER_DM_KIT_ENABLED() { return dmKitState.on; } };
 });
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: (name: string) => track(name) }));
@@ -77,7 +83,7 @@ function stubLink(state: LinkState, routes: Routes = {}) {
       state.active = true;
       return ok({ resumed: true, isActive: true });
     }
-    if (path.endsWith("/api/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.split("?")[0].endsWith("/api/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     return fail(404, { error: "Not found" });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -106,7 +112,7 @@ function phoneMedia(initial = true) {
   return (value: boolean) => act(() => { phone = value; events.dispatchEvent(new Event("change")); });
 }
 
-beforeEach(() => { switchState.on = true; authState.isSignedIn = true; setOnline(true); onlineManager.setOnline(true); track.mockClear(); });
+beforeEach(() => { switchState.on = true; dmKitState.on = true; authState.isSignedIn = true; setOnline(true); onlineManager.setOnline(true); track.mockClear(); });
 afterEach(() => {
   cleanup(); vi.unstubAllGlobals(); setOnline(true); onlineManager.setOnline(true); setDeviceNativeForTests(null);
   Object.defineProperty(navigator, "share", { configurable: true, value: originalNative.share });
@@ -187,12 +193,12 @@ describe("U2: switch on, the panel renders the server payload", () => {
     expect(callsTo(fetchMock, "/api/referrer-fast-track/me/screen-name", "PUT")).toHaveLength(0);
   });
 
-  it("keeps /referrer-home to one black commit with the panel mounted after Invite a colleague (assertGoalPage)", async () => {
+  it("keeps /referrer-home to one black commit with the panel mounted after the colleague invite card (assertGoalPage)", async () => {
     const now = Date.now();
     const fetchMock = vi.fn(async (url: string) => {
       const path = String(url);
       if (path === "/api/referrer-fast-track/me") return ok(linkPayload({ alias: GENERATED, active: true }));
-      if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (path.split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, paused: false } });
       if (path.includes("scope=new")) return ok({ requests: [{ id: 31, companyDomain: "wipro.com", status: "pending", createdAt: new Date(now - 86400000).toISOString(), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1 }], hasEverReviewed: true });
       if (path.includes("scope=completed")) return ok({ requests: [] });
@@ -204,8 +210,16 @@ describe("U2: switch on, the panel renders the server payload", () => {
     const panel = await screen.findByRole("region", { name: "Your referral link" });
     await within(panel).findByRole("textbox", { name: "Screen name" });
     assertGoalPage(container, HOME_GOAL);
-    const invite = screen.getByRole("region", { name: "Invite a colleague" });
+    const invite = await screen.findByRole("region", { name: /^Bring a colleague at Wipro/ });
     expect(invite.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // D-538 (DM-KIT-release): the DM kit ships on, mounts after the panel on the same verified link and
+    // reuses the panel's cached read, so the page still keeps one black commit (assertGoalPage above).
+    const kit = await screen.findByRole("region", { name: "Referrer DM reply and bio kit" });
+    expect(panel.compareDocumentPosition(kit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(kit).getByRole("img", { name: `QR code for ${ORIGIN}/refer/wipro/${GENERATED}` })).toBeTruthy();
+    expect(within(kit).getAllByRole("button", { name: "Copy snippet" })).toHaveLength(3);
+    expect(callsTo(fetchMock, "/api/referrer-fast-track/me")).toHaveLength(1);
+    assertGoalPage(container, HOME_GOAL);
     // D-180 wording on the referrer home: referral requests, never "asks" or credits.
     const userCopy = (container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "");
     expect(userCopy).not.toMatch(/\basks?\b/i);
@@ -214,9 +228,11 @@ describe("U2: switch on, the panel renders the server payload", () => {
 
   it("is not mounted on /referrer-home while the switch is off", async () => {
     switchState.on = false;
+    // The DM kit (on since D-538) reads the same link; switch it off too so this proves the panel's own rollback.
+    dmKitState.on = false;
     const fetchMock = vi.fn(async (url: string) => {
       const path = String(url);
-      if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (path.split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, paused: false } });
       if (path.includes("scope=")) return ok({ requests: [], hasEverReviewed: true });
       if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
@@ -224,7 +240,7 @@ describe("U2: switch on, the panel renders the server payload", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={newClient()}><ReferrerHome /></QueryClientProvider>);
-    expect(await screen.findByRole("region", { name: "Invite a colleague" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: /^Bring a colleague at Wipro/ })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Your referral link" })).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/referrer-fast-track"))).toBe(false);
   });

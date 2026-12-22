@@ -14,6 +14,7 @@ import {
 
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
+const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -49,8 +50,10 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       created = true;
       pool = mysql.createPool({ ...options, database, connectionLimit: 4 });
       await pool.query("CREATE TABLE companies (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB; INSERT INTO companies VALUES (3)");
+      await pool.query("CREATE TABLE companyDomains (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, companyId INT NOT NULL, domain VARCHAR(255) NOT NULL, isPrimary TINYINT(1) NOT NULL DEFAULT 0) ENGINE=InnoDB");
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
+      await pool.query(searchMigration);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;
@@ -78,8 +81,8 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
 });
 
 const job = (sourceId: number, id: number, title = `Role ${id}`): CatalogJobUpsert => ({
-  companyId: 3, sourceId, externalId: String(id), title, rawLocation: "Pune, India", locations: ["Pune"], workMode: "hybrid",
-  department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
+  companyId: 3, sourceId, externalId: String(id), title, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
+  department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${sourceId}/${id}`,
   snippet: "Build reliable services for people who are looking for work.", publishedAt: "2026-12-01T09:30:00.000Z",
 });
 const sourceRow = (id: number, provider = "greenhouse"): CatalogSourceRow => ({

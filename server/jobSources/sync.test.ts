@@ -4,7 +4,9 @@ import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
+import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
+import { resetJobTechPacing, type JobTechHit } from "./officialFeeds";
 import {
   JOB_CATALOG_FAILING_GRACE_MS,
   JOB_CATALOG_FAILING_RETRY_MS,
@@ -30,6 +32,12 @@ beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
 const unverified: CatalogSourceRow = { id: 8, companyId: 4, provider: "greenhouse", boardToken: "missing", status: "unverified" };
+const jobTechHit: JobTechHit = {
+  id: "101", headline: "Roll 101", webpage_url: "https://arbetsformedlingen.se/platsbanken/annonser/101",
+  employer: { name: "Arbetsförmedlingen", organization_number: "2021002114" },
+  workplace_address: { city: "Solna", municipality: "Solna", region: "Stockholms län", country: "Sverige" },
+  publication_date: "2026-12-18T15:15:23", description: { text: "Ansök nu" }, removed: false,
+};
 
 function fakeStore() {
   const calls: {
@@ -86,6 +94,26 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(now).toEqual(new Date("2026-10-25T11:00:00Z"));
     expect(publication.etag).toBeNull();
     expect(outcome).toEqual({ ok: true, closed: 2, count: 2 });
+  });
+
+  it("reads a JobTech source through the same atomic publish under its own company", async () => {
+    resetJobTechPacing();
+    const store = fakeStore();
+    const source: CatalogSourceRow = { ...verified, id: 9, companyId: 12, provider: "jobtech", boardToken: "Arbetsförmedlingen" };
+    const urls: string[] = [];
+    const fetchImpl = async (url: unknown) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ total: { value: 1 }, hits: [jobTechHit] }), { status: 200 });
+    };
+    const outcome = await syncOneSource(source, store, new Date("2026-12-21T12:00:00Z"), fetchImpl);
+    expect(outcome).toMatchObject({ ok: true, count: 1 });
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0]).searchParams.get("employer")).toBe("Arbetsförmedlingen");
+    const [expected, publication] = store.calls.applyFetch[0];
+    expect(expected).toEqual(source);
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    expect(publication.jobs).toHaveLength(1);
+    expect(publication.jobs[0]).toMatchObject({ companyId: 12, sourceId: 9, externalId: "101", title: "Roll 101" });
   });
 
   it("keeps a failing source in the daily load set - one timeout is not permanent (F3)", () => {
@@ -207,6 +235,42 @@ describe("conditional source refresh", () => {
     await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
     expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
+  });
+
+  it("a 304 re-parses stored location labels from rawLocation and keeps count, tag and status", async () => {
+    const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
+    const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
+    const job = {
+      id: 34, companyId: source.companyId, sourceId: source.id, externalId: "heal", title: "Heal me",
+      rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote",
+      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, closedAt: null, dedupeKey: "old-key",
+    };
+    const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const rows = await store.loadSources(now);
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 304 }));
+    expect(await syncOneSource(rows[0], store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 17 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({
+      locations: '["US","Canada"]', workMode: "remote", closedAt: null,
+      dedupeKey: computeJobDedupeKey({ companyId: source.companyId, title: "Heal me", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://boards.greenhouse.io/stripe/jobs/34" }),
+    });
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
+  });
+
+  it("a changed board still writes the current parser's location labels", async () => {
+    const before = new Date("2026-12-01T00:00:00Z");
+    const fixture = createInMemoryDrizzle([[companyJobSources, [{ ...source, createdAt: before, updatedAt: before }]], [catalogJobs, []]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const fetchImpl = async () => new Response(JSON.stringify({ jobs: [{
+      id: 1, title: "Field role", location: { name: "Remote in the US, Canada" },
+      absolute_url: "https://boards.greenhouse.io/stripe/jobs/1",
+    }] }), { headers: { etag: '"next"' } });
+    expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 1 });
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["US","Canada"]', workMode: "remote", closedAt: null });
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 1, lastFetchedAt: now, etag: '"next"' });
   });
 
   it("a full response without ETag clears the obsolete tag and the next read is unconditional", async () => {
@@ -588,6 +652,14 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(row).toMatchObject({ externalId: "31", applyUrl: short.applyUrl, snippet: "Build things." });
   });
 
+  it("FIRSTVISIT-location-facets: drops placeholder places like LOCATION, keeping real ones and the raw text as sent", () => {
+    const row = toUpsert(verified, { ...short, rawLocation: "LOCATION", locations: ["LOCATION", "Dublin, IE", "TBD", " n/a "] });
+    expect(row.locations).toEqual(["Dublin, IE"]);
+    expect(row.rawLocation).toBe("LOCATION");
+    expect(toUpsert(verified, { ...short, locations: ["Location"] }).locations).toEqual([]);
+    expect(toUpsert(verified, { ...short, locations: ["Remote", "Locations Hub"] }).locations).toEqual(["Remote", "Locations Hub"]);
+  });
+
   it("leaves text that fits exactly as the provider sent it, counted in characters, not UTF-16 units", () => {
     const atTheLimit = wordsOf(300, "Engineer");
     for (const text of ["Software Engineer", atTheLimit]) expect(toUpsert(verified, { ...short, title: text }).title).toBe(text);
@@ -597,6 +669,15 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(toUpsert(verified, { ...short, rawLocation: wordsOf(300, "Harbor"), department: wordsOf(200, "Platform") }))
       .toMatchObject({ rawLocation: wordsOf(300, "Harbor"), department: wordsOf(200, "Platform") });
     expect(toUpsert(verified, { ...short, rawLocation: null, department: null })).toMatchObject({ rawLocation: null, department: null });
+  });
+
+  it("D-761: clamps a job's places to the 20-location contract maximum and keys dedupe on the clamped list", () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const row = toUpsert(verified, { ...short, locations: places });
+    expect(row.locations).toEqual(places.slice(0, 20));
+    expect(row.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: verified.companyId, title: row.title, locations: places.slice(0, 20), rawLocation: row.rawLocation, applyUrl: row.applyUrl,
+    }));
   });
 
   it("never cuts inside a surrogate pair, and cuts an unbroken run at the limit", () => {
@@ -667,5 +748,25 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(published).toEqual([["ok-1", "ok-2"]]);
     // The board published, so the run succeeds; the posting it could not store shows on the admin job row.
     expect(out).toMatchObject({ processed: 2, failed: 0, itemFailures: 1 });
+  });
+});
+
+describe("JOBS-search-scale: upsert carries structured fields and the dedupe key (section 4.4)", () => {
+  const readerJob: NormalizedCatalogJob = {
+    externalId: "31", title: "Software Engineer", rawLocation: "Bengaluru", locations: ["Bengaluru, India"], workMode: "onsite",
+    department: "Engineering", applyUrl: "https://careers.example.test/jobs/31", snippet: "Build things.", publishedAt: null,
+    employmentType: "full_time", salaryMin: 100, salaryMax: 200, salaryCurrency: "USD", salaryPeriod: "year",
+  };
+  it("computes the dedupe key from company, normalized title, first location and canonical apply host/path", () => {
+    const row = toUpsert(verified, readerJob);
+    expect(row.dedupeKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(row).toMatchObject({ employmentType: "full_time", salaryMin: 100, salaryMax: 200, salaryCurrency: "USD", salaryPeriod: "year" });
+    expect(toUpsert(verified, { ...readerJob, title: "  SOFTWARE engineer ", applyUrl: "https://www.careers.example.test/jobs/31/?utm=1" }).dedupeKey).toBe(row.dedupeKey);
+    expect(toUpsert({ ...verified, companyId: 4 }, readerJob).dedupeKey).not.toBe(row.dedupeKey);
+    expect(toUpsert(verified, { ...readerJob, locations: ["Mumbai", "Bengaluru, India"], rawLocation: "Mumbai" }).dedupeKey).not.toBe(row.dedupeKey);
+  });
+  it("stores null for every field the reader did not state", () => {
+    const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
+    expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
   });
 });

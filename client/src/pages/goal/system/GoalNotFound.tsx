@@ -1,9 +1,11 @@
 import { Link } from "wouter";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "This page isn't here." } as const;
 
 export default function GoalNotFound() {
+  useGoalPageTitle("notFound");
   return (
     <main data-skipwait-screen="not-found" data-goal-page="not-found" className="g-scope mx-auto flex min-h-dvh w-full max-w-[720px] flex-col items-center justify-center bg-g-canvas px-5 py-10 text-center font-g-sans text-g-ink">
       <p className="text-g-meta text-g-ink-3">404</p>

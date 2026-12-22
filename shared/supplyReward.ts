@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-// D-457/D-473: contracts only; activation waits for the backend and release proof.
-export const SUPPLY_REWARD_V2_ENABLED = false;
+// D-450/D-457/D-473: released by FLYWHEEL-supply-reward (Claude Sonnet 4.5 · b607, 2026-12-17).
+// Setting this back to false is the instant rollback: the live 1-credit coverage reward and the
+// included/free/purchased allocator run unchanged while it is false.
+export const SUPPLY_REWARD_V2_ENABLED = true;
 export const SUPPLY_REWARD_RULES = Object.freeze({
   requestsPerCompany: 3,
   monthlyCompaniesCap: 3,

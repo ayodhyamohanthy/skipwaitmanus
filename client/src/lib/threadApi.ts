@@ -3,9 +3,13 @@ import { notifyInstallSuccess } from "@/lib/appBadge";
 import { companyIdentityFieldsSchema } from "@shared/companies";
 import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
-import { isOpenAskAttachment, referrerAskAttachmentSchema, type ReferrerAskAttachment } from "@shared/referrerAskView";
+import { isOpenAskAttachment, referralContactSchema, referrerAskAttachmentSchema, type ReferralContact, type ReferrerAskAttachment } from "@shared/referrerAskView";
+import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "@shared/opportunityAskRules";
 import { readApiJson } from "@/lib/apiResponse";
+import { WORK_EMAIL_CODE_REQUIRED } from "@shared/referrerStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
+import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "./vouchAcceptance";
 
 /*
  * Private referral thread API. Every response is parsed with Zod at this
@@ -43,6 +47,8 @@ const seekerRowSchema = z.object({
   unclaimedAssignment: z.boolean().optional().catch(undefined),
   // D-034/D-047: which coverage state the ask is in (server-computed); drives the waiting/held seeker copy.
   queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullish(),
+  // FIRSTVISIT-inbox-alerts: latest anonymous pass time (no referrer identity).
+  passedAt: timestampSchema,
 });
 const mineSchema = z.object({ requests: z.array(z.looseObject({ id: z.number() })) });
 
@@ -57,6 +63,10 @@ const previewSchema = z.object({
     jobFunction: jobFunctionFieldSchema,
     candidateMessage: z.string().nullish(),
     attachments: z.array(attachmentSchema).nullish(),
+    // RULES-referrer-posts (D-517): the poster's rules and the seeker's answers, when the request carries them.
+    rules: opportunityAskRulesSchema.nullish(),
+    ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
+    rulesStillMatch: z.boolean().nullish(),
   }),
 });
 
@@ -77,11 +87,15 @@ const detailSchema = z.object({
     decisionDueAt: z.string().nullish(),
     referredDueAt: z.string().nullish(),
     extensionUsed: z.boolean().nullish(),
+    // REFER-honest-vouch: the accepting account's own answer, sent only once it accepted; legacy null is unanswered.
+    vouchBasis: vouchBasisSchema.nullish(),
+    // FIRSTVISIT-packet-contact (§2.8): accepted-view-only contact details; null/absent before acceptance or when off.
+    candidateContact: referralContactSchema.nullish(),
   }),
 });
 
 const conversationSchema = z.object({
-  messages: z.array(z.object({ id: z.number().int(), body: z.string(), createdAt: timestampSchema, isMine: z.boolean() })).nullish(),
+  messages: z.array(z.object({ id: z.number().int(), body: z.string(), createdAt: timestampSchema, isMine: z.boolean(), moneyRequest: z.literal(true).nullish() })).nullish(),
   referenceId: z.string().nullish(),
 });
 
@@ -114,16 +128,41 @@ export type ThreadRequest = {
   unclaimedAssignment?: boolean;
   /** Seeker side only: coverage state of a pending ask (D-034/D-047/D-061). */
   queueStatus?: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null;
+  /** Seeker side only: latest anonymous pass time on this request (FIRSTVISIT-inbox-alerts); never who passed. */
+  passedAt?: string | number | null;
   /** Referrer side only: when the viewer's own claim/allocation decision is due (D-038-A). */
   decisionDueAt?: string | null;
   /** Referrer side only: when the Referred decision is due for an accepted ask (D-038-B). */
   referredDueAt?: string | null;
   /** Referrer side only: whether the one 3-day extension was already used (D-038-B). */
   extensionUsed?: boolean;
+  /** Accepting referrer only: their own answer to "How do you know this person?" (D-511); null when unanswered. */
+  vouchBasis?: VouchBasis | null;
+  /** Accepting referrer only, packet switch on: seeker-shared contact details. */
+  candidateContact?: ReferralContact | null;
+  /** Referrer side only, before acceptance: the poster's rules and the seeker's answers (D-517). */
+  rules?: OpportunityAskRules | null;
+  ruleAnswers?: OpportunityAskRuleAnswers | null;
+  /** False when the post's rules were edited after the request was sent (D-517). */
+  rulesStillMatch?: boolean;
 };
-export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null };
+export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
 type TokenGetter = () => Promise<string | null>;
+
+/**
+ * D-057/D-245 (REFER-conversation-stepup): the server refused a referrer thread read because this
+ * session needs the in-session work-email step-up. Typed so the conversation page shows the step-up
+ * instead of mistaking the refusal for an unavailable thread.
+ */
+export class ThreadCodeRequiredError extends Error {
+  readonly status = 403 as const;
+  readonly code: typeof WORK_EMAIL_CODE_REQUIRED = WORK_EMAIL_CODE_REQUIRED;
+  constructor(message: string) {
+    super(message);
+    this.name = "ThreadCodeRequiredError";
+  }
+}
 
 export async function authedFetch(path: string, getToken: TokenGetter, init?: RequestInit) {
   const token = await getToken();
@@ -135,8 +174,13 @@ export async function authedFetch(path: string, getToken: TokenGetter, init?: Re
   }
   const payload = await readApiJson<Record<string, unknown>>(response, FALLBACK_ERROR);
   // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
-  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : FALLBACK_ERROR);
+  const codeRequired = isWorkEmailCodeRequired(response.status, payload);
+  if (codeRequired) notifyWorkEmailCodeRequired();
+  if (!response.ok) {
+    const message = typeof payload.error === "string" ? payload.error : FALLBACK_ERROR;
+    if (codeRequired) throw new ThreadCodeRequiredError(message);
+    throw new Error(message);
+  }
   return payload;
 }
 
@@ -162,13 +206,18 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       request: {
         id: own.id, title: own.title ?? null, pitch: own.pitch ?? null, candidateName: null, targetRoleUrl: own.targetRoleUrl ?? null,
         companyDomain: own.companyDomain, companyName: own.companyName ?? null, companyInitials: own.companyInitials ?? null, jobFunction: own.jobFunction ?? null, status: own.status, referrerId: own.referrerId ?? null, referrerName: own.referrerName ?? null, referrerTitle: own.referrerTitle ?? null, referrerMessage: own.referrerMessage ?? null,
-        createdAt: own.createdAt ?? null, attachments: [], attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null,
+        createdAt: own.createdAt ?? null, attachments: [], attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null, passedAt: own.passedAt ?? null,
       },
     };
   }
   let previewPayload: Record<string, unknown> | null = null;
   try { previewPayload = await authedFetch(`/api/company-referrals/${requestId}/preview`, getToken); }
-  catch { /* not an available preview for this account; try the claimed detail */ }
+  catch (reason) {
+    // A session that needs the work-email step-up is not "no available preview": surface it so the
+    // conversation page can show the step-up in place.
+    if (reason instanceof ThreadCodeRequiredError) throw reason;
+    /* not an available preview for this account; try the claimed detail */
+  }
   if (previewPayload) {
     const { request } = parse(previewSchema, previewPayload);
     return {
@@ -180,6 +229,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
         id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: null, targetRoleUrl: request.targetRoleUrl ?? null,
         companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: "pending", referrerId: null, referrerMessage: null, createdAt: null,
         attachments: [], attachmentCount: request.attachments?.length ?? 0,
+        rules: request.rules ?? null, ruleAnswers: request.ruleAnswers ?? null, rulesStillMatch: request.rulesStillMatch !== false,
       },
     };
   }
@@ -193,6 +243,9 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: accepted ? request.candidateName ?? null : null,
       targetRoleUrl: request.targetRoleUrl ?? null, companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: request.status, referrerId: request.referrerId ?? null,
       referrerMessage: null, createdAt: null, attachments: accepted ? attachments : [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null, referredDueAt: request.referredDueAt ?? null, extensionUsed: request.extensionUsed ?? false,
+      vouchBasis: accepted ? request.vouchBasis ?? null : null,
+      candidateContact: accepted ? request.candidateContact ?? null : null,
+      rules: null, ruleAnswers: null,
     },
   };
 }
@@ -200,21 +253,43 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
 /** `poll` marks the open page's periodic refresh (FIRSTVISIT-chat-live): the same read, not logged as a fresh view. */
 export async function loadConversation(requestId: number, getToken: TokenGetter, options: { poll?: boolean } = {}): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
   const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation${options.poll ? "?poll=1" : ""}`, getToken));
-  return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt })), referenceId: payload.referenceId ?? null };
+  return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt, ...(message.moneyRequest ? { moneyRequest: true as const } : {}) })), referenceId: payload.referenceId ?? null };
 }
 
 export async function sendConversationMessage(requestId: number, body: string, getToken: TokenGetter) {
   await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
 }
 
-export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string) {
+export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) {
   const result = await authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(declineReason ? { decision, declineReason, ...(passReason ? { passReason } : {}) } : decision === "approved" ? { decision, ethicsConfirmed: true } : { decision }),
+    body: JSON.stringify(declineReason
+      ? { decision, declineReason, ...(passReason ? { passReason } : {}), ...(declineRuleIndex !== undefined ? { declineRuleIndex } : {}) }
+      : decision === "approved" ? { decision, ethicsConfirmed: true, ...(vouchBasis ? { vouchBasis } : {}) } : { decision }),
   });
   if (decision === "approved") notifyInstallSuccess();
   return result;
+}
+
+/**
+ * REFER-honest-vouch: accept with the referrer's explicit answer. A confirmed new acceptance is counted once; a
+ * conflict or an uncertain response rereads the authorized acceptance and returns what was actually saved, or
+ * rethrows the original error when this account holds no acceptance.
+ */
+export async function acceptReview(requestId: number, vouchBasis: VouchBasis, getToken: TokenGetter): Promise<ConfirmedAcceptance> {
+  try {
+    const confirmed = readConfirmedAcceptance(await decideReview(requestId, "approved", undefined, getToken, undefined, vouchBasis));
+    if (confirmed) { countConfirmedVouch(confirmed); return confirmed; }
+  } catch (reason) {
+    const recovered = await recoverAcceptance(requestId, path => authedFetch(path, getToken));
+    if (recovered) return recovered;
+    throw reason;
+  }
+  // A success the client cannot read is uncertain: report only what the reread proves.
+  const recovered = await recoverAcceptance(requestId, path => authedFetch(path, getToken));
+  if (recovered) return recovered;
+  throw new Error(MALFORMED_ERROR);
 }
 
 export async function recordProgress(requestId: number, status: string, getToken: TokenGetter, referenceId?: string) {

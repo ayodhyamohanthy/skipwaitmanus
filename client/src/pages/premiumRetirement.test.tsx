@@ -164,13 +164,13 @@ describe("public Premium retirement parity", () => {
   });
 
   it.each([
-    { role: "job_seeker", back: "/request", action: "Back to my referral request" },
-    { role: "referrer", back: "/referrer", action: "Back to referring" },
-  ] as const)("keeps both browser wallets unchanged and returns a $role to the right flow", async ({ role, back, action }) => {
+    { role: "job_seeker", back: "/request", action: "See plans and prices", actionHref: "/plans" },
+    { role: "referrer", back: "/referrer", action: "Back to referring", actionHref: "/referrer" },
+  ] as const)("keeps both browser wallets unchanged and returns a $role to the right flow", async ({ role, back, action, actionHref }) => {
     const wallets = localWallets();
     window.history.replaceState({}, "", `/premium?role=${role}`);
     const view = mount();
-    expect((await screen.findByRole("link", { name: action })).getAttribute("href")).toBe(back);
+    expect((await screen.findByRole("link", { name: action })).getAttribute("href")).toBe(actionHref);
     expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe(back);
     expect(screen.queryByRole("link", { name: "skipwait.me home" })).toBeNull();
     expect(localWallets()).toEqual(wallets);

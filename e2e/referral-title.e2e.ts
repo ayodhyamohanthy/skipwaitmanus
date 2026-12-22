@@ -6,7 +6,7 @@ import type { Page, TestInfo } from "playwright/test";
 import { catalogJobs, companies, companyDomains, companyJobSources, jobs, notifications, operationalActivityLogs, referralAttachments, referralRequests, savedRoles, tokenTransactions, users } from "../drizzle/schema";
 import * as db from "../server/db";
 import { databaseReaders } from "../server/adminSupport";
-import { devSignIn, expect, REASONS, REFERRER_COMPANY, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
+import { devSignIn, expect, REASONS, REFERRER_COMPANY, resumePdfBuffer, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
 
 const target = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
 if (!["127.0.0.1", "localhost"].includes(target.hostname) || target.pathname !== "/skipwait") throw new Error("Referral title QA requires the isolated local e2e database");
@@ -50,10 +50,18 @@ for (const width of [1280, 390]) {
         await fx.insert(companyDomains).values({ companyId: created.id, domain: REFERRER_COMPANY, isPrimary: true });
         company = { id: created.id, slug: `title-journey-${suffix}` };
       }
-      const [source] = await fx.insert(companyJobSources).values({ companyId: company.id, provider: "greenhouse", boardToken: `title-${suffix}`, evidenceUrl: `https://${REFERRER_COMPANY}/careers`, status: "verified", verifiedAt: new Date(), lastFetchedAt: new Date(), lastCount: 1 }).$returningId();
+      // The SEO directory describes only public web domains: this fixture also carries a
+      // secondary public domain and the role's link on it, while acme.example stays the
+      // primary domain that routes the request to the seeded referrer.
+      const publicDomain = `title-journey-${suffix}.com`;
+      await fx.insert(companyDomains).values({ companyId: company.id, domain: publicDomain, isPrimary: false });
+      // A few seconds in the past: the DB timestamp has second precision and a rounded-up
+      // check would read as future and fail the scan closed.
+      const checkedAt = new Date(Date.now() - 30_000);
+      const [source] = await fx.insert(companyJobSources).values({ companyId: company.id, provider: "greenhouse", boardToken: `title-${suffix}`, evidenceUrl: `https://${REFERRER_COMPANY}/careers`, status: "verified", verifiedAt: checkedAt, lastFetchedAt: checkedAt, lastCount: 1 }).$returningId();
       if (!source) throw new Error("Source fixture insert failed");
       sourceId = source.id;
-      const [catalog] = await fx.insert(catalogJobs).values({ companyId: company.id, sourceId, externalId: `title-${suffix}`, title: SOURCE_TITLE, rawLocation: "Remote", locations: '["Remote"]', workMode: "remote", department: "Platform", jobFunction: "Engineering", level: 6, applyUrl: `https://careers.${REFERRER_COMPANY}/jobs/title-${suffix}`, snippet: "Build reliable infrastructure and useful tools for engineering teams.", publishedAt: new Date() }).$returningId();
+      const [catalog] = await fx.insert(catalogJobs).values({ companyId: company.id, sourceId, externalId: `title-${suffix}`, title: SOURCE_TITLE, rawLocation: "Remote", locations: '["Remote"]', workMode: "remote", department: "Platform", jobFunction: "Engineering", level: 6, applyUrl: `https://careers.${publicDomain}/jobs/title-${suffix}`, snippet: "Build reliable infrastructure and useful tools for engineering teams.", publishedAt: checkedAt }).$returningId();
       if (!catalog) throw new Error("Catalog fixture insert failed");
       await page.setViewportSize({ width, height: 900 });
       await referrerPage.setViewportSize({ width, height: 900 });
@@ -61,11 +69,14 @@ for (const width of [1280, 390]) {
       const section = page.getByRole("region", { name: "Jobs from the company careers site" });
       const role = section.locator("li").filter({ has: page.getByRole("heading", { name: SOURCE_TITLE, exact: true }) });
       await expect(role).toBeVisible();
-      await role.getByRole("button", { name: "Ask for a referral", exact: true }).click();
+      // Wait for the catalogue query so the pick is the existing catalogue job path.
+      await expect(section.getByTestId("company-jobs-count")).toBeVisible();
+      // The ask button names the role it asks about (a11y fix), so match the prefix within the row.
+      await role.getByRole("button", { name: /^Ask for a referral/ }).click();
       const drawer = page.getByTestId("goal-drawer");
       await expect(drawer.getByRole("heading", { name: SOURCE_TITLE, exact: true })).toBeVisible();
       for (const [index, placeholder] of [/One result/, /Another result/, /A third reason/].entries()) await drawer.getByPlaceholder(placeholder).fill(REASONS[index]);
-      await drawer.locator("input[type=file]").first().setInputFiles({ name: "fictional-title-resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% fictional title journey\n%%EOF\n") });
+      await drawer.locator("input[type=file]").first().setInputFiles({ name: "fictional-title-resume.pdf", mimeType: "application/pdf", buffer: resumePdfBuffer() });
       const answered = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals");
       await drawer.getByRole("button", { name: "Send referral request", exact: true }).click();
       const response = await answered;
@@ -105,6 +116,8 @@ for (const width of [1280, 390]) {
       await capture(referrerPage, info, "claimed-private", width);
       await referrerPage.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const accept = referrerPage.getByRole("group", { name: "Accept this request" });
+      // D-511: the demo referrer has never worked with this seeker, so the honest answer is a profile match.
+      await accept.getByRole("radio", { name: /^Profile match/ }).check();
       await accept.getByRole("checkbox").check();
       await accept.getByRole("button", { name: "Accept", exact: true }).click();
       await expect(referrerPage.getByText("Fictional Title Journey Seeker", { exact: true }).first()).toBeVisible();

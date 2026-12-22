@@ -5,7 +5,7 @@
  * (read from drizzle/schema.ts) and upserts are evaluated against plain rows
  * instead of canned answers. It understands the operators the referral store
  * uses (eq, ne, and, or, gt/gte/lt/lte, isNull, isNotNull, inArray, `col + n`),
- * GROUP BY columns with count(col)/count(*) fields, aliased tables (alias(users,
+ * GROUP BY columns with count(col)/count(*), sum(col) and min(col) fields, aliased tables (alias(users,
  * "x") reads the users rows under the name x), and throws on anything else,
  * so an unsupported query fails loudly rather than passing by accident. Rows
  * come back in insertion order (ORDER BY is ignored), which is what makes a
@@ -14,7 +14,7 @@
 import { Column, DrizzleQueryError, Param, SQL, StringChunk, Table, getTableColumns, getTableName, is, type SQLChunk } from "drizzle-orm";
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core";
 
-export type Cell = string | number | boolean | Date | null;
+export type Cell = string | number | bigint | boolean | Date | null;
 export type Row = { [column: string]: Cell };
 type Joined = Map<string, Row | null>;
 /** A selected row: cells, or a whole table's row for `select({ request: referralRequests, ... })`. */
@@ -27,7 +27,7 @@ const textOf = (chunk: SQLChunk): string | undefined => (is(chunk, StringChunk) 
 
 function toCell(value: unknown): Cell {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint" || typeof value === "boolean" || value instanceof Date) return value;
   return fail("value");
 }
 
@@ -65,7 +65,8 @@ function operandOf(chunk: SQLChunk, joined: Joined): Operand {
   return fail("operand");
 }
 
-const comparable = (value: Cell) => (value instanceof Date ? value.getTime() : value);
+const comparable = (value: Cell) => (value instanceof Date ? value.getTime()
+  : typeof value === "bigint" ? (value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : value) : value);
 function equal(left: Operand, right: Operand) {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return false;
   return comparable(left) === comparable(right);
@@ -73,7 +74,7 @@ function equal(left: Operand, right: Operand) {
 function order(left: Operand, right: Operand): number | undefined {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return undefined;
   const a = comparable(left), b = comparable(right);
-  if (typeof a === "number" && typeof b === "number") return a - b;
+  if ((typeof a === "number" || typeof a === "bigint") && (typeof b === "number" || typeof b === "bigint")) return a < b ? -1 : a > b ? 1 : 0;
   if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
   return undefined;
 }
@@ -109,8 +110,15 @@ export function matches(condition: SQL | undefined, joined: Joined): boolean {
     case "<": return compared !== undefined && compared < 0;
     case "<=": return compared !== undefined && compared <= 0;
     case "in": return Array.isArray(right) && right.some(item => equal(left, item));
+    case "like": return typeof left === "string" && typeof right === "string" && likeMatches(left, right);
     default: return fail(`operator ${operator}`);
   }
+}
+
+/** MySQL LIKE under the default case-insensitive collation: `%` is any run, `_` is one character. */
+function likeMatches(value: string, pattern: string): boolean {
+  const body = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
+  return new RegExp(`^${body}$`, "is").test(value);
 }
 
 /** A `set` value: a plain cell, a column copy, or `col + n`. */
@@ -152,6 +160,14 @@ function minTarget(field: SQL): Column | undefined {
   return is(target, Column) ? target : undefined;
 }
 
+/** The target of a `sum(col)` field as drizzle renders it; undefined for any other SQL. */
+function sumTarget(field: SQL): Column | undefined {
+  const chunks = significant(field);
+  const [open, target, close] = chunks;
+  if (chunks.length !== 3 || textOf(open) !== "sum(" || textOf(close) !== ")") return undefined;
+  return is(target, Column) ? target : undefined;
+}
+
 /** Scalar COALESCE(NULLIF(TRIM(column), ''), fallback), with MySQL's space-only TRIM. */
 function textProjection(field: SQL, joined: Joined): Cell {
   const chunks = significant(field);
@@ -178,8 +194,10 @@ function aggregate(projection: Projection, groups: readonly Column[] | undefined
     for (const [key, field] of fields) {
       const target = is(field, SQL) ? countTarget(field) : undefined;
       const minColumn = is(field, SQL) ? minTarget(field) : undefined;
+      const sumColumn = is(field, SQL) ? sumTarget(field) : undefined;
       if (target) out[key] = target === "*" ? members.length : members.filter((member: Joined) => cellOf(target, member) !== null).length;
       else if (minColumn) { const values = members.map((member: Joined) => cellOf(minColumn, member)).filter((value): value is NonNullable<Cell> => value !== null); if (values.length === 0) out[key] = null; else { let lowest = values[0]; for (const value of values) { const a = comparable(value); const b = comparable(lowest); if (a !== null && b !== null && a < b) lowest = value; } out[key] = lowest; } }
+      else if (sumColumn) out[key] = members.reduce((total: number, member: Joined) => total + (Number(cellOf(sumColumn, member)) || 0), 0);
       else if (is(field, Column)) out[key] = members[0] ? structuredClone(cellOf(field, members[0])) : null;
       else if (is(field, SQL)) out[key] = members[0] ? textProjection(field, members[0]) : null;
       else return fail(`computed projection ${key}`);
@@ -251,6 +269,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
       limit: (limit: number) => { max = limit; return query; },
       for: async () => run(),
       then: <A, B = never>(resolve: (rows: Selected[]) => A | PromiseLike<A>, reject?: (error: Error) => B | PromiseLike<B>) => Promise.resolve().then(run).then(resolve, reject),
+      catch: <A = never>(reject?: (error: Error) => A | PromiseLike<A>) => Promise.resolve().then(run).then(undefined, reject),
     };
     return query;
   }

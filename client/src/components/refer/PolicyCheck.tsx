@@ -1,0 +1,89 @@
+import { useState } from "react";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
+import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { recordReferDoorAnswer, recordReferDoorSignInStart } from "@/lib/referDoorTelemetry";
+import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER, type ReferDoorAnswer } from "@shared/referDoorContent";
+
+/** Neutral ink only: the semantic alert tones belong to the goal lifecycle scope, not a door. */
+
+/**
+ * The fear, asked out loud before the work email is (D-511, docs/TRUST.md).
+ *
+ * Some employers allow referrals only for people the employee has worked with,
+ * and theirs is the rule that wins. So the page never says it is fine: "No" is
+ * told to pass and is not offered the way in, which is the strongest proof this
+ * is not farming referrals. All three answers' guidance sits in the HTML for
+ * people and agents that never run the bundle; the chosen one is the visible one.
+ *
+ * The commit is the page's single black action and opens the existing work-email
+ * sign-in through referrerSignInHref() (D-030). Referrers still never see a
+ * personal email, social or password option here.
+ */
+export function PolicyCheck() {
+  const [answer, setAnswer] = useState<ReferDoorAnswer | null>(null);
+  // D-973: a signed-out referrer entry hands the door a safe same-origin return target; the
+  // prerender has no window, and safeReturnTo inside referrerSignInHref rejects anything unsafe.
+  const returnTo = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("returnTo") ?? "";
+
+  const choose = (next: ReferDoorAnswer) => {
+    setAnswer(next);
+    recordReferDoorAnswer(next);
+  };
+
+  return (
+    <div data-testid="refer-policy" data-answer={answer ?? "none"}>
+      <p id="refer-policy-question" className="max-w-md text-g-body text-g-ink">
+        {REFER_DOOR.policy.question}
+      </p>
+      <div role="group" aria-labelledby="refer-policy-question" className="mt-4 flex flex-wrap gap-2">
+        {REFER_DOOR_ANSWER_ORDER.map(choice => (
+          <GoalFilterChip
+            key={choice}
+            label={REFER_DOOR.policy.choices[choice]}
+            pressed={answer === choice}
+            onPressedChange={() => choose(choice)}
+          />
+        ))}
+      </div>
+      {/* One guidance line per answer, in the HTML always; only the chosen one shows. */}
+      <div aria-live="polite" className="mt-4 grid gap-1">
+        {REFER_DOOR_ANSWER_ORDER.map(choice => (
+          <p
+            key={choice}
+            hidden={answer !== choice}
+            data-testid={`refer-policy-answer-${choice}`}
+            className="text-g-body text-g-ink"
+          >
+            {REFER_DOOR.policy.answers[choice]}
+          </p>
+        ))}
+      </div>
+
+      <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} data-testid="refer-next-step" className="mt-7">
+        <h2 id={GOAL_NEXT_STEP_HEADING_ID} className="text-g-label text-g-ink-2">
+          {REFER_DOOR.nextStepHeading}
+        </h2>
+        {answer === "no" ? (
+          <p data-testid="refer-pass-instead" className="mt-2 max-w-md text-g-body text-g-ink">
+            {REFER_DOOR.passInstead}
+          </p>
+        ) : (
+          <div className="mt-3">
+            <GoalButton variant="primary" asChild>
+              <a
+                href={referrerSignInHref(returnTo || "/referrer-setup")}
+                data-testid="refer-commit"
+                onClick={() => recordReferDoorSignInStart()}
+              >
+                {REFER_DOOR.commit}
+              </a>
+            </GoalButton>
+            <p className="mt-3 max-w-md text-g-meta text-g-ink-3">{REFER_DOOR.emailNote}</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

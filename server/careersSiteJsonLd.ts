@@ -10,6 +10,7 @@ import type { DiscoveredCompanyRef } from "../shared/discoveredJobs";
 import type { BoardIo } from "./discoveredJobBoards";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { careerJob, careerLinkSchema } from "./jobSources/careerJson";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, type CatalogEmploymentType, type CatalogSalaryFields } from "./jobSources/greenhouse";
 import { permittedCareerRead } from "./jobSources/careerRead";
 import { isJobPageUrl, isOfficialUrl } from "./careersSiteDetect";
 
@@ -44,6 +45,7 @@ const postingSchema = z.object({
   validThrough: z.string().max(40).optional(), hiringOrganization: z.union([organizationSchema, z.string().max(300)]).optional(),
   jobLocationType: z.union([z.string().max(40), z.array(z.string().max(40))]).optional(), jobLocation: z.union([placeSchema, z.array(placeSchema).max(50)]).optional(),
   employmentType: z.unknown().optional(),
+  baseSalary: z.unknown().optional(),
 });
 const jsonSchema = z.json();
 type JsonValue = z.infer<typeof jsonSchema>;
@@ -69,6 +71,46 @@ const placeText = (place: z.infer<typeof placeSchema>): string => {
   return [address.addressLocality, address.addressRegion, country].map(part => part?.trim()).filter(Boolean).join(", ");
 };
 
+// JOBS-search-scale (section 4.4): only the posting's own structured JobPosting fields are read. A posting
+// without them, or with a shape the schema.org vocabulary does not define, leaves them null (never guessed).
+const baseSalaryAmountSchema = z.object({
+  value: z.union([
+    z.number(),
+    z.object({
+      value: z.number().optional(), minValue: z.number().optional(), maxValue: z.number().optional(),
+      unitText: z.string().max(20).optional(),
+    }).passthrough(),
+  ]).optional(),
+  minValue: z.number().optional(), maxValue: z.number().optional(), unitText: z.string().max(20).optional(),
+  currency: z.string().max(8).optional(),
+}).passthrough();
+
+function jsonLdEmploymentType(value: unknown): CatalogEmploymentType | undefined {
+  for (const item of Array.isArray(value) ? value : [value]) {
+    if (typeof item !== "string") continue;
+    const mapped = catalogEmploymentTypeFromSource(item);
+    if (mapped) return mapped;
+  }
+  return undefined;
+}
+
+function jsonLdSalary(value: unknown): CatalogSalaryFields | undefined {
+  for (const item of Array.isArray(value) ? value : [value]) {
+    const parsed = baseSalaryAmountSchema.safeParse(item);
+    if (!parsed.success) continue;
+    const { value: amount, minValue, maxValue, unitText, currency } = parsed.data;
+    const nested = typeof amount === "number" ? undefined : amount;
+    const fields = catalogSalaryFields({
+      min: nested?.minValue ?? nested?.value ?? minValue ?? (typeof amount === "number" ? amount : undefined),
+      max: nested?.maxValue ?? nested?.value ?? maxValue ?? (typeof amount === "number" ? amount : undefined),
+      currency,
+      period: nested?.unitText ?? unitText,
+    });
+    if (fields.salaryMin !== null || fields.salaryMax !== null) return fields;
+  }
+  return undefined;
+}
+
 /** The company's open JobPostings on one of its own job pages; throws on malformed JSON-LD. */
 export function parseJobPage(html: string, pageUrl: string, nowMs: number, company: DiscoveredCompanyRef): NormalizedCatalogJob[] {
   const jobs: NormalizedCatalogJob[] = [];
@@ -88,10 +130,14 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
       const url = careerLinkSchema.safeParse(posting.url ? new URL(posting.url, pageUrl).href : pageUrl);
       const places = posting.jobLocation ? (Array.isArray(posting.jobLocation) ? posting.jobLocation : [posting.jobLocation]) : [];
       const modes = Array.isArray(posting.jobLocationType) ? posting.jobLocationType : [posting.jobLocationType ?? ""];
+      const employmentType = jsonLdEmploymentType(posting.employmentType);
+      const salary = jsonLdSalary(posting.baseSalary);
       jobs.push(careerJob({
         id: jobs.length ? `${pageUrl}#${jobs.length + 1}` : pageUrl, title: posting.title, url: url.success ? url.data : pageUrl,
         locations: Array.from(new Set(places.map(placeText).filter(Boolean))), mode: modes.includes("TELECOMMUTE") ? "remote" : null,
         description: posting.description, date: posting.datePosted,
+        ...(employmentType ? { employmentType } : {}),
+        ...(salary ? { salary: { min: salary.salaryMin, max: salary.salaryMax, currency: salary.salaryCurrency, period: salary.salaryPeriod } } : {}),
       }));
       return;
     }

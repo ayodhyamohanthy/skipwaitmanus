@@ -50,6 +50,7 @@ async function resetDatabase(db, { drop }) {
   const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
+    // Keep ordinary table defaults; BUG-2366 leaves exact deploy-owned DDL to its migrations below.
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
   } finally { await connection.end(); }
 }
@@ -99,6 +100,20 @@ function referenceDatabase(db) {
 export const DEPLOY_OWNED_TABLES = Object.freeze([
   "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
   "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
+  "privacyErasureRecovery", // 0142_privacy_erasure_recovery.sql
+  "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143_browser_push.sql
+  "referralOutcomeReports", // 0145_referral_outcomes.sql
+  "trustScoreSnapshots", // 0146_two_sided_scoring.sql
+  "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147_seeker_job_alerts.sql
+  "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153_referrer_candidate_search.sql
+  "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139_referral_drives.sql
+  "referralCircleMembers", "referralCircles", // 0165_referral_circles.sql
+  "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162_pre_accept_questions.sql
+  "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173_vouch_evidence.sql
+  "alertChannelDeliveries", "alertChannelDestinations", // 0172_alert_channels.sql
+  "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
+  "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
+  "referrerRequestEmailOutbox", // 0183_referrer_request_email_outbox.sql
 ]);
 
 async function dropDeployOwnedTables(db) {

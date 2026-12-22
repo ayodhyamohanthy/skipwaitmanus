@@ -33,7 +33,7 @@ function renderSaved() {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Saved alerts tab", () => {
-  it("draws the kit row for each live watch with its real status", async () => {
+  it("draws a goal row for each live watch with its real status", async () => {
     serve(() => undefined, { alerts: [WATCH, { ...WATCH, id: 8, companyDomain: "tata-consultancy.com", paused: true }, { ...WATCH, id: 9, companyDomain: "wipro.com", notifiedAt: "2026-10-08T05:00:00.000Z" }] });
     renderSaved();
     expect(await screen.findByText("merkle.com")).toBeTruthy();
@@ -43,7 +43,10 @@ describe("Saved alerts tab", () => {
     expect(screen.getByRole("button", { name: "Resume alert for tata-consultancy.com" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pause alert for merkle.com" })).toBeTruthy();
     expect(screen.getByText("Free: 3 alerts")).toBeTruthy();
-  expect(screen.queryByText(/Momentum and Land/)).toBeNull();
+    expect(screen.queryByText(/Momentum and Land/)).toBeNull();
+    const rows = screen.getAllByTestId("saved-alert-row");
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.querySelector('[data-testid="saved-alert-status-dot"]')).toBeTruthy();
   });
 
   it("surfaces the server's Free cap message and keeps the typed domain", async () => {
@@ -78,7 +81,7 @@ describe("Saved alerts tab", () => {
     renderSaved();
     expect(await screen.findByText("Merkle")).toBeTruthy();
     const rows = screen.getAllByRole("listitem");
-    expect(rows.map(row => row.querySelector(".company-mark")?.textContent)).toEqual(["M", "SW", "G"]);
+    expect(rows.map(row => row.querySelector('[data-testid="saved-alert-mark"]')?.textContent)).toEqual(["M", "SW", "G"]);
     expect(within(rows[1]).getByText("skipwait.me")).toBeTruthy();
     expect(within(rows[2]).getByText("globex.com")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pause alert for skipwait.me" })).toBeTruthy();
@@ -93,13 +96,14 @@ describe("Saved alerts tab", () => {
     expect(screen.getByRole("button", { name: "Pause alert for merkle.com" })).toBeTruthy();
   });
 
-  it("draws kit size-9 icon buttons that keep a 44px tap target", async () => {
+  it("draws goal icon buttons that keep a 44px phone tap target", async () => {
     serve(() => undefined);
     renderSaved();
     for (const name of ["Pause alert for merkle.com", "Delete alert for merkle.com"]) {
-      const classes = (await screen.findByRole("button", { name })).className.split(" ");
-      expect(classes).toEqual(expect.arrayContaining(["size-9", "relative", "before:absolute", "before:-inset-1"]));
-      expect(classes).not.toContain("size-11");
+      const button = await screen.findByRole("button", { name });
+      const classes = button.className.split(" ");
+      expect(classes).toEqual(expect.arrayContaining(["g-hit", "size-9", "max-gdesk:size-11"]));
+      expect(button.getAttribute("data-testid")).toBe("goal-icon-button");
     }
   });
 
@@ -161,6 +165,27 @@ describe("Saved alerts tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete alert for merkle.com" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("We could not remove this alert"));
     expect(screen.getByText("merkle.com")).toBeTruthy();
+  });
+
+  it("blocks writes while offline, sends nothing and keeps the typed domain", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const fetchMock = serve(() => undefined);
+    renderSaved();
+    await screen.findByText("merkle.com");
+    onLine.mockReturnValue(false);
+    fireEvent(window, new Event("offline"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pause alert for merkle.com" }).getAttribute("aria-disabled")).toBe("true"));
+    expect(screen.getByRole("button", { name: "Delete alert for merkle.com" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Pause alert for merkle.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete alert for merkle.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "New alert" }));
+    fireEvent.change(screen.getByLabelText("Company domain"), { target: { value: "globex.com" } });
+    const save = screen.getByRole("button", { name: "Save alert" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(save);
+    expect((screen.getByLabelText("Company domain") as HTMLInputElement).value).toBe("globex.com");
+    expect(fetchMock.mock.calls.some(([, init]) => Boolean(init?.method))).toBe(false);
+    onLine.mockRestore();
   });
 });
 

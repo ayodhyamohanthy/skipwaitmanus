@@ -1,0 +1,87 @@
+# SEARCH-description-words: a search in your own words must not answer zero jobs (D-360 (1))
+
+| Field | Value |
+|---|---|
+| Task / tier | `SEARCH-description-words` / Tier 2 |
+| Lane / branch | `search-description-words` / `agent/queue/search-description-words` |
+| Depends on | none |
+| Tracked issue | new (D-360 (1) gap, filed with this packet) |
+| Checked | main `e13ee6dff` (API `443e9dbf5`), D-597 |
+
+## Why
+
+D-360 (1) is the product's first promise: "One search accepts a company or brand name, a job title,
+a description, a pasted job URL and any other input with a probability of meaning something; the user
+never picks an input type." Today a search written in ordinary words answers zero jobs.
+
+Live evidence, 18 Dec 2026, `GET https://skipwait.me/api/search?q=` (API `443e9dbf5`):
+
+| Query | `kind` | jobs |
+|---|---|---|
+| `build payments infrastructure` | `job-title` | **0** |
+| `build payments` | `job-title` | **0** |
+| `payments infrastructure` | `job-title` | 1 |
+| `payments` | `job-title` | 20 |
+| `infrastructure` | `job-title` | 20 |
+| `product design` | `job-title` | 20 |
+| `ai engineer` | `job-title` | 20 |
+
+Root cause in `server/search.ts`: the plain title reading (`buildJobTitleTermGroups`) requires **every**
+word group to appear in `catalogJobs.title` (or in the company's own name) and no job-title read ever
+looks at the job's description text. Adding one ordinary word ("build") to a working two-word query
+turns 20 jobs into zero, and a phrase that appears only in a job's description — a "description", as
+D-360 (1) names it — is never found at all.
+
+That is the seeker's first minute on the product: they type what they want in words and are told there
+are no such jobs. A false zero reads as a thin job catalogue, not as a ranking quirk, and it contradicts
+the one promise the front page makes about the search box.
+
+## What to build (`owns`)
+
+- **`server/search.ts`** (and its term-group builder): the job-title search answers a description-level
+  query honestly. Bound it to the rows the catalog already stores (no new crawl, host, provider or
+  credential):
+  - when the every-word title match answers jobs, keep it and its order exactly as today (exact title
+    first, then the owner's directory-first order, D-360 (3));
+  - when every-word title matching answers **no** jobs, answer from the words that did match, ranked
+    below any title match, and keep the answer contract (`kind`, `jobs`, `companies`, `discovered`,
+    `jobLink`, `discoveryState`) unchanged;
+  - a guard read only over stored catalog rows, never a provider call on the request path.
+- **`server/search.test.ts`**: red-first cases with the live strings above (`build payments
+  infrastructure`, `build payments`, `payments infrastructure`, `payments`, `infrastructure`, `product
+  design`, `ai engineer`), every current fixture answer unchanged, and a one-word query unchanged.
+- **This packet**: Status line and evidence.
+- **`docs/plans/assignments.json`**: row state only.
+
+No other files are in this row. No schema, migration, switch, environment key, dependency, price,
+money, refund, login, identity, privacy or legal-text change.
+
+## 10/10 precheck (D-437)
+
+- **Truth:** the search box's first promise stops returning a false zero for a description-level query.
+- **Failure stays honest:** when no stored row can match the words, the answer stays the existing empty
+  answer; a guard read that fails keeps the existing answer rather than inventing jobs.
+- **No new risk:** no new provider, host, credential, crawl path, schema, migration, switch, environment
+  key or dependency; the answer contract and the owner's ranking are unchanged.
+
+## Acceptance
+
+- Red-first `server/search.test.ts` and the affected search/route tests pass; `pnpm check`,
+  design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI green on
+  the exact head.
+- After deploy, live `GET https://skipwait.me/api/search?q=build%20payments%20infrastructure` answers
+  jobs from the words that matched (not `jobs: []`), while `?q=payments` and the owner's two examples
+  answer the same jobs as before.
+- No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or
+  legal-text change.
+
+## Sources
+
+- `server/search.ts` (`buildJobTitleTermGroups`, the plain title reading at the job-title query branch),
+  `server/search.test.ts`.
+- D-360 (1) and (3), D-500, D-501, D-153, D-430, D-503, D-085.
+- Live reads 2026-12-18 (API `443e9dbf5`): `/api/search?q=` for the seven strings above.
+
+## Status
+
+- SEARCH-description-words: registered — Claude Code · 7b00 — 2026-12-18 — CEO review; row registered from live evidence; build, tests and live readback pending.

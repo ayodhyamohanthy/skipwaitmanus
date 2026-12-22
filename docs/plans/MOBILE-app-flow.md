@@ -29,7 +29,7 @@ Behind `MOBILE_SIGNIN_V2` (on since MOBILE-v2-release, D-435 (4); rollback is fa
 
 ### MOBILE-both-prompt (Tier 1) - after PRIVACY-own-employer-guard
 
-Behind `BOTH_ROLES_PROMPT` (off). Once per person, right after their first request is sent, a bottom sheet: "Where do you work now?" / "Verify your work email and you can refer good people at your company too." / "Requests you've already sent stay unchanged. New requests won't go to your own employer." / work email / "Verify my work email" / "Not now". It uses the existing in-portal work-email verification (D-057); a dismissal or a verification is stored on the account so it never shows again. Verified people get the Queue tab (existing behaviour). A referrer signed in with only a work email who opens Find is first asked to add a personal login (D-057) so their job search is not tied to their work identity. Owns `client/src/components/requests/BothRolesSheet.tsx`, its test, the mount in `client/src/pages/explore/useAskComposer.tsx` (sent state only), `shared/bothRolesPrompt.ts`, the account-preference read/write it needs, this packet.
+Behind `BOTH_ROLES_PROMPT` (on since MOBILE-both-prompt-release, D-538; rollback is false). Once per person, right after their first request is sent, a bottom sheet: "Where do you work now?" / "Verify your work email and you can refer good people at your company too." / "Requests you've already sent stay unchanged. New requests won't go to your own employer." / work email / "Verify my work email" / "Not now". It uses the existing in-portal work-email verification (D-057); a dismissal or a verification is stored on the account so it never shows again. Verified people get the Queue tab (existing behaviour). A referrer signed in with only a work email who opens Find is first asked to add a personal login (D-057) so their job search is not tied to their work identity. Owns `client/src/components/requests/BothRolesSheet.tsx`, its test, the mount in `client/src/pages/explore/useAskComposer.tsx` (sent state only), `shared/bothRolesPrompt.ts`, the account-preference read/write it needs, this packet.
 
 ### D-089.ui (existing row) - placement approved by D-414 (2)
 Built as packet `docs/plans/D-089-request-inbox.md` §4.8, §4.9 and §5.2 specify.
@@ -39,11 +39,13 @@ Prices, plan contents, money rules, legal text (Terms, Privacy, Refund wording, 
 
 ## Remaining work routing
 
-The work-email-only referrer's Find personal-login nudge remains unbuilt, as merged
-[#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744) records. Its registered
-[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) consumes the real
-personal-login linking/UI result before adding the nudge on both existing discovery frames.
-Registration is neither nudge nor release completion and does not reopen completed `MOBILE-both-prompt`.
+The work-email-only referrer's Find personal-login nudge is built but switched off
+(`REFERRER_CONTINUITY_ENABLED=false`), as its
+[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) records. It consumes the
+real hook and reusable personal-login sheet from its merged UI dependency on `/explore`,
+`/explore/:slug`, `/companies/:domain`, `/jobs` and `/wall`; local 1280/390/320 captures live in
+`design/goal-ui/captures/d057-continuity/find/`. Activation and its own proof remain with
+`D-057-referrer-continuity.release`; the build does not reopen completed `MOBILE-both-prompt`.
 D-421 kept `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off; D-435 (4) then released the first two
 in MOBILE-v2-release after agent journeys at 390 and 320, with the comparison after launch and the real-phone check the founder's (D-434).
 
@@ -124,6 +126,7 @@ not this cache checkpoint. Exact new CI, enabled-browser/captures, canonical and
 
 ## Status
 
+- MOBILE-both-prompt-release: switched on — Claude Code agent — 2026-12-17 — D-538 (owner: turn on what is built); `BOTH_ROLES_PROMPT = true` in `shared/bothRolesPrompt.ts` (false is the rollback), contract test now pins "ships on" while the off path stays covered through the existing `flags.bothRoles` mock seam and the server's `deps.enabled` seam; request history and the PR #2115 dismissal repair untouched. 42 focused files / 597 tests (prompt, sheet, composer, Explore/Ask, erasure suites) passed (one `ask.test.tsx` timeout under concurrent `tsc` load re-ran 18/18 green alone), `pnpm check` passed. The dedicated MySQL release E2E (`e2e/both-roles-prompt-release.release.ts`), 1280/390/320 captures, live captures and the 24 h Sentry watch follow the deploy.
 - MOBILE-both-prompt-release: make-green continuation — GPT-6.1 Sol · b9aa — 2026-12-09 — detached integration HEAD `6987243c455f`, task branch origin tip `a0bc771c372a`, main `54d052591649`; frozen install passed and six release cases were discovered. No isolated MySQL server/container runtime is available on this host, so safe schema preparation and browser execution could not start (0 cases, no captures or accounts created). Exact CI 48071336548 confirms immutable `0137_board_discovery.sql:313` MySQL 3141 before journeys; BUG-2366 remains separately owned by GPT-6.1 Sol · 5415. `BOTH_ROLES_PROMPT` remains false; positive local, canonical and 24 h evidence remains unverified.
 - MOBILE-both-prompt-release: make-green takeover — GPT-6.1 Sol · 9939 — 2026-12-08 — retained [PR #2282](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2282), head `b18ee9a1ca`, main `2241271122`; focused prompt suites 5 files/65 tests pass (44.33s); exact CI 48071336548 passes typecheck, all unit shards and build, but E2E fails before app startup at `0137_board_discovery.sql:313` (MySQL 3141; shared BUG-2366 / GPT-6.1 Sol · 5415); dedicated disposable MySQL proof is in progress; `BOTH_ROLES_PROMPT` stays false and enabled-browser/canonical/24 h proof remains unverified.
 - MOBILE-both-prompt-release: make-green takeover — GPT-6.1 Sol · 5651 — 2026-12-08 — retained [PR #2282](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2282), integrated main `2241271122`; cache-isolation tooling only, four cleanup checks + six-case discovery + strict release TypeScript pass; observed CI 48000884274 fails before journeys at schema preparation (BUG-2366 / 5415), new exact CI pending; source false and enabled-browser/canonical/24 h proof unverified.

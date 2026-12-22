@@ -18,6 +18,10 @@
  * this file disagree. Keep that test green when adding a route.
  */
 
+import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
+import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
+import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
+
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
 export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/",
@@ -30,13 +34,18 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/assistants",
   "/agents",
   "/cancellations",
+  "/circles",
+  "/circles/join/:code",
   "/choosing-a-job-referral-platform",
   "/components",
   "/connect-assistant",
+  "/companies/:domain",
   "/contact",
   "/conversation/:requestId",
   "/developer-console",
   "/developers",
+  "/drive/:driveSlug",
+  "/drives/new",
   "/email-review/:linkToken",
   "/emails",
   "/employer",
@@ -50,6 +59,10 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/company/claim",
   "/company/dashboard/:slug",
   "/forgot-password",
+  "/groups/claim",
+  "/groups/claim/:token",
+  "/groups/permissions",
+  "/groups",
   "/guidelines",
   "/help",
   "/how-employees-refer-candidates",
@@ -68,6 +81,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/invite",
   "/job-referral-platforms",
   "/jobs",
+  "/jobs/:jobPath",
   "/landed",
   "/messages",
   "/notifications",
@@ -78,13 +92,19 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/billing",
   "/post-opportunity",
   "/premium",
+  "/proof/:token",
   "/pricing",
   "/privacy",
   "/profile",
   "/queue",
+  "/appeal/:token",
   "/r/:token",
+  "/radar",
+  "/referral-proof",
+  "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
+  "/referrer/find-candidates",
   "/referrer-home",
   "/referrer-setup",
   "/referrer/impact",
@@ -98,17 +118,23 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/settings",
   "/share",
   "/share-card/:token",
+  "/request-share/:token",
   "/share-target",
   "/shipping",
   "/sign-in",
   "/start",
   "/suggest-company",
   "/support",
+  "/status",
   "/terms",
   "/thread",
   "/thread/:requestId",
   "/verify",
   "/wall",
+  "/w/:token",
+  "/referrer/wall-link",
+  "/verified-history",
+  "/history/:token",
   "/for-employees",
   "/how-to-apply-for-jobs",
   "/job-applying-platforms",
@@ -122,6 +148,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/approvals",
   "/admin/approvals/:kind/:id",
   "/admin/catalog-sync",
+  "/admin/companies-import",
   "/admin/flow-health",
   "/admin/partners",
   "/admin/bonuses",
@@ -130,7 +157,9 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/schema",
   "/admin/smoke",
   "/admin/skippie",
+  "/admin/feedback",
   "/admin/money-check",
+  "/admin/open-referrals",
   "/admin/token-recovery",
   "/admin/users",
   "/admin/users/:id/support",
@@ -162,13 +191,49 @@ export function isKnownRoute(pathname: string): boolean {
   // treated as a match here.
   if (pathname.includes("//")) return false;
   const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalized.startsWith("/companies/")) {
+    const domain = normalized.slice("/companies/".length);
+    return COMPANY_SEO_ENABLED && companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success;
+  }
   return KNOWN_ROUTE_RE.test(normalized);
 }
+
+/**
+ * QUALITY-signed-in-routes-identity (D-1082): the private dynamic routes that are not public or entry
+ * pages. They carry `X-Robots-Tag: noindex, follow` so they never claim the home canonical to a crawler.
+ * Public dynamic pages (/explore/:slug, /companies/:domain, /jobs/:jobPath, /p/:handle, /drive/:driveSlug)
+ * stay indexable, and the function-served token routes keep their own stricter headers.
+ */
+export const PRIVATE_ROUTE_PATTERNS: readonly RegExp[] = [
+  /^\/admin(?:\/|$)/,
+  /^\/conversation\/[^/]+\/?$/,
+  /^\/thread\/[^/]+\/?$/,
+  /^\/email-review\/[^/]+\/?$/,
+  /^\/company\/dashboard\/[^/]+\/?$/,
+  /^\/circles\/join\/[^/]+\/?$/,
+  /^\/groups\/claim\/[^/]+\/?$/,
+  /^\/appeal\/[^/]+\/?$/,
+  /^\/history\/[^/]+\/?$/,
+  /^\/w\/[^/]+\/?$/,
+];
 
 const CANONICAL_HOST = "skipwait.me";
 const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
 
-/** Browser security policy for Pages, assets, errors, and API proxy responses. */
+/**
+ * Browser security policy for Pages, assets, errors, and API proxy responses.
+ * D-490 A5: Microsoft Clarity's documented hosts (Clarity CSP guide, read 2026-12-16):
+ * the loader is https://www.clarity.ms/tag/<projectId>, and collection load-balances across
+ * https://*.clarity.ms and https://c.bing.com. The visitor's choice still decides analytics storage.
+ */
+const CLARITY_HOSTS = "https://*.clarity.ms https://c.bing.com";
+/**
+ * D-715: Mixpanel's documented hosts — the snippet at https://cdn.mxpnl.com and the ingestion
+ * endpoints https://api-js.mixpanel.com (track) and https://api.mixpanel.com (batch/pixel). The
+ * script is fetched only after the visitor accepts analytics, but the CSP must allow it then.
+ */
+const MIXPANEL_SCRIPT_HOSTS = "https://cdn.mxpnl.com";
+const MIXPANEL_CONNECT_HOSTS = "https://api-js.mixpanel.com https://api.mixpanel.com";
 const CSP_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -177,10 +242,10 @@ const CSP_POLICY = [
   "form-action 'self'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com",
-  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io",
-  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
+  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_SCRIPT_HOSTS}`,
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
+  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
 
@@ -189,7 +254,7 @@ const CSP_POLICY = [
  * bar; send no Referer at all from it, so the requests made before the app runs never carry the token.
  */
 export function referrerPolicyFor(pathname: string): string {
-  return pathname === "/reset-password" || pathname === "/reset-password/" ? "no-referrer" : "strict-origin-when-cross-origin";
+  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") || pathname.startsWith("/proof/") ? "no-referrer" : "strict-origin-when-cross-origin";
 }
 
 /**
@@ -200,7 +265,58 @@ export function isVerificationFile(pathname: string): boolean {
   return /^\/yandex_[0-9a-f]+(?:\.html)?$/.test(pathname);
 }
 
-export const onRequest: PagesFunction = async context => {
+/**
+ * Paths an earlier version of the site served, still linked from old pages and
+ * still crawled (Search Console, 12/11/26: 29 not-found URLs, all of them these
+ * shapes). Each answers with the page that replaced it instead of a 404, so an
+ * old bookmark or a stale link lands somewhere useful.
+ *
+ * `/`, `/$`, `/umami` and `/cdn-cgi/l/email-protection` are deliberately absent:
+ * they were never pages (a malformed link, an analytics script path and a
+ * Cloudflare email-obfuscation artifact), so there is nothing to redirect to.
+ */
+export const LEGACY_PAGE_REDIRECTS: Readonly<Record<string, string>> = {
+  "/login": "/sign-in",
+  "/role-select": "/sign-in",
+  "/privacy-policy": "/privacy",
+  "/terms-and-conditions": "/terms",
+  "/subscribe": "/plans",
+  "/leaderboard": "/explore",
+  "/careers": "/jobs",
+};
+
+/** The 301 target for a retired path, or null when the path was never one of them. */
+export function legacyRedirectTarget(pathname: string): string | null {
+  const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return LEGACY_PAGE_REDIRECTS[trimmed.toLowerCase()] ?? null;
+}
+
+type MiddlewareEnv = {
+  API?: { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
+  API_ORIGIN?: string;
+};
+const JOB_REDIRECT_API_ORIGIN = "https://skipwait.me";
+const JOB_REDIRECT_TIMEOUT_MS = 2500;
+
+/** SEARCH-job-pages-pages: an old `/jobs?job=<id>` link answers 301 to the job's own path when the role is open. */
+async function jobQueryRedirectTarget(env: MiddlewareEnv, id: number): Promise<string | null> {
+  const apiOrigin = env.API ? JOB_REDIRECT_API_ORIGIN : env.API_ORIGIN || JOB_REDIRECT_API_ORIGIN;
+  const url = `${apiOrigin}/api/jobs/${id}`;
+  const init: RequestInit = {
+    headers: { accept: "application/json", "user-agent": "skipwait-job-redirect/1.0 (+https://skipwait.me/llms.txt)" },
+    signal: AbortSignal.timeout(JOB_REDIRECT_TIMEOUT_MS),
+  };
+  try {
+    const response = env.API ? await env.API.fetch(url, init) : await fetch(url, init);
+    if (!response.ok) return null;
+    const parsed = jobPathResponseSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.job.id === id ? jobPath(parsed.data.job) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   const url = new URL(context.request.url);
 
   // One host, permanently, so ranking signals and share links agree.
@@ -212,21 +328,68 @@ export const onRequest: PagesFunction = async context => {
     });
   }
 
+  // A retired path answers with its replacement, query string intact.
+  const legacyTarget = legacyRedirectTarget(url.pathname);
+  if (legacyTarget) {
+    return new Response(null, {
+      status: 301,
+      headers: { location: `${legacyTarget}${url.search}`, "cache-control": "public, max-age=3600" },
+    });
+  }
+
+  // SEARCH-job-pages-pages: an old `/jobs?job=<id>` link canonicalises to the role's own path.
+  if ((url.pathname === "/jobs" || url.pathname === "/jobs/") && url.searchParams.getAll("job").length === 1) {
+    const jobId = parseJobQueryId(url.searchParams.get("job"));
+    if (jobId !== null) {
+      const target = await jobQueryRedirectTarget(context.env, jobId);
+      if (target !== null) {
+        const params = new URLSearchParams(url.searchParams);
+        params.delete("job");
+        const query = params.toString();
+        return new Response(null, {
+          status: 301,
+          headers: { location: `${target}${query ? `?${query}` : ""}`, "cache-control": "public, max-age=300" },
+        });
+      }
+    }
+  }
+
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // D-514: geolocation for this site only, so "Use my location" can ask after a tap; never for frames.
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", referrerPolicyFor(url.pathname));
+  headers.set("Referrer-Policy", response.headers.get("Referrer-Policy") === "no-referrer" ? "no-referrer" : referrerPolicyFor(url.pathname));
   headers.delete("Content-Security-Policy-Report-Only");
   headers.set("Content-Security-Policy", CSP_POLICY);
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
+  if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
+  if (url.pathname.startsWith("/proof/")) { headers.set("X-Robots-Tag", "noindex, nofollow, noarchive"); headers.set("Cache-Control", "private, no-store"); }
+  // QUALITY-signed-in-routes-identity (D-1082): private signed-in routes (the admin pages and the token
+  // routes that are not public or entry pages) carry noindex, follow so they never claim the home canonical
+  // to a crawler. Public dynamic pages (/explore/:slug, /companies/:domain, /jobs/:jobPath, /p/:handle,
+  // /drive/:driveSlug) keep their own indexability; /request-share/, /proof/ and the invite/share functions
+  // keep their own stricter headers.
+  if (!headers.has("X-Robots-Tag") && PRIVATE_ROUTE_PATTERNS.some(pattern => pattern.test(url.pathname))) {
+    headers.set("X-Robots-Tag", "noindex, follow");
+  }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.
   const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) ? 404 : response.status;
+  // skipwait.tech serves the product on its own origin: the page it renders must
+  // describe .tech (canonical, og:url, structured data, alternates, internal
+  // links), never the .me origin. Any other host is untouched.
+  if (isHtml && isProductHost(url.hostname)) {
+    const rewritten = rewriteOriginForHost(await response.text(), url.hostname);
+    headers.delete("content-length");
+    return new Response(rewritten, { status, statusText: response.statusText, headers });
+  }
   return new Response(response.body, { status, statusText: response.statusText, headers });
 };

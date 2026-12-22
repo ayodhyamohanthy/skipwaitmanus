@@ -2,15 +2,20 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft, Bell } from "lucide-react";
-import type { ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
-import { GoalMoreMenu } from "./GoalMoreMenu";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
+import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
 import { useMobileAppShell } from "./mobileAppShell";
+
+// PERF-phone-budget-2500-next: the More menu (feedback modal, install sheet, radix dialog) is not needed for
+// the first paint; loading it on demand keeps it and its dialog chunk out of every page's route graph.
+const GoalMoreMenu = lazy(() => import("./GoalMoreMenu").then(module => ({ default: module.GoalMoreMenu })));
 
 export type GoalShellCredits =
   | { state: "ready"; count: number }
@@ -25,7 +30,10 @@ export type GoalShellProps = {
   credits: GoalShellCredits;
   /** D-467: false marks a referrer surface and hides the seeker allowance. */
   referralCountLinked?: boolean;
-  account: { initials: string; menu?: ReactNode };
+  /** D-493: optional identity line beside the desktop sidebar avatar; phone keeps the avatar alone. */
+  account: { initials: string; menu?: ReactNode; identity?: SignedInIdentity | null };
+  /** D-493: one-time first-landing welcome line, mounted at the top of the content column. */
+  welcome?: ReactNode;
   languagePicker?: ReactNode;
   alertsHref: string;
   /** Designer review (W0): signed-out visitors get no bell — /alerts is a dead end without sign-in. */
@@ -43,6 +51,7 @@ export type GoalShellProps = {
   feedbackSlot?: ReactNode;
   /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
   warmPathsHref?: string | null;
+  radarHref?: string | null;
   agentsHref?: string | null;
   children: ReactNode;
 };
@@ -140,7 +149,8 @@ function AccountSlot({ account, variant }: { account: GoalShellProps["account"];
   if (variant !== "sidebar") return inner;
   if (!account.menu && !account.initials) return null;
   return (
-    <div className="flex w-full items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+    <div className="flex w-full min-w-0 items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+      {account.identity ? <SignedInAs {...account.identity} /> : null}
       {inner}
     </div>
   );
@@ -153,10 +163,11 @@ export function GoalShell({
   credits,
   referralCountLinked = true,
   account,
+  welcome,
   languagePicker,
   alertsHref,
   showAlerts = true,
-  giveReferralHref = referrerSignInHref(),
+  giveReferralHref = REFER_DOOR_ROUTE,
   hideBottomBar = false,
   drawer,
   currentPath,
@@ -164,6 +175,7 @@ export function GoalShell({
   phoneClaimOfferSlot,
   feedbackSlot,
   warmPathsHref = null,
+  radarHref = null,
   agentsHref = null,
   children,
 }: GoalShellProps) {
@@ -171,9 +183,11 @@ export function GoalShell({
   const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const isAskRoute = resolvedPath.startsWith("/ask");
   const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
+  const isRadarRoute = resolvedPath.startsWith("/radar");
   const isWarmRoute = resolvedPath.startsWith("/warm-paths");
   const isAgentsRoute = resolvedPath.startsWith("/agents");
-  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isWarmRoute && !isAgentsRoute;
+  const isWallRoute = resolvedPath.startsWith("/wall");
+  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute && !isWallRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
   const visibleCredits = !onReferrerSurface ? credits : null;
@@ -186,15 +200,26 @@ export function GoalShell({
   );
   const AskIcon = GOAL_SIDEBAR_EXTRAS.ask.icon;
   const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
+  const RadarIcon = GOAL_SIDEBAR_EXTRAS.radar.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
+  // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
+  // that calls applySeo/applyPageTitle sets its own title; when it did not, the
+  // shell's page name is the fallback. The version is captured during this
+  // render, before children's effects run, so a title written in the same
+  // commit wins.
+  const versionAtRender = useRef(0);
+  versionAtRender.current = seoTitleVersion();
+  useEffect(() => {
+    applyShellTitle(pageTitle, versionAtRender.current);
+  }, [pageTitle]);
   return (
     <div
       data-testid="goal-shell"
       data-mobile-app-shell={app.enabled ? "" : undefined}
       className={cn(
         "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
-        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
+        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)] min-[1024px]:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
         "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
         balanceError
           ? hideBottomBar
@@ -215,6 +240,10 @@ export function GoalShell({
           <a href={GOAL_NAV.find.href} aria-current={isFindCurrent ? "page" : undefined} className={sidebarLinkClass(isFindCurrent)}>
             <GOAL_NAV.find.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.find.railLabel}</span>
+          </a>
+          <a href={GOAL_NAV.wall.href} aria-current={isWallRoute ? "page" : undefined} className={sidebarLinkClass(isWallRoute)}>
+            <GOAL_NAV.wall.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.wall.label}</span>
           </a>
           <a href={GOAL_SIDEBAR_EXTRAS.ask.href} aria-current={isAskRoute ? "page" : undefined} className={sidebarLinkClass(isAskRoute)}>
             <AskIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -242,6 +271,12 @@ export function GoalShell({
             <GOAL_NAV.inbox.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.inbox.railLabel}</span>
           </a>
+          {radarHref ? (
+            <a href={radarHref} aria-current={isRadarRoute ? "page" : undefined} className={sidebarLinkClass(isRadarRoute)}>
+              <RadarIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.radar.label}</span>
+            </a>
+          ) : null}
           {warmPathsHref ? (
             <a href={warmPathsHref} aria-current={isWarmRoute ? "page" : undefined} className={sidebarLinkClass(isWarmRoute)}>
               <WarmIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -258,13 +293,14 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <GoalMoreMenu variant="rail" />
+          <Suspense fallback={null}><GoalMoreMenu variant="rail" radarHref={radarHref} /></Suspense>
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
 
-      {/* Top bar */}
-      <header className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
+      {/* Top bar. data-goal-topbar scopes index.css scroll-padding-top so focus and scrollIntoView stop
+          below the sticky bar; data-goal-topbar-tall exposes the 88px phone balance-error height (D-599). */}
+      <header data-goal-topbar="" data-goal-topbar-tall={balanceError ? "" : undefined} className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
         {/* phone: avatar left, no wordmark (BRIEF.md §149) */}
         <span className="gdesk:hidden mx-0.5 flex items-center gap-2">
           {app.backHref ? (
@@ -277,9 +313,10 @@ export function GoalShell({
           {/* A detail screen's back arrow takes this door's place, so the bar fits a 320 px phone; every tab keeps it. */}
           {!verifiedReferrer && !app.backHref ? <GiveReferralLink href={giveReferralHref} variant="bar" /> : null}
         </span>
-        <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
+        {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
+        <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
-          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden max-[500px]:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
@@ -295,13 +332,14 @@ export function GoalShell({
       {/* Main. Pinned to row 2 on phone: the bottom bar spans rows 2..-1
           (sticky, self-end), so an auto-placed main would skip the occupied
           rows and land in an implicit 4th row below a blank viewport. */}
-      <main className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0">
+      <main id="main-content" tabIndex={-1} className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0 outline-none">
         {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
+        {welcome}
         {children}
       </main>
 
-      {/* Desktop drawer column */}
-      {drawer ? <div className="max-gdesk:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
+      {/* Desktop drawer column (docked from 1024px; narrower desktops use the sheet) */}
+      {drawer ? <div className="max-gdesk:hidden max-[1023px]:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
 
       {/* Phone bottom bar */}
       {!hideBottomBar ? (
@@ -313,7 +351,7 @@ export function GoalShell({
               onClick={app.enabled ? event => app.onTabClick(event, item.href) : undefined}
               aria-current={item.id === active ? "page" : undefined}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 text-g-badge text-g-ink-3",
+                "flex flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-g-badge leading-[1.15] text-g-ink-3",
                 item.id === active && "font-semibold text-g-ink",
               )}
             >
@@ -321,7 +359,7 @@ export function GoalShell({
               {item.railLabel}
             </a>
           ))}
-          <GoalMoreMenu variant="bar" />
+          <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
         </nav>
       ) : null}
     </div>

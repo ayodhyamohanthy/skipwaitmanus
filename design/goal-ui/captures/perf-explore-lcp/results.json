@@ -1,0 +1,31 @@
+{
+  "row": "PERF-explore-lcp",
+  "refs": "#2566",
+  "viewport": "390x844",
+  "throttle": { "latencyMs": 150, "downloadBytesPerSecond": 204800, "uploadBytesPerSecond": 102400, "cpuRate": 4, "compression": "gzip" },
+  "before": {
+    "build": "agent/queue/perf-explore-lcp claim ff672c40b + production build",
+    "exploreHtmlModulePreloads": 39,
+    "exploreHtmlModulePreloadBytes": 151182,
+    "exploreHtmlStylesheets": 1,
+    "exploreHtmlStylesheetBytes": 274453,
+    "entryBytes": 996514,
+    "lcpMs": [3576, 3484, 3496],
+    "lcpElement": "P — Ask a verified employee. Your name and resume stay private until they accept.",
+    "transferBytesTotal": 571903
+  },
+  "after": {
+    "change": "Explore.tsx lazy-loads ExploreAskDrawer (AskDrawer + useAskComposer) on first interaction",
+    "exploreHtmlModulePreloads": 20,
+    "exploreHtmlModulePreloadBytes": 47546,
+    "exploreHtmlStylesheets": 1,
+    "exploreHtmlStylesheetBytes": 274453,
+    "entryBytes": 996503,
+    "lcpMs": [3260, 3260, 3260, 3316],
+    "lcpElement": "P — Ask a verified employee. Your name and resume stay private until they accept.",
+    "transferBytesTotal": 526697,
+    "composerRequestedBeforeInteraction": false,
+    "drawerChunkRequestedAfterOpen": true,
+    "drawerOpenAt390And1280": { "heading": "Request a referral", "askCost": "Uses 1 from your balance when a verified employee can see it" }
+  }
+}

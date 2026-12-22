@@ -1,0 +1,218 @@
+// D-510: the browser-owned saved-account prompt on seeker surfaces, journeyed against the
+// real web app with a test Google client ID and Playwright's virtual authenticator.
+// No production credential, real Google account or real secret is involved.
+import type { BrowserContext, Page } from "playwright/test";
+import { expect, test } from "./fixtures";
+
+const AVAILABILITY = "**/api/auth/device-auto-prompt/availability";
+const CEREMONY = "**/api/auth/one-tap/ceremony";
+const VERIFY = "**/api/auth/one-tap/verify";
+const GOOGLE_SCRIPT = "https://accounts.google.com/gsi/client";
+const PASSKEY_OPTIONS = "**/api/auth/passkey/login/options";
+const PASSKEY_VERIFY = "**/api/auth/passkey/login/verify";
+const DISMISSAL_KEY = "skipwait-device-prompt-dismissed-v1";
+const VISIT_KEY = "skipwait-device-prompt-visit-v1";
+
+function bytesToBase64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function consentToEssentialCookies(context: BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("skipwait:cookie-consent")) localStorage.setItem("skipwait:cookie-consent", "essential");
+    } catch { /* storage blocked */ }
+  });
+}
+
+async function routeAvailability(context: BrowserContext, enabled = true) {
+  await context.route(AVAILABILITY, route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ enabled }),
+  }));
+}
+
+async function routeGoogleScript(context: BrowserContext, script: string) {
+  let requests = 0;
+  await context.route(GOOGLE_SCRIPT, route => {
+    requests += 1;
+    return route.fulfill({ status: 200, contentType: "application/javascript", body: script });
+  });
+  return () => requests;
+}
+
+const STORE_CONFIG_SCRIPT = `
+window.__swOneTap = { config: null, listener: null, prompts: 0 };
+window.google = { accounts: { id: {
+  initialize: function (config) { window.__swOneTap.config = config; },
+  prompt: function (listener) { window.__swOneTap.prompts += 1; window.__swOneTap.listener = listener; }
+} } };
+`;
+
+const DISMISS_SCRIPT = `
+window.google = { accounts: { id: {
+  initialize: function () {},
+  prompt: function (listener) { setTimeout(function () { listener({ isDismissedMoment: function () { return true; } }); }, 30); }
+} } };
+`;
+
+async function waitForOneTapConfig(page: Page) {
+  await page.waitForFunction(() => Boolean((window as unknown as { __swOneTap?: { config?: unknown } }).__swOneTap?.config), null, { timeout: 15_000 });
+}
+
+test("D-510: first visit shows Google One Tap once and signs the seeker in", async ({ newContext, baseURL }) => {
+  const context = await newContext();
+  await consentToEssentialCookies(context);
+  await routeAvailability(context);
+  const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
+  let ceremonyRequests = 0;
+  await context.route(CEREMONY, route => {
+    ceremonyRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-123" }) });
+  });
+  let verified: { credential?: string; returnTo?: string } | null = null;
+  await context.route(VERIFY, route => {
+    verified = route.request().postDataJSON() as { credential?: string; returnTo?: string };
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signedIn: true, redirectTo: "/explore" }) });
+  });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await waitForOneTapConfig(page);
+  expect(scriptRequests()).toBe(1);
+  expect(ceremonyRequests).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string; client_id: string; use_fedcm_for_prompt: boolean; itp_support: boolean } } }).__swOneTap.config))
+    .toMatchObject({ nonce: "e2e-nonce-123", use_fedcm_for_prompt: true, itp_support: true });
+  await page.evaluate(() => {
+    const config = (window as unknown as { __swOneTap: { config: { callback: (response: { credential: string }) => void } } }).__swOneTap.config;
+    config.callback({ credential: "e2e-google-credential" });
+  });
+  await page.waitForURL("**/explore", { timeout: 15_000 });
+  expect(verified).toEqual({ credential: "e2e-google-credential", returnTo: "/explore" });
+  expect(await page.evaluate(key => sessionStorage.getItem(key), VISIT_KEY)).toBe("1");
+  // A reload in the same visit never starts the provider again.
+  await page.reload();
+  await page.waitForTimeout(600);
+  expect(ceremonyRequests).toBe(1);
+  expect(scriptRequests()).toBe(1);
+});
+
+test("D-510: the prompt still initializes while the cookie notice is up", async ({ newContext, baseURL }) => {
+  const context = await newContext();
+  // No stored consent: the first-visit cookie notice covers the page.
+  await routeAvailability(context);
+  const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
+  await context.route(CEREMONY, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-cookie" }) }));
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await waitForOneTapConfig(page);
+  // Issue #3148: the notice belongs to the landing page, which can render after One Tap has its config.
+  await expect(page.locator("[data-cookie-consent]").first()).toBeVisible();
+  expect(scriptRequests()).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string } } }).__swOneTap.config))
+    .toMatchObject({ nonce: "e2e-nonce-cookie" });
+});
+
+test("D-510: a dismissed prompt stays quiet for 14 days on this device", async ({ newContext, baseURL }) => {
+  const context = await newContext();
+  await consentToEssentialCookies(context);
+  await routeAvailability(context);
+  await routeGoogleScript(context, DISMISS_SCRIPT);
+  let ceremonyRequests = 0;
+  await context.route(CEREMONY, route => {
+    ceremonyRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-456" }) });
+  });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await page.waitForFunction(key => localStorage.getItem(key) !== null, DISMISSAL_KEY, { timeout: 15_000 });
+  expect(ceremonyRequests).toBe(1);
+  // A new tab is a new visit but keeps the device's localStorage dismissal.
+  const secondTab = await context.newPage();
+  await secondTab.goto(`${baseURL}/`);
+  await secondTab.waitForTimeout(600);
+  expect(ceremonyRequests).toBe(1);
+  // After 14 days the prompt may show again.
+  await secondTab.evaluate(key => localStorage.setItem(key, String(Date.now() - 15 * 86_400_000)), DISMISSAL_KEY);
+  const thirdTab = await context.newPage();
+  await thirdTab.goto(`${baseURL}/`);
+  await expect.poll(() => ceremonyRequests, { timeout: 15_000 }).toBe(2);
+});
+
+test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", async ({ newContext, baseURL }) => {
+  test.skip(!baseURL?.includes("127.0.0.1") && !baseURL?.includes("localhost"), "virtual authenticator needs a loopback origin");
+  // WebAuthn RP IDs must be domain names, so use localhost (which serves the same loopback app).
+  const localOrigin = (baseURL ?? "").replace("127.0.0.1", "localhost");
+  const context = await newContext();
+  await consentToEssentialCookies(context);
+  await routeAvailability(context);
+  const googleScriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
+  // Issue #3148: a device with a saved passkey never asks for a Google nonce. Answering it as production
+  // would (rather than the e2e server's unconfigured 503) makes a wrong choice show as a loaded script.
+  let ceremonyRequests = 0;
+  await context.route(CEREMONY, route => {
+    ceremonyRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-passkey" }) });
+  });
+  let optionsRequests = 0;
+  await context.route(PASSKEY_OPTIONS, route => {
+    optionsRequests += 1;
+    return route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ challenge: bytesToBase64url(crypto.getRandomValues(new Uint8Array(32))), rpId: "localhost", timeout: 60_000, userVerification: "preferred", allowCredentials: [], ceremonyId: 1 }),
+    });
+  });
+  let assertion: Record<string, unknown> | null = null;
+  await context.route(PASSKEY_VERIFY, route => {
+    assertion = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signedIn: true }) });
+  });
+  const page = await context.newPage();
+  // Issue #3148: save the credential on a same-origin page that runs none of the app, so this setup
+  // visit can never start a sign-in prompt of its own before the sign-in page opens.
+  await page.goto(`${localOrigin}/api/health`);
+  const client = await context.newCDPSession(page);
+  await client.send("WebAuthn.enable");
+  await client.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  // Create one discoverable credential for this origin, as a seeker who saved a passkey would have.
+  await page.evaluate(async () => {
+    const toBytes = (value: string) => {
+      const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
+      return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+    };
+    const bytesToUrl = (bytes: Uint8Array) => {
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    };
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const userId = crypto.getRandomValues(new Uint8Array(16));
+    void toBytes;
+    void bytesToUrl;
+    await navigator.credentials.create({
+      publicKey: {
+        rp: { id: "localhost", name: "skipwait.me" },
+        user: { id: userId, name: "e2e.passkey@example.com", displayName: "E2E Passkey" },
+        challenge,
+        pubKeyCredParams: [{ alg: -7, type: "public-key" }],
+        authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+        attestation: "none",
+        timeout: 60_000,
+      },
+    });
+  });
+  // Simulate a returning device that remembers a saved passkey, then open the sign-in page
+  // whose email field carries the browser's conditional passkey autofill.
+  await page.evaluate(() => localStorage.setItem("skipwait_passkey_present_v1", "1"));
+  await page.goto(`${localOrigin}/sign-in?intent=seeker`);
+  await expect.poll(() => optionsRequests, { timeout: 20_000 }).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => assertion, { timeout: 20_000 }).not.toBeNull();
+  expect(assertion).toMatchObject({ type: "public-key", ceremonyId: 1 });
+  expect((assertion as Record<string, unknown>).id).toEqual(expect.stringMatching(/\S/));
+  expect((assertion as { response?: { signature?: string } }).response?.signature).toEqual(expect.stringMatching(/\S/));
+  await page.waitForURL("**/explore", { timeout: 20_000 });
+  expect(ceremonyRequests).toBe(0);
+  expect(googleScriptRequests()).toBe(0);
+});

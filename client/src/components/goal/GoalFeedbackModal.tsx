@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Paperclip, X } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { z } from "zod";
 import { useAuth, useUser } from "@/_core/auth";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { cn } from "@/lib/utils";
@@ -9,6 +8,8 @@ import {
   FEEDBACK_TYPES,
   FEEDBACK_TYPE_COPY,
   feedbackDiagnosticsSchema,
+  feedbackSessionResultSchema,
+  feedbackScreenshotUploadResultSchema,
   feedbackSubmissionResultSchema,
   feedbackSubmissionSchema,
   scrubFeedbackPath,
@@ -20,10 +21,6 @@ export interface GoalFeedbackModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-const screenshotUploadResponseSchema = z.object({
-  uploadId: z.string().uuid(),
-});
 
 interface AttachedScreenshot {
   file: File;
@@ -90,6 +87,10 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
   const { user } = useUser();
   const online = useOnlineStatus();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // §7.3: the exact first serialized submission and its upload UUID stay frozen across uncertainty
+  // retries; an explicit edit starts a new request with a fresh clientRequestId.
+  const frozenRef = useRef<{ payload: ReturnType<typeof feedbackSubmissionSchema.parse>; uploadId: string | null } | null>(null);
+  const sessionAckRef = useRef(false);
 
   const accountEmail = isSignedIn
     ? user?.primaryEmailAddress?.emailAddress ?? user?.emailAddresses?.[0]?.emailAddress ?? null
@@ -112,6 +113,12 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
   const hasSignedInEmail = Boolean(isSignedIn && accountEmail);
   const effectiveSendAsUser = hasSignedInEmail && sendAsUser;
 
+  /** An explicit edit is a new feedback request, not a conflicting replay of the previous one. */
+  const startNewRequestOnEdit = () => {
+    frozenRef.current = null;
+    setClientRequestId(makeClientRequestId());
+  };
+
   const resetFormState = () => {
     setFeedbackType("bug_report");
     setDescription("");
@@ -122,6 +129,8 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
     setIncludeVisitorEmail(false);
     setVisitorEmail("");
     setClientRequestId(makeClientRequestId());
+    frozenRef.current = null;
+    sessionAckRef.current = false;
     setError("");
     setSubmittedRef(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -145,6 +154,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
       event.target.value = "";
       return;
     }
+    startNewRequestOnEdit();
     setScreenshot({
       file,
       bytes,
@@ -153,6 +163,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
   };
 
   const clearScreenshot = () => {
+    startNewRequestOnEdit();
     setScreenshot(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -162,39 +173,58 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
     if (submitting || !online) return;
     setError("");
 
-    const trimmedDescription = description.trim();
-    const trimmedSteps = stepsToReproduce.trim();
-    const visitorContact = !isSignedIn && includeVisitorEmail ? visitorEmail.trim() : null;
-
-    const previewPayload = feedbackSubmissionSchema.safeParse({
-      clientRequestId,
-      feedbackType,
-      description: trimmedDescription,
-      stepsToReproduce: feedbackType === "bug_report" ? trimmedSteps : undefined,
-      sendAsUser: effectiveSendAsUser,
-      contactEmail: visitorContact || null,
-      diagnostics: includeDiagnostics ? buildDiagnostics(online) : null,
-      screenshotUploadId: null,
-    });
-    if (!previewPayload.success) {
-      setError(previewPayload.error.issues[0]?.message ?? "Check your feedback note and try again.");
-      return;
-    }
-
-    setSubmitting(true);
     try {
       const token = getToken ? await getToken() : null;
       const authHeader: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-      let screenshotUploadId: string | null = null;
-      if (screenshot) {
-        const form = new FormData();
-        form.append("file", screenshot.file);
+      // §7.3: acknowledge the HttpOnly retry nonce before any mutation. The session cookie rides credentials: include.
+      if (!sessionAckRef.current) {
+        const ack = await fetch("/api/feedback/session", { method: "GET", credentials: "include", headers: authHeader, cache: "no-store" });
+        const ackParsed = feedbackSessionResultSchema.safeParse(await ack.json().catch(() => null));
+        if (!ack.ok || !ackParsed.success) {
+          setError("We couldn't confirm whether your feedback was received. Check your connection and try again.");
+          return;
+        }
+        sessionAckRef.current = true;
+      }
+
+      // A retry of an uncertain request reuses the exact original serialized payload and upload UUID.
+      let frozen = frozenRef.current;
+      if (!frozen) {
+        const trimmedDescription = description.trim();
+        const trimmedSteps = stepsToReproduce.trim();
+        const visitorContact = !isSignedIn && includeVisitorEmail ? visitorEmail.trim() : null;
+        const previewPayload = feedbackSubmissionSchema.safeParse({
+          clientRequestId,
+          feedbackType,
+          description: trimmedDescription,
+          stepsToReproduce: feedbackType === "bug_report" ? trimmedSteps : undefined,
+          sendAsUser: effectiveSendAsUser,
+          contactEmail: visitorContact || null,
+          diagnostics: includeDiagnostics ? buildDiagnostics(online) : null,
+          screenshotUploadId: null,
+        });
+        if (!previewPayload.success) {
+          setError(previewPayload.error.issues[0]?.message ?? "Check your feedback note and try again.");
+          return;
+        }
+        frozen = { payload: previewPayload.data, uploadId: null };
+        frozenRef.current = frozen;
+      }
+
+      setSubmitting(true);
+      if (screenshot && frozen.uploadId === null) {
+        // Raw binary upload bound to this exact request id and identity choice (no multipart/object key from the client).
         const uploadRes = await fetch("/api/feedback/screenshot", {
           method: "POST",
           credentials: "include",
-          headers: authHeader,
-          body: form,
+          headers: {
+            ...authHeader,
+            "Content-Type": screenshot.file.type,
+            "X-Feedback-Request-Id": frozen.payload.clientRequestId,
+            "X-Feedback-Send-As-User": String(frozen.payload.sendAsUser),
+          },
+          body: screenshot.file,
         });
         if (uploadRes.status === 503) {
           setError("Screenshot upload is temporarily unavailable. Remove the screenshot to submit now, or try again later.");
@@ -204,24 +234,22 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
           setError("Could not upload that screenshot. Remove it to submit now, or try again.");
           return;
         }
-        const uploadParsed = screenshotUploadResponseSchema.safeParse(await uploadRes.json().catch(() => null));
+        const uploadParsed = feedbackScreenshotUploadResultSchema.safeParse(await uploadRes.json().catch(() => null));
         if (!uploadParsed.success) {
           setError("Could not confirm screenshot upload. Remove the screenshot to submit, or try again.");
           return;
         }
-        screenshotUploadId = uploadParsed.data.uploadId;
+        frozenRef.current = frozen = { ...frozen, uploadId: uploadParsed.data.uploadId };
       }
 
-      const body = feedbackSubmissionSchema.parse({
-        ...previewPayload.data,
-        screenshotUploadId,
-      });
+      const body = feedbackSubmissionSchema.parse({ ...frozen.payload, screenshotUploadId: frozen.uploadId });
 
       const response = await fetch("/api/feedback", {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          "X-Feedback-Request-Id": body.clientRequestId,
           ...authHeader,
         },
         body: JSON.stringify(body),
@@ -237,6 +265,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
         setError("We couldn't confirm whether your feedback was recorded. Check and try again — retrying reuses the same submission.");
         return;
       }
+      frozenRef.current = null;
       setSubmittedRef(result.data.publicRef);
     } catch {
       setError("We couldn't confirm whether your feedback was received. Check your connection and try again.");
@@ -302,7 +331,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                         type="button"
                         role="radio"
                         aria-checked={checked}
-                        onClick={() => setFeedbackType(option)}
+                        onClick={() => { if (option !== feedbackType) startNewRequestOnEdit(); setFeedbackType(option); }}
                         className={cn(
                           "g-hit flex min-h-10 items-center gap-2.5 rounded-g-control border px-3 py-2 text-left text-g-small transition-colors duration-(--g-dur-hover) ease-g-out max-gdesk:min-h-11",
                           checked
@@ -345,7 +374,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                   rows={4}
                   maxLength={4000}
                   value={description}
-                  onChange={e => setDescription(e.target.value)}
+                  onChange={e => { startNewRequestOnEdit(); setDescription(e.target.value); }}
                   placeholder={activeCopy.descriptionPlaceholder}
                   className="w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-g-small text-g-ink placeholder:text-g-ink-3 focus:border-g-ink focus:outline-none"
                 />
@@ -361,7 +390,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                     rows={3}
                     maxLength={4000}
                     value={stepsToReproduce}
-                    onChange={e => setStepsToReproduce(e.target.value)}
+                    onChange={e => { startNewRequestOnEdit(); setStepsToReproduce(e.target.value); }}
                     placeholder={FEEDBACK_TYPE_COPY.bug_report.stepsPlaceholder}
                     className="w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-g-small text-g-ink placeholder:text-g-ink-3 focus:border-g-ink focus:outline-none"
                   />
@@ -407,7 +436,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                   <input
                     type="checkbox"
                     checked={includeDiagnostics}
-                    onChange={e => setIncludeDiagnostics(e.target.checked)}
+                    onChange={e => { startNewRequestOnEdit(); setIncludeDiagnostics(e.target.checked); }}
                     className="mt-1 size-4 accent-g-ink"
                   />
                   <span>Attach SkipWait page diagnostics</span>
@@ -418,10 +447,10 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                     <input
                       type="checkbox"
                       checked={sendAsUser}
-                      onChange={e => setSendAsUser(e.target.checked)}
+                      onChange={e => { startNewRequestOnEdit(); setSendAsUser(e.target.checked); }}
                       className="mt-1 size-4 accent-g-ink"
                     />
-                    <span>Send feedback as {accountEmail}</span>
+                    <span className="min-w-0 break-words">Send feedback as <span className="break-all">{accountEmail}</span></span>
                   </label>
                 ) : (
                   <div className="space-y-2">
@@ -429,7 +458,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                       <input
                         type="checkbox"
                         checked={includeVisitorEmail}
-                        onChange={e => setIncludeVisitorEmail(e.target.checked)}
+                        onChange={e => { startNewRequestOnEdit(); setIncludeVisitorEmail(e.target.checked); }}
                         className="mt-1 size-4 accent-g-ink"
                       />
                       <span>Include my email so SkipWait can reply</span>
@@ -439,7 +468,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                         type="email"
                         aria-label="Reply email"
                         value={visitorEmail}
-                        onChange={e => setVisitorEmail(e.target.value)}
+                        onChange={e => { startNewRequestOnEdit(); setVisitorEmail(e.target.value); }}
                         placeholder="you@example.com"
                         className="w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-g-small text-g-ink placeholder:text-g-ink-3 focus:border-g-ink focus:outline-none"
                       />

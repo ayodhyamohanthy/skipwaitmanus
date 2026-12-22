@@ -4,6 +4,7 @@ import { companies, companyDomains, companyJobSources, operationalActivityLogs }
 import {
   boardProof,
   createBoardProof,
+  recordedSeedBoard,
   createDrizzleJobsIndexStore,
   createJobsIndex,
   type JobsIndexLookupResult,
@@ -207,6 +208,39 @@ describe("D-424 (3) board proof", () => {
     await expect(createBoardProof({ io })(company, { nameTrusted: false })).resolves.toEqual({ state: "listed", source: { provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/acme" }, name: "Acme", proof: "domain" });
   });
 
+  // JOBS-index-seed-boards (D-570): the board the company's own site names is read first; the proof still decides.
+  it("reads a recorded board first and admits it only when the proof holds", async () => {
+    const recordedBoard = () => ({ provider: "greenhouse" as const, token: "acmehq", boardUrl: "https://job-boards.greenhouse.io/acmehq" });
+    const onDomain = fakeIo(greenhouse("acmehq", "Acme", "careers.acme.com"));
+    await expect(createBoardProof({ io: onDomain.io, recordedBoard })(company, { nameTrusted: true })).resolves.toEqual({
+      state: "listed", source: { provider: "greenhouse", boardUrl: "https://job-boards.greenhouse.io/acmehq" }, name: "Acme", proof: "domain",
+    });
+    expect(onDomain.urls[0]).toBe("https://boards-api.greenhouse.io/v1/boards/acmehq");
+    // Same name, another slug and no link to acme.com: a recorded board that fails boardProof is never admitted.
+    const namesake = fakeIo(greenhouse("acmehq", "Acme"));
+    await expect(createBoardProof({ io: namesake.io, recordedBoard })(company, { nameTrusted: true })).resolves.toEqual({ state: "none", source: null });
+    expect(namesake.urls).toContain("https://boards-api.greenhouse.io/v1/boards/acme");
+  });
+
+  it("turns a seed board into its canonical target, and none for an unrecorded company", () => {
+    const boards = new Map([["acme.com", { provider: "lever" as const, token: "acme-inc", region: "eu" as const }], ["beta.io", { provider: "ashby" as const, token: "beta" }]]);
+    expect(recordedSeedBoard(company, boards)).toEqual({ provider: "lever", token: "acme-inc", boardUrl: "https://jobs.eu.lever.co/acme-inc" });
+    expect(recordedSeedBoard({ name: "Beta", domain: "beta.io" }, boards)).toEqual({ provider: "ashby", token: "beta", boardUrl: "https://jobs.ashbyhq.com/beta" });
+  });
+
+  // D-1103 (4): the silent null. A recorded board naming a provider the discovery lane does not know is a seed
+  // defect and must fail with the provider named, so the next person gets a red build instead of an empty board.
+  // smartrecruiters is the provider that exposed this: recording it before it is registered returned null and the
+  // company page simply stayed empty.
+  it("refuses a recorded board whose provider is not registered, naming the provider", () => {
+    // The name moved from smartrecruiters to workday when smartrecruiters registered (D-1105): the test is about
+    // a provider that is not registered at all, so it names one that is not.
+    const boards = new Map([["acme.com", { provider: "workday", token: "acme" }]]);
+    expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/workday/);
+    expect(() => recordedSeedBoard({ name: "Acme", domain: "acme.com" }, boards as never)).toThrow(/not a registered discovery provider/);
+    expect(recordedSeedBoard({ name: "Gamma", domain: "gamma.dev" }, boards)).toBeNull();
+  });
+
   it("reads a failed board as degraded, never as none", async () => {
     const { io } = fakeIo({ "https://boards-api.greenhouse.io/v1/boards/acme": async () => ({ ok: false, reason: "network_error" }) });
     await expect(createBoardProof({ io })(company, { nameTrusted: true })).resolves.toEqual({ state: "degraded", source: null });
@@ -232,12 +266,16 @@ describe("D-424 (3) board proof", () => {
       source: { provider: "workable", boardUrl: "https://apply.workable.com/acme/" }, name: "Acme Robotics", proof: "domain" });
   });
 
-  it("keeps the live sweep on Greenhouse, Ashby and Lever while BOARD_DISCOVERY_ENABLED is off (D-504)", async () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
-    const { io, urls } = fakeIo({ "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
-      payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } });
-    expect(await createBoardProof({ io })(company, { nameTrusted: false })).toEqual({ state: "none", source: null });
-    const hosts = new Set(urls.map(url => new URL(url).hostname));
+  it("adds the four permitted providers by default once released, and keeps the three-provider rollback (D-504)", async () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
+    const workable = { "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
+      payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } };
+    const released = fakeIo(workable);
+    expect(await createBoardProof({ io: released.io })(company, { nameTrusted: false })).toEqual({ state: "listed",
+      source: { provider: "workable", boardUrl: "https://apply.workable.com/acme/" }, name: "Acme Robotics", proof: "domain" });
+    const rolledBack = fakeIo(workable);
+    expect(await createBoardProof({ io: rolledBack.io, discoveryProviders: false })(company, { nameTrusted: false })).toEqual({ state: "none", source: null });
+    const hosts = new Set(rolledBack.urls.map(url => new URL(url).hostname));
     expect(Array.from(hosts).some(host => /workable|personio|teamtailor|recruitee/.test(host))).toBe(false);
     expect(Array.from(hosts)).toEqual(expect.arrayContaining(["boards-api.greenhouse.io", "api.ashbyhq.com", "api.lever.co"]));
   });
@@ -278,7 +316,7 @@ describe("MySQL jobs-index store", () => {
     await expect(store.registerSource(registration())).resolves.toBe("added");
     await expect(store.registerSource(registration())).resolves.toBe("already_indexed");
 
-    expect(fixture.rows(companies)).toEqual([expect.objectContaining({ name: "Acme", status: "listed", slug: expect.stringMatching(/^acme-com-[a-f0-9]{16}$/) })]);
+    expect(fixture.rows(companies)).toEqual([expect.objectContaining({ name: "Acme", status: "listed", slug: "acme" })]);
     expect(fixture.rows(companyDomains)).toEqual([expect.objectContaining({ companyId: 1, domain: "acme.com", isPrimary: true })]);
     expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ companyId: 1, provider: "greenhouse", boardToken: "acme", status: "verified", verifiedAt: T, evidenceUrl: source.evidenceUrl })]);
     expect(fixture.rows(operationalActivityLogs)).toEqual([
@@ -376,6 +414,28 @@ describe("MySQL jobs-index store", () => {
   const lockError = (errno: number) =>
     new DrizzleQueryError("select count(*) from `operationalActivityLogs` for update", [], Object.assign(new Error("lock"), { errno }));
 
+  it("still retries a duplicate-key race after a deadlock retry has already been spent", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const racing = {
+      ...fixture.db,
+      transaction: async <T>(run: (tx: typeof fixture.db) => Promise<T>): Promise<T> => {
+        attempts += 1;
+        if (attempts === 1) throw lockError(1213);
+        if (attempts === 2) {
+          // The deadlock retry starts before the winner commits, then loses on the unique key.
+          await storeOf(fixture).registerSource(registration());
+          throw new DrizzleQueryError("insert into `companies`", [], Object.assign(new Error("Duplicate entry"), { code: "ER_DUP_ENTRY", errno: 1062 }));
+        }
+        return fixture.db.transaction(run);
+      },
+    };
+    await expect(storeOf(fixture, racing).registerSource(registration())).resolves.toBe("already_indexed");
+    expect(attempts).toBe(3);
+    expect(fixture.rows(companies)).toHaveLength(1);
+    expect(fixture.rows(companyJobSources)).toHaveLength(1);
+  });
+
   it("retries a deadlock victim on the cap's locking read, and the retry counts the committed winner", async () => {
     const fixture = empty();
     let attempts = 0;
@@ -396,12 +456,56 @@ describe("MySQL jobs-index store", () => {
     expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ boardToken: "beta" })]);
   });
 
-  it("gives up after three lock failures and never retries any other database error", async () => {
-    for (const [errno, expected] of [[1205, 3], [1213, 3], [1146, 1]] as const) {
+  it("rides out three consecutive deadlock errors with jittered backoff and then adds once", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const delays: number[] = [];
+    const racing = {
+      ...fixture.db,
+      transaction: async <T>(run: (tx: typeof fixture.db) => Promise<T>): Promise<T> => {
+        attempts += 1;
+        if (attempts <= 3) throw lockError(1213);
+        return fixture.db.transaction(run);
+      },
+    };
+    const store = createDrizzleJobsIndexStore({
+      db: async () => racing as never,
+      sleep: async ms => { delays.push(ms); },
+      random: () => 0.5,
+    });
+    await expect(store.registerSource(registration())).resolves.toBe("added");
+    expect(attempts).toBe(4);
+    expect(delays).toHaveLength(3);
+    for (const delay of delays) {
+      expect(delay).toBeGreaterThanOrEqual(10);
+      expect(delay).toBeLessThanOrEqual(80);
+    }
+    expect(fixture.rows(companyJobSources)).toHaveLength(1);
+  });
+
+  it("gives up after the final lock attempt and rethrows the last error", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const delays: number[] = [];
+    const failing = { ...fixture.db, transaction: async () => { attempts += 1; throw lockError(1213); } };
+    const store = createDrizzleJobsIndexStore({
+      db: async () => failing as never,
+      sleep: async ms => { delays.push(ms); },
+      random: () => 0.5,
+    });
+    await expect(store.registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
+    expect(attempts).toBe(5);
+    expect(delays).toHaveLength(4);
+    expect(fixture.rows(companies)).toEqual([]);
+  });
+
+  it("gives up after the final lock attempt and never retries any other database error", async () => {
+    for (const [errno, expected] of [[1205, 5], [1213, 5], [1146, 1]] as const) {
       const fixture = empty();
       let attempts = 0;
       const failing = { ...fixture.db, transaction: async () => { attempts += 1; throw lockError(errno); } };
-      await expect(storeOf(fixture, failing).registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
+      const store = createDrizzleJobsIndexStore({ db: async () => failing as never, sleep: async () => {} });
+      await expect(store.registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
       expect(attempts).toBe(expected);
       expect(fixture.rows(companies)).toEqual([]);
     }

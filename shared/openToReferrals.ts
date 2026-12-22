@@ -5,8 +5,9 @@ import { companySlugSchema } from "./companies";
 import { jobFunctionSchema } from "./jobFunctions";
 import { REFERRAL_LEVELS } from "./planFamily";
 
-/** D-425: one shared switch, enabled only by OPEN-release after its pilot gates. */
-export const OPEN_TO_REFERRALS_ENABLED = false;
+/** D-425, released by OPEN-release (D-497): on for every listed company; false is the one-line rollback. */
+export const OPEN_TO_REFERRALS_ENABLED = true;
+/** D-425 pilot allowlist, retired by OPEN-release (D-497): empty admits every listed company. */
 export const OPEN_REFERRAL_PILOT_COMPANIES: readonly string[] = Object.freeze([]);
 export const OPEN_REFERRAL_POLICY_VERSION = "open-referrals-v1";
 export const OPEN_REFERRAL_LIMITS = Object.freeze({

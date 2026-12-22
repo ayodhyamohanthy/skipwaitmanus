@@ -1,5 +1,5 @@
 // MOBILE-install-release (D-459): the released install prompt, journeyed against the shared MySQL E2E server's built
-// bundle with MOBILE_INSTALL_PROMPT really on (no transform). On a phone at 390x664 and 320x568, a confirmed success
+// bundle with MOBILE_INSTALL_PROMPT really on (no transform). On a phone at 390x664, 360x780 and 320x568, a confirmed success
 // (a seeker's request sent, a referrer's acceptance) offers SkipWait once. Android gets the browser's own install
 // prompt and iPhone Safari gets the two steps. The offer waits for any open dialog (the request drawer, the cookie
 // notice) and never comes back after an answer. At 1280 nothing is offered and the browser keeps its own install offer.
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { devSignIn, expect, expectCreated, REASONS, sendAsk, test } from "./fixtures";
+import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -27,8 +27,8 @@ test.use({ serviceWorkers: "block", trace: "off" });
 
 test.beforeAll(async ({ request }) => {
   // The released source itself: the switch reads true on disk, exactly once.
-  const source = readFileSync(join(root, "client/src/components/install/InstallPrompt.tsx"), "utf8");
-  expect(source.split(RELEASED).length - 1, `Released switch in InstallPrompt.tsx: ${RELEASED}`).toBe(1);
+  const source = readFileSync(join(root, "client/src/components/install/installFlags.ts"), "utf8");
+  expect(source.split(RELEASED).length - 1, `Released switch in installFlags.ts: ${RELEASED}`).toBe(1);
   const seed = z.object({ accounts: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(join(root, "e2e/.auth/seed.json"), "utf8")));
   const cookie = seed.accounts["qa.admin@example.com"];
   if (!cookie) throw new Error("Seeded administrator session is required");
@@ -53,6 +53,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname) && url.pathname !== "/api/auth/passkey/login/options") {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -62,7 +64,18 @@ async function isolate(context: BrowserContext) {
 }
 
 const installSheet = (page: Page) => page.getByRole("dialog", { name: "Keep SkipWait one tap away", exact: true });
-const cookieNotice = (page: Page) => page.getByRole("dialog", { name: "Cookie choices", exact: true });
+// D-490 A5: with a Clarity project id the notice offers two choices; without one it only says
+// essential cookies and offers "Got it". CI builds have no Clarity id, so the journey accepts either.
+const cookieNotice = (page: Page) => page.getByRole("dialog", { name: /^Cookie (?:choices|notice)$/, exact: true });
+
+/** Dismiss the cookie notice with whichever control this build shows. */
+async function answerCookieNotice(page: Page): Promise<void> {
+  const notice = cookieNotice(page);
+  await expect(notice).toBeVisible();
+  const choices = notice.getByRole("button", { name: "Essential only", exact: true });
+  if (await choices.count()) await choices.click();
+  else await notice.getByRole("button", { name: "Got it", exact: true }).click();
+}
 
 /**
  * Chromium's install-eligibility event, as an installable phone browser fires it (headless Chromium never does).
@@ -128,12 +141,14 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
   await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
   await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
-  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: resumePdfBuffer() });
   const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
   const { status } = await sendAsk(page);
   expectCreated(status);
   const requestId = z.object({ requestId: z.number().int().positive() }).parse(await (await response).json()).requestId;
   await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+  // The released first-request sheet sits above the drawer; dismiss it before closing.
+  await dismissBothRolesPromptIfShown(page);
   // The request drawer is still open, so the offer waits behind it.
   await settled(page);
   await expect(installSheet(page)).toHaveCount(0);
@@ -142,7 +157,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   return requestId;
 }
 
-for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
 
@@ -167,7 +182,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await settled(page);
         await expect(installSheet(page)).toHaveCount(0);
         await capture(page, info, `install-release-android-waits-${viewport.width}`);
-        await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+        await answerCookieNotice(page);
         const add = installSheet(page).getByRole("button", { name: "Add to home screen", exact: true });
         const later = installSheet(page).getByRole("button", { name: "Not now", exact: true });
         await phoneSheet(page, info, `install-release-android-${viewport.width}`, [add, later]);
@@ -198,7 +213,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       try {
         await devSignIn(context, "Install Candidate");
         await page.goto("/explore");
-        await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+        await answerCookieNotice(page);
         requestId = await sendRequestFromFind(context, page, marker);
 
         await referrerPage.goto(`/queue?request=${requestId}`);
@@ -218,6 +233,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         // The install offer waits while the confirmation and attestation are pending.
         await settled(referrerPage);
         await expect(installSheet(referrerPage)).toHaveCount(0);
+        // REFER-honest-vouch: the referrer answers how they know the person; neither answer is preselected.
+        await acceptStep.getByRole("radio", { name: "I know their work" }).check();
         await attestation.check();
         await settled(referrerPage);
         await expect(installSheet(referrerPage)).toHaveCount(0);
@@ -260,7 +277,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       try {
         await devSignIn(context, "Install iPhone Seeker");
         await page.goto("/explore");
-        await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+        await answerCookieNotice(page);
         await settled(page);
         await expect(installSheet(page)).toHaveCount(0);
         requestId = await sendRequestFromFind(context, page, marker);
@@ -295,7 +312,7 @@ test("desktop 1280x800: a request sent offers nothing, and the browser keeps its
   try {
     await devSignIn(context, "Install Desktop Seeker");
     await page.goto("/explore");
-    await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+    await answerCookieNotice(page);
     expect(await offerBrowserInstall(page), "desktop leaves the browser's install offer alone").toBe(false);
     requestId = await sendRequestFromFind(context, page, marker);
     await settled(page);

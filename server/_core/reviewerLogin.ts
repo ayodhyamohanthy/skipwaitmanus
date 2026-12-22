@@ -13,7 +13,10 @@ import { recordAuthEvent } from "../authEvents";
  * Reviewer sign-in (founder-approved Oct 22 2026, for the Razorpay website review and our own QA).
  * The public login stays code-only. This route is OFF unless REVIEWER_LOGIN_ENABLED=true, accepts only the
  * fixed demo emails below, checks a scrypt hash held in a secret, and issues an ordinary session for a demo
- * account that has no real data. The admin demo account exists only where REVIEWER_ALLOW_ADMIN=true (QA, never prod).
+ * account that has no real data. The admin demo account exists only where REVIEWER_ALLOW_ADMIN=true and its
+ * REVIEWER_ADMIN_PASSWORD_HASH was derived by a protected reset from the owner's REVIEWER_ADMIN_PASSWORD secret
+ * (D-542, owner Dec 17 2026); without that hash it refuses like any other wrong password. The admin demo is the
+ * fixed admin@reviewer.skipwait.me identity, never the founder and never a company authority (D-400).
  */
 export const REVIEWER_DOMAIN = "reviewer.skipwait.me";
 export type ReviewerRole = "seeker" | "referrer" | "employer" | "admin";
@@ -68,6 +71,15 @@ async function provision(role: ReviewerRole, email: string) {
   return account;
 }
 
+/** A Group Plan link the reviewer was sent is the only landing followed; every other value keeps the role's own. */
+const GROUP_LINK_PREFIX = "/groups/";
+export function reviewerLanding(role: ReviewerRole, returnTo: unknown): string {
+  const landing = ACCOUNTS[role].landing;
+  if (typeof returnTo !== "string" || returnTo.length === 0 || returnTo.length > 512) return landing;
+  if (!returnTo.startsWith(GROUP_LINK_PREFIX) || returnTo.includes("\\") || returnTo.includes("..") || /\s/.test(returnTo)) return landing;
+  return returnTo;
+}
+
 export function registerReviewerLoginRoutes(app: Express) {
   const perIp = createLimiter(15), perEmail = createLimiter(8);
   app.post("/api/auth/reviewer/sign-in", async (req: Request, res: Response) => {
@@ -93,7 +105,8 @@ export function registerReviewerLoginRoutes(app: Express) {
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       console.info("[ReviewerLogin] signed in", { role });
       event("success", { userId: account.id });
-      res.json({ signedIn: true, role, redirectTo: ACCOUNTS[role].landing });
+      // A reviewer arriving from a Group Plan quote keeps that link instead of losing it on /plans.
+      res.json({ signedIn: true, role, redirectTo: reviewerLanding(role, req.body?.returnTo) });
     } catch (error) {
       console.error("[ReviewerLogin] failed", error instanceof Error ? error.message : error);
       event("failure", { reason: "unavailable" });

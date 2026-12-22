@@ -7,6 +7,19 @@ import { PASSWORD_MAX, passwordPolicyError, resetTokenSchema } from "./passwordA
 export const REFERRER_CONTINUITY_ENABLED = false;
 export const REFERRER_EMPLOYMENT_CHANGE_ENABLED = false;
 export const CONTINUITY_INTENT_TTL_MS = 10 * 60 * 1000;
+export const REFERRER_CONTINUITY_BASE_PATH = "/api/account/referrer-continuity";
+export const REFERRER_CONTINUITY_PATHS = {
+  state: REFERRER_CONTINUITY_BASE_PATH,
+  personalPasswordStart: `${REFERRER_CONTINUITY_BASE_PATH}/personal/password/start`,
+  personalPasswordConfirm: `${REFERRER_CONTINUITY_BASE_PATH}/personal/password/confirm`,
+  personalGoogleStart: `${REFERRER_CONTINUITY_BASE_PATH}/personal/google/start`,
+  personalConfirm: `${REFERRER_CONTINUITY_BASE_PATH}/personal/confirm`,
+  employmentStart: `${REFERRER_CONTINUITY_BASE_PATH}/employment/start`,
+  employmentConfirm: `${REFERRER_CONTINUITY_BASE_PATH}/employment/confirm`,
+  gap: `${REFERRER_CONTINUITY_BASE_PATH}/gap`,
+  cancel: `${REFERRER_CONTINUITY_BASE_PATH}/cancel`,
+  operation: `${REFERRER_CONTINUITY_BASE_PATH}/operations/:operationId`,
+} as const;
 export const continuityVersionSchema = z.literal(1);
 export const continuityOperationIdSchema = z.uuid().refine(value => value === value.toLowerCase(), "Use a canonical UUID");
 export const continuityIntentIdSchema = continuityOperationIdSchema;
@@ -96,6 +109,15 @@ export const continuityOperationResponseSchema = z.discriminatedUnion("state", [
   z.strictObject({ ...operationFields, state: z.literal("expired") }),
 ]);
 export type ContinuityOperationResponse = z.infer<typeof continuityOperationResponseSchema>;
+/** Personal start returns the operation plus, for Google only, the provider authorization URL. */
+export const personalLoginStartResponseSchema = z.strictObject({
+  response: continuityOperationResponseSchema,
+  authorizationUrl: z.string().max(2048).url().nullable(),
+});
+export type PersonalLoginStartResponse = z.infer<typeof personalLoginStartResponseSchema>;
+export function referrerContinuityOperationPath(operationId: string): string {
+  return `${REFERRER_CONTINUITY_BASE_PATH}/operations/${continuityOperationIdSchema.parse(operationId)}`;
+}
 export const continuityRefusalSchema = z.enum([
   "not_available", "reauth_required", "session_mismatch", "proof_invalid", "proof_expired", "alias_conflict",
   "identity_review_required", "stale_employment", "personal_login_required", "active_referrals_require_policy", "rate_limited", "provider_unavailable",

@@ -25,7 +25,8 @@ function stubHome(wall: { thankYous: unknown[]; total: number }) {
   const now = Date.now();
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const path = String(url);
-    if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.endsWith("/referrer/home")) return ok({ home: { capacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 } });
+    if (path.split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (path.endsWith("/referrer/thank-yous")) return ok(wall);
     if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: false } });
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(now - 20 * DAY), referralCapacity: 3 } });
@@ -38,7 +39,7 @@ function stubHome(wall: { thankYous: unknown[]; total: number }) {
 
 async function thankYouCard() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ReferrerHome /></QueryClientProvider>);
-  await screen.findByText("Monthly capacity remaining");
+  await screen.findByText("Referral capacity remaining");
   return within(screen.getByRole("region", { name: "Your private thank-you notes" }));
 }
 

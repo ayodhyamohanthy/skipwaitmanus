@@ -385,3 +385,69 @@ describe("reusable raw career board reader", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("second route: provider public careers page JobPosting data (D-609)", () => {
+  const postingPage = (title: string, url: string) => `<html><head><title>Careers</title></head><body>
+    <script type="application/ld+json">${JSON.stringify({
+      "@type": "JobPosting", title, url, description: "Build things.",
+      hiringOrganization: { name: "Acme", sameAs: "https://acme.com" },
+      jobLocation: { address: { addressLocality: "Berlin", addressCountry: "Germany" } },
+    })}</script></body></html>`;
+  const outage: Refusal = { ok: false, reason: "http_error", status: 503 };
+  const cases = [
+    { provider: "workable", token: "acme", boardUrl: "https://apply.workable.com/acme/", feed: widget("acme"), page: postingPage("Engineer", "https://apply.workable.com/acme/j/one/") },
+    { provider: "recruitee", token: "acme", boardUrl: "https://acme.recruitee.com", feed: "https://acme.recruitee.com/api/offers/", page: postingPage("Engineer", "https://acme.recruitee.com/o/one") },
+    { provider: "personio", token: "acme", boardUrl: "https://acme.jobs.personio.de", feed: "https://acme.jobs.personio.de/xml?language=en", page: postingPage("Engineer", "https://acme.jobs.personio.de/job/1") },
+    { provider: "teamtailor", token: "acme", boardUrl: "https://acme.teamtailor.com", feed: "https://acme.teamtailor.com/jobs.rss", page: postingPage("Engineer", "https://acme.teamtailor.com/jobs/1") },
+  ] as const;
+
+  it.each(cases)("$provider reads its public careers page JobPosting data when the feed fails", async ({ provider, token, boardUrl, feed, page }) => {
+    const { io } = refusingIo({
+      [`${new URL(boardUrl).origin}/robots.txt`]: "User-agent: *\nAllow: /\n",
+      [feed]: outage,
+      [boardUrl]: page,
+    });
+    const result = await readCareerBoard(io, { provider, token, boardUrl });
+    expect(result).toMatchObject({
+      status: "found", provider, boardUrl,
+      jobs: [{ title: "Engineer", locations: ["Berlin, Germany"], snippet: "Build things." }],
+    });
+  });
+
+  it.each(cases)("$provider keeps its failed read when both routes fail and the last good list stays", async ({ provider, token, boardUrl, feed }) => {
+    const { io } = refusingIo({
+      [`${new URL(boardUrl).origin}/robots.txt`]: "User-agent: *\nAllow: /\n",
+      [feed]: outage,
+      [boardUrl]: outage,
+    });
+    expect(await readCareerBoard(io, { provider, token, boardUrl }))
+      .toEqual({ status: "failed", reason: "http_error" });
+  });
+
+  it("keeps a board failed, not partial, when the fallback page has no JobPosting data", async () => {
+    const { io } = refusingIo({
+      "https://acme.recruitee.com/robots.txt": "User-agent: *\nAllow: /\n",
+      "https://acme.recruitee.com/api/offers/": outage,
+      "https://acme.recruitee.com": "<html><body>Loading jobs...</body></html>",
+    });
+    expect(await readCareerBoard(io, { provider: "recruitee", token: "acme", boardUrl: "https://acme.recruitee.com" }))
+      .toEqual({ status: "failed", reason: "http_error" });
+  });
+});
+
+describe("D-1025: a board token that is a hostname names where the postings live", () => {
+  it("treats a dotted token as a Teamtailor board on the employer's own domain", () => {
+    expect(careerTargets("career.spendesk.com")).toEqual([{ provider: "teamtailor", token: "career.spendesk.com", boardUrl: "https://career.spendesk.com" }]);
+    expect(careerTargets("wise.jobs")).toEqual([{ provider: "teamtailor", token: "wise.jobs", boardUrl: "https://wise.jobs" }]);
+  });
+
+  it("keeps a bare token on the provider's own subdomain shape", () => {
+    expect(careerTargets("spendesk")).toContainEqual({ provider: "teamtailor", token: "spendesk", boardUrl: "https://spendesk.teamtailor.com" });
+  });
+
+  it("still refuses a token that is neither a bare identifier nor a host", () => {
+    expect(careerTargets("Careers Spendesk")).toEqual([]);
+    expect(careerTargets("-bad-")).toEqual([]);
+    expect(careerTargets("a".repeat(64))).toEqual([]);
+  });
+});

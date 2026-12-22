@@ -1,0 +1,21 @@
+{
+  "id": "REFER-otp-landing-repeat",
+  "title": "A referrer who signed in with a work-email code is sent from /referrer to /inbox on every later visit in the same tab because the legacy skipwait:employee-sign-in-email session key is never cleared (D-913 sibling, D-990, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-otp-landing-repeat.md",
+  "tier": 2,
+  "lane": "refer-otp-landing-repeat",
+  "branch": "agent/queue/refer-otp-landing-repeat",
+  "status": "todo",
+  "syncedTo": "D-1041",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/referrer.otp.test.tsx",
+    "docs/plans/REFER-otp-landing-repeat.md",
+    "docs/plans/tasks/1362-REFER-otp-landing-repeat.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-913, D-990, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main 1f5b29b9c): client/src/pages/goal/referrer/GoalReferrer.tsx:353 reads skipwait:employee-sign-in-email from sessionStorage on every render and :424-427 redirects to /inbox whenever employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding(); GoalOtpSignIn.tsx:29-38 (code path; also password at :88 and passkey at :96-99) and WorkEmailSignIn.tsx:22-28 write the key, and nothing in the signed-in flow removes it (only logoutPrivacy.ts:20,22 at sign-out), so a referrer who signs in on /referrer with a work-email code lands on /inbox once and then every later /referrer visit in the same tab (Overview link in GoalWorkspaceNav on /referrer and /referrer/impact, bookmark, back) redirects to /inbox again and re-posts verify-work-email (:397); the Overview workspace (GoalOverview, Preview incoming referral requests) is unreachable until sign-out; referrer.otp.test.tsx:173-189 pins only the first landing, and D-913's one-shot marker fix (REFER-password-signin-landing) does not touch this key. Fix per packet docs/plans/REFER-otp-landing-repeat.md: in GoalReferrer.tsx make the landing one-shot so the first arrival after sign-in still lands on safeReturnTo || /inbox, later /referrer visits stay on the overview without redirecting or re-posting verify-work-email, and the one-time work-email push offer (WebPushControls.tsx:358-369) still sees its first-load signal; keep the enrollment/invite redemption and every other sign-in surface unchanged; red-first tests in client/src/pages/referrer.otp.test.tsx (first landing, later visit stays on overview, fresh sign-in lands once, invite posts once) and webPushControls.test.tsx pass. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-otp-landing-repeat.md."
+}

@@ -7,10 +7,18 @@
 // every Deploy Web gate (require-green-release.mjs, the deploy-pages queue, the superseded-release
 // refusal, the re-check before upload, the canonical git-commit check) stays exactly as it is.
 //
-// Owed only when all hold: the CI run was a green push to main; its head is still main's tip; the live
-// web's commit is readable, differs from the head and is an ancestor of it; no Deploy Web run for the
-// head is already queued or running; and a commit since the live one touches Deploy Web's own push
-// paths (read from deploy-pages.yml, never copied).
+// Owed only when all hold: the CI run was a green push to main; the deploy TARGET is the newest commit whose
+// own CI is green (resolved exactly as the API deploy resolves its target, so both surfaces converge on the
+// same commit); the live web's commit is readable, differs from the target and is an ancestor of it; no Deploy
+// Web run for the target is already queued or running; and a commit between the live commit and the target
+// touches Deploy Web's own push paths (read from deploy-pages.yml, never copied).
+//
+// The tip requirement was REMOVED on 21 Dec 2026 (owner). It existed to avoid deploying something
+// superseded, and under continuous merging it deployed nothing at all: main moved every one to two minutes,
+// so every catch-up answered "main moved on to <tip>; that commit's own CI decides" and the live web sat on
+// 433200ca9 for seven hours while the API advanced, with every run reporting success. Two surfaces that
+// converge on different commits because one insists on being the tip is a worse failure than either. The
+// strictly-behind check stays, so this can never become a rollback path.
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { boundedGitReader } from "./provenanceGitOutput.mjs";
@@ -49,19 +57,38 @@ export function liveShaOf(html) {
   return FULL_SHA.test(sha) ? sha : null;
 }
 
+/** D-982: the commit an incident body names, from its "commit: <sha>" marker, or null. */
+export function incidentCommitOf(body) {
+  const match = /commit: ([0-9a-f]{40})/.exec(body ?? "");
+  return match ? match[1] : null;
+}
+
+/**
+ * D-982: a "Deploy failed: Deploy Web" incident is superseded when the live web is healthy and carries a
+ * commit newer than the incident's commit (`liveIsAhead` is the compare result: live ahead of incident).
+ */
+export function incidentSuperseded({ incidentCommit, liveCommit, liveHealthy, liveIsAhead }) {
+  if (!liveHealthy || !liveCommit || !incidentCommit) return false;
+  if (liveCommit === incidentCommit) return false;
+  return liveIsAhead === true;
+}
+
 /** Pure decision. `notice: true` marks a skip a person should look at. */
 export function decideCatchUp(c) {
   const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
-  if (c.ciConclusion !== "success") return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
+  // DEPLOY-red-tip-still-deploys (D-1106): a red head does not stop the catch-up when an earlier green main
+  // commit exists - that commit is the target, and skipping on the head's own CI is what kept the live web behind
+  // for half an hour at a time on 22 Dec 2026.
+  const target = c.target ?? c.ciHead;
+  if (c.ciConclusion !== "success" && target === c.ciHead) return skip(`CI on ${c.ciHead} concluded ${c.ciConclusion}`);
   if (c.ciEvent !== "push" || c.ciBranch !== "main") return skip(`CI on ${c.ciHead} was not a push to main (${c.ciEvent} on ${c.ciBranch})`);
-  if (c.ciHead !== c.mainTip) return skip(`main moved on to ${c.mainTip}; that commit's own CI decides`);
   if (!c.liveSha) return skip(`could not read the live web commit from ${SITE}; dispatch Deploy Web by hand if it is behind`, true);
-  if (c.liveSha === c.ciHead) return skip(`${c.ciHead} is already live`);
-  if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${c.ciHead} (a rollback or a divergence); not overriding it`, true);
-  if (c.activeDeployForHead) return skip(`a Deploy Web run for ${c.ciHead} is already queued or running`);
+  if (c.liveSha === target) return skip(`${target} is already live`);
+  if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${target} (a rollback or a divergence); not overriding it`, true);
+  if (c.activeDeployForHead) return skip(`a Deploy Web run for ${target} is already queued or running`);
   const web = c.changedFiles.filter(f => matchesAnyPath(f, c.paths));
-  if (!web.length) return skip(`no web-path change between live ${c.liveSha} and ${c.ciHead}`);
-  return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${c.ciHead} with ${web.length} web-path file(s) changed, e.g. ${web[0]}` };
+  if (!web.length) return skip(`no web-path change between live ${c.liveSha} and ${target}`);
+  return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${target} with ${web.length} web-path file(s) changed, e.g. ${web[0]}` };
 }
 
 const git = boundedGitReader();
@@ -72,6 +99,23 @@ async function activeDeployFor(sha, env) {
   if (!res.ok) throw new Error(`GitHub answered ${res.status} listing Deploy Web runs`);
   const body = await res.json();
   return (body.workflow_runs ?? []).some(r => r.status !== "completed");
+}
+
+/**
+ * The deploy target, resolved exactly as the API deploy resolves its own: the head sha of the newest
+ * successful ci.yml run on main. One API read, never a walk. Falling back to the CI head this run was raised
+ * for keeps the guarantee (that commit's own CI concluded green) when the read fails.
+ */
+export async function resolveTarget(env, fallback) {
+  const url = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`;
+  try {
+    const res = await fetch(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) return fallback;
+    const run = ((await res.json()).workflow_runs ?? [])[0];
+    return run && FULL_SHA.test(String(run.head_sha)) ? String(run.head_sha) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 async function readLiveSha() {
@@ -88,13 +132,14 @@ async function main(env = process.env) {
   if (!FULL_SHA.test(ciHead)) throw new Error(`CI_HEAD_SHA is not a full SHA: ${ciHead}`);
   const paths = webPathsOf(readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8"));
   const mainTip = git("rev-parse", "HEAD");
+  const target = await resolveTarget(env, ciHead);
   const liveSha = await readLiveSha();
   const reachable = sha => { try { git("cat-file", "-e", `${sha}^{commit}`); return true; } catch { return false; } };
-  const liveIsAncestor = Boolean(liveSha && reachable(liveSha) && (() => { try { git("merge-base", "--is-ancestor", liveSha, ciHead); return true; } catch { return false; } })());
-  const changedFiles = liveSha && liveIsAncestor && liveSha !== ciHead ? git("diff", "--name-only", liveSha, ciHead).split("\n").filter(Boolean) : [];
-  const activeDeployForHead = liveSha && liveSha !== ciHead ? await activeDeployFor(ciHead, env) : false;
+  const liveIsAncestor = Boolean(liveSha && reachable(liveSha) && (() => { try { git("merge-base", "--is-ancestor", liveSha, target); return true; } catch { return false; } })());
+  const changedFiles = liveSha && liveIsAncestor && liveSha !== target ? git("diff", "--name-only", liveSha, target).split("\n").filter(Boolean) : [];
+  const activeDeployForHead = liveSha && liveSha !== target ? await activeDeployFor(target, env) : false;
   const decision = decideCatchUp({
-    ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip,
+    ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip, target,
     liveSha, liveIsAncestor, changedFiles, paths, activeDeployForHead,
   });
   const line = `Deploy Web catch-up: ${decision.deploy ? "deploying" : "skipped"}: ${decision.reason}`;

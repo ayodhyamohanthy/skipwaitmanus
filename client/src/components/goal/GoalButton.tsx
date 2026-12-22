@@ -30,7 +30,7 @@ const SIZES = {
   "xs": "h-8 px-2.5",
 } as const;
 
-export const GoalButton = forwardRef<HTMLButtonElement, GoalButtonProps>(function GoalButton(
+export const GoalButton = Object.assign(forwardRef<HTMLButtonElement, GoalButtonProps>(function GoalButton(
   { variant = "ghost", size = "md", touch = "default", keys, busy = false, busyLabel, disabledReason, onBlockedClick, asChild = false, leadingIcon: LeadingIcon, flush = false, className, children, onClick, ...rest },
   ref,
 ) {
@@ -81,4 +81,4 @@ export const GoalButton = forwardRef<HTMLButtonElement, GoalButtonProps>(functio
       {disabledReason !== undefined ? <span id={reasonId} className="sr-only">{disabledReason}</span> : null}
     </>
   );
-});
+}), { __skipwaitSignInTarget: true as const });

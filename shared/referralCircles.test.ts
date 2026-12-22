@@ -37,8 +37,8 @@ const inviteCode = "a".repeat(43);
 const idempotencyKey = "a110e840-e29b-41d4-a716-446655440000";
 
 describe("referral circle contracts", () => {
-  it("keeps the feature dark and fixes the supported kinds and size", () => {
-    expect(REFERRAL_CIRCLES_ENABLED).toBe(false);
+  it("is released (CIRCLE-release; rollback is false) and fixes the supported kinds and size", () => {
+    expect(REFERRAL_CIRCLES_ENABLED).toBe(true);
     expect(REFERRAL_CIRCLE_KINDS).toEqual(["friends", "alumni", "cohort", "community", "layoff_pod"]);
     expect(REFERRAL_CIRCLE_MAX_MEMBERS).toBe(500);
     expect(REFERRAL_CIRCLE_AGGREGATE_MIN_PEOPLE).toBe(3);
@@ -227,6 +227,8 @@ describe("referral circle contracts", () => {
     ];
 
     const result = aggregateReferralCircleCompanies({
+      viewerUserId: 900,
+      viewerCanonicalPersonId: 900,
       blockedPersonIds: new Set([107]),
       companies,
       members,
@@ -255,11 +257,86 @@ describe("referral circle contracts", () => {
     ]);
 
     expect(aggregateReferralCircleCompanies({
+      viewerUserId: 900,
+      viewerCanonicalPersonId: 900,
       viewerSuspended: true,
       companies,
       members,
       openRequests,
     })).toEqual([]);
+  });
+
+  it("leaves the viewer out of their own view: never counted, and their own employer never shown (CIRCLE-release)", () => {
+    const verifiedAt = new Date("2026-12-01T00:00:00.000Z");
+    const companies = [
+      { slug: "acme", name: "Acme", domains: ["acme.com"] },
+      { slug: "beta", name: "Beta", domains: ["beta.com"] },
+      { slug: "stripe", name: "Stripe", domains: ["stripe.com"] },
+      { slug: "zeta", name: "Zeta", domains: ["zeta.com"] },
+    ];
+    const members = [
+      // The viewer (person 201) works at Acme on one account and is verified at Beta on a linked account.
+      { userId: 21, canonicalPersonId: 201, verifiedWorkEmails: [{ workEmailDomain: "acme.com", workEmailVerifiedAt: verifiedAt }] },
+      { userId: 22, canonicalPersonId: 201, verifiedWorkEmails: [{ workEmailDomain: "beta.com", workEmailVerifiedAt: verifiedAt }] },
+      // Two colleagues at Acme: with the viewer that is 3, which would tell the viewer exactly 2 colleagues are here.
+      { userId: 23, canonicalPersonId: 202, verifiedWorkEmails: [{ workEmailDomain: "acme.com", workEmailVerifiedAt: verifiedAt }] },
+      { userId: 24, canonicalPersonId: 203, verifiedWorkEmails: [{ workEmailDomain: "acme.com", workEmailVerifiedAt: verifiedAt }] },
+      { userId: 25, canonicalPersonId: 204, verifiedWorkEmails: [{ workEmailDomain: "beta.com", workEmailVerifiedAt: verifiedAt }] },
+      { userId: 26, canonicalPersonId: 205, verifiedWorkEmails: [] },
+      { userId: 27, canonicalPersonId: 206, verifiedWorkEmails: [] },
+      { userId: 28, canonicalPersonId: 207, verifiedWorkEmails: [{ workEmailDomain: "zeta.com", workEmailVerifiedAt: verifiedAt }] },
+    ];
+    const openRequests = [
+      // The viewer and two others ask at Stripe: the viewer must see only the two others ("few"), never a 3 that includes them.
+      { companyDomain: "stripe.com", seekerUserId: 22, seekerCanonicalPersonId: 201, seekerVerifiedWorkEmails: [] },
+      { companyDomain: "stripe.com", seekerUserId: 26, seekerCanonicalPersonId: 205, seekerVerifiedWorkEmails: [] },
+      { companyDomain: "stripe.com", seekerUserId: 27, seekerCanonicalPersonId: 206, seekerVerifiedWorkEmails: [] },
+    ];
+
+    const viewerResult = aggregateReferralCircleCompanies({ viewerUserId: 21, viewerCanonicalPersonId: 201, companies, members, openRequests });
+    expect(viewerResult.map(company => company.companySlug)).not.toContain("acme");
+    expect(viewerResult.map(company => company.companySlug)).not.toContain("beta");
+    expect(viewerResult).toEqual([
+      { companySlug: "zeta", companyName: "Zeta", verifiedInsiders: { state: "few" }, requestingPeople: { state: "none" } },
+      { companySlug: "stripe", companyName: "Stripe", verifiedInsiders: { state: "none" }, requestingPeople: { state: "few" } },
+    ]);
+
+    // The same viewer signed in on the linked account is the same person: same answer.
+    expect(aggregateReferralCircleCompanies({ viewerUserId: 22, viewerCanonicalPersonId: 201, companies, members, openRequests })).toEqual(viewerResult);
+
+    // A colleague viewing does not see Acme either, and counts Stripe demand from everyone but themselves.
+    const colleague = aggregateReferralCircleCompanies({ viewerUserId: 23, viewerCanonicalPersonId: 202, companies, members, openRequests });
+    expect(colleague.map(company => company.companySlug)).not.toContain("acme");
+    expect(colleague.find(company => company.companySlug === "stripe")?.requestingPeople).toEqual({ state: "count", people: 3 });
+
+    // A viewer with no canonical person is matched by account id.
+    const unlinked = aggregateReferralCircleCompanies({
+      viewerUserId: 30, viewerCanonicalPersonId: null, companies,
+      members: [...members, { userId: 30, canonicalPersonId: null, verifiedWorkEmails: [{ workEmailDomain: "zeta.com", workEmailVerifiedAt: verifiedAt }] }],
+      openRequests,
+    });
+    expect(unlinked.map(company => company.companySlug)).not.toContain("zeta");
+  });
+
+  it("shows no company until at least 3 other active people are in the circle, so a line never points at one friend", () => {
+    const verifiedAt = new Date("2026-12-01T00:00:00.000Z");
+    const companies = [{ slug: "contoso", name: "Contoso", domains: ["contoso.com"] }];
+    const viewer = { userId: 40, canonicalPersonId: 400, verifiedWorkEmails: [] };
+    const friend = (id: number, extra: object = {}) => ({ userId: id, canonicalPersonId: id * 10, verifiedWorkEmails: [{ workEmailDomain: "contoso.com", workEmailVerifiedAt: verifiedAt }], ...extra });
+    const view = (members: Parameters<typeof aggregateReferralCircleCompanies>[0]["members"], blockedPersonIds = new Set<number>()) =>
+      aggregateReferralCircleCompanies({ viewerUserId: 40, viewerCanonicalPersonId: 400, blockedPersonIds, companies, members, openRequests: [] });
+
+    // Owner plus one friend: "Contoso · 1–2" would name the friend's employer.
+    expect(view([viewer, friend(41)])).toEqual([]);
+    expect(view([viewer, friend(41), friend(42)])).toEqual([]);
+    // Suspended and blocked people do not count toward the three.
+    expect(view([viewer, friend(41), friend(42), friend(43, { personSuspended: true })])).toEqual([]);
+    expect(view([viewer, friend(41), friend(42), friend(44)], new Set([440]))).toEqual([]);
+    // A viewer's own linked accounts are not "other people".
+    expect(view([viewer, { userId: 45, canonicalPersonId: 400, verifiedWorkEmails: [] }, friend(41), friend(42)])).toEqual([]);
+    expect(view([viewer, friend(41), friend(42), friend(46)])).toEqual([
+      { companySlug: "contoso", companyName: "Contoso", verifiedInsiders: { state: "count", people: 3 }, requestingPeople: { state: "none" } },
+    ]);
   });
 
   it("enforces D-414, mutual membership, blocks and dark flag on Shared circle badges", () => {
