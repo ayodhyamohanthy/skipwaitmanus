@@ -7,7 +7,7 @@ import type { PublicCompany } from "@shared/companies";
 import { AskDrawer } from "./AskDrawer";
 import { useAskComposer, type AskComposer } from "./useAskComposer";
 
-export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange">;
+export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange" | "selectJob">;
 export type ExploreAskControlsRef = { current: ExploreAskControls | null };
 
 export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, onInitialUrlApplied }: {
@@ -22,7 +22,7 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
 }) {
   const composer = useAskComposer(company);
   useEffect(() => {
-    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange: composer.onUrlChange };
+    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange: composer.onUrlChange, selectJob: composer.selectJob };
   });
   useEffect(() => () => { controls.current = null; }, []);
   // The page's own call is the same composer method; it waits here only while the chunk loads.

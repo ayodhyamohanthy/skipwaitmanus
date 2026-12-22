@@ -30,6 +30,7 @@ import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
 import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
+import type { SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -37,6 +38,7 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
+import { askJobFromSearchHit } from "./explore/askJobSelection";
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
@@ -279,10 +281,15 @@ export default function Explore() {
         ? "Clear the filters to see matching companies."
         : "Widen the name to see matches."
     : undefined;
-  const openJobLink = (slug: string, url: string) => {
+  // KEYWORD-ask: a result row carries the catalog job it answered with, so the request
+  // names that opening (its id is the handle the ask route resolves) instead of relying
+  // on the posting page being readable. A plain link with no hit keeps the URL path.
+  const openJobLink = (slug: string, url: string, job?: SearchJobHit) => {
     selectCompany(slug);
-    if (askControls.current) askControls.current.onUrlChange(url);
-    else setAskPendingUrl(url);
+    if (askControls.current) {
+      if (job) askControls.current.selectJob(askJobFromSearchHit(job));
+      else askControls.current.onUrlChange(url);
+    } else setAskPendingUrl(url);
   };
   const findCompany = () => {
     if (!query.trim()) return;

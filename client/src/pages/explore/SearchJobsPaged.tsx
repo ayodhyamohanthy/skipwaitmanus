@@ -48,7 +48,7 @@ export function SearchJobsPaged({ query, location, workMode, employmentType, lev
   employmentType?: JobsResultsEmploymentType;
   /** D-892: the job-level filter a career-stage phrase ("fresher engineer") set; kept on every page. */
   level?: JobLevel;
-  onOpenJobLink(slug: string, url: string): void;
+  onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void;
   /** The search box's first matches, kept visible while the full list loads or if it fails. */
   fallback?: ReactNode;
 }) {

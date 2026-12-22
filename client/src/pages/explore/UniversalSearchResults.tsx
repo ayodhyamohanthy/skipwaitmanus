@@ -55,7 +55,7 @@ export function AliasCaption({ aliasFor, className = "" }: { aliasFor?: Universa
 
 export interface UniversalSearchResultsProps {
   state: UniversalSearchState;
-  onOpenJobLink(slug: string, url: string): void;
+  onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void;
 }
 
 function JobLinkCard({ link, onOpen, marked }: { link: SearchJobLink; onOpen(slug: string, url: string): void; marked: boolean }) {
