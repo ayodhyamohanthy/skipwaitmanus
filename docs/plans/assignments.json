@@ -2677,7 +2677,13 @@
         "scripts/live-qa-devices.mjs",
         "scripts/liveQaDevices.mjs",
         "scripts/liveQaDevices.test.ts",
-        "docs/plans/FINAL-open-all.md"
+        "docs/plans/FINAL-open-all.md",
+        ".github/workflows/live-qa-devices-live.yml",
+        "e2e/devices/deviceCloud.ts",
+        "e2e/devices/playwright.devices.config.ts",
+        "e2e/devices/production-journeys.devices.ts",
+        "scripts/browserstack-devices.mjs",
+        "AGENTS.md"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"
