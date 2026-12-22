@@ -10,6 +10,7 @@
 
 ## Status
 
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 9) · 4b4d — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — The timer retried, but the Pages run was cancelled before any jobs started. Recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 5) · 4634 — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — D-986 verification: the timer left the web commit unchanged; recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 9623 — 23 Dec 2026 — [#4365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4365) merged as `d355b02b8`; the timer dispatched Pages, but recovery without a push remains unverified (§3).
 
@@ -71,6 +72,19 @@ skipped dispatch because the web commit was unreadable. At 21:53:12 the API was 
 At 22:36:27 an uncached `/api/health/ready` returned HTTP 200, ready on `c5538972f`, matching
 the `api-runtime` tag. At 22:36:31 clean Chromium sessions at 1280×840 and 390×844 (touch)
 both received HTTP 200 from the homepage. Its `git-commit` marker still read `a4f3ebfaa`.
+
+**Five scheduled runs since #4365 (as of 22 Dec 2026, 23:20:52 UTC).** Two dispatched Pages:
+the 03:24 timer above and the 22:56 retry below. [50911997061](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50911997061) skipped because no web paths changed,
+[51037947701](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51037947701) was cancelled during setup, and
+[51129007121](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51129007121) skipped because a deploy was queued or running.
+
+At 22:56:06 UTC the [timer](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191636898/job/158111920339) saw live web `a4f3ebfaa` behind green candidate `c5538972f`.
+Its log links to the [Pages run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191828982), created at 22:56:07 and cancelled at 22:56:37 with zero jobs and no verified target.
+An intervening push to `main`, [fc65794c5](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191917376), occurred at 22:56:36.
+At 23:20:46–51 UTC, about 24m40s after the retry, `/` and `/plans` both returned HTTP 200 with
+`git-commit` still `a4f3ebfaa`. `/api/health/ready` returned HTTP 200, ready on `c5538972f`,
+matching `refs/tags/api-runtime`. This stays open until the web advances automatically to the
+verified API commit without an intervening push or manual dispatch.
 
 ## 4. The shape of the mistake, recorded
 
