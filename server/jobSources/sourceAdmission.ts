@@ -107,7 +107,27 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 // sec-ch-ua headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after
 // eight seconds were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
 // `cf-mitigated: challenge`. Nothing in the request is what is judged, so no header change admits them.
-export const ADMITTED_WORKDAY_TARGETS = ["expedia.wd108.myworkdayjobs.com/search"] as const;
+//
+// Three more tenants answered our client 200 on 22 Dec 2026 22:02-23:05 IST, measured the same way and paced 1.2s
+// apart so a burst cannot be mistaken for a refusal:
+//   genpact.wd108.myworkdayjobs.com/External_Careers      total 2000, 19 of the first 20 rows carry an India location,
+//                                                         robots.txt 200: `Allow: /External_Careers/`, `Disallow: /refreshFacet/`;
+//                                                         posting page 200 at /en-US/External_Careers/job/... (the /en-US/ segment is required)
+//   salesforce.wd12.myworkdayjobs.com/External_Career_Site total 1230, 4 of the first 20 rows India,
+//                                                         robots.txt 200: `Allow: /External_Career_Site/`
+//   postman.wd108.myworkdayjobs.com/careers                total 52, 8 of the first 20 rows India,
+//                                                         robots.txt 200: `Allow: /careers/`, `Disallow: /refreshFacet/`
+// Fifteen other tenants were measured the same day and stay refused: accenture, citi, target, ghr (Bank of America),
+// workday, nvidia, adobe, intel, amd, mastercard, paypal, hsbc, qualcomm, crowdstrike and browserstack each answered
+// 429 `cf-mitigated: challenge` to this client while curl on the same URL and body answered 200 (nvidia is the clean
+// pair: identical POST, 429 to Node, 200 with a total to curl). The read stays limited to the CXS search endpoint and
+// posting pages: no apply, no account, no form, nothing behind a login.
+export const ADMITTED_WORKDAY_TARGETS = [
+  "expedia.wd108.myworkdayjobs.com/search",
+  "genpact.wd108.myworkdayjobs.com/External_Careers",
+  "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+  "postman.wd108.myworkdayjobs.com/careers",
+] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
 let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests } from "./sourceAdmission";
+import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests, workdayTargetAdmitted } from "./sourceAdmission";
 import {
   WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
   parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
@@ -12,13 +12,42 @@ import {
 // the target under test through the seam and put the production list back after.
 const ACCENTURE = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
 const EXPEDIA = "expedia.wd108.myworkdayjobs.com/search";
+const GENPACT = "genpact.wd108.myworkdayjobs.com/External_Careers";
+const SALESFORCE = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
+const POSTMAN = "postman.wd108.myworkdayjobs.com/careers";
 beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
 
 describe("workday admission", () => {
-  it("admits exactly the tenant that answers our client, which is Expedia", () => {
+  it("admits exactly the tenants that answer our client", () => {
     setAdmittedWorkdayTargetsForTests(null);
-    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA]);
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN]);
+  });
+
+  it("admits Genpact, Salesforce and Postman by exact host and site, and no neighbouring site on the same host", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    for (const boardToken of [GENPACT, SALESFORCE, POSTMAN]) {
+      expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!)).toBe(true);
+    }
+    // Same host, different site segment: not admitted.
+    for (const boardToken of ["genpact.wd108.myworkdayjobs.com/campussite", "salesforce.wd12.myworkdayjobs.com/Slack", "postman.wd108.myworkdayjobs.com/External"]) {
+      expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!)).toBe(false);
+    }
+    // A bare host with no site is refused even though its site is admitted.
+    expect(workdayTargetAdmitted({ host: "genpact.wd108.myworkdayjobs.com", site: null })).toBe(false);
+  });
+
+  it("reads a newly admitted tenant through fetchJobBoard", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const { fetchJobBoard } = await import("./greenhouse");
+    let seen = "";
+    const fetchImpl = (async (url: string) => {
+      seen = String(url);
+      return new Response(JSON.stringify({ total: 2000, jobPostings: [{ title: "Specialist - F&A - R2R 4A", externalPath: "/job/Bucharest/Specialist_JR10042550", postedOn: "Posted Today", bulletFields: ["JR10042550", "Bucharest, Romania"] }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchJobBoard>[1]["fetchImpl"];
+    const result = await fetchJobBoard({ provider: "workday", boardToken: GENPACT }, { fetchImpl });
+    expect(seen).toBe("https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/jobs");
+    expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Specialist - F&A - R2R 4A"]);
   });
 
   it("still refuses the five tenants whose host answers our client a Cloudflare challenge, before any request", async () => {

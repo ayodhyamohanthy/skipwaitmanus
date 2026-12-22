@@ -47,6 +47,34 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T12:30:00.000Z",
     status: "verified",
   },
+  // JOBS-workday (owner, 22 Dec 2026): the three further Workday tenants that answer our own client, measured at
+  // 22:02-23:05 IST and recorded in sourceAdmission.ts with their robots and totals. Genpact carries 2000 postings with
+  // 19 of the first 20 rows in India, Salesforce 1230 with 4 of 20 India, Postman 52 with 8 of 20 India. Each host's
+  // robots.txt allows exactly the career site named here and disallows only /refreshFacet/.
+  {
+    companySlug: "genpact",
+    provider: "workday",
+    boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
+    evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers",
+    verifiedAt: "2026-12-22T16:35:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "salesforce",
+    provider: "workday",
+    boardToken: "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+    evidenceUrl: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+    verifiedAt: "2026-12-22T16:35:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "postman",
+    provider: "workday",
+    boardToken: "postman.wd108.myworkdayjobs.com/careers",
+    evidenceUrl: "https://postman.wd108.myworkdayjobs.com/careers",
+    verifiedAt: "2026-12-22T16:35:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   {
     companySlug: "stripe",
