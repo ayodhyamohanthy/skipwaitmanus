@@ -128,4 +128,4 @@ routes or contracts.
 
 ## Status
 
-- Registered by CEO review (D-PENDING), 22 Dec 2026, main `ed1751935`; build pending.
+- in progress — new-provider-18/deepseekv4.1-flash-1214 · 0ba6 — 2026-12-22 — branch agent/queue/agent-act-privacy-requests. Registered by CEO review (D-PENDING), 22 Dec 2026, main `ed1751935`; build pending.
