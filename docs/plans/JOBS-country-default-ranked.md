@@ -78,4 +78,4 @@ The ranked path adds a place predicate to the page query. Record `/api/jobs/resu
 
 ## Status
 
-- JOBS-country-default-ranked: todo — registered by CEO review (D-1122) — 2026-12-22.
+- JOBS-country-default-ranked: in progress — Kimi k3.1 pro · 50ee — 2026-12-22 — branch agent/queue/jobs-country-default-ranked.
