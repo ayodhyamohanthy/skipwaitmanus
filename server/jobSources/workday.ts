@@ -18,7 +18,7 @@
 // host). A bare host is still a valid token shape for every provider that only needs a host, so this widens the token
 // shape additively rather than changing it: `workdayTargetOf` accepts both and reports which it read.
 import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
-import { fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
+import { fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
 import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
 
 export const WORKDAY_PAGE_SIZE = 20;
@@ -151,6 +151,65 @@ export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): No
     // "Posted 18 Days Ago" is not a date. The posting page's JSON-LD carries the real one, and that is the verified read.
     publishedAt: null,
   };
+}
+
+
+/**
+ * The posting page's own JSON-LD JobPosting block, which is the verified read: title, posted date, country, city and
+ * req id in one place. Measured on Accenture 22 Dec 2026:
+ *   {"title":"Product Designer","datePosted":"2026-12-11","identifier":{"value":"14969243"},
+ *    "jobLocation":{"address":{"addressCountry":"India","addressLocality":"Bengaluru, BDC10A"}}}
+ * The list a search returns has none of this but a relative "Posted 18 Days Ago", so a posting is only ever verified
+ * from here.
+ */
+export type WorkdayPostingFacts = {
+  title: string;
+  postedAt: string | null;
+  country: string | null;
+  locality: string | null;
+  reqId: string | null;
+};
+
+export function parseWorkdayPostingJsonLd(html: string): WorkdayPostingFacts | null {
+  const blocks = [...String(html ?? "").matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+  for (const block of blocks) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(block[1].trim()); } catch { continue; }
+    const candidates = Array.isArray(parsed) ? parsed : [parsed];
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate !== "object") continue;
+      const posting = candidate as Record<string, unknown>;
+      if (posting["@type"] !== "JobPosting") continue;
+      const title = typeof posting.title === "string" ? posting.title.trim() : "";
+      if (!title) continue;
+      const identifier = posting.identifier as { value?: unknown } | undefined;
+      const location = posting.jobLocation as { address?: Record<string, unknown> } | undefined;
+      const address = location?.address ?? {};
+      const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+      return {
+        title,
+        postedAt: text(posting.datePosted),
+        country: text(address.addressCountry),
+        locality: text(address.addressLocality),
+        reqId: text(identifier?.value),
+      };
+    }
+  }
+  return null;
+}
+
+/** Reads one posting page and returns its JSON-LD facts, or null when the page carries none. */
+export async function fetchWorkdayPostingFacts(
+  target: WorkdayTarget,
+  externalPath: string,
+  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"] } = {},
+): Promise<{ ok: true; facts: WorkdayPostingFacts; url: string } | { ok: false; reason: string }> {
+  const url = workdayPostingUrl(target, externalPath);
+  if (!url || !workdayTargetAdmitted(target)) return { ok: false, reason: "invalid_input" };
+  const read = await fetchGuardedText(url, { allowedHost: [target.host], maxBytes: 2 * 1024 * 1024, fetchImpl: opts.fetchImpl });
+  if (!read.ok) return { ok: false, reason: read.reason };
+  const facts = parseWorkdayPostingJsonLd(read.text);
+  return facts ? { ok: true, facts, url } : { ok: false, reason: "invalid_payload" };
 }
 
 /**
