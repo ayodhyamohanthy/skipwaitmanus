@@ -18,7 +18,7 @@ import { normalizeAlertDomain } from "@shared/alerts";
 import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -57,6 +57,19 @@ const STEP_ORDER: Step[] = ["company", "email", "code", "done"];
 const STAGES = ["Company", "Work email", "Code", "Verified"] as const;
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
+
+/**
+ * D-491 (3): the server's own 429 words, with its Retry-After wait in plain
+ * seconds when it named one. The server owns code limits and locks; this
+ * screen never invents a longer wait.
+ */
+const serverWaitMessage = (reason: VerifyRequestError): string => {
+  const words = reason.message.trim() || "Too many tries.";
+  const retryAfter = reason.retryAfterSeconds;
+  const namedWait = retryAfter !== undefined && Number.isFinite(retryAfter) && retryAfter > 0;
+  if (namedWait) return resendRefusalText(words, retryAfter);
+  return words.endsWith(".") ? words : `${words}.`;
+};
 
 /** Where "View my profile" goes: the public page when a handle exists, else the handle field. */
 const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
@@ -250,7 +263,7 @@ export default function GoalVerify() {
       if (!proof) {
         try { proof = await checkWorkEmailCode(email.trim(), entered, fetchToken); }
         catch (reason) {
-          if (reason instanceof VerifyRequestError && reason.status === 429) { setAttempts(MAX_ATTEMPTS); setCodeError(LOCKED_MESSAGE); return; }
+          if (reason instanceof VerifyRequestError && reason.status === 429) { setCodeError(serverWaitMessage(reason)); return; }
           if (!(reason instanceof VerifyRequestError) || reason.status !== 400) { setCodeError(messageOf(reason, "We could not verify the code")); return; }
           const count = attempts + 1;
           const left = MAX_ATTEMPTS - count;
@@ -293,7 +306,7 @@ export default function GoalVerify() {
             <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
-                <Link href={referrerSignInHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
+                <Link href={referDoorHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
               <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
             </div>

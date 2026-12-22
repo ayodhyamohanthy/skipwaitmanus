@@ -5,7 +5,7 @@
 | Task / tier | `QUALITY-newer-routes-identity` / Tier 2 |
 | Lane / branch | `quality-newer-routes-identity` / `agent/queue/quality-newer-routes-identity` |
 | Packet | `docs/plans/QUALITY-newer-routes-identity.md` |
-| Checked | main `cb809797e` (live `2b5aa0659`), D-1051 |
+| Checked | main `cb809797e` (live `2b5aa0659`), D-1059 (see Re-sync) |
 | Depends on | none |
 
 ## Why
@@ -58,6 +58,9 @@ D-153 truth, D-437 10/10). No open row or pull request covers it (board and open
 - **`scripts/agentReadPublicPages.test.ts`**: extend `ENTRY` with the four routes and add the plain-fetch
   assertions (own title, canonical, h1, facts, matching JSON-LD, `noindex, follow`, absent from the
   sitemap); keep the existing 15-route assertions green.
+- **`scripts/prerenderOutput.test.ts`**: list nested prerendered HTML files (a directory walk, so the
+  new nested entry pages `/company/claim`, `/referrer/find-candidates` and `/referrer/wall-link` count);
+  keep the shell-file exclusions and every other assertion unchanged.
 - **`client/src/pages/CompanyClaim.test.tsx`** (red first): rendering `/company/claim` sets
   `document.title` to "Claim your company · skipwait.me" and the canonical to
   `https://skipwait.me/company/claim`; the dashboard route sets its own title and noindex, not the home
@@ -103,6 +106,36 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 - Do not add a count, price, outcome or claim the page does not already show; do not index the signed-in
   pages; do not change the page copy, API calls, sign-in flow or the company-claim flag.
 
+
+## Re-sync (D-202), 22 Dec 2026
+
+The packet's stamp trailed later decisions (`syncedTo` D-1051 → D-1059). Read D-1052 to D-1059 against
+this packet and the code paths it names:
+
+- **D-1054** registers this exact row (`QUALITY-newer-routes-identity`, lane
+  `quality-newer-routes-identity`, branch `agent/queue/quality-newer-routes-identity`) and is its
+  governing ruling: give `/company/claim`, `/circles`, `/referrer/find-candidates` and
+  `/referrer/wall-link` their own truthful HTML metadata (title, description, canonical, og, facts,
+  JSON-LD) in `shared/publicRoutes.ts` and `scripts/prerender-public-pages.tsx`, make
+  `CompanyClaim.tsx` call `applySeo` so the hydrated tab keeps its own title, and pin the four routes
+  in `scripts/agentReadPublicPages.test.ts` and `CompanyClaim.test.tsx`. The packet's Why, Cause,
+  owns, precheck and acceptance already match D-1054 and are unchanged.
+- **D-1052 and D-1055** register `ASK-drawer-waiting-heading` (D-064/D-439/D-153); **D-1053**
+  registers `REFER-signin-dialog-close-label`; **D-1056** is the owner instruction on provider-event
+  receipts and subscription cancellation (`server/db.ts`, `drizzle/deploy/`, `server/bandedWebhookGrants*`,
+  no task registered); **D-1057** registers `SEARCH-saved-location-phrases` (`server/search.ts`,
+  `server/search.test.ts`); **D-1058** registers `AGENT-ACT-safety-reports`
+  (`server/seekerAgentRoutes.ts`, `shared/seekerAgents.ts`, `server/seekerAgentDeps.ts`,
+  `client/public/llms.txt`, `scripts/llmsTxt.test.ts`); **D-1059** is the career-board paging rule
+  (`server/jobSources/successFactors.ts`, no task registered). None changes a rule, file, test or
+  acceptance of this packet; they are unaffected.
+
+`syncedTo` is D-1059 in `docs/plans/assignments.json` and
+`docs/plans/tasks/1363-QUALITY-newer-routes-identity.json`; the Checked row above carries D-1059 as well.
+
+No code, behaviour, owns, price, money, login, identity, privacy or legal-text change in this
+re-sync; it is a docs-only packet and stamp update.
+
 ## Sources
 
 - Live 22 Dec 2026 (live API/web `2b5aa0659`): `curl -s https://skipwait.me/company/claim`, `/circles`,
@@ -119,4 +152,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- QUALITY-newer-routes-identity: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- QUALITY-newer-routes-identity: done — 5725a1b26 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 81e0 — 2026-12-22 — branch agent/queue/quality-newer-routes-identity. `shared/publicRoutes.ts` `ENTRY_ROUTES` now declares `/company/claim`, `/circles`, `/referrer/find-candidates` and `/referrer/wall-link` (truthful titles, descriptions 125-159 chars); `scripts/prerender-public-pages.tsx` `entrySnapshots()` writes each route's own h1, facts, title, description, canonical, WebPage/breadcrumb JSON-LD and `noindex, follow`; `client/src/pages/CompanyClaim.tsx` calls `applySeo` for `/company/claim` (title, description, canonical, `noindex, follow`) and for `/company/dashboard/:slug` (own title, `noindex, nofollow`, `canonicalUrl: null`). Red-first: the four new snapshot tests and both `CompanyClaim.test.tsx` SEO tests failed before (6 failures, 28 pass), and pass after (34/34); focused `agentReadPublicPages` + `CompanyClaim` + `prerenderPublicPages` + `seoRouteCoverage` 83/83, `prerenderOutput` 48/48; `pnpm check`, design-token audit, migration lint, deploy triggers, queueJsonCanonical, taskRows and `pnpm build` pass; built `dist/public/company/claim.html`, `circles.html`, `referrer/find-candidates.html` and `referrer/wall-link.html` each carry their own title, canonical and `noindex, follow`. Live plain-HTTP readback after deploy remains. MAKE GREEN (22 Dec 2026): main's `P0-company-seo-directory-cache` (PR #4524, `eb81f4772`) landed the company SEO fresh-read confirmation that fixes the red `e2e/referral-title` test; this branch merges that fix and carries no duplicate server change.

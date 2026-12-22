@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "./PostOpportunity";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 
 const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
 const getToken = vi.fn().mockResolvedValue("test-token");
@@ -122,13 +122,14 @@ describe("verified employee opportunity post", () => {
     expect(screen.getByText(/Your last name and work email never appear/)).toBeTruthy();
   });
 
-  it("routes signed-out employees to the company-email-only sign-in flow before collecting opportunity fields", async () => {
+  it("routes signed-out employees through the referrer's door before collecting opportunity fields", async () => {
     authState.isSignedIn = false;
     renderPost();
     await screen.findByText("Verify your work email first.");
-    // The goal gate is the canonical referrer sign-in link (work-email code only), not a button.
+    // The goal gate is the canonical referrer door link (D-973), not a button.
     const verify = screen.getByRole("link", { name: "Verify work email" });
-    expect(verify.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
+    expect(verify.getAttribute("href")).toBe(referDoorHref("/post-opportunity"));
+    expect(verify.getAttribute("href")).toBe("/refer?returnTo=%2Fpost-opportunity");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
   });
 

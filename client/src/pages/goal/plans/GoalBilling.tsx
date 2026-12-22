@@ -12,7 +12,7 @@ import { failureMessage, parseLedger, parseReceipts, parseSummary, type CreditSu
 import { HistorySection } from "@/components/plans/BillingHistory";
 import type { CreditLedgerEntry } from "@shared/creditLedger";
 import { kitDate } from "@/components/plans/format";
-import { activePaidPlan } from "@/components/plans/planCatalog";
+import { hasActivePaidPlan } from "@/components/plans/planCatalog";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { billingPlanLabel } from "@shared/billingCatalog";
@@ -131,11 +131,12 @@ export default function GoalBilling() {
     );
   }
 
-  const paidPlan = activePaidPlan(summary);
-  const renewing = paidPlan !== null && summary?.subscriptionStatus === "active";
-  const planLabel = paidPlan && summary ? billingPlanLabel(summary.plan) : "Free plan";
+  // D-968: a banded plan on sale is a paid plan too, so it gets its own label, renew date and cancel control.
+  const paid = hasActivePaidPlan(summary);
+  const renewing = paid && summary?.subscriptionStatus === "active";
+  const planLabel = paid && summary ? billingPlanLabel(summary.plan) : "Free plan";
   const termEnd = summary?.subscriptionCurrentTermEnd ? kitDate(summary.subscriptionCurrentTermEnd) : null;
-  const status = !paidPlan
+  const status = !paid
     ? "Free plan"
     : `${planLabel} · ${renewing ? "Renews" : "Ends"} ${termEnd ?? (renewing ? "with the plan cycle" : "at the end of this paid cycle")}`;
   // A balance nobody has loaded yet is not zero (§4, §8): only a parsed summary
@@ -152,7 +153,7 @@ export default function GoalBilling() {
         ? "You have no referral requests left. Add more before you send another request."
         : renewing
           ? `Your plan renews ${termEnd ? `on ${termEnd}` : "at the end of this cycle"}. Compare plans before then.`
-          : paidPlan
+          : paid
             ? `Your plan ends ${termEnd ? `on ${termEnd}` : "at the end of this paid cycle"}. Nothing else is charged.`
             : "Your plan is Free. Compare plans before you change anything.";
   const dialogOpen = cancelStep !== "closed";

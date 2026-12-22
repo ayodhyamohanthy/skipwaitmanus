@@ -370,10 +370,15 @@ describe("TEST-site grants, refunds and cancellations through the banded handler
       eventId: "ev_sub_cancel", eventType: "subscription_cancelled", subscriptionId: "sub_test_1", status: "cancelled", site: "test" as const,
     });
     expect(cancelled).toMatchObject({ status: "applied" });
-    expect(tables.tokenBalances[0].plan).toBe("free");
+    // PAY-cancel-keeps-term (owner, 22 Dec 2026): a cancellation stops the renewal, not the access. The paid plan runs
+    // to its term end, so the wallet keeps it and the only thing removed is the subscription id that would renew it.
+    expect(tables.tokenBalances[0].plan).toBe("early_to_mid");
+    expect(tables.tokenBalances[0].subscriptionStatus).toBe("cancelled");
+    expect(tables.tokenBalances[0].subscriptionId).toBeNull();
+    // Nothing is clawed back when the cancellation lands: no expiry row is written, because what he paid for runs out
+    // with the term (PAY-cancel-keeps-term, 22 Dec 2026). The paid plan, its dates and its included referrals stay.
     const cancels = tables.tokenTransactions.filter(row => row.kind === "plan_credit_expiry");
-    expect(cancels.length).toBeGreaterThan(0);
-    expect(cancels.every(row => String(row.referenceId).startsWith("demo-test:"))).toBe(true);
+    expect(cancels).toHaveLength(0);
   });
 
   it("extra-referral payment and refund: marks the purchase and the refund, revokes once", async () => {

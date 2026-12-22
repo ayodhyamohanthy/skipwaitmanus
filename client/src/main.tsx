@@ -1,6 +1,6 @@
 // First: Zod parses jitless before any module can parse (BUG-3042, no eval CSP report per page).
 import "./lib/zodJitless";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -21,17 +21,21 @@ import "./index.css";
 import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
-import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
-import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { lazyWithReload, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { QuietBoundary } from "./components/app-states/QuietBoundary";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
+import { takePrefetchedAuthMe } from "./lib/requestsPrefetch";
+import { drainUnusedPrefetch } from "./lib/prefetchDrain";
 
 // PERF-phone-budget-2500 (issue 2239): the install, push and badge UI is not needed for the first
 // paint; loading it on demand keeps it out of the entry bundle.
-const InstallPrompt = lazy(() => import("./components/install/InstallPrompt").then(module => ({ default: module.InstallPrompt })));
-const InstallBar = lazy(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
-const WebPushOffer = lazy(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
-const InstalledAppBadge = lazy(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
+// BUG-stale-chunk: these four use lazyWithReload, so a page opened before a deploy reloads once for the chunk the
+// deploy replaced instead of throwing "Failed to fetch dynamically imported module" at a person.
+const InstallPrompt = lazyWithReload(() => import("./components/install/InstallPrompt").then(module => ({ default: module.InstallPrompt })));
+const InstallBar = lazyWithReload(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
+const WebPushOffer = lazyWithReload(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
+const InstalledAppBadge = lazyWithReload(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
 // The browser fires beforeinstallprompt once, possibly before the lazy install UI mounts; capture it at boot.
 attachInstallCapture();
 
@@ -160,6 +164,22 @@ const trpcClient = trpc.createClient({
   ],
 });
 
+// PERF-phone-budget-2500-next: install, push and badge UI is not needed for the first paint; mount it after
+// the page is interactive so its chunks do not compete with the route's data on a slow phone.
+function DeferredChrome({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof idle === "function") {
+      const id = idle(() => setReady(true), { timeout: 2500 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setReady(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
+
 const mount=()=>createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
@@ -169,12 +189,17 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <DisplayPrefsSync />
         <SignedInHintSync />
         <App />
-        <Suspense fallback={null}>
-          <InstallPrompt />
-          <InstallBar />
-          <WebPushOffer />
-          {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
-        </Suspense>
+        <DeferredChrome>
+          {/* BUG-stale-chunk: an optional prompt that cannot load must cost the prompt, not the page. */}
+          <QuietBoundary name="install-and-push-offers">
+            <Suspense fallback={null}>
+              <InstallPrompt />
+              <InstallBar />
+              <WebPushOffer />
+              {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
+            </Suspense>
+          </QuietBoundary>
+        </DeferredChrome>
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>
@@ -204,4 +229,4 @@ function revealAfterFirstCommit() {
   const observer = new MutationObserver(() => { observer.disconnect(); revealWhenFontsReady(); });
   observer.observe(rootEl, { childList: true });
 }
-void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit()});
+void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000)});

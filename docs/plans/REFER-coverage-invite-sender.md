@@ -62,3 +62,4 @@ No schema, migration, route, switch, environment key, dependency, provider, pric
 ## Status
 
 - 21 Dec 2026: registered Tier 2 at D-1004 from CEO review on main `cb046f186`. Not started. Landed and PR checks above; no other sender row or PR exists.
+- REFER-coverage-invite-sender: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/refer-coverage-invite-sender.

@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { assertDeployShipped, awaitShipped, servedCommitOf } from "./assertDeployShipped.mjs";
+import { assertDeployShipped, awaitShipped, healthUrl, servedCommitOf } from "./assertDeployShipped.mjs";
 import { deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 const TARGET = "a1f42bbb1c290ab13f80d62c5605ad8ff26d2e81";
@@ -7,6 +9,16 @@ const LIVE = "514c647d43b9ad18a2c49850ed326c408fcbade7";
 
 // DEPLOY-green-means-live (21 Dec 2026): five Deploy API runs concluded success while production stayed on
 // 514c647d4. These pin the two clauses that make that a failure, and the dispatch question that stops it earlier.
+describe("DEPLOY-health-cache-busted", () => {
+  it("asks for a URL no cache has seen, so a stale edge copy cannot decide the verdict", () => {
+    const first = healthUrl(1_700_000_000_000);
+    const second = healthUrl(1_700_000_001_000);
+    expect(first).toBe("https://skipwait.me/api/health?cb=1700000000000");
+    expect(first).not.toBe(second);
+    expect(first.startsWith("https://skipwait.me/api/health?")).toBe(true);
+  });
+});
+
 describe("a deploy that ships nothing is not a successful deploy", () => {
   it("fails when the run resolved to the commit production already served", () => {
     const verdict = assertDeployShipped({ expected: LIVE, liveBefore: LIVE, served: LIVE });
@@ -83,5 +95,30 @@ describe("a deploy is given a moment to appear at the edge, not forever", () => 
     const verdict = await awaitShipped({ expected: LIVE, liveBefore: LIVE, read: async () => { reads += 1; return LIVE; }, sleep: noSleep });
     expect(verdict.clause).toBe("nothing-owed");
     expect(reads).toBe(1);
+  });
+});
+
+
+// D-1030 (DEPLOY-assert-target-script): the Deploy API job checks out the resolved target, which can
+// predate a script added on main. The assert step must run scripts/assertDeployShipped.mjs from the
+// triggering commit (github.sha / $GITHUB_SHA), never from the target checkout.
+describe("the Deploy API assert step runs the script from the workflow's own commit (D-1030)", () => {
+  const workflow = readFileSync(path.resolve(__dirname, "../.github/workflows/deploy-api.yml"), "utf8");
+  const stepStart = workflow.indexOf("      - name: Assert production serves the commit this run deployed\n");
+  const stepEnd = stepStart < 0 ? -1 : workflow.indexOf("\n      - name:", stepStart + 1);
+  const step = stepStart < 0 ? "" : workflow.slice(stepStart, stepEnd < 0 ? undefined : stepEnd);
+
+  it("finds the assert step and keeps its runtime-only condition and target/live inputs", () => {
+    expect(step).not.toBe("");
+    expect(step).toContain("if: steps.changes.outputs.classification == 'runtime'");
+    expect(step).toContain("EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}");
+    expect(step).toContain("LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}");
+  });
+
+  it("runs scripts/assertDeployShipped.mjs from the triggering commit, never from the target checkout", () => {
+    expect(step).toMatch(/\bgithub\.sha\b|\$\{?GITHUB_SHA\}?/);
+    expect(step).toMatch(/git (?:worktree add|show)[^\n]*(?:github\.sha|\$\{?GITHUB_SHA\}?)/);
+    expect(step).toMatch(/node\s+(?:\.deploy-assertion\/scripts\/|"\$RUNNER_TEMP\/|\$RUNNER_TEMP\/|.*\$\{?GITHUB_SHA\}?.*)assertDeployShipped\.mjs/);
+    expect(step).not.toMatch(/^\s*node scripts\/assertDeployShipped\.mjs\s*$/m);
   });
 });

@@ -10,6 +10,7 @@ import {
   successFactorsPageUrl,
   successFactorsTotal,
 } from "./successFactors";
+import { publishOneRead, type CatalogSourceRow, type CatalogSyncStore } from "./sync";
 
 // Shape taken verbatim from southasiacareers.deloitte.com/search/?q=&startrow=0 on 21 Dec 2026: each row carries
 // the title twice (a desktop copy and a mobile copy), which is why a naive read double-counts.
@@ -123,6 +124,28 @@ describe("SuccessFactors admission is per tenant (D-1033)", () => {
     expect(new Set(result.jobs.map(job => job.externalId)).size).toBe(2500);
   });
 
+  it("does not stop on a repeated page while the list is shifting under it (Deloitte 2,356 of 2,442, 22 Dec 2026)", async () => {
+    const total = 75;
+    const rowsFor = (start: number) => Array.from({ length: 25 }, (_, i) => `<tr class="data-row"><td class="colTitle"><span class="jobTitle hidden-phone"><a href="/job/Role-${start + i}/9000${start + i}/" class="jobTitle-link">Role ${start + i}</a></span></td><td class="colLocation"><span class="jobLocation">Bengaluru, IN</span></td><td class="colDate"><span class="jobDate">Dec 21, 2026</span></td></tr>`).join("");
+    const seen: number[] = [];
+    const fetchImpl = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      seen.push(start);
+      // The list shifted between requests, so the page at 25 serves postings we already hold - but it is not the
+      // same page as the one before it, so it is a repeat rather than a portal that ignores startrow.
+      const rows = start === 25 ? rowsFor(0) : rowsFor(start);
+      const body = `<html><body><table><tbody>${rows}</tbody></table><span class="paginationLabel">Results <b>${start + 1} – ${start + 25}</b> of <b>${total}</b></span></body></html>`;
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const result = await fetchSuccessFactorsJobBoard({ provider: "successfactors", boardToken: "southasiacareers.deloitte.com" }, { fetchImpl });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // It reads past the repeat to the portal's total instead of stopping 25 short of it.
+    expect(result.jobs).toHaveLength(75);
+    expect(new Set(result.jobs.map(job => job.externalId)).size).toBe(75);
+    expect(seen.length).toBeGreaterThan(2);
+  });
+
   it("walks pages by startrow until a page adds nothing new", async () => {
     const seen: string[] = [];
     const fetchImpl = (async (url: string) => {
@@ -138,5 +161,68 @@ describe("SuccessFactors admission is per tenant (D-1033)", () => {
     expect(seen[0]).toBe("https://southasiacareers.deloitte.com/search/?q=&startrow=0");
     expect(seen).toHaveLength(2);
     expect(SUCCESS_FACTORS_MAX_PAGES).toBeGreaterThan(1);
+  });
+});
+
+// D-175: an incomplete list is never returned as complete. A failed page, the page cap or the two-changed-page
+// stop before the portal's own total is a failed read, not a shorter board.
+describe("SuccessFactors partial reads fail closed (D-175)", () => {
+  const rowsFor = (start: number) => Array.from({ length: 25 }, (_, i) => `<tr class="data-row"><td class="colTitle"><span class="jobTitle hidden-phone"><a href="/job/Role-${start + i}/9000${start + i}/" class="jobTitle-link">Role ${start + i}</a></span></td><td class="colLocation"><span class="jobLocation">Bengaluru, IN</span></td><td class="colDate"><span class="jobDate">Dec 21, 2026</span></td></tr>`).join("");
+  const pageBody = (rows: string, start: number, total: number) =>
+    `<html><body><table><tbody>${rows}</tbody></table><span class="paginationLabel">Results <b>${start + 1} – ${start + 25}</b> of <b>${total}</b></span></body></html>`;
+  const source = { provider: "successfactors", boardToken: "southasiacareers.deloitte.com" };
+
+  it("a failed page after page 0 fails the read instead of returning a partial board", async () => {
+    const fetchImpl = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      if (start > 0) return new Response("upstream unavailable", { status: 503 });
+      return new Response(pageBody(rowsFor(0), 0, 100), { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const result = await fetchSuccessFactorsJobBoard(source, { fetchImpl });
+    expect(result).toEqual({ ok: false, reason: "http_error" });
+  });
+
+  it("the page cap before the portal's total is a failure, not a complete board", async () => {
+    const fetchImpl = (async () => new Response(pageBody(rowsFor(0), 0, 50), { status: 200, headers: { "content-type": "text/html" } })) as never;
+    const result = await fetchSuccessFactorsJobBoard(source, { fetchImpl, maxPages: 1 });
+    expect(result).toEqual({ ok: false, reason: "invalid_payload" });
+  });
+
+  it("the two-changed-page stop before the portal's total is a failure, not a complete board", async () => {
+    const total = 100;
+    const fetchImpl = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      // Pages at 25 and 50 repeat the first 25 postings with changed bytes (the pagination label differs).
+      return new Response(pageBody(rowsFor(0), start, total), { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const result = await fetchSuccessFactorsJobBoard(source, { fetchImpl });
+    expect(result).toEqual({ ok: false, reason: "invalid_payload" });
+  });
+
+  it("a failed read publishes nothing: publishOneRead never calls applyFetch", async () => {
+    const calls = { applyFetch: [] as unknown[][], markFetchFailed: [] as unknown[][] };
+    const store: CatalogSyncStore = {
+      async loadSources() { return []; },
+      async applyFetch(...args) { calls.applyFetch.push(args); return { applied: true, closed: 0, count: 0 }; },
+      async markFetchFailed(...args) { calls.markFetchFailed.push(args); },
+    };
+    const expected: CatalogSourceRow = { id: 9, companyId: 4, provider: "successfactors", boardToken: "southasiacareers.deloitte.com", status: "verified" };
+    const now = new Date("2026-12-22T00:00:00.000Z");
+    const failedPage = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      if (start > 0) return new Response("upstream unavailable", { status: 503 });
+      return new Response(pageBody(rowsFor(0), 0, 100), { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const capped = (async () => new Response(pageBody(rowsFor(0), 0, 50), { status: 200, headers: { "content-type": "text/html" } })) as never;
+    const results = [
+      await fetchSuccessFactorsJobBoard(source, { fetchImpl: failedPage }),
+      await fetchSuccessFactorsJobBoard(source, { fetchImpl: capped, maxPages: 1 }),
+    ];
+    for (const result of results) {
+      expect(result.ok).toBe(false);
+      const outcome = await publishOneRead({ expected, result }, store, now);
+      expect(outcome.ok).toBe(false);
+    }
+    expect(calls.applyFetch).toHaveLength(0);
   });
 });
