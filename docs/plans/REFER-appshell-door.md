@@ -5,8 +5,17 @@
 | Task / tier | `REFER-appshell-door` / Tier 2 |
 | Lane / branch | `refer-appshell-door` / `agent/queue/refer-appshell-door` |
 | Packet | `docs/plans/REFER-appshell-door.md` |
-| Checked | main `e623838a9`, D-1118 |
+| Checked | main `531763654`, checked through D-1121 |
 | Depends on | none |
+
+## Decision re-sync receipt — 2026-12-22
+
+[D-1118](../decisions/D-1118.md) governs the existing `AppShell` signed-out referrer header
+change to `referDoorHref()` before the unchanged work-email sign-in; no login-method or
+employer-policy change is introduced. [D-1121](../decisions/D-1121.md) affects only the separate
+`PUBLIC-chrome-touch-targets` row, so this row's scope and acceptance do not expand.
+The historical live and code evidence below retains its original dates and commit identities;
+this docs-only re-sync supplies no implementation, build, CI or live acceptance proof.
 
 ## Why
 
@@ -122,4 +131,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- REFER-appshell-door: todo — registered by CEO review (D-1118) — 2026-12-22.
+- REFER-appshell-door: todo — GPT-6.1 Sol · 9d79 — 2026-12-22 — docs re-sync to D-1121; implementation, build, required CI and live acceptance remain unverified.
