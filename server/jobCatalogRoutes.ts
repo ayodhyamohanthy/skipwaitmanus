@@ -10,6 +10,7 @@ import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
+import { jobsIndexBoardSourceSchema } from "../shared/jobsIndex";
 import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -60,6 +61,11 @@ export type JobCatalogStore = {
   deleteJobSource(id: number): Promise<{ deleted: boolean; jobs: number }>;
   /** Re-verifies a source that already exists: the board answered, so the row stops being unverified in place. */
   markSourceVerified(id: number, proof: { lastCount: number; lastFetchedAt: Date }): Promise<StoredJobSource | null>;
+  /**
+   * D-1103 (3)(b): replaces a source's board after a different provider proved itself on a live read. The old
+   * board is only ever replaced by a caller that has already read the new one and counted its jobs.
+   */
+  repointSource(id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }): Promise<StoredJobSource | null>;
   findSourceById(id: number): Promise<StoredJobSource | null>;
 };
 
@@ -396,6 +402,59 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
   }
 
   /**
+   * D-1103 (3)(b): re-point a company's job source at a different provider, proof-gated.
+   *
+   * A deployed provider does not re-point an existing row: Freshworks served 0 jobs on a verified Lever row while
+   * its SmartRecruiters board answered 114. The supported write paths could add a source but never replace one, so
+   * the only way to fix it was a hand edit of production, which is exactly what this refuses to be.
+   *
+   * The new board is read first, and the row is replaced only when that read returns jobs. A read that fails, or
+   * answers with nothing, leaves the row exactly as it was and says why. Re-running it on a company already on the
+   * new board writes nothing and says so.
+   */
+  app.post("/api/admin/job-sources/:id/repoint", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_denied", outcome: "denied" }).catch(() => undefined);
+      return res.status(403).json({ error: "Admin only" });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
+    const parsed = jobsIndexBoardSourceSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid board", code: "invalid_board" });
+    const next = parsed.data;
+    const source = await deps.store.findSourceById(id);
+    if (!source) return res.status(404).json({ error: "Unknown job source" });
+    const unchanged = source.provider === next.provider && source.boardToken === next.boardToken && source.evidenceUrl === next.evidenceUrl;
+    const read = await readBoardWithin(
+      (deps.readBoard ?? readBoardOnce)({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl }),
+      deps.boardReadTimeoutMs ?? BOARD_READ_TIMEOUT_MS,
+    );
+    if (!read.ok) {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(422).json({
+        error: `The board did not answer as a ${next.provider} board: ${read.reason ?? "no jobs returned"}. The source is unchanged.`,
+        code: "board_unproven",
+      });
+    }
+    if (read.jobs < 1) {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(422).json({ error: `The ${next.provider} board answered with no jobs, which does not prove it is this company's. The source is unchanged.`, code: "board_empty" });
+    }
+    if (unchanged) {
+      // Idempotent: the company is already on this board and it still answers. Nothing is written.
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_unchanged", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.json({ changed: false, source: { ...source, jobs: read.jobs }, reason: "the source already names this board" });
+    }
+    const updated = await deps.store.repointSource(id, { provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, lastCount: read.jobs, verifiedAt: (deps.now ?? (() => new Date()))() });
+    if (!updated) return res.status(404).json({ error: "Unknown job source" });
+    void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repointed", outcome: "success", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+    if (enabled) deps.maybeRefresh({ ...updated });
+    return res.json({ changed: true, from: { provider: source.provider, boardToken: source.boardToken }, source: { ...updated, jobs: read.jobs } });
+  });
+
+  /**
    * JOBS-source-delete (owner, 21 Dec 2026): a source could be created and never removed, and the catalog read
    * took the first row the database happened to return, so a wrong board (Talkdesk verified against an empty
    * Ashby board while its real board is Greenhouse talkdesk2 with 44 roles) was permanent. The delete removes the
@@ -527,6 +586,17 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       // lastFetchedAt is the catalog's last successful sync and only the sync writes it; the proof's time is the
       // verification time. Writing it here made a never-synced source look fetched (PERF-source-never-synced).
       await db.update(companyJobSources).set({ status: "verified", lastCount: proof.lastCount, verifiedAt: proof.lastFetchedAt }).where(eq(companyJobSources.id, id));
+      const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+    },
+    async repointSource(id, next) {
+      // The etag belongs to the board that answered, so it is cleared: the next sync must read the new board in
+      // full rather than be told "not modified" by the old one's tag.
+      await db.update(companyJobSources)
+        .set({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl, status: "verified", lastCount: next.lastCount, verifiedAt: next.verifiedAt, etag: null })
+        .where(eq(companyJobSources.id, id));
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
       if (!row) return null;
