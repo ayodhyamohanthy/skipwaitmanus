@@ -468,8 +468,13 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
     }
     for (const name of failed) err(`branch-cleanup: ${name}: git branch -d refused`);
     for (const r of kept.filter(r => r.reason === "checked-out" || r.reason === "unmerged-local")) {
-      if (r.reason === "checked-out") log(`LOCAL: ${r.name} is merged into main but checked out in ${worktrees.get(r.name)} (kept)`);
-      else if (r.reason === "unmerged-local") log(`LOCAL: ${r.name} upstream is gone but commits are not in main (kept)`);
+      if (r.reason === "checked-out") {
+        // A checked-out branch is kept whatever its ancestry, so the classifier never asked and this line used to
+        // say "merged into main" without checking - it told a lane its branch had landed when it had not
+        // (coordinator, 22 Dec 2026: "that line will send a lane to build on nothing"). Ask now, and say which.
+        const inMain = tryGit("merge-base", "--is-ancestor", r.sha, "refs/remotes/origin/main") !== null;
+        log(`LOCAL: ${r.name} is checked out in ${worktrees.get(r.name)} and ${inMain ? "is merged into main" : "is NOT in main: its commits exist only in this clone, push them"} (kept)`);
+      } else if (r.reason === "unmerged-local") log(`LOCAL: ${r.name} upstream is gone but commits are not in main (kept)`);
     }
     return { deleted, kept, failed };
   } catch (error) {
