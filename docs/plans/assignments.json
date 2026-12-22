@@ -19931,7 +19931,7 @@
       "tier": 1,
       "lane": "group-email-day-claim",
       "branch": "agent/queue/group-email-day-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
@@ -24516,7 +24516,7 @@
       "row": "RULES-decide",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-decide",
       "title": "The poster decides rules requests: each rule beside the seeker's answer, decline with a named rule the seeker sees, no 24-hour release to colleagues",
