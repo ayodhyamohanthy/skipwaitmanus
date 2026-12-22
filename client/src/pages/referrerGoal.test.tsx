@@ -112,7 +112,7 @@ describe("Goal /referrer workspace", () => {
     stubWorkspace();
     renderWithQuery(<Referrer />);
     const dialog = await screen.findByRole("dialog");
-    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/ });
+    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/, hidden: true });
     for (let i = 0; i < 4; i += 1) fireEvent.keyDown(window, { key: "Tab" });
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(document.activeElement).not.toBe(setupCta);
@@ -120,6 +120,36 @@ describe("Goal /referrer workspace", () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("makes the page behind the sign-in dialog inert and returns focus to the heading when it auto-opened", async () => {
+    authState.isSignedIn = false;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const dialog = await screen.findByRole("dialog");
+    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/, hidden: true });
+    // REFER-dialog-background-inert (D-1094): the background is inert while the dialog is open; the dialog is not.
+    expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
+    expect(dialog.closest("[inert], [aria-hidden='true']")).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("returns focus to the Set up as a referrer button after closing the dialog it opened", async () => {
+    authState.isSignedIn = false;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/ });
+    fireEvent.click(setupCta);
+    const dialog = await screen.findByRole("dialog");
+    expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
+    expect(dialog.closest("[inert], [aria-hidden='true']")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(setupCta);
   });
 
   it("opens the work-email step directly for ?setup=work-email links", async () => {
@@ -151,6 +181,19 @@ describe("Goal /referrer workspace", () => {
     const link = await screen.findByRole("link", { name: /Verify with a one-time code/ });
     expect(link.getAttribute("href")).toBe("/verify");
     expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/verify-work-email"))).toBe(false);
+  });
+
+  it("makes the page behind the setup dialog inert and returns focus to the opener on close", async () => {
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const setupCta = await screen.findByRole("button", { name: /Set up as a referrer/ });
+    fireEvent.click(setupCta);
+    const dialog = await screen.findByRole("dialog");
+    expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
+    expect(dialog.closest("[inert], [aria-hidden='true']")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(setupCta);
   });
 
   it("shows the in-session work-email step-up in the setup dialog for a code_required session", async () => {
