@@ -613,7 +613,7 @@
         ".env.example",
         "AGENTS.md"
       ],
-      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment.",
+      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch.",
       "epic": "P0-email-code"
     },
     {
@@ -19931,7 +19931,7 @@
       "tier": 1,
       "lane": "group-email-day-claim",
       "branch": "agent/queue/group-email-day-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
@@ -19979,7 +19979,7 @@
       "tier": 1,
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-751",
       "dependsOn": [
         "GROUP-grants",
@@ -24516,7 +24516,7 @@
       "row": "RULES-decide",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-decide",
       "title": "The poster decides rules requests: each rule beside the seeker's answer, decline with a named rule the seeker sees, no 24-hour release to colleagues",
@@ -36241,7 +36241,7 @@
       "lane": "refer-appshell-door",
       "branch": "agent/queue/refer-appshell-door",
       "status": "todo",
-      "syncedTo": "D-1117",
+      "syncedTo": "D-1121",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -36280,6 +36280,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey public pages; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5), Playwright on https://skipwait.me at 390x844 and 320x568: header logo skipwait.me home 102x16 on /how-it-works, /pricing, /privacy, /terms, /contact, /what-is-skipwait, /how-to-apply-for-jobs, /refer and /for-companies; GoalStaticFrame footer links 20px tall (Terms 38x20, Privacy 45x20, Refunds 51x20, Cancellations 84x20, Shipping 55x20, About 39x20, Contact 50x20, Support 51x20, Guidelines 65x20); LandingFooter links 20px tall on / and /how-it-works (Explore companies 140x20, Browse roles 93x20, Pricing 52x20, Plans 40x20, Join as a referrer 120x20, Help 34x20, Contact 60x20, What is skipwait.me 147x20, How to apply for jobs 152x20, Job applying platforms 167x20, Referral vs job boards 156x20, Job referral platforms 157x20, Terms 46x20, Privacy 53x20, Refunds 61x20, Cancellation 92x20); breadcrumb Home 37x20; guide related-reading links 18px tall (Job referral platforms 144x18, Referral vs job boards 144x18, How to apply for jobs 140x18, Job applying platforms 153x18, Refer people at your company 200x18, Choosing a job referral platform 213x18, How employees refer candidates 218x18, Referral request message template 235x18, How to ask for a referral 157x18, How to get a referral without knowing anyone 303x18, LinkedIn referral message examples 240x18, Referral vs cold application 180x18, Job referral platform in India 188x18); landing cookie bar choices Essential only 128x32 and Accept all 100x32; no horizontal overflow at 390 or 320. Code read main e623838a9: client/src/components/nav/PublicNav.tsx:104 logo link inline-flex shrink-0 items-center; client/src/components/goal/GoalStaticFrame.tsx:44-48 footer links bare transition-colors; client/src/pages/goal/how-it-works/LandingProofSections.tsx:163 footer links text-g-small opacity-70; client/src/pages/goal/policy/GoalPolicyPage.tsx:47 breadcrumb link bare underline-offset-2; client/src/pages/goal/policy/GoalGuidePage.tsx:117 related-reading links text-g-label underline; client/src/components/CookieConsent.tsx:23 BAR_CHOICE_CLASS h-8 px-3 without g-hit while INLINE_CHOICE_CLASS at line 65 already has g-hit; repo 44px mechanisms .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11 inline-flex items-center (PublicNav.tsx:50). No open row or PR covers these public-chrome links (board and open PRs checked 22 Dec 2026): ASK-touch-targets is /ask, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces, EXPLORE-company-touch-targets (D-1120) is the company page claim row and demand links, A11Y-public-one-main is landmarks, SCORECARD-nav-shell is the header link set and phone menu not target sizes. Fix per packet docs/plans/PUBLIC-chrome-touch-targets.md: give the header logo link, GoalStaticFrame footer links, LandingFooter links, GoalBreadcrumbs Home link, GoalGuidePage related-reading links and CookieConsent bar choices a 44px phone target (min-h-11 or g-hit) keeping copy, hrefs, layout and desktop unchanged; red-first assertions in client/src/components/nav/publicChromeTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PUBLIC-chrome-touch-targets.md."
+    },
+    {
+      "id": "JOBS-country-default-ranked",
+      "title": "The /jobs connection-country default filters every other role out: the same address answers 716 jobs to a crawler and 44 to the person, and the company page's own See all 716 jobs link lands on the 44 (D-1122, D-443, D-612, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-country-default-ranked.md",
+      "tier": 2,
+      "lane": "jobs-country-default-ranked",
+      "branch": "agent/queue/jobs-country-default-ranked",
+      "status": "todo",
+      "syncedTo": "D-1122",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P1",
+      "priorityBy": "D-1122",
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/pages/jobs/jobsLocationDefault.test.tsx",
+        "client/src/pages/jobs/JobsResultsStates.test.tsx",
+        "shared/jobsListPageHtml.test.ts",
+        "docs/plans/JOBS-country-default-ranked.md",
+        "docs/plans/tasks/1384-JOBS-country-default-ranked.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey job search; D-1122, D-443, D-612, D-514, D-1029, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web/API a1ab409da) the same address answers two totals — curl https://skipwait.me/jobs?company=stripe (server HTML, no JS) states 716 jobs match this search with canonical https://skipwait.me/jobs, while the same URL in a phone browser at 393x852 with skipwait:preferred-location cleared rewrites to ?company=stripe&location=India and states 44 jobs match this search under Showing jobs in India, from your internet connection's country; GET /api/jobs/results?company=stripe total 716, &location=India total 44, &loc=India total 716 with locationTotal 44; catalog 42569 roles and 5998 in India; /explore/stripe says 50 of 716 jobs and links See all 716 jobs to /jobs?company=stripe; client/public/llms.txt tells an agent that link lists the same roles with numbered pages. Code read main e623838a9: client/src/pages/jobs/JobsResultsPage.tsx:78,86-95 writes the connection country into the strict location filter, shared/jobsListPageHtml.ts:76-80 renders the address with no default, server/searchRoutes.ts:55 already reads locDefault. No open row or PR covers this address (board and open PRs checked 22 Dec 2026): JOBS-inline-place-query, SEARCH-leading-place-query, SEARCH-remote-place-order and SEARCH-work-mode-place-query are query splitting, EXPLORE-pager-url is the /explore pager, SEARCH-location-total is the count on search, JOBS-numbered-pages (D-612) is done. Fix per packet docs/plans/JOBS-country-default-ranked.md: a guessed place ranks (loc) and a chosen place filters (location), the count line reads 44 in India · 716 across all locations, Show jobs everywhere clears the place, red-first tests in jobsLocationDefault.test.tsx, JobsResultsStates.test.tsx and shared/jobsListPageHtml.test.ts, and the ranked query's p50 and max recorded against the strict one. No API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-country-default-ranked.md."
     }
   ]
 }
