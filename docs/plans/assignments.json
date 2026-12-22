@@ -34639,7 +34639,7 @@
       "tier": 2,
       "lane": "refer-door-remaining-entries",
       "branch": "agent/queue/refer-door-remaining-entries",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1017",
       "dependsOn": [
         "REFER-door-referrer-pages"
