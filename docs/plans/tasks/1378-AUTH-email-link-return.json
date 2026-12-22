@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "auth-email-link-return",
   "branch": "agent/queue/auth-email-link-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1101",
   "dependsOn": [],
   "epic": "ROADMAP",
