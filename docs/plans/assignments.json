@@ -512,7 +512,7 @@
       "tier": 2,
       "lane": "p0-discovered-empty-board",
       "branch": "agent/queue/p0-discovered-empty-board",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-500",
       "dependsOn": [],
       "owns": [
@@ -535,7 +535,7 @@
       "tier": 2,
       "lane": "p0-title-search",
       "branch": "agent/queue/p0-title-search",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-500",
       "dependsOn": [],
       "owns": [
@@ -838,7 +838,7 @@
       "tier": 1,
       "lane": "release-readiness",
       "branch": "agent/queue/p0-2509-readiness",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -33807,7 +33807,7 @@
       "tier": 2,
       "lane": "refer-door-invite-links",
       "branch": "agent/queue/refer-door-invite-links",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-987",
       "dependsOn": [
         "REFER-door-referrer-pages"

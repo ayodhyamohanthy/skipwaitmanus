@@ -71,7 +71,11 @@ describe("reading the company's own site as a board", () => {
     // empty company page is made of. The reader refuses, and the admin's verify says the source is unchanged.
     const { io } = world({ "https://deel.com/careers": "<h1>No open roles right now</h1>" });
     const read = await fetchCareersPageJobBoard({ provider: "careers_page", boardToken: "deel.com" }, { io });
-    expect(read).toEqual({ ok: false, reason: "http_error" });
+    expect(read).toMatchObject({ ok: false, reason: "http_error" });
+    // D-1111: the refusal carries the reader's own sentence, because "http_error" alone told an administrator
+    // nothing about a page that opened fine and listed no postings.
+    if (read.ok) return;
+    expect(read.detail).toContain("https://deel.com/careers");
   });
 });
 
@@ -84,5 +88,26 @@ describe("the admin boundary that answered 400", () => {
   });
   it("still refuses a provider nobody implements", () => {
     expect(companyJobSourceSchema.safeParse({ companyId: 1, provider: "careerspage", boardToken: "www.deel.com", evidenceUrl: "https://www.deel.com/careers/", status: "unverified" }).success).toBe(false);
+  });
+});
+
+// JOBS-careers-page-detail (owner, 22 Dec 2026): "http_error" was the whole story an administrator got for a real
+// careers page. The detector's own sentence now travels with the refusal.
+describe("a careers_page refusal carries the reader's own line", () => {
+  it("says the sitemap listed no job pages rather than just http_error", async () => {
+    const io = {
+      text: async (url: string) => {
+        if (url.endsWith("/robots.txt")) return { ok: true, text: "Sitemap: https://example.com/sitemap.xml", bytes: 40 };
+        if (url.endsWith("/sitemap.xml")) return { ok: true, text: "<urlset><url><loc>https://example.com/careers</loc></url></urlset>", bytes: 90 };
+        if (url.endsWith("/careers")) return { ok: true, text: "<html><body><h1>Careers</h1></body></html>", bytes: 50 };
+        return { ok: false, reason: "http_error", status: 404 };
+      },
+      json: async () => ({ ok: false, reason: "http_error", status: 404 }),
+    } as never;
+    const read = await fetchCareersPageJobBoard({ provider: "careers_page", boardToken: "example.com" }, { io });
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.reason).toBe("http_error");
+    expect(read.detail).toContain("the sitemap lists no job pages");
   });
 });
