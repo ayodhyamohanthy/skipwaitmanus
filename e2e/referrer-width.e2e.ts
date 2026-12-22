@@ -84,7 +84,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await page.evaluate(() => document.fonts.ready);
     const geometry = await page.evaluate(() => {
       const main = document.querySelector<HTMLElement>("main[data-skipwait-screen]");
-      const grid = main?.querySelector<HTMLElement>(":scope > section");
+      const grid = main?.querySelector<HTMLElement>(":scope > div > section, :scope > section");
       const card = main?.querySelector<HTMLElement>('section[aria-labelledby="goal-next-step-heading"]');
       const button = card?.querySelector<HTMLButtonElement>("button[data-g-primary]");
       const list = grid?.querySelector<HTMLElement>("ul");
