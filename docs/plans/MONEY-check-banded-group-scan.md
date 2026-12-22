@@ -17,7 +17,7 @@ The daily money check (D-065) is the owner's only automated money-safety net. It
 3. **Banded per-level balances** (`:823`): `bandedReferralBalances` is read with `.limit(MONEY_CHECK_BATCH)` — 200 rows, no `orderBy`, no pagination. A user's balance beyond the first 200 is never reconciled.
 4. **Group-plan orders** (`:893-894`): `groupPlanOrders` is read `.orderBy(asc(updatedAt), asc(id)).limit(MONEY_CHECK_BATCH * 2)` — 400 rows. With more than 400 orders the newest orders (highest `updatedAt`) are the ones never checked.
 5. **Group-plan grant receipts** (`:942-943`): `groupPlanGrantReceipts` is read `.orderBy(asc(id)).limit(MONEY_CHECK_BATCH * 2)` — 400 rows; receipts beyond the first 400 are never checked.
-6. **Referred-deadline asks** (`:449-476`): `listReferredPastDeadline` reads approved asks with `.limit(MONEY_CHECK_BATCH)` — 200 rows, no `orderBy`, no pagination.
+6. **Referred-deadline asks** (`:449-475`): `listReferredPastDeadline` reads approved asks with `.limit(MONEY_CHECK_BATCH)` — 200 rows, no `orderBy`, no pagination.
 
 This is the same class as D-803 (`MONEY-check-unmatched-refund-scan`, rated 8/10), which fixed `listUnmatchedRefunds` to page through every `billing.refund_needs_review` row by id (`server/dailyMoneyCheck.ts:182-211`). The banded sale is live (`BANDED_SALES_ENABLED=true`, `wrangler.jsonc`), and every sale writes purchase/term ledger rows and a `bandedReferralBalances` row, so these scans grow past their caps.
 
@@ -49,7 +49,7 @@ No other files are in this row. Shares `server/dailyMoneyCheck.ts` with the open
 
 ## Sources
 
-- Main `0d3961778`: `server/dailyMoneyCheck.ts:51` (`FINDINGS_PREVIEW_LIMIT = 50`), `:182-211` (`listUnmatchedRefunds` paging loop), `:449-476` (`listReferredPastDeadline`), `:736-887` (`listBandedMoneyCheckFindings`: purchases `:780-787`, terms `:801-809`, balances `:823`), `:889-999` (`listGroupPlanMoneyCheckFindings`: orders `:893-894`, receipts `:942-943`); `server/dailyMoneyCheck.banded.test.ts`; `server/dailyMoneyCheck.group.test.ts`; `server/dailyMoneyCheck.test.ts:1436-1475` (in-memory drizzle pattern); `wrangler.jsonc` (`BANDED_SALES_ENABLED=true`).
+- Main `0d3961778`: `server/dailyMoneyCheck.ts:51` (`FINDINGS_PREVIEW_LIMIT = 50`), `:182-211` (`listUnmatchedRefunds` paging loop), `:449-475` (`listReferredPastDeadline`), `:736-881` (`listBandedMoneyCheckFindings`: purchases `:780-787`, terms `:801-809`, balances `:823`), `:889-998` (`listGroupPlanMoneyCheckFindings`: orders `:893-894`, receipts `:942-943`); `server/dailyMoneyCheck.banded.test.ts`; `server/dailyMoneyCheck.group.test.ts`; `server/dailyMoneyCheck.test.ts:1436-1475` (in-memory drizzle pattern); `wrangler.jsonc` (`BANDED_SALES_ENABLED=true`).
 - D-065, D-212, D-803, D-019, D-153, D-437, D-434, D-200, D-085.
 
 ## Status
