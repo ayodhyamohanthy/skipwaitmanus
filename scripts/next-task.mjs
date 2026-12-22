@@ -91,6 +91,19 @@ export const git = boundedGitReader({ env: GIT_ENV });
 export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
 
 /**
+ * The decision register at a commit: the table plus the one-file decisions under docs/decisions/.
+ * A row moved out of the table stays a known decision, so a task's syncedTo still resolves.
+ */
+export function readRegisterAt(commit, read = tryGit) {
+  const table = read("show", `${commit}:${REGISTER}`);
+  if (table === null) return null;
+  const listed = read("ls-tree", "--name-only", `${commit}:docs/decisions`) ?? "";
+  const files = listed.split("\n").filter(name => /^D-\d{3,}\.md$/.test(name))
+    .map(name => read("show", `${commit}:docs/decisions/${name}`)).filter(text => text !== null);
+  return { table, files };
+}
+
+/**
  * Successful exact-path reads belong only to this immutable state load; failed reads may recover.
  * @param {string} commit
  * @param {(...args: string[]) => string | null} [read]
@@ -556,10 +569,10 @@ function mainInputsUnchanged(scope) {
   if (tryGit("fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) return null;
   const current = tryGit("rev-parse", "refs/remotes/origin/main");
   const raw = current && tryGit("show", `${current}:${LIST}`);
-  const registerRaw = current && tryGit("show", `${current}:${REGISTER}`);
-  if (!raw || !registerRaw) return null;
+  const registerAt = current && readRegisterAt(current);
+  if (!raw || !registerAt) return null;
   let tasks, register;
-  try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
+  try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerAt.table, registerAt.files); } catch { return null; }
   if (!Array.isArray(tasks)) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
   // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
@@ -1349,7 +1362,7 @@ function loadReports(context) {
         // time. Recover the actual main history rather than that stale tree.
         const mainAt = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, "origin/main");
         const oldList = mainAt ? tryGit("show", `${mainAt}:${LIST}`) : null;
-        const oldRegister = mainAt ? tryGit("show", `${mainAt}:${REGISTER}`) : null;
+        const oldRegister = mainAt ? readRegisterAt(mainAt) : null;
         if (oldList && oldRegister) {
           const historicalTasks = JSON.parse(oldList).tasks;
           const oldTask = historicalTasks.find(row => row.id === report.id) ?? task;
@@ -1358,7 +1371,7 @@ function loadReports(context) {
             const tipSha = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, originRef(name));
             if (tipSha) historicalBranches.set(name, { tipSha });
           }
-          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: parseDecisionRegister(oldRegister) });
+          report.evidence = blockEvidenceFor({ task: oldTask, tasks: historicalTasks, branches: historicalBranches, register: parseDecisionRegister(oldRegister.table, oldRegister.files) });
         }
       }
     }
@@ -1555,10 +1568,10 @@ async function state({ withRelease = false } = {}) {
   try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
-  const registerRaw = tryGit("show", `${listCommit}:${REGISTER}`);
-  if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
+  const registerAt = readRegisterAt(listCommit);
+  if (registerAt === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
-  try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  try { register = parseDecisionRegister(registerAt.table, registerAt.files); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from

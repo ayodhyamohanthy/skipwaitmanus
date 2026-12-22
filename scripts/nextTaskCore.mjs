@@ -927,11 +927,40 @@ function parseAffects(row) {
 }
 
 /**
+ * One decision file `docs/decisions/D-<id>.md` (the one-file register): front matter id, date, status and
+ * affects, then a body whose first line is the decision in bold. Returns null for a file that is not a
+ * decision (README, index), so the caller can skip it.
+ */
+export function parseDecisionFile(text) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(String(text ?? ""));
+  if (!match) return null;
+  const fields = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const at = line.indexOf(":");
+    if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  const id = fields.id ?? "";
+  if (!/^D-\d{3,}$/.test(id)) return null;
+  const date = fields.date ?? "";
+  if (!REGISTER_DATE.test(date)) return null;
+  const bold = /\*\*([\s\S]+?)\*\*/.exec(match[2]);
+  const title = stripInlineMarkdown(bold?.[1] ?? "").slice(0, TITLE_MAX);
+  if (!title) return null;
+  // The one-file layout's affects is a comma list of task keys; free prose is not a list of tasks.
+  const raw = fields.affects ?? "";
+  const affects = raw && raw.split(",").every(part => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part.trim()))
+    ? raw.split(",").map(part => part.trim()).filter(Boolean)
+    : null;
+  return { id, number: Number(id.slice(2)), date, title, affects };
+}
+
+/**
  * D-202: read `docs/DECISIONS.md` into [{ id, number, date, title, affects }] in register order.
  * A malformed row or a duplicate id throws with the line number: the picker must stop,
- * never guess which entry is real.
+ * never guess which entry is real. `files` are the one-file decisions (`docs/decisions/D-*.md`),
+ * merged by id so a row moved out of the table stays a known decision.
  */
-export function parseDecisionRegister(markdown) {
+export function parseDecisionRegister(markdown, files = []) {
   const entries = [], seen = new Set();
   String(markdown ?? "").split(/\r?\n/).forEach((row, i) => {
     if (!REGISTER_ROW.test(row)) return;
@@ -953,7 +982,15 @@ export function parseDecisionRegister(markdown) {
     seen.add(id);
     entries.push({ id, number: Number(id.slice(2)), date, title, affects: parseAffects(row) });
   });
+  for (const file of files) {
+    const entry = parseDecisionFile(file);
+    if (!entry) continue;
+    if (seen.has(entry.id)) throw new Error(`DECISIONS.md: duplicate ${entry.id} (table and decision file)`);
+    seen.add(entry.id);
+    entries.push(entry);
+  }
   if (!entries.length) throw new Error("DECISIONS.md: no decision rows found");
+  entries.sort((a, b) => a.number - b.number);
   return entries;
 }
 
