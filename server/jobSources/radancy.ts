@@ -49,10 +49,60 @@ export function radancyHost(token: string): string | null {
   return HOSTNAME.test(host) ? host : null;
 }
 
+/**
+ * Radancy runs more than one careers template, so a host supplies its shape and the parsing stays shared.
+ *
+ * Ford's template (www.careers.ford.com, measured 22 Dec 2026):
+ *   search  /en/search-jobs?p=<n>;  rows  <a class="search-results-list__job-link" href="/en/job/..." data-job-id="48560">
+ *   title   the link's own text;  location  <li class="search-results-list__job-info job-location">City, State</li>
+ *
+ * Intuit's template (jobs.intuit.com, measured 22 Dec 2026 23:02 IST, 599 results over 40 pages):
+ *   search  /search-jobs?p=<n>  (no /en segment);  rows  <a class="sr-item" href="/job/mountain-view/sr-staff-software-engineer/27595/102181804480" data-job-id="24581" data-title="...">
+ *   title   <h2> inside the link;  location  <span class="job-location">Mountain View, California</span> inside the link
+ * On Intuit's template `data-job-id` on the row link is a different, legacy id (24581) from the posting id in the path
+ * (102181804480), so the id is read from the path's last segment: it is the id the posting URL itself carries.
+ */
+export type RadancyShape = {
+  /** The search page's path, without the page parameter. */
+  searchPath: string;
+  /** Every posting link starts with this path. */
+  jobPathPrefix: string;
+  /** The class token on a row's own link; the parser splits one row from the next on it. */
+  rowClassToken: string;
+  /** Where the title lives inside the link. */
+  titleFrom: "linkText" | "heading";
+  /** Where the posting id lives: the link's data-job-id, or the last segment of its path. */
+  idFrom: "dataJobId" | "pathTail";
+};
+
+const FORD_SHAPE: RadancyShape = {
+  searchPath: "/en/search-jobs",
+  jobPathPrefix: "/en/job/",
+  rowClassToken: "search-results-list__job-link",
+  titleFrom: "linkText",
+  idFrom: "dataJobId",
+};
+
+const INTUIT_SHAPE: RadancyShape = {
+  searchPath: "/search-jobs",
+  jobPathPrefix: "/job/",
+  rowClassToken: "sr-item",
+  titleFrom: "heading",
+  idFrom: "pathTail",
+};
+
+const SHAPES = new Map<string, RadancyShape>([["jobs.intuit.com", INTUIT_SHAPE]]);
+
+/** The template a host serves. A host not named here is read as Ford's template, which is Radancy's common one. */
+export function radancyShape(host: string): RadancyShape {
+  return SHAPES.get(String(host ?? "").trim().toLowerCase()) ?? FORD_SHAPE;
+}
+
 /** One page of the search. Page 1 is the bare path; later pages carry `?p=<n>`. */
 export function radancySearchUrl(host: string, page: number): string {
   const n = Number.isFinite(page) && page > 1 ? Math.floor(page) : 1;
-  return n === 1 ? `https://${host}/en/search-jobs` : `https://${host}/en/search-jobs?p=${n}`;
+  const path = radancyShape(host).searchPath;
+  return n === 1 ? `https://${host}${path}` : `https://${host}${path}?p=${n}`;
 }
 
 export type RadancyListJob = { externalId: string; title: string; location: string | null; path: string };
@@ -81,7 +131,7 @@ const intAttr = (html: string, name: string): number | null => {
  * One search page: the totals it reports and the postings it lists. A row is read from the job link (id, path, title)
  * and the location list item that follows it; a row without a link or a title is dropped rather than guessed.
  */
-export function parseRadancySearchPage(html: string): RadancySearchPage {
+export function parseRadancySearchPage(html: string, shape: RadancyShape = FORD_SHAPE): RadancySearchPage {
   const text = String(html ?? "");
   const total = intAttr(text, "data-total-results") ?? intAttr(text, "data-total-job-results");
   const totalPages = intAttr(text, "data-total-pages");
@@ -90,16 +140,28 @@ export function parseRadancySearchPage(html: string): RadancySearchPage {
   // Split on the row link's own class attribute rather than on a match index: every chunk after the first is one
   // posting row, so the id, the path, the title and the location are all read from the same chunk and no offset has
   // to be trusted.
-  const chunks = text.split(/<a[^>]*class="[^"]*search-results-list__job-link[^"]*"/i);
+  // Split on every anchor opening rather than on the row class itself: the two templates order `class` and `href`
+  // differently (Ford puts the class first, Intuit puts it after href), so the class is checked on the anchor's own
+  // tag and the attributes are read from that same tag.
+  const rowClass = new RegExp(`class="[^"]*${shape.rowClassToken}[^"]*"`, "i");
+  const chunks = text.split(/<a\s/i);
   for (const chunk of chunks.slice(1)) {
-    const head = chunk.slice(0, 400);
+    const tagEnd = chunk.indexOf(">");
+    if (tagEnd < 0) continue;
+    const head = chunk.slice(0, tagEnd);
+    if (!rowClass.test(head)) continue;
     const path = /href="([^"]+)"/i.exec(head)?.[1]?.trim() ?? "";
-    const externalId = /data-job-id="([^"]*)"/i.exec(head)?.[1]?.trim() ?? "";
-    const title = cleanText(/>([\s\S]{0,400}?)<\/a>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "");
-    if (!path.startsWith("/en/job/") || path.includes("..") || !externalId || !title) continue;
+    const externalId = shape.idFrom === "dataJobId"
+      ? /data-job-id="([^"]*)"/i.exec(head)?.[1]?.trim() ?? ""
+      : path.split("?")[0].split("/").filter(Boolean).pop() ?? "";
+    const title = shape.titleFrom === "heading"
+      ? cleanText(/<h2[^>]*>([\s\S]{0,400}?)<\/h2>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "")
+      : cleanText(/>([\s\S]{0,400}?)<\/a>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "");
+    // A title with no letter or digit is a placeholder in the source ("-"), not a posting title: dropped, not guessed.
+    if (!path.startsWith(shape.jobPathPrefix) || path.includes("..") || !externalId || !/[\p{L}\p{N}]/u.test(title)) continue;
     if (seen.has(externalId)) continue;
     seen.add(externalId);
-    const locationMatch = /class="[^"]*job-location[^"]*"[^>]*>([\s\S]{0,300}?)<\/li>/i.exec(chunk);
+    const locationMatch = /class="[^"]*job-location[^"]*"[^>]*>([\s\S]{0,300}?)<\/(?:li|span|div)>/i.exec(chunk);
     const location = locationMatch ? cleanText(locationMatch[1]) || null : null;
     jobs.push({ externalId, title, location, path });
   }
@@ -109,7 +171,7 @@ export function parseRadancySearchPage(html: string): RadancySearchPage {
 /** One listing row as a catalog job. The list carries no date and no work mode, so none is invented. */
 export function radancyJobOf(host: string, job: RadancyListJob): NormalizedCatalogJob | null {
   const title = job.title.trim();
-  if (!title || !job.path.startsWith("/en/job/")) return null;
+  if (!title || !job.path.startsWith(radancyShape(host).jobPathPrefix)) return null;
   return {
     externalId: job.externalId,
     title,
@@ -159,7 +221,7 @@ export async function fetchRadancyJobBoard(
     return read.text;
   })();
   if (robots === null) return { ok: false, reason: "http_error", status: 403 };
-  if (!robotsAllows(robots, "/en/search-jobs")) return { ok: false, reason: "invalid_input" };
+  if (!robotsAllows(robots, radancyShape(host).searchPath)) return { ok: false, reason: "invalid_input" };
   const budget = Math.max(1, Math.min(opts.pageBudget ?? RADANCY_DEFAULT_PAGE_BUDGET, RADANCY_MAX_PAGE_BUDGET));
   const first = pageOfEtag(source.etag);
   const jobs: NormalizedCatalogJob[] = [];
