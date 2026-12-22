@@ -2,7 +2,7 @@
 
 Ten groups. The honest total is 67 rows, not 100. Every row is a slice of an outcome the owner already owns, produces working code
 on its own, names the files that must exist, and carries a one-line check. Every identifier below was
-searched on main `7eee151266` with `git grep -li` and returned nothing, and none of the 67 paths exists in that tree.
+searched on main `ec6c8f6749` with `git grep -li` and returned nothing, and none of the 67 paths exists in that tree.
 
 Every row names the outcome a person would notice, in the row itself. A row that cannot name one is
 not in this file.
