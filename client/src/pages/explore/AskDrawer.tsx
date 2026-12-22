@@ -223,10 +223,10 @@ export function AskDrawer(props: AskDrawerProps) {
   );
 
   return (
-    <GoalDrawer open={props.open} onOpenChange={props.onOpenChange} title={sent ? "Referral request sent" : "Request a referral"} context={props.context ?? undefined} closeLabel="Close" footer={footer}>
+    <GoalDrawer open={props.open} onOpenChange={props.onOpenChange} title={sent ? (sent.waitingForCoverage ? "Referral request saved" : "Referral request sent") : "Request a referral"} context={props.context ?? undefined} closeLabel="Close" footer={footer}>
       {sent ? (
         <div className="grid gap-2" role="status">
-          <p className="text-g-heading text-g-ink">Referral request sent to {sent.company}.</p>
+          <p className="text-g-heading text-g-ink">{sent.waitingForCoverage ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</p>
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
           <SentInviteOffer sent={sent} />
