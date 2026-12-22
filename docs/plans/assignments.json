@@ -6081,7 +6081,7 @@
       "tier": 1,
       "lane": "session-per-device-signout",
       "branch": "agent/queue/session-per-device-signout",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-437",
       "dependsOn": [
         "SESSION-revocation-migration"
@@ -6106,7 +6106,7 @@
         "server/schemaReconcile.test.ts",
         "server/_core/signOutLimit.ts"
       ],
-      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
+      "note": "Already built on main; closed as built 2026-12-23. Logout writes only a session-chain receipt (server/_core/sdk.ts:143-157 revokeSession -> revokeSessionChain) and never sessionsValidAfter, so other devices keep their sessions; all four sign-out paths use it (server/_core/otpLogin.ts:189, server/_core/workosAuth.ts:513 which revokes only its own hosted sid, server/_core/devAuth.ts:151, server/routers.ts:32). Sessions are 365-day sliding and renewed daily (server/_core/sdk.ts:10, server/_core/sessionRenewal.ts:9). Global cutoffs stay explicit and separate: server/db.ts:588 revokeUserSessions, called by password reset (server/db.ts:1514) and by revoke-others (server/accountSessions.ts:225). Pinned by server/_core/sdk.perDevice.test.ts:97 'refuses device A after logout while device B of the same person stays signed in' and its renewal/global-cutoff/TTL cases. Local run on main 7e8eeda: 5 files, 124 tests pass. The browser journey e2e/session-multi-device.e2e.ts exists but was not executed in this session.",
       "epic": "ROADMAP"
     },
     {
