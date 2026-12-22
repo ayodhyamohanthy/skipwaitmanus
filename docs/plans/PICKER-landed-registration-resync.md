@@ -98,3 +98,10 @@ login method, identity, privacy, legal-text or ranking-order change.
 ## Status
 
 - PICKER-landed-registration-resync: todo — registered by CEO review (D-1042) — 2026-12-22.
+- PICKER-landed-registration-resync: carrier widened by CEO review (D-1121) — 2026-12-22. A
+  `landed` report whose pull request changed only docs (a verification re-sync that kept its row
+  open, like PR #4705 on `GROUP-provider`) makes the picker hand that row's resync to session after
+  session: six sessions claimed or took it over in 32 minutes on 22 Dec 2026 with nothing built.
+  The predicate grows from "a registration note" to "a merge that changed nothing but docs", decided
+  by one `git diff --name-only <merge>^ <merge>` on the merge the report names, fail-open when the
+  diff cannot be read; a docs-only merge leaves the row an open build or takeover and never a resync.
