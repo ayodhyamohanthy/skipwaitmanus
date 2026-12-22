@@ -21,7 +21,7 @@ import "./index.css";
 import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
-import { lazyWithReload, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { lazyWithReload, recoverFromStaleChunk, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { QuietBoundary } from "./components/app-states/QuietBoundary";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
@@ -54,8 +54,18 @@ if (import.meta.env.DEV) {
   console.info(`[Clarity] replay reporting ${clarityActive ? "ACTIVE" : "INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"}`);
 }
 if (typeof window !== "undefined") {
-  window.addEventListener("error", event => captureClientError(event.error ?? event.message, { source: "window.onerror" }));
-  window.addEventListener("unhandledrejection", event => captureClientError(event.reason, { source: "unhandledrejection" }));
+  // SENTRY-chunk-anywhere: an import that failed outside a lazy route used to leave a blank page with no
+  // recovery. Any stale-chunk failure a window handler sees now gets the same single reload, and only a failure
+  // that is not one reaches Sentry as an error.
+  window.addEventListener("error", event => {
+    const reason = event.error ?? event.message;
+    if (recoverFromStaleChunk(reason)) return;
+    captureClientError(reason, { source: "window.onerror" });
+  });
+  window.addEventListener("unhandledrejection", event => {
+    if (recoverFromStaleChunk(event.reason)) return;
+    captureClientError(event.reason, { source: "unhandledrejection" });
+  });
 }
 
 const queryClient = new QueryClient();
@@ -180,7 +190,11 @@ function DeferredChrome({ children }: { children: ReactNode }) {
   return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
 }
 
-const mount=()=>createRoot(document.getElementById("root")!).render(
+// BOOT-failsafe-visible (owner, 22 Dec 2026): the inline failsafe in index.html shows a real error and reports to
+// Sentry when the app has not mounted in eight seconds. This is the flag it reads - set once React has been asked
+// to render, before the tree commits, so a slow first paint is never mistaken for a failure to mount.
+const markMounted = () => { (window as Window & { __swMounted?: boolean }).__swMounted = true; };
+const mount=()=>{ markMounted(); return createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       {/* Auth reads the server session via tRPC (works for both the
@@ -203,7 +217,7 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>
-);;
+);};
 const nativeFetch=globalThis.fetch.bind(globalThis);
 // Marks that the app bundle parsed and is booting, so index.html's 2.5s reveal
 // failsafe does not paint the static snapshot while React is still loading.

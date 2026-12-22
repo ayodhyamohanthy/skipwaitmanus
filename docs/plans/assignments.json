@@ -613,7 +613,7 @@
         ".env.example",
         "AGENTS.md"
       ],
-      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment.",
+      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch.",
       "epic": "P0-email-code"
     },
     {
@@ -1200,7 +1200,7 @@
       "tier": 2,
       "lane": "jobs-catalog-sync-scale",
       "branch": "agent/queue/jobs-catalog-sync-scale",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
@@ -19749,7 +19749,7 @@
       "tier": 1,
       "lane": "group-schema",
       "branch": "agent/queue/group-schema",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
@@ -19773,7 +19773,7 @@
       "tier": 1,
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-schema"
@@ -19798,7 +19798,7 @@
       "tier": 1,
       "lane": "group-quote",
       "branch": "agent/queue/group-quote-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
@@ -19810,7 +19810,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency.",
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency. Verified 22 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main 6598c4b2f: PR #2716 (head ba542ebdb) merged as ca9a97e11, both ancestors of main and of live API e623838a9 and web a1ab409da; exact-head CI run 49862401786 success; server/groupPlanQuote.test.ts 46/46 on main; quoteGroupPlan exported at server/groupPlanQuote.ts:243 and called from server/groupPlanRoutes.ts:609; GROUP_PLAN_ENABLED false (wrangler.jsonc:101), VITE_GROUP_PLAN false (deploy-pages.yml:136); live /api/health/ready ready, /api/health schemaReconciled true, /api/group-plans/orders, /api/group-plans/orders/1/quote, /api/group/claim/x and /api/group-plans answer 404. Marked done.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -19822,7 +19822,7 @@
       "tier": 1,
       "lane": "group-checkout",
       "branch": "agent/queue/group-checkout-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-orders",
@@ -19852,7 +19852,7 @@
       "tier": 1,
       "lane": "group-payments",
       "branch": "agent/queue/group-payments-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-checkout"
@@ -19931,7 +19931,7 @@
       "tier": 1,
       "lane": "group-email-day-claim",
       "branch": "agent/queue/group-email-day-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
@@ -19979,7 +19979,7 @@
       "tier": 1,
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-751",
       "dependsOn": [
         "GROUP-grants",
@@ -24516,7 +24516,7 @@
       "row": "RULES-decide",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-decide",
       "title": "The poster decides rules requests: each rule beside the seeker's answer, decline with a named rule the seeker sees, no 24-hour release to colleagues",
@@ -31901,11 +31901,9 @@
       "lane": "free-credits-card-release",
       "branch": "agent/queue/free-credits-card-release",
       "status": "owner",
-      "syncedTo": "D-939",
+      "syncedTo": "D-1126",
       "dependsOn": [],
       "owns": [
-        "client/src/components/SeekerCreditsCard.tsx",
-        "client/src/pages/PlansV2.tsx",
         "wrangler.jsonc",
         "shared/planFamily.ts",
         "shared/planFamily.test.ts",
@@ -31917,7 +31915,30 @@
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change."
+      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip."
+    },
+    {
+      "id": "FREE-credits-card-build",
+      "title": "Land the D-219 (3) card-validation entry point on main behind the off switch, because the owner's yes is conditional on it existing and on Chargebee TEST-site QA that cannot run until it ships (D-1126, D-939, D-428)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FREE-credits-card-build.md",
+      "tier": 2,
+      "lane": "free-credits-card-build",
+      "branch": "agent/queue/free-credits-card-build",
+      "status": "todo",
+      "syncedTo": "D-1126",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/SeekerCreditsCard.tsx",
+        "client/src/components/seekerCreditsCardValidation.test.tsx",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/plansV2CardValidation.test.tsx",
+        "docs/plans/FREE-credits-card-build.md",
+        "docs/plans/tasks/1382-FREE-credits-card-build.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, D-481 final-version list; D-1126, D-939, D-428, D-399, D-520, D-219 (3), D-079, D-127, D-434 (3), D-065, D-082, D-085): read on main e623838a9, the D-219 (3) verified-card row FREE-credits-card-release is parked at owner as one indivisible unit, while its own packet makes the owner's yes conditional: 'confirm the D-219 (3) verified-card rule is to be enabled, after the client entry point is restored and the Chargebee TEST-site QA passes'. Neither precondition is reachable: the entry point is not on main (D-127 goal-UI migration 93003de21 removed it, so no client source calls POST /api/chargebee/card-validation), and the finished build that restores it sits on PR #4111 (agent/queue/free-credits-card-release), SUCCESS status rollup on 50304cc9f, mergeable MERGEABLE, a DRAFT since 20 Dec 2026 20:19Z and 3201 commits behind main, because its row is the owner's and no session may land any part of it; the TEST-site QA cannot run before the screen ships. D-428 separates the halves: build first, pay at push; landing a card entry point that renders nothing while FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD is false (shared/planFamily.ts:76) spends and charges nothing. This row lands that entry point on main behind the off switch, carrying PR #4111's content forward (merge its branch or rebuild from it; its commits are the accepted build): SeekerCreditsCard.tsx and PlansV2.tsx restored behind the constant, with the 88 added test lines of seekerCreditsCardValidation.test.tsx and plansV2CardValidation.test.tsx green and 1280/390 captures. It must not flip any switch (wrangler.jsonc keeps no FREE_CREDITS_REQUIRE_CARD_VALIDATION, .env.example stays false), must not change the live copy lines (moneyCopy.ts, earlyBirdOffer.ts, the /plans 'no card needed' line stay true until the flip), and takes no card or charge (D-065). FREE-credits-card-release keeps owner for the flip alone. No schema, migration, new switch, dependency, price, money rule, legal text, login, identity, privacy or ranking-order change. Packet docs/plans/FREE-credits-card-build.md."
     },
     {
       "id": "AGENT-ACT-dms",
@@ -34325,7 +34346,7 @@
       "tier": 2,
       "lane": "agent-act-trust-score",
       "branch": "agent/queue/agent-act-trust-score",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-998",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -34579,10 +34600,10 @@
       "tier": 1,
       "lane": "jobs",
       "branch": "agent/bug/job-source-create-bounded",
-      "status": "in-review",
+      "status": "owner",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner."
     },
     {
       "id": "P1-phone-menu-panel-viewport",
@@ -34592,10 +34613,10 @@
       "tier": 1,
       "lane": "phone",
       "branch": "agent/bug/phone-menu-panel-viewport",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390."
+      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4333 merged; Playwright at 320/360/390 on /how-it-works shows the open Menu panel inside the viewport (x=16, width 288/328/358, right edge 304/344/374 <= width). Marked done."
     },
     {
       "id": "P1-ask-link-reachability-line",
@@ -34605,10 +34626,10 @@
       "tier": 1,
       "lane": "ask-link",
       "branch": "agent/bug/ask-link-reachability-line",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all."
+      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4329 merged; Playwright at 390 on /ask shows jobs.sap.com -> \"Matches SAP’s careers site\" and tesla.com/careers -> \"Matches Tesla’s careers site\", with no \"We could not reach this job link\" line. Marked done."
     },
     {
       "id": "REFER-verify-429-wait-copy",
@@ -34912,7 +34933,7 @@
       "tier": 2,
       "lane": "ask-usable-while-signin",
       "branch": "agent/bug/ask-usable-while-signin-resolves",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/ASK-usable-while-signin.md",
@@ -34921,7 +34942,7 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1024",
-      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns."
+      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4377 merged; Playwright at 360 with auth.me delayed 5 s shows the job-link input visible and enabled while sign-in is pending, the status \"Checking sign-in — fill this in now; sending waits for it.\", the cost line \"The cost and your balance show once sign-in is checked.\", the send button disabled as \"Checking sign-in…\", and the All companies back link present. Marked done."
     },
     {
       "id": "PERF-first-api-cold-start",
@@ -35035,7 +35056,7 @@
       "tier": 2,
       "lane": "agent-act-company-claim",
       "branch": "agent/queue/agent-act-company-claim",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1032",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -36207,6 +36228,106 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
+    },
+    {
+      "id": "REL-api-sample-truth",
+      "title": "One /api/health answer names a container instance, not the release: the web deploy target reads until it sees the commit refs/tags/api-runtime names, and a served API that is an ancestor of that tag is a rollout in flight for a bounded window (light 5 not-green, not red) instead of holding every landing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-api-sample-truth.md",
+      "tier": 2,
+      "lane": "rel-api-sample-truth",
+      "branch": "agent/queue/rel-api-sample-truth",
+      "status": "todo",
+      "syncedTo": "D-1119",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/rollbackTarget.mjs",
+        "scripts/nextTaskReleaseCore.mjs",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/rollbackTarget.test.ts",
+        "scripts/nextTaskRelease.test.ts",
+        "docs/plans/REL-api-sample-truth.md",
+        "docs/plans/tasks/1383-REL-api-sample-truth.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-434, D-437, D-153, D-200; D-1119, D-1113, D-1106, D-212, D-520 (5)): measured 22 Dec 2026 UTC — refs/tags/api-runtime named a1ab409da (target dated 13:07:45Z) while Deploy Web run #1724 (head 4653cc59e) recorded release/web-target b61c9ccf at 13:37:11Z from a single /api/health/ready sample taken at ~13:28Z, and the live web has carried b61c9ccf since; the same endpoint answered a1ab409da state=ready at 13:44:24Z. Two answers naming different commits nine minutes apart means more than one container version answers during a rollout, so one sample names an instance, not the release (scripts/rollbackTarget.mjs web-target is one fetch; liveApiCommit accepts any 200 ready). Between those reads the picker printed 'live release b61c9ccf is red on light 5; only a registered release fix or a documentation-only pull request lands', and the green PRs #4354 and #4424 reported themselves held by that light. A red light 5 bounds every non-docs landing (D-212/D-520 (5)), so a reader that calls a proceeding rollout breakage stops the queue's output while builds stay green. Fix per packet docs/plans/REL-api-sample-truth.md: web-target samples up to 5 times over 60s and takes the newest answer that is equal to or an ancestor of the api-runtime tag (never a commit off the tag's line, still fail-closed when unreadable); in nextTaskReleaseCore.mjs the API half of light 5 is green when served equals the tag, unknown when served is an ancestor and the newest Deploy API run is younger than 60 minutes, red when off the tag's line or when the ancestor outlives the window; ancestry decided with local git merge-base --is-ancestor so no GitHub read is added (D-1113); red-first tests in the existing scripts/rollbackTarget.test.ts and scripts/nextTaskRelease.test.ts. Web identity, release/verified, releaseLandingHold and the docs-only path are unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REL-api-sample-truth.md."
+    },
+    {
+      "id": "REFER-appshell-door",
+      "title": "The AppShell signed-out header \"Sign in\" on the referrer surfaces goes straight to the work-email sign-in instead of the employer-policy door: /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new link /sign-in?intent=referrer&returnTo=%2Freferrer-setup while /queue and /post-opportunity use /refer?returnTo=%2Freferrer-setup (D-508 (5), D-511 (1), D-973, D-1017, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-appshell-door.md",
+      "tier": 2,
+      "lane": "refer-appshell-door",
+      "branch": "agent/queue/refer-appshell-door",
+      "status": "done",
+      "syncedTo": "D-1121",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "docs/plans/REFER-appshell-door.md",
+        "docs/plans/tasks/1382-REFER-appshell-door.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; D-508 (5), D-511 (1), D-973, D-1017, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5, 390x844, signed out): /referrer, /referrer-home, /referrer-setup, /verify, /referrer/impact, /referrer/find-candidates, /verified-history and /drives/new header Sign in points at /sign-in?intent=referrer&returnTo=%2Freferrer-setup (the work-email sign-in), while /queue and /post-opportunity point at /refer?returnTo=%2Freferrer-setup (the door); on /referrer/find-candidates the page CTA goes to /refer?returnTo=%2Freferrer%2Ffind-candidates while the header beside it skips the door. Code read main e623838a9: client/src/components/AppShell.tsx:18,69 renders onReferrerSurface ? referrerSignInHref() : \"/sign-in\", while client/src/components/goal/GoalAppShell.tsx:6,65 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; isReferrerSurfacePath in client/src/lib/referrerSignIn.ts:33-35 covers /queue, /referrer*, /verify, /post-opportunity, /drives/new and /verified-history; AppShell-wrapped referrer routes are client/src/App.tsx:201,223,226,232,291,312,322,325; pins in client/src/components/appShell.test.tsx:126-133 and client/src/pages/loginRule.test.tsx:174-176. No open row or PR covers the door on AppShell (board and open PRs checked 22 Dec 2026): REFER-surface-signin-intent (D-721) is still todo but its fix (work-email sign-in in AppShell and the Find-candidates gate) is already on main (22e77301b) and its packet predates the door; REFER-door-remaining-entries (D-1017, PR #4452) explicitly left AppShell.tsx to D-721; REFER-door-invite-links (D-987) owns only AskInviteLink.tsx and RequestShare.tsx. Fix per packet docs/plans/REFER-appshell-door.md: in client/src/components/AppShell.tsx import referDoorHref instead of referrerSignInHref and render onReferrerSurface ? referDoorHref() : \"/sign-in\" for the signed-out menu (same rule as GoalAppShell.tsx:65), keeping the signed-in menu, the seeker /sign-in link and the shell's other behaviour unchanged; update the pins in client/src/components/appShell.test.tsx (referrer routes' Sign in is /refer?returnTo=%2Freferrer-setup, seeker route stays /sign-in) and client/src/pages/loginRule.test.tsx (AppShell source pin expects referDoorHref()); red-first tests; 390/1280 live readback. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-appshell-door.md."
+    },
+    {
+      "id": "PUBLIC-chrome-touch-targets",
+      "title": "The public site chrome is below the 44x44 phone target rule: the header logo is 102x16, the footer links are 20px tall on /, /how-it-works, /pricing, /privacy and the guides, the breadcrumb Home link is 37x20, the guide related-reading links are 18px tall, and the landing cookie bar choices are 32px (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUBLIC-chrome-touch-targets.md",
+      "tier": 2,
+      "lane": "public-chrome-touch-targets",
+      "branch": "agent/queue/public-chrome-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1121",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/nav/PublicNav.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/goal/policy/GoalPolicyPage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/nav/publicChromeTouchTargets.test.tsx",
+        "design/goal-ui/captures/public-chrome-touch-targets/",
+        "docs/plans/PUBLIC-chrome-touch-targets.md",
+        "docs/plans/tasks/1382-PUBLIC-chrome-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey public pages; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web b61c9ccf5), Playwright on https://skipwait.me at 390x844 and 320x568: header logo skipwait.me home 102x16 on /how-it-works, /pricing, /privacy, /terms, /contact, /what-is-skipwait, /how-to-apply-for-jobs, /refer and /for-companies; GoalStaticFrame footer links 20px tall (Terms 38x20, Privacy 45x20, Refunds 51x20, Cancellations 84x20, Shipping 55x20, About 39x20, Contact 50x20, Support 51x20, Guidelines 65x20); LandingFooter links 20px tall on / and /how-it-works (Explore companies 140x20, Browse roles 93x20, Pricing 52x20, Plans 40x20, Join as a referrer 120x20, Help 34x20, Contact 60x20, What is skipwait.me 147x20, How to apply for jobs 152x20, Job applying platforms 167x20, Referral vs job boards 156x20, Job referral platforms 157x20, Terms 46x20, Privacy 53x20, Refunds 61x20, Cancellation 92x20); breadcrumb Home 37x20; guide related-reading links 18px tall (Job referral platforms 144x18, Referral vs job boards 144x18, How to apply for jobs 140x18, Job applying platforms 153x18, Refer people at your company 200x18, Choosing a job referral platform 213x18, How employees refer candidates 218x18, Referral request message template 235x18, How to ask for a referral 157x18, How to get a referral without knowing anyone 303x18, LinkedIn referral message examples 240x18, Referral vs cold application 180x18, Job referral platform in India 188x18); landing cookie bar choices Essential only 128x32 and Accept all 100x32; no horizontal overflow at 390 or 320. Code read main e623838a9: client/src/components/nav/PublicNav.tsx:104 logo link inline-flex shrink-0 items-center; client/src/components/goal/GoalStaticFrame.tsx:44-48 footer links bare transition-colors; client/src/pages/goal/how-it-works/LandingProofSections.tsx:163 footer links text-g-small opacity-70; client/src/pages/goal/policy/GoalPolicyPage.tsx:47 breadcrumb link bare underline-offset-2; client/src/pages/goal/policy/GoalGuidePage.tsx:117 related-reading links text-g-label underline; client/src/components/CookieConsent.tsx:23 BAR_CHOICE_CLASS h-8 px-3 without g-hit while INLINE_CHOICE_CLASS at line 65 already has g-hit; repo 44px mechanisms .g-hit (client/src/index.css:482-483, --g-touch: 44px) and min-h-11 inline-flex items-center (PublicNav.tsx:50). No open row or PR covers these public-chrome links (board and open PRs checked 22 Dec 2026): ASK-touch-targets is /ask, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces, EXPLORE-company-touch-targets (D-1120) is the company page claim row and demand links, A11Y-public-one-main is landmarks, SCORECARD-nav-shell is the header link set and phone menu not target sizes. Fix per packet docs/plans/PUBLIC-chrome-touch-targets.md: give the header logo link, GoalStaticFrame footer links, LandingFooter links, GoalBreadcrumbs Home link, GoalGuidePage related-reading links and CookieConsent bar choices a 44px phone target (min-h-11 or g-hit) keeping copy, hrefs, layout and desktop unchanged; red-first assertions in client/src/components/nav/publicChromeTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PUBLIC-chrome-touch-targets.md."
+    },
+    {
+      "id": "JOBS-country-default-ranked",
+      "title": "The /jobs connection-country default filters every other role out: the same address answers 716 jobs to a crawler and 44 to the person, and the company page's own See all 716 jobs link lands on the 44 (D-1122, D-443, D-612, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-country-default-ranked.md",
+      "tier": 2,
+      "lane": "jobs-country-default-ranked",
+      "branch": "agent/queue/jobs-country-default-ranked",
+      "status": "todo",
+      "syncedTo": "D-1122",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P1",
+      "priorityBy": "D-1122",
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/pages/jobs/jobsLocationDefault.test.tsx",
+        "client/src/pages/jobs/JobsResultsStates.test.tsx",
+        "shared/jobsListPageHtml.test.ts",
+        "docs/plans/JOBS-country-default-ranked.md",
+        "docs/plans/tasks/1384-JOBS-country-default-ranked.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey job search; D-1122, D-443, D-612, D-514, D-1029, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web/API a1ab409da) the same address answers two totals — curl https://skipwait.me/jobs?company=stripe (server HTML, no JS) states 716 jobs match this search with canonical https://skipwait.me/jobs, while the same URL in a phone browser at 393x852 with skipwait:preferred-location cleared rewrites to ?company=stripe&location=India and states 44 jobs match this search under Showing jobs in India, from your internet connection's country; GET /api/jobs/results?company=stripe total 716, &location=India total 44, &loc=India total 716 with locationTotal 44; catalog 42569 roles and 5998 in India; /explore/stripe says 50 of 716 jobs and links See all 716 jobs to /jobs?company=stripe; client/public/llms.txt tells an agent that link lists the same roles with numbered pages. Code read main e623838a9: client/src/pages/jobs/JobsResultsPage.tsx:78,86-95 writes the connection country into the strict location filter, shared/jobsListPageHtml.ts:76-80 renders the address with no default, server/searchRoutes.ts:55 already reads locDefault. No open row or PR covers this address (board and open PRs checked 22 Dec 2026): JOBS-inline-place-query, SEARCH-leading-place-query, SEARCH-remote-place-order and SEARCH-work-mode-place-query are query splitting, EXPLORE-pager-url is the /explore pager, SEARCH-location-total is the count on search, JOBS-numbered-pages (D-612) is done. Fix per packet docs/plans/JOBS-country-default-ranked.md: a guessed place ranks (loc) and a chosen place filters (location), the count line reads 44 in India · 716 across all locations, Show jobs everywhere clears the place, red-first tests in jobsLocationDefault.test.tsx, JobsResultsStates.test.tsx and shared/jobsListPageHtml.test.ts, and the ranked query's p50 and max recorded against the strict one. No API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-country-default-ranked.md."
     }
   ]
 }
