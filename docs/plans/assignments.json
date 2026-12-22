@@ -19773,7 +19773,7 @@
       "tier": 1,
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-schema"
@@ -19798,7 +19798,7 @@
       "tier": 1,
       "lane": "group-quote",
       "branch": "agent/queue/group-quote-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
@@ -19810,7 +19810,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency.",
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency. Verified 22 Dec 2026 (verification re-sync, D-986, new-provider-19/deepseekv4.1-flash-1214 · 6be8) against main 6598c4b2f: PR #2716 (head ba542ebdb) merged as ca9a97e11, both ancestors of main and of live API e623838a9 and web a1ab409da; exact-head CI run 49862401786 success; server/groupPlanQuote.test.ts 46/46 on main; quoteGroupPlan exported at server/groupPlanQuote.ts:243 and called from server/groupPlanRoutes.ts:609; GROUP_PLAN_ENABLED false (wrangler.jsonc:101), VITE_GROUP_PLAN false (deploy-pages.yml:136); live /api/health/ready ready, /api/health schemaReconciled true, /api/group-plans/orders, /api/group-plans/orders/1/quote, /api/group/claim/x and /api/group-plans answer 404. Marked done.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -34579,10 +34579,10 @@
       "tier": 1,
       "lane": "jobs",
       "branch": "agent/bug/job-source-create-bounded",
-      "status": "in-review",
+      "status": "owner",
       "dependsOn": [],
       "syncedTo": "D-573",
-      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written."
+      "note": "Owner, 21 Dec 2026: POST /api/admin/job-sources for Razorpay hung five minutes then killed the Worker. The read is bounded at 20s and its timeout is a 422 refusal; any exception answers 500 JSON saying nothing was written. D-921 applied 22 Dec 2026 (CEO review): PR #4332 merged with the bounded read (BOARD_READ_TIMEOUT_MS 20 s), 422 board_unproven timeout and 500 create_failed JSON, covered by server/jobCatalogRoutes.test.ts. The live admin check needs an admin session (owner holds it): one POST /api/admin/job-sources for a slow board answers 422 within 20 s and writes nothing. Moved to owner."
     },
     {
       "id": "P1-phone-menu-panel-viewport",
@@ -34592,10 +34592,10 @@
       "tier": 1,
       "lane": "phone",
       "branch": "agent/bug/phone-menu-panel-viewport",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390."
+      "note": "Owner, 21 Dec 2026, from the 360x780 capture on served web 3d1726d99: the panel existed with a scrim but was anchored to the trigger, so its left edge fell outside the screen and its rows were cut. Now fixed inset-x-4 top-14, which holds at 320, 360 and 390. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4333 merged; Playwright at 320/360/390 on /how-it-works shows the open Menu panel inside the viewport (x=16, width 288/328/358, right edge 304/344/374 <= width). Marked done."
     },
     {
       "id": "P1-ask-link-reachability-line",
@@ -34605,10 +34605,10 @@
       "tier": 1,
       "lane": "ask-link",
       "branch": "agent/bug/ask-link-reachability-line",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "syncedTo": "D-264",
-      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all."
+      "note": "Owner, 21 Dec 2026, on jobs.sap.com and tesla.com/careers: the form showed 'Matches SAP's careers site' beside 'We could not reach this job link'. Measured cause is the employer's WAF refusing our egress, not our fetcher, and the flow never depends on the posting text. The line now shows only for a link we cannot place at all. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4329 merged; Playwright at 390 on /ask shows jobs.sap.com -> \"Matches SAP’s careers site\" and tesla.com/careers -> \"Matches Tesla’s careers site\", with no \"We could not reach this job link\" line. Marked done."
     },
     {
       "id": "REFER-verify-429-wait-copy",
@@ -34912,7 +34912,7 @@
       "tier": 2,
       "lane": "ask-usable-while-signin",
       "branch": "agent/bug/ask-usable-while-signin-resolves",
-      "status": "in-review",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "docs/plans/ASK-usable-while-signin.md",
@@ -34921,7 +34921,7 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-1024",
-      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns."
+      "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4377 merged; Playwright at 360 with auth.me delayed 5 s shows the job-link input visible and enabled while sign-in is pending, the status \"Checking sign-in — fill this in now; sending waits for it.\", the cost line \"The cost and your balance show once sign-in is checked.\", the send button disabled as \"Checking sign-in…\", and the All companies back link present. Marked done."
     },
     {
       "id": "PERF-first-api-cold-start",
