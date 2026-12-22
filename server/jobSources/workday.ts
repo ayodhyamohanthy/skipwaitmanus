@@ -184,7 +184,8 @@ export type WorkdayPostingFacts = {
 };
 
 export function parseWorkdayPostingJsonLd(html: string): WorkdayPostingFacts | null {
-  const blocks = [...String(html ?? "").matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+  // Array.from, not a spread: the typecheck target refuses a spread of a RegExpStringIterator (TS2802).
+  const blocks = Array.from(String(html ?? "").matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi));
   for (const block of blocks) {
     let parsed: unknown;
     try { parsed = JSON.parse(block[1].trim()); } catch { continue; }
