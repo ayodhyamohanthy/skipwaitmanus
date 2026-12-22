@@ -35346,7 +35346,7 @@
       "tier": 2,
       "lane": "agent-act-account-sessions",
       "branch": "agent/queue/agent-act-account-sessions",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1073",
       "dependsOn": [],
       "epic": "ROADMAP",
