@@ -1,0 +1,102 @@
+name: Live QA (real devices, after deploy and nightly)
+
+# QA-device-cloud (D-482 (3)(a), D-486, D-495; owner instruction 23 Dec 2026: run the two journeys that matter on real
+# devices after every production deploy and nightly).
+#
+# Two journeys, on a real iPhone in Safari and a real Android phone in Chrome, against https://skipwait.me:
+#   a seeker searches a company and sends a referral ask, then a referrer opens the queue and accepts it.
+# The journeys are ordinary Playwright tests (e2e/devices/production-journeys.devices.ts) and BrowserStack Automate is
+# only the browser: there is no second driver to keep in step with the suite.
+#
+# Never on push or pull_request: merges keep their speed, and the student plan's minutes go to production, not to PRs.
+# The money guard (scripts/browserstack-plan-check.mjs) refuses the run before any session exists when the plan cannot
+# take it for free; nothing here can charge the account.
+on:
+  workflow_run:
+    # The web deploy is the production deploy of the app these journeys use; an API-only deploy is covered by the API
+    # checks in live-qa.yml and can be re-run here by hand.
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    # Nightly, 01:17 IST, after the nightly jobs and away from the on-the-hour rush.
+    - cron: "47 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-qa-devices
+  cancel-in-progress: false
+
+jobs:
+  devices:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # D-482/D-065: no session is created until the plan proves it can take this leg for free.
+      - name: Refuse the run when the plan cannot take it for free
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: node scripts/browserstack-plan-check.mjs
+
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+
+      - name: Run both journeys on a real iPhone and a real Android phone
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+
+      # The screenshot of the first break, and the JSON result, survive a failed run.
+      - name: Upload the device evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-devices-${{ github.run_id }}
+          path: |
+            e2e/devices/.results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Record this build's sessions
+        if: always()
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+        shell: bash
+        run: |
+          {
+            echo "### Real-device sessions"
+            echo ""
+            echo "Build \`$DEVICE_BUILD_NAME\`"
+            echo ""
+            node scripts/browserstack-plan-check.mjs --sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' || true
+          } >> "$GITHUB_STEP_SUMMARY"
