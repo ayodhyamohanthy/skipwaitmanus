@@ -10,6 +10,7 @@ const CONTAINER_ENV_KEYS = [
   "CHARGEBEE_LIVE_API_KEY", "CHARGEBEE_LIVE_DOMAIN", "CHARGEBEE_LIVE_ENABLED",
   "CHARGEBEE_LIVE_SITE", "CHARGEBEE_LIVE_WEBHOOK_SECRET", "CHARGEBEE_SITE",
   "CHARGEBEE_WEBHOOK_SECRET",
+  "COMPANIES_HOUSE_API_KEY",
   "DATABASE_URL", "ENABLE_ADMIN_BOOTSTRAP", "ENABLE_ADMIN_SMOKE_FIXTURE",
   "ERROR_ALERT_FROM_EMAIL", "SHARE_IMPACT_CARD_ENABLED", "JWT_SECRET", "NODE_ENV", "OAUTH_SERVER_URL",
   "OPPORTUNITY_HIRING_NOW_TTL_DAYS", "OPPORTUNITY_MAX_OPEN_PER_USER",
@@ -64,7 +65,7 @@ import { buildJobsTickRequest, isInternalApiPath, JOBS_SWEEPS_CRON, withoutJobsT
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
-import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmPageSnapshots } from "./pageSnapshots";
+import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -177,21 +178,23 @@ export default {
     // for each configured country and store it. The tick has just woken the container, so these renders are cheap
     // and the next first visitor in each country reads bytes. A failure here never fails the tick: the snapshot is
     // an optimisation, and the container path is still there.
+    // PERF-first-api-cold-start (D-1024): the same tick also refreshes the directory copy, so /explore's first
+    // paint reads bytes instead of waiting out the container's cold start.
     if (scope === "main") {
       ctx.waitUntil((async () => {
-        const countries = snapshotCountriesOf(env);
-        if (!env.PAGE_SNAPSHOTS || countries.length === 0) return;
+        if (!env.PAGE_SNAPSHOTS) return;
+        const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
+        const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
         // The container renders the same URL a visitor would ask for; the canonical host is the site's own.
         const origin = "https://skipwait.me";
-        const results = await warmPageSnapshots({
-          store: d1SnapshotStore(env.PAGE_SNAPSHOTS),
-          countries,
-          buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
-          origin,
-          fetchPage: url => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } })),
-          now: () => Date.now(),
-        });
-        console.log(`[snapshot] ${results.map(r => `${r.country ?? "none"}=${r.stored ? "stored" : r.reason ?? r.status}`).join(" ")}`);
+        const fetchPage = (url: string) => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } }));
+        const countries = snapshotCountriesOf(env);
+        if (countries.length > 0) {
+          const results = await warmPageSnapshots({ store, countries, buildId, origin, fetchPage, now: () => Date.now() });
+          console.log(`[snapshot] ${results.map(r => `${r.country ?? "none"}=${r.stored ? "stored" : r.reason ?? r.status}`).join(" ")}`);
+        }
+        const directory = await warmDirectorySnapshot({ store, buildId, origin, fetchPage, now: () => Date.now() });
+        console.log(`[snapshot] directory=${directory.stored ? "stored" : directory.reason ?? directory.status}`);
       })().catch(error => console.log(`[snapshot] warm failed: ${error instanceof Error ? error.message : String(error)}`)));
     }
   },

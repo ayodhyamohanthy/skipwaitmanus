@@ -29,4 +29,11 @@ describe("fast-track ask hand-off (D-017)", () => {
     expect(askRedirectTarget("?referCompany=acme&referAlias=avery")).toBe("/ask?referCompany=acme&referAlias=avery");
     expect(askRedirectTarget("")).toBe("/ask");
   });
+
+  it("D-954: carries only the allowed hand-off keys and never a /jobs search query", () => {
+    expect(askRedirectTarget("?q=engineer&location=India&job=413749&page=2&workMode=remote&company=stripe&sort=relevant&exact=1")).toBe("/ask");
+    expect(askRedirectTarget("?q=engineer&fast=abc-123-xyz-456&job=413749")).toBe("/ask?fast=abc-123-xyz-456");
+    expect(askRedirectTarget("?q=engineer&post=77&job=https%3A%2F%2Fjobs.example%2F1&location=India")).toBe("/ask?post=77");
+    expect(askRedirectTarget("?referCompany=acme&referAlias=avery&q=engineer&location=India")).toBe("/ask?referCompany=acme&referAlias=avery");
+  });
 });

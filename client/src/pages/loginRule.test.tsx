@@ -145,7 +145,7 @@ describe("login rule: referrer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
     expect(screen.getByLabelText("Work email")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password");
+    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password?intent=referrer");
     expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: " Asha@Wipro.com " } });
@@ -230,7 +230,8 @@ describe("login rule: referrer", () => {
     expect(document.querySelector("input[type=password]")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
-    const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8");
+    // PERF-phone-budget-2500-next: the WebAuthn ceremonies live in referrerPasskeyCeremony.ts, loaded on click.
+    const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8") + readFileSync("client/src/pages/goal/sign-in/referrerPasskeyCeremony.ts", "utf8");
     for (const route of ["/api/auth/passkey/referrer/login/options", "/api/auth/passkey/referrer/login/verify", "/api/auth/passkey/referrer/register/options", "/api/auth/passkey/referrer/register/verify"]) {
       expect(referrerPasskey).toContain(route);
     }

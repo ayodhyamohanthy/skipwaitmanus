@@ -187,6 +187,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `AdminNav.tsx`, `Brand.tsx` (in admin), `admin/AdminSignInCta.tsx`, `StatusBadge.tsx` | 13, 20, 6 and 4 admin pages | `D-048-p3-admin` (the admin goal frame) | The other admin rows depend on it |
 | `PolicyPageShell.tsx` | 11 policy, about, contact, pricing and guide pages | `D-048-p3-policy` | The legal words stay the owner's (D-001's lasting rule) |
 | `app-states/SystemStates.tsx` | 15 pages and `App.tsx` | `D-048-p3-system` (the `/app-states` gallery) | Each page row swaps its own loading, error and empty use to `GoalStates`; `SystemStates` retires in `D-048-K-kit` |
+| `app-states/QuietBoundary.tsx` | the four optional components in `main.tsx` (`InstallPrompt`, `InstallBar`, `WebPushOffer`, `InstalledAppBadge`) | `BUG-stale-chunk` (D-1087) | Added 22 Dec 2026 so a chunk a deploy replaced costs the prompt and not the page: it renders nothing when a child throws and reports to Sentry with its boundary name. Goal tokens only, no kit or ui imports; the owning lane should review this line |
 | `ActionErrorCard.tsx`, `LoadingSkeleton.tsx` | 3 pages each | none: replaced by `GoalStates` in each page row | Retire in `D-048-K-kit` |
 | `SeekerSignIn.tsx`, `ReferrerOtpSignIn.tsx`, `PasswordForm.tsx`, `CheckEmailStep.tsx` | sign-in, the goal sign-in, `/referrer`, company claim | `D-048-p3-signin` | Login rule pins stay green (D-030, `loginRule.test.tsx`) |
 | `WorkEmailSignIn.tsx` | `/email-review`, `/referrer` | `D-048-p3-verify` | Work-email code only (D-030) |
@@ -259,7 +260,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Landed.tsx`: `requests/RequestStates.tsx`
 - `pages/Messages.tsx`: `FollowButton.tsx`, `messages/ReferrerRuleCard.tsx`
 - `pages/MyCompanyInbox.tsx` (child build `RULES-decide`, D-517): `opportunities/PostRulesReview.tsx` (goal tokens and GoalNum only; mounted by the goal queue; the poster reads each rule beside the seeker's answer and may decline naming the rule)
-- `pages/MyRequests.tsx`: `requests/AskInviteSheet.tsx`, `requests/ReconfirmRequest.tsx` (new goal-native control owned by `D-174-held-ask-reconfirm`, D-193; page redesign ownership unchanged)
+- `pages/MyRequests.tsx`: `requests/AskInviteSheet.tsx`, `requests/ReconfirmRequest.tsx`, `requests/CoverageInviteSheet.tsx` (new goal-native control owned by `D-174-held-ask-reconfirm`, D-193; company-coverage invitation sheet owned by `REFER-coverage-invite-sender`, D-1004; page redesign ownership unchanged)
 - `pages/OpportunityWall.tsx`: `PartnerModuleCard.tsx`, `ZeroActivityShareCard.tsx`
 - `pages/Plans.tsx`: `plans/PendingCheckoutReturn.tsx`, `plans/PlanCards.tsx`, `plans/PlansCredits.tsx`, `plans/PlansKitSections.tsx`, `plans/PlansReference.tsx`, `plans/UpgradeMoments.tsx`
 - `pages/PlansV2.tsx` (row `BANDED-ui`, D-367): `plans/BandedExtraReferrals.tsx`, `plans/BandedPlanAction.tsx`
@@ -282,7 +283,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/goal/discovery/GoalWall.tsx` (row `WALL-front`, D-568; goal-native public wall filters and live referral drive cards): `wall-front/WallFilterBar.tsx`, `wall-front/WallDrivesSection.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
-- `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
+- `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; mounted by `OUTCOME-capture-wire`, D-985; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
 - `pages/goal/links/GoalPrivateLinkLanding.tsx`, `pages/conversation/SeekerConversation.tsx`, `pages/goal/public-profile/GoalPublicProfile.tsx` and `pages/goal/referrer/GoalReferrerImpact.tsx` (row `GIVING-card`, D-557; goal-native opt-in public giving record, never ranked, each count labelled verified or reported): `giving-card/GivingCard.tsx`, `giving-card/GivingCardSettings.tsx`, `giving-card/GivingCardPublic.tsx`, `giving-card/GivingCardShareLine.tsx`
 - `pages/explore/CompanyJobs.tsx` and `pages/explore/AskDrawer.tsx` (row `WARM-first-routing`, D-553; goal-native warm-first block mounted above the verified-insider request): `warm-first/WarmFirstSection.tsx`, `warm-first/WarmConnectionsCheck.tsx`, `warm-first/CircleCoverage.tsx`, `warm-first/WarmMessageDraft.tsx`, `warm-first/WarmButton.tsx`
 - `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`, and (row `REFER-handoff`, D-556; goal-native one-line hand-off to a verified colleague) `referrer-review/Handoff.tsx`

@@ -399,11 +399,13 @@ export function publicSnapshots(): PublicSnapshot[] {
 }
 
 /**
- * QUALITY-public-agent-read (D-528, D-443): the six private entry pages get
- * their own plain HTML too — title, canonical, h1, facts and matching JSON-LD —
- * so a fetch without JavaScript reads the page it asked for. The build adds
- * `noindex, follow` and the sitemap leaves them out, so they stay out of the
- * public index.
+ * QUALITY-public-agent-read (D-528, D-443): the private entry pages get their own
+ * plain HTML too — title, canonical, h1, facts and matching JSON-LD — so a fetch
+ * without JavaScript reads the page it asked for. The build adds `noindex, follow`
+ * and the sitemap leaves them out, so they stay out of the public index.
+ * QUALITY-newer-routes-identity (D-1054) adds the four released entry routes that
+ * were added after the first set: /company/claim, /circles, /referrer/find-candidates
+ * and /referrer/wall-link.
  */
 export function entrySnapshots(): PublicSnapshot[] {
   return [
@@ -430,6 +432,196 @@ export function entrySnapshots(): PublicSnapshot[] {
     {
       route: "/offline",
       markup: `<main data-skipwait-snapshot="offline"><h1>You're offline.</h1><p>Your drafts are saved on this device. Send them when you're back online.</p><p>Reconnect, then try again. Nothing is sent while you're offline.</p><p><a href="/">Home</a> · <a href="/support">Support</a> · <a href="/app-states">App states</a> · <a href="/jobs">Browse roles</a></p></main>`,
+    },
+    // QUALITY-newer-routes-identity (D-1054): the four released entry routes added after QUALITY-public-agent-read.
+    // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
+    {
+      route: "/company/claim",
+      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral asks for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: asks answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
+    },
+    {
+      route: "/circles",
+      markup: `<main data-skipwait-snapshot="circles"><h1>Get referred by people you already know in your circle.</h1><p>Aggregate only · Members never see who works where or who is job-hunting. Your own employer is never shown to you.</p><p>Anyone signed in can create a circle for alumni, a cohort, friends or a laid-off team, or join one with its invite link. Up to 500 members.</p><ul><li>Members see only aggregate company coverage and how many people are asking — never who works where or who is job-hunting.</li><li>Your own employer is left out of what you see. SkipWait never messages anyone; you copy the invite and send it yourself.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/sign-in">Sign in</a> · <a href="/verify">Verify your work email</a></p></main>`,
+    },
+    {
+      route: "/referrer/find-candidates",
+      markup: `<main data-skipwait-snapshot="referrer-find-candidates"><h1>Find people who want a referral at your company.</h1><p>People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p><p>Verified employees at the company filter by role or title, job function, level, skills, years of experience, location and maximum notice period, then send one interest for a role they can refer for at their company.</p><p>Sending an interest is free and promises nothing; the candidate decides. At most 5 interests a day, one live interest per candidate, and an unanswered interest expires after 7 days.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/verify">Verify your work email</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+    },
+    {
+      route: "/referrer/wall-link",
+      markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+    },
+    // QUALITY-signed-in-routes-identity (D-1082): the remaining static signed-in routes. Every sentence
+    // below is what the visible page already says; no count, price or claim the page does not show.
+    {
+      route: "/requests",
+      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referral requests answered.</h1><p>Where each request stands and what happens next.</p><p>Pending, shortlisted, referred and closed requests stay in one place.</p></main>`,
+    },
+    {
+      route: "/billing",
+      markup: `<main data-skipwait-snapshot="billing"><h1>Manage your plan and referral requests.</h1><p>See your plan, payment history and cancellation options.</p></main>`,
+    },
+    {
+      route: "/settings",
+      markup: `<main data-skipwait-snapshot="settings"><h1>Control your account.</h1><p>Choose your region and how we reach you, then control what we keep.</p></main>`,
+    },
+    {
+      route: "/inbox",
+      markup: `<main data-skipwait-snapshot="inbox"><h1>Keep your referrals moving.</h1><p>Every referrer is work-email verified. Names stay private until they accept.</p><p>Read and reply to referral conversations and updates.</p></main>`,
+    },
+    {
+      route: "/skippy",
+      markup: `<main data-skipwait-snapshot="skippy"><h1>Get your ask ready.</h1><p>Compare your resume with the job, draft your note and confirm every skill before saving. The final words are always yours.</p></main>`,
+    },
+    {
+      route: "/verified-history",
+      markup: `<main data-skipwait-snapshot="verified-history"><h1>Your verified work history.</h1><p>Each company you proved with a work-email code, with the dates of that proof. Private by default.</p></main>`,
+    },
+    {
+      route: "/ask",
+      markup: `<main data-skipwait-snapshot="ask"><h1>Get referred.</h1><p>Ask a verified employee for a referral. Your name and resume stay private until one accepts.</p></main>`,
+    },
+    {
+      route: "/start",
+      markup: `<main data-skipwait-snapshot="start"><h1>Paste the job link.</h1><p>We match it privately to the company. Your resume comes next.</p></main>`,
+    },
+    {
+      route: "/landed",
+      markup: `<main data-skipwait-snapshot="landed"><h1>Close the loop on your new role.</h1><p>Say thanks to the referrer who helped you land it. That wall is visible only to them.</p><p>Gifts or payments for referrals are not allowed on skipwait.me. A real thank-you is enough.</p></main>`,
+    },
+    {
+      route: "/share",
+      markup: `<main data-skipwait-snapshot="share"><h1>Help a friend find their next role.</h1><p>Share one personal link. Bring a verified employee at a company: earn extra referral requests once they make their first decision.</p><p>No cash value; cannot be transferred or converted. Employees choose whether to help and are never paid to refer.</p></main>`,
+    },
+    {
+      route: "/groups",
+      markup: `<main data-skipwait-snapshot="groups"><h1>Buy and manage referral seats for your candidates.</h1><p>Sign in to buy seats for your candidates and manage your group orders.</p></main>`,
+    },
+    {
+      route: "/post-opportunity",
+      markup: `<main data-skipwait-snapshot="post-opportunity"><h1>Verify your work email first.</h1><p>Company opportunities are shared only by verified employees. Your name and work email remain private.</p></main>`,
+    },
+    {
+      route: "/referrer/impact",
+      markup: `<main data-skipwait-snapshot="referrer-impact"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Accepted referrals, pending decisions, and private messages - all in one private view.</p><p>Your identity stays hidden unless you accept a request. skipwait.me never pays referrers.</p></main>`,
+    },
+    {
+      route: "/messages",
+      markup: `<main data-skipwait-snapshot="messages"><h1>Your chats.</h1><p>Messages open after acceptance. Referral-request conversations stay in My requests.</p></main>`,
+    },
+    {
+      route: "/notifications",
+      markup: `<main data-skipwait-snapshot="notifications"><h1>See what needs you.</h1><p>Replies, accepted referral requests and allowance updates land here once you sign in.</p></main>`,
+    },
+    {
+      route: "/onboarding",
+      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your ask), show your work and say where you can work.</p></main>`,
+    },
+    {
+      route: "/profile",
+      markup: `<main data-skipwait-snapshot="profile"><h1>Choose what referrers see.</h1><p>Say what you do best in one line. A referrer reads it before deciding.</p><p>What a referrer sees: your headline, useful notifications only, block and report available.</p></main>`,
+    },
+    {
+      route: "/radar",
+      markup: `<main data-skipwait-snapshot="radar"><h1>My radar.</h1><p>Companies you chose, what is new there, and how you can reach them.</p></main>`,
+    },
+    {
+      route: "/warm-paths",
+      markup: `<main data-skipwait-snapshot="warm-paths"><h1>See who you already know at companies on SkipWait.</h1><p>Choose a list you already have. It is read in this browser and never uploaded.</p><p>Copy a message for a company and send it yourself on LinkedIn, WhatsApp or email.</p></main>`,
+    },
+    {
+      route: "/work",
+      markup: `<main data-skipwait-snapshot="work"><h1>Choose what referrers see.</h1><p>Add one piece you're proud of: a case study, project, article or code. Mark a piece visible on profile to show it here.</p></main>`,
+    },
+    {
+      route: "/wallet",
+      markup: `<main data-skipwait-snapshot="wallet"><h1>Your wallet opens Plans.</h1><p>See your referral balance and plan options on <a href="/plans">Plans</a>.</p></main>`,
+    },
+    {
+      route: "/request",
+      markup: `<main data-skipwait-snapshot="request"><h1>Get referred.</h1><p>Open the ask form with the job link you shared. <a href="/ask">Continue to the request form</a>.</p></main>`,
+    },
+    {
+      route: "/thread",
+      markup: `<main data-skipwait-snapshot="thread"><h1>Keep your referrals moving.</h1><p>Every referrer is work-email verified. Names stay private until they accept.</p><p>Read and reply to referral conversations and updates in your <a href="/inbox">Inbox</a>.</p></main>`,
+    },
+    {
+      route: "/invite",
+      markup: `<main data-skipwait-snapshot="invite"><h1>Tell us where you want to work.</h1><p>Your interest helps prioritize where to welcome verified referrers next. It does not create a referral request, and nothing is posted publicly.</p></main>`,
+    },
+    {
+      route: "/admin-review",
+      markup: `<main data-skipwait-snapshot="admin-review"><h1>Decide what's waiting.</h1><p>Sign in with the designated administrator account. Queue contents are never shown to other accounts.</p></main>`,
+    },
+    {
+      route: "/approve",
+      markup: `<main data-skipwait-snapshot="approve"><h1>Decide what your assistant can do</h1><p>Review each referral or paid tool before anything is sent or spent.</p></main>`,
+    },
+    {
+      route: "/assistants",
+      markup: `<main data-skipwait-snapshot="assistants"><h1>Let your assistant prepare your next referral</h1><p>Use skipwait.me from ChatGPT, Claude and your own tools. You stay in control of every referral.</p></main>`,
+    },
+    {
+      route: "/agents",
+      markup: `<main data-skipwait-snapshot="agents"><h1>Let your agent prepare a better referral</h1><p>Give your own AI assistant limited, expiring access. It may look up companies and prices, draft referrals, and with the send permission ask you to approve each send.</p></main>`,
+    },
+    {
+      route: "/connect-assistant",
+      markup: `<main data-skipwait-snapshot="connect-assistant"><h1>Choose what your assistant may do</h1><p>Check the permissions, the account and the return address before connecting.</p></main>`,
+    },
+    {
+      route: "/developer-console",
+      markup: `<main data-skipwait-snapshot="developer-console"><h1>Register an app</h1><p>Register your app, manage credentials and webhooks, and submit it for review to go live with a verified badge.</p></main>`,
+    },
+    {
+      route: "/alerts",
+      markup: `<main data-skipwait-snapshot="alerts"><h1>See what needs you.</h1><p>Replies, accepted referral requests and allowance updates land here once you sign in.</p><p>When a referrer replies or a new one opens at your alert companies, it lands here.</p></main>`,
+    },
+    {
+      route: "/referral-proof",
+      markup: `<main data-skipwait-snapshot="referral-proof"><h1>Share proof of a real referral.</h1><p>Both of you must agree before the link shows anything. Anyone with this link sees the company, role and date only.</p></main>`,
+    },
+    {
+      route: "/share-target",
+      markup: `<main data-skipwait-snapshot="share-target"><h1>That share didn't include a job link.</h1><p>Paste this link in the request form.</p></main>`,
+    },
+    {
+      route: "/groups/claim",
+      markup: `<main data-skipwait-snapshot="groups-claim"><h1>Claim the referral seat bought for you.</h1><p>A Group Plan buyer paid for a SkipWait referral seat for your email. Only you can claim it with your own account.</p><p>Claiming does not let anyone send a referral request for you.</p></main>`,
+    },
+    {
+      route: "/groups/permissions",
+      markup: `<main data-skipwait-snapshot="groups-permissions"><h1>Your Group Plan seats and proposals.</h1><p>A buyer can prepare referral proposals for you to review. They never see your documents or send anything until you approve each one.</p></main>`,
+    },
+    {
+      route: "/drives/new",
+      markup: `<main data-skipwait-snapshot="drives-new"><h1>Share the roles your team is hiring for.</h1><p>A public page with 1–10 roles at your own company, open for 30 days. No payment, bonus or guaranteed referral is offered.</p></main>`,
+    },
+    {
+      route: "/employer/billing",
+      markup: `<main data-skipwait-snapshot="employer-billing"><h1>Control what you spend.</h1><p>Top-ups pay for talent unlocks and sponsored roles. Your balance never expires.</p><p>Employers never buy referrals. Referrers are never paid.</p></main>`,
+    },
+    {
+      route: "/employer/opportunities",
+      markup: `<main data-skipwait-snapshot="employer-opportunities"><h1>Sponsor a role.</h1><p>A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.</p></main>`,
+    },
+    {
+      route: "/employer/talent",
+      markup: `<main data-skipwait-snapshot="employer-talent"><h1>Meet opt-in talent.</h1><p>Browse opt-in talent. Unlocking shows only the fields they chose to share, and they decide whether to respond.</p><p>No name or contact fields are listed; the headline is in this person's own words.</p></main>`,
+    },
+    // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
+    // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
+    {
+      route: "/queue",
+      markup: `<main data-skipwait-snapshot="queue"><h1>Help the right person get referred.</h1><p>Read one private referral request. Accept only when you can help through your company’s official process.</p><p>Requests for your company arrive here. Names and resumes stay hidden until you accept; passing is private and always okay.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/referrer-home">Referrer home</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+    },
+    {
+      route: "/referrer-home",
+      markup: `<main data-skipwait-snapshot="referrer-home"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
+    },
+    {
+      route: "/referrer-setup",
+      markup: `<main data-skipwait-snapshot="referrer-setup"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Choose the roles you can review and a monthly limit that fits your time.</p><p>Pick the areas and levels you can assess, a monthly request limit and whether to get new-request emails. Change or pause them at any time.</p><p><a href="/referrer-home">Referrer home</a> · <a href="/queue">Open referral queue</a> · <a href="/verify">Verify your work email</a> · <a href="/support">Support</a></p></main>`,
     },
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);
@@ -482,7 +674,10 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
     const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
-    const html = files ? withPagePreloads(template, files) : template;
+    // PERF-phone-budget-2500-next: route shells render goal pages (Instrument Sans), never the landing's
+    // SW Instrument Sans headline, so the landing font preloads only compete with the entry on a slow phone.
+    // The reveal waits for the four Instrument Sans weights, so the shell starts them with the HTML.
+    const html = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });

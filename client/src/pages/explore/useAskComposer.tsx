@@ -21,7 +21,7 @@ import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsProm
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
-import { useOnlineStatus } from "@/components/goal";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -681,7 +681,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const priceBlocked = quoteRequired && !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
-  const quoteLine = askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
+  const quoteLine = askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1), balanceUnavailable: quote ? quote.totalAvailable === null : false });
   const cost: AskCostLine = discoveredCompany
     ? askCostLine({ open: false, balance: null })
     : quoteState.status === "pending" || quoteFailed?.retrying

@@ -84,10 +84,11 @@ function heldBoard(nowMs: number, jobs: DiscoveredJob[], state: HeldBoard["state
 }
 
 function harness(options: {
-  view?: () => CompanySeoDirectoryView; source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
+  view?: () => CompanySeoDirectoryView; freshView?: () => CompanySeoDirectoryView; source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
   discover?: (query: string) => { companies: { name: string; domain: string }[]; degraded: boolean };
   board?: (nowMs: number) => HeldBoard; candidates?: () => Promise<Array<Record<string, unknown>>>; demandPeople?: number | Error;
   memory?: ReturnType<typeof memoryStore>; answerWaitMs?: number;
+  record?: (event: CompanySeoServiceDeps["record"] extends ((event: infer E) => void) | undefined ? E : never) => void;
 } = {}) {
   let clock = T0;
   const memory = options.memory ?? memoryStore();
@@ -103,6 +104,7 @@ function harness(options: {
   const deps: CompanySeoServiceDeps = {
     store: memory.store,
     loadDirectory: vi.fn(async () => (options.view ?? (() => directory()))()),
+    ...(options.freshView ? { loadDirectoryFresh: vi.fn(async () => options.freshView!()) } : {}),
     sources,
     presence: createCompanySeoPresence(candidates as never, () => clock),
     demand: createCompanySeoDemand(async companies => {
@@ -111,6 +113,7 @@ function harness(options: {
     }, true),
     now: () => clock,
     answerWaitMs: options.answerWaitMs ?? 2_000,
+    ...(options.record ? { record: options.record } : {}),
   };
   const service = createCompanySeoService(deps);
   return { service, memory, catalog, discover, lookupBoard, deps, setClock: (ms: number) => { clock = ms; }, at: () => clock };
@@ -146,11 +149,14 @@ describe("directory company documents", () => {
     expect(documentOf(await unverified.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "empty", sources: [] });
   });
 
-  it("a failing or stale catalogue source is unavailable (503), never a healthy empty list", async () => {
+  // COMPANY-seo-thin-page: the directory door answers its own unavailable page at 200, as the worldwide door has
+  // since 21 Dec. The document is still state "unavailable", indexable false and no-store, so a thin page is
+  // countable and cannot pass for a real one; only an unreadable directory is still a 503.
+  it("a failing or stale catalogue source answers its own unavailable page at 200, never a healthy empty list", async () => {
     for (const source of [greenhouseSource({ status: "failing" }), greenhouseSource({ lastFetchedAt: new Date(T0 - 6 * HOUR + 4 * MIN) }), greenhouseSource({ lastFetchedAt: null }), greenhouseSource({ provider: "workday" })]) {
       const h = harness({ source });
       const answer = await h.service.lookup(dir("cedar-labs"));
-      expect(answer).toMatchObject({ kind: "document", status: 503 });
+      expect(answer).toMatchObject({ kind: "document", status: 200 });
       expect(documentOf(answer)).toMatchObject({ state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false, name: "Cedar Labs" });
     }
   });
@@ -164,7 +170,7 @@ describe("directory company documents", () => {
     expect(JSON.stringify(doc)).not.toContain(CANARY);
     expect(ok.catalog.listJobs).not.toHaveBeenCalled();
     const failed = harness({ source: greenhouseSource({ provider: "ashby" }), jobs: stored, fresh: () => null });
-    expect(await failed.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 503 });
+    expect(await failed.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200, document: { state: "unavailable" } });
   });
 
   it("a failed refresh keeps the earlier successful evidence while it is still valid", async () => {
@@ -230,6 +236,25 @@ describe("directory company documents", () => {
     expect(h.memory.rows.size).toBe(0);
   });
 
+  it("P0-company-seo-still-current: a newly listed company resolved from the fresh directory publishes instead of being superseded by the stale cache", async () => {
+    const freshView = directory({ extra: [company(9, "new-co", "New Co")], domains: [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true), domain(9, "new-co.com", true)] });
+    let freshLoads = 0;
+    const h = harness({ view: () => directory(), freshView: () => { freshLoads += 1; return freshView; } });
+    const answer = await h.service.lookup(dir("new-co"));
+    expect(freshLoads).toBeGreaterThanOrEqual(1);
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
+    expect(documentOf(answer).state).not.toBe("not_found");
+    expect(documentOf(answer).state).not.toBe("unavailable");
+  });
+
+  it("P0-company-seo-directory-cache: still answers not_found when the fresh directory also lacks the company", async () => {
+    let freshLoads = 0;
+    const h = harness({ view: () => directory(), freshView: () => { freshLoads += 1; return directory(); } });
+    const answer = await h.service.lookup(dir("nobody-here"));
+    expect(freshLoads).toBe(1);
+    expect(answer).toMatchObject({ kind: "document", status: 404, document: { state: "not_found" } });
+  });
+
   it("re-resolves visibility on read: a company hidden after publishing is 404 and leaves the feed", async () => {
     const memory = memoryStore();
     const h = harness({ memory });
@@ -240,12 +265,12 @@ describe("directory company documents", () => {
     expect((await hidden.service.publications(null)).publications).toHaveLength(0);
   });
 
-  it("storage unavailable is an identified 503 with the sanitized document, never a crash or an empty list", async () => {
+  it("storage unavailable is the sanitized unavailable page at 200, never a crash or an empty list", async () => {
     const memory = memoryStore();
     memory.down(true);
     const h = harness({ memory });
     const answer = await h.service.lookup(dir("cedar-labs"));
-    expect(answer).toMatchObject({ status: 503, document: { state: "unavailable", name: "Cedar Labs" } });
+    expect(answer).toMatchObject({ status: 200, document: { state: "unavailable", name: "Cedar Labs" } });
     expect(JSON.stringify(answer)).not.toContain("ECONNREFUSED");
   });
 
@@ -264,7 +289,7 @@ describe("directory company documents", () => {
     expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200 });
     await settle();
     failing.setClock(T0 + 6 * HOUR);
-    expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 503, document: { state: "unavailable", jobs: [] } });
+    expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200, document: { state: "unavailable", jobs: [] } });
     expect((await failing.service.publications(null)).publications).toHaveLength(0);
   });
 
@@ -298,12 +323,12 @@ describe("worldwide company documents", () => {
     expect(h.memory.rows.size).toBe(0);
   });
 
-  it("degraded discovery or a degraded board is 503 unavailable, never 'none'", async () => {
+  it("degraded discovery or a degraded board is an unavailable page (200), never 'none'", async () => {
     const identity = harness({ discover: () => ({ companies: [], degraded: true }) });
-    expect(await identity.service.lookup(world("northwind.com"))).toMatchObject({ status: 503, document: { state: "unavailable", name: "northwind.com" } });
+    expect(await identity.service.lookup(world("northwind.com"))).toMatchObject({ status: 200, document: { state: "unavailable", name: "northwind.com" } });
     expect(identity.memory.rows.size).toBe(0);
     const board = harness({ board: nowMs => heldBoard(nowMs, [], "degraded") });
-    expect(await board.service.lookup(world("northwind.com"))).toMatchObject({ status: 503, document: { state: "unavailable", name: "Northwind Robotics" } });
+    expect(await board.service.lookup(world("northwind.com"))).toMatchObject({ status: 200, document: { state: "unavailable", name: "Northwind Robotics" } });
   });
 
   it("a company with no board is a healthy empty page; a removed board empties the next copy", async () => {
@@ -328,7 +353,7 @@ describe("worldwide company documents", () => {
 
   it("a never-supported provider (JobPosting pages, BambooHR) fails closed", async () => {
     const h = harness({ board: nowMs => ({ ...heldBoard(nowMs, [discoveredJob("1", { applyUrl: "https://northwind.com/jobs/1" })]), source: { provider: "schema", boardUrl: "https://northwind.com/careers" } }) });
-    expect(await h.service.lookup(world("northwind.com"))).toMatchObject({ status: 503 });
+    expect(await h.service.lookup(world("northwind.com"))).toMatchObject({ status: 200 });
   });
 
   it("a worldwide domain the directory owns redirects to its stored slug", async () => {
@@ -348,11 +373,24 @@ describe("worldwide company documents", () => {
     expect(await admitted.service.lookup(world("northwind.com"))).toEqual({ kind: "redirect", location: "/explore/northwind" });
   });
 
+  it("alerts once a domain's build has failed to converge three times in a row, never before", async () => {
+    const events: { event: string; outcome: string }[] = [];
+    const h = harness({ board: nowMs => heldBoard(nowMs, [], "degraded"), answerWaitMs: 20, record: event => events.push(event) });
+    const refreshes = () => events.filter(event => event.event === "refresh" && event.outcome === "error").length;
+    await h.service.lookup(world("northwind.com")); await settle();
+    await h.service.lookup(world("northwind.com")); await settle();
+    expect(refreshes()).toBe(0);
+    await h.service.lookup(world("northwind.com")); await settle();
+    expect(refreshes()).toBe(1);
+    await h.service.lookup(world("northwind.com")); await settle();
+    expect(refreshes()).toBe(1);
+  });
+
   it("caps cold identity checks per minute across all visitors", async () => {
     const h = harness();
     const service = createCompanySeoService({ ...h.deps, coldWorldwidePerMinute: 1 });
     expect(await service.lookup(world("northwind.com"))).toMatchObject({ status: 200 });
-    expect(await service.lookup(world("acme-widgets.com"))).toMatchObject({ status: 503 });
+    expect(await service.lookup(world("acme-widgets.com"))).toMatchObject({ status: 200 });
     expect(h.discover).toHaveBeenCalledTimes(1);
   });
 });
@@ -455,7 +493,7 @@ describe("page open", () => {
     const h = harness({ answerWaitMs: 40 });
     vi.mocked(h.catalog.getSource).mockImplementation(() => new Promise(() => {}));
     const answer = await h.service.lookup(dir("cedar-labs"));
-    expect(answer).toMatchObject({ kind: "document", status: 503 });
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
     expect(documentOf(answer)).toMatchObject({ state: "unavailable", name: "Cedar Labs", indexable: false });
     expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
   });

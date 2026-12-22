@@ -6,16 +6,12 @@
 import { FileText, Info, Lock } from "lucide-react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import {
-  GoalButton,
-  GoalDrawer,
-  GoalField,
-  GoalFieldError,
-  GoalNum,
-  GoalReasonInput,
-  GoalVerifiedMark,
-  GoalTextInput,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalDrawer } from "@/components/goal/GoalDrawer";
+import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/GoalField";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
+import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
@@ -223,10 +219,10 @@ export function AskDrawer(props: AskDrawerProps) {
   );
 
   return (
-    <GoalDrawer open={props.open} onOpenChange={props.onOpenChange} title={sent ? "Referral request sent" : "Request a referral"} context={props.context ?? undefined} closeLabel="Close" footer={footer}>
+    <GoalDrawer open={props.open} onOpenChange={props.onOpenChange} title={sent ? (sent.waitingForCoverage ? "Referral request saved" : "Referral request sent") : "Request a referral"} context={props.context ?? undefined} closeLabel="Close" footer={footer}>
       {sent ? (
         <div className="grid gap-2" role="status">
-          <p className="text-g-heading text-g-ink">Referral request sent to {sent.company}.</p>
+          <p className="text-g-heading text-g-ink">{sent.waitingForCoverage ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</p>
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
           <SentInviteOffer sent={sent} />

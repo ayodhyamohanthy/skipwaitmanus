@@ -31,11 +31,74 @@ export type CompanySeoRouteDeps = {
 
 const NO_STORE = "no-store";
 const RETRY_SECONDS = 60;
+/** A public lookup answers inside this or falls back: measured 2.3 to 7.1 seconds on 22 Dec 2026. */
+export const COMPANY_SEO_LOOKUP_DEADLINE_MS = 2_500;
+/** How long a document we already served may stand in for a lookup that ran past the deadline. */
+export const COMPANY_SEO_FALLBACK_MAX_AGE_MS = 5 * 60_000;
+/** The directory is a slow-moving public index; reading all of it on every lookup was the slowness. */
+export const COMPANY_SEO_DIRECTORY_TTL_MS = 60_000;
+
+/**
+ * The cache lifetime actually used: the constant above, unless COMPANY_SEO_DIRECTORY_TTL_MS says otherwise.
+ *
+ * Why the override exists (22 Dec 2026): the e2e journeys seed a company, a source and a catalogue job and then load
+ * that company's page in the same server process. With a 60-second cache the seeded slug was not in the cached
+ * directory view, so the page took the empty-source branch and `e2e/referral-title.e2e.ts` failed on a heading that
+ * could not exist yet - intermittently, depending on whether an earlier journey had already warmed the cache. The
+ * journeys run with the TTL at 0, which is the only value that makes a seeded row visible immediately. Production
+ * keeps the 60 seconds; an unreadable or negative value falls back to it rather than disabling the cache by accident.
+ */
+export function companySeoDirectoryTtlMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.COMPANY_SEO_DIRECTORY_TTL_MS;
+  if (raw === undefined || raw.trim() === "") return COMPANY_SEO_DIRECTORY_TTL_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : COMPANY_SEO_DIRECTORY_TTL_MS;
+}
+
+/**
+ * One cached, single-flight read of the directory. Every public lookup used to re-read every company and every
+ * domain before it could even resolve a slug, so a burst of crawler traffic multiplied that read by the number of
+ * requests and some of them took seconds. A failed refresh serves the last good copy rather than nothing.
+ */
+export function createCompanySeoDirectoryCache<T>(load: () => Promise<T>, options: { ttlMs?: number; now?: () => number } = {}) {
+  const ttlMs = options.ttlMs ?? companySeoDirectoryTtlMs();
+  const now = options.now ?? (() => Date.now());
+  let cached: { at: number; view: T } | null = null;
+  let inflight: Promise<T> | null = null;
+  return {
+    /** The cached view when it is fresh, otherwise one shared read. */
+    async read(): Promise<T> {
+      if (cached && now() - cached.at < ttlMs) return cached.view;
+      if (!inflight) {
+        inflight = (async () => {
+          try {
+            const view = await load();
+            cached = { at: now(), view };
+            return view;
+          } catch (error) {
+            if (cached) return cached.view;
+            throw error;
+          } finally {
+            inflight = null;
+          }
+        })();
+      }
+      return inflight;
+    },
+  };
+}
 
 function sendDocument(res: Response, status: 200 | 404 | 503, document: CompanySeoDocument, nowMs: number): void {
   if (status === 200) {
     const remaining = Math.floor((Date.parse(document.validUntil) - nowMs) / 1000);
-    res.set("Cache-Control", remaining > 0 ? `public, max-age=${Math.min(60, remaining)}` : NO_STORE);
+    // Cache the positive, never the negative (owner, 21 Dec 2026). A stale list of real jobs is still useful;
+    // an empty list is not a slower right answer, it is the wrong one, and it is the one that makes a seeker
+    // leave. Measured that evening on /explore/wiz: the first load right after the 19:30 sweep said "No listed
+    // jobs were found in the latest careers-source check" and a reload showed 18 jobs, because an empty
+    // document is a 200 and was cached like any other for up to a minute. An empty document is now never
+    // stored; it is rebuilt on every request against the source's own sync stamp.
+    const hasJobs = "jobs" in document && Array.isArray(document.jobs) && document.jobs.length > 0;
+    res.set("Cache-Control", hasJobs && remaining > 0 ? `public, max-age=${Math.min(60, remaining)}` : NO_STORE);
   } else {
     res.set("Cache-Control", NO_STORE);
     if (status === 503) setRetryAfter(res, RETRY_SECONDS);
@@ -61,19 +124,45 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
   const now = deps.now ?? (() => Date.now());
   const off = (res: Response) => res.status(404).set("Cache-Control", NO_STORE).json({ error: "Not found" });
 
+  // The last document this process served for a slug or domain. A lookup that runs past the deadline answers with
+  // it rather than with a 503, because a slightly older company page is still the right page and a 503 is not.
+  const lastServed = new Map<string, { status: 200 | 404; document: CompanySeoDocument; at: number }>();
+
   async function lookup(res: Response, candidate: unknown, route: string): Promise<void> {
     const parsed = companySeoLookupSchema.safeParse(candidate);
     if (!parsed.success) {
       sendDocument(res, 404, notFoundDocument(now()), now());
       return;
     }
+    const lookup = parsed.data satisfies CompanySeoLookup;
+    const key = lookup.kind === "directory" ? `directory:${lookup.slug}` : `worldwide:${lookup.domain}`;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_LOOKUP_DEADLINE_MS); });
+    let answer: CompanySeoAnswer | "deadline";
     try {
-      const answer = await deps.service().lookup(parsed.data satisfies CompanySeoLookup);
-      sendAnswer(res, answer, now());
+      answer = await Promise.race([deps.service().lookup(lookup), deadline]);
     } catch (error) {
       captureServerError(error, { route });
-      sendAnswer(res, { kind: "unreadable" }, now());
+      answer = { kind: "unreadable" };
+    } finally {
+      clearTimeout(timer);
     }
+    if (answer !== "deadline") {
+      if (answer.kind === "document" && (answer.status === 200 || answer.status === 404)) {
+        lastServed.set(key, { status: answer.status, document: answer.document, at: now() });
+        if (lastServed.size > 500) lastServed.delete(lastServed.keys().next().value as string);
+      }
+      sendAnswer(res, answer, now());
+      return;
+    }
+    // Past the deadline: serve what we last had for this exact page, marked so it is never cached as current.
+    const previous = lastServed.get(key);
+    if (previous && now() - previous.at <= COMPANY_SEO_FALLBACK_MAX_AGE_MS) {
+      res.set("Cache-Control", `public, max-age=${Math.min(30, Math.floor((COMPANY_SEO_FALLBACK_MAX_AGE_MS - (now() - previous.at)) / 1000))}`);
+      res.status(previous.status).json(previous.document);
+      return;
+    }
+    sendAnswer(res, { kind: "unreadable" }, now());
   }
 
   app.get("/api/company-seo/directory/:slug", async (req, res) => {
@@ -114,6 +203,7 @@ let defaultService: CompanySeoService | null = null;
 export function defaultCompanySeoService(): CompanySeoService {
   if (defaultService) return defaultService;
   let catalogPromise: Promise<JobCatalogStore> | null = null;
+  const directoryCache = createCompanySeoDirectoryCache(async () => loadCompanySeoDirectory(await resolveCompanySource()));
   const catalog = () => (catalogPromise ??= createDrizzleJobCatalogStore().catch((error: unknown) => { catalogPromise = null; throw error; }));
   const sources = createCompanySeoSources({
     catalog: {
@@ -130,7 +220,8 @@ export function defaultCompanySeoService(): CompanySeoService {
   });
   defaultService = createCompanySeoService({
     store: createMysqlCompanySeoStore(getDb),
-    loadDirectory: async () => loadCompanySeoDirectory(await resolveCompanySource()),
+    loadDirectory: directoryCache.read,
+    loadDirectoryFresh: async () => loadCompanySeoDirectory(await resolveCompanySource()),
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),

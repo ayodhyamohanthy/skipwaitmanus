@@ -91,8 +91,12 @@ describe("SignedInAs sidebar block", () => {
 describe("roleSwitchFor (two-role switch link)", () => {
   it("offers Go to referring off referrer surfaces and Go to asking on them", () => {
     expect(roleSwitchFor(true, "/explore")).toEqual({ href: "/referrer-home", label: "Go to referring" });
+    expect(roleSwitchFor(true, "/requests")).toEqual({ href: "/referrer-home", label: "Go to referring" });
+    expect(roleSwitchFor(true, "/plans")).toEqual({ href: "/referrer-home", label: "Go to referring" });
     expect(roleSwitchFor(true, "/referrer-home")).toEqual({ href: "/explore", label: "Go to asking" });
     expect(roleSwitchFor(true, "/inbox")).toEqual({ href: "/explore", label: "Go to asking" });
+    expect(roleSwitchFor(true, "/drives/new")).toEqual({ href: "/explore", label: "Go to asking" });
+    expect(roleSwitchFor(true, "/verified-history")).toEqual({ href: "/explore", label: "Go to asking" });
   });
 
   it("gives no switch link to a one-role person", () => {

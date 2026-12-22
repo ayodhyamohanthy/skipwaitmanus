@@ -9,6 +9,8 @@ import { adminCompanyCreateSchema } from "./companies";
 
 /** One import is one sitting: large enough for a country list, small enough to read on screen. */
 export const COMPANY_IMPORT_MAX_ROWS = 100;
+/** How many rows one apply request writes before it answers with the offset to continue from. */
+export const COMPANY_IMPORT_APPLY_CHUNK = 10;
 
 export const companyImportRowSchema = adminCompanyCreateSchema.extend({
   /** The employer's own page the admin read the name and domain on. Shown before anything is written. */
@@ -22,6 +24,12 @@ export const companyImportRequestSchema = z.strictObject({
   apply: z.boolean().default(false),
   /** The planHash the admin saw. Required when apply is true; a stale hash is refused. */
   planHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  /**
+   * COMPANY-import-chunked (owner, 21 Dec 2026): the apply writes a bounded slice per request and answers where it
+   * stopped, so a long list can never outlive the edge's own request limit and come back as a proxy error page
+   * instead of this route's JSON. 0 starts at the top; the client sends the nextOffset it was given.
+   */
+  offset: z.number().int().min(0).max(COMPANY_IMPORT_MAX_ROWS).default(0),
 });
 export type CompanyImportRequest = z.infer<typeof companyImportRequestSchema>;
 

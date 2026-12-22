@@ -9,6 +9,13 @@ declare global {
   interface Window {
     __COMMIT_HASH__?: string;
     __sentryTest?: () => boolean;
+    /**
+     * Set by our own headless QA walks before any page script runs (Playwright addInitScript). WEBAPP-2G was 1,747
+     * events from HeadlessChrome in a US datacenter hitting /plans and /profile, which is scripts/live-qa-signed-in.mjs
+     * on a six-hourly cron, not a person: our own checks were filing production errors. The marker keeps them out at
+     * the source, so a real user hitting the same failure still reports.
+     */
+    __swQaTraffic?: boolean;
   }
 }
 
@@ -136,6 +143,8 @@ export type ClientSentryTestOverrides = Pick<Sentry.BrowserOptions, "transport">
 
 export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
   if (initialized || typeof window === "undefined") return initialized;
+  // Our own QA walks mark the page before it boots; they never report as production user errors.
+  if (window.__swQaTraffic === true) return false;
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
   if (!dsn) return false;
   const origin = window.location.origin;

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { GoalNum } from "@/components/goal";
+import { GoalNum } from "@/components/goal/GoalNum";
 import { ReportBonusFigure } from "@/components/bonus/ReportBonusFigure";
 import { BONUS_PAGES } from "@/lib/flags";
 import { formatDay } from "@/lib/displayPrefs";

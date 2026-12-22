@@ -26,7 +26,10 @@ import {
   jobsResultsPageOffset,
   jobsResultsPagination,
   readJobsResultsUrl,
+  locatedJobsNoMatchSentence,
+  JOBS_RESULTS_URL_ERROR,
   JOB_SEARCH_QUERY_WORDS,
+  isBareJobSearchQuery,
   companyFirstRemoteQuery,
   isBareRemotePhrase,
   isRemoteJobsQuery,
@@ -365,6 +368,39 @@ describe("numbered jobs pages (JOBS-numbered-pages, D-612)", () => {
     expect(buildJobsResultsSearch(state.filters)).toBe("?q=stirpe&exact=1");
     expect(readJobsResultsUrl("?q=stirpe&exact=0").error).toBeTruthy();
   });
+
+  it("D-1029: reads and emits loc as a ranked place on /jobs links", () => {
+    const state = readJobsResultsUrl("?q=dev&loc=Bengaluru");
+    expect(state).toEqual({ filters: { q: "dev", loc: "Bengaluru" }, selectedId: null, page: 1, error: null });
+    expect(buildJobsResultsSearch({ q: "dev", loc: "Bengaluru" })).toBe("?q=dev&loc=Bengaluru");
+    expect(buildJobsResultsSearch(state.filters, state.selectedId, state.page)).toBe("?q=dev&loc=Bengaluru");
+    expect(readJobsResultsUrl("?q=dev&location=Bengaluru")).toEqual({ filters: { q: "dev", location: "Bengaluru" }, selectedId: null, page: 1, error: null });
+    expect(buildJobsResultsSearch({ q: "dev", location: "Bengaluru" })).toBe("?q=dev&location=Bengaluru");
+  });
+
+  it("D-1029: location wins over loc when both arrive and the canonical URL drops loc", () => {
+    const state = readJobsResultsUrl("?q=dev&location=India&loc=Bengaluru");
+    expect(state.error).toBeNull();
+    expect(state.filters).toEqual({ q: "dev", location: "India" });
+    expect(state.filters).not.toHaveProperty("loc");
+    expect(buildJobsResultsSearch(state.filters)).toBe("?q=dev&location=India");
+    expect(buildJobsResultsSearch({ q: "dev", location: "India", loc: "Bengaluru" })).toBe("?q=dev&location=India");
+    expect(readJobsResultsUrl("?q=dev&loc=Bengaluru&page=2").filters.loc).toBe("Bengaluru");
+    expect(buildJobsResultsSearch({ q: "dev", loc: "Bengaluru" }, null, 2)).toBe("?q=dev&loc=Bengaluru&page=2");
+  });
+
+  it("D-1029: rejects a repeated or over-long loc like any single filter", () => {
+    expect(readJobsResultsUrl("?q=dev&loc=India&loc=India").error).toBe(JOBS_RESULTS_URL_ERROR);
+    expect(readJobsResultsUrl(`?q=dev&loc=${"x".repeat(201)}`).error).toBe(JOBS_RESULTS_URL_ERROR);
+    expect(readJobsResultsUrl("?q=dev&loc=%20Bengaluru%20").filters.loc).toBe("Bengaluru");
+  });
+
+  it("D-1029: shares the located-jobs no-match sentence", () => {
+    expect(locatedJobsNoMatchSentence("India", 507, true)).toBe("No more jobs in India on this page. Here are jobs in other locations.");
+    expect(locatedJobsNoMatchSentence("India", 507, false)).toBe("No more jobs in India on this page.");
+    expect(locatedJobsNoMatchSentence("India", 0, true)).toBe("No matching jobs in India right now. Here are jobs in other locations.");
+    expect(locatedJobsNoMatchSentence("India", undefined, false)).toBe("No matching jobs in India right now.");
+  });
 });
 
 describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
@@ -475,6 +511,30 @@ describe("stripJobSearchWord (SEARCH-role-jobs-query, D-783)", () => {
 
   it.each(["jobs", "careers", "roles", "engineer", "  ", "", "   jobs   "])("leaves %j unchanged", query => {
     expect(stripJobSearchWord(query)).toBeNull();
+  });
+});
+
+describe("isBareJobSearchQuery (SEARCH-bare-jobs-query, D-955)", () => {
+  it.each([
+    "jobs", "vacancies", "openings", "positions", "roles", "hiring", "careers",
+    "job", "role", "opening", "position", "vacancy", "career",
+    "job openings", "open positions", "job vacancies", "open roles", "  Jobs  ",
+  ])("recognises %j as a bare job-search phrase", query => {
+    const words = isBareJobSearchQuery(query);
+    expect(words).not.toBeNull();
+    expect(words!.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    "engineer jobs", "data analyst roles", "jobs in bengaluru", "remote jobs", "stripe careers",
+    "jobs at stripe", "open", "jobs remote", "engineer", "", "  ", "jobs in", "openings engineer",
+  ])("leaves %j alone", query => {
+    expect(isBareJobSearchQuery(query)).toBeNull();
+  });
+
+  it("returns the typed words lowercased", () => {
+    expect(isBareJobSearchQuery("Job Openings")).toEqual(["job", "openings"]);
+    expect(isBareJobSearchQuery("Open Positions")).toEqual(["open", "positions"]);
   });
 });
 

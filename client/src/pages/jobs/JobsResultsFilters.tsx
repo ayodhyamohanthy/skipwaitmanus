@@ -204,7 +204,11 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
   const update = (key: "location" | "workMode" | "level" | "function" | "posted" | "employmentType" | "industry" | "sort", value: string) => {
     // Native selects carry strings; the shared URL boundary validates/narrows every value.
     const nextValue = key === "sort" && value === "newest" ? undefined : value || undefined;
-    const parsed = jobsResultsQuerySchema.safeParse({ ...filters, [key]: nextValue });
+    // D-1029: choosing or clearing the Location filter drops a ranked loc — one place meaning at a time.
+    const base = key === "location" && filters.loc !== undefined
+      ? (() => { const { loc: _loc, ...rest } = filters; return rest; })()
+      : filters;
+    const parsed = jobsResultsQuerySchema.safeParse({ ...base, [key]: nextValue });
     if (parsed.success) {
       const { offset: _offset, ...next } = parsed.data;
       onChange(next);

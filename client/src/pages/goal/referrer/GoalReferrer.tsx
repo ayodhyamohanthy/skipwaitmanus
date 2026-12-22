@@ -27,6 +27,8 @@ import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrer
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
+import { normalizeAlertDomain } from "@shared/alerts";
+import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { GoalOtpSignIn } from "./GoalOtpSignIn";
@@ -51,7 +53,7 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   return (
     <nav aria-label="Referrer workspace" className="flex flex-wrap gap-2">
       {WORKSPACE_LINKS.map(item => (
-        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
+        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`g-hit inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
       ))}
     </nav>
   );
@@ -79,12 +81,14 @@ function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
   );
 }
 
-/** The one commit for a signed-in account the server has not verified yet. */
-function GoalVerifyGate() {
+/** The one commit for a signed-in account the server has not verified yet. D-064: a coverage invite link keeps its banner and company context. */
+function GoalVerifyGate({ inviteCompany, inviteCode }: { inviteCompany?: string; inviteCode?: string }) {
+  const verifyHref = inviteCompany ? `/verify?company=${encodeURIComponent(inviteCompany)}` : "/verify";
   return (
     <section className="mt-6 max-w-[640px]">
-      <GoalNextStep reason="Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.">
-        <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+      {inviteCompany ? <div className="mb-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
+      <GoalNextStep reason="Confirm a company email with a one-time code to review the role and note before you choose. Your name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.">
+        <div className="mt-4"><GoalButton variant="primary" asChild><Link href={verifyHref}>Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
       </GoalNextStep>
     </section>
   );
@@ -124,14 +128,14 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={close}>
       <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8">
-        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
         <Kicker>REFERRER SETUP</Kicker>
         {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
         <div className="mt-5">
           <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
           <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email.</h2>
         </div>
-        <GoalOtpSignIn />
+        <GoalOtpSignIn inviteCode={inviteCode} />
       </section>
     </div>
   );
@@ -181,7 +185,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={onClose}>
       <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby={stepsOpen ? "goal-setup-title" : undefined} aria-label={stepsOpen ? undefined : "Referrer setup"} onClick={event => event.stopPropagation()}>
-        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
         {stepsOpen ? (
           <>
             <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>
@@ -338,6 +342,9 @@ export default function GoalReferrer() {
   const verified = access.status === "verified";
   const inviteCompany = params.get("company")?.trim().toLowerCase() || "";
   const inviteCode = params.get("invite")?.trim() || "";
+  // D-064: the signed-in unverified gate only trusts a real company domain and a bounded invite code.
+  const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
+  const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
@@ -367,6 +374,11 @@ export default function GoalReferrer() {
     if (isLoaded !== false && !isSignedIn && !signInDismissed && view !== "setup") setSignInOpen(true);
   }, [isLoaded, isSignedIn, signInDismissed, view]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
+  // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
+  useEffect(() => {
+    if (typeof window === "undefined" || !isSignedIn || access.status !== "unverified" || !safeInviteCode) return;
+    try { window.sessionStorage.setItem(coverageInviteSessionKey, safeInviteCode); } catch { /* storage is best effort; the link still carries the company */ }
+  }, [isSignedIn, access.status, safeInviteCode]);
 
   const companyFetch = async (path: string, init?: RequestInit) => {
     const token = await getToken();
@@ -385,7 +397,7 @@ export default function GoalReferrer() {
     void companyFetch("/api/company-referrals/verify-work-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: employeeSignInEmail, inviteCode: savedInviteCode || undefined }) }).then(payload => {
       if (!active) return;
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
-      if (payload.reward?.rewarded) setCoverageRewardMessage("You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.");
+      if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
@@ -455,7 +467,7 @@ export default function GoalReferrer() {
     if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
-    if (access.status === "unverified") return <GoalVerifyGate />;
+    if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
     return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
@@ -473,7 +485,7 @@ export default function GoalReferrer() {
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
         <GoalWorkspaceNav view={view} />
-        <Link href="/referrer/impact" className="inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+        <Link href="/referrer/impact" className="g-hit inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
       </div>
       {workspace}
       {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
