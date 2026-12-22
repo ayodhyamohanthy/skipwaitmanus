@@ -399,11 +399,13 @@ export function publicSnapshots(): PublicSnapshot[] {
 }
 
 /**
- * QUALITY-public-agent-read (D-528, D-443): the six private entry pages get
- * their own plain HTML too — title, canonical, h1, facts and matching JSON-LD —
- * so a fetch without JavaScript reads the page it asked for. The build adds
- * `noindex, follow` and the sitemap leaves them out, so they stay out of the
- * public index.
+ * QUALITY-public-agent-read (D-528, D-443): the private entry pages get their own
+ * plain HTML too — title, canonical, h1, facts and matching JSON-LD — so a fetch
+ * without JavaScript reads the page it asked for. The build adds `noindex, follow`
+ * and the sitemap leaves them out, so they stay out of the public index.
+ * QUALITY-newer-routes-identity (D-1054) adds the four released entry routes that
+ * were added after the first set: /company/claim, /circles, /referrer/find-candidates
+ * and /referrer/wall-link.
  */
 export function entrySnapshots(): PublicSnapshot[] {
   return [
@@ -430,6 +432,24 @@ export function entrySnapshots(): PublicSnapshot[] {
     {
       route: "/offline",
       markup: `<main data-skipwait-snapshot="offline"><h1>You're offline.</h1><p>Your drafts are saved on this device. Send them when you're back online.</p><p>Reconnect, then try again. Nothing is sent while you're offline.</p><p><a href="/">Home</a> · <a href="/support">Support</a> · <a href="/app-states">App states</a> · <a href="/jobs">Browse roles</a></p></main>`,
+    },
+    // QUALITY-newer-routes-identity (D-1054): the four released entry routes added after QUALITY-public-agent-read.
+    // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
+    {
+      route: "/company/claim",
+      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral asks for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: asks answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
+    },
+    {
+      route: "/circles",
+      markup: `<main data-skipwait-snapshot="circles"><h1>Get referred by people you already know in your circle.</h1><p>Aggregate only · Members never see who works where or who is job-hunting. Your own employer is never shown to you.</p><p>Anyone signed in can create a circle for alumni, a cohort, friends or a laid-off team, or join one with its invite link. Up to 500 members.</p><ul><li>Members see only aggregate company coverage and how many people are asking — never who works where or who is job-hunting.</li><li>Your own employer is left out of what you see. SkipWait never messages anyone; you copy the invite and send it yourself.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/sign-in">Sign in</a> · <a href="/verify">Verify your work email</a></p></main>`,
+    },
+    {
+      route: "/referrer/find-candidates",
+      markup: `<main data-skipwait-snapshot="referrer-find-candidates"><h1>Find people who want a referral at your company.</h1><p>People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p><p>Verified employees at the company filter by role or title, job function, level, skills, years of experience, location and maximum notice period, then send one interest for a role they can refer for at their company.</p><p>Sending an interest is free and promises nothing; the candidate decides. At most 5 interests a day, one live interest per candidate, and an unanswered interest expires after 7 days.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/verify">Verify your work email</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+    },
+    {
+      route: "/referrer/wall-link",
+      markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);
