@@ -57,6 +57,8 @@ demand rows, and `ADMIN-flow-health-coverage` (D-610) fixed the coverage-gaps ve
   `availableReferrers: 0` and `pausedOrFull: 1` in the demand row and in the rendered table, and
   that an available referrer shows `availableReferrers: 1`; keep the existing demand, coverage and
   summary tests green.
+- **`client/src/pages/adminFlowHealth.test.tsx`**: add the two new fields to its baseline demand
+  fixture so the shared schema still parses the legacy page's answer.
 - **This packet** and **`docs/plans/tasks/1369-ADMIN-demand-available.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
