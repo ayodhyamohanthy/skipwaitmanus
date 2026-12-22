@@ -164,4 +164,4 @@ Growth loop: L4, the existing employee request-inbox journey; no new instrumenta
 
 ## Status
 
-- `REFER-verify-gate-copy`: todo — `new-provider-6/gpt-6.1-sol · a629` — 2026-12-22 — branch `agent/queue/refer-verify-gate-copy-seeker-20261222` (uncreated) — docs-only reopening under D-1022; remaining seeker-subject correction not built; live runtime acceptance unverified.
+- `REFER-verify-gate-copy`: in progress — `GPT-6.1 Sol · 4a8a` — 2026-12-22 — branch `agent/queue/refer-verify-gate-copy-seeker-20261222` — red-first reproduced; focused 5 files/51 tests, typecheck, token audit, migration lint and deploy-trigger check pass; build/full suite/live acceptance unverified.
