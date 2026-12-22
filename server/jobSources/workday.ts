@@ -189,6 +189,9 @@ export async function fetchWorkdayJobBoard(
     const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, page * WORKDAY_PAGE_SIZE), {
       allowedHost: [target.host], fetchImpl: opts.fetchImpl,
     });
+    // A 304 cannot happen here (the search POST sends no validator), but the result type allows it and the payload
+    // must not be read off it. The flag, not the key, is what distinguishes the two shapes.
+    if (read.ok && read.notModified) return page === 0 ? { ok: false, reason: "http_error", status: 304 } : { ok: true, notModified: false, jobs, bytes, etag: null };
     if (!read.ok) {
       // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
       if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) {
