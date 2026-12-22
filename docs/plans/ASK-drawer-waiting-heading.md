@@ -96,4 +96,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- ASK-drawer-waiting-heading: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- ASK-drawer-waiting-heading: done — a81eddf4c — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/ask-drawer-waiting-heading. `client/src/pages/explore/AskDrawer.tsx` now uses the saved wording when `sent.waitingForCoverage` is true (title `Referral request saved`, heading `Referral request saved for {sent.company}.`) and keeps `Referral request sent` / `Referral request sent to {sent.company}.` for a delivered request; detail line, `SentInviteOffer`, `RequestShareSheet`, `Track this request` and every other state unchanged. Red-first `client/src/pages/explore/askDrawer.invite.test.tsx` failed on the old waiting copy before the change and passes 2/2 after; related ask/drawer suites 170/172 (the one failure, `jobAsk.test.tsx` BUG-3729 expectedCost, also fails on main and is unrelated). `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green; required CI on the exact head pending. Live check after deploy pending.

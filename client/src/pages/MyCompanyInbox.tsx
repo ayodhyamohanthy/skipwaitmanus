@@ -521,8 +521,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       ] as (ReactNode | null)[]).filter(entry => entry !== null) as ReactNode[]}
       phoneBack={{ href: "/queue", label: "Referral queue" }}
       phonePosition={<GoalNum>{index + 1} / {count}</GoalNum>}
+      dockPlacement="start"
       dock={item.status === "pending" ? (
-        <section aria-labelledby="queue-decision-next-step" className="m-3 border border-g-hairline px-3 py-3 gdesk:m-4 gdesk:px-4">
+        <section aria-labelledby="queue-decision-next-step" className="border border-g-hairline px-3 py-3 gdesk:px-4">
           <h2 id="queue-decision-next-step" className="mb-3 text-g-heading text-g-ink">Your next step</h2>
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>

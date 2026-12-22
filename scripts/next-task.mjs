@@ -1670,7 +1670,7 @@ async function state({ withRelease = false } = {}) {
     const count = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
-  const branches = loadBranches(effectiveDoc.tasks);
+  let branches = loadBranches(effectiveDoc.tasks);
   // PICKER-empty-landing: a branch still at the head of an empty landing reached main without landing anything.
   for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
   const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
@@ -1687,6 +1687,15 @@ async function state({ withRelease = false } = {}) {
   // D-548: bug issues read their own branch's PR state and merged-fix evidence; a proven post-fix QA failure moves
   // the issue to a fresh round branch so a closed superseded carrier is never reopened or pushed to.
   const bugDoc = { ...effectiveDoc, tasks: await augmentBugIssueTasks({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts }) };
+  // PICKER-bug-round-branch-claim (D-512, D-548): augmentBugIssueTasks moves a fresh round issue from its base
+  // branch to agent/bug/<n>-r<k>-<slug> after the branch map was loaded from the pre-augment task list. Reload the
+  // branch facts when the augmented list names a branch the map has not read: without them the round branch's
+  // claim, tip and markers were invisible, so an active claim read as no claim and every session's claim push
+  // failed non-fast-forward six times, jamming the queue on the first open fresh-round issue.
+  if (bugDoc.tasks.some(task => typeof task?.branch === "string" && !branches.has(task.branch))) {
+    branches = loadBranches(bugDoc.tasks);
+    for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
+  }
   const landedEvidence = await landedEvidenceFor(bugDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
