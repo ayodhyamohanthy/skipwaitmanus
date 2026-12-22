@@ -30,6 +30,8 @@ import { createReferralCircleStore, type ReferralCircleStore } from "./referralC
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
 import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
+import { createAtsProofService } from "./atsReferralProof";
+import { ATS_RECEIPT_PROOF_ENABLED } from "../shared/atsReferralProof";
 import { createVouchEvidenceStore } from "./vouchEvidenceStore";
 import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
 import { getAlertChannelsStore } from "./alertChannelsStore";
@@ -249,7 +251,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -286,6 +288,7 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     return atsService;
   };
   const atsActor = (userId: number): AtsActor => ({ userId, role: "user" });
+  const atsProofService = createAtsProofService();
   const requireVouchStore = async () => createVouchEvidenceStore(await requireDb());
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
@@ -528,6 +531,18 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       get: async (userId, requestId) => requireAtsService().getSeekerConsent(atsActor(userId), requestId),
       approve: async (userId, requestId, input) => requireAtsService().approveSeekerConsent(atsActor(userId), requestId, input),
       withdraw: async (userId, requestId) => requireAtsService().withdrawSeekerConsent(atsActor(userId), requestId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-ats-proof: the person's own ATS receipt proof through the
+     * same receipt service the person's /api/company-referrals/:requestId/ats-proof
+     * routes call, always on the grant owner's user id; owner scope, block check,
+     * accepted-request rule, verifier, digest uniqueness and four-field record stay
+     * single-sourced in the service.
+     */
+    atsProof: {
+      enabled: () => ATS_RECEIPT_PROOF_ENABLED,
+      status: async (userId, requestId) => atsProofService.status(userId, requestId),
+      upload: async (userId, requestId, bytes) => atsProofService.upload(userId, requestId, bytes),
     },
     /**
      * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past

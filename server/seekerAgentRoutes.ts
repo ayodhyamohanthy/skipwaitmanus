@@ -143,6 +143,8 @@ import {
 } from "../shared/landedJourney";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
 import { AtsSubmitError, atsConsentInputSchema, type AtsSeekerConsentView } from "./atsEmployerSubmit";
+import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
+import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
 import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
@@ -573,6 +575,19 @@ export type SeekerAgentRouteDeps = {
     get: (userId: number, requestId: number) => Promise<AtsSeekerConsentView>;
     approve: (userId: number, requestId: number, input: { approvedFields: string[] }) => Promise<AtsSeekerConsentView>;
     withdraw: (userId: number, requestId: number) => Promise<AtsSeekerConsentView>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-ats-proof: the person's own ATS receipt proof through
+   * the same receipt service the person's /api/company-referrals/:requestId/ats-proof
+   * routes call, always on the grant owner's user id; owner scope, block check,
+   * accepted-request rule, verifier, digest uniqueness and four-field record stay
+   * single-sourced. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to ATS_RECEIPT_PROOF_ENABLED.
+   */
+  atsProof?: {
+    enabled?: () => boolean;
+    status: (userId: number, requestId: number) => Promise<AtsReferralProofStatus>;
+    upload: (userId: number, requestId: number, bytes: Uint8Array) => Promise<AtsProofUploadResult>;
   };
   /**
    * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
@@ -3687,6 +3702,107 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
       return atsConsentError(res, error);
+    }
+  });
+
+  // ---- D-443 (2), AGENT-ACT-ats-proof: the seeker's own ATS receipt proof ----
+  // The same receipt service the person's /api/company-referrals/:requestId/ats-proof routes call,
+  // always on the grant owner's user id. Any live grant may read the status view; uploading the
+  // original .eml needs the existing `send` scope. Off (either switch) answers 404 before identity,
+  // parse or service work. Audit detail names only the request id and outcome/state or refusal
+  // reason — never the raw email bytes, addresses, URLs, headers or signatures.
+  const atsProofOn = () => (deps.atsProof?.enabled ? deps.atsProof.enabled() : ATS_RECEIPT_PROOF_ENABLED);
+  const atsProofLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const atsProofUnavailable = "This is unavailable right now. Try again shortly.";
+  const atsProofRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+  const atsProofGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled() || !atsProofOn()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const atsProofParser = (req: Request, res: Response, next: NextFunction) => {
+    const parser = express.raw({ type: () => true, limit: MAX_ATS_RECEIPT_BYTES });
+    parser(req, res, error => {
+      if (!error) return next();
+      const tooLarge = typeof error === "object" && error !== null && "type" in error && (error as { type?: unknown }).type === "entity.too.large";
+      return noStore(res).status(tooLarge ? 413 : 400).json({ error: tooLarge ? "That email is too large" : "Upload an ATS email receipt (.eml)" });
+    });
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/ats-proof", atsProofLimit, async (req, res) => {
+    const action = "agent.ats_proof_status";
+    if (!deps.enabled() || !atsProofOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = atsProofRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral request" });
+    }
+    if (!deps.atsProof) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: atsProofUnavailable });
+    }
+    try {
+      const status = atsReferralProofStatusSchema.parse(await deps.atsProof.status(grant.userId, requestId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId} ${status.state}` });
+      return noStore(res).status(200).json(status);
+    } catch (error) {
+      if (error instanceof AtsProofServiceError && error.status < 500) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: atsProofUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-proof", atsProofLimit, atsProofGate, atsProofParser, async (req, res) => {
+    const action = "agent.ats_proof_upload";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.atsProofScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.atsProofScope });
+    }
+    const requestId = atsProofRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral request" });
+    }
+    const body: unknown = req.body;
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid email" });
+      return noStore(res).status(400).json({ error: "Upload an ATS email receipt (.eml)" });
+    }
+    if (body.length > MAX_ATS_RECEIPT_BYTES) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "email too large" });
+      return noStore(res).status(413).json({ error: "That email is too large" });
+    }
+    if (!deps.atsProof) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: atsProofUnavailable });
+    }
+    try {
+      const result = await deps.atsProof.upload(grant.userId, requestId, body);
+      if (result.outcome === "verified") {
+        const status = atsReferralProofStatusSchema.parse(result.status);
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId} ${status.state}` });
+        return noStore(res).status(200).json(status);
+      }
+      if (result.outcome === "refusal") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: result.status === 503 ? "failure" : "denied", detail: `request ${requestId} ${result.reason}` });
+        return noStore(res).status(result.status).json({ verified: false, reason: result.reason });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: result.status >= 500 ? "failure" : "denied", detail: `request ${requestId}` });
+      return noStore(res).status(result.status).json({ error: result.error });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: atsProofUnavailable });
     }
   });
 
