@@ -36418,6 +36418,24 @@
         "docs/plans/CI-deploy-head-move.md"
       ],
       "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+    },
+    {
+      "id": "FIX-e2e-job-link-locator",
+      "title": "Red main: the reasons-coach e2e resolves the composer's Job link field unambiguously (#4808 e2e shard 1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-e2e-job-link-locator.md",
+      "tier": 2,
+      "lane": "fix-e2e-job-link-locator",
+      "branch": "agent/queue/FIX-e2e-job-link-locator",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "e2e/reasons-coach.e2e.ts",
+        "docs/plans/FIX-e2e-job-link-locator.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CI run 51184564051 e2e shard 1 failed on both open PRs at e2e/reasons-coach.e2e.ts:273: getByLabel('Job link') resolves to 2 elements because /explore's search box is labelled 'Job title, company or job link' and Playwright matches substrings. Test-only fix: anchor the composer label at the start. No product, price, money, login or copy change."
     }
   ]
 }
