@@ -35700,6 +35700,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-PENDING CEO review (D-515 stand-in, seeker journey dialog accessibility; D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): five seeker dialog triggers carry no aria-haspopup=\"dialog\" and no aria-expanded while opening a dialog or sheet: RequestShareSheet.tsx:163 Share this request opens Dialog.Root open={open} at :165; AskInviteSheet.tsx:113,117 Link active / Invite someone you know open Dialog.Root open={open} at :121; CoverageInviteSheet.tsx:63 Invite a colleague at {companyName} opens Dialog.Root open={open} at :65; OutcomePanel.tsx:287,290 Correct / Record outcome open GoalSheet open at :306; OpenToReferralsPrompt.tsx:471 Choose companies and roles opens Dialog.Root open={editorOpen} at :475. The same pattern is already announced in GoalDecisionBar.tsx:59 (aria-haspopup=\"dialog\"), ReferrerConversation.tsx:270 (aria-haspopup=\"dialog\" aria-expanded={confirm === \"pass\"}) and MyCompanyInbox.tsx Accept & connect (aria-expanded/aria-controls); the referrer queue Pass privately button is the same gap registered as REFER-queue-pass-button-dialog-state (D-1048/D-1051, PR #4481). Fix per packet docs/plans/SEEKER-dialog-trigger-state.md: add aria-haspopup=\"dialog\" and aria-expanded={open} (or the component's open state) to the five trigger buttons, keeping labels, click handlers, sheets and every other behaviour unchanged; red-first tests in RequestShareSheet.test.tsx, myRequests.invite.test.tsx, coverageInviteSheet.test.tsx, outcomePanel.test.tsx and openToReferralsPrompt.test.tsx asserting aria-haspopup=\"dialog\" and aria-expanded false before opening and true while open. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SEEKER-dialog-trigger-state.md."
+    },
+    {
+      "id": "REFER-signin-touch-targets",
+      "title": "The referrer sign-in surfaces' disclosure summaries and the /referrer dialog's close button are below the 44x44 phone target rule: the five employer-rules points and How it works are 20px tall and the close button is 32x32 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-signin-touch-targets.md",
+      "tier": 2,
+      "lane": "refer-signin-touch-targets",
+      "branch": "agent/queue/refer-signin-touch-targets",
+      "status": "todo",
+      "syncedTo": "D-1078",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/refer/ReferrerFears.tsx",
+        "client/src/components/refer/ReferDoorBand.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx",
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "docs/plans/REFER-signin-touch-targets.md",
+        "docs/plans/tasks/1373-REFER-signin-touch-targets.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey sign-in; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web d4bf1111f, API 62eec4c47), Playwright on https://skipwait.me/referrer signed out with the auto-opened dialog: at 390x844 the close button is 32x32 (top 37), the How it works summary is 93x20 (top 260), the five employer-rules summaries are 274x20 (tops 513, 557, 601, 645, 709) and Sign in with password instead is 184x20 (top 854); at 320x568 the close button is 32x32 (top 37), How it works is 93x20 (top 285), the five summaries are 204x20/40 (tops 580, 624, 668, 732, 796) and Sign in with password instead is 184x20 (top 941); on /sign-in?intent=referrer&returnTo=%2Fqueue at 390 the five summaries are 332x20 and Sign in with password instead 184x20 (320: 262x20/40); on /refer at 390 the five band summaries are 316x20 (320: 246x20/40). Code read (main 0d3961778): client/src/pages/goal/referrer/GoalReferrer.tsx:131 and :188 close buttons h-8 w-8 (32x32); client/src/pages/goal/referrer/GoalOtpSignIn.tsx:142 How it works summary, :159 Not you? Forget this email, :162 Sign in with password instead (20px tall); client/src/components/refer/ReferrerFears.tsx:33 and client/src/components/refer/ReferDoorBand.tsx:34 summaries (20px tall); the repo's 44px mechanisms are GoalIconButton (max-gdesk:size-11, GoalIconButton.tsx:27), GoalButton (max-gdesk:h-11, GoalButton.tsx:54) and .g-hit (client/src/index.css:406,473-474, --g-touch: 44px), none of which these controls carry. No open row or PR covers it: REFER-signin-dialog-close-label (D-1053, PR #4539) is the close button aria-label; REFER-signin-dialog-phone-action (D-1078) is the phone fold of Send my code; REFER-door-referrer-pages (D-973, PR #4198) is the /refer door routing; REFER-door-remaining-entries (D-1017, PR #4452) is the remaining door entries; REFER-fears-signin (D-511) is the fears copy; AUTH-referrer-passkey-surfaces (D-817) is the passkey order; REFER-password-reset-intent (D-PENDING) is the reset intent; no row references DEVICE_PRINCIPLES or 44x44. Fix per packet docs/plans/REFER-signin-touch-targets.md: give the ReferrerFearsMarks and ReferDoorBand summaries a 44px-tall phone target (flex min-h-11 items-center or g-hit); give GoalOtpSignIn's How it works summary and the two text buttons min-h-11 inline-flex items-center; give the two GoalReferrer dialog close buttons max-gdesk:h-11 max-gdesk:w-11 (or GoalIconButton); red-first test pinning the phone target classes; 320/390 captures and measured rects showing every target >= 44x44. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REFER-signin-touch-targets.md."
     }
   ]
 }
