@@ -36108,7 +36108,7 @@
       "tier": 2,
       "lane": "ask-role-title-slogan",
       "branch": "agent/queue/ask-role-title-slogan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1104",
       "dependsOn": [],
       "epic": "ROADMAP",
