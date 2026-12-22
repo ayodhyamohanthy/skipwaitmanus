@@ -362,7 +362,8 @@ describe("planVerification", () => {
       const webFailed = run({ id: 32, head_sha: NEW, conclusion: "failure", run_started_at: "2026-10-30T06:01:00Z" });
       const movedTag = `${NEW}\trefs/tags/api-runtime\n`;
       const runs = [prevWeb, apiOk, webFailed];
-      expect(planVerification({ event: "workflow_run", trigger: apiOk, runs, apiTagOutput: movedTag })).toMatchObject({ action: "verify", statusSha: NEW, webSha: WEB, apiSha: NEW });
+      // REL-web-target-verify: release/verified goes on the deployed web SHA (WEB), not the API run's head.
+      expect(planVerification({ event: "workflow_run", trigger: apiOk, runs, apiTagOutput: movedTag })).toMatchObject({ action: "verify", statusSha: WEB, webSha: WEB, apiSha: NEW });
       const fromWeb = planVerification({ event: "workflow_run", trigger: webFailed, runs, apiTagOutput: movedTag });
       expect(fromWeb).toMatchObject({ action: "verify", statusSha: null, webSha: WEB, apiSha: NEW });
       expect(incidentShaFor(fromWeb)).toBe(WEB);
