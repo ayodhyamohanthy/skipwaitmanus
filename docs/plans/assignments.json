@@ -34825,7 +34825,7 @@
       "tier": 2,
       "lane": "refer-pass-reason-stale-pick",
       "branch": "agent/queue/refer-pass-reason-stale-pick",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1021",
       "dependsOn": [],
       "epic": "ROADMAP",
