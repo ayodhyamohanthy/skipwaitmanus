@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { readApiJson } from "@/lib/apiResponse";
 import { BEST_BETS_ENABLED, BEST_BETS_PATH, bestBetsResponseSchema, type BestBet } from "@shared/bestBets";
 

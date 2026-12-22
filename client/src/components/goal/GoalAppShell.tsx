@@ -8,7 +8,6 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { ReferrerFindNudge } from "@/components/continuity/ReferrerFindNudge";
 import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
@@ -21,6 +20,9 @@ import type { GoalNavId } from "./nav";
 const AccountMenu = lazy(() => import("@/components/AccountMenu").then(module => ({ default: module.AccountMenu })));
 const SignedInWelcome = lazy(() => import("./SignedInWelcome").then(module => ({ default: module.SignedInWelcome })));
 const PasskeyAddOffer = lazy(() => import("./GoalPasskeySignIn").then(module => ({ default: module.PasskeyAddOffer })));
+// PERF-phone-budget-2500-next: the referrer continuity nudge (and its API) is only for discovery entry, so it
+// loads on demand instead of sitting in every page's route graph.
+const ReferrerFindNudge = lazy(() => import("@/components/continuity/ReferrerFindNudge").then(module => ({ default: module.ReferrerFindNudge })));
 
 export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = active === "queue", children }: { active: GoalNavId; pageTitle: string; drawer?: ReactNode; referrerSurface?: boolean; children: ReactNode }) {
   const [path] = useLocation();
@@ -79,7 +81,7 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       drawer={drawer}
     >
       <GoalLanguageConsent />
-      {onFindEntry ? <ReferrerFindNudge /> : null}
+      {onFindEntry ? <Suspense fallback={null}><ReferrerFindNudge /></Suspense> : null}
       {/* D-437 (3): once per device, a signed-in seeker with no passkey is offered one, whatever way they signed in. */}
       {isLoaded && isSignedIn && access.status === "unverified" ? <Suspense fallback={null}><PasskeyAddOffer seeker /></Suspense> : null}
       {children}
