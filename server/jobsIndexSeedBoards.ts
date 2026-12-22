@@ -2853,11 +2853,34 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_STORESIGNAL: readonly JobsIndexSeedBoardEntr
   { name: "Charles River Associates", domain: "crai.com", board: { provider: "greenhouse", token: "charlesriverassociates" } },
 ];
 
+// JOBS-index-seed-boards-5 (23 Dec 2026): fifteen India-hiring boards found by the free path - site-restricted searches
+// over the three board hosts themselves, then each board read through its public feed. No Firecrawl credit was spent
+// and no paid tier was needed: the board is the page and its feed is public JSON. Each entry passed the D-424 (3) proof
+// at check time (createBoardProof over the recorded board), and a board that stops listing drops out by itself.
+const JOBS_INDEX_SEED_BOARD_ENTRIES_BATCH5: readonly JobsIndexSeedBoardEntry[] = [
+  { name: "Insurity", domain: "insurity.com", board: { provider: "greenhouse", token: "insurityindia" } },
+  { name: "VML Enterprise Solutions", domain: "vml.com", board: { provider: "greenhouse", token: "vmlenterprisesolutions" } },
+  { name: "Karya", domain: "karya.in", board: { provider: "greenhouse", token: "karya" } },
+  { name: "Tide", domain: "tide.co", board: { provider: "greenhouse", token: "tide" } },
+  { name: "Energy Exemplar", domain: "energyexemplar.com", board: { provider: "greenhouse", token: "energyexemplarllc" } },
+  { name: "Onit", domain: "onit.com", board: { provider: "lever", token: "onit" } },
+  { name: "Ethernovia", domain: "ethernovia.com", board: { provider: "greenhouse", token: "ethernovia" } },
+  { name: "Sumo Logic", domain: "sumologic.com", board: { provider: "greenhouse", token: "sumologic" } },
+  { name: "Graviton Research Capital", domain: "gravitonresearch.com", board: { provider: "greenhouse", token: "gravitonresearchcapital" } },
+  { name: "The Knot Worldwide", domain: "theknotww.com", board: { provider: "greenhouse", token: "theknotworldwide" } },
+  { name: "Definitive Healthcare", domain: "definitivehc.com", board: { provider: "greenhouse", token: "definitivehcindia" } },
+  { name: "WPP Media", domain: "wppmedia.com", board: { provider: "greenhouse", token: "wppmedia" } },
+  { name: "Nexla", domain: "nexla.com", board: { provider: "greenhouse", token: "nexla" } },
+  { name: "KRAFTON India", domain: "krafton.com", board: { provider: "greenhouse", token: "kraftonindia" } },
+  { name: "AI Access Initiative (2AI)", domain: "aiaccessinitiative.org", board: { provider: "greenhouse", token: "aiaccessinitiative2ai" } },
+];
+
 export const JOBS_INDEX_SEED_BOARD_ENTRIES: readonly JobsIndexSeedBoardEntry[] = [
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA,
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_BASE,
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_COMMON_CRAWL,
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_STORESIGNAL,
+  ...JOBS_INDEX_SEED_BOARD_ENTRIES_BATCH5,
 ];
 
 /** Each recorded board by the company's official domain. */
