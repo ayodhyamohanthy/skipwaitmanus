@@ -6,13 +6,14 @@ import {
   SNAPSHOT_CACHE_LABEL,
   SNAPSHOT_MAX_AGE_MS,
   SNAPSHOT_STORED_AT_HEADER,
+  directorySnapshotKey,
   parseSnapshotCountries,
   snapshotAge,
   snapshotHeaders,
   snapshotKey,
   snapshotUsable,
 } from "./pageSnapshots";
-import { servePageSnapshot, storePageSnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
+import { servePageSnapshot, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
 import { EMPTY_JOBS_RESULTS_FACETS } from "./jobsResults";
 
 const NOW = Date.parse("2026-12-20T06:00:00.000Z");
@@ -195,5 +196,60 @@ describe("rejecting an empty or invalid body (P0-jobs-snapshot-empty-body)", () 
       await expect(storePageSnapshot(request, new Response(body, { status: 200 }), { store: s, buildId: "b1", now: () => NOW })).resolves.toBe(false);
     }
     expect(s.writes).toEqual([]);
+  });
+});
+
+describe("PERF-first-api-cold-start: the directory copy", () => {
+  const directoryJson = () => JSON.stringify({ companies: [{ slug: "acme", name: "Acme", initials: "AC", industry: "", location: "", functions: [], blurb: "", domains: ["acme.com"] }] });
+  const directoryPage = () => new TextEncoder().encode(directoryJson()).buffer;
+  const url = "https://skipwait.me/api/companies";
+  const context = (s: SnapshotStore | null) => ({ store: s, buildId: "b1", now: () => NOW });
+
+  it("separates builds in the directory key", () => {
+    expect(directorySnapshotKey("abc123")).toBe("directory|abc123");
+    expect(directorySnapshotKey("def456")).not.toBe(directorySnapshotKey("abc123"));
+  });
+
+  it("serves a fresh directory copy for the plain directory read with its age", async () => {
+    const rows = { [directorySnapshotKey("b1")]: { body: directoryPage(), storedAt: NOW - 60_000, contentType: "application/json" } };
+    const response = await servePageSnapshot(new Request(url), context(store(rows)));
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get(SNAPSHOT_AGE_HEADER)).toBe("60");
+    expect(await response?.text()).toBe(directoryJson());
+  });
+
+  it("refuses an old, missing, invalid or signed-in directory copy and a query string", async () => {
+    const fresh = { [directorySnapshotKey("b1")]: { body: directoryPage(), storedAt: NOW, contentType: null } };
+    expect(await servePageSnapshot(new Request(url), context(store({ [directorySnapshotKey("b1")]: { body: directoryPage(), storedAt: NOW - SNAPSHOT_MAX_AGE_MS - 1, contentType: null } })))).toBeNull();
+    expect(await servePageSnapshot(new Request(url), context(store({})))).toBeNull();
+    expect(await servePageSnapshot(new Request(url, { headers: { authorization: "Bearer t" } }), context(store(fresh)))).toBeNull();
+    expect(await servePageSnapshot(new Request("https://skipwait.me/api/companies?q=x"), context(store(fresh)))).toBeNull();
+    const bad = { [directorySnapshotKey("b1")]: { body: new TextEncoder().encode(JSON.stringify({ companies: "nope" })).buffer, storedAt: NOW, contentType: null } };
+    expect(await servePageSnapshot(new Request(url), context(store(bad)))).toBeNull();
+  });
+
+  it("stores the directory answer the first visitor received and rejects a bad body", async () => {
+    const s = store({});
+    const ok = new Response(directoryJson(), { status: 200, headers: { "content-type": "application/json" } });
+    await expect(storePageSnapshot(new Request(url), ok, context(s))).resolves.toBe(true);
+    expect(s.writes.map(w => w.key)).toEqual([directorySnapshotKey("b1")]);
+    const bad = new Response(JSON.stringify({ companies: "nope" }), { status: 200 });
+    await expect(storePageSnapshot(new Request(url), bad, context(store({})))).resolves.toBe(false);
+  });
+
+  it("warms the directory once and reports a refusal without storing", async () => {
+    const s = store({});
+    const seen: string[] = [];
+    const result = await warmDirectorySnapshot({
+      store: s, buildId: "b1", origin: "https://skipwait.me", now: () => NOW,
+      fetchPage: async u => { seen.push(u); return new Response(directoryJson(), { status: 200, headers: { "content-type": "application/json" } }); },
+    });
+    expect(seen).toEqual(["https://skipwait.me/api/companies"]);
+    expect(result).toMatchObject({ stored: true, status: 200 });
+    expect(s.writes.map(w => w.key)).toEqual([directorySnapshotKey("b1")]);
+    const refused = await warmDirectorySnapshot({ store: store({}), buildId: "b1", origin: "https://skipwait.me", now: () => NOW, fetchPage: async () => new Response("no", { status: 500 }) });
+    expect(refused).toMatchObject({ stored: false, status: 500 });
+    const invalid = await warmDirectorySnapshot({ store: store({}), buildId: "b1", origin: "https://skipwait.me", now: () => NOW, fetchPage: async () => new Response(JSON.stringify({ companies: "nope" }), { status: 200 }) });
+    expect(invalid).toMatchObject({ stored: false, reason: "invalid body" });
   });
 });

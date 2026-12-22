@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// docs/plans/assignments.json is one shared array, so every branch that adds or edits a row conflicts with
+// main the moment another lane lands, and each conflict costs a full CI cycle to rebase by hand. On 22 Dec
+// 2026 two lanes spent over an hour doing exactly that. This is the tool that does it: rebase a branch onto
+// current main and reapply that branch's own rows, leaving main's rows untouched.
+//
+// It refuses rather than guesses when a row it would reapply is one somebody else also changed, and it is
+// safe to run again: a branch already carrying its rows on current main is reported up to date and nothing
+// moves. The real fix is one file per task row, the way decisions went; this is the tool until that migration.
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const FILE = "docs/plans/assignments.json";
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).trim();
+const show = ref => JSON.parse(git("show", `${ref}:${FILE}`));
+
+const rowsOf = doc => (Array.isArray(doc) ? doc : doc.tasks ?? []);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The rows this branch owns: added by it, or changed by it, relative to the commit both sides started from.
+ * `refused` names rows another lane changed under it, which a rebase must not silently overwrite.
+ */
+export function ownRows({ base, mine, main }) {
+  const byId = doc => new Map(rowsOf(doc).map(row => [row.id, row]));
+  const baseRows = byId(base), mineRows = byId(mine), mainRows = byId(main);
+  const own = [], refused = [];
+  for (const [id, row] of mineRows) {
+    if (same(row, baseRows.get(id))) continue; // untouched by this branch
+    const onMain = mainRows.get(id);
+    if (onMain && !same(onMain, row) && !same(onMain, baseRows.get(id))) {
+      refused.push({ id, why: "main carries a different version of this row than the one this branch started from" });
+      continue;
+    }
+    own.push(row);
+  }
+  return { own, refused };
+}
+
+/**
+ * Main's document with this branch's rows put back: an existing row is replaced where it sits, so main's
+ * order is kept, and a new row is appended in the branch's own order. Every other row is main's, byte for
+ * byte.
+ */
+export function mergeRows({ main, own }) {
+  const doc = Array.isArray(main) ? [...main] : { ...main, tasks: [...rowsOf(main)] };
+  const rows = Array.isArray(main) ? doc : doc.tasks;
+  const added = [], updated = [];
+  for (const row of own) {
+    const at = rows.findIndex(candidate => candidate.id === row.id);
+    if (at >= 0) { if (!same(rows[at], row)) { rows[at] = row; updated.push(row.id); } }
+    else { rows.push(row); added.push(row.id); }
+  }
+  return { doc, added, updated };
+}
+
+function main(argv) {
+  const branch = argv[0] ?? git("rev-parse", "--abbrev-ref", "HEAD");
+  const mainRef = argv[1] ?? "origin/main";
+  if (git("status", "--porcelain")) {
+    console.error("rebaseAssignmentRows: the tree is not clean; commit or stash before rebasing");
+    process.exit(1);
+  }
+  git("fetch", "origin", "main");
+  const base = show(git("merge-base", branch, mainRef));
+  const mine = show(branch);
+  const mainDoc = show(mainRef);
+  const { own, refused } = ownRows({ base, mine, main: mainDoc });
+  if (refused.length) {
+    for (const hit of refused) console.error(`::error::${hit.id}: ${hit.why}. Resolve it by hand; this tool will not overwrite another lane's row.`);
+    process.exit(1);
+  }
+  if (!own.length) {
+    console.error(`rebaseAssignmentRows: ${branch} changes no assignment row; nothing to reapply`);
+  }
+  // Rebase onto main. A conflict in the shared file is resolved by taking main's copy and putting this
+  // branch's rows back into it, which is the whole point; any other conflict stops the run for a person.
+  let rebaseFailed = false;
+  try { git("rebase", mainRef); } catch { rebaseFailed = true; }
+  if (rebaseFailed) {
+    const conflicted = git("diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean);
+    const onlyShared = conflicted.length > 0 && conflicted.every(path => path === FILE);
+    if (!onlyShared) {
+      console.error(`rebaseAssignmentRows: conflicts outside ${FILE} (${conflicted.join(", ")}); resolve by hand`);
+      process.exit(1);
+    }
+    git("checkout", "--ours", FILE);
+    const { doc, added, updated } = mergeRows({ main: mainDoc, own });
+    writeFileSync(FILE, JSON.stringify(doc, null, 2) + "\n");
+    git("add", FILE);
+    try { git("-c", "core.editor=true", "rebase", "--continue"); }
+    catch {
+      console.error("rebaseAssignmentRows: the rebase still does not continue; resolve by hand");
+      process.exit(1);
+    }
+    console.error(`rebaseAssignmentRows: ${branch} rebased onto ${mainRef}; rows added: ${added.join(", ") || "none"}; rows updated: ${updated.join(", ") || "none"}`);
+    return;
+  }
+  const { added, updated } = mergeRows({ main: mainDoc, own });
+  console.error(`rebaseAssignmentRows: ${branch} was already on ${mainRef}; rows it owns: ${own.map(row => row.id).join(", ")}; added on main: ${added.join(", ") || "none"}; updated: ${updated.join(", ") || "none"}`);
+}
+
+if (process.argv[1] && process.argv[1].endsWith("rebaseAssignmentRows.mjs")) main(process.argv.slice(2));

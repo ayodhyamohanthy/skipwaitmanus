@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import GoalWallLink from "./GoalWallLink";
 
 const state = vi.hoisted(() => ({
@@ -52,7 +51,7 @@ describe("GoalWallLink work-email verification destination (D-919)", () => {
     state.access = { status: "signed-out" };
     renderWallLink();
     const link = screen.getByRole("link", { name: "Sign in with your work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/referrer/wall-link"));
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%2Fwall-link");
     expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
   });
 
@@ -63,6 +62,7 @@ describe("GoalWallLink work-email verification destination (D-919)", () => {
     expect(await screen.findByRole("button", { name: "Turn on my public link" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Verify your work email" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Sign in with your work email" })).toBeNull();
+    expect(document.querySelector('a[href^="/refer"]')).toBeNull();
   });
 });
 
@@ -100,5 +100,50 @@ describe("GoalWallLink access gate (D-935)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("GoalWallLink copy failure feedback (D-019, D-437)", () => {
+  const enabledLink = { enabled: true, url: "https://skipwait.me/w/abc123", shareLine: "I refer at Acme", showFirstName: false, companyName: "Acme" };
+  const verifiedAccess = { status: "verified", access: { verified: true, verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } } as unknown as ReferrerAccessState;
+
+  const mountEnabled = async () => {
+    state.access = verifiedAccess;
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => enabledLink })));
+    renderWallLink();
+    await screen.findByRole("button", { name: "Copy link" });
+  };
+
+  it("says plainly when the clipboard rejects for the link and the share line", async () => {
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    await mountEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy share line" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the line and copy it.")).toBeTruthy();
+    expect(screen.queryByText("Link copied.")).toBeNull();
+    expect(screen.queryByText("Line copied.")).toBeNull();
+  });
+
+  it("says plainly when the browser has no clipboard at all", async () => {
+    vi.stubGlobal("navigator", {});
+    await mountEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeTruthy();
+  });
+
+  it("keeps the copied confirmation when the clipboard resolves and clears the failure message", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await mountEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Link copied.")).toBeTruthy();
+    expect(screen.queryByText("Copy is unavailable in this browser. Select the link and copy it.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Copy share line" }));
+    expect(await screen.findByText("Line copied.")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith("https://skipwait.me/w/abc123");
+    expect(writeText).toHaveBeenCalledWith("I refer at Acme");
   });
 });

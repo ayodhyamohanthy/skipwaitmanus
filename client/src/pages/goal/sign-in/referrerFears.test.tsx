@@ -182,6 +182,7 @@ describe("REFER-fears-signin: GoalVerify", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(<QueryClientProvider client={client}><Verify /></QueryClientProvider>);
     await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     const field = container.querySelector("#goal-verify-email") as HTMLElement;
     expectFearsBesideField(container, field);

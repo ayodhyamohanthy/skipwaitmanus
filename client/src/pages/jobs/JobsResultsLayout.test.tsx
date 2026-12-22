@@ -13,7 +13,10 @@ vi.mock("@shared/jobDescription", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/jobDescription")>();
   return { ...actual, get JOB_FULL_DESCRIPTION_ENABLED() { return fullDescription.on; } };
 });
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
@@ -227,7 +230,8 @@ describe("full description on the job detail panel (SEARCH-full-description, swi
     window.history.replaceState(null, "", "/jobs?job=1");
     mountWithDescription(() => jsonResponse({ error: "down" }, 503));
     const dialog = await screen.findByRole("dialog");
-    expect((await within(dialog).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
+    const region = await within(dialog).findByRole("region", { name: "Full description" });
+    expect((await within(region).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
     expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "Platform Engineer 1" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();

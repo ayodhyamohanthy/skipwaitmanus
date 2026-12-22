@@ -1,10 +1,13 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
+import { reconcileParkedInvoices } from "./billingReviewReconcile";
+import { createDrizzleReconcileStore } from "./billingReviewReconcileStore";
 import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
@@ -74,7 +77,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "first-look-release",
-    description: "Opens asks written from a post to the rest of the company once the poster's 48-hour first look lapses without a decision",
+    description: "Opens asks written from a post to the rest of the company once the poster's 24-hour first look lapses without a decision",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createFirstLookRelease(),
@@ -153,6 +156,21 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createDailyOpsCheck(),
   },
   { name: "billing-review-retry", description: "Retries durable billing review notifications; expired ambiguous submissions need operator reconciliation", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: () => runBillingReviewOutbox() },
+  {
+    // PAY-invoice-reconcile (owner, 22 Dec 2026): a parked row is a question waiting for an answer, not a verdict.
+    // Invoice #1 was parked at 23:21:05Z and the plan it paid for was granted at 00:00:22Z, and nothing ever went back.
+    // This sweep answers the question again, resolves only rows whose reason is gone, and records the evidence.
+    name: "billing-review-reconcile",
+    description: "Re-checks parked billing rows and resolves only those whose reason is gone, recording the evidence that closed each one",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: async () => {
+      const outcome = await reconcileParkedInvoices(createDrizzleReconcileStore());
+      // processed counts rows this sweep closed; the rows it left parked are items still waiting on a human or a provider
+      // read, not failures of the sweep, so they are reported as itemFailures without failing the run.
+      return { processed: outcome.resolved, failed: 0, itemFailures: outcome.stayed };
+    },
+  },
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
@@ -328,6 +346,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: groupPlanJobs.email,
+  },
+  {
+    // OUTCOME-capture-wire (D-558, D-985): the timed 14/30/60-day one-tap "any news?" prompt after Referred.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "outcome-capture-sweep",
+    description: "Sends the timed 14/30/60-day one-tap outcome prompt after Referred, at most one per person per UTC day and stopping at the first reported outcome",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createOutcomeCaptureSweep(),
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

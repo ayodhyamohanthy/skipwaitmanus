@@ -1,7 +1,7 @@
 // Goal /referrer-setup (D-048-p3-referrer-home; packet docs/plans/D-048-referrer.md).
 // Four steps, one commit per screen; save only through the read-only referrerData API.
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
@@ -10,7 +10,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
@@ -18,6 +18,8 @@ import { JOB_LEVELS, REFERRER_AREAS } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 
 // Goal-local copy of the review-time estimate. A goal page stays inside its own tree, so it
 // does not import the kit SetupWizard module for a one-line formula.
@@ -172,6 +174,12 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
 
 export default function GoalReferrerSetup() {
   useGoalPageTitle("referrerSetup");
+  // QUALITY-referrer-routes-identity (D-PENDING): /referrer-setup keeps its registry route's title,
+  // description, canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/referrer-setup");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
   const { isSignedIn, userId, getToken } = useAuth();
   const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
   const fetchToken = usePersistFn(getToken);
@@ -189,7 +197,7 @@ export default function GoalReferrerSetup() {
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
         </div>
       </main>

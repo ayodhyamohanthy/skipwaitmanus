@@ -36,6 +36,10 @@ permissions:
   issues: write
   # The release gate reads the CI runs of this commit (P1-deploy-green-gate, #748).
   actions: read
+  # REL-web-target-verify (D-212): the deploy job records the target it deployed as release/web-target on
+  # the run's head commit, so the release reader and release verification compare the live web with the
+  # target, not the run's head_sha.
+  statuses: write
 
 jobs:
   # P1-deploy-green-gate (#748): nothing deploys until CI has passed on this exact
@@ -64,9 +68,23 @@ jobs:
     needs: release-gate
     runs-on: ubuntu-latest
     steps:
-      # Full history: the classifier diffs before..head and the API wait checks ancestry.
+      # REL-web-follows-api (D-212, owner 21 Dec 2026): deploy the commit the live API already serves, not the
+      # tip. "The web is never newer than the API" then holds by construction instead of by waiting: a Pages run
+      # for the tip used to wait twelve minutes for an API that may never reach it while main merges faster than
+      # CI finishes, and every such run failed closed. Fails closed itself: an unreadable API stops the run here.
+      # The target is computed by a script in this repo, so the job has to have the repo before it can run it.
+      # Without this checkout the step ran in an empty workspace and failed with "Cannot find module
+      # scripts/rollbackTarget.mjs" on every run since REL-web-follows-api landed, which stopped the web
+      # deploying at all. The checkout below still pins the deploy to the target commit.
+      - uses: actions/checkout@v4
+      - name: Resolve the web deploy target from the live API
+        id: target
+        run: node scripts/rollbackTarget.mjs web-target
+
+      # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ steps.target.outputs.sha }}
           fetch-depth: 0
 
       # REL-rollback-skew (D-212): does this push change what the API runs?
@@ -92,7 +110,7 @@ jobs:
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
           VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
-          VITE_GIT_COMMIT_SHA: ${{ github.sha }}
+          VITE_GIT_COMMIT_SHA: ${{ steps.target.outputs.sha }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           # ANALYTICS-clarity-release (D-490 A5/D-481/D-881); the public Clarity project id comes from the owner's
           # repository secret; an unset secret expands empty and Clarity never loads. Rollback: remove the secret or the line.
@@ -126,11 +144,12 @@ jobs:
       # descendant. Fail closed: no 200 `state: "ready"` answer within 12 minutes (a
       # timeout, a 5xx, a 401, an HTML body) fails this step, so the Pages deploy below is
       # skipped and the live web keeps the release its API is running.
-      - name: Wait for the live API to run this commit
+      # The backstop, not the normal path: the target above is already the API's commit, so this converges on
+      # the first poll unless the API moved backwards during this run - which is what a rollback looks like.
+      - name: Wait for the live API to still run this commit
         id: api-wait
-        if: steps.api-changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
           # DEPLOY-web-api-wait-bound: this step holds a runner for as long as it waits. At 45 minutes, one web
           # deploy that ran ahead of its API held a slot for three quarters of an hour while 95 runs queued
           # behind it (run 50685083857, 21 Dec 2026). Twelve minutes covers an API rollout that has started; a
@@ -146,8 +165,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.workflow }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
-          msg="API did not converge on ${GITHUB_SHA} within 12 minutes; the web was NOT deployed (REL-rollback-skew). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          msg="The web was NOT deployed (REL-rollback-skew): it wanted to serve ${TARGET_SHA}, the commit the live API served when this run started, and the API no longer runs it or a descendant. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           echo "::error::${msg}"
           echo "### ${msg}" >> "$GITHUB_STEP_SUMMARY"
           title="Deploy failed: ${WORKFLOW}"
@@ -164,6 +184,8 @@ jobs:
       - name: Re-check green CI before deploying
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The commit this run ships, not the tip: the target is an older commit when the API is behind main.
+          GITHUB_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
       - name: Deploy to Cloudflare Pages
@@ -172,9 +194,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify live site carries the pushed commit
+      - name: Verify live site carries the deployed commit
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ steps.target.outputs.sha }}
         run: |
           for i in $(seq 1 10); do
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
@@ -184,11 +206,30 @@ jobs:
           done
           echo "SYNC FAILED: live site does not carry the pushed commit"; exit 1
 
+      # REL-web-target-verify (D-212): after REL-web-follows-api a Pages run deploys the commit the live API
+      # served when the run started (the target), not its own head_sha. Record the target on the run's head
+      # commit so the release reader and release verification compare the live web with what was deployed.
+      # Runs only after the live-site verification passed (the step above exits 1 on failure).
+      - name: Record the deployed web target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          gh api "repos/${GH_REPO}/statuses/${GITHUB_SHA}" \
+            -f state=success -f context=release/web-target \
+            -f description="${TARGET_SHA}" \
+            -f target_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
+
       - name: Record sync status in workflow summary
         if: always()
         run: |
           printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+            "${{ github.workflow }}" "${{ steps.target.outputs.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          # REL-web-follows-api (owner, 21 Dec 2026): the web deploys the commit the live API served when this
+          # run started, so a web commit behind main's tip is the design, not drift. A newer merge reaches the
+          # web on the next Pages run after the API ships it.
+          printf -- '- note: the web serves the commit the live API served when this run started; a newer merge reaches the web on the next Pages run after the API ships it\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always()
@@ -208,7 +249,7 @@ jobs:
             const title = `Deploy failed: ${{ github.workflow }}`;
             const { owner, repo } = context.repo;
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
-            const sha = `${{ github.sha }}`;
+            const sha = `${{ steps.target.outputs.sha }}`;
             const liveCommitOf = async () => {
               try {
                 const res = await fetch('https://skipwait.me/', { headers: { 'cache-control': 'no-cache' } });
@@ -274,3 +315,14 @@ jobs:
             } catch (err) {
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  behind-check:
+    needs: release-gate
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

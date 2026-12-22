@@ -60,6 +60,7 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["qa", "quality assurance", "test"],
   ["ml", "machine learning"],
   ["ai", "artificial intelligence"],
+  ["it", "information technology"],
   ["ux", "ui", "product designer"],
   ["design", "designer"],
   ["ba", "business analyst"],

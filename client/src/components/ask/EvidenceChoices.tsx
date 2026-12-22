@@ -64,7 +64,7 @@ export function EvidenceChoices({ choices }: { choices?: EvidenceChoicesState })
         {state === "signed-out" ? (
           <p className="mt-1 text-pretty text-g-meta text-g-ink-2">
             Sign in to add verified past employers and share them with a request.{" "}
-            <button type="button" className="min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={choices.signIn}>Sign in</button>
+            <button type="button" className="g-hit min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={choices.signIn}>Sign in</button>
           </p>
         ) : state === "loading" ? (
           <p aria-busy="true" className="mt-1 text-g-meta text-g-ink-2">Loading your verified employers…</p>
@@ -73,11 +73,11 @@ export function EvidenceChoices({ choices }: { choices?: EvidenceChoicesState })
         ) : state === "failed" ? (
           <p className="mt-1 flex flex-wrap items-center gap-2 text-g-meta text-g-ink-2">
             {EMPLOYER_LIST_FALLBACK}
-            <button type="button" className="min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={choices.reload}>Try again</button>
+            <button type="button" className="g-hit min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={choices.reload}>Try again</button>
           </p>
         ) : employers.length === 0 ? (
           <p className="mt-1 text-pretty text-g-meta text-g-ink-2">
-            No verified past employers yet. <Link href="/settings?section=account" className="font-semibold text-g-ink underline underline-offset-2">Add one in Settings</Link> to share one with a request.
+            No verified past employers yet. <Link href="/settings?section=account" className="g-hit font-semibold text-g-ink underline underline-offset-2">Add one in Settings</Link> to share one with a request.
           </p>
         ) : (
           <>

@@ -7,12 +7,13 @@
 // in" (section 3 rule 7, section 4 rule 7).
 import { Check, Circle, CircleAlert, Eye, EyeOff } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/continuity/LinkPersonalPassword";
 import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -54,6 +55,9 @@ export default function GoalResetPassword() {
 }
 
 function OrdinaryResetPassword() {
+  const referrerIntent = new URLSearchParams(useSearch()).get("intent") === "referrer";
+  const signInHref = referrerIntent ? referrerSignInHref() : "/sign-in";
+  const newLinkHref = referrerIntent ? "/forgot-password?intent=referrer" : "/forgot-password";
   const [token] = useState(tokenFromUrl);
   const [linkState, setLinkState] = useState<LinkState>(() => (token ? "checking" : "invalid"));
   const [expiredReason, setExpiredReason] = useState("");
@@ -127,7 +131,7 @@ function OrdinaryResetPassword() {
       <GoalNextStep>
         <h2 className="mt-3 text-g-label text-g-ink">This link has expired or was already used</h2>
         <p className="mt-1 text-g-meta text-g-ink-2">{expiredReason || "Reset links work for 1 hour, once. Request a new one and use the newest email."}</p>
-        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href="/forgot-password">Send a new link</Link></GoalButton>
+        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href={newLinkHref}>Send a new link</Link></GoalButton>
       </GoalNextStep>
     );
   } else if (done) {
@@ -135,7 +139,7 @@ function OrdinaryResetPassword() {
       <GoalNextStep>
         <h2 className="mt-3 text-g-label text-g-ink">Reset complete</h2>
         <p className="mt-1 text-g-meta text-g-ink-2">Every device signed in to this account was signed out for safety. Sign in again to continue.</p>
-        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href="/sign-in">Go to sign in</Link></GoalButton>
+        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href={signInHref}>Go to sign in</Link></GoalButton>
       </GoalNextStep>
     );
   } else {
@@ -172,7 +176,7 @@ function OrdinaryResetPassword() {
   }
 
   return (
-    <GoalAuthFrame screen="reset-password" page="reset-password" goalLine={GOAL_PAGE.goalLine} back={{ href: "/sign-in", label: "Back to sign in" }}>
+    <GoalAuthFrame screen="reset-password" page="reset-password" goalLine={GOAL_PAGE.goalLine} back={{ href: signInHref, label: "Back to sign in" }}>
       <div className="mt-8">{body}</div>
     </GoalAuthFrame>
   );

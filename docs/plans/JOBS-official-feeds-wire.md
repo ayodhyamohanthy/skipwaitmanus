@@ -80,4 +80,24 @@ main and keeps both changes.
 
 - `JOBS-official-feeds-wire`: registered by CEO review on 21 Dec 2026 (main `fad652fec`), without a new
   decision row because the register is at D-999 and the picker parser rejects D-1000 until
-  `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`. Build not started.
+  `PROCESS-decision-id-4digit` lands; `syncedTo: D-999`.
+- `JOBS-official-feeds-wire`: **in progress** by DeepSeek V4.1 Flash · a41f (claim `81c826198`,
+  21 Dec 2026; auto-land held because main CI was running and the live release was red). Build started.
+- `JOBS-official-feeds-wire`: **build complete** — `jobtech` is the eighth catalog provider and
+  `fetchJobBoard` dispatches it to `fetchJobTechJobs` with the source row's `boardToken` as the
+  employer; `sourceAdmission` admits only JobTech via a separate D-452 (4) entry (the 17 D-524
+  groups unchanged; `public_sector_feeds` names JobTech cleared and USAJOBS/NCS/EURES not cleared);
+  company SEO checks the public `arbetsformedlingen.se/platsbanken/annonser` path. The JobTech
+  reader now keeps only hits naming the requested employer (case/space-insensitive) because the
+  API's `employer=` filter is a text search that also matched `Arbetsförmedlingen Södra Skåne`,
+  `Hänvisning till Arbetsförmedlingen` and, for `Region Stockholm`, `Kriminalvården`. **Company door
+  conflict:** no public-sector no-referral state was added; D-439, D-501 (1) and D-363 require the
+  request door for every company with no verified employee, so the existing no-referrer waiting
+  request and CTA remain and §3.17's "no referral request" line needs the owner's ruling. Proof:
+  focused Vitest 8 files / 245 tests and `server/jobSources` + `shared` 172 files / 4,781 tests (the
+  employer filter was red first); `pnpm check`, design-token audit, migration lint, deploy-trigger
+  check and `pnpm build` pass. Live JobTech readback remains unverified: no Swedish-agency company
+  or `jobtech` source is seeded, the admin create route writes `unverified`, and `loadSources` reads
+  only `verified`/`failing`, so an operator must create a company and a verified source (or add a
+  seed row) after deploy; the company-page-with-no-request proof does not exist because of the
+  conflict.

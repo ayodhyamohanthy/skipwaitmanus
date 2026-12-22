@@ -248,7 +248,7 @@ describe("goal inbox", () => {
     const { container } = render(<Page />);
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
     const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
-    expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
+    expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Finbox");
     expect(() => assertGoalPage(container, { goalLine: GOAL_LINE })).not.toThrow();
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals")).length).toBe(0);
   });

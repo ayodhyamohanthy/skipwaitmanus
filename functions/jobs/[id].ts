@@ -3,9 +3,12 @@
 // The app still mounts over it for people. Every failure falls back to today's response; nothing here
 // can break the page.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
+import { demandHelpLine } from "../../shared/companyDemand";
+import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
 import { countryName, postalAddresses, type PostalAddress } from "../../shared/jobPostingPlace";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
 import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
+import { REFER_DOOR_ROUTE } from "../../shared/referDoorContent";
 import { z } from "zod";
 
 const SITE = "https://skipwait.me";
@@ -57,6 +60,7 @@ export function jobPageDescription(job: JobsResultsJob): string {
 }
 
 const SNIPPET_MAX = 400;
+const EMPLOYEE_INVITATION_NOTE = `${REFERRER_MONEY_SENTENCE} You decide whether to refer, following your employer’s process.`;
 
 /** D-871: the one description string the page and the JobPosting markup share. The stored snippet is cut
  * on a word boundary (≤ 400 characters) and ends with the careers-site sentence, so it never stops mid-word. */
@@ -81,6 +85,7 @@ export function jobPageMarkup(job: JobsResultsJob): string {
   const summary = escapeHtml(jobPageSnippet(job));
   const requestHref = `/ask?jobUrl=${encodeURIComponent(job.applyUrl)}`;
   const employment = job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null;
+  const invitation = `<aside aria-label="For employees"><a data-job-page-invitation href="${escapeHtml(REFER_DOOR_ROUTE)}">${escapeHtml(demandHelpLine(job.companyName))}</a><p>${escapeHtml(EMPLOYEE_INVITATION_NOTE)}</p></aside>`;
   return `<main data-skipwait-snapshot="job">`
     + `<nav aria-label="Breadcrumb"><a href="/">skipwait.me</a> › <a href="/jobs">Jobs</a> › ${title}</nav>`
     + `<h1>${title}</h1>`
@@ -95,6 +100,7 @@ export function jobPageMarkup(job: JobsResultsJob): string {
     + `<p><a href="${escapeHtml(job.applyUrl)}" rel="nofollow noopener">View this role on ${company}’s careers site</a></p>`
     + `<section aria-labelledby="job-description"><h2 id="job-description">Description</h2><p>${summary}</p></section>`
     + `<p>Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with ${company}.</p>`
+    + invitation
     + `<p><a href="${escapeHtml(companyHref)}">More about ${company} on skipwait.me</a> · <a href="/jobs">Browse more jobs</a></p>`
     + `</main>`;
 }

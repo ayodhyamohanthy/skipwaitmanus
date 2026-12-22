@@ -22,13 +22,55 @@ export function normalizeCompanyName(value: string): string {
   return (kept.length ? kept : words).join(" ");
 }
 
+/**
+ * SEARCH-company-alias-abbreviations (owner, 21 Dec 2026): a query of two letters or fewer is matched only where a
+ * word starts. "L&T" normalises to "l t" and used to match inside "delL Technologies"; "GS" and "MS" matched inside
+ * unrelated names. A short query is a shorthand, and a shorthand that matches mid-word is a wrong company that
+ * looks confident - the one thing worse than no result.
+ */
+function shortQuery(query: string): boolean {
+  return query.replace(/\s+/g, "").length <= 2;
+}
+
+function startsAWord(haystack: string, query: string): boolean {
+  if (haystack.startsWith(query)) return true;
+  return haystack.split(" ").some(word => word.startsWith(query));
+}
+
 /** Rank: 0 name prefix, 1 alias match, 2 name contains; undefined for no match. */
 function rank(company: NamedCompany, q: string, aliases: Readonly<Record<string, readonly string[]>>): number | undefined {
   const name = normalizeCompanyName(company.name);
+  const short = shortQuery(q);
   if (name.startsWith(q)) return 0;
-  if ((aliases[company.slug] ?? []).some(alias => normalizeCompanyName(alias).includes(q))) return 1;
-  if (name.includes(q)) return 2;
+  const aliasHit = (aliases[company.slug] ?? []).some(alias => {
+    const normalized = normalizeCompanyName(alias);
+    return short ? normalized === q || startsAWord(normalized, q) : normalized.includes(q);
+  });
+  if (aliasHit) return 1;
+  if (short ? startsAWord(name, q) : name.includes(q)) return 2;
   return undefined;
+}
+
+/**
+ * The company an alias resolved the query to, when the answer came from an alias and not from a name.
+ * The search response carries it so a person can see why a company they did not type appeared
+ * ("Showing JPMorgan Chase for JPMC") instead of a confident-looking guess.
+ */
+export function aliasResolution<C extends NamedCompany>(
+  companies: readonly C[], query: string, aliases: Readonly<Record<string, readonly string[]>> = COMPANY_NAME_ALIASES,
+): { query: string; slug: string; name: string } | null {
+  const q = normalizeCompanyName(query);
+  if (!q) return null;
+  const top = companies[0];
+  if (!top) return null;
+  const name = normalizeCompanyName(top.name);
+  if (name.startsWith(q) || name.includes(q)) return null;
+  const short = shortQuery(q);
+  const viaAlias = (aliases[top.slug] ?? []).some(alias => {
+    const normalized = normalizeCompanyName(alias);
+    return short ? normalized === q || startsAWord(normalized, q) : normalized.includes(q);
+  });
+  return viaAlias ? { query: query.trim(), slug: top.slug, name: top.name } : null;
 }
 
 export function searchCompanies<C extends NamedCompany>(companies: readonly C[], query: string, aliases: Readonly<Record<string, readonly string[]>> = COMPANY_NAME_ALIASES, limit = COMPANY_SEARCH_LIMIT): C[] {

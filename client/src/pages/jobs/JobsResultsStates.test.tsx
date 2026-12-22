@@ -9,7 +9,10 @@ import JobsResultsPage, { GOAL_PAGE } from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;

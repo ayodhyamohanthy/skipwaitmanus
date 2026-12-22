@@ -468,7 +468,7 @@ export function OpenToReferralsPrompt({ companySlug, companyName, source, fetchT
           <p className="text-g-label text-g-ink">Let other verified employees at {name} find you too?</p>
           <p className="mt-1 text-g-meta text-g-ink-2">Choose companies and roles. They see only a short anonymous card, never your name or resume.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <GoalButton variant="outline" size="sm" onClick={() => { setEditorOpen(true); }}>Choose companies and roles</GoalButton>
+            <GoalButton variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={editorOpen} onClick={() => { setEditorOpen(true); }}>Choose companies and roles</GoalButton>
             <GoalButton variant="ghost" size="sm" onClick={() => { setDismissed(true); }}>Not now</GoalButton>
           </div>
         </div>

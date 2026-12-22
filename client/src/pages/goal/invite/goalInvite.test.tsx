@@ -53,14 +53,14 @@ describe("Goal /invite signed-out", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("routes invite-mode sign-in through the work-email OTP href only", async () => {
+  it("routes invite-mode sign-in through the employer-policy door only", async () => {
     authState.isSignedIn = false;
     search.value = "mode=invite";
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Invite />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe(`/sign-in?intent=referrer&returnTo=${encodeURIComponent("/invite?mode=invite")}`);
+    expect(link.getAttribute("href")).toBe(`/refer?returnTo=${encodeURIComponent("/invite?mode=invite")}`);
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });

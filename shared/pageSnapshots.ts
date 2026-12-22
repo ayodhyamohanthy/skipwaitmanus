@@ -72,3 +72,23 @@ export function snapshotHeaders(storedAt: number, nowMs: number, contentType: st
   });
   return headers;
 }
+
+/**
+ * PERF-first-api-cold-start (D-1024): the company directory is the /explore first paint's data, session-independent
+ * and public. It is one document, so one copy per build answers every visitor; the hourly cron refreshes it and the
+ * first visitor after a deploy stores what the container answered. Same freshness window and age headers as the
+ * jobs copy: a stale directory is ignored and the request falls through to the container.
+ */
+export const DIRECTORY_PATH = "/api/companies";
+/** The D1 key for the directory copy; the build id is part of it so a deploy never serves bytes from the previous release. */
+export function directorySnapshotKey(buildId: string): string {
+  return `directory|${buildId}`;
+}
+/** True only for the plain directory read: GET /api/companies with no query. */
+export function isDirectorySnapshotRequest(url: URL): boolean {
+  return url.pathname === DIRECTORY_PATH && url.search === "";
+}
+/** The edge cache key for the directory copy, the same shape as the jobs key so two builds never share an entry. */
+export function directoryEdgeCacheKey(buildId: string): Request {
+  return new Request(`https://skipwait.me/__edge-cache${DIRECTORY_PATH}?build=${encodeURIComponent(buildId)}`, { method: "GET" });
+}
