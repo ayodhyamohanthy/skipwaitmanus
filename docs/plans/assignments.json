@@ -36207,6 +36207,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey company page; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 55dfa843e), Playwright on https://skipwait.me/explore/wipro at 390x844 and 320x568: Company dashboard link 128x16, Work at Wipro? Verify your work email link 235x20 (the SEO loading/fallback instance is already 235x44 via min-h-11); code read main b61c9ccf5: client/src/pages/ExploreCompany.tsx:219 claim row links with bare underline classes, client/src/components/demand/CompanyDemandLine.tsx:28 and CompanyDemandList.tsx:31 ReferrerVerifyLink with text-g-ink underline underline-offset-2; the repo's 44px mechanisms are .g-hit (client/src/index.css:473-474, --g-touch: 44px) and min-h-11 inline-flex items-center (CompanySeoLoading.tsx:14). No open row or PR covers these company-page links (board and open PRs checked 22 Dec 2026): REFER-company-verify-return is the post-verify return target, COMPANY-claim-referrer-path is the claim page's referrer path, COMPANY-presence-empty-source is the empty-source presence line, ASK-touch-targets is the /ask page, REFER-signin-touch-targets (D-1084) and REFER-workspace-nav-touch-targets (D-1092) are referrer surfaces. Fix per packet docs/plans/EXPLORE-company-touch-targets.md: give the Company dashboard link, the claim-row ReferrerVerifyLink and the demand-line/list ReferrerVerifyLink a 44px phone target (g-hit or inline-flex min-h-11 items-center), keeping copy, hrefs, layout and behaviour unchanged; red-first assertions in client/src/pages/explore/companyTouchTargets.test.tsx; 320/390 captures and measured boxes show every target >= 44x44 and 1280 unchanged. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/EXPLORE-company-touch-targets.md."
+    },
+    {
+      "id": "JOBS-country-default-ranked",
+      "title": "The /jobs connection-country default filters every other role out: the same address answers 716 jobs to a crawler and 44 to the person, and the company page's own See all 716 jobs link lands on the 44 (D-1118, D-443, D-612, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-country-default-ranked.md",
+      "tier": 2,
+      "lane": "jobs-country-default-ranked",
+      "branch": "agent/queue/jobs-country-default-ranked",
+      "status": "todo",
+      "syncedTo": "D-1118",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P1",
+      "priorityBy": "D-1118",
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/pages/jobs/jobsLocationDefault.test.tsx",
+        "client/src/pages/jobs/JobsResultsStates.test.tsx",
+        "shared/jobsListPageHtml.test.ts",
+        "docs/plans/JOBS-country-default-ranked.md",
+        "docs/plans/tasks/1382-JOBS-country-default-ranked.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey job search; D-1118, D-443, D-612, D-514, D-1029, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web/API a1ab409da) the same address answers two totals — curl https://skipwait.me/jobs?company=stripe (server HTML, no JS) states 716 jobs match this search with canonical https://skipwait.me/jobs, while the same URL in a phone browser at 393x852 with skipwait:preferred-location cleared rewrites to ?company=stripe&location=India and states 44 jobs match this search under Showing jobs in India, from your internet connection's country; GET /api/jobs/results?company=stripe total 716, &location=India total 44, &loc=India total 716 with locationTotal 44; catalog 42569 roles and 5998 in India; /explore/stripe says 50 of 716 jobs and links See all 716 jobs to /jobs?company=stripe; client/public/llms.txt tells an agent that link lists the same roles with numbered pages. Code read main e623838a9: client/src/pages/jobs/JobsResultsPage.tsx:78,86-95 writes the connection country into the strict location filter, shared/jobsListPageHtml.ts:76-80 renders the address with no default, server/searchRoutes.ts:55 already reads locDefault. No open row or PR covers this address (board and open PRs checked 22 Dec 2026): JOBS-inline-place-query, SEARCH-leading-place-query, SEARCH-remote-place-order and SEARCH-work-mode-place-query are query splitting, EXPLORE-pager-url is the /explore pager, SEARCH-location-total is the count on search, JOBS-numbered-pages (D-612) is done. Fix per packet docs/plans/JOBS-country-default-ranked.md: a guessed place ranks (loc) and a chosen place filters (location), the count line reads 44 in India · 716 across all locations, Show jobs everywhere clears the place, red-first tests in jobsLocationDefault.test.tsx, JobsResultsStates.test.tsx and shared/jobsListPageHtml.test.ts, and the ranked query's p50 and max recorded against the strict one. No API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-country-default-ranked.md."
     }
   ]
 }
