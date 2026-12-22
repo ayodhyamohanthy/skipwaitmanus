@@ -1,0 +1,24 @@
+{
+  "id": "QUALITY-signed-in-routes-identity",
+  "title": "The remaining signed-in routes (/requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives, /referrer/impact, /messages, /notifications, /onboarding, /profile, /radar, /warm-paths, /work, /wallet, /request, /thread, /invite, /admin-review, /approve, /assistants, /agents, /connect-assistant, /developer-console, /alerts, /referral-proof, /share-target, /groups/claim, /groups/permissions, /drives/new, /employer/billing, /employer/opportunities, /employer/talent) still serve the home shell title, description, canonical https://skipwait.me/ and home JSON-LD with no noindex on a plain HTTP fetch: give each its own truthful HTML metadata and facts (D-443, D-528, D-430, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-signed-in-routes-identity.md",
+  "tier": 2,
+  "lane": "quality-signed-in-routes-identity",
+  "branch": "agent/queue/quality-signed-in-routes-identity",
+  "status": "todo",
+  "syncedTo": "D-1082",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/publicRoutes.ts",
+    "scripts/prerender-public-pages.tsx",
+    "functions/_middleware.ts",
+    "scripts/agentReadPublicPages.test.ts",
+    "scripts/seoRouteCoverage.test.ts",
+    "docs/plans/QUALITY-signed-in-routes-identity.md",
+    "docs/plans/tasks/1369-QUALITY-signed-in-routes-identity.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, public/agent-read route identity; D-443, D-528, D-430, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (live web d4bf1111f, API 62eec4c47): plain HTTP fetches of /requests, /billing, /settings, /inbox, /skippy, /verified-history, /ask, /start, /landed, /share, /groups, /review, /post-opportunity, /drives and /referrer/impact each return <title>Get referred by a verified employee — skipwait.me</title>, the landing description, <link rel=\"canonical\" href=\"https://skipwait.me/\" /> and no robots meta; the dynamic token routes (/conversation/:requestId, /email-review/:linkToken, /company/dashboard/:slug, /r/:token, /request-share/:token, /share-card/:token, /w/:token, /proof/:token, /history/:token, /appeal/:token, /refer/:companySlug/:vanityAlias, /fast/:linkCode, /circles/join/:code, /groups/claim/:token, /jobs/:jobPath, /p/:handle, /explore/:slug, /companies/:domain, /admin/approvals/:kind/:id, /admin/users/:id/support, /thread/:requestId, /drive/:driveSlug) answer the same shell; only /request-share/ and /proof/ carry X-Robots-Tag: noindex in functions/_middleware.ts:351-354. Code read 22 Dec 2026 (main 6bc9aa234): shared/publicRoutes.ts PUBLIC_ROUTES/ENTRY_ROUTES has no entry for the 41 static signed-in routes; scripts/prerender-public-pages.tsx entrySnapshots() has no snapshot for them; scripts/agentReadPublicPages.test.ts INFO/ENTRY/NEWER_ENTRY cover 19 routes; client/src/lib/seo.ts:101 applyPageTitle sets only title and og:title, so the canonical and description stay the landing ones after hydration too; QUALITY-public-agent-read (D-528) covered 15 public/entry routes, QUALITY-newer-routes-identity (D-1054) covered /company/claim, /circles, /referrer/find-candidates and /referrer/wall-link, and QUALITY-referrer-routes-identity (open PR #4560) covers /queue, /referrer-home and /referrer-setup. Fix per packet docs/plans/QUALITY-signed-in-routes-identity.md: add the 41 static signed-in routes to ENTRY_ROUTES (noindex, not in the sitemap) with truthful titles, descriptions (<=160 chars) and canonicals; add entrySnapshots() entries with truthful h1/facts markup matching the visible page copy; in functions/_middleware.ts set X-Robots-Tag: noindex, follow for every known route not in PUBLIC_ROUTES or ENTRY_ROUTES (dynamic token routes and /admin/* pages), keeping /request-share/ and /proof/ as they are; extend scripts/agentReadPublicPages.test.ts with the static routes and keep scripts/seoRouteCoverage.test.ts green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; do not add the DEV-only /components showcase. Packet docs/plans/QUALITY-signed-in-routes-identity.md."
+}

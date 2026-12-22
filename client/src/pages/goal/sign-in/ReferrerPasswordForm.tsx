@@ -64,7 +64,7 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode,
             onChange={event => { setPassword(event.target.value); setError(""); }} />
         </GoalField>
         <div className="mt-1">
-          <Link href="/forgot-password" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+          <Link href="/forgot-password?intent=referrer" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
             Forgot password?
           </Link>
         </div>

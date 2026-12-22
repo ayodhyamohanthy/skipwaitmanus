@@ -10,6 +10,8 @@ import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { applySeo } from "@/lib/seo";
+import { publicRoute } from "@shared/publicRoutes";
 import {
   GoalAppShell,
   GoalButton,
@@ -138,6 +140,12 @@ export default function MyCompanyInbox() {
   const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
   const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // QUALITY-referrer-routes-identity (D-PENDING): /queue keeps its registry route's title, description,
+  // canonical and noindex after hydration instead of the home shell's.
+  useEffect(() => {
+    const route = publicRoute("/queue");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, []);
 
   const companyFetch = async <T extends object>(path: string, init?: RequestInit): Promise<T & { error?: string }> => {
     const token = await getToken();
@@ -638,7 +646,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       <GoalSheet open={passOpen} onOpenChange={onPassOpen} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
         {/* RULES (D-517 (4)): a rules request may be declined naming the rule the seeker did not follow. */}
         <PostRulesDeclineChoices rules={preview?.rules ?? null} working={working} onDecline={onDeclineRule} />
-        <ul className="mt-3 space-y-1" role="radiogroup" aria-label="Pass reason">
+        <ul className="mt-3 space-y-1" role="group" aria-label="Pass reason">
           {PASS_REASON_OPTIONS.map((option, optionIndex) => (
             <li key={option.code}>
               <button type="button" disabled={working} onClick={() => onPass(option.code)} className="flex min-h-11 w-full items-center gap-3 rounded-g-tile px-3 text-left text-g-label text-g-ink hover:bg-g-surface-hover">
