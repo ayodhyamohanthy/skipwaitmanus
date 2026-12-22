@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-safety-reports.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `155331929`, live API `1f5b29b9c`, 22 Dec 2026, D-PENDING |
+| Checked | main `155331929`, live API `1f5b29b9c`, 22 Dec 2026, D-1058 |
 
 ## Why
 
@@ -202,4 +202,4 @@ and any change to the person UI, the block routes or the report copy.
 
 ## Status
 
-- Registered by CEO review (D-PENDING), 22 Dec 2026, main `155331929`; build pending.
+- Registered by CEO review (D-1058), 22 Dec 2026, main `155331929`; build pending.

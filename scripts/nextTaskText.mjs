@@ -337,6 +337,8 @@ function priorityLine(rows) {
 export function renderBoard(rows) {
   const lines = rows.map((r, i) => {
     const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, ...(r.priority ? [`${r.priority}${r.priorityRule ? ` (${r.priorityRule})` : ""}`] : []), HEALTH[r.health] ?? r.state, r.state];
+    // D-1028: a row whose closure needs access no agent holds says what it waits for.
+    if (r.needsAccess) bits.push(`needs ${r.needsAccess}: ${r.needsAccessReason}`);
     if (r.review) bits.push(`review ${r.review}${r.stage ? ` by ${r.stage}` : ""}`);
     else if (r.stage) bits.push(`unblocking: ${r.stage}`);
     // D-412 (4): a claim quiet past the 2-hour lease is free (D-085); name its last holder only as history.

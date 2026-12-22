@@ -4,7 +4,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_SEO_ENABLED, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
-import { registerCompanySeoRoutes } from "./companySeoRoutes";
+import { COMPANY_SEO_FALLBACK_MAX_AGE_MS, COMPANY_SEO_LOOKUP_DEADLINE_MS, createCompanySeoDirectoryCache, registerCompanySeoRoutes } from "./companySeoRoutes";
 import { notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -43,6 +43,64 @@ function appWith(service: ReturnType<typeof fakeService>, enabled = true) {
   registerCompanySeoRoutes(app, { enabled, now: () => T0, service: build });
   return { app, build };
 }
+
+describe("company SEO directory cache and lookup deadline", () => {
+  it("reads the directory once for every lookup inside the window, and shares one read between concurrent callers", async () => {
+    let loads = 0;
+    let clock = T0;
+    const cache = createCompanySeoDirectoryCache(async () => { loads += 1; return { records: loads }; }, { ttlMs: 60_000, now: () => clock });
+    const [a, b] = await Promise.all([cache.read(), cache.read()]);
+    expect(loads).toBe(1);
+    expect(a).toEqual(b);
+    await cache.read();
+    expect(loads).toBe(1);
+    clock = T0 + 60_001;
+    expect(await cache.read()).toEqual({ records: 2 });
+    expect(loads).toBe(2);
+  });
+
+  it("serves the last good directory when a refresh fails, and throws only when it never had one", async () => {
+    let fail = false;
+    let clock = T0;
+    const cache = createCompanySeoDirectoryCache(async () => { if (fail) throw new Error("db down"); return { records: 1 }; }, { ttlMs: 1_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    fail = true;
+    clock = T0 + 2_000;
+    expect(await cache.read()).toEqual({ records: 1 });
+    const cold = createCompanySeoDirectoryCache(async () => { throw new Error("db down"); }, { ttlMs: 1_000, now: () => clock });
+    await expect(cold.read()).rejects.toThrow("db down");
+  });
+
+  it("answers 503 inside the deadline when a lookup runs long and nothing has been served yet", async () => {
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const { app } = appWith(slow as ReturnType<typeof fakeService>);
+    const started = Date.now();
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    expect(Date.now() - started).toBeLessThan(COMPANY_SEO_LOOKUP_DEADLINE_MS + 2_000);
+  });
+
+  it("serves the page it last served rather than a 503 when a later lookup runs long", async () => {
+    let slow = false;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        if (slow) return new Promise<CompanySeoAnswer>(() => { /* never settles */ });
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const first = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(first.status).toBe(200);
+    slow = true;
+    const second = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(second.status).toBe(200);
+    expect(second.body.identity.slug).toBe("cedar-labs");
+    const maxAge = Number(/max-age=(\d+)/.exec(String(second.headers["cache-control"]))?.[1] ?? "0");
+    expect(maxAge).toBeGreaterThan(0);
+    expect(maxAge).toBeLessThanOrEqual(Math.floor(COMPANY_SEO_FALLBACK_MAX_AGE_MS / 1000));
+  });
+});
 
 describe("company SEO routes", () => {
   it("released: the switch is on", () => {
@@ -162,4 +220,25 @@ describe("company SEO routes", () => {
     expect(res.status).toBe(503);
     expect(JSON.stringify(res.body)).not.toContain("ER_ACCESS");
   });
+
+describe("company SEO directory cache lifetime override", () => {
+  it("keeps 60 seconds by default and only accepts a readable non-negative override", async () => {
+    const { companySeoDirectoryTtlMs, COMPANY_SEO_DIRECTORY_TTL_MS } = await import("./companySeoRoutes");
+    expect(companySeoDirectoryTtlMs({})).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "0" })).toBe(0);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: " 250 " })).toBe(250);
+    // An unreadable or negative value falls back rather than disabling the cache by accident.
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "soon" })).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "-1" })).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+  });
+
+  it("serves a freshly written row immediately when the lifetime is zero, which is what the journeys need", async () => {
+    const { createCompanySeoDirectoryCache } = await import("./companySeoRoutes");
+    let version = 1;
+    const cache = createCompanySeoDirectoryCache(async () => ({ version }), { ttlMs: 0 });
+    expect(await cache.read()).toEqual({ version: 1 });
+    version = 2;
+    expect(await cache.read()).toEqual({ version: 2 });
+  });
+});
 });
