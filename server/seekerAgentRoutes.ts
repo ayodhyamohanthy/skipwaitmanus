@@ -129,6 +129,9 @@ import {
   agentVerifiedHistoryResponseSchema,
   verifiedHistoryShareCreateSchema,
   verifiedHistoryRevokeSchema,
+  agentSafetyReportCreateSchema,
+  agentSafetyReportCreatedSchema,
+  agentSafetyReportsResponseSchema,
   agentCompanyAlertSchema,
   agentCompanyAlertListResponseSchema,
   agentCompanyAlertResponseSchema,
@@ -488,6 +491,16 @@ export type SeekerAgentRouteDeps = {
     block: (blockerUserId: number, blockedUserId: number, reason: string | null) => Promise<BlockResult>;
     unblock: (blockerUserId: number, blockId: number) => Promise<{ unblocked: true }>;
     findCounterpart: (userId: number, referralRequestId: number) => Promise<{ counterpartUserId: number }>;
+  };
+  /**
+   * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the person's own safety-report list and filing
+   * (`listMySafetyReports`, `createSafetyReport` in server/db.ts), always on the grant owner's
+   * user id. The six reasons, target ownership, details trim and 20-a-day cap stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  safetyReports?: {
+    list: (userId: number) => Promise<Array<{ id: number; reason: string; status: string; urgent: boolean; createdAt: Date }>>;
+    create: (userId: number, input: { reason: string; details?: string; referralRequestId?: number; reportedUserId?: number; messageId?: number; urgent?: boolean }) => Promise<{ id: number; reference: string; urgent: boolean }>;
   };
   /**
    * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for anonymous
@@ -2671,6 +2684,92 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: refusal.status < 500 ? "denied" : "failure", detail: `block ${blockId}` });
       if (refusal.status === 503) return blockUnavailable(res);
       return noStore(res).status(refusal.status).json({ error: refusal.message });
+    }
+  });
+
+  // ---- AGENT-ACT-safety-reports (D-443 (2), D-1058): the person's own safety reports ----
+  // Same safety-report store the person's /api/safety-reports routes call: the six reasons, target
+  // ownership, details trim, 20-a-day cap and references stay single-sourced. Any live grant may
+  // read the owner's own reports; filing one needs `send` and is not idempotent. Audit detail names
+  // only the report id; a store refusal detail is a fixed word, never the store's sentence.
+  const safetyReportLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const safetyReportsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.safetyReportsUnavailable });
+  const safetyReportRefusal = (error: unknown): { status: number; message: string } => {
+    const message = error instanceof Error ? error.message : "";
+    return /choose|invalid|yourself|only report|several reports|up to/i.test(message)
+      ? { status: 400, message }
+      : { status: 503, message: AGENT_ERROR.safetyReportsUnavailable };
+  };
+
+  /**
+   * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+   * the person's own `/api/safety-reports/mine` answers. No details, reporter id, reported user,
+   * message, request or admin note. Any live grant may read; audit detail is outcome only.
+   */
+  app.get("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
+    const action = "agent.safety_reports_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.safetyReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+    try {
+      const rows = await deps.safetyReports.list(grant.userId);
+      const view = agentSafetyReportsResponseSchema.parse({
+        reports: rows.map(row => ({
+          id: row.id,
+          reason: row.reason,
+          status: row.status,
+          urgent: row.urgent,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1058: file a safety report on the grant owner's own account through the person's
+   * own store. The strict body never accepts a reporter id, status or decision; the store keeps the
+   * six reasons, target ownership, details trim, 20-a-day cap and reference. Filing needs `send`.
+   */
+  app.post("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
+    const action = "agent.safety_report_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.safetyReportsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.safetyReportsScope });
+    }
+    const parsed = agentSafetyReportCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.safetyReportsInvalid });
+    }
+    if (!deps.safetyReports) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return safetyReportsUnavailable(res);
+    }
+    try {
+      const report = await deps.safetyReports.create(grant.userId, parsed.data);
+      const view = agentSafetyReportCreatedSchema.parse({ report });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `report ${view.report.id}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const refusal = safetyReportRefusal(error);
+      if (refusal.status === 503) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return safetyReportsUnavailable(res);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
+      return noStore(res).status(400).json({ error: refusal.message });
     }
   });
 

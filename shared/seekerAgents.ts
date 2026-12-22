@@ -716,6 +716,50 @@ export const agentAccountSessionRevokeResponseSchema = z.strictObject({
 });
 export type AgentAccountSessionRevokeResponse = z.infer<typeof agentAccountSessionRevokeResponseSchema>;
 
+/**
+ * D-443 (2), D-1058 (AGENT-ACT-safety-reports): the strict body an agent may file on the grant
+ * owner's own safety report. The optional targets are the same the person's own form sends. The
+ * six reasons, target ownership, details trim and 20-a-day cap stay single-sourced in server/db.ts.
+ */
+export const agentSafetyReportCreateSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(80),
+  details: z.string().trim().max(2000).optional(),
+  referralRequestId: z.number().int().positive().optional(),
+  reportedUserId: z.number().int().positive().optional(),
+  messageId: z.number().int().positive().optional(),
+  urgent: z.boolean().optional(),
+});
+export type AgentSafetyReportCreate = z.infer<typeof agentSafetyReportCreateSchema>;
+
+/**
+ * D-443 (2), D-1058: the new report's public handle only — never its details, reported user,
+ * message or referral request.
+ */
+export const agentSafetyReportCreatedSchema = z.strictObject({
+  report: z.strictObject({
+    id: z.number().int().positive(),
+    reference: z.string().min(1),
+    urgent: z.boolean(),
+  }),
+});
+export type AgentSafetyReportCreated = z.infer<typeof agentSafetyReportCreatedSchema>;
+
+/**
+ * D-443 (2), D-1058: the grant owner's own safety reports, newest first, in the same five fields
+ * the person's `/api/safety-reports/mine` route answers. No reporter id, details text, reported
+ * user, message, request or admin note.
+ */
+export const agentSafetyReportsResponseSchema = z.strictObject({
+  reports: z.array(z.strictObject({
+    id: z.number().int().positive(),
+    reason: z.string(),
+    status: z.string(),
+    urgent: z.boolean(),
+    createdAt: z.iso.datetime(),
+  })),
+});
+export type AgentSafetyReportsResponse = z.infer<typeof agentSafetyReportsResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -830,4 +874,10 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
+  safetyReportsScope: "This agent cannot file safety reports",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
+  safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
+  safetyReportsInvalid: "Check your report and try again.",
 } as const;
