@@ -211,6 +211,10 @@ export async function fetchJobBoard(
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
   }
+  if (source.provider === "smartrecruiters") {
+    const { fetchSmartRecruitersJobBoard } = await import("./smartRecruiters");
+    return fetchSmartRecruitersJobBoard(source, opts);
+  }
   if (source.provider === "careers_page") {
     const { fetchCareersPageJobBoard } = await import("./careersPage");
     return fetchCareersPageJobBoard(source);

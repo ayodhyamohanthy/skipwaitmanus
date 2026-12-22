@@ -21,6 +21,8 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
   "api.ashbyhq.com",
   "api.lever.co",
   "api.eu.lever.co",
+  // JOBS-smartrecruiters (D-1095): the one host its public postings API answers on.
+  "api.smartrecruiters.com",
 ] as const;
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
@@ -65,6 +67,7 @@ export async function fetchGuardedJobBoardJson(
   return fetchConditionalJson(url, opts, (host, path) =>
     host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs$/i.test(path)
       : host === "api.ashbyhq.com" ? /^\/posting-api\/job-board\/[a-z0-9.-]+$/i.test(path)
+      : host === "api.smartrecruiters.com" ? /^\/v1\/companies\/[a-z0-9._-]+\/postings$/i.test(path)
       : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+$/i.test(path));
 }
 
