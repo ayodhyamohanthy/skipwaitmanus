@@ -171,6 +171,35 @@ describe("Chargebee webhook route", () => {
       action: "billing.subscription_event", outcome: "failure", resourceId: "sub_never_seen",
       metadata: expect.objectContaining({ eventId: "ev_never_seen", status: "ignored", reason: "unknown_subscription" }),
     }));
+  });
+
+  // PAY-invoice-queued (owner, 22 Dec 2026): invoice #1 was parked as an activity line only, so when the subscription
+  // landed 39 minutes later nothing could go back and resolve it. The park is now a queue row as well as an alert.
+  it("queues an unmatched paid invoice durably, carrying its subscription id, and still alerts at once", async () => {
+    vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", "test-secret");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = express(); app.use(express.json());
+    const queued: Array<{ eventId: string; reason: string; detail?: string; subscriptionId?: string }> = [];
+    const alerted: unknown[] = [];
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      resolveHostedPage: vi.fn(async () => undefined),
+      fulfillPayment: vi.fn(async () => ({ status: "credited" })),
+      applySubscriptionEvent: vi.fn(async () => ({ status: "applied" })),
+      recordActivity: vi.fn(async () => undefined),
+      alertUnmatchedPayment: vi.fn(async input => { alerted.push(input); }),
+      enqueueBillingReview: async input => { queued.push(input); },
+    });
+    const payload = { id: "ev_inv_1", event_type: "payment_succeeded", content: { transaction: { amount: 22900, currency_code: "INR" }, invoice: { id: "1", subscription_id: "AzqPtjVeO6DFEBGsi" } } };
+    const response = await request(app).post("/api/chargebee/webhook").set("Authorization", auth("test-secret")).send(payload);
+    expect(response.status).toBe(200);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ eventId: "ev_inv_1", reason: "unapplied_event", subscriptionId: "AzqPtjVeO6DFEBGsi" });
+    expect(queued[0].detail).toContain("invoice=1");
+    expect(queued[0].detail).toContain("amount=22900 INR");
+    // The alert still fires: a queue row nobody reads is slower than an email.
+    expect(alerted).toHaveLength(1);
     vi.unstubAllEnvs();
   });
 
