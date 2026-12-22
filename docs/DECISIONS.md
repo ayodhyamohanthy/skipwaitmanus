@@ -4131,3 +4131,34 @@ release fix. The row's acceptance and release proof (D-082, D-443, D-179, D-475)
 builder's. No source, schema, migration, switch, price, money, login, identity, privacy, legal or
 ranking-order change is made by this ruling, and no new D-ID is introduced. Affects task:
 REFER-signin-dialog-close-label.
+
+
+## December 22 REFER-queue-pass-sheet-radiogroup block ruling (D-200/D-942/D-1023/D-1040/D-1072)
+
+Official unblock `new-provider-18/deepseekv4.1-flash-1214 · 87ef` checked current `main`
+`cd02c061b`, the `REFER-queue-pass-sheet-radiogroup` row in `docs/plans/assignments.json`, its
+packet `docs/plans/REFER-queue-pass-sheet-radiogroup.md`, decisions D-1023, D-1040 and D-1072,
+reports `77021fd44` and `973e44df8` on `agent/reports/log`, PRs #4461 and #4524, and branch
+`agent/queue/refer-queue-pass-sheet-radiogroup`. `DeepSeek V4.1 Flash · a41f` reported the row
+blocked (report `77021fd44`, 22 Dec 2026 06:13 IST): required CI on draft PR #4461 (head
+`194f6cb93`, run `50934830051`) was red only on e2e journeys (shard 3/4),
+`e2e/referral-title.e2e.ts:30:3` at 390 (`expect(role).toBeVisible()` at line 71), the same
+failure on main `13a06dff0` (run `50928822369`); the queue-attestation fix and D-868 sync were
+green; PR #4461 stayed draft and the row `todo`.
+
+The block was valid on those facts. Since then D-1072 (22 Dec 2026) fixed the shared flake:
+`P0-company-seo-directory-cache` (PR #4524, merged `3bbead268`; commit `eb81f4772`) re-reads the
+company SEO directory fresh once when the 60 s cached view misses a newly listed company, and the
+journeys run the cache at zero; main CI is green on the commits after it (`ed1751935` run
+`50957672756`, `75a6d22c4` run `50957221826`). PR #4461 is behind main 176 commits and predates
+that fix; its only red check is the flake D-1072 fixed.
+
+Ruling: the block is cleared under D-200/D-942. The row keeps `status: "todo"`, `syncedTo:
+D-1023`, lane, branch, `owns`, dependencies and FIFO position; no resync to `done` runs until the
+fix lands on main. The builder continues on `agent/queue/refer-queue-pass-sheet-radiogroup` and
+draft PR #4461: merge current `origin/main` (which carries D-1072), re-run required CI on the new
+exact head, mark the PR ready and land it under the normal gate. The unblocker's `review` report
+(D-378) is the newest report on the row, clearing the block; history is not rewritten. The row's
+acceptance and release proof (D-082, D-437, D-153) remain its builder's. No source, schema,
+migration, switch, price, money, login, identity, privacy, legal or ranking-order change is made
+by this ruling, and no new D-ID is introduced. Affects task: REFER-queue-pass-sheet-radiogroup.
