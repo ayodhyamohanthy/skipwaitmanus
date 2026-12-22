@@ -73,4 +73,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-signin-dialog-close-label: todo — registered by CEO review (D-1053) — 2026-12-22.
+- REFER-signin-dialog-close-label: review — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/refer-signin-dialog-close-label — built ahead of the hold (D-399): `client/src/pages/goal/referrer/GoalReferrer.tsx` sign-in dialog close button `aria-label` changed from "Close setup" to "Close sign in"; the setup dialog keeps "Close setup". Red-first `client/src/pages/referrer.otp.test.tsx` and `client/src/pages/referrerGoal.test.tsx` updated to click "Close sign in" and assert the sign-in close is "Close sign in" (not "Close setup") while the setup close stays "Close setup"; 2 files 50/50; `pnpm check` passes. Draft pull request only; never landed, row not marked done, block not cleared; full gate and required CI pending.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Referrer, { ReferralCoverageInviteBanner } from "./Referrer";
 // Warm the real chunk; assertions still exercise the lazy route entrypoint.
@@ -98,7 +98,10 @@ describe("Referrer work-email OTP verification", () => {
     // An unverified personal session stays behind the server verdict without enrollment or sign-out.
     expect(screen.queryByRole("button", { name: "Continue with work email" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
-    expect(screen.getByRole("dialog", { name: "Your private profile." }).textContent).toContain("REFERRER SETUP · 1 OF 3");
+    const setupDialog = screen.getByRole("dialog", { name: "Your private profile." });
+    expect(setupDialog.textContent).toContain("REFERRER SETUP · 1 OF 3");
+    expect(within(setupDialog).getByRole("button", { name: "Close setup" })).toBeTruthy();
+    expect(within(setupDialog).queryByRole("button", { name: "Close sign in" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect((await screen.findByRole("link", { name: /Verify with a one-time code/ })).getAttribute("href")).toBe("/verify");
     expect(screen.queryByText(/DESIGN PREVIEW/)).toBeNull();
@@ -137,13 +140,16 @@ describe("Referrer work-email OTP verification", () => {
     renderWithQuery(<Referrer />);
     // /referrer is the employee login door: the OTP step greets visitors
     // directly instead of waiting behind the workspace overview.
-    expect(await screen.findByRole("dialog", { name: "Sign in with your work email." })).toBeTruthy();
+    const signInDialog = await screen.findByRole("dialog", { name: "Sign in with your work email." });
+    expect(signInDialog).toBeTruthy();
+    expect(within(signInDialog).getByRole("button", { name: "Close sign in" })).toBeTruthy();
+    expect(within(signInDialog).queryByRole("button", { name: "Close setup" })).toBeNull();
     expect(screen.getByLabelText("Work email")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Send my code" })).toHaveLength(1);
     expect(document.querySelector("[data-skipwait-logo-mark='true']")).toBeNull();
     expect(screen.queryByText("skipwait.me")).toBeNull();
     expect(screen.queryByText(/no password, social sign-in, or personal email access/i)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    fireEvent.click(within(signInDialog).getByRole("button", { name: "Close sign in" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     // Dismissed stays dismissed: the overview remains reachable.
     expect(screen.getByRole("button", { name: /Set up as a referrer/ })).toBeTruthy();

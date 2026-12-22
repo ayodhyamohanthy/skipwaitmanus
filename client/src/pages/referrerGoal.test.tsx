@@ -76,11 +76,14 @@ describe("Goal /referrer workspace", () => {
     authState.isSignedIn = false;
     stubWorkspace();
     renderWithQuery(<Referrer />);
-    expect(await screen.findByRole("dialog")).toBeTruthy();
+    const signInDialog = await screen.findByRole("dialog");
+    expect(signInDialog).toBeTruthy();
     expect(screen.getByText("Sign in with your work email.")).toBeTruthy();
+    expect(within(signInDialog).getByRole("button", { name: "Close sign in" })).toBeTruthy();
+    expect(within(signInDialog).queryByRole("button", { name: "Close setup" })).toBeNull();
     expect(screen.getByLabelText("Work email")).toBeTruthy();
     expect(screen.getAllByTestId("goal-field").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    fireEvent.click(within(signInDialog).getByRole("button", { name: "Close sign in" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Help when the fit feels right.")).toBeTruthy();
   });
@@ -147,6 +150,9 @@ describe("Goal /referrer workspace", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Referrer />);
     fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    const setupDialog = await screen.findByRole("dialog");
+    expect(within(setupDialog).getByRole("button", { name: "Close setup" })).toBeTruthy();
+    expect(within(setupDialog).queryByRole("button", { name: "Close sign in" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
     const link = await screen.findByRole("link", { name: /Verify with a one-time code/ });
     expect(link.getAttribute("href")).toBe("/verify");
