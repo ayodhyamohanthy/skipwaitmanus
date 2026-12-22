@@ -88,7 +88,8 @@ input, textarea { caret-color: var(--g-ink); }
 @media(max-width:640px){.company-signal dl{grid-template-columns:1fr}}
 .share-win-actions{display:grid;gap:8px}
 [data-skipwait-screen="my-requests"] h1{font-size:44px;line-height:1.12;font-weight:600;margin:12px 0;}
-@media(max-width:768px){[data-skipwait-screen="my-requests"] h1{font-size:32px;margin:9px 0 10px;}}
+/* BUG-4356: at 390 the static h1 is the page's LCP; 36px keeps its painted area above the data-gated Skippy paragraph. */
+@media(max-width:768px){[data-skipwait-screen="my-requests"] h1{font-size:36px;margin:9px 0 10px;}}
 
 /* LANDING-global-trust: the owner-approved concept (Dec 7 2026), verbatim values, scoped to .sw-landing.
    Breakpoints 901-1150 / 900 / 600 / 359 are the concept's; do not swap in Tailwind breakpoints. */
