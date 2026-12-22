@@ -175,7 +175,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(1));
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
@@ -214,7 +214,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const drawer = await pickJob();
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(1));
     const row = (await screen.findByText("Frontend Lead")).closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(row).getByRole("button", { name: /Ask for a referral/ }));
     await waitFor(() => expect(within(drawer).queryByRole("button", { name: "Change job" })).toBeNull());
     await sendFrom(drawer);
     expect(sentBody(fetchMock)).toHaveProperty("opportunityId", 88);
@@ -272,7 +272,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const note = "Led a checkout redesign that cut drop-off by eighteen percent.\nShipped a design system used by forty product teams.\nBuilt the onboarding flow end to end.";
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "", note, savedAt: Date.now() }));
     renderDoor();
-    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ask for a referral/ }));
     const drawer = await screen.findByTestId("goal-drawer");
     await waitFor(() => expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off by eighteen percent."));
     expect((within(drawer).getByPlaceholderText(/Another result/) as HTMLTextAreaElement).value).toBe("Shipped a design system used by forty product teams.");
