@@ -3,7 +3,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { JOB_CATALOG_ENABLED, companyJobsResponseSchema } from "../shared/jobCatalog";
-import { sourceLookupWithSeed, createDrizzleJobCatalogStore } from "./jobCatalogRoutes";
+import { pickServedSource, sourceLookupWithSeed, createDrizzleJobCatalogStore } from "./jobCatalogRoutes";
 import { catalogJobs, companyJobSources } from "../drizzle/schema";
 import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 
@@ -375,12 +375,27 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(unknown.body.jobs[0].locations).toEqual(["Orbit Station"]);
   });
 
-  it("a company without a verified source answers unavailable with source null", async () => {
+  it("a company with no source row at all answers unavailable with source null", async () => {
     const { app, store } = appWith();
-    store.getSourceForCompany.mockResolvedValue({ id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "unverified", lastFetchedAt: null });
+    store.getSourceForCompany.mockResolvedValue(null);
     const res = await request(app).get("/api/companies/acme/jobs");
     expect(res.body.completeness).toBe("unavailable");
     expect(res.body.source).toBeNull();
+  });
+
+  // Z7 (owner, 22 Dec 2026): a wired-but-unverified company used to answer exactly like one nobody had ever touched.
+  // It now answers with its row and its status, so the page can say "registered, not verified yet" instead of "no
+  // listed jobs we can read".
+  it("answers a registered-but-unverified source with its row and status, not as no source", async () => {
+    const { app, store, maybeRefresh } = appWith();
+    store.getSourceForCompany.mockResolvedValue({ id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "unverified", lastFetchedAt: null });
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.source).toMatchObject({ status: "unverified", provider: "greenhouse", boardToken: "acme" });
+    expect(res.body.completeness).toBe("partial");
+    expect(res.body.jobs).toEqual([]);
+    // An unverified row is never synced, so opening the page must not publish it either.
+    expect(maybeRefresh).not.toHaveBeenCalled();
   });
 
   it("a stale source triggers one refresh per 60 seconds", async () => {
@@ -504,6 +519,47 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
     const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
     expect(res.status).toBe(500);
     expect(res.body).not.toHaveProperty("total");
+  });
+});
+
+// Z7 (owner, 22 Dec 2026): the page is served by the source that has published, not by the newest row, so adding a
+// second board to a company that was already serving jobs cannot blank its page.
+describe("pickServedSource chooses by published, then by freshness", () => {
+  const row = (id: number, status: "verified" | "unverified" | "failing", lastFetchedAt: Date | null) => ({ id, status, lastFetchedAt });
+  const published = (...ids: number[]) => new Set(ids);
+
+  it("prefers a source with published rows over a newer row that never published", () => {
+    const rows = [row(9, "unverified", null), row(5, "verified", new Date("2026-12-20T10:00:00Z"))];
+    expect(pickServedSource(rows, published(5))?.id).toBe(5);
+  });
+
+  it("picks the freshest read among sources that published", () => {
+    const rows = [row(3, "verified", new Date("2026-12-19T10:00:00Z")), row(7, "failing", new Date("2026-12-22T10:00:00Z"))];
+    expect(pickServedSource(rows, published(3, 7))?.id).toBe(7);
+  });
+
+  it("breaks a freshness tie by the newest row", () => {
+    const at = new Date("2026-12-22T10:00:00Z");
+    expect(pickServedSource([row(3, "verified", at), row(8, "verified", at)], published(3, 8))?.id).toBe(8);
+  });
+
+  it("prefers a source that could publish over an unverified one when neither has published", () => {
+    const rows = [row(9, "unverified", null), row(4, "verified", null)];
+    expect(pickServedSource(rows, published())?.id).toBe(4);
+  });
+
+  it("answers null for a company with no rows", () => {
+    expect(pickServedSource([], published())).toBeNull();
+  });
+});
+
+describe("an unverified row is served, never published on open (Z7)", () => {
+  it("returns the row without calling publish", async () => {
+    const publish = vi.fn(async () => true);
+    const found = { id: 5, status: "unverified" as const, lastFetchedAt: null };
+    const lookup = sourceLookupWithSeed(async () => found, async () => undefined, publish);
+    expect(await lookup(10)).toBe(found);
+    expect(publish).not.toHaveBeenCalled();
   });
 });
 
@@ -644,9 +700,29 @@ describe("DELETE /api/admin/job-sources/:id removes a wrong source (JOBS-source-
 });
 
 describe("the company source read is deterministic so a replacement always wins", () => {
-  it("orders the company's sources newest first instead of taking whatever the database returns", () => {
+  it("reads every row the company has and picks by published, then freshness", () => {
     const source = readFileSync(new URL("./jobCatalogRoutes.ts", import.meta.url), "utf8");
-    expect(source).toContain(".orderBy(desc(companyJobSources.id)).limit(1)");
+    // Z7: the read no longer stops at one row, because a newer row that never published must not shadow the one that
+    // is serving jobs.
+    expect(source).toContain(".orderBy(desc(companyJobSources.id)).limit(JOB_SOURCE_ROWS_PER_COMPANY)");
+    expect(source).toContain("pickServedSource(rows, new Set(published.map(item => item.sourceId)))");
+    expect(source).not.toContain(".orderBy(desc(companyJobSources.id)).limit(1)");
+  });
+
+  // The measured regression Z7 names: a second, newer row on a company that was already serving jobs blanked its page.
+  it("serves the source that published, not the newer row that never did", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "verified", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: null },
+        { id: 9, companyId: 10, provider: "careers_page", boardToken: "acme.example", evidenceUrl: "https://acme.example/jobs", status: "unverified", lastFetchedAt: null, lastCount: null, etag: null },
+      ]],
+      [catalogJobs, [
+        { id: 1, companyId: 10, sourceId: 5, externalId: "a", title: "Real role", locations: "[]" },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    expect(await store.getSourceForCompany(10)).toMatchObject({ id: 5, status: "verified" });
   });
 
   it("removes the replaced source's catalog rows as well as the source", async () => {
