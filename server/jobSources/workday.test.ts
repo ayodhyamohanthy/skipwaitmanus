@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
-  workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdaySearchBody, workdaySearchUrl,
-  workdayTargetOf,
+  parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
+  workdaySearchBody, workdaySearchUrl, workdayTargetOf,
 } from "./workday";
 
 // The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
@@ -210,6 +210,32 @@ describe("Workday does not re-read a board that has nothing new at the top", () 
     );
     expect(calls).toBe(2);
     expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE + 1);
+  });
+});
+
+describe("Workday posting facts come from the posting page's JSON-LD, never from the list", () => {
+  // The block Accenture's own page served on 22 Dec 2026 for Product-Designer_14969243.
+  const PAGE = `<html><head><script type="application/ld+json">${JSON.stringify({
+    "@context": "http://schema.org", "@type": "JobPosting", title: "Product Designer", datePosted: "2026-12-11",
+    identifier: { "@type": "PropertyValue", name: "Product Designer", value: "14969243" },
+    jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "India", addressLocality: "Bengaluru, BDC10A" } },
+  })}</script></head><body></body></html>`;
+
+  it("reads title, posted date, country, city and req id out of one block", () => {
+    expect(parseWorkdayPostingJsonLd(PAGE)).toEqual({
+      title: "Product Designer", postedAt: "2026-12-11", country: "India", locality: "Bengaluru, BDC10A", reqId: "14969243",
+    });
+  });
+
+  it("returns null rather than a partial answer when the page carries no JobPosting block", () => {
+    expect(parseWorkdayPostingJsonLd("<html><body>Sign in to continue</body></html>")).toBeNull();
+    expect(parseWorkdayPostingJsonLd('<script type="application/ld+json">{"@type":"Organization","name":"Accenture"}</script>')).toBeNull();
+    expect(parseWorkdayPostingJsonLd('<script type="application/ld+json">not json</script>')).toBeNull();
+  });
+
+  it("never claims a country or a city the page did not state", () => {
+    const sparse = `<script type="application/ld+json">{"@type":"JobPosting","title":"Designer"}</script>`;
+    expect(parseWorkdayPostingJsonLd(sparse)).toEqual({ title: "Designer", postedAt: null, country: null, locality: null, reqId: null });
   });
 });
 });
