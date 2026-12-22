@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decisionRows, joinRow, parseRow, splitRow } from "./decisionsTable.mjs";
 
@@ -10,15 +11,21 @@ const rows = decisionRows(register);
 
 describe("the decision table reads and rebuilds exactly", () => {
   it("finds every decision row", () => {
-    expect(rows.length).toBeGreaterThan(900);
-    expect(rows[0]).toMatch(/^\| D-001 \|/);
+    // 149 of the register's rows moved to docs/decisions/D-<id>.md on 22 Dec 2026 (oldest first), so the table
+    // itself is shorter by exactly that many and the total across the table and the files is unchanged.
+    expect(rows.length).toBeGreaterThan(800);
+    const files = readdirSync(new URL("../docs/decisions", import.meta.url)).filter(n => /^D-\d+\.md$/.test(n)).length;
+    // D-1090, D-1091 and D-1093 were written as files and never had a row, so the register's total is the rows plus
+    // the moved files minus those three.
+    expect(rows.length + files - 3).toBe(973);
+    expect(rows[0]).toMatch(/^\| D-004 \|/);
   });
 
-  // Three rows in the register are malformed in the table itself, not by the reader: D-024 is truncated to three
-  // cells, D-275 has an unbalanced backtick and D-1018 carries a bare pipe in prose. They are listed here rather than
-  // skipped silently, because the move to one file per decision has to repair them and a test that hides them would
-  // let the repair happen twice in two different ways.
-  const MALFORMED = ["D-024", "D-275", "D-1018"];
+  // Rows in the register are malformed in the table itself, not by the reader. Three were listed when the table was
+  // whole: D-024 truncated to three cells, D-275 unbalanced backtick, D-1018 bare pipe in prose. D-024 and its
+  // truncated cells moved to its own file on 22 Dec 2026 with the first batch, so the two still in the table are the
+  // ones the next batch has to repair; the list is kept exact rather than hidden, so a repair stays deliberate.
+  const MALFORMED = ["D-275", "D-1018"];
   const wellFormed = rows.filter(line => !MALFORMED.includes(parseRow(line).id));
 
   it.each(wellFormed.map((line, index) => [index, line]))("row %i round-trips byte for byte", (_index, line) => {
