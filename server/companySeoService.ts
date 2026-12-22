@@ -55,6 +55,8 @@ export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; ki
 export type CompanySeoServiceDeps = {
   store: CompanySeoStore;
   loadDirectory: () => Promise<CompanySeoDirectoryView>;
+  /** Confirms a cached-directory miss against a fresh read, so a just-added company is never answered not_found. */
+  loadDirectoryFresh?: () => Promise<CompanySeoDirectoryView>;
   sources: Pick<CompanySeoSources, "nameOf" | "readDirectory" | "readWorldwide">;
   presence: CompanySeoPresenceReader;
   demand: CompanySeoDemandReader;
@@ -280,12 +282,26 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         record({ event: "lookup", outcome: "unreadable" });
         return { kind: "unreadable" };
       }
-      const resolution = resolveCompanySeoIdentity(lookup, view.records);
-      if (resolution.status === "resolved" && resolution.redirect) {
+      const redirectOf = (resolution: ReturnType<typeof resolveCompanySeoIdentity>): CompanySeoAnswer | null => {
+        if (resolution.status !== "resolved" || !resolution.redirect) return null;
         record({ event: "lookup", outcome: "redirect", kind: "worldwide" });
         return { kind: "redirect", location: companySeoRedirectPath(resolution.identity) };
+      };
+      let resolution = resolveCompanySeoIdentity(lookup, view.records);
+      const redirect = redirectOf(resolution);
+      if (redirect) return redirect;
+      let target = targetOf(resolution, view);
+      // The cached directory may predate a company added a moment ago; confirm a miss against one fresh read
+      // before answering not_found, so a just-added company is never told "This door doesn't lead anywhere".
+      if (!target && deps.loadDirectoryFresh) {
+        try {
+          view = await deps.loadDirectoryFresh();
+          resolution = resolveCompanySeoIdentity(lookup, view.records);
+          const freshRedirect = redirectOf(resolution);
+          if (freshRedirect) return freshRedirect;
+          target = targetOf(resolution, view);
+        } catch { /* a failed fresh read leaves the cached miss as the answer */ }
       }
-      const target = targetOf(resolution, view);
       if (!target) {
         record({ event: "lookup", outcome: "not_found", kind: lookup.kind });
         return { kind: "document", status: 404, document: notFoundDocument(now()) };

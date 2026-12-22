@@ -59,6 +59,16 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(loads).toBe(2);
   });
 
+  it("re-reads on demand before the TTL and serves that fresh copy from the cache afterwards", async () => {
+    let loads = 0;
+    const clock = T0;
+    const cache = createCompanySeoDirectoryCache(async () => { loads += 1; return { records: loads }; }, { ttlMs: 60_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    expect(await cache.fresh()).toEqual({ records: 2 });
+    expect(await cache.read()).toEqual({ records: 2 });
+    expect(loads).toBe(2);
+  });
+
   it("serves the last good directory when a refresh fails, and throws only when it never had one", async () => {
     let fail = false;
     let clock = T0;

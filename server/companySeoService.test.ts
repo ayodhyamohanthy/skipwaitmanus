@@ -84,7 +84,7 @@ function heldBoard(nowMs: number, jobs: DiscoveredJob[], state: HeldBoard["state
 }
 
 function harness(options: {
-  view?: () => CompanySeoDirectoryView; source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
+  view?: () => CompanySeoDirectoryView; freshView?: () => CompanySeoDirectoryView; source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
   discover?: (query: string) => { companies: { name: string; domain: string }[]; degraded: boolean };
   board?: (nowMs: number) => HeldBoard; candidates?: () => Promise<Array<Record<string, unknown>>>; demandPeople?: number | Error;
   memory?: ReturnType<typeof memoryStore>; answerWaitMs?: number;
@@ -104,6 +104,7 @@ function harness(options: {
   const deps: CompanySeoServiceDeps = {
     store: memory.store,
     loadDirectory: vi.fn(async () => (options.view ?? (() => directory()))()),
+    ...(options.freshView ? { loadDirectoryFresh: vi.fn(async () => options.freshView!()) } : {}),
     sources,
     presence: createCompanySeoPresence(candidates as never, () => clock),
     demand: createCompanySeoDemand(async companies => {
@@ -126,6 +127,19 @@ function documentOf(answer: Awaited<ReturnType<ReturnType<typeof createCompanySe
 }
 
 describe("directory company documents", () => {
+  it("confirms a cached directory miss with one fresh read, so a company added since the cache was read is never answered not_found", async () => {
+    const freshDomains = [domain(7, "cedar-labs.com", true), domain(7, "cedarlabs.io", false), domain(8, "hush.com", true), domain(9, "newco.com", true)];
+    const h = harness({ source: null, view: () => directory(), freshView: () => directory({ extra: [company(9, "new-co", "New Co")], domains: freshDomains }) });
+    expect(await h.service.lookup(dir("cedar-labs"))).toMatchObject({ kind: "document", status: 200 });
+    expect(h.deps.loadDirectoryFresh).not.toHaveBeenCalled();
+    const added = await h.service.lookup(dir("new-co"));
+    expect(added.kind).toBe("document");
+    expect(added.kind === "document" ? added.document.state : null).not.toBe("not_found");
+    expect(h.deps.loadDirectoryFresh).toHaveBeenCalledTimes(1);
+    expect(await h.service.lookup(dir("no-such-company"))).toMatchObject({ kind: "document", status: 404 });
+    expect(h.deps.loadDirectoryFresh).toHaveBeenCalledTimes(2);
+  });
+
   it("publishes only unclosed jobs of the exact selected verified source, with fresh presence and demand and no private field", async () => {
     const h = harness({ demandPeople: 4, jobs: [catalogJob(1), catalogJob(2), catalogJob(3, { closedAt: iso(T0 - HOUR) }), catalogJob(4, { sourceId: 71 }), catalogJob(5, { companyId: 9 }), catalogJob(6, { applyUrl: "https://elsewhere.example.org/jobs/6" })] });
     const answer = await h.service.lookup(dir("cedar-labs"));
