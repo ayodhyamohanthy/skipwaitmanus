@@ -35894,6 +35894,20 @@
       "dependsOn": [],
       "epic": "ROADMAP",
       "note": "D-1091 (22 Dec 2026, rated 7/10): WEBAPP-2G was 1,747 events of TypeError: Failed to fetch from HeadlessChrome on a GitHub ubuntu-24.04 runner - the live-qa-signed-in walk, not a user. The walk sets window.__swQaTraffic = true with addInitScript before any page script and initClientSentry() returns without initializing when the marker is present; a real user hitting the identical failure still reports. Landed on main in PR #4586 (ad537dc75, merge 913a226ed); client/src/lib/sentry.ts:147 and client/src/lib/sentryQaTraffic.test.ts pin both directions. Registered done by the CEO review (D-515 stand-in) because D-1091 affects named this row and it did not exist."
+    },
+    {
+      "id": "QUEUE-read-cache-shared",
+      "title": "The GitHub read cache belongs to the machine, not to one clone, and the picker says when it has no token (D-851)",
+      "row": "ROADMAP",
+      "packet": null,
+      "tier": 2,
+      "lane": "queue-read-cache-shared",
+      "branch": "agent/queue/github-read-cache-shared",
+      "status": "done",
+      "syncedTo": "D-851",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "note": "D-851 (20 Dec 2026): scripts/githubReadCache.mjs keeps ETag entries at $XDG_CACHE_HOME/skipwait/github-read-cache, else ~/.cache/skipwait/github-read-cache, overridable with SKIPWAIT_GITHUB_READ_CACHE, created 0700, with the clone directory as fallback; entries stay keyed by repo and path and revalidated by GitHub ETag; the stop message names the limit it hit and the picker prints once per run that there is no token. Landed in PR #3938 (ec784ee43); scripts/githubReadCacheShared.test.ts and scripts/nextTaskReadAllowance.test.ts (16 tests). Registered done by the CEO review (D-515 stand-in) because D-851 affects named this row and it did not exist."
     }
   ]
 }
