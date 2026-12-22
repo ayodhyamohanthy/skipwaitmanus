@@ -68,7 +68,7 @@ D-437 10/10; D-414 (1) one clear action).
     have `aria-haspopup="dialog"` and `aria-expanded` false/true around the sheet.
   - `client/src/components/requests/openToReferralsPrompt.test.tsx`: the "Choose companies and roles"
     button has `aria-haspopup="dialog"` and `aria-expanded` false/true around the dialog.
-- **This packet**, **`docs/plans/tasks/1371-SEEKER-dialog-trigger-state.json`** and
+- **This packet**, **`docs/plans/tasks/1372-SEEKER-dialog-trigger-state.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
 No other files are owned. No server, API shape, schema, migration, route, switch, environment key,
