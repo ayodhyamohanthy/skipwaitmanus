@@ -9,6 +9,7 @@ import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
+import { createReferrerRequestEmailJob } from "./referrerRequestEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
@@ -323,6 +324,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createAskReconfirmEmailJob(),
+  },
+  {
+    // NOTIFY-referrer-request (D-1115): the email that tells a verified referrer a request is waiting. One email
+    // per request, never a digest and never a second nudge; the outbox's unique requestId is what enforces it.
+    name: "referrer-request-email",
+    description: "Emails a verified referrer once when a referral request is waiting for them: one email per request, never a digest, never a second nudge",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerRequestEmailJob(),
   },
   {
     // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation
