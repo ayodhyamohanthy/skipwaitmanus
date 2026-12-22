@@ -806,6 +806,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the public reference, never the description, steps, diagnostics, contact email or screenshot");
   });
 
+  it("documents the agent best-bets route and the truthful acting sentence (D-443, D-1007)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own best-fit referral bets through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/best-bets"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/best-bets`");
+    expect(line).toContain("`GET /api/agent/v1/best-bets` returns the grant owner's own deterministic best bets");
+    expect(line).toContain("`{ profilePrompt, bets }`");
+    expect(line).toContain("up to ten open jobs ranked by saved-profile fit then a verified employee who can see requests now");
+    expect(line).toContain("the same honest `canReferNow` and `reason` as `/explore`");
+    expect(line).toContain("any live grant, takes no filters (400 on any query), 404 while the feature is off, 503 when unavailable, never another person's profile or results");
+  });
+
   it("documents that /jobs reads loc=<place> from a link as a ranked place while its Location filter stays strict (D-1029)", () => {
     const line = text.split("\n").find(entry => entry.includes("Location filters:"));
     expect(line).toBeDefined();
