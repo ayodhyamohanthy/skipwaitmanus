@@ -1,6 +1,6 @@
 # DEPLOY-durable-object-scheduling
 
-Status: `todo` — registered 22 Dec 2026 from the deploy-timing measurement, deliberately not attempted tonight.
+Status: `in progress` — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/deploy-do-scheduling.
 
 ## What
 
