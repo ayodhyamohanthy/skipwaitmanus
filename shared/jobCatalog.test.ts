@@ -24,7 +24,7 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobSourceSchema.parse({ ...base, unexpected: true })).toThrow();
   });
 
-  it("companyJobSourceSchema accepts the eight catalog providers and refuses others", () => {
+  it("companyJobSourceSchema accepts every catalog provider and refuses others", () => {
     const base = {
       companyId: 1,
       boardToken: "test",
@@ -37,7 +37,10 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     for (const provider of ["workable", "personio", "teamtailor", "recruitee", "jobtech"]) {
       expect(companyJobSourceSchema.safeParse({ ...base, provider }).success).toBe(true);
     }
-    expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(false);
+    // SEARCH-jobs-workday: workday is a catalog provider now. Admission is per host+site in sourceAdmission, so the
+    // schema accepting the name grants no permission; the refused name here is one no adapter reads.
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(true);
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "icims" }).success).toBe(false);
   });
 
   it("catalogJobSchema rejects unknown fields and out-of-range levels", () => {

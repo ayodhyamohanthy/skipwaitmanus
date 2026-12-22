@@ -2302,6 +2302,10 @@ export const subscriptionEvents = mysqlTable("subscriptionEvents", {
   subscriptionId: varchar("subscriptionId", { length: 80 }),
   resourceVersion: bigint("resourceVersion", { mode: "number" }),
   eventType: varchar("eventType", { length: 80 }).notNull(),
+  // PAY-receipt-outcome (owner, 22 Dec 2026): what actually happened to the event - applied, parked or dropped.
+  // A receipt with no outcome is what made the 21 Dec cancellation invisible for ten hours: the row existed, so a
+  // redelivery was treated as work already done. NULL only on rows written before this column existed.
+  outcome: varchar("outcome", { length: 16 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("subscription_events_provider_event_unique").on(table.provider, table.providerEventId), index("subscription_events_subscription_idx").on(table.subscriptionId)]);
 
@@ -2585,6 +2589,10 @@ export const billingReviewOutbox = mysqlTable("billingReviewOutbox", {
   acceptedAt: timestamp("acceptedAt", { fsp: 3 }),
   providerMessageId: varchar("providerMessageId", { length: 255 }),
   lastError: varchar("lastError", { length: 80 }),
+  // PAY-invoice-reconcile (owner, 22 Dec 2026): what closed a parked row, or why it is still parked. A row closed
+  // without its evidence is the same silence in a different place, so the note names the record and the field.
+  resolution: varchar("resolution", { length: 200 }),
+  resolvedAt: timestamp("resolvedAt", { fsp: 3 }),
   createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
 }, table => [uniqueIndex("billing_review_obligation_unique").on(table.obligationKey), index("billing_review_due_idx").on(table.status, table.nextAttemptAt, table.id)]);
 
