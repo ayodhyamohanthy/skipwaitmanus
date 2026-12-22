@@ -79,6 +79,7 @@ company-page, demand-line, worldwide/loading and shell entries above; `REFER-com
   rejects anything not same-origin. Keep the policy answers, the "No" pass state, telemetry
   (`recordReferDoorAnswer` / `recordReferDoorSignInStart`) and the `/refer` header Sign in
   (`ReferDoor.tsx:37`, `referrerSignInHref()`) unchanged.
+- **`client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx`** — carry the verified work email and the door `returnTo`'s coverage invite into the session keys `/referrer`'s enrollment effect reads (D-990/D-064), keeping the work-email-only sign-in and every other behaviour unchanged.
 - **`client/src/pages/goal/referrer/GoalReferrer.tsx`** — signed out: do not auto-open
   `GoalSignInDialog` (`:345`) and do not open it from "Set up as a referrer" (`:450`) or
   `GoalCapacityPanel` `onSignIn` (`:433`); those controls and the signed-out page's next-step link go
@@ -135,4 +136,5 @@ company-page, demand-line, worldwide/loading and shell entries above; `REFER-com
 
 ## Status
 
-- `REFER-door-referrer-pages`: in progress — new-provider-19/deepseekv4.1-flash-1214 · cc05 — 2026-12-21 — branch agent/queue/refer-door-referrer-pages.
+- `REFER-door-referrer-pages`: done — f5d92c81f — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/refer-door-referrer-pages.
+- Landing merge (22 Dec 2026): merged latest main into the branch and kept main's newer referrer fixes: D-1094 inert background and focus return for the setup dialog, D-1092 workspace-nav and "Your private impact" 44px hit areas, D-1084 sign-in touch targets, D-1053 close label and D-1078 phone action; the sign-in dialog stays removed from `/referrer` signed out (D-973). D-990/D-064 coverage invite: `GoalReferrerCodeForm` now carries the verified work email and the door `returnTo`'s invite code into the session keys `/referrer`'s enrollment effect reads, so the invite still redeems once after the door sign-in; `referrer.otp.test.tsx` covers the door flow.
