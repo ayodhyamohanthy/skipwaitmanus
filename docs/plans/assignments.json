@@ -36328,6 +36328,51 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey job search; D-1122, D-443, D-612, D-514, D-1029, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web/API a1ab409da) the same address answers two totals — curl https://skipwait.me/jobs?company=stripe (server HTML, no JS) states 716 jobs match this search with canonical https://skipwait.me/jobs, while the same URL in a phone browser at 393x852 with skipwait:preferred-location cleared rewrites to ?company=stripe&location=India and states 44 jobs match this search under Showing jobs in India, from your internet connection's country; GET /api/jobs/results?company=stripe total 716, &location=India total 44, &loc=India total 716 with locationTotal 44; catalog 42569 roles and 5998 in India; /explore/stripe says 50 of 716 jobs and links See all 716 jobs to /jobs?company=stripe; client/public/llms.txt tells an agent that link lists the same roles with numbered pages. Code read main e623838a9: client/src/pages/jobs/JobsResultsPage.tsx:78,86-95 writes the connection country into the strict location filter, shared/jobsListPageHtml.ts:76-80 renders the address with no default, server/searchRoutes.ts:55 already reads locDefault. No open row or PR covers this address (board and open PRs checked 22 Dec 2026): JOBS-inline-place-query, SEARCH-leading-place-query, SEARCH-remote-place-order and SEARCH-work-mode-place-query are query splitting, EXPLORE-pager-url is the /explore pager, SEARCH-location-total is the count on search, JOBS-numbered-pages (D-612) is done. Fix per packet docs/plans/JOBS-country-default-ranked.md: a guessed place ranks (loc) and a chosen place filters (location), the count line reads 44 in India · 716 across all locations, Show jobs everywhere clears the place, red-first tests in jobsLocationDefault.test.tsx, JobsResultsStates.test.tsx and shared/jobsListPageHtml.test.ts, and the ranked query's p50 and max recorded against the strict one. No API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-country-default-ranked.md."
+    },
+    {
+      "id": "P0-container-capacity",
+      "title": "The company page render path loses its origin during an API cutover: 9 of 104 pages failed at one request in flight for about two minutes while the JSON directory route answered 200 in 0.35s",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-container-capacity.md",
+      "tier": 2,
+      "lane": "p0-container-capacity",
+      "branch": "agent/queue/p0-container-capacity",
+      "status": "todo",
+      "syncedTo": "D-1128",
+      "dependsOn": [],
+      "priority": "P0",
+      "priorityBy": "D-1128",
+      "note": "Coordinator direction (23 Dec 2026, 00:22 IST), recorded in D-1128. Evidence captured in flight at concurrency 1 during the 00:21 API cutover: 9 of 104 pages failed for about two minutes, 8 no-answer timeouts and 1 503 whose body was the generic Company information unavailable fallback, with no snapshot header, no data-company-seo-state attribute and cache-control no-store; the JSON directory route answered 200 in 0.35s with app;dur=177. So the data layer stayed healthy and the page render path lost its origin, which puts the fix in the render path behaviour during a cutover, not in the data layer. Scale is a handful of pages for one to two minutes; the earlier counts of 39, 102, 136, 255 and 312 came from a twelve-way probe and are upper bounds from that load. No owner claimed."
+    },
+    {
+      "id": "P0-company-seo-resolver-cpu",
+      "title": "The company SEO identity resolver rebuilds the whole directory index on every request: 1,227.5 ms median over 316 company requests against 5.8 ms with one resolver per directory view",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-company-seo-resolver-cpu.md",
+      "tier": 2,
+      "lane": "p0-company-seo-resolver-cpu",
+      "branch": "agent/queue/p0-company-seo-resolver-cpu",
+      "status": "todo",
+      "syncedTo": "D-1128",
+      "dependsOn": [],
+      "priority": "P0",
+      "priorityBy": "D-1128",
+      "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: local synthetic benchmark, 875 directory records and 316 distinct lookups, repository resolver; serial CPU on the container that also serves the API and the cron. Synthetic measurement: it does not by itself explain any production 503, and the production trigger is unverified. A local patch on branch local/company-seo-directory-resolver reuses the resolver per directory view; not merged or pushed."
+    },
+    {
+      "id": "P0-api-slowdown-no-deploy",
+      "title": "The API swings from 0.41s to 6.09s across minutes with no deploy, and at 23:42 that became 255 of 316 company pages at 503 for six minutes before clearing by itself",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-api-slowdown-no-deploy.md",
+      "tier": 2,
+      "lane": "p0-api-slowdown-no-deploy",
+      "branch": "agent/queue/p0-api-slowdown-no-deploy",
+      "status": "todo",
+      "syncedTo": "D-1128",
+      "dependsOn": [],
+      "priority": "P0",
+      "priorityBy": "D-1128",
+      "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: /api/companies measured 0.41s to 6.09s across minutes with no deploy; 23:42 answered 503 on 255 of 316 company pages for six minutes, then cleared. A concurrency-12 probe was running in that window, so whether our own load caused it is unproven; measure one in-flight request at a time."
     }
   ]
 }
