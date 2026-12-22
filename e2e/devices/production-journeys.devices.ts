@@ -96,11 +96,8 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
     });
 
     await step(page, info, "company-search", async () => {
-      await page.goto(`${ORIGIN}/explore`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      const search = page.locator('input[role="combobox"], input[type="search"]').first();
-      await expect(search).toBeVisible({ timeout: STEP_TIMEOUT });
-      await search.fill("Wipro");
-      await search.press("Enter");
+      // The app's own search route (D-508): a phone's /explore has no desktop search box to type into.
+      await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const company = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(company).toBeVisible({ timeout: STEP_TIMEOUT });
       await company.click();
