@@ -10,6 +10,8 @@
 
 ## Status
 
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 5aa9 — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — D-986 verification: the web still lagged the API at 23:31 UTC on 22 Dec; convergence without a push remains unverified (§3).
+- DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 9) · 4b4d — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — The timer retried, but the Pages run was cancelled before any jobs started. Recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 5) · 4634 — 23 Dec 2026 — [#4808](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4808) — D-986 verification: the timer left the web commit unchanged; recovery without a push remains unverified (§3).
 - DEPLOY-web-catch-up-no-retry: open — GPT-6.3 Astra (Xingchi 1) · 9623 — 23 Dec 2026 — [#4365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4365) merged as `d355b02b8`; the timer dispatched Pages, but recovery without a push remains unverified (§3).
 
@@ -47,15 +49,17 @@ the tip is red (D-1106). Pages still resolves its own target from the API and ru
 
 1. Record the skipped run, its reason, the live web `git-commit` and the verified API commit
    (`refs/tags/api-runtime` and a matching, uncached `/api/health/ready` response).
-2. Check the next scheduled run's decision and dispatch steps. Follow the resulting Pages run to
-   `Verify live site carries the deployed commit`. Read `release/web-target` for that run or its
-   `SYNC OK` log, then compare the canonical web marker with the API commit (D-1085).
-3. Record the run IDs, both SHAs and elapsed time. Check `main` push events across the whole
+2. Check the next scheduled run's decision. Use the exact Pages run URL printed by its
+   `Dispatch Deploy Web on main` step; `deploy-reconcile.yml` can also dispatch Pages on the same head.
+3. Confirm `Verify live site carries the deployed commit` actually ran and passed in that run.
+   A cancellation with zero jobs gives no target. Compare the target in the run's `SYNC OK` log
+   or its `release/web-target` status with the canonical web marker and API commit (D-1085).
+4. Record the run IDs, both SHAs and elapsed time. Check `main` push events across the whole
    interval, including docs pushes. Close only when the web advances from its pre-retry commit
    to the verified API commit with no intervening push or operator dispatch.
 
 **Readback (times UTC, 22 Dec 2026).** [CI catch-up](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962210265)
-skipped because a deploy was active. The [timer](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962656321/job/157328617421)
+skipped because a deploy was active. The timer [50962656321](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962656321/job/157328617421)
 then saw web `3d4472641` behind green candidate `bdc8d831f` and dispatched at 03:24:41.
 [Pages](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50962827085/job/157333508689)
 logged `SYNC OK` for `3d4472641` at 03:35:29, 10m48s after dispatch. The verified web commit
@@ -71,6 +75,22 @@ skipped dispatch because the web commit was unreadable. At 21:53:12 the API was 
 At 22:36:27 an uncached `/api/health/ready` returned HTTP 200, ready on `c5538972f`, matching
 the `api-runtime` tag. At 22:36:31 clean Chromium sessions at 1280×840 and 390×844 (touch)
 both received HTTP 200 from the homepage. Its `git-commit` marker still read `a4f3ebfaa`.
+
+**Five scheduled runs since #4365 (through 23:31 UTC on 22 Dec 2026).** The first run,
+[50911997061](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50911997061), skipped on 21 Dec because no web paths changed.
+The remaining four ran on 22 Dec. Only the 03:24 timer above and the 22:56 retry below dispatched Pages.
+[51037947701](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51037947701) was cancelled during setup, and
+[51129007121](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51129007121) skipped because a deploy was already queued or running.
+
+At 22:56:06, [51191636898](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191636898/job/158111920339) saw web `a4f3ebfaa` behind green candidate `c5538972f`.
+Its dispatch log linked to Pages [51191828982](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191828982), created at 22:56:07.
+The `main` push of `fc65794c5` triggered [CI 51191917376](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51191917376) at 22:56:36.
+Pages was cancelled at 22:56:37 after 30s with zero jobs and no verified target.
+
+At 23:20:46–51, `/` and `/plans` returned HTTP 200 with `git-commit` still `a4f3ebfaa`.
+At 23:31:54–57, `/` and `/jobs` returned HTTP 200 with the same marker. At both checks,
+`/api/health/ready` returned HTTP 200, ready on `c5538972f`, matching `refs/tags/api-runtime`.
+The final uncached check still showed no web advance nearly 36 minutes after dispatch.
 
 ## 4. The shape of the mistake, recorded
 
