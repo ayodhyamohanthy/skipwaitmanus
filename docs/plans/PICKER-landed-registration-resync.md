@@ -97,4 +97,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- PICKER-landed-registration-resync: todo — registered by CEO review (D-1042) — 2026-12-22.
+- PICKER-landed-registration-resync: in progress — DeepSeek V4.1 Flash · 784a — 2026-12-22 — branch agent/queue/picker-landed-registration-resync.
