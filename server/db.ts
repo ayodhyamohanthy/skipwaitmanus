@@ -7675,13 +7675,17 @@ export async function recordGiftProviderEvent(input: RecordGiftEventInput) {
  * moved it, so the route alerts once per gift); a gift credited before D-067 is
  * a duplicate. No wallet, plan cycle or ledger row is ever written here.
  */
-export async function claimGiftSubscription(callerUserId: number, giftId: string): Promise<{ status: "retired"; giftId: string; parked: boolean } | { status: "duplicate" }> {
+export async function claimGiftSubscription(callerUserId: number, giftId: string): Promise<{ status: "retired"; giftId: string; parked: boolean } | { status: "duplicate" } | { status: "expired" } | { status: "cancelled" }> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
     const row = (await tx.select().from(giftSubscriptionFulfillments).where(eq(giftSubscriptionFulfillments.giftId, giftId)).limit(1).for("update"))[0];
     if (!row) throw new Error("We could not find this gift");
     if (row.fulfillmentStatus === "credited") return { status: "duplicate" as const };
+    // A gift the provider already ended is not a retired-plan refund case: nothing here can park a review,
+    // so answering "retired" would promise the recipient a refund that no one has been asked to make.
+    if (row.fulfillmentStatus === "expired") return { status: "expired" as const };
+    if (row.fulfillmentStatus === "cancelled") return { status: "cancelled" as const };
     if (!row.receiverEmail) throw new Error("This gift is not ready to claim yet");
     const resolution = await resolveGiftRecipientTx(tx, row.receiverEmail);
     if (resolution.status !== "resolved" || resolution.userId !== callerUserId) throw new Error("This gift was sent to a different email address");

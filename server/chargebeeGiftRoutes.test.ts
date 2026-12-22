@@ -84,6 +84,24 @@ describe("gift mine and claim endpoints", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
+  // A gift the provider already ended cannot be claimed and is not a refund case: the recipient is told the
+  // truth (it expired or was cancelled) and is never promised money the team was not asked to send back.
+  it.each([
+    ["expired", "This gift expired before it was claimed, so it cannot be added to your account."],
+    ["cancelled", "This gift was cancelled before it was claimed, so it cannot be added to your account."],
+  ] as const)("refuses a %s gift claim truthfully without promising a refund", async (status, message) => {
+    const claimGift = vi.fn(async () => ({ status }));
+    const alertRetiredPlanEvent = vi.fn(async () => ({ alerted: true }));
+    const recordActivity = vi.fn(async () => undefined);
+    const app = appFor({ claimGift, alertRetiredPlanEvent, recordActivity } as never);
+    const response = await request(app).post("/api/chargebee/gifts/claim").send({ giftId: "gift_ended" });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: message, code: `gift_${status}` });
+    expect(response.body.error).not.toMatch(/refund/i);
+    expect(alertRetiredPlanEvent).not.toHaveBeenCalled();
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.gift_claim_refused", outcome: "denied", resourceId: "gift_ended", metadata: { reason: `gift_${status}` } }));
+  });
+
   // Review round: the admin is told once per gift, when a call parks it. A repeat claim of a
   // gift already parked (by an earlier claim or by the provider receipt) gets the same answer
   // and is still recorded, but sends no further email.

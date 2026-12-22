@@ -162,8 +162,11 @@ describe("gift receipts after D-067", () => {
     await recordGiftProviderEvent({ ...claimed });
     expect(await claimGiftSubscription(7, "gift_1")).toEqual({ status: "retired", giftId: "gift_1", parked: false });
     await recordGiftProviderEvent({ eventId: "ev_x", eventType: "gift_expired", giftId: "gift_2", status: "expired", receiverEmail: "james@user.com" });
-    expect(await claimGiftSubscription(7, "gift_2")).toEqual({ status: "retired", giftId: "gift_2", parked: false });
+    // A terminal gift is not a retired-plan refund case: the provider already ended it, so the claim is
+    // answered as expired and no review row is queued (the route must not promise a refund).
+    expect(await claimGiftSubscription(7, "gift_2")).toEqual({ status: "expired" });
     expect(gifts[1]).toMatchObject({ fulfillmentStatus: "expired" });
+    expect(reviewRows).toEqual([]);
   });
 
   it("answers a gift credited before D-067 as a duplicate and never credits it again", async () => {

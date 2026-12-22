@@ -62,7 +62,7 @@ type Deps = {
   listBuyerGifts?: (buyerUserId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; receiverEmail: string | null; providerStatus: string | null; fulfillmentStatus: string; subscriptionId: string | null; creditedAt: Date | null; createdAt: Date }>>;
   listClaimableGifts?: (userId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; subscriptionId: string | null; receiverEmail: string | null; createdAt: Date }>>;
   /** Never credits (D-067): "retired" for a gift not credited (`parked` when this call parked it), "duplicate" for one credited before D-067. */
-  claimGift?: (userId: number, giftId: string) => Promise<{ status: "retired"; giftId: string; parked: boolean } | { status: "duplicate" }>;
+  claimGift?: (userId: number, giftId: string) => Promise<{ status: "retired"; giftId: string; parked: boolean } | { status: "duplicate" } | { status: "expired" } | { status: "cancelled" }>;
   /** D-067: anything Chargebee sends for the retired Pro/Max plans, or a claim of such a gift (a human cancels and refunds it), or an item price skipwait.me cannot place (unsupported_plan: reviewed, worded neutrally). */
   alertRetiredPlanEvent?: (input: RetiredPlanAlertInput) => Promise<unknown>;
   /** D-079: apply a provider payment-source event (card validation for free credits). */
@@ -81,6 +81,9 @@ type Deps = {
 
 /** What a recipient reads when a gift (always a retired Pro/Max gift) is claimed. */
 const GIFT_RETIRED_MESSAGE = "This gift was for a plan skipwait.me no longer offers, so it cannot be added to your account. We have told our team so the person who sent it can be refunded.";
+/** A gift the provider already ended: nothing can be parked and no refund is promised, because none was asked for. */
+const GIFT_EXPIRED_MESSAGE = "This gift expired before it was claimed, so it cannot be added to your account.";
+const GIFT_CANCELLED_MESSAGE = "This gift was cancelled before it was claimed, so it cannot be added to your account.";
 
 type ReviewResult = { status: "requires_review"; reason: string; paymentId: number; expectedAmount: number; expectedCurrency: string; paidAmount: number; paidCurrency: string };
 
@@ -258,6 +261,12 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       if (result.status === "retired") {
         record({ actorUserId: identity.account.id, action: "billing.gift_claim_refused", outcome: "denied", resourceType: "gift", resourceId: parsed.data.giftId, metadata: { reason: PLAN_RETIRED_CODE, parked: result.parked } });
         return res.status(409).json({ error: GIFT_RETIRED_MESSAGE, code: PLAN_RETIRED_CODE });
+      }
+      // A gift the provider ended (expired or cancelled) is answered truthfully: it cannot be claimed, and the
+      // recipient is not told a refund is coming, because this claim parked nothing for a human to refund.
+      if (result.status === "expired" || result.status === "cancelled") {
+        record({ actorUserId: identity.account.id, action: "billing.gift_claim_refused", outcome: "denied", resourceType: "gift", resourceId: parsed.data.giftId, metadata: { reason: `gift_${result.status}` } });
+        return res.status(409).json({ error: result.status === "expired" ? GIFT_EXPIRED_MESSAGE : GIFT_CANCELLED_MESSAGE, code: `gift_${result.status}` });
       }
       return res.json({ status: result.status });
     } catch (error) {
