@@ -16,6 +16,9 @@ The slice: the urgent-window contract and nothing else. An opportunity may be ma
 deadline; the default window is 72 hours; a deadline already past or a window over 30 days is
 refused; `isUrgentAt(opportunity, now)` is pure so the list and any badge share one answer.
 
+Boundary: `shared/urgentPosting.ts` and its test only. Another lane is building the posting path
+itself, so do not touch the opportunity store, the routes or the employer pages.
+
 Files that must exist: `shared/urgentPosting.ts`, `shared/urgentPosting.test.ts`.
 
     [ -e shared/urgentPosting.ts ] || echo MISSING
@@ -24,21 +27,22 @@ Why P0: urgency is what the employer portal sells and there is no code for it. `
 
 ## P1
 
-### 2. `REWARDS-referrer-badge` — lane `rewards-badge`, branch `agent/queue/rewards-badge`
+### 2. `PRICING-ppp-region-book` — lane `pricing-ppp`, branch `agent/queue/pricing-ppp`
 
-Outcome: referrer rewards, badges, status, priority.
+Outcome: PPP regional pricing, USD and INR price books.
 
-The slice: `shared/referrerStatus.ts` plus its test, a pure selector turning the reward grants that
-already exist (`server/supplyReward.ts`, `readActiveSupplyRewardTx`) into a status tier and priority
-label with named thresholds; then `client/src/components/referrer/ReferrerStatusBadge.tsx` plus its
-test rendering that tier with accessible text.
+The slice: the region-to-book selector, nothing else. `shared/pppPricing.ts` plus its test answers
+which price book a visitor gets: the INR book for India, the USD book everywhere else, from an
+explicit supported-country list, and it falls back to USD for an unknown or missing country rather
+than guessing. It selects a book that already exists; it never sets a price.
 
-Files that must exist: `shared/referrerStatus.ts`, `shared/referrerStatus.test.ts`, `client/src/components/referrer/ReferrerStatusBadge.tsx`, `client/src/components/referrer/referrerStatusBadge.test.tsx`.
+Files that must exist: `shared/pppPricing.ts`, `shared/pppPricing.test.ts`.
 
-    [ -e shared/referrerStatus.ts ] || echo MISSING
+    [ -e shared/pppPricing.ts ] || echo MISSING
 
-Thresholds come from the existing reward config. If there is none, stop and ask rather than
-inventing a status ladder.
+Verified unbuilt: `shared/bandedCatalog.ts` lists `BANDED_CATALOG_CURRENCIES = ["INR", "USD"]`, but
+nothing in `shared/` maps a country to a currency, and no `pppPricing` or `regionalPricing` file
+exists. Do not change any price value or band in this row.
 
 ### 3. `CREDITS-card-conversion` — lane `credits-card-conversion`, branch `agent/queue/credits-card-conversion`
 
@@ -53,18 +57,20 @@ Files that must exist: `shared/cardToCredits.ts`, `shared/cardToCredits.test.ts`
 
     [ -e shared/cardToCredits.ts ] || echo MISSING
 
-This row takes no money and touches no live Chargebee charge. It computes and refuses; the charging
-leg is a separate row.
+Verified unbuilt: nothing in `server/`, `shared/` or `client/src/` matches `cardToCredit`,
+`card_for_credits` or `creditsFromCard`. This row takes no money and touches no live Chargebee
+charge. It computes and refuses; the charging leg is a separate row.
 
 ## The row board has no free build row left
 
 Checked every `todo` row (157), its `owns` list and its packet against main: no owned code file is
-missing. The P0s that look open are held:
+missing. The rows that look open are held:
 
 - `PAYFORWARD-contracts-backend` — `agent/heartbeat/payforward-contracts-backend`.
 - `PUBLIC-chrome-touch-targets` — `agent/queue/public-chrome-touch-targets` @ `4c4d7ada1`, "Takeover PUBLIC-chrome-touch-targets: GPT-6.3 Astra".
 - `LOC-typeahead` — `agent/architect/loc-typeahead` @ `b922c1177`.
 - `PITCH-*` — `agent/heartbeat/pitch-release`, `agent/queue/payforward-ui-release`.
+- `REFERRER-reward-badge` — `agent/queue/referrer-rewards` @ `5c5331af3`: `shared/referrerReward.ts`, `shared/referrerReward.test.ts`, `client/src/components/referrer-home/ReferrerRewardBadge.tsx`, `client/src/components/referrer-home/referrerRewardBadge.test.tsx`, mounted in `GoalReferrerHome.tsx`.
 
 Do not invent a registry row to fill this space. The work now comes from the product outcomes above.
 
