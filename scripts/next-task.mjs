@@ -531,20 +531,20 @@ function captureDecisionRefs(tasks, refs, register) {
  */
 function writeScopeOf(rows, extra = []) {
   const tasks = rows.filter(t => typeof t?.branch === "string");
-  const names = new Set([REPORTS, LAND_SLOT, ...extra.filter(Boolean)]);
+  const names = new Set([REPORTS, ...extra.filter(Boolean)]);
   for (const t of tasks) for (const name of [t.branch, reviewLockOf(t), architectLockOf(t), heartbeatOf(slugOf(t.branch))]) names.add(name);
   if (LIST_REF.startsWith("origin/") && LIST_REF !== "origin/main") names.add(LIST_REF.slice(7));
   const slugs = tasks.map(t => `/${slugOf(t.branch)}`);
   return {
     taskIds: tasks.map(t => t.id),
-    includes: name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug)))
-      || name.startsWith("agent/queue/fix-main-") || name.startsWith("agent/heartbeat/fix-main-"),
+    includes: name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug))),
   };
 }
 // A landing-slot lease names its task by id only; its full row comes from the decision's own task list.
 const scopeOfPick = pick => {
   const task = pick.task && (pick.task.branch ? pick.task : decisionRefs?.tasks.find(t => t.id === pick.task.id));
-  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock]);
+  const writesSlot = pick.of === "land" || pick.kind === "land";
+  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]);
 };
 
 /**
@@ -1813,14 +1813,16 @@ async function main() {
     args.claim = sessionName(args.claim, args.tag);
     useLoopSession(args);
   }
+  let moved = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
     try { return await runCommand(args); }
     catch (error) {
       if (!(error instanceof RefSnapshotChanged)) throw error;
-      console.error(`next-task: snapshot changed (attempt ${attempt}); refreshing and rereading before any further write`);
+      moved = error.changed?.length ? error.changed : moved;
+      console.error(`next-task: snapshot changed (attempt ${attempt}): ${moved.length ? moved.join(", ") : "an input ref"}; refreshing and rereading before any further write`);
     }
   }
-  fail("STOP: authoritative refs kept changing; run again for a fresh decision; earlier confirmed writes remain on origin", 2);
+  fail(`STOP: authoritative refs kept changing${moved.length ? ` (moved: ${moved.join(", ")})` : ""}; run again for a fresh decision; earlier confirmed writes remain on origin`, 2);
 }
 
 async function runCommand(args) {
