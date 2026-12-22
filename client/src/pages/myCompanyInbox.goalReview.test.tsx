@@ -292,7 +292,8 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch({ requests: [baseItem, secondItem] });
     await openFirstAsk();
     fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
-    expect(screen.getByTestId("goal-sheet")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the pass sheet loads on demand, so wait for its chunk.
+    expect(await screen.findByTestId("goal-sheet")).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "j" });
     expect(document.getElementById("ask-role")?.textContent).toBe("Product Designer");

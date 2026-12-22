@@ -709,7 +709,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`GET /api/agent/v1/credits` returns the grant owner's own job-seeker summary");
     expect(line).toContain("`GET /api/agent/v1/credits/ledger` returns the grant owner's own job-seeker credit history");
     expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
-    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout, refund or plan change stay person-only");
+    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout and refund stay person-only");
+  });
+
+  it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/subscription-cancel"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/subscription-cancel`");
+    expect(line).toContain("`POST /api/agent/v1/subscription-cancel` needs the `send` scope");
+    expect(line).toContain("acts on the grant owner's own seeker plan");
+    expect(line).toContain("same active-plan and once-only rules as the person's own route");
+    expect(line).toContain("`{ status: \"non_renewing\", currentTermEnd }`");
+    expect(line).toContain("a retry on an already non-renewing plan changes nothing");
+    expect(line).toContain("a 404 when there is no active subscription");
+    expect(line).toContain("a 503 when the provider is unavailable");
+    expect(line).toContain("checkout and refund stay person-only");
+    expect(line).not.toContain("plan change stay person-only");
   });
 
   it("documents the agent verified-history routes and the truthful acting sentence (D-443, D-1074)", () => {
@@ -730,6 +745,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the share link shows only employer names and verified date ranges, expires and can be revoked at once");
     expect(line).toContain("404 when the agent switch is off");
     expect(line).toContain("never an employer name, verified date, share URL or token");
+  });
+
+  it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own referral-reward summary through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/supply-rewards"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/supply-rewards`");
+    expect(line).toContain("`GET /api/agent/v1/supply-rewards` returns the grant owner's own summary");
+    expect(line).toContain("`{ summary }`");
+    expect(line).toContain("verifiedReferrersBroughtIn, pendingFirstDecisionCount, peopleHelpedByThem, activeRewardRequestsRemaining, nextExpiresAt, monthlyCompaniesUnlocked and monthlyCompaniesCap");
+    expect(line).toContain("three-per-company, three-companies-a-month and 90-day rules");
+    expect(line).toContain("any live grant, read-only");
+    expect(line).toContain("no invitation, employee or per-grant identity");
+    expect(line).toContain("no cash value, not refundable, transferable or convertible");
+    expect(line).toContain("when the supply-reward switch is off it returns 404");
+    expect(line).toContain("claiming or changing rewards stays in the person's own signed-in session");
   });
 
   it("documents the agent developer-apps routes and the truthful acting sentence (D-443, D-929)", () => {

@@ -9,7 +9,7 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { GoalButton, GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
@@ -92,7 +92,7 @@ export default function GoalReferrerImpact() {
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email to see your referral impact.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Accepted referrals, pending decisions, and private messages - all in one private view.</p>
-          <div className="mt-5 flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild><Link href={referrerSignInHref("/referrer/impact")}>Sign in with work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer/impact" /></div>
+          <div className="mt-5 flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild><Link href={referDoorHref("/referrer/impact")}>Sign in with work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer/impact" /></div>
         </div>
       </Frame>
     );

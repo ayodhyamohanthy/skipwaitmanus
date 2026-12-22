@@ -98,13 +98,22 @@ export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
  */
 export function packetExistsAt(commit, read = tryGit) {
   if (typeof commit !== "string" || commit.length !== 40 || !/^[a-f0-9]{40}$/.test(commit)) throw new TypeError("packet checks require a lowercase 40-hex commit SHA");
-  /** @type {Set<string>} */
-  const existing = new Set();
+  // PICKER-speed-dec16: every row names a packet and the list has 1,456 of them, so one `git cat-file -e` per row
+  // spent 742 process spawns on a check one `git ls-tree -r` answers. Measured on main with the real list: 7.5 s
+  // per read pass before, under 0.1 s after. The listing is read once, on the first question, so a run that never
+  // asks pays nothing; a listing that cannot be read falls back to the per-path check rather than guessing.
+  let listing = null;
+  const paths = () => {
+    if (listing === null) {
+      const raw = read("ls-tree", "-r", "--name-only", commit);
+      listing = raw === null ? false : new Set(raw.split("\n").filter(Boolean));
+    }
+    return listing;
+  };
   return packet => {
-    if (existing.has(packet)) return true;
-    const exists = read("cat-file", "-e", `${commit}:${packet}`) !== null;
-    if (exists) existing.add(packet);
-    return exists;
+    const known = paths();
+    if (known === false) return read("cat-file", "-e", `${commit}:${packet}`) !== null;
+    return known.has(packet);
   };
 }
 
@@ -531,20 +540,20 @@ function captureDecisionRefs(tasks, refs, register) {
  */
 function writeScopeOf(rows, extra = []) {
   const tasks = rows.filter(t => typeof t?.branch === "string");
-  const names = new Set([REPORTS, LAND_SLOT, ...extra.filter(Boolean)]);
+  const names = new Set([REPORTS, ...extra.filter(Boolean)]);
   for (const t of tasks) for (const name of [t.branch, reviewLockOf(t), architectLockOf(t), heartbeatOf(slugOf(t.branch))]) names.add(name);
   if (LIST_REF.startsWith("origin/") && LIST_REF !== "origin/main") names.add(LIST_REF.slice(7));
   const slugs = tasks.map(t => `/${slugOf(t.branch)}`);
   return {
     taskIds: tasks.map(t => t.id),
-    includes: name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug)))
-      || name.startsWith("agent/queue/fix-main-") || name.startsWith("agent/heartbeat/fix-main-"),
+    includes: name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug))),
   };
 }
 // A landing-slot lease names its task by id only; its full row comes from the decision's own task list.
 const scopeOfPick = pick => {
   const task = pick.task && (pick.task.branch ? pick.task : decisionRefs?.tasks.find(t => t.id === pick.task.id));
-  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock]);
+  const writesSlot = pick.of === "land" || pick.kind === "land";
+  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]);
 };
 
 /**
@@ -1011,6 +1020,12 @@ export function branchFactsBatched(tips, read = tryGit) {
     }
     const parents = new Map(graph.split("\n").filter(Boolean).map(line => { const [sha, ...ps] = line.trim().split(" "); return [sha, ps]; }));
     const details = new Map(parseProvenanceLog(log).map(c => [c.sha, c]));
+    // PICKER-branch-order-batch: a range that holds a merge needs git's own oldest-first order, and one read per
+    // such branch cost 8.4 s of a 10.2 s scan (76 branches, about 110 ms each). One combined `rev-list --reverse`
+    // over all of them answers the same order: measured on main, its order filtered to each branch's own commits
+    // matched the per-branch read for 70 of 70 branches. A range that shares a commit with another range keeps its
+    // own read, because that is the case a combined walk could interleave differently.
+    const mergeTips = [];
     for (const tip of chunk) {
       if (!parents.has(tip)) { facts.set(tip, { merged: true, commits: [], merges: 0 }); continue; }
       const seen = new Set([tip]);
@@ -1021,12 +1036,28 @@ export function branchFactsBatched(tips, read = tryGit) {
         if (ps.length > 1) merges += 1;
         for (const p of ps) if (parents.has(p) && !seen.has(p)) { seen.add(p); stack.push(p); }
       }
-      // merged and merges are already exact; only the order of a non-linear range needs git's own walk.
-      if (merges > 0) { facts.set(tip, { merged: false, commits: rangeCommits(tip, read), merges }); continue; }
+      if (merges > 0) { mergeTips.push({ tip, merges, reach: seen }); continue; }
       const chain = [];
       for (let sha = tip; parents.has(sha); sha = parents.get(sha)[0]) chain.push(sha);
       const commits = chain.reverse().map(sha => details.get(sha));
       facts.set(tip, commits.every(Boolean) ? { merged: false, commits, merges: 0 } : branchFactsPerRef(tip, read));
+    }
+    if (mergeTips.length) {
+      // A tip whose range shares a commit with another tip's range is read on its own: the combined walk's order is
+      // only proven identical where the ranges are disjoint.
+      const reachOf = new Map(mergeTips.map(entry => [entry.tip, entry.reach]));
+      const shared = entry => mergeTips.some(other => other.tip !== entry.tip
+        && [...entry.reach].some(sha => sha !== entry.tip && reachOf.get(other.tip).has(sha)));
+      const alone = mergeTips.filter(shared), together = mergeTips.filter(entry => !shared(entry));
+      const combined = together.length ? read("rev-list", "--reverse", "--no-merges", ...together.map(entry => entry.tip), "--not", "origin/main") : "";
+      const order = combined === null ? null : combined.split("\n").filter(Boolean);
+      for (const entry of together) {
+        const commits = order === null ? null : order.filter(sha => entry.reach.has(sha)).map(sha => details.get(sha));
+        facts.set(entry.tip, commits && commits.every(Boolean)
+          ? { merged: false, commits, merges: entry.merges }
+          : branchFactsPerRef(entry.tip, read));
+      }
+      for (const entry of alone) facts.set(entry.tip, { merged: false, commits: rangeCommits(entry.tip, read), merges: entry.merges });
     }
   }
   return facts;
@@ -1414,6 +1445,46 @@ async function loadBugIssueTasks(repo) {
 const originRef = name => `refs/remotes/origin/${name}`;
 
 /**
+ * D-986 (PICKER-merged-pr-resync): a todo task row's own branch pull request, found the D-926 way (the closed pull
+ * request list it already has, else the exact by-head read). A merged pull request is recorded on the row's prFacts
+ * as `ownBranchPull` so the picker hands a verification re-sync instead of a build; a failed lookup is recorded as
+ * unreadable and never invents one. An open pull request, or a branch already known merged from the local refs, is
+ * left to today's reads.
+ */
+async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, prFacts, branches, mergedHeads }) {
+  const openBranches = new Set((openPullList ?? []).map(pull => pull?.head?.ref).filter(ref => typeof ref === "string"));
+  const mergedPullOf = pull => pull?.merged_at && typeof pull?.head?.ref === "string" && /^[0-9a-f]{40}$/.test(String(pull.merge_commit_sha ?? "")) && Number.isSafeInteger(pull.number)
+    ? { state: "merged", number: pull.number, mergeSha: pull.merge_commit_sha }
+    : null;
+  const todo = tasks.filter(task => task && task.status === "todo" && task.bugIssue !== true && typeof task.branch === "string" && task.branch.length > 0);
+  const lookups = new Map();
+  const ownPull = async branch => {
+    if (!lookups.has(branch)) {
+      const info = branches.get(branch);
+      const knownMerged = Boolean(info?.merged && info.emptyLanding !== true)
+        || Boolean(info?.tipSha && mergedHeads?.get(branch)?.has(info.tipSha))
+        || Boolean(mergedHeads?.has(branch));
+      if (knownMerged || openBranches.has(branch) || prFacts.get(branch)?.prState === "open") {
+        lookups.set(branch, { pull: null, unreadable: false, skip: true });
+      } else {
+        const query = bugIssueBranchHeadQuery({ repo, branch });
+        let lookup;
+        if (query) { try { lookup = await github(repo, query); } catch { lookup = null; } }
+        lookups.set(branch, bugIssueOwnBranchPull({ branch, loaded: Array.isArray(closedFirst) ? closedFirst : [], lookup }));
+      }
+    }
+    return lookups.get(branch);
+  };
+  await mapConcurrent(todo, 4, async task => {
+    const found = await ownPull(task.branch);
+    if (found.skip) return;
+    const merged = found.pull ? mergedPullOf(found.pull) : null;
+    if (merged) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: merged });
+    else if (found.unreadable) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: { unreadable: true } });
+  });
+}
+
+/**
  * PICKER-path-tier-review (D-353 (1)): for each open pull request of a task, the paths its tip changed against main and
  * whether the CI review gate already clears that tip, read with the gate's own functions (changedPathsOf,
  * reviewGateViolation) so the picker and CI never disagree. Any failure leaves the paths unknown (the declared tier then
@@ -1703,6 +1774,9 @@ async function state({ withRelease = false } = {}) {
       prNumber: pull.number, prUrl: pull.html_url, prState: "open", superseded: supersededText(body), body,
     });
   }
+  // D-986: consult each todo task row's own branch pull request (exact head, the D-926 lookup) for a merged PR the
+  // local refs and the closed page missed; a merged PR is handed as a verification re-sync, never rebuilt.
+  await augmentTaskBranchPulls({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts, branches, mergedHeads });
   // D-548: bug issues read their own branch's PR state and merged-fix evidence; a proven post-fix QA failure moves
   // the issue to a fresh round branch so a closed superseded carrier is never reopened or pushed to.
   const bugDoc = { ...effectiveDoc, tasks: await augmentBugIssueTasks({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts }) };
@@ -1813,14 +1887,16 @@ async function main() {
     args.claim = sessionName(args.claim, args.tag);
     useLoopSession(args);
   }
+  let moved = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
     try { return await runCommand(args); }
     catch (error) {
       if (!(error instanceof RefSnapshotChanged)) throw error;
-      console.error(`next-task: snapshot changed (attempt ${attempt}); refreshing and rereading before any further write`);
+      moved = error.changed?.length ? error.changed : moved;
+      console.error(`next-task: snapshot changed (attempt ${attempt}): ${moved.length ? moved.join(", ") : "an input ref"}; refreshing and rereading before any further write`);
     }
   }
-  fail("STOP: authoritative refs kept changing; run again for a fresh decision; earlier confirmed writes remain on origin", 2);
+  fail(`STOP: authoritative refs kept changing${moved.length ? ` (moved: ${moved.join(", ")})` : ""}; run again for a fresh decision; earlier confirmed writes remain on origin`, 2);
 }
 
 async function runCommand(args) {
@@ -2041,11 +2117,15 @@ async function runCommand(args) {
     // D-324 / PICKER-claim-race-reread: a rival's claim on the picked task is a lost race, not a
     // snapshot dead end. Re-pick inside this bounded loop; churn on any other scoped ref keeps the
     // existing three-reread stop, so a task whose own heartbeat keeps moving still ends in STOP.
+    // PICKER-claim-race-lock: the ref a pick writes is its task's branch, its work branch or its lock (the
+    // architect lock for a resync/architect pick, the review lock for a review/fix), so a rival's claim on any
+    // of those is the same lost race and re-picks instead of spending the three rereads on the same task.
     let claimed = false;
     try {
       claimed = claim(pick, who, branches, args.provenance ? `provenance ${args.provenance}` : undefined);
     } catch (error) {
-      if (!(error instanceof RefSnapshotChanged) || !pick.task || !error.changed?.includes(pick.task.branch)) throw error;
+      const written = [pick.task?.branch, pick.work, pick.lock].filter(Boolean);
+      if (!(error instanceof RefSnapshotChanged) || !pick.task || !error.changed?.some(ref => written.includes(ref))) throw error;
       dropNamedRowAfterLostRace(`next-task: another agent claimed ${pick.task.id} first`, attempt);
       continue;
     }

@@ -126,6 +126,8 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentSubscriptionCancelResponseSchema,
+  agentSupplyRewardsResponseSchema,
   agentVerifiedHistoryResponseSchema,
   verifiedHistoryShareCreateSchema,
   verifiedHistoryRevokeSchema,
@@ -141,6 +143,7 @@ import {
   type AgentCompanyAlertView,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import type { SupplyRewardSummary } from "../shared/supplyReward";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
 import {
@@ -731,6 +734,28 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own job-seeker plan
+   * renewal through the same `getUserSubscription`, `scheduleChargebeeSubscriptionCancellation`
+   * and `markSubscriptionNonRenewing` the person's `POST /api/chargebee/subscription-cancel`
+   * route calls, always fixed to `job_seeker` and the grant owner's user id. Optional so an older
+   * caller answers 503 until wired.
+   */
+  subscription?: {
+    get: (userId: number) => Promise<{ subscriptionId: string; status: string; currentTermEnd?: Date } | undefined>;
+    cancel: (subscriptionId: string) => Promise<{ status: string; currentTermEnd?: Date }>;
+    markNonRenewing: (userId: number, subscriptionId: string, currentTermEnd?: Date) => Promise<unknown>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary through the
+   * same `getSupplyRewardSummary` store and `SUPPLY_REWARD_V2_ENABLED` switch the person's
+   * `/api/supply-rewards/me` route uses, always fixed to the grant owner's user id. Optional so an
+   * older caller answers 503 until wired.
+   */
+  supplyRewards?: {
+    enabled: () => boolean;
+    summary: (userId: number) => Promise<SupplyRewardSummary>;
   };
   /**
    * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
@@ -4894,6 +4919,77 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-subscription-cancel (D-443 (2), D-1097): the grant owner's own plan renewal ----
+  // Same job-seeker wallet (`getUserSubscription`), Chargebee cancel and `markSubscriptionNonRenewing`
+  // the person's POST /api/chargebee/subscription-cancel route calls, always on the grant owner's own
+  // user id. Cancelling a renewal is a money-changing step for the person, so it needs the `send`
+  // scope. A retry on an already non-renewing plan answers the current state with no provider call;
+  // the audit detail names only the resulting status, never a card, price, term amount or provider id.
+  const subscriptionCancelLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/subscription-cancel", subscriptionCancelLimit, async (req, res) => {
+    const action = "agent.subscription_cancel";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.subscriptionCancelScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.subscriptionCancelScope });
+    }
+    if (!deps.subscription) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.subscriptionCancelUnavailable });
+    }
+    try {
+      const subscription = await deps.subscription.get(grant.userId);
+      if (!subscription) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "no active subscription" });
+        return noStore(res).status(404).json({ error: "No active subscription was found for this account" });
+      }
+      if (subscription.status === "non_renewing") {
+        const view = agentSubscriptionCancelResponseSchema.parse({ status: "non_renewing", currentTermEnd: isoOf(subscription.currentTermEnd) });
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: view.status });
+        return noStore(res).json(view);
+      }
+      const result = await deps.subscription.cancel(subscription.subscriptionId);
+      await deps.subscription.markNonRenewing(grant.userId, subscription.subscriptionId, result.currentTermEnd);
+      const view = agentSubscriptionCancelResponseSchema.parse({ status: "non_renewing", currentTermEnd: isoOf(result.currentTermEnd) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: view.status });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.subscriptionCancelUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-supply-rewards (D-443 (2)): the person's own referral-reward summary ----
+  // Same aggregate-only summary, store and switch as /api/supply-rewards/me: any live grant reads
+  // the grant owner's own rows; read-only, no credit or reward movement. The audit event carries an
+  // outcome only, never a count, invitation, employee or per-grant detail.
+  const supplyRewardsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/supply-rewards", supplyRewardsLimit, async (req, res) => {
+    const action = "agent.supply_rewards_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (deps.supplyRewards && !deps.supplyRewards.enabled()) {
+      return noStore(res).status(404).json({ error: "Supply rewards are not available yet" });
+    }
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.supplyRewards) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.supplyRewardsUnavailable });
+    }
+    try {
+      const summary = await deps.supplyRewards.summary(grant.userId);
+      const view = agentSupplyRewardsResponseSchema.parse({ summary });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.supplyRewardsUnavailable });
     }
   });
 

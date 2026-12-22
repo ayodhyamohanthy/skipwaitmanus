@@ -136,4 +136,29 @@ describe("/refer, the referrer's door", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("keeps a safe returnTo from the door URL on the commit (D-973)", () => {
+    window.history.replaceState({}, "", "/refer?returnTo=%2Fverify%3Fx%3D1");
+    try {
+      render(<ReferDoor />);
+      fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+      expect(commit()?.getAttribute("href")).toBe(referrerSignInHref("/verify?x=1"));
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("falls back to /referrer-setup when the door's returnTo is unsafe (D-973)", () => {
+    for (const unsafe of ["%2F%2Fevil.com", "https%3A%2F%2Fevil.com", "javascript%3Aalert(1)"]) {
+      window.history.replaceState({}, "", `/refer?returnTo=${unsafe}`);
+      try {
+        cleanup();
+        render(<ReferDoor />);
+        fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+        expect(commit()?.getAttribute("href"), unsafe).toBe(referrerSignInHref());
+      } finally {
+        window.history.replaceState({}, "", "/");
+      }
+    }
+  });
 });

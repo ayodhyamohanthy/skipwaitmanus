@@ -55,7 +55,8 @@ describe("My Requests share action", () => {
     renderPage();
     await screen.findByText("Product Designer");
     expect(screen.getByRole("link", { name: /View request/ }).getAttribute("href")).toBe("/conversation/42");
-    const shareButton = screen.getByRole("button", { name: "Share this request" });
+    // PERF-phone-budget-2500-next: the share sheet loads on demand, so wait for its chunk.
+    const shareButton = await screen.findByRole("button", { name: "Share this request" });
     expect(shareButton.className).not.toMatch(/bg-g-primary/);
     fireEvent.click(shareButton);
     await screen.findByText(TEXT);

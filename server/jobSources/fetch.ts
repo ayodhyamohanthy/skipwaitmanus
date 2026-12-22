@@ -21,11 +21,13 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
   "api.ashbyhq.com",
   "api.lever.co",
   "api.eu.lever.co",
+  // JOBS-smartrecruiters (D-1095): the one host its public postings API answers on.
+  "api.smartrecruiters.com",
 ] as const;
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** A reader's own sentence about what it could not read, where a bare reason would hide it. */ detail?: string; /** Where a refused redirect points (page reads only): never followed here. */ location?: string; /** A provider's own Retry-After, in milliseconds, when it sent one on a refusal. */ retryAfterMs?: number }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
@@ -65,6 +67,7 @@ export async function fetchGuardedJobBoardJson(
   return fetchConditionalJson(url, opts, (host, path) =>
     host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs$/i.test(path)
       : host === "api.ashbyhq.com" ? /^\/posting-api\/job-board\/[a-z0-9.-]+$/i.test(path)
+      : host === "api.smartrecruiters.com" ? /^\/v1\/companies\/[a-z0-9._-]+\/postings$/i.test(path)
       : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+$/i.test(path));
 }
 

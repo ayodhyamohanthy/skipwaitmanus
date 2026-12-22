@@ -7,6 +7,7 @@ import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
+import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
@@ -680,6 +681,27 @@ export const agentCreditsResponseSchema = z.strictObject({ summary: agentCredits
 export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 /**
+ * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own plan renewal state
+ * after the agent cancels it — the same `{ status: "non_renewing", currentTermEnd }` the person's
+ * `POST /api/chargebee/subscription-cancel` answers, with the term end as an ISO string or null;
+ * never a card, price, term amount, subscription id or provider id.
+ */
+export const agentSubscriptionCancelResponseSchema = z.strictObject({
+  status: z.literal("non_renewing"),
+  currentTermEnd: z.iso.datetime().nullable(),
+});
+export type AgentSubscriptionCancelResponse = z.infer<typeof agentSubscriptionCancelResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary as the agent
+ * route returns it — the same strict `supplyRewardSummarySchema` the person's `/api/supply-rewards/me`
+ * route returns, wrapped like credits. Aggregate counts only; never an invitation, employee or
+ * per-grant field.
+ */
+export const agentSupplyRewardsResponseSchema = z.strictObject({ summary: supplyRewardSummarySchema });
+export type AgentSupplyRewardsResponse = z.infer<typeof agentSupplyRewardsResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-verified-history: the grant owner's own verified work history and its
  * share state as the agent routes answer it — the person's own strict `{ entries, share }`
  * contract (`verifiedHistoryMeSchema`), wrapped as `{ history }` like `/api/agent/v1/credits`
@@ -864,6 +886,8 @@ export const AGENT_ERROR = {
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
   feedbackScope: "This agent cannot send feedback",
+  /** D-443 (2), AGENT-ACT-supply-rewards: the referral-reward summary store is unavailable right now. */
+  supplyRewardsUnavailable: "We could not load your referral rewards right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */
   sessionsScope: "This agent cannot sign out your devices",
   /** D-443 (2), AGENT-ACT-account-sessions: the id is not one of the grant owner's own active sessions. */
@@ -880,4 +904,8 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): cancelling the plan renewal needs the `send` scope. */
+  subscriptionCancelScope: "This agent cannot cancel your plan",
+  /** D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): plan cancellation is unavailable right now. */
+  subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
 } as const;

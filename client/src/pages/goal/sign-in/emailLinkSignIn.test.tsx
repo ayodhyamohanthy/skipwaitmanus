@@ -2,7 +2,7 @@
 // D-406 (owner, Nov 25 2026): enter an email, get one email with a link and a code. These cases render the real
 // goal /sign-in with the release switch on, preserving the existing password, social and passkey paths.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emailSignInLink } from "@shared/emailSignIn";
 import GoalSignInPage from "./GoalSignInPage";
@@ -214,6 +214,61 @@ describe("D-406 emailed link", () => {
     expect(replace).not.toHaveBeenCalled();
     expect(window.location.hash).toBe(hash);
     expect(calls).toEqual([]);
+  });
+});
+
+// D-1101: the emailed link returns the seeker to the page that asked for sign-in, never off-site.
+describe("D-1101 emailed link returnTo", () => {
+  it("lands /ask when the link carries a validated returnTo and spends the code only on press", async () => {
+    const hash = new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s", returnTo: "/ask" })).hash;
+    openAt(hash, "?returnTo=%2Fask");
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ask"));
+    expect(calls).toEqual([{ url: "/api/auth/workos/email-code/verify", body: { email: "asha@gmail.com", code: "482913" } }]);
+  });
+
+  it("lands /explore when the link has no returnTo", async () => {
+    const hash = new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s" })).hash;
+    openAt(hash);
+    stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+  });
+
+  it.each(["https://evil.example/ask", "//evil.example/ask", "/sign-in", "/pricing", "/api/auth/workos/email-code/send", "/"])(
+    "never leaves skipwait.me for a crafted returnTo %s", async returnTo => {
+      const hash = new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s" })).hash;
+      openAt(hash, `?returnTo=${encodeURIComponent(returnTo)}`);
+      stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+      render(<GoalSignInPage emailLinkEnabled />);
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+    });
+
+  it("sends the validated returnTo with the email-code request on first send and resend", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      openAt("", "?returnTo=%2Fask");
+      const calls = stubFetch(() => ({ status: 200, body: { sent: true } }));
+      render(<GoalSignInPage emailLinkEnabled />);
+      fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: "asha@gmail.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByLabelText("Six-digit code")).toBeTruthy();
+      for (let second = 0; second < 31; second += 1) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(calls.filter(call => call.url === "/api/auth/workos/email-code/send").map(call => call.body)).toEqual([
+        { email: "asha@gmail.com", returnTo: "/ask" },
+        { email: "asha@gmail.com", returnTo: "/ask" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
