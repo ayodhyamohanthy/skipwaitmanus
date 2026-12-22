@@ -31,8 +31,9 @@ const refusalMessage: Record<string, string> = {
   buyer_cannot_claim: "The buyer cannot claim a candidate's seat",
   already_claimed: "This seat is already claimed",
   token_expired: "This invitation expired. Sign in with your address to continue",
-  token_used: "This invitation was already used",
-  token_unknown: "This invitation could not be found",
+  // True whether the token never existed or was already used: a spent token's hash is cleared, so both
+  // cases land here, and telling someone their invitation never existed is both wrong and alarming.
+  token_unknown: "This invitation link is no longer valid. Ask the buyer to send a new one.",
 };
 
 export function registerGroupClaimRoutes(app: Express, deps: GroupClaimRouteDeps) {
