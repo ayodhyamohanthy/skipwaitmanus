@@ -143,6 +143,16 @@ export function workdayPagePostings(payload: unknown): WorkdayPosting[] | null {
   return Array.isArray(postings) ? (postings as WorkdayPosting[]) : null;
 }
 
+/**
+ * A read that stopped before the end of the board leaves its place in `etag` as `cursor:<offset>`, and the next sweep
+ * starts there instead of at the top. A board read to its end clears the cursor, so the following sweep reads it whole.
+ */
+export function workdayCursorOf(etag: string | null | undefined): number {
+  const match = /^cursor:(\d+)$/.exec(String(etag ?? "").trim());
+  const value = match ? Number(match[1]) : 0;
+  return Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
 /** The board's own count of postings, which is what a read has to match before it may call itself complete. */
 export function workdayPageTotal(payload: unknown): number | null {
   if (!payload || typeof payload !== "object") return null;
@@ -274,16 +284,25 @@ export async function fetchWorkdayJobBoard(
   const seen = new Set<string>();
   const known = opts.knownExternalIds ? new Set(opts.knownExternalIds) : null;
   let bytes = 0;
-  // The board's own total, read from the first page. A read that comes back short of it is not the whole board and
+  // The board's own total, read from the first page. A read that comes back short of it is not the whole board, and
   // must never be stored as one - the failure that put 50 of Expedia's 115 postings on the site labelled "complete".
   let boardTotal: number | null = null;
   let stoppedOnKnownIds = false;
-  for (let page = 0; page < pages; page += 1) {
+  let finished = false;
+  // Where this read starts: at the top, or where the last sweep stopped. A board bigger than the sweep's budget is
+  // read across consecutive sweeps instead of being restarted from the top and never finishing.
+  let offset = workdayCursorOf(source.etag);
+  const resumed = offset > 0;
+  let pagesRead = 0;
+  while (pagesRead < budget) {
     // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
     // finishes on a later sweep rather than fighting for it in this one.
     const now = opts.now?.() ?? Date.now();
     const readyAt = workdayHostReadyAt(target.host);
-    if (readyAt > now) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
+    if (readyAt > now) {
+      if (pagesRead === 0) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+    }
     // Never back to back: hold the host's minimum interval before each request after the first.
     const last = hostLastRequestAt.get(target.host);
     if (last !== undefined) {
@@ -291,49 +310,55 @@ export async function fetchWorkdayJobBoard(
       if (wait > 0) await sleep(wait);
     }
     hostLastRequestAt.set(target.host, opts.now?.() ?? Date.now());
-    const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, page * WORKDAY_PAGE_SIZE), {
+    const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, offset), {
       allowedHost: [target.host], fetchImpl: opts.fetchImpl,
     });
     // A 304 cannot happen here (the search POST sends no validator), but the result type allows it and the payload
     // must not be read off it. The flag, not the key, is what distinguishes the two shapes.
-    if (read.ok && read.notModified) return page === 0 ? { ok: false, reason: "http_error", status: 304 } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    if (read.ok && read.notModified) {
+      if (pagesRead === 0) return { ok: false, reason: "http_error", status: 304 };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+    }
     if (!read.ok) {
       // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
       if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) {
+        // A throttle is a rate signal for the whole host, not a partial board: the rows read so far are dropped and the
+        // source is held, so nothing is published on the strength of a read the host cut short.
         noteWorkdayThrottle(target.host, read.retryAfterMs, now);
         return { ok: false, reason: "http_error", status: read.status, ...(read.retryAfterMs === undefined ? {} : { retryAfterMs: read.retryAfterMs }) };
       }
-      return page === 0 ? { ok: false, reason: read.reason } : { ok: true, notModified: false, jobs, bytes, etag: null };
+      if (pagesRead === 0) return { ok: false, reason: read.reason };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
     }
     bytes += read.bytes;
     const postings = workdayPagePostings(read.payload);
-    if (!postings) return page === 0 ? { ok: false, reason: "invalid_payload" } : { ok: true, notModified: false, jobs, bytes, etag: null };
-    if (page === 0) boardTotal = workdayPageTotal(read.payload);
+    if (!postings) {
+      if (pagesRead === 0) return { ok: false, reason: "invalid_payload" };
+      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}` };
+    }
+    if (boardTotal === null) boardTotal = workdayPageTotal(read.payload);
+    pagesRead += 1;
+    if (postings.length === 0) { finished = true; break; }
     for (const posting of postings) {
       const job = workdayJobOf(target, posting);
       if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
     }
     // Nothing new at the top of the board: the caller already holds every id on the first page, so the rest of the
-    // walk would only re-read rows it has. Stop here rather than paying for the whole board every sweep.
-    if (page === 0 && known && postings.length > 0 && postings.every(posting => {
+    // walk would only re-read rows it has. This only applies to a read that started at the top.
+    if (!resumed && pagesRead === 1 && known && postings.every(posting => {
       const job = workdayJobOf(target, posting);
       return job ? known.has(job.externalId) : true;
     })) { stoppedOnKnownIds = true; break; }
-    // The only stop that means anything: a page shorter than the page size. `total` is ignored on purpose.
-    if (postings.length < WORKDAY_PAGE_SIZE) break;
-    // A full page and no budget left is NOT the end of the board: say so, so a truncated read is never stored as a
-    // complete one. The next sweep gets a fresh budget and carries on from the top.
-    if (page + 1 >= budget) return { ok: false, reason: "budget_exhausted" };
+    offset += postings.length;
+    const countedBoard = boardTotal !== null && boardTotal > 0 && boardTotal < WORKDAY_TOTAL_CAP;
+    // The board told us its size: reaching it is the end. Without a usable count, a short page is the end.
+    if (countedBoard && offset >= (boardTotal as number)) { finished = true; break; }
+    if (!countedBoard && postings.length < WORKDAY_PAGE_SIZE) { finished = true; break; }
   }
   clearWorkdayThrottle(target.host);
-  // A short page usually means the end of the board, but the board's own total is what settles it: if fewer postings
-  // came back than it reports, this read is partial and says so rather than publishing a truncated board as complete.
-  // The exception is the incremental read that stopped because its first page held only ids the caller already has:
-  // there the caller keeps what it had, and a count below the total is what was asked for.
-  // Workday caps the count it reports at 2000, so a board reporting exactly that is not telling us its size and the
-  // number cannot settle anything. Below the cap it is a real count, and a read that came back short of it is partial.
-  if (!stoppedOnKnownIds && boardTotal !== null && boardTotal < WORKDAY_TOTAL_CAP && jobs.length < boardTotal) {
-    return { ok: false, reason: "budget_exhausted" };
-  }
-  return { ok: true, notModified: false, jobs, bytes, etag: null };
+  // The rows read are published either way: a board too big for one sweep surfaces the postings it did read, and its
+  // cursor tells the next sweep where to carry on. A finished read clears the cursor, so the board reads whole next
+  // time. The cursor is also what makes the publication partial rather than complete.
+  if (stoppedOnKnownIds) return { ok: true, notModified: false, jobs, bytes, etag: null };
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}` };
 }
