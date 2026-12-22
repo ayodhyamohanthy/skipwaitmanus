@@ -341,6 +341,150 @@ Files: `shared/pppCountryList.ts`, `shared/pppCountryList.test.ts`.
 
 ---
 
+## Group 5 — Skippie (admin, seeker, seeker agents)
+
+Built already on main: `server/skippieAdmin.ts` with `skippieAdminDeps` and `skippieAllowList`,
+`server/skippieCards.ts`, `client/src/pages/AdminSkippie.tsx`, `Skippy.tsx`, `GoalAssistants.tsx`,
+`GoalConnectAssistant.tsx`, `GoalSeekerAgents.tsx`. The slices below are the behaviour inside those
+surfaces that is missing, not new shells.
+
+### 5.1 `SKIPPIE-agent-roster` — P1, lane `skippie-agent-roster`
+
+Outcome: a seeker opens their agents and sees which ones they have and what each is allowed to do,
+instead of a list of names with no capability.
+
+Files: `shared/skippieAgentRoster.ts`, `shared/skippieAgentRoster.test.ts`, `client/src/components/assistants/AgentRosterList.tsx`, `client/src/components/assistants/agentRosterList.test.tsx`.
+
+    [ -e shared/skippieAgentRoster.ts ] || echo MISSING
+
+### 5.2 `SKIPPIE-guardrails` — P1, lane `skippie-guardrails`
+
+Outcome: before an agent sends, spends or books, the person sees in one line what it is about to do
+and whether it needs their yes.
+
+What an agent may do without asking, what needs a yes, and what it may never do, as one typed table.
+Files: `shared/skippieGuardrails.ts`, `shared/skippieGuardrails.test.ts`.
+
+    [ -e shared/skippieGuardrails.ts ] || echo MISSING
+
+### 5.3 `SKIPPIE-handoff` — P1, lane `skippie-handoff`
+
+Outcome: when an agent hands a task to a person, the seeker sees that it was handed off and to whom,
+rather than a conversation that stops answering.
+
+Files: `shared/skippieHandoff.ts`, `shared/skippieHandoff.test.ts`.
+
+    [ -e shared/skippieHandoff.ts ] || echo MISSING
+
+### 5.4 `SKIPPIE-usage` — P1, lane `skippie-usage`
+
+Outcome: a seeker sees how much agent usage they have left before they run out mid-task.
+
+Files: `shared/skippieUsage.ts`, `shared/skippieUsage.test.ts`.
+
+    [ -e shared/skippieUsage.ts ] || echo MISSING
+
+### 5.5 `SKIPPIE-feedback` — P1, lane `skippie-feedback`
+
+Outcome: under an agent answer there is a "was this right?" control, and the answer is recorded
+without the person's message text.
+
+Files: `shared/skippieFeedback.ts`, `shared/skippieFeedback.test.ts`, `client/src/components/assistants/SkippieFeedback.tsx`, `client/src/components/assistants/skippieFeedback.test.tsx`.
+
+    [ -e shared/skippieFeedback.ts ] || echo MISSING
+
+### 5.6 `SKIPPIE-admin-queue` — P1, lane `skippie-admin-queue`
+
+Outcome: the admin console shows the Skippie items waiting on a human, with age and kind, so nothing
+sits unanswered.
+
+Files: `shared/skippieAdminQueue.ts`, `shared/skippieAdminQueue.test.ts`.
+
+    [ -e shared/skippieAdminQueue.ts ] || echo MISSING
+
+---
+
+## Group 6 — Pricing go-live, credits, gifts and the group plan
+
+### 6.1 `PRICING-purchase-gate` — P0, lane `pricing-gate`
+
+Outcome: a buyer sees "Buy" only when the price is actually purchasable, "coming soon" when it is not
+yet, and never a dead button.
+
+Takes the catalog entry and the availability the server already probes (`server/billingAvailability.ts`)
+and answers purchasable, coming soon or unavailable, with a copy key. `unknown` never reads as
+purchasable.
+Files: `shared/purchaseGate.ts`, `shared/purchaseGate.test.ts`.
+
+    [ -e shared/purchaseGate.ts ] || echo MISSING
+
+### 6.2 `PRICING-plan-picker` — P1, lane `pricing-plan-picker`
+
+Outcome: a buyer compares the plans with prices in their own book and picks one.
+
+Files: `client/src/components/pricing/PlanPicker.tsx`, `client/src/components/pricing/planPicker.test.tsx`.
+
+    [ -e client/src/components/pricing/PlanPicker.tsx ] || echo MISSING
+
+### 6.3 `PRICING-pack-picker` — P1, lane `pricing-pack-picker`
+
+Outcome: a buyer picks a credit pack and sees what it costs in their book before checkout.
+
+Files: `client/src/components/pricing/PackPicker.tsx`, `client/src/components/pricing/packPicker.test.tsx`.
+
+    [ -e client/src/components/pricing/PackPicker.tsx ] || echo MISSING
+
+### 6.4 `CREDITS-card-conversion` — P1, lane `credits-card-conversion`
+
+Outcome: a card payment that has been recorded turns into credits, and a payment that does not match a
+pack is refused rather than guessed.
+
+The conversion contract only: it computes and refuses, and charges nothing.
+Files: `shared/cardToCredits.ts`, `shared/cardToCredits.test.ts`.
+
+    [ -e shared/cardToCredits.ts ] || echo MISSING
+
+### 6.5 `CREDITS-top-up` — P1, lane `credits-top-up`
+
+Outcome: a seeker who runs low tops up mid-task instead of hitting a wall.
+
+Pack bounds, the refusal when a top-up is already pending, and the plain reason when the balance would
+still not cover the current task.
+Files: `shared/creditTopUp.ts`, `shared/creditTopUp.test.ts`.
+
+    [ -e shared/creditTopUp.ts ] || echo MISSING
+
+### 6.6 `GIFTS-redeem` — P1, lane `gifts-redeem`
+
+Outcome: the person who was given a subscription can redeem it, and is told plainly when the code has
+expired or was already used.
+
+Code shape, expiry and the already-redeemed refusal. `server/chargebeeGift.test.ts` and
+`chargebeeGiftSafety.test.ts` already cover the purchase side, so this is the receiving side only.
+Files: `shared/giftRedeem.ts`, `shared/giftRedeem.test.ts`.
+
+    [ -e shared/giftRedeem.ts ] || echo MISSING
+
+### 6.7 `GROUPPLAN-reviewer-signin` — P1, lane `groupplan-reviewer-signin`
+
+Outcome: the reviewer named on a group plan signs in and sees the quote they are being asked to accept.
+
+The reviewer's identity check against the quote, and the state before and after they accept.
+`shared/groupPlanQuote.ts` already carries the quote schemas.
+Files: `shared/groupPlanReviewer.ts`, `shared/groupPlanReviewer.test.ts`.
+
+    [ -e shared/groupPlanReviewer.ts ] || echo MISSING
+
+### 6.8 `GROUPPLAN-invite` — P1, lane `groupplan-invite`
+
+Outcome: the buyer adds people to a group plan and sees who has accepted and who has not.
+
+Files: `shared/groupPlanInvite.ts`, `shared/groupPlanInvite.test.ts`.
+
+    [ -e shared/groupPlanInvite.ts ] || echo MISSING
+
+---
+
 ## Cut in the second pass, with the reason
 
 - `ADMIN-money-format` — a formatter with no feature behind it. Money on the admin screens can format
