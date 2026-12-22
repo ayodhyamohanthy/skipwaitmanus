@@ -36161,6 +36161,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (agent readiness, D-443; D-019, D-141, D-178, D-153, D-437, D-434, D-200, D-085; D-1097): a signed-in seeker on an active banded plan cancels their renewal through POST /api/chargebee/subscription-cancel from /plans (Plans.tsx:77-95,129; PlanCards.tsx:48 Cancel renewal) and /billing (GoalBilling.tsx:109); the route (server/chargebeeRoutes.ts:271-289) checks the session identity only (401 Sign in to manage your plan), calls getUserSubscription (server/db.ts:6674-6678), cancels at Chargebee, marks the wallet non_renewing (markSubscriptionNonRenewing, server/db.ts:6680-6685) and records billing.subscription_cancellation_scheduled. Live 22 Dec 2026 (main 486792855, live API ed5a98ad1) with a well-formed unknown swa_ grant bearer: POST /api/chargebee/subscription-cancel with {\"role\":\"job_seeker\"} answers 401 Sign in to manage your plan; GET and POST /api/agent/v1/subscription-cancel answer 404 Not found; control GET /api/agent/v1/credits answers 401 This agent key is not valid. The grant surface has no cancel route; shared/seekerAgents.ts:660-679 has no cancellation schema or sentence; server/seekerAgentDeps.ts:757-767 reads only the grant owner's job_seeker wallet with no cancel dep; client/public/llms.txt:66 says checkout, refund or plan change stay person-only and lists no /subscription-cancel; no open row or PR covers it. Fix per packet docs/plans/AGENT-ACT-subscription-cancel.md: add POST /api/agent/v1/subscription-cancel behind deps.enabled() and agentGuard, needing the existing send scope (403 AGENT_ERROR.subscriptionCancelScope), a 60/min limiter, deps.subscription.get(grant.userId) wired to getUserSubscription(userId, \"job_seeker\"), the same Chargebee cancel and markSubscriptionNonRenewing, 404 with no active subscription, 200 no-store { status: \"non_renewing\", currentTermEnd } (a retry changes nothing), 503 AGENT_ERROR.subscriptionCancelUnavailable on a missing dep or provider failure, audit detail the status only; add agentSubscriptionCancelResponseSchema and two AGENT_ERROR sentences in shared/seekerAgents.ts; wire the subscription dep in server/seekerAgentDeps.ts; red-first server/seekerAgentSubscriptionCancel.test.ts; change the llms.txt:66 sentence to checkout and refund stay person-only, add /subscription-cancel and its rules, and pin them in scripts/llmsTxt.test.ts. No schema, migration, person route, UI, switch, environment key, dependency, price, money-rule, credit-rule, legal-text, login, identity or privacy change; the person routes, getUserSubscription, markSubscriptionNonRenewing, the BILLING-banded-plan-label row and every other agent route stay unchanged. Packet docs/plans/AGENT-ACT-subscription-cancel.md."
+    },
+    {
+      "id": "P0-sw-cached-404",
+      "title": "P0: the service worker caches a 404 for a hashed asset and serves it cache-first, so /jobs, /ask and company pages show Something went wrong. for that browser",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-sw-cached-404.md",
+      "tier": 2,
+      "lane": "p0-sw-cached-404",
+      "branch": "agent/queue/p0-sw-cached-404",
+      "status": "todo",
+      "syncedTo": "D-1117",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/public/sw.js",
+        "client/src/lib/swCache.test.ts",
+        "docs/plans/P0-sw-cached-404.md",
+        "docs/plans/tasks/1380-P0-sw-cached-404.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request; D-1110, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 0e5275f78) in a browser with the service worker registered, cache skipwait-shell-0e5275f78 holds 404 responses for /assets/jobLocation-CsW8E05S.js and /assets/CookieConsent-CNrvprjp.js; /jobs, /ask, /explore/stripe and /explore/cambly render the error boundary Something went wrong. while /plans renders; curl of the chunk answers 200 (1027 bytes) and a cache-busted fetch answers 200 (1025 bytes), the plain fetch answers 404 with an 80537-byte body; code read main aa4172aa2: client/public/sw.js:7-9 caches every /assets/ response including 404s and serves caches.match first, so a transient 404 during a deploy is served cache-first for the rest of the build; lazyWithReload's one reload gets the same cached 404. No open row or PR covers the worker cache (board and open PRs checked 22 Dec 2026). Fix per packet docs/plans/P0-sw-cached-404.md: cache an /assets/ response only when response.ok, serve a cached entry only when cached.ok, delete non-OK entries on activate; red-first client/src/lib/swCache.test.ts; live check that /jobs, /ask and /explore/<company> render after deploy. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/P0-sw-cached-404.md."
     }
   ]
 }
