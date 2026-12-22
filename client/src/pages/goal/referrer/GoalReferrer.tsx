@@ -128,7 +128,7 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={close}>
       <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8">
-        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
         <Kicker>REFERRER SETUP</Kicker>
         {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
         <div className="mt-5">
@@ -185,7 +185,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={onClose}>
       <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby={stepsOpen ? "goal-setup-title" : undefined} aria-label={stepsOpen ? undefined : "Referrer setup"} onClick={event => event.stopPropagation()}>
-        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
         {stepsOpen ? (
           <>
             <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>

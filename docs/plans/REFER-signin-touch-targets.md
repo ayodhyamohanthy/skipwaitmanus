@@ -5,7 +5,7 @@
 | Task / tier | `REFER-signin-touch-targets` / Tier 2 |
 | Lane / branch | `refer-signin-touch-targets` / `agent/queue/refer-signin-touch-targets` |
 | Packet | `docs/plans/REFER-signin-touch-targets.md` |
-| Checked | main `0d3961778`, D-PENDING |
+| Checked | main `a6218275a`, D-1084 |
 | Depends on | none |
 
 ## Why
@@ -93,15 +93,21 @@ decision point, so they are the right first slice; the rest stay separate rows.
   target (`min-h-11 inline-flex items-center` or `g-hit`); keep the copy, order and behaviour
   unchanged. `REFER-signin-dialog-phone-action` (D-1078) also owns this file and moves the password
   link into a sticky footer; whoever lands second merges current main and keeps both changes.
+- **`client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx`**: the `/sign-in?intent=referrer` form
+  has its own "Not you? Forget this email" and "Sign in with password instead" text buttons
+  (`:132`, `:138`) with the same 20px height; give them the same 44px phone target (`g-hit`); keep
+  the copy, order and behaviour unchanged.
 - **`client/src/pages/goal/referrer/GoalReferrer.tsx`**: give the sign-in dialog's close button
   (`:131`) and the setup dialog's close button (`:188`) a 44px phone target (for example
   `max-gdesk:h-11 max-gdesk:w-11`, or `GoalIconButton`); keep the desktop 32x32 box and the labels
   unchanged. `REFER-signin-dialog-close-label` (D-1053, PR #4539) changes the sign-in button's
   `aria-label` on the same line; whoever lands second merges current main and keeps both changes.
-- **Tests**: a focused red-first test (for example in `client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx`
-  or a sibling) pinning the phone target classes on the summaries, the close buttons and the two
-  text buttons; the existing referrer sign-in, verify and refer-door suites stay green.
-- **This packet**, **`docs/plans/tasks/1373-REFER-signin-touch-targets.json`** and
+- **Tests**: a focused red-first test (`client/src/pages/goal/referrer/referrerTouchTargets.test.tsx`)
+  pinning the phone target classes on the summaries, the close buttons and the text buttons on both
+  forms; the existing referrer sign-in, verify and refer-door suites stay green.
+- **`design/goal-ui/captures/refer-signin-touch-targets/`**: the 320x568, 390x844 and 1280x900
+  captures, the measurement script and `PROOF.md` with the measured target counts.
+- **This packet**, **`docs/plans/tasks/1375-REFER-signin-touch-targets.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
 No server, API shape, schema, migration, route, switch, environment key, dependency, price, money,
@@ -142,4 +148,8 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-signin-touch-targets: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- REFER-signin-touch-targets: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/refer-signin-touch-targets.
+- Implementation: `ReferrerFearsMarks` and `ReferDoorBand` summaries, the `GoalOtpSignIn` "How it works" summary and both text buttons, and the `GoalReferrerCodeForm` text buttons carry `.g-hit` (44px hit area, layout unchanged); both `/referrer` dialog close buttons keep `h-8 w-8` on desktop and add `max-gdesk:size-11` (44x44 on phones).
+- Red-first test `client/src/pages/goal/referrer/referrerTouchTargets.test.tsx` failed 6/6 before the change and passes 6/6 after; the 9 affected referrer sign-in, verify, refer-door and login-rule suites pass 101/101.
+- Captures and measured boxes: `design/goal-ui/captures/refer-signin-touch-targets/` (`PROOF.md`, `results.json`): at 320x568 and 390x844 every scoped target on `/referrer` (dialog open, 11 targets), `/refer` (5 band summaries) and `/sign-in?intent=referrer` (9 targets) passes 44x44 (box or `.g-hit`), 0 failures, 0 overflow; at 1280x900 the close button stays 32x32 and the summaries stay 20px tall.
+- Gate: `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 29,554 passed / 70 skipped with 17 failed files that are the 4 known macOS script flakes, 11 load flakes that pass alone (bothRolesSheet, explore, jobAsk, universalSearch, exploreDrawer, postOpportunity, locationFiltering, openToReferralsReferrerRoutes, referralCircles, seekerAgentSafetyReports, wallCareersPicksRoutes) and 2 pre-existing main failures unrelated to this branch (goalUiCoverage QuietBoundary.tsx, goalPagesBoundary JobsResultsPage -> SystemStates).
