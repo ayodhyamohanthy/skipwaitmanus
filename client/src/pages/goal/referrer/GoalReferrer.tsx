@@ -53,7 +53,7 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   return (
     <nav aria-label="Referrer workspace" className="flex flex-wrap gap-2">
       {WORKSPACE_LINKS.map(item => (
-        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
+        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`g-hit inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
       ))}
     </nav>
   );
@@ -504,7 +504,7 @@ export default function GoalReferrer() {
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
           <GoalWorkspaceNav view={view} />
-          <Link href="/referrer/impact" className="inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+          <Link href="/referrer/impact" className="g-hit inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
         </div>
         {workspace}
         {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}

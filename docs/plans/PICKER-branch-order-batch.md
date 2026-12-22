@@ -58,6 +58,16 @@ matches `branchFactsPerRef`.
 Red first: on unchanged main the shared-commit case has no combined read to disagree with, and
 the disjoint case fails its call count (4 expected, 3 produced) before the change.
 
+## Seen and deferred: the shared assignments file keeps costing rebases
+
+`docs/plans/assignments.json` is one file every lane edits, so a branch whose copy predates
+another lane's landing is refused by the shared-file-drift gate until it is rebased: this row
+itself had to be rebased onto main for exactly that reason (its copy would have deleted three
+lines another lane had landed). Owner ruling 2026-12-22: leave the gate as it is and note the
+consequence rather than fix it now. A single shared file is the same shape the decision
+register had, and the fix is a bigger change than this row; the cost today is a rebase, not a
+broken repository.
+
 ## Not in scope
 
 No change to pick order, claim scope, register reading or the queue gate. No decision id, no
