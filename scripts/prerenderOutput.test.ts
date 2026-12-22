@@ -552,11 +552,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
-    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
-    for (const view of views) {
-      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
-    }
+    // Each view carries its own h1 (A11Y-nojs-h1): the views are exclusive by width, so a visitor gets exactly
+    // one level-one heading whether or not JavaScript runs, at either width.
+    expect(dom.window.document.querySelectorAll("h1").length).toBe(2);
+    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(1);
     expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
