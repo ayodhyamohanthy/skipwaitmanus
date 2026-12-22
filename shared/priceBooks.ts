@@ -28,7 +28,18 @@ export type PriceBookSessionId = (typeof PRICE_BOOK_SESSION_IDS)[number];
 export const PRICE_BOOK_PLAN_TERMS = ["30d", "90d", "yearly"] as const;
 export type PriceBookPlanTerm = (typeof PRICE_BOOK_PLAN_TERMS)[number];
 
-export type PriceBookKey = `${PriceBookPlanId}.${PriceBookPlanTerm}` | PriceBookPackId | PriceBookSessionId;
+/** The banded plans (shared/planFamily.ts) carry a monthly price per band and a top-up price per level. */
+export const PRICE_BOOK_BAND_IDS = ["early_to_mid", "mid_to_senior", "senior_to_executive"] as const;
+export type PriceBookBandId = (typeof PRICE_BOOK_BAND_IDS)[number];
+export const PRICE_BOOK_REFERRAL_LEVELS = ["early", "mid", "senior", "executive"] as const;
+export type PriceBookReferralLevel = (typeof PRICE_BOOK_REFERRAL_LEVELS)[number];
+
+export type PriceBookKey =
+  | `${PriceBookPlanId}.${PriceBookPlanTerm}`
+  | `${PriceBookBandId}.monthly`
+  | `topup.${PriceBookReferralLevel}`
+  | PriceBookPackId
+  | PriceBookSessionId;
 
 /** The key a plan term's price lives under, e.g. "momentum.30d". */
 export const planTermKey = (plan: PriceBookPlanId, term: PriceBookPlanTerm): PriceBookKey => `${plan}.${term}`;
@@ -49,6 +60,13 @@ export const USD_PRICE_BOOK: PriceBook = Object.freeze({
   pack_150: 10_500,
   written_review: 4_900,
   live_session: 9_900,
+  "early_to_mid.monthly": 449,
+  "mid_to_senior.monthly": 1_799,
+  "senior_to_executive.monthly": 2_599,
+  "topup.early": 100,
+  "topup.mid": 400,
+  "topup.senior": 800,
+  "topup.executive": 1_600,
 });
 
 /** Paise. A key is absent when that thing is not sold in INR. */
@@ -65,6 +83,13 @@ export const INR_PRICE_BOOK: PriceBook = Object.freeze({
   pack_150: 599_900,
   written_review: 79_900,
   live_session: 149_900,
+  "early_to_mid.monthly": 22_900,
+  "mid_to_senior.monthly": 89_900,
+  "senior_to_executive.monthly": 129_900,
+  "topup.early": 4_900,
+  "topup.mid": 19_900,
+  "topup.senior": 39_900,
+  "topup.executive": 79_900,
 });
 
 /** One currency's book. The two books are separate data: neither is computed from the other. */

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  INR_PRICE_BOOK, PRICE_BOOK_CURRENCIES, PRICE_BOOK_PACK_IDS, PRICE_BOOK_PLAN_IDS, PRICE_BOOK_PLAN_TERMS,
-  PRICE_BOOK_SESSION_IDS, USD_PRICE_BOOK, bookAmounts, bookAmountsBoth, bookPrice, planTermKey, priceBook,
+  INR_PRICE_BOOK, PRICE_BOOK_BAND_IDS, PRICE_BOOK_CURRENCIES, PRICE_BOOK_PACK_IDS, PRICE_BOOK_PLAN_IDS,
+  PRICE_BOOK_PLAN_TERMS, PRICE_BOOK_REFERRAL_LEVELS, PRICE_BOOK_SESSION_IDS, USD_PRICE_BOOK, bookAmounts,
+  bookAmountsBoth, bookPrice, planTermKey, priceBook,
 } from "./priceBooks";
+import { PLAN_FAMILY, PLAN_FAMILY_IDS, REFERRAL_LEVELS, TOPUP_PRICE } from "./planFamily";
 import {
   CATALOG_PACK_IDS, CATALOG_PLAN_IDS, HUMAN_SESSION_IDS, CATALOG_PLANS, CREDIT_PACKS, HUMAN_SESSIONS,
 } from "./planCatalog";
@@ -27,6 +29,13 @@ const FROZEN: Array<[string, number | undefined, number | undefined]> = [
   ["pack_150", 10_500, 599_900],
   ["written_review", 4_900, 79_900],
   ["live_session", 9_900, 149_900],
+  ["early_to_mid.monthly", 449, 22_900],
+  ["mid_to_senior.monthly", 1_799, 89_900],
+  ["senior_to_executive.monthly", 2_599, 129_900],
+  ["topup.early", 100, 4_900],
+  ["topup.mid", 400, 19_900],
+  ["topup.senior", 800, 39_900],
+  ["topup.executive", 1_600, 79_900],
 ];
 
 describe("the two price books are data", () => {
@@ -115,6 +124,40 @@ describe("the catalog reads its prices from the books", () => {
         expect(PRICE_BOOK_PLAN_TERMS).toContain(term as never);
         expect(bookAmounts(key)).not.toEqual({});
       }
+    }
+  });
+});
+
+describe("the banded books read from the same module", () => {
+  it("names exactly the bands and levels the banded plans sell", () => {
+    expect([...PRICE_BOOK_BAND_IDS]).toEqual([...PLAN_FAMILY_IDS]);
+    expect([...PRICE_BOOK_REFERRAL_LEVELS]).toEqual([...REFERRAL_LEVELS]);
+  });
+
+  it("prices every band's monthly fee from the books", () => {
+    for (const plan of PLAN_FAMILY) {
+      const amounts = bookAmountsBoth(`${plan.id}.monthly`);
+      expect(plan.monthlyUsdCents, `${plan.id} USD`).toBe(amounts.USD);
+      expect(plan.monthlyInrPaise, `${plan.id} INR`).toBe(amounts.INR);
+    }
+  });
+
+  it("prices every top-up from the books", () => {
+    for (const level of REFERRAL_LEVELS) {
+      const amounts = bookAmountsBoth(`topup.${level}`);
+      expect(TOPUP_PRICE[level].usdCents, `${level} USD`).toBe(amounts.USD);
+      expect(TOPUP_PRICE[level].inrPaise, `${level} INR`).toBe(amounts.INR);
+    }
+  });
+
+  it("keeps both catalogs on one shape: every plan, band and top-up is priced in both books", () => {
+    const keys = [
+      ...CATALOG_PLANS.flatMap(plan => Object.keys(plan.prices).map(term => planTermKey(plan.id as never, term as never))),
+      ...PLAN_FAMILY.map(plan => `${plan.id}.monthly` as const),
+      ...REFERRAL_LEVELS.map(level => `topup.${level}` as const),
+    ];
+    for (const key of keys) {
+      expect(bookAmounts(key), key).toEqual({ USD: expect.any(Number), INR: expect.any(Number) });
     }
   });
 });
