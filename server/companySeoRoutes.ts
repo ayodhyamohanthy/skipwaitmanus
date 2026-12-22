@@ -204,6 +204,7 @@ export function defaultCompanySeoService(): CompanySeoService {
   defaultService = createCompanySeoService({
     store: createMysqlCompanySeoStore(getDb),
     loadDirectory: directoryCache.read,
+    loadDirectoryFresh: async () => loadCompanySeoDirectory(await resolveCompanySource()),
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),
