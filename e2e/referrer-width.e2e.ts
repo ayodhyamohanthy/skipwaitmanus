@@ -74,12 +74,13 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     });
     await page.goto(`${ORIGIN}/referrer`);
     const main = page.locator("main[data-skipwait-screen]");
-    await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     const dialog = page.getByRole("dialog");
     const signInHeading = dialog.getByRole("heading", { name: "Sign in with your work email.", exact: true });
     await expect(signInHeading).toBeVisible();
     await dialog.getByRole("button", { name: "Close setup" }).click();
     await expect(dialog).toHaveCount(0);
+    // REFER-dialog-background-inert (D-1094): the page behind the open dialog is inert; it is visible again on close.
+    await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const geometry = await page.evaluate(() => {
       const main = document.querySelector<HTMLElement>("main[data-skipwait-screen]");
