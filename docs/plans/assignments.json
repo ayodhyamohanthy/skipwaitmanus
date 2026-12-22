@@ -19773,7 +19773,7 @@
       "tier": 1,
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-schema"
