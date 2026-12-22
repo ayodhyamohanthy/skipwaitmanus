@@ -163,5 +163,5 @@ person's own ATS receipt routes, verifier, digest uniqueness, record and badge s
 
 ## Status
 
-- AGENT-ACT-ats-proof: todo — registered by the D-1008 CEO review (docs only); no build yet.
+- AGENT-ACT-ats-proof: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2ff6 — 2026-12-22 — branch agent/queue/agent-act-ats-proof
 - Reopened 22 Dec 2026 (CEO review, D-1042): reconciliation PR #4364 (`3bb51e243`) marked the row `done` after its landed report named PR #4294 (`394743cf1`), the docs-only D-1008 registration PR; the fix is not on main (`server/seekerAgentRoutes.ts` has the D-863 ATS consent routes at `:3590` and no `/api/agent/v1/requests/:requestId/ats-proof` route), the task row JSON and this packet still say `todo`, and no build PR exists. The row is back to `todo` for the build.
