@@ -543,3 +543,86 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
     expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBe("cov-acme-pw");
   });
 });
+
+// D-913 sibling / D-990: the work-email sign-in landing on /referrer is one-shot for the tab.
+describe("REFER-otp-landing-repeat: the work-email sign-in landing fires once per tab", () => {
+  function stubLandingFetch() {
+    const enrollBodies: unknown[] = [];
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
+      if (url.endsWith("/api/company-referrals/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
+      if (url.endsWith("/verify-work-email")) {
+        enrollBodies.push(JSON.parse(String(init?.body ?? "{}")));
+        return { ok: true, json: async () => ({ verified: true, workEmailDomain: "acme.com" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return { fetchMock, enrollBodies };
+  }
+
+  beforeEach(() => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer");
+  });
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.pushState({}, "", "/"); });
+
+  it("keeps a later /referrer visit on the overview after the first inbox landing and does not re-post verify-work-email", async () => {
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    const { fetchMock, enrollBodies } = stubLandingFetch();
+    const first = renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }]);
+    first.unmount();
+
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByRole("button", { name: /Preview incoming referral requests/ })).toBeTruthy();
+    expect(screen.getByText("Help when the fit feels right.")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith("/api/company-referrals/inbox"))).toHaveLength(2));
+    expect(window.location.pathname).toBe("/referrer");
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }]);
+    expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith("/verify-work-email"))).toHaveLength(1);
+  });
+
+  it("consumes the dialog landing marker with the work-email landing so the next /referrer visit stays on the overview", async () => {
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem(REFERRER_OTP_LANDING_KEY, "1");
+    const { fetchMock, enrollBodies } = stubLandingFetch();
+    const first = renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    expect(sessionStorage.getItem(REFERRER_OTP_LANDING_KEY)).toBeNull();
+    first.unmount();
+
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByRole("button", { name: /Preview incoming referral requests/ })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith("/api/company-referrals/inbox"))).toHaveLength(2));
+    expect(window.location.pathname).toBe("/referrer");
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }]);
+  });
+
+  it("lands once on a fresh work-email sign-in after an earlier landing in the same tab", async () => {
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    const { enrollBodies } = stubLandingFetch();
+    const first = renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    first.unmount();
+
+    // Sign-out clears the legacy work-email key; the signed-out /referrer visit starts a fresh sign-in.
+    sessionStorage.removeItem("skipwait:employee-sign-in-email");
+    authState.isSignedIn = false;
+    renderWithQuery(<Referrer />);
+    await screen.findByRole("dialog", { name: "Sign in with your work email." });
+    cleanup();
+
+    authState.isSignedIn = true;
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }, { email: "employee@acme.com" }]);
+  });
+});
