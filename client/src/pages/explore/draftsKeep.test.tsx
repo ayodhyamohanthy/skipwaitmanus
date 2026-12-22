@@ -84,6 +84,7 @@ beforeEach(() => {
   searchState.value = "";
   uploadResumeMock.mockReset();
   uploadResumeMock.mockResolvedValue({ id: 901, fileName: "selected-resume.pdf" });
+  localStorage.clear();
   sessionStorage.clear();
   signIn.mockReset();
   go.mockReset();
@@ -136,11 +137,13 @@ describe("Save draft keeps the resume choice and private link (Refs #2.26)", () 
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await screen.findByRole("button", { name: "Draft saved" });
 
-    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null") as Record<string, unknown>;
+    const saved = JSON.parse(localStorage.getItem(ASK_PREFILL_KEY) ?? "null") as Record<string, unknown>;
     expect(saved).toMatchObject({ resumeId: 901, resumeFileName: "selected-resume.pdf", fastTrackCode: "PRIVATE123" });
     expect(JSON.stringify(saved)).not.toMatch(/data:|base64|selected resume bytes/i);
 
     first.unmount();
+    // A new tab has its own empty sessionStorage and shares the device's localStorage (D-1101).
+    sessionStorage.clear();
     window.history.replaceState(null, "", "/ask");
     renderPage();
     await waitFor(() => expect((screen.getByLabelText("Job link") as HTMLInputElement).value).toBe(LINK));
@@ -171,7 +174,7 @@ describe("Save draft keeps the resume choice and private link (Refs #2.26)", () 
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await screen.findByRole("button", { name: "Draft saved" });
     expect(uploadResumeMock).toHaveBeenCalledTimes(1);
-    const saved = sessionStorage.getItem(ASK_PREFILL_KEY) ?? "";
+    const saved = localStorage.getItem(ASK_PREFILL_KEY) ?? "";
     expect(JSON.parse(saved)).toMatchObject({ resumeId: 902, resumeFileName: "selected-resume.png" });
     expect(saved).not.toMatch(/data:|base64|selected resume bytes/i);
   });

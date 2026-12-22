@@ -16,7 +16,7 @@ import { companyImportRequestSchema } from "../shared/companyImport";
 import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
 import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
-import { namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
+import { aliasResolution, namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
@@ -167,6 +167,9 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
         } catch { /* discovery failed: the correction stands, as before */ }
       }
       const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
+      // SEARCH-company-alias-abbreviations: when a shorthand ("JPMC") resolved to a company, the answer says which
+      // one and why, rather than presenting a company the person did not type as if they had.
+      const aliasFor = forgiven.correctedQuery ? null : aliasResolution(forgiven.companies, parsed.data.q);
       const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
       const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
       // Worldwide discovery (D-174-worldwide-discovery): candidates the directory does not hold,
@@ -186,7 +189,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
       }
-      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
+      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(aliasFor ? { aliasFor } : {}), ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
     } catch (error) { failure(res, error, "We could not search companies"); }
   });
 

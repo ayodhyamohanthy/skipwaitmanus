@@ -3,7 +3,8 @@
 // PersonalLoginSheet, and never blocks search or changes identity. Dismissal is session-local,
 // scoped to the signed-in person and cleared on sign-out or account switch.
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { GoalButton, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { PersonalLoginSheet } from "@/components/continuity/PersonalLoginSheet";
 import { useAuth } from "@/_core/auth";
 import { useInvalidateReferrerContinuity, useReferrerContinuityState, type ReferrerContinuityStatus } from "@/hooks/useReferrerContinuity";

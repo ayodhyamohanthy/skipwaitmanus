@@ -12,7 +12,7 @@ import { GoalAppShell, GoalButton, GoalErrorState, GoalField, GoalSkeletonRows, 
 import MyOpenings, { OpportunityRulesEditor, opportunityRuleErrors } from "@/components/opportunities/MyOpenings";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { completeTargetRoleUrl } from "@shared/referralUrl";
@@ -95,9 +95,9 @@ function GoalPostOpportunityBody() {
   if (access.status === "code_required") return <div data-skipwait-screen="post-opportunity-step-up">{accessHeading}<GoalWorkEmailStepUp access={access.access} /></div>;
   if (access.status === "signed-out" || access.status === "unverified") {
     // D-919: a signed-in account without a verified work email adds one at the in-portal /verify
-    // enrollment; a signed-out visitor keeps the canonical referrer sign-in helper href (never a
-    // hand-written URL and never a seeker sign-in control).
-    const verifyHref = access.status === "unverified" ? "/verify" : referrerSignInHref("/post-opportunity");
+    // enrollment; a signed-out visitor goes through the referrer's door (D-973), never a
+    // hand-written URL and never a seeker sign-in control.
+    const verifyHref = access.status === "unverified" ? "/verify" : referDoorHref("/post-opportunity");
     return (
       <div data-skipwait-screen="post-opportunity-access" className="max-w-[560px] px-5 py-8 max-gdesk:px-4">
         <span className="grid h-11 w-11 place-items-center rounded-[10px] border border-g-hairline text-g-ink"><Lock className="h-5 w-5" aria-hidden="true" /></span>
@@ -188,7 +188,7 @@ function GoalPostOpportunityBody() {
             ? <GoalButton variant="primary" type="submit" disabledReason={canProceed ? undefined : "Add the required details first"}>Continue<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
             : isSignedIn
               ? <GoalButton variant="primary" type="submit" busy={publishing} busyLabel="Publishing…" disabledReason={canProceed ? undefined : "Add the required details first"}>Publish privately<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
-              : <GoalButton variant="primary" type="button" asChild><Link href={referrerSignInHref("/post-opportunity")}>Use company email to publish</Link></GoalButton>}
+              : <GoalButton variant="primary" type="button" asChild><Link href={referDoorHref("/post-opportunity")}>Use company email to publish</Link></GoalButton>}
         </div>
       </form>
     </div>

@@ -7,9 +7,10 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import EmailReviewAction from "../../EmailReviewAction";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
+/** D-1017: the employer-policy door comes before the work-email sign-in (D-508 (5)). */
+const doorHref = (path: string) => `/refer?returnTo=${encodeURIComponent(path)}`;
 const { authState, go, routeToken, sentryMock } = vi.hoisted(() => ({
   authState: { isSignedIn: true, isLoaded: true },
   go: vi.fn(),
@@ -71,7 +72,7 @@ describe("Goal /email-review signed-out safety", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<EmailReviewAction />);
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(signIn.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
+    expect(signIn.getAttribute("href")).toBe(doorHref("/email-review/tok-1"));
     // D-838: the only signed-out request is the public referrer passkey availability probe.
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
@@ -86,14 +87,14 @@ describe("Goal /email-review states", () => {
     expect(screen.queryByText("Use your company email.")).toBeNull();
   });
 
-  it("keeps the link behind work-email sign-in with canonical referrerSignInHref", async () => {
+  it("keeps the link behind the employer-policy door", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<EmailReviewAction />);
     expect(await screen.findByText("Use your company email.")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
+    expect(link.getAttribute("href")).toBe(doorHref("/email-review/tok-1"));
     // D-838: the only signed-out request is the public referrer passkey availability probe.
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
@@ -245,5 +246,28 @@ describe("Goal /email-review states", () => {
     render(<EmailReviewAction />);
     expect(await screen.findByText("This review was already decided")).toBeTruthy();
     expect(screen.getByText("Review link unavailable")).toBeTruthy();
+  });
+
+  it.each([
+    [400, "This private review link is invalid"],
+    [409, "This private review link is unavailable"],
+    [410, "This review was already decided"],
+  ] as const)("an invalid or unavailable review link (%i) shows the server reason and a working link to My Company Inbox", async (status, reason) => {
+    vi.stubGlobal("fetch", vi.fn(async () => fail(status, { error: reason })));
+    render(<EmailReviewAction />);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.getByText("Review link unavailable")).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("a missing review token offers a plain next step to My Company Inbox", async () => {
+    routeToken.value = "";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true } })));
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("Review link unavailable")).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
   });
 });

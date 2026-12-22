@@ -53,6 +53,17 @@ describe("D-524 runtime source admission", () => {
     expect(isSourceAdmitted("  ICIMS ")).toBe(false);
   });
 
+  it("admits JobTech through the D-452 (4) review while USAJOBS, NCS and EURES stay not cleared", () => {
+    expect(isSourceAdmitted("jobtech")).toBe(true);
+    expect(sourceAdmission("jobtech")).toMatchObject({ admitted: true, status: "admitted", decision: "D-452 (4)" });
+    for (const provider of ["usajobs", "ncs", "eures"]) expect(isSourceAdmitted(provider)).toBe(false);
+    expect(dispositionOf("public_sector_feeds")).toMatchObject({ status: "not_cleared", decision: "D-524" });
+    expect(dispositionOf("public_sector_feeds")?.reason).toMatch(/JobTech.*cleared/i);
+    expect(dispositionOf("public_sector_feeds")?.reason).toMatch(/USAJOBS/);
+    expect(dispositionOf("public_sector_feeds")?.reason).toMatch(/NCS/);
+    expect(dispositionOf("public_sector_feeds")?.reason).toMatch(/EURES/);
+  });
+
   it("records the D-452 (4) review of Breezy and Pinpoint as NOT CLEARED with the terms ground (D-609)", () => {
     expect(dispositionOf("breezy")).toMatchObject({ status: "permanent_no", decision: "D-524" });
     expect(dispositionOf("breezy")?.reason).toMatch(/publicly supported interfaces/i);
@@ -89,5 +100,20 @@ describe("deny before any provider I/O (D-524 (3)/(4))", () => {
     const result = await readCareerBoard(io, { provider: "workable", token: "vendor", boardUrl: "https://apply.workable.com/vendor/" });
     expect(result.status).toBe("found");
     expect(calls.some(url => url.includes("robots.txt"))).toBe(true);
+  });
+});
+
+// D-1033 (owner, 21 Dec 2026): successfactors stays permanent_no as a provider, and a tenant is admitted on its own
+// evidence. No tenant inherits another's clearance.
+describe("successfactors is admitted per tenant, never as a provider", () => {
+  it("denies the provider without a tenant host", () => {
+    expect(isSourceAdmitted("successfactors")).toBe(false);
+    expect(sourceAdmission("successfactors").admitted).toBe(false);
+  });
+
+  it("admits only the tenant on the list", () => {
+    expect(isSourceAdmitted("successfactors", "southasiacareers.deloitte.com")).toBe(true);
+    expect(isSourceAdmitted("successfactors", "careers.example.com")).toBe(false);
+    expect(isSourceAdmitted("successfactors", "southasiacareers.deloitte.com.evil.test")).toBe(false);
   });
 });

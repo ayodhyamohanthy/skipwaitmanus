@@ -17,13 +17,14 @@ const BONUS = {
 };
 const NOT_PUBLISHED = { company: { slug: "openai", name: "OpenAI", initials: "O" }, state: "not_published", bonus: null };
 
-function context(slug: string, options: { shell?: Response | "throw"; method?: string } = {}) {
+function context(slug: string, options: { shell?: Response | "throw"; method?: string; headers?: Record<string, string> } = {}) {
   const next = vi.fn(async () => new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }));
   const assets = vi.fn(async () => {
     if (options.shell === "throw") throw new Error("no assets");
-    return options.shell ?? new Response(SHELL, { status: 200 });
+    const shell = options.shell ?? new Response(SHELL, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    return shell.clone();
   });
-  const ctx = { params: { slug }, request: new Request(`https://skipwait.me/explore/${slug}`, { method: options.method ?? "GET" }), env: { ASSETS: { fetch: assets } }, next };
+  const ctx = { params: { slug }, request: new Request(`https://skipwait.me/explore/${slug}`, { method: options.method ?? "GET", headers: options.headers }), env: { ASSETS: { fetch: assets } }, next };
   return { ctx, next, assets };
 }
 function api(company: Response | "throw", jobs: Response | "throw" = new Response(JSON.stringify(JOBS)), openings: Response | "throw" = new Response(JSON.stringify(OPENINGS)), bonus: Response | "throw" = new Response(JSON.stringify(NOT_PUBLISHED))) {
@@ -39,6 +40,31 @@ const run = async (ctx: unknown) => onRequest(ctx as never);
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("functions/explore/[slug]", () => {
+  it("answers the edge's shell-only read from the shell asset without any company API reads (D-925)", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const { ctx, next, assets } = context("openai", { headers: { "x-skipwait-company-shell": "1" } });
+    const response = await run(ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("company");
+    expect(await response.text()).toBe(SHELL);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(assets).toHaveBeenCalledTimes(1);
+    expect(String(assets.mock.calls[0][0])).toBe("https://skipwait.me/app-shell");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the normal render when a shell-only read finds no pristine shell", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api(new Response(JSON.stringify(COMPANY)));
+    const { ctx, next } = context("openai", { headers: { "x-skipwait-company-shell": "1" }, shell: new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }) });
+    const response = await run(ctx);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(await response.text()).toBe(LANDING);
+  });
+
   it("answers with the company's facts, jobs and a short cache", async () => {
     api(new Response(JSON.stringify(COMPANY)));
     const { ctx, next, assets } = context("openai");

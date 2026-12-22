@@ -1,0 +1,150 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "generatedAt": "2026-12-22T11:07:11.936Z",
+  "results": [
+    {
+      "route": "referrer-home",
+      "path": "/referrer-home",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "referrer-home-390.png",
+      "found": true,
+      "label": "Sign in with work email",
+      "href": "/refer?returnTo=%2Freferrer-home",
+      "hrefMatches": true,
+      "box": {
+        "width": 183.5,
+        "height": 48
+      },
+      "overflow": 0
+    },
+    {
+      "route": "referrer-home",
+      "path": "/referrer-home",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "referrer-home-1280.png",
+      "found": true,
+      "label": "Sign in with work email",
+      "href": "/refer?returnTo=%2Freferrer-home",
+      "hrefMatches": true,
+      "box": {
+        "width": 183.5,
+        "height": 40
+      },
+      "overflow": 0
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer-setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "referrer-setup-390.png",
+      "found": true,
+      "label": "Sign in with work email",
+      "href": "/refer?returnTo=%2Freferrer-setup",
+      "hrefMatches": true,
+      "box": {
+        "width": 183.5,
+        "height": 48
+      },
+      "overflow": 0
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer-setup",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "referrer-setup-1280.png",
+      "found": true,
+      "label": "Sign in with work email",
+      "href": "/refer?returnTo=%2Freferrer-setup",
+      "hrefMatches": true,
+      "box": {
+        "width": 183.5,
+        "height": 40
+      },
+      "overflow": 0
+    },
+    {
+      "route": "queue",
+      "path": "/queue",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "queue-390.png",
+      "found": true,
+      "label": "Use company email",
+      "href": "/refer?returnTo=%2Fqueue",
+      "hrefMatches": true,
+      "box": {
+        "width": 160.1,
+        "height": 44
+      },
+      "overflow": 0
+    },
+    {
+      "route": "queue",
+      "path": "/queue",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "queue-1280.png",
+      "found": true,
+      "label": "Use company email",
+      "href": "/refer?returnTo=%2Fqueue",
+      "hrefMatches": true,
+      "box": {
+        "width": 160.1,
+        "height": 40
+      },
+      "overflow": 0
+    },
+    {
+      "route": "inbox",
+      "path": "/inbox",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "inbox-390.png",
+      "found": true,
+      "label": "sign in with your work email",
+      "href": "/refer?returnTo=%2Finbox",
+      "hrefMatches": true,
+      "box": {
+        "width": 171.3,
+        "height": 44
+      },
+      "overflow": 0
+    },
+    {
+      "route": "inbox",
+      "path": "/inbox",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "inbox-1280.png",
+      "found": true,
+      "label": "sign in with your work email",
+      "href": "/refer?returnTo=%2Finbox",
+      "hrefMatches": true,
+      "box": {
+        "width": 171.3,
+        "height": 44
+      },
+      "overflow": 0
+    }
+  ]
+}

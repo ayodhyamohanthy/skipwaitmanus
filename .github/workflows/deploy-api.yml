@@ -90,7 +90,9 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin main
           tip=$(git rev-parse origin/main)
-          live=$(curl -sS --max-time 15 https://skipwait.me/api/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
+          # DEPLOY-health-cache-busted (22 Dec 2026): /api/health can answer a stale copy around a container swap,
+          # so this read is cache-busted too - it decides is_tip and the "production before this run" line.
+          live=$(curl -sS --max-time 15 -H 'cache-control: no-cache' -H 'pragma: no-cache' "https://skipwait.me/api/health?cb=$(date +%s%N)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
 
           # DEPLOY-newest-tested: deploy the newest commit on main whose own CI is green, not the commit this
           # run was queued for. Merges outrun deploys, so a queued run's commit is often older than the tip by
@@ -164,6 +166,10 @@ jobs:
           echo "decision: is_tip=$is_tip ($why)"
           if [ "$is_tip" != "true" ]; then
             echo "::notice::Skipping this run: $why."
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              printf '### Deploy API (Cloudflare Containers)\n- result: **nothing deployed** - %s\n- production: `%s`\n- resolved target: `%s`\n' \
+                "$why" "$live" "$target" >> "$GITHUB_STEP_SUMMARY"
+            fi
           elif [ "$tip" != "$HEAD_SHA" ]; then
             echo "::notice::Main has moved on to $tip, but production $live does not carry $target yet, so this run deploys it."
           fi
@@ -176,7 +182,11 @@ jobs:
   # main's CI is green (dispatch CI on main first if the tip skipped CI).
   release-gate:
     needs: resolve-target
-    if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept `github.event_name == 'workflow_dispatch'`
+    # as well, and every automatic deploy came from a dispatch, so the resolve-target decision was always
+    # discarded and a run that owed nothing deployed the commit production already served. A dispatched run asks
+    # the same question as any other and obeys the same answer.
+    if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -295,6 +305,9 @@ jobs:
 
   deploy:
     needs: [migrate-db, resolve-target]
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this job carried no condition, so it deployed whenever its needs
+    # completed - including on a dispatched run whose resolve-target had already decided production was current.
+    if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -339,10 +352,13 @@ jobs:
         if: steps.changes.outputs.classification != 'skip'
         run: bash scripts/assert-api-workflow-selection.sh
 
-      - name: Typecheck
-        if: steps.changes.outputs.classification == 'runtime'
-        run: npx tsc --noEmit
-
+      # No typecheck here (owner, 22 Dec 2026). The deploy only ever targets a commit whose own ci.yml run concluded
+      # success - resolve-target reads ci.yml runs?branch=main&status=success, and "Re-check green CI before deploying"
+      # re-asks immediately before the first production write - so a typecheck in this job is a third opinion on a fact
+      # already established twice, and it cost 59s of a 15-minute deploy. Every verification step below is kept: the
+      # bundle build, the smoke secret, the admin gate, the container release check and the served-commit assertion.
+      # Measured before removing: the deploy job's Typecheck step succeeded in all 23 deploy runs from 17:50Z to 23:57Z
+      # on 21 Dec (the two runs that skipped it never ran the deploy job at all), so it has not caught anything there.
       - name: Build bundle
         if: steps.changes.outputs.classification == 'runtime'
         run: pnpm build
@@ -439,6 +455,25 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/verify-cloudflare-container-release.sh
+      - name: Assert production serves the commit this run deployed
+        # DEPLOY-green-means-live (21 Dec 2026): the release gate above proves the release it built is active, which
+        # is also true when it built the release production was already serving. This asserts that the run shipped
+        # something and that what it shipped is what production answers with, so a no-op fails instead of reporting
+        # success, and the summary says which clause stopped it in words a person reads.
+        #
+        # The script is read from the workflow's own commit, not from the target: the job checks out the resolved
+        # target, which can predate this step (run 50858719220 failed on "Cannot find module ...assertDeployShipped.mjs"
+        # because it built c2f662f68 while the workflow file came from main). A second checkout of github.sha keeps one
+        # implementation, tested once, instead of inlining a copy that can drift.
+        if: steps.changes.outputs.classification == 'runtime'
+        env:
+          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git worktree add --detach .deploy-assertion "$GITHUB_SHA"
+          node .deploy-assertion/scripts/assertDeployShipped.mjs
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts
@@ -508,3 +543,14 @@ jobs:
             } catch (err) {
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  behind-check:
+    needs: release-gate
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

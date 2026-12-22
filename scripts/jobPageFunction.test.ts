@@ -86,6 +86,20 @@ describe("functions/jobs/[id]", () => {
     expect(posting.baseSalary).toMatchObject({ "@type": "MonetaryAmount", currency: "USD", value: { minValue: 1000, maxValue: 2000, unitText: "MONTH" } });
   });
 
+  it("carries the employee work-email invitation on a job page with no referrer and with referrers", async () => {
+    const { ctx } = context("91-senior-software-engineer");
+    const html = await (await run(ctx)).text();
+    const invitation = '<aside aria-label="For employees"><a data-job-page-invitation href="/refer">Work at Acme? Verify your work email to help.</a><p>Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.</p></aside>';
+    expect(html).toContain(invitation);
+    const present = jobsResultsJobSchema.parse({ ...JOB, id: 96, title: "Present Role", referrerPresence: "present" });
+    const presentHtml = await (await run(context("96-present-role", { api: new Response(JSON.stringify({ job: present })) }).ctx)).text();
+    expect(presentHtml).toContain(invitation);
+    const amp = jobsResultsJobSchema.parse({ ...JOB, id: 97, title: "Ampersand Role", companyName: "Smith & Sons" });
+    const ampHtml = await (await run(context("97-ampersand-role", { api: new Response(JSON.stringify({ job: amp })) }).ctx)).text();
+    expect(ampHtml).toContain("Work at Smith &amp; Sons? Verify your work email to help.");
+    expect(ampHtml).not.toContain("Work at Smith & Sons? Verify your work email to help.");
+  });
+
   it("emits a country address and an applicant country for each label of a remote role", async () => {
     const remote = jobsResultsJobSchema.parse({
       ...JOB, id: 93, title: "Staff Engineer", locations: ["United States", "United Kingdom", "Canada"], workMode: "remote",
