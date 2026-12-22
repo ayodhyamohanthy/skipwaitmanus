@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, lstatSync } from "node:fs";
 import { join, relative } from "node:path";
+import { readGroupPlanFlags } from "./groupPlanFlags";
 
 const ROOT = join(__dirname, "..");
 
@@ -180,6 +181,31 @@ it("group flags default off; only server keys reach the container", () => {
     expect(example).toMatch(new RegExp(`^${key}=false$`, "m"));
     expect(forwarded.includes(key)).toBe(key !== "VITE_GROUP_PLAN");
   }
+});
+
+// GROUP-release (D-413, D-542, D-760, D-826): the release row declares the Group switches in the reviewed
+// release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for the web) and ships them dark.
+// The QA gaps are closed on main (GROUP-qa-gaps, D-949/D-968), but the owner's one-line yes to the exact Group
+// sales and consent wording is still required before the plan switch flips (packet §6.11); delegated send needs
+// its own separate yes. The flip changes these exact values to "true" and updates this pin; setting them back
+// to "false" is the rollback, and accepted payment/refund/outbox recovery continues (D-042).
+it("group release declares the switches dark in the deployed config and parses to disabled", () => {
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  const shipped: Record<string, string | undefined> = {};
+  for (const key of ["GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED"]) {
+    const values = [...vars.matchAll(new RegExp(`"${key}"\\s*:\\s*"([^"]*)"`, "g"))].map(match => match[1]);
+    expect(values).toEqual(["false"]);
+    shipped[key] = values[0];
+  }
+  expect(readGroupPlanFlags(shipped)).toEqual({ groupPlanEnabled: false, delegatedSendEnabled: false });
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_GROUP_PLAN:\s+"false"$/m);
+  const forwarded = workerPassthroughKeys();
+  expect(forwarded).toContain("GROUP_PLAN_ENABLED");
+  expect(forwarded).toContain("GROUP_DELEGATED_SEND_ENABLED");
+  expect(forwarded).not.toContain("VITE_GROUP_PLAN");
 });
 
 it("keeps the referrer passkey test override out of deployment configuration", () => {

@@ -9,8 +9,10 @@ sales/consent wording stays with the owner.**
 > **20 Dec 2026 (D-826, P0 row `P0-group-plan-switch-revert`):** PR #3752 (`685aaef4f`, merged
 > `68af2fde3`) switched `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` on in production while the gaps
 > below were still open and the owner's one-line yes to the sales/consent wording was not recorded.
-> The P0 row switches both flags back to `"false"`; the gaps below still block a live release and
-> the "both switches stay off" state above is what the revert restores.
+> The P0 row switches both flags back to `"false"`; the "both switches stay off" state above is what
+> the revert restores. The gaps below were still open at the revert; they are now fixed by the
+> GROUP-qa-gaps row (D-949/D-968), while the owner's one-line yes to the sales/consent wording remains
+> the open release prerequisite.
 
 ## Tested state — 2026-12-21 (GROUP-qa-gaps)
 
@@ -82,6 +84,72 @@ removed in `finally` (verified: zero `group-qa-%` users/companies and zero group
    included cycle, receipts, wallet binding and withdrawal.
 9. **Claim route returned the numeric activation-outbox id**. Fixed: the claim GET and POST return
    the allocation UUID (`groupPlanAllocations.id`).
+
+## Release readiness — 2026-12-19
+
+_Updated 2026-12-21: the QA gaps are closed on main; the switches remain off pending the owner's one-line yes to the exact wording below._
+
+**State: the Group switches are declared dark in the deployed config and the flip is held on the owner's one-line yes.**
+`GROUP_PLAN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` are declared `"false"` in `wrangler.jsonc` vars and
+`VITE_GROUP_PLAN` is declared `"false"` in the Pages build env; `.env.example` keeps all three `false`.
+`server/configContract.test.ts` pins the dark declarations, the disabled parse and the Worker passthrough,
+so the flip is a one-line change in each file plus the pin.
+
+The QA gaps 1–9 that previously held the flip are fixed on main by `GROUP-qa-gaps` (D-949, D-968, PR #4134);
+the composed journey passes and the resolved-gaps list above records no remaining blocking gap. D-542 records
+the owner's release authority; it does not replace the owner's one-line yes to the exact sales and consent
+wording below or the separate delegated-send yes. Two owner answers still hold the switches off (D-434 (3),
+D-542 (3), D-760; packet §6.11):
+
+1. **The owner's one-line yes on the exact Group sales and consent wording** (D-434 (3)). The exact wording
+   shown to the buyer and the candidate is below; no sentence changes without that yes. The yes is not
+   recorded as of 2026-12-21.
+2. **The owner's separate yes for delegated send** before `GROUP_DELEGATED_SEND_ENABLED` flips. The plan
+   switch may flip only after the first yes; delegated send stays `"false"` until this second yes.
+
+### Exact Group sales and consent wording for the owner's one-line yes
+
+Buyer (`/groups`, `client/src/pages/goal/groups/buyer/`):
+
+- Goal line: "Buy and manage referral seats for your candidates."
+- Recipient list: "Paste one email per line, or separate them with commas. We never create an account from this list."
+- Plans: "Choose a plan and any extra referrals for each candidate. The next step shows the server quote and the full renewal terms."
+- Quote: "Review the total and the renewal terms. Confirming locks this quote; you then continue to the payment provider."
+- Renewal and refund terms:
+  - "You are the payer and renewer for every seat in this group."
+  - "Each candidate's seat starts its own full monthly term when the candidate claims it. A one-seat addition starts its own term and changes no existing seat."
+  - "No proration: a seat starts a full month when claimed."
+  - "A paid seat nobody has claimed stays claimable for that term and carries no new refund promise beyond the current Refund Policy."
+  - "A candidate who already holds an active paid plan is left out before payment, so nobody pays twice."
+- Checkout: "The order is confirmed. Continue to the payment provider to pay; nothing is charged until you complete the provider page."
+- Checkout with a payment page: "Complete the payment on the provider page. We update this order when the provider confirms it."
+
+Candidate (`/groups/claim`, `/groups/permissions`, `client/src/pages/goal/groups/candidate/`):
+
+- Claim goal line: "Claim the referral seat bought for you."
+- Claim header: "A Group Plan buyer paid for a SkipWait referral seat for your email. Only you can claim it with your own account."
+- Claim next step: "Claiming binds this paid seat to your account. It does not let anyone send a referral request for you."
+- Claim body: "After you claim it, you choose whether a buyer may prepare proposals for you to approve. Every send still needs your own approval."
+- Claimed: "Your seat is claimed. Your own balance, documents and decisions stay yours."
+- Permissions goal line: "Your Group Plan seats and proposals."
+- Permissions header: "Your seat, your documents and your decisions stay yours. A buyer can prepare proposals only if you allow it, and every send needs your approval."
+- Permission card: "Who may prepare proposals for you" — "A buyer can prepare referral proposals for you to review. They never see your documents or send anything until you approve each one."
+- Permission length: "How long should the permission last?" — "7 days" or "30 days"; button "Allow this buyer to prepare proposals".
+- Consent notice: "The buyer can now prepare proposals for you to approve. Every send still needs your approval."
+- Revoke: "Revoke permission"; notice: "The permission is revoked. The buyer can no longer prepare proposals for you."
+
+### Release and rollback checklist (after the owner's yes)
+
+1. After the owner records the one-line yes to the exact wording above, flip `GROUP_PLAN_ENABLED` to `"true"` in
+   `wrangler.jsonc` vars and `VITE_GROUP_PLAN` to `"true"` in the Pages build env; keep
+   `GROUP_DELEGATED_SEND_ENABLED` `"false"` until the owner's separate yes on delegated send. Update the
+   `server/configContract.test.ts` pin to `"true"` in the same pull request.
+2. Protected merge, exact-main CI and both deploys; verify canonical API/web SHAs, readiness, the Group
+   capabilities and the buyer/candidate UI at 1280 and 390; the live checkout handshake stops on the hosted
+   page without paying. No live email or delegated request to real users. Record the exact-main CI run, both
+   deploy SHAs, readiness and the live browser/checkout evidence here before marking the row done.
+3. Rollback: set `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` back to `"false"` (and `GROUP_DELEGATED_SEND_ENABLED`
+   if on); new creation and send stop, while accepted payment, refund and outbox recovery continue (D-042).
 
 ## Historical baseline and read receipt — 2026-11-25
 

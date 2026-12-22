@@ -117,7 +117,10 @@
     "SKIPPIE_ADMIN_ENABLED": "true",
     "UNMATCHED_DOMAINS_ENABLED": "true",
     "FIRSTVISIT_EMAIL_STEPS_ENABLED": "true",
-    "REVIEWER_ALLOW_ADMIN": "true"
+    "REVIEWER_ALLOW_ADMIN": "true",
+    // GROUP-release (D-413/D-542/D-826): delegated send stays off until its own separate owner yes
+    // (packet §6.11); release only with that yes; set back to "false" to stop new send (D-042 recovery stays).
+    "GROUP_DELEGATED_SEND_ENABLED": "false"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }
