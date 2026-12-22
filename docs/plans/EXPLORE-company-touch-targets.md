@@ -106,4 +106,4 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- EXPLORE-company-touch-targets: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- EXPLORE-company-touch-targets: in progress — new-provider-17/gpt-6.1-sol · f64b — 2026-12-22 — branch agent/queue/explore-company-touch-targets
