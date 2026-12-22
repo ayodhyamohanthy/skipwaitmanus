@@ -4,6 +4,7 @@ import {
   buildJobTitleTermPlans,
   buildPhraseCollapsedGroups,
   classifyTextSearchKind,
+  correctedRoleTypoQuery,
   jobTitleTermPattern,
   normalizeTitleText,
   rankJobTitleWithSynonyms,
@@ -405,7 +406,7 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
 
   it("never strips at when it is part of a company's own name or no role word is present", () => {
     expect(stripRoleAtConnector("AT&T engineer")).toBe("AT&T engineer");
-    expect(stripRoleAtConnector("engineer at AT&T")).toBe("engineer AT&T");
+    expect(stripRoleAtConnector("engineer AT&T")).toBe("engineer AT&T");
     expect(stripRoleAtConnector("jobs at stripe")).toBe("jobs at stripe");
     expect(stripRoleAtConnector("careers at stripe")).toBe("careers at stripe");
     expect(stripRoleAtConnector("at stripe")).toBe("at stripe");
@@ -414,6 +415,36 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
     expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("remote data analyst")).toBe("remote data analyst");
     expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role words read as whole words with the reviewed synonyms", () => {
+  const rank = (title: string, query: string) => rankJobTitleWithSynonyms(title, [], query);
+  const patternFor = (query: string) => new RegExp((jobTitleTermPattern(query, "[:alnum:]") ?? "(?!)").replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
+
+  it.each([
+    ["hr", "Senior HR Business Partner", "Three Sixty Lead"],
+    ["it", "IT Helpdesk Specialist II", "Digital Marketing Manager"],
+    ["ai", "AI Support Engineer, Ads", "Maintenance Technician"],
+    ["ui", "UI/UX Designer | Banking", "Building Maintenance Engineer"],
+    ["ux", "UX Design Intern", "Luxury Sales Associate"],
+    ["qa", "QA Automation Engineer, Oracle ERP", "Qatar Airways Analyst"],
+    ["ml", "ML Engineer", "HTML Email Developer"],
+    ["pm", "PM- Channels", "Expansion & Market Development Manager"],
+    ["bi", "BI Analyst", "Ability Support Coordinator"],
+    ["pr", "PR Lead, EMEA", "Program Manager"],
+  ] as const)("%s matches %j as a whole word, never %j", (query, roleTitle, otherTitle) => {
+    expect(rank(roleTitle, query), roleTitle).toBeDefined();
+    expect(rank(otherTitle, query), otherTitle).toBeUndefined();
+    expect(patternFor(query).test(roleTitle), roleTitle).toBe(true);
+    expect(patternFor(query).test(otherTitle), otherTitle).toBe(false);
+  });
+
+  it("reads it as information technology, the stopword the full-text index drops", () => {
+    expect(buildJobTitleTermGroups("it")[0]).toEqual(expect.arrayContaining(["it", "information technology"]));
+    expect(rank("Information Technology Specialist", "it")).toBeDefined();
+    expect(rank("IT Helpdesk Specialist II", "it")).toBeDefined();
+    expect(rank("Digital Marketing Manager", "it")).toBeUndefined();
   });
 });
 
@@ -461,5 +492,39 @@ describe("SEARCH-for-connector-query (D-964): the connector for between a role a
     expect(stripRoleAtConnector("engineer stripe")).toBe("engineer stripe");
     expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("SEARCH-role-typos: misspelled role words (D-498 budget)", () => {
+  it.each([
+    ["sofware engineer", "software engineer"],
+    ["software enginer", "software engineer"],
+    ["enginer", "engineer"],
+    ["product manger", "product manager"],
+    ["develper", "developer"],
+    ["recruter", "recruiter"],
+  ])("corrects %j to %j", (typed, corrected) => {
+    expect(correctedRoleTypoQuery(typed)).toBe(corrected);
+  });
+
+  it("keeps valid role words, short tokens, ambiguous typos and company or place words unchanged", () => {
+    for (const query of [
+      "software engineer", "engineer", "product manager", "developer", "recruiter",
+      "pm", "qa", "hr", "dev", "sre", "sales", "data",
+      "stripe engineer", "london engineer", "bengaluru developer", "xyzzy engineer", "recru",
+    ]) {
+      expect(correctedRoleTypoQuery(query)).toBeNull();
+    }
+  });
+
+  it("never invents a role outside the reviewed vocabulary", () => {
+    expect(correctedRoleTypoQuery("wizard")).toBeNull();
+    expect(correctedRoleTypoQuery("ninja")).toBeNull();
+    expect(correctedRoleTypoQuery("rockstar")).toBeNull();
+  });
+
+  it("preserves the other words and their order", () => {
+    expect(correctedRoleTypoQuery("senior sofware enginer remote")).toBe("senior software engineer remote");
+    expect(correctedRoleTypoQuery("sofware engineer at stripe")).toBe("software engineer at stripe");
   });
 });

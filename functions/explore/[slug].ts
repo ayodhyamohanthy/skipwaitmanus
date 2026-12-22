@@ -18,6 +18,10 @@ import { z } from "zod";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx); index.html holds the landing page. */
 export const APP_SHELL_PATH = "/app-shell";
+/** Set by src/companySeoEdge.ts when the edge rewrites the company door itself: the template read needs
+ *  only the pristine shell, not the company, jobs and openings renders this function replaces. */
+export const EDGE_SHELL_REQUEST_HEADER = "x-skipwait-company-shell";
+const PRISTINE_SHELL = /<div id="root">\s*<\/div>/;
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
@@ -33,6 +37,18 @@ async function readJson<T>(api: Fetcher | undefined, url: string, schema: Public
 export const onRequest: PagesFunction<Env> = async context => {
   const slug = String(context.params.slug ?? "");
   if (!COMPANY_PAGE_SLUG.test(slug) || context.request.method !== "GET" || !context.env.ASSETS) return context.next();
+  // PERF-explore-company-lcp (D-925): the edge renders the company document and head itself and rewrites
+  // the pristine shell, so its template read must not wait on the company, jobs and openings API calls.
+  if (context.request.headers.get(EDGE_SHELL_REQUEST_HEADER) === "1") {
+    const shellResponse = await context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
+    const html = shellResponse?.ok ? await shellResponse.text() : null;
+    if (html && PRISTINE_SHELL.test(html)) {
+      return new Response(html, {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-skipwait-snapshot": "company" },
+      });
+    }
+  }
   // Through the binding the URL must be the canonical one the API Worker accepts.
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const base = `${apiOrigin}/api/companies/${encodeURIComponent(slug)}`;

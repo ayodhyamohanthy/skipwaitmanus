@@ -35,6 +35,7 @@ import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
 import { pacedCareerIo } from "./jobSources/careerRead";
 import { getDb } from "./db";
 import { JOBS_INDEX_SEED_BOARD_BY_DOMAIN, type JobsIndexSeedBoard } from "./jobsIndexSeedBoards";
+import { boardRootOf, JOBS_INDEX_BOARD_TOKENS } from "../shared/jobsIndex";
 
 /** How a board proved it is the company's: its website or job links on the official domain, or its name under the domain label. */
 export type JobsIndexProof = "domain" | "name";
@@ -77,7 +78,7 @@ function indexBoardTargets(candidate: JobsIndexCandidate, discoveryProviders: bo
   return [...existing, ...additional];
 }
 
-const SEED_BOARD_HOST = { greenhouse: "job-boards.greenhouse.io", ashby: "jobs.ashbyhq.com", lever: "jobs.lever.co" } as const;
+/** The shared root builder owns the hosts (D-1105); this file adds only what a recorded board adds: its region. */
 
 /**
  * JOBS-index-seed-boards (D-570): the board the company's own site names, recorded in the seed, as a target.
@@ -86,8 +87,20 @@ const SEED_BOARD_HOST = { greenhouse: "job-boards.greenhouse.io", ashby: "jobs.a
 export function recordedSeedBoard(candidate: JobsIndexCandidate, boards: ReadonlyMap<string, JobsIndexSeedBoard> = JOBS_INDEX_SEED_BOARD_BY_DOMAIN): DiscoveryBoardTarget | null {
   const board = boards.get(candidate.domain) ?? boards.get(registrableDomain(candidate.domain));
   if (!board) return null;
-  const parsed = discoveryBoardTargetSchema.safeParse({ provider: board.provider, token: board.token, boardUrl: `https://${board.region === "eu" ? "jobs.eu.lever.co" : SEED_BOARD_HOST[board.provider]}/${board.token}` });
-  return parsed.success ? parsed.data : null;
+  // D-1103 (4): a recorded board whose provider is not a registered discovery provider is a defect in the seed,
+  // not a company without a board. Returning null here made the mistake invisible: the sweep read no board, the
+  // company page stayed empty, and every run reported success. It fails loudly instead, naming the provider.
+  const provider = board.provider as string;
+  if (!(provider in JOBS_INDEX_BOARD_TOKENS)) {
+    throw new Error(`recorded board for ${candidate.domain} names provider "${provider}", which is not a registered discovery provider (${Object.keys(JOBS_INDEX_BOARD_TOKENS).join(", ")}); register it in BOARD_DISCOVERY_PROVIDERS and give it a canonical board root before recording it`);
+  }
+  // The region is the one thing a recorded board adds to the shared root: a Lever tenant on its EU host.
+  const boardUrl = board.region === "eu" ? `https://jobs.eu.lever.co/${board.token}` : boardRootOf(board.provider, board.token);
+  const parsed = discoveryBoardTargetSchema.safeParse({ provider: board.provider, token: board.token, boardUrl });
+  if (!parsed.success) {
+    throw new Error(`recorded board for ${candidate.domain} (provider "${provider}", token "${board.token}") failed validation: ${parsed.error.issues.map(issue => issue.message).join("; ")}`);
+  }
+  return parsed.data;
 }
 
 /**
@@ -257,7 +270,14 @@ export async function admitIndexedSource(tx: Writer, input: JobsIndexRegistratio
 /** Total attempts for a rolled-back lock error (1213/1205): the sweep admits three boards at once. */
 export const JOBS_INDEX_LOCK_RETRY_ATTEMPTS = 5;
 /** Total attempts for a duplicate-key race: one retry reads the committed winner. */
-export const JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS = 2;
+export const JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS = 3;
+/**
+ * How long a losing admission waits before asking again whether the winner has committed.
+ *
+ * The check runs inside the transaction, so an immediate retry can still miss a winner that has not committed yet.
+ * Long enough for a small commit, short enough that a caller never notices.
+ */
+const DUPLICATE_KEY_RETRY_DELAY_MS = 40;
 const LOCK_RETRY_MIN_DELAY_MS = 10;
 const LOCK_RETRY_MAX_DELAY_MS = 80;
 
@@ -290,18 +310,37 @@ export function createDrizzleJobsIndexStore(deps: {
       if (!db) throw new Error("jobs index: database unavailable");
       // These columns are TIMESTAMP(0): keep the audit from rounding into the next second (or the next day).
       const now = new Date(Math.floor(input.now.getTime() / 1000) * 1000);
-      for (let attempt = 0; ; attempt += 1) {
+      let duplicateAttempts = 0;
+      let lockAttempts = 0;
+      for (;;) {
         try {
           // The run's ladder cap, never above the ceiling; a caller without one gets the store's (200 by default).
           const limit = Math.min(input.dailyLimit ?? dailyLimit, JOBS_INDEX_CAP_CEILING);
           return await db.transaction(tx => admitIndexedSource(tx, input, now, limit));
         } catch (error) {
           if (isDuplicateKeyError(error)) {
-            if (attempt < JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS - 1) continue;
+            // JOBS-index-admission-race (owner, 22 Dec 2026): two admissions for one board at once both pass the
+            // "is it registered" check, one insert wins and the other loses on the unique key. The retry used to be
+            // immediate, so it re-ran the same check before the winner's transaction had committed and lost again -
+            // which is a real double-count in production, not only a flaky test. A short wait lets the winner
+            // commit, and the last resort is a read-back rather than a throw: the board IS indexed, and saying
+            // "already_indexed" is the truth the caller needs.
+            if (duplicateAttempts < JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS - 1) {
+              duplicateAttempts += 1;
+              await sleep(DUPLICATE_KEY_RETRY_DELAY_MS);
+              continue;
+            }
+            const winner = await db.select({ companyId: companyJobSources.companyId }).from(companyJobSources)
+              .where(and(eq(companyJobSources.provider, input.source.provider), eq(companyJobSources.boardToken, input.source.boardToken))).limit(1);
+            if (winner[0]) {
+              const domains = await db.select({ domain: companyDomains.domain }).from(companyDomains).where(eq(companyDomains.companyId, winner[0].companyId));
+              return domains.some(row => row.domain === input.company.domain) ? "already_indexed" : "conflict";
+            }
             throw error;
           }
           if (isRolledBackLockError(error)) {
-            if (attempt >= JOBS_INDEX_LOCK_RETRY_ATTEMPTS - 1) throw error;
+            if (lockAttempts >= JOBS_INDEX_LOCK_RETRY_ATTEMPTS - 1) throw error;
+            lockAttempts += 1;
             await sleep(lockRetryDelayMs(random));
             continue;
           }

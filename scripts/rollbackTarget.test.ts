@@ -363,6 +363,22 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
     expect(steps[verify]).not.toMatch(/github\.sha/);
   });
 
+  it("REL-web-target-verify: records the deployed target as release/web-target after the live-site verification", () => {
+    const text = readFileSync(path.join(root, ".github/workflows/deploy-pages.yml"), "utf8");
+    const top = text.slice(0, text.indexOf("\njobs:"));
+    expect(top).toMatch(/^permissions:\n/m);
+    expect(top).toMatch(/^ {2}statuses: write$/m);
+    const verify = at(/Verify live site carries the deployed commit/);
+    const record = at(/Record the deployed web target/);
+    expect(verify).toBeGreaterThanOrEqual(0);
+    expect(record).toBeGreaterThan(verify);
+    expect(steps[record]).toMatch(/release\/web-target/);
+    expect(steps[record]).toMatch(/description="\$\{TARGET_SHA\}"/);
+    expect(steps[record]).toMatch(/TARGET_SHA: \$\{\{ steps\.target\.outputs\.sha \}\}/);
+    expect(steps[record]).toMatch(/statuses\/\$\{GITHUB_SHA\}/);
+    expect(steps[record]).not.toMatch(/^ {8}if:/m);
+  });
+
   it("fails closed: a failed wait stops the job before any production write and records why", () => {
     const wait = at(/node scripts\/rollbackTarget\.mjs wait-api/);
     const deploy = at(/wrangler pages deploy/);

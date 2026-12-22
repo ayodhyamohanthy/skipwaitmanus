@@ -38,6 +38,15 @@ async function fallback(context: Context, message: string): Promise<Response> {
   return new Response(context.request.method === "HEAD" ? null : response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/**
+ * D-925 (Refs #3633): the streamed page holds the document open for the server-rendered list for at
+ * most this long. A page's deferred module entry and DOMContentLoaded wait for the response to close,
+ * so waiting through the read's 2.5 s timeout and 6 s retry on a cold API held live 390 slow-4G
+ * commit usable over 5000 ms. After this bound the shell closes and the app loads its own list; a
+ * warm API answers in about 0.7 s and still injects the whole no-JS list.
+ */
+export const STREAMED_LIST_WAIT_MS = 2000;
+
 /** D-744: send the shell head immediately, then the server-rendered list when the API answers. */
 function streamJobsListPage(head: string, bodyPromise: Promise<string>): Response {
   const encoder = new TextEncoder();
@@ -93,11 +102,23 @@ export const onRequest: PagesFunction<Env> = async context => {
     }
     const parts = splitJobsListShell(shell, 1);
     if (parts === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
-    const bodyPromise = resultsPromise.then(results => {
-      if (results === null) return `</div>${parts.tail}`;
-      const streamed = renderJobsListStream(shell, results, state.filters, state.selectedId, 1);
-      return streamed ? streamed.body : `</div>${parts.tail}`;
-    }, () => `</div>${parts.tail}`);
+    const closedShell = `</div>${parts.tail}`;
+    const bodyPromise = new Promise<string>(resolve => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (body: string) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        resolve(body);
+      };
+      timer = setTimeout(() => finish(closedShell), STREAMED_LIST_WAIT_MS);
+      resultsPromise.then(results => {
+        if (results === null) { finish(closedShell); return; }
+        const streamed = renderJobsListStream(shell, results, state.filters, state.selectedId, 1);
+        finish(streamed ? streamed.body : closedShell);
+      }, () => finish(closedShell));
+    });
     return streamJobsListPage(parts.head, bodyPromise);
   }
   let page = state.page;

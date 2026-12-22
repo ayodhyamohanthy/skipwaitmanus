@@ -143,3 +143,4 @@ legal-text or ranking-order change.
 ## Status
 
 - ASK-careers-page-role-title: todo — registered by CEO review (D-1005) — 2026-12-21.
+- ASK-careers-page-role-title: in progress — Claude Code · 8972 — 2026-12-21 — branch agent/queue/ask-careers-page-role-title — jobLinkPreview.ts keeps the final URL the fetcher returns and accepts a page og:title/<title> only from a job posting (isJobPostingUrl: permitted board job page, numeric/UUID after a job path word, or gh_jid/jobId/job_id/jid), rejecting careers/board page phrases; a JSON-LD JobPosting title is always accepted. Red-first: 5 new roleTitle cases failed before, then 59 tests in jobLinkPreview.roleTitle.test.ts + referralTitle.test.ts pass and 90 in the four affected preview suites; pnpm check clean.

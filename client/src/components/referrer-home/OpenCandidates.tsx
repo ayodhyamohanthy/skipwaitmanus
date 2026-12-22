@@ -6,7 +6,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalEmptyState, GoalErrorState, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalEmptyState, GoalErrorState } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { LEVEL_DISPLAY_NAME } from "@shared/planFamily";

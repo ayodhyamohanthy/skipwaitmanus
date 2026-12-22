@@ -81,6 +81,10 @@ export const officialWebsiteOf = (domain: string) => `https://${domain}`;
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 /** Every public board path a provider serves this token on, the first one canonical. */
 export function boardUrlsFor(provider: JobCatalogProvider, token: string, evidenceUrl?: string | null): string[] {
+  // JobTech is an official feed keyed by employer name, not a hosted board. Its hits link to the public
+  // Platsbanken annonser path, and employer names may contain spaces or Unicode, so this case precedes the
+  // host-token check. The public path, not the API host, is the checked board for the company's job links.
+  if (provider === "jobtech") return ["https://arbetsformedlingen.se/platsbanken/annonser"];
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
   switch (provider) {
@@ -93,7 +97,31 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
     case "workable": return [`https://apply.workable.com/${t}/`];
     case "personio": return [`https://${t.toLowerCase()}.jobs.personio.de`, `https://${t.toLowerCase()}.jobs.personio.com`];
     case "teamtailor": return [`https://${t.toLowerCase()}.teamtailor.com`];
+    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
+    // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
+    case "successfactors": {
+      const host = token.toLowerCase();
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
+      return [`https://${host}/search/?q=&startrow=0`];
+    }
+    // SEARCH-jobs-workday: a Workday token is a host plus one site segment, and the public board is that site's own
+    // search page. The token is already checked by SAFE_TOKEN above, so only the shape of the two parts is checked.
+    case "workday": {
+      const [host, site, ...rest] = token.split("/");
+      if (rest.length || !site || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return [];
+      return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
+    }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
+    // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
+    // careers page on that host. The apex is the fallback when the site keeps its roles at /careers.
+    case "careers_page": {
+      const host = token.toLowerCase().replace(/^www\./, "");
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
+      return [`https://${host}/careers/`, `https://www.${host}/careers/`];
+    }
+    // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): the token is the company identifier SmartRecruiters
+    // uses in its own URLs, and its public board is that company's page on jobs.smartrecruiters.com.
+    case "smartrecruiters": return [`https://jobs.smartrecruiters.com/${t}`];
   }
 }
 

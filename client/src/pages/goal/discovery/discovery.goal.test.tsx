@@ -63,13 +63,13 @@ const jobs = [
 
 // FIX-jobs-catalog-search (issue 1706): the universal search's answer (shared/search.ts), synthetic rows only.
 const catalogHit = (over: Json = {}) => ({ id: 901, companySlug: "synthetic", companyName: "Synthetic Co", title: "Platform Engineer", locations: ["Remote"], applyUrl: "https://careers.synthetic.example/jobs/901", publishedAt: "2026-11-19T00:00:00.000Z", level: 5, referrerPresence: "none", ...over });
-const searchAnswer = (query: string, hits: Json[] = []) => ({ kind: "job-title", query, companies: [], discovered: [], discoveryState: "ok", jobLink: null, jobs: hits, catalogState: "ok" });
+const searchAnswer = (query: string, hits: Json[] = [], aliasFor?: { query: string; slug: string; name: string }) => ({ kind: "job-title", query, companies: [], discovered: [], discoveryState: "ok", jobLink: null, jobs: hits, catalogState: "ok", ...(aliasFor ? { aliasFor } : {}) });
 
-function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200, catalog = [] as Json[], searchStatus = 200 } = {}) {
+function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200, catalog = [] as Json[], searchStatus = 200, aliasFor = undefined as { query: string; slug: string; name: string } | undefined } = {}) {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === "/api/search/company-resolution") return { ...ok({ ok: true }), status: 202 };
-    if (url.startsWith("/api/search?")) return searchStatus === 200 ? ok(searchAnswer(new URL(url, "https://x.example").searchParams.get("q") ?? "", catalog)) : fail({ error: "We could not search right now" }, searchStatus);
+    if (url.startsWith("/api/search?")) return searchStatus === 200 ? ok(searchAnswer(new URL(url, "https://x.example").searchParams.get("q") ?? "", catalog, aliasFor)) : fail({ error: "We could not search right now" }, searchStatus);
     if (url.startsWith("/api/saved-roles/")) return toggleStatus === 200 ? ok({ saved: init?.method === "PUT" }) : fail({ error: "We could not update your saved roles" });
     if (url === "/api/saved-roles") return ok({ saved: saved.map(jobId => ({ jobId })) });
     return jobsStatus === 200 ? ok({ jobs: list }) : fail({ error: "We could not load the job list" }, jobsStatus);
@@ -108,6 +108,21 @@ describe("goal /wall", () => {
     render(<GoalWall />);
     await screen.findByRole("heading", { level: 3, name: "Product Designer" });
     expect(screen.queryByRole("link", { name: "Share a referral drive" })).toBeNull();
+  });
+
+  it("offers the public referrals link to a verified or code-required referrer, not an unverified visitor", async () => {
+    stubWall();
+    for (const status of ["verified", "code_required"]) {
+      referrerAccess.status = status;
+      render(<GoalWall />);
+      await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+      expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
+      cleanup();
+    }
+    referrerAccess.status = "unverified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByRole("link", { name: "Public referrals link" })).toBeNull();
   });
 
   it("hands the chosen opening to /start as the referral draft", async () => {
@@ -504,6 +519,24 @@ describe("goal /jobs", () => {
     expect(readReferralDraft()?.targetUrl).toBe("https://jobs.example.org/data-engineer");
     expect(localStorage.getItem("bridge-target-url")).toBe("https://jobs.example.org/data-engineer");
     expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("D-1026: an alias answer says which company it resolved to above the catalog results", async () => {
+    window.history.replaceState(null, "", "/jobs?q=synth");
+    stubJobs({ list: [], catalog: [catalogHit()], aliasFor: { query: "synth", slug: "synthetic", name: "Synthetic Co" } });
+    render(<GoalJobs />);
+    const caption = await screen.findByTestId("alias-caption");
+    expect(caption.textContent).toBe("Showing Synthetic Co for synth.");
+    const heading = screen.getByRole("heading", { level: 3, name: "Platform Engineer" });
+    expect(caption.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("D-1026: an alias answer still names the company when no jobs match", async () => {
+    window.history.replaceState(null, "", "/jobs?q=synth");
+    stubJobs({ list: [], catalog: [], aliasFor: { query: "synth", slug: "synthetic", name: "Synthetic Co" } });
+    render(<GoalJobs />);
+    expect(await screen.findByText("No jobs match. Try a broader search.")).toBeTruthy();
+    expect(screen.getByTestId("alias-caption").textContent).toBe("Showing Synthetic Co for synth.");
   });
 
   it("records the chosen catalog company once per deliberate referral gesture without delaying its draft handoff", async () => {

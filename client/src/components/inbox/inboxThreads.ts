@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getJobSeekerReferralState, isPostApprovalReferralStatus, referralStatuses, referralStatusLabels, type ReferralStatus } from "@shared/referral";
 import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, type CompanyIdentitySource } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
+import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 import { setPrefetchHint } from "@/components/referrer-home/referrerData";
 
@@ -178,9 +179,19 @@ export function timeAgo(value: string, nowMs: number = Date.now()) {
 
 type TokenSource = () => Promise<string | null>;
 
-async function getList<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
+/** PERF-phone-budget-2500-next: the seeker's own list started by sw-prefetch.js on /inbox, taken once. */
+function takePrefetchedInboxMine(): Promise<Response | null> | null {
+  const holder = globalThis as unknown as { __swInboxMine?: { at: number; response: Promise<Response> } };
+  const early = holder.__swInboxMine;
+  if (!early) return null;
+  holder.__swInboxMine = undefined;
+  if (Date.now() - early.at > 30_000) return null;
+  return early.response.catch(() => null);
+}
+
+async function getList<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string, early?: Promise<Response | null> | null): Promise<T> {
   const token = await getToken();
-  const response = await fetch(path, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }));
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : fallback);
   const parsed = schema.safeParse(payload);
@@ -189,7 +200,7 @@ async function getList<T>(path: string, getToken: TokenSource, schema: z.ZodType
 }
 
 export async function fetchAskingRows(getToken: TokenSource): Promise<AskingRow[]> {
-  return (await getList("/api/company-referrals/mine", getToken, askingListSchema, "We could not load your referral requests")).requests;
+  return (await getList("/api/company-referrals/mine", getToken, askingListSchema, "We could not load your referral requests", takePrefetchedInboxMine())).requests;
 }
 
 /** New asks (the review queue) plus decided ones you handled. */

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import type { PublicCompany } from "@shared/companies";
 import { MEANWHILE_ENABLED, similarCompaniesQuerySchema, similarCompaniesResponseSchema } from "@shared/similarCompanies";
-import { useOnlineStatus } from "@/components/goal";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { readApiJson } from "@/lib/apiResponse";
 import { trackClarityEvent } from "@/lib/clarity";
 

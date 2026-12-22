@@ -10,6 +10,7 @@
 // as a regular expression for the database, so the rows it returns are the rows the ranking keeps. A
 // term the title does not say may be the company's own name ("stripe frontend engineer").
 import type { DiscoveredCompany } from "./companies";
+import { buildCompanyTypoIndex, companyTypoBudget } from "./companyTypos";
 
 export const MAX_JOB_TITLE_GROUPS = 8;
 
@@ -59,6 +60,7 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["qa", "quality assurance", "test"],
   ["ml", "machine learning"],
   ["ai", "artificial intelligence"],
+  ["it", "information technology"],
   ["ux", "ui", "product designer"],
   ["design", "designer"],
   ["ba", "business analyst"],
@@ -206,6 +208,41 @@ export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "customer", "success", "consultant", "consulting", "research", "researcher",
   "cplusplus", "csharp", "dotnet", "nodejs", "nextjs", "reactjs", "vuejs",
 ]);
+
+/** SEARCH-role-typos: the reviewed role words indexed by the D-498 typo matcher (one edit for 4-6 characters, two for 7+). */
+const ROLE_TYPO_INDEX = buildCompanyTypoIndex(Array.from(JOB_TITLE_VOCABULARY, word => ({ value: word, names: [word] })));
+
+/**
+ * SEARCH-role-typos: the reviewed role word a typed token clearly misspells, or null. Only a whole
+ * token within the D-498 edit budget (none under 4 characters, 1 for 4-6, 2 for 7+) that is a clear
+ * unique match to JOB_TITLE_VOCABULARY is corrected; an exact vocabulary word, a technical skill
+ * term, a short token or an ambiguous typo is left alone. Never invents a role.
+ */
+export function correctedRoleWord(token: string): string | null {
+  const folded = foldTitleLetters(token).replace(/[^a-z0-9]+/g, "");
+  if (!folded || JOB_TITLE_VOCABULARY.has(folded) || isTechnicalSkillTerm(folded)) return null;
+  if (companyTypoBudget(folded.length) < 0) return null;
+  return ROLE_TYPO_INDEX.lookup(folded).corrected;
+}
+
+/**
+ * SEARCH-role-typos: the query with each clearly misspelled role word replaced by its reviewed
+ * vocabulary word, preserving every other word and the typed order; null when nothing is corrected.
+ * A token that is already an exact vocabulary word or a technical skill term is never changed, and
+ * the caller (which has the directory) decides whether the query names a real company.
+ */
+export function correctedRoleTypoQuery(rawQuery: string): string | null {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  let changed = false;
+  const corrected = tokens.map(token => {
+    const word = correctedRoleWord(token);
+    if (!word) return token;
+    changed = true;
+    return word;
+  });
+  return changed ? corrected.join(" ") : null;
+}
 
 /** Fold accents, case and whitespace; turn hyphens/slashes into spaces while keeping alphanumeric words. */
 export function normalizeTitleText(value: string): string {
