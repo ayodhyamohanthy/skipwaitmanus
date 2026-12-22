@@ -102,29 +102,21 @@ describe("REFER-signin-touch-targets: disclosure summaries and text buttons carr
 describe("REFER-workspace-nav-touch-targets: the workspace nav and Your private impact link carry the 44px hit area", () => {
   it("gives the three workspace nav links a 44px hit area", async () => {
     renderWithQuery(<GoalReferrer />);
-    // The sign-in dialog auto-opens signed out and makes the background inert (D-1094); the links are still there.
-    const nav = await screen.findByRole("navigation", { name: "Referrer workspace", hidden: true });
-    const links = within(nav).getAllByRole("link", { hidden: true });
+    // D-973: signed-out /referrer opens no sign-in dialog; the workspace links are directly reachable.
+    const nav = await screen.findByRole("navigation", { name: "Referrer workspace" });
+    const links = within(nav).getAllByRole("link");
     expect(links.map(link => link.textContent)).toEqual(["Overview", "Request queue", "Setup & capacity"]);
     for (const link of links) expect(classesOf(link)).toContain("g-hit");
   });
 
   it("gives the Your private impact link a 44px hit area", async () => {
     renderWithQuery(<GoalReferrer />);
-    const impact = await screen.findByRole("link", { name: /Your private impact/, hidden: true });
+    const impact = await screen.findByRole("link", { name: /Your private impact/ });
     expect(classesOf(impact)).toContain("g-hit");
   });
 });
 
-describe("REFER-signin-touch-targets: both /referrer dialog close buttons are 44px on phones", () => {
-  it("keeps the 32px desktop box and adds the 44px phone size on the sign-in dialog", async () => {
-    renderWithQuery(<GoalReferrer />);
-    const close = await screen.findByRole("button", { name: "Close setup" });
-    expect(classesOf(close)).toContain("h-8");
-    expect(classesOf(close)).toContain("w-8");
-    expect(classesOf(close)).toContain("max-gdesk:size-11");
-  });
-
+describe("REFER-signin-touch-targets: the /referrer setup dialog close button is 44px on phones", () => {
   it("keeps the 32px desktop box and adds the 44px phone size on the setup dialog", async () => {
     authState.isSignedIn = true;
     renderWithQuery(<GoalReferrer />);

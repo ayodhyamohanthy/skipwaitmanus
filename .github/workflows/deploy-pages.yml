@@ -315,3 +315,14 @@ jobs:
             } catch (err) {
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  behind-check:
+    needs: release-gate
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

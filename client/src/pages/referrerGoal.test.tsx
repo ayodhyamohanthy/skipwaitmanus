@@ -10,7 +10,7 @@ import ReferrerImpact from "./ReferrerImpact";
 // Warm real chunks; these component contracts still mount the lazy route entrypoints.
 import "./goal/referrer/GoalReferrer";
 import "./goal/referrer/GoalReferrerImpact";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 
 const { authState, userState, go, search } = vi.hoisted(() => ({
   authState: { isLoaded: true, isSignedIn: true, userId: "12", getToken: vi.fn().mockResolvedValue("test-token") },
@@ -72,77 +72,49 @@ describe("Goal-only referrer defaults", () => {
 });
 
 describe("Goal /referrer workspace", () => {
-  it("opens the goal work-email OTP dialog first for signed-out visitors", async () => {
+  it("opens no sign-in dialog for signed-out visitors and links the next step to the door (D-973)", async () => {
     authState.isSignedIn = false;
     stubWorkspace();
     renderWithQuery(<Referrer />);
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByText("Sign in with your work email.")).toBeTruthy();
-    expect(screen.getByLabelText("Work email")).toBeTruthy();
-    expect(screen.getAllByTestId("goal-field").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("Help when the fit feels right.")).toBeTruthy();
+    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer");
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer");
   });
 
-  it("keeps the referrer entry concise, preserves details in a disclosure, and explains an empty submit", async () => {
-    authState.isSignedIn = false;
-    const fetchMock = stubWorkspace();
-    renderWithQuery(<Referrer />);
-    const dialog = await screen.findByRole("dialog", { name: "Sign in with your work email." });
-
-    expect(screen.getByText("We'll send a code to confirm you work there. We use it only for that.")).toBeTruthy();
-    expect(screen.getByText("Always free. Referrers are never paid.")).toBeTruthy();
-    const disclosure = dialog.querySelector("details");
-    expect(disclosure?.open).toBe(false);
-    expect(disclosure?.querySelector("summary")?.textContent).toBe("How it works");
-    expect(disclosure?.textContent).toContain("not employment or employer endorsement");
-    expect(disclosure?.textContent).toContain("name and resume stay hidden until you accept");
-
-    const send = screen.getByRole("button", { name: "Send my code" });
-    expect(send.hasAttribute("data-g-primary")).toBe(true);
-    expect(send.getAttribute("aria-disabled")).toBeNull();
-    fireEvent.click(send);
-    expect((await screen.findByRole("alert")).textContent).toBe("Enter your work email first.");
-    expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/api/auth/otp/send"))).toBe(false);
-  });
-
-  it("keeps Tab inside the OTP dialog so background actions stay unreachable", async () => {
+  it.each([
+    "company=acme&invite=abc123",
+    "request=901",
+    "setup=work-email",
+    "returnTo=/post-opportunity",
+  ])("keeps the deep link %s on the door return target (D-973)", async query => {
+    search.value = query;
     authState.isSignedIn = false;
     stubWorkspace();
     renderWithQuery(<Referrer />);
-    const dialog = await screen.findByRole("dialog");
-    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/, hidden: true });
-    for (let i = 0; i < 4; i += 1) fireEvent.keyDown(window, { key: "Tab" });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement).not.toBe(setupCta);
-    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    fireEvent.keyDown(window, { key: "Escape" });
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+    const expected = `/refer?returnTo=${encodeURIComponent(`/referrer?${query}`)}`;
+    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe(expected);
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe(expected);
   });
 
-  it("makes the page behind the sign-in dialog inert and returns focus to the heading when it auto-opened", async () => {
+  it("sends the signed-out capacity panel's Use company email control to the door (D-973)", async () => {
+    search.value = "view=setup";
     authState.isSignedIn = false;
     stubWorkspace();
     renderWithQuery(<Referrer />);
-    const dialog = await screen.findByRole("dialog");
-    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/, hidden: true });
-    // REFER-dialog-background-inert (D-1094): the background is inert while the dialog is open; the dialog is not.
-    expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
-    expect(dialog.closest("[inert], [aria-hidden='true']")).toBeNull();
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(await screen.findByText("Protect your time.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Use company email/ }));
+    expect(go).toHaveBeenCalledWith("/refer?returnTo=%2Freferrer%3Fview%3Dsetup");
   });
 
-  it("returns focus to the Set up as a referrer button after closing the dialog it opened", async () => {
-    authState.isSignedIn = false;
+  it("makes the page behind the setup dialog inert and returns focus to the opener (D-1094)", async () => {
+    authState.isSignedIn = true;
     stubWorkspace();
     renderWithQuery(<Referrer />);
-    await screen.findByRole("dialog");
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
-    const setupCta = screen.getByRole("button", { name: /Set up as a referrer/ });
+    const setupCta = await screen.findByRole("button", { name: /Set up as a referrer/ });
     fireEvent.click(setupCta);
     const dialog = await screen.findByRole("dialog");
     expect(setupCta.closest("[inert], [aria-hidden='true']")).toBeTruthy();
@@ -152,14 +124,8 @@ describe("Goal /referrer workspace", () => {
     expect(document.activeElement).toBe(setupCta);
   });
 
-  it("opens the work-email step directly for ?setup=work-email links", async () => {
+  it("opens the work-email step directly for ?setup=work-email links when signed in", async () => {
     search.value = "setup=work-email";
-    authState.isSignedIn = false;
-    stubWorkspace();
-    const { unmount } = renderWithQuery(<Referrer />);
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByLabelText("Work email")).toBeTruthy();
-    unmount();
     authState.isSignedIn = true;
     stubWorkspace();
     renderWithQuery(<Referrer />);
@@ -261,20 +227,6 @@ describe("Goal /referrer workspace", () => {
     expect(within(dialog).queryByText("Your private profile.")).toBeNull();
     expect(within(dialog).queryByText("Verify work email.")).toBeNull();
     expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences"))).toBe(false);
-  });
-
-  it("surfaces the server rejection of a personal email through the goal OTP form", async () => {
-    authState.isSignedIn = false;
-    stubWorkspace();
-    renderWithQuery(<Referrer />);
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    const fetchMock = vi.fn(async (_url: string) => ({ ok: false, status: 400, json: async () => ({ error: "Personal email providers cannot access private referral requests. Use your company address." }) }));
-    vi.stubGlobal("fetch", fetchMock);
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "person@gmail.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
-    await screen.findByRole("alert");
-    expect(screen.getByText(/personal email providers cannot access private referral requests/i)).toBeTruthy();
-    expect(fetchMock.mock.calls.every(call => String(call[0]).includes("/api/auth/otp/send"))).toBe(true);
   });
 
   it("shows verification as done and saves the chosen lane through the real preferences contract", async () => {
@@ -419,7 +371,7 @@ describe("Goal /referrer/impact", () => {
     renderWithQuery(<ReferrerImpact />);
     expect(await screen.findByText("Sign in with your work email to see your referral impact.")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/referrer/impact"));
+    expect(link.getAttribute("href")).toBe(referDoorHref("/referrer/impact"));
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 
