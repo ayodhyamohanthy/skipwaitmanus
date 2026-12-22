@@ -73,3 +73,11 @@ privacy or legal-text change; the person route `/api/supply-rewards/me`, the sto
 - Live readback after the release: `GET https://skipwait.me/api/agent/v1/supply-rewards` with an
   unknown grant bearer answers `401 {"error":"This agent key is not valid"}` (the route exists and
   the guard runs), not `404`.
+
+## Status
+
+- AGENT-ACT-supply-rewards-land: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-22 — branch agent/queue/agent-act-supply-rewards-land.
+- Implementation: cherry-picked `8503ce4e2` and `368afa64b` from PR #4493 onto the branch merged with latest main, resolving conflicts by keeping main's newer agent routes/deps and adding the supply-rewards pieces: `GET /api/agent/v1/supply-rewards` in `server/seekerAgentRoutes.ts` (any live grant reads the grant owner's own summary; 404 when the agent or supply-reward switch is off, `agentGuard`, 60/min limiter, 503 `AGENT_ERROR.supplyRewardsUnavailable`, audit event `agent.supply_rewards_read` outcome only), the `supplyRewards` dep in `server/seekerAgentDeps.ts` wired to `getSupplyRewardSummary` and `SUPPLY_REWARD_V2_ENABLED`, `agentSupplyRewardsResponseSchema` and `AGENT_ERROR.supplyRewardsUnavailable` in `shared/seekerAgents.ts`, the focused tests in `server/seekerAgentSupplyRewards.test.ts`, and the `llms.txt` documentation plus `scripts/llmsTxt.test.ts` test.
+- Tests: `server/seekerAgentSupplyRewards.test.ts` and `scripts/llmsTxt.test.ts` pass 65/65; all 36 `server/seekerAgent*.test.ts` suites pass 711/711; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass.
+- Full local vitest: 30,803 passed / 70 skipped with 14 failed tests in 12 files that are the 4 known macOS script flakes (`branchHygiene`, `classifyCiChange`, `syncClone`, `syncTidy`) and 8 load flakes that pass alone (`jobAsk`, `groupPlanCheckoutRoutes`, `jobDescriptionRoutes`, `privateReferralRoutes.integration`, `referralOperatingSystemRoutes`, `seekerAgentFeedback`, `seekerAgentRequests`, `seekerAgents`).
+- Live readback after deploy: `GET https://skipwait.me/api/agent/v1/supply-rewards` with an unknown grant bearer answers `401 {"error":"This agent key is not valid"}`, not `404` (pending deploy).
