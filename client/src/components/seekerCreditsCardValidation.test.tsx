@@ -5,7 +5,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SeekerCreditsCard, type SeekerCredits } from "./SeekerCreditsCard";
+import { CardValidationAction, SeekerCreditsCard, type SeekerCredits } from "./SeekerCreditsCard";
 
 const credits = (overrides: Partial<SeekerCredits> = {}): SeekerCredits => ({
   plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: 3, purchasedCreditsRemaining: 0, totalAvailable: 3,
@@ -116,6 +116,22 @@ describe("SeekerCreditsCard card-validation entry point (D-1126)", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith(url));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the Plans outline action compact with a 44px target and space before its alert", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
+    render(<CardValidationAction variant="outline" />);
+    const button = screen.getByRole("button", { name: "Validate your card" });
+    expect(button.querySelector("svg")).toBeNull();
+    expect(Array.from(button.classList)).toEqual(expect.arrayContaining([
+      "min-h-11", "max-gdesk:px-1.5", "max-gdesk:text-[12px]", "max-gdesk:leading-4", "whitespace-normal", "max-gdesk:[&>svg]:hidden",
+    ]));
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.textContent).toBe("Opening card validation…");
+    const alert = await screen.findByRole("alert");
+    expect(alert.parentElement).toBe(button.parentElement);
+    expect(alert.parentElement?.matches(".grid.gap-2")).toBe(true);
   });
 
   it("shows the honest error when the provider page is unavailable and nothing is charged", async () => {

@@ -40,15 +40,18 @@ export function CardValidationAction({ variant = "primary", getToken }: {
     }
   }
 
-  return (
+  const labelStyle = variant === "outline"
+    ? "max-gdesk:px-1.5 max-gdesk:text-[12px] max-gdesk:leading-4 max-gdesk:[&>svg]:hidden"
+    : "wrap-anywhere";
+  const action = (
     <>
       <GoalButton
         variant={variant}
-        leadingIcon={ShieldCheck}
+        leadingIcon={variant === "primary" ? ShieldCheck : undefined}
         busy={status === "opening"}
         busyLabel="Opening card validation…"
         onClick={startValidation}
-        className="h-auto max-gdesk:h-auto min-h-11 w-full py-2 whitespace-normal wrap-anywhere focus-visible:shadow-g-focus"
+        className={`h-auto max-gdesk:h-auto min-h-11 w-full py-2 whitespace-normal ${labelStyle} focus-visible:shadow-g-focus`}
       >
         Validate your card
       </GoalButton>
@@ -59,6 +62,7 @@ export function CardValidationAction({ variant = "primary", getToken }: {
       )}
     </>
   );
+  return variant === "outline" ? <div className="grid gap-2">{action}</div> : action;
 }
 
 export type SeekerCredits = {
