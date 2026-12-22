@@ -34875,6 +34875,7 @@
       "owns": [
         "client/src/pages/MyCompanyInbox.tsx",
         "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "e2e/queue-attestation.e2e.ts",
         "docs/plans/REFER-queue-pass-sheet-radiogroup.md",
         "docs/plans/tasks/1354-REFER-queue-pass-sheet-radiogroup.json",
         "docs/plans/assignments.json"
@@ -35300,7 +35301,7 @@
       "tier": 2,
       "lane": "quality-referrer-routes-identity",
       "branch": "agent/queue/quality-referrer-routes-identity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1086",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -35714,7 +35715,7 @@
       "tier": 2,
       "lane": "refer-signin-touch-targets",
       "branch": "agent/queue/refer-signin-touch-targets",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1078",
       "dependsOn": [],
       "epic": "ROADMAP",

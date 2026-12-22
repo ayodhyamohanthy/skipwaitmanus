@@ -31,7 +31,7 @@ test("the attestation is shown before Accept", async ({ newContext, referrerPage
   await page.getByRole("button", { name: "Pass privately" }).click();
   // Each reason is a plain button that posts at once (MyCompanyInbox.tsx, the
   // "Pass reason" list): no confirm step, so the first reason is the decision.
-  const reasons = page.getByRole("radiogroup", { name: "Pass reason" });
+  const reasons = page.getByRole("group", { name: "Pass reason" });
   await expect(reasons).toBeVisible();
   await reasons.getByRole("button", { name: PASS_REASON_OPTIONS[0].label }).click();
   const passBody = JSON.parse((await pass).postData() ?? "{}") as Record<string, unknown>;
