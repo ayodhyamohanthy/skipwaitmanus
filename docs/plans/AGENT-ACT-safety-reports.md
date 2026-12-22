@@ -203,3 +203,4 @@ and any change to the person UI, the block routes or the report copy.
 ## Status
 
 - Registered by CEO review (D-1058), 22 Dec 2026, main `155331929`; build pending.
+- AGENT-ACT-safety-reports: in progress — deepseek-v4.1-flash · c632 — 2026-12-22 — branch agent/queue/agent-act-safety-reports
