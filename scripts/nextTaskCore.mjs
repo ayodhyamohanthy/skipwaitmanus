@@ -2457,7 +2457,19 @@ function withPriority(pick, levels) {
  * or a fix-main, all of which need CI to judge. Order is tier then list order, since the level rules rank rows
  * against pull-request state that is not available here.
  */
-export function pickGitOnly({ tasks, branches, avoid = new Set(), only = null }) {
+// Match only GitHub's canonical merge subjects from this repository owner's branch. A match
+// withholds a fresh build: it is not proof that the old PR delivered anything or met live acceptance.
+export function gitOnlyMergedBranches(mergeSubjects, repo) {
+  const owner = repo.split("/", 1)[0];
+  const merged = new Set();
+  for (const subject of mergeSubjects.split("\n")) {
+    const match = /^Merge pull request #[1-9][0-9]* from ([^/\s]+)\/(agent\/[^\s]+)$/.exec(subject);
+    if (match?.[1] === owner) merged.add(match[2]);
+  }
+  return merged;
+}
+
+export function pickGitOnly({ tasks, branches, mergedBranches = new Set(), avoid = new Set(), only = null }) {
   const done = new Set(tasks.filter(t => t.status === "done").map(t => t.id));
   const ordered = tasks
     .map((task, at) => ({ task, at }))
@@ -2473,12 +2485,13 @@ export function pickGitOnly({ tasks, branches, avoid = new Set(), only = null })
     // A branch on origin means the row may be claimed, in review, landed or abandoned: git cannot tell which, so it
     // is not handed out as fresh work. Only a row nobody has pushed a branch for is safe to hand out here.
     if (task.branch && branches?.has?.(task.branch)) { if (only) why.push(`${task.id} already has ${task.branch} on origin`); continue; }
+    if (mergedBranches.has(task.branch)) { if (only) why.push(`${task.id} has a merge for ${task.branch} in origin/main; verify the earlier work rather than starting a new build`); continue; }
     return {
       kind: "build",
       task,
       work: task.branch,
       gitOnly: true,
-      reason: "GitHub is unreadable, so this pick comes from git alone: the task list, the branches and their claim markers. " + `${task.id} has no branch on origin, so it is neither claimed nor in review. Nothing lands and no pull request is reviewed until GitHub answers`,
+      reason: "GitHub is unreadable, so this pick comes from git alone: the task list, the branches and their claim markers, and main's merge history. " + `${task.id} has no branch on origin and no recorded merge from its exact branch. No PR or release state was verified`,
     };
   }
   return {
@@ -2486,7 +2499,7 @@ export function pickGitOnly({ tasks, branches, avoid = new Set(), only = null })
     gitOnly: true,
     reason: only
       ? `${only} cannot be handed out from git alone: ${why.join("; ") || "it is not open work"}`
-      : "no row is both open and untouched on origin: every open row already has a branch pushed, waits on a dependency, or is waiting on the owner",
+      : "no fresh row found from git alone: open rows already have a branch or recorded merge, wait on a dependency, or are waiting on the owner",
   };
 }
 
