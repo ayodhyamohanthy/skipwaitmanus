@@ -82,15 +82,32 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
  * and the posting pages answer unauthenticated. The read is limited to the search endpoint and posting pages - no
  * apply, no account, no form submission, nothing behind a login. If a site's robots change, its admission is withdrawn.
  */
-// Measured 22 Dec 2026, and the reason the list is empty rather than one entry: the Accenture career site serves a
+// Measured 22 Dec 2026, and the reason the list was empty when the reader landed: the Accenture career site serves a
 // Cloudflare managed challenge to our HTTP client. From one egress, the same POST and body answered 200 in 2.4s to
 // curl with our own user-agent and `total: 2000` of real postings, and answered 429 `cf-mitigated: challenge` ("Security
 // Check Enable JavaScript and cookies to continue") to the Node client the API runtime uses, with our user-agent and
 // with a browser one. So the URL, the body and the parse are right and the client is refused. Reading it would mean
 // defeating someone else's bot protection, which we do not do (owner, 22 Dec 2026). A permanently failing source is
-// worse than an honest absence, so no tenant is admitted until one answers our client. The reader, its guard and its
-// tests stay on main; admitting a target is a one-line change plus the live read that proves it.
-export const ADMITTED_WORKDAY_TARGETS = [] as const;
+// worse than an honest absence, so no tenant is admitted until one answers our client.
+//
+// Expedia is the first tenant that answers our client, measured 22 Dec 2026 18:00-18:02 IST from the same egress that
+// is refused the five below:
+//   - robots.txt 200: `User-agent: *`, `Allow: /search/`, `Disallow: /private/`, `Disallow: /refreshFacet/`;
+//   - CXS search 200 with `total: 112` and 20 rows, first posting "Pricing Analyst II";
+//   - paging measured, not assumed: offsets 0 and 20 return 20 rows, offset 100 returns 12, offsets 112 and 120 return
+//     0 - so the reader's short-page stop lands exactly on the 112th posting.
+//
+// The five the directory already carries stay refused, each measured the same way (curl 200, our client 429 challenge):
+//   accenture.wd103.myworkdayjobs.com/AccentureCareers   curl total 2000, first "Senior Manager Govt Relation"
+//   citi.wd5.myworkdayjobs.com/2                         curl total 2000, first "Banks Solution Sales Lead, Services"
+//   target.wd5.myworkdayjobs.com/targetcareers           curl total 2000, first "Sr Recruiter - Tech", Bangalore
+//   ghr.wd1.myworkdayjobs.com/lateral-us                 curl total 1998, first "Relationship Banker"
+//   workday.wd5.myworkdayjobs.com/Workday                curl total 366,  first "Senior Solution Consultant, Financials"
+// The refusal is the client, not the request: a current desktop Chrome User-Agent with Accept-Language and matching
+// sec-ch-ua headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after
+// eight seconds were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
+// `cf-mitigated: challenge`. Nothing in the request is what is judged, so no header change admits them.
+export const ADMITTED_WORKDAY_TARGETS = ["expedia.wd108.myworkdayjobs.com/search"] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
 let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;
