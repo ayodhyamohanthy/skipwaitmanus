@@ -67,6 +67,12 @@ export type JobCatalogStore = {
    */
   repointSource(id: number, next: { provider: string; boardToken: string; evidenceUrl: string; lastCount: number; verifiedAt: Date }): Promise<StoredJobSource | null>;
   findSourceById(id: number): Promise<StoredJobSource | null>;
+  /**
+   * OPS-job-sources-list (owner, 22 Dec 2026): a source id could only be found by already knowing it. Re-pointing
+   * a company's board needs the SOURCE id, the catalog surfaces only the provider and token, and nothing listed
+   * the rows - so an operator with a company id had to guess, and guessing is how a wrong row gets written.
+   */
+  listJobSources(filter: { companyId?: number; limit: number }): Promise<StoredJobSource[]>;
 };
 
 export type JobCatalogRouteDeps = {
@@ -281,6 +287,31 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     }
   });
 
+  /**
+   * OPS-job-sources-list: the read half of every admin write on a source. Admin only, newest first, and it never
+   * returns anything but the row itself - no jobs, no accounts.
+   */
+  app.get("/api/admin/job-sources", async (req: Request, res: ExpressResponse) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in required" });
+    if (identity.account.role !== "admin") return res.status(403).json({ error: "Admin only" });
+    const rawLimit = Number(req.query.limit ?? 50);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200) : 50;
+    const slug = typeof req.query.slug === "string" ? req.query.slug.trim() : "";
+    const rawCompanyId = req.query.companyId === undefined ? null : Number(req.query.companyId);
+    if (rawCompanyId !== null && (!Number.isInteger(rawCompanyId) || rawCompanyId <= 0)) {
+      return res.status(400).json({ error: "Invalid company id" });
+    }
+    let companyId = rawCompanyId ?? undefined;
+    if (slug) {
+      const company = await deps.store.findCompanyBySlug(slug);
+      if (!company) return res.status(404).json({ error: "Unknown company" });
+      companyId = company.id;
+    }
+    const sources = await deps.store.listJobSources({ companyId, limit });
+    return res.json({ sources });
+  });
+
   app.post("/api/admin/job-sources", async (req: Request, res: ExpressResponse) => {
     const identity = await deps.resolveIdentity(req);
     if (!identity) return res.status(401).json({ error: "Sign in required" });
@@ -423,11 +454,28 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
     }
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid job source id" });
-    const parsed = jobsIndexBoardSourceSchema.safeParse(req.body ?? {});
+    // The board schema is strict, so the company is read off the body first and the board is parsed without it.
+    const { companyId: claimedCompanyIdRaw, ...boardBody } = (req.body ?? {}) as Record<string, unknown>;
+    const parsed = jobsIndexBoardSourceSchema.safeParse(boardBody);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid board", code: "invalid_board" });
     const next = parsed.data;
+    // OPS-repoint-company-guard (owner, 22 Dec 2026): a route that takes an :id must refuse an id that belongs to
+    // a different record than the body claims. On 22 Dec a re-point meant for company 258 was sent to source id
+    // 258, which is company 297's row, and it moved Odeko's source onto Freshworks' board. Naming the company is
+    // now required, and a row that belongs to another company is refused before the board is even read.
+    const claimedCompanyId = Number(claimedCompanyIdRaw);
+    if (!Number.isInteger(claimedCompanyId) || claimedCompanyId <= 0) {
+      return res.status(400).json({ error: "Name the company this source belongs to: send companyId with the board.", code: "company_id_required" });
+    }
     const source = await deps.store.findSourceById(id);
     if (!source) return res.status(404).json({ error: "Unknown job source" });
+    if (source.companyId !== claimedCompanyId) {
+      void deps.recordActivity?.({ actorUserId: identity.account.id, action: "job_source.repoint_refused", outcome: "denied", resourceType: "company_job_source", resourceId: id }).catch(() => undefined);
+      return res.status(409).json({
+        error: `Job source ${id} belongs to company ${source.companyId}, not ${claimedCompanyId}. Nothing was changed.`,
+        code: "company_mismatch",
+      });
+    }
     const unchanged = source.provider === next.provider && source.boardToken === next.boardToken && source.evidenceUrl === next.evidenceUrl;
     const read = await readBoardWithin(
       (deps.readBoard ?? readBoardOnce)({ provider: next.provider, boardToken: next.boardToken, evidenceUrl: next.evidenceUrl }),
@@ -603,6 +651,14 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const row = rows[0];
       if (!row) return null;
       return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
+    },
+    async listJobSources(filter) {
+      const query = db.select().from(companyJobSources)
+        .where(filter.companyId === undefined ? undefined : eq(companyJobSources.companyId, filter.companyId))
+        .orderBy(desc(companyJobSources.id))
+        .limit(filter.limit);
+      const rows = await query;
+      return rows.map(row => ({ id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount }));
     },
     async deleteJobSource(id) {
       // The source's own rows go first: a replacement board must not inherit the wrong board's jobs, and the
