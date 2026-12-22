@@ -303,18 +303,24 @@ export function createDrizzleJobsIndexStore(deps: {
       if (!db) throw new Error("jobs index: database unavailable");
       // These columns are TIMESTAMP(0): keep the audit from rounding into the next second (or the next day).
       const now = new Date(Math.floor(input.now.getTime() / 1000) * 1000);
-      for (let attempt = 0; ; attempt += 1) {
+      let duplicateAttempts = 0;
+      let lockAttempts = 0;
+      for (;;) {
         try {
           // The run's ladder cap, never above the ceiling; a caller without one gets the store's (200 by default).
           const limit = Math.min(input.dailyLimit ?? dailyLimit, JOBS_INDEX_CAP_CEILING);
           return await db.transaction(tx => admitIndexedSource(tx, input, now, limit));
         } catch (error) {
           if (isDuplicateKeyError(error)) {
-            if (attempt < JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS - 1) continue;
+            if (duplicateAttempts < JOBS_INDEX_DUPLICATE_KEY_ATTEMPTS - 1) {
+              duplicateAttempts += 1;
+              continue;
+            }
             throw error;
           }
           if (isRolledBackLockError(error)) {
-            if (attempt >= JOBS_INDEX_LOCK_RETRY_ATTEMPTS - 1) throw error;
+            if (lockAttempts >= JOBS_INDEX_LOCK_RETRY_ATTEMPTS - 1) throw error;
+            lockAttempts += 1;
             await sleep(lockRetryDelayMs(random));
             continue;
           }
