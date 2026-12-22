@@ -36427,7 +36427,7 @@
     },
     {
       "id": "FIX-e2e-job-link-locator",
-      "title": "Red main: the reasons-coach e2e resolves the composer's Job link field unambiguously (#4808 e2e shard 1)",
+      "title": "Red main: the reasons-coach and mobile-v2 e2e resolve their fields by their current names",
       "row": "ROADMAP",
       "packet": "docs/plans/FIX-e2e-job-link-locator.md",
       "tier": 2,
@@ -36438,10 +36438,59 @@
       "dependsOn": [],
       "owns": [
         "e2e/reasons-coach.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
         "docs/plans/FIX-e2e-job-link-locator.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CI run 51184564051 e2e shard 1 failed on both open PRs at e2e/reasons-coach.e2e.ts:273: getByLabel('Job link') resolves to 2 elements because /explore's search box is labelled 'Job title, company or job link' and Playwright matches substrings. Test-only fix: anchor the composer label at the start. No product, price, money, login or copy change."
+      "note": "CI run 51184564051 e2e: shard 1 failed because getByLabel('Job link') also matches /explore's 'Job title, company or job link' search box (substring match); shard 2 failed because mobile-v2-release still filled the pre-D-506 label 'Search companies'. Test-only fixes: anchor the composer label at the start and fill the company search by its current name in the visible bar. No product, price, money, login or copy change."
+    },
+    {
+      "id": "ACTIVATION-coverage-before-resume",
+      "title": "A seeker learns a company has no referrers before spending a resume: coarse coverage under \"Company identified\" on /start (#99)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ACTIVATION-coverage-before-resume.md",
+      "tier": 2,
+      "lane": "activation-coverage-before-resume",
+      "branch": "agent/queue/ACTIVATION-coverage-before-resume",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyCoverage.ts",
+        "server/companyCoverageRoutes.ts",
+        "server/companyCoverageRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/startGoal.coverage.test.tsx",
+        "docs/plans/ACTIVATION-coverage-before-resume.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "P0 growth issue #99 (owner, 23 Sep 2026). GET /api/company-coverage/:domain answers only covered|waiting (+ a display name) from the directory's own presence, rate limited, no person/count/request (D-174); /start shows the line under Company identified before the resume, using D-439's owner-approved waiting copy, and logs step1_coverage_shown.<state>. A failed read shows nothing."
+    },
+    {
+      "id": "SHARE-unfurl-company",
+      "title": "Share cards unfurl naming the company they were accepted at instead of the generic homepage card (#97)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-unfurl-company.md",
+      "tier": 2,
+      "lane": "share-unfurl-company",
+      "branch": "agent/queue/SHARE-unfurl-company",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "shared/inviteUnfurl.ts",
+        "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
+        "server/inviteUnfurlStore.ts",
+        "server/inviteUnfurlShare.test.ts",
+        "server/inviteUnfurlRoutes.test.ts",
+        "functions/share-card/[token].ts",
+        "scripts/shareCardFunction.test.ts",
+        "docs/plans/SHARE-unfurl-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
     }
   ]
 }
