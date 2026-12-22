@@ -58,6 +58,8 @@ PRs checked 22 Dec 2026).
 - **`client/src/pages/goal/referrer/referrerTouchTargets.test.tsx`**: red-first assertions that the
   three workspace nav links and the "Your private impact" link carry the phone target class
   (`g-hit` or `max-gdesk:h-11`), keeping the existing sign-in touch-target tests green.
+- **`design/goal-ui/captures/refer-workspace-nav-touch-targets/`**: the 320x568, 390x844 and
+  1280x900 captures, the measurement script and `PROOF.md` with the measured target counts.
 - **This packet**, **`docs/plans/tasks/1377-REFER-workspace-nav-touch-targets.json`** and
   **`docs/plans/assignments.json`**: status and evidence only.
 
