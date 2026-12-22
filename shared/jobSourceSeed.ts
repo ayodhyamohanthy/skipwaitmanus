@@ -34,6 +34,16 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-21T18:00:00.000Z",
     status: "verified",
   },
+  // JOBS-radancy (owner, 22 Dec 2026): Intuit's board is Radancy's other template - 599 postings over 40 pages,
+  // server-rendered, robots-clear, read through the same reader as Ford with the shape named per host.
+  {
+    companySlug: "intuit",
+    provider: "radancy",
+    boardToken: "jobs.intuit.com",
+    evidenceUrl: "https://jobs.intuit.com/search-jobs",
+    verifiedAt: "2026-12-22T17:35:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   // JOBS-sitemap (owner, 22 Dec 2026): two SuccessFactors Career Site Builder sites whose JSON endpoint sits on a
   // robots-disallowed path. Their sitemaps are the permitted surface, so the source is the host and the reader walks

@@ -123,7 +123,13 @@ export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com
  * the posting pages - no apply, no account, no form. If Ford's robots changes to disallow the search path, the
  * admission is withdrawn rather than grandfathered.
  */
-export const ADMITTED_RADANCY_HOSTS = ["www.careers.ford.com"] as const;
+//
+// jobs.intuit.com, measured 22 Dec 2026 23:02-23:40 IST: Radancy's other template. /search-jobs answers 200 and
+// server-renders its list - data-total-results="599", data-total-pages="40", rows carrying the posting path
+// (/job/mountain-view/sr-staff-software-engineer/27595/102181804480), the title and a job-location element. No
+// challenge, no login, no form; the read is the search pages only. Intuit's live board is the same family as Ford's
+// with a different markup shape, which the reader now names per host instead of hardcoding one template.
+export const ADMITTED_RADANCY_HOSTS = ["www.careers.ford.com", "jobs.intuit.com"] as const;
 export type AdmittedRadancyHost = (typeof ADMITTED_RADANCY_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */

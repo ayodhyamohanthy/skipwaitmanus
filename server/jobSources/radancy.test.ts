@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   RADANCY_DEFAULT_PAGE_BUDGET, fetchRadancyJobBoard, pageOfEtag, parseRadancySearchPage, radancyHost, radancyJobOf,
-  radancySearchUrl, resetRadancyCachesForTests,
+  radancySearchUrl, radancyShape, resetRadancyCachesForTests,
 } from "./radancy";
+import { radancyHostAdmitted } from "./sourceAdmission";
 
 // The two hosts' robots.txt as measured on 22 Dec 2026: Ford's allows the search and posting paths.
 const ROBOTS = `User-agent: *
@@ -148,5 +149,45 @@ describe("the reader takes pages and stops on evidence", () => {
         workMode: "unknown", department: null, applyUrl: `https://${FORD}/en/job/chennai/site-sta/48560/104920513376`,
         snippet: "", publishedAt: null,
       });
+  });
+});
+
+// Intuit's template, measured on jobs.intuit.com on 22 Dec 2026 23:02 IST: no /en segment, rows are <a class="sr-item">
+// with the title in an <h2> and the location in a span, and the row's data-job-id (24581) is a legacy id that differs
+// from the posting id in the path (102181804480), so the path's last segment is the id.
+const INTUIT = "jobs.intuit.com";
+
+describe("Radancy's second template (Intuit, measured 22 Dec 2026)", () => {
+  it("builds the search URL without the /en segment", () => {
+    expect(radancySearchUrl(INTUIT, 1)).toBe("https://jobs.intuit.com/search-jobs");
+    expect(radancySearchUrl(INTUIT, 2)).toBe("https://jobs.intuit.com/search-jobs?p=2");
+    expect(radancySearchUrl(FORD, 3)).toBe("https://www.careers.ford.com/en/search-jobs?p=3");
+  });
+
+  it("reads the title from the h2, the location from the span, and the id from the path", () => {
+    const html = `<div data-total-results="599" data-total-pages="40">
+      <a href="/job/mountain-view/sr-staff-software-engineer/27595/102181804480" data-job-id="24581" class="sr-item" data-title="Sr. Staff Software Engineer"> <h2>Sr. Staff Software Engineer</h2> <span class="job-location">Mountain View, California</span> </a>
+      <a href="/job/london/-/27595/104919864176" data-job-id="25712" class="sr-item" data-title="x"> <h2>Senior Web Application Researcher</h2> <span class="job-location">London, United Kingdom</span> </a>
+      <a href="/job/london/-/27595/104919864177" data-job-id="25713" class="sr-item" data-title="x"> <h2>-</h2> <span class="job-location">London, United Kingdom</span> </a>
+      <a href="/search-jobs" class="sr-item"> <h2>Not a posting</h2> </a>
+    </div>`;
+    const page = parseRadancySearchPage(html, radancyShape(INTUIT));
+    expect(page.total).toBe(599);
+    expect(page.totalPages).toBe(40);
+    expect(page.jobs).toEqual([
+      { externalId: "102181804480", title: "Sr. Staff Software Engineer", location: "Mountain View, California", path: "/job/mountain-view/sr-staff-software-engineer/27595/102181804480" },
+      { externalId: "104919864176", title: "Senior Web Application Researcher", location: "London, United Kingdom", path: "/job/london/-/27595/104919864176" },
+    ]);
+    expect(radancyJobOf(INTUIT, page.jobs[0])).toMatchObject({
+      externalId: "102181804480",
+      title: "Sr. Staff Software Engineer",
+      locations: ["Mountain View, California"],
+      applyUrl: "https://jobs.intuit.com/job/mountain-view/sr-staff-software-engineer/27595/102181804480",
+    });
+  });
+
+  it("is admitted, while an unmeasured Radancy host is not", () => {
+    expect(radancyHostAdmitted(INTUIT)).toBe(true);
+    expect(radancyHostAdmitted("careers.example.com")).toBe(false);
   });
 });
