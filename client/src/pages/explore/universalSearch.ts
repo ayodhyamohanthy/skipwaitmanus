@@ -183,6 +183,13 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   };
 }
 
+/** The server answers places lowercased ("bengaluru"); a person reads this sentence, so each word is capitalised. */
+function displayPlace(value: string | undefined): string {
+  const place = (value ?? "").trim();
+  if (!place) return "";
+  return place.replace(/(^|[\s-])(\p{L})/gu, (_all: string, lead: string, letter: string) => lead + letter.toUpperCase());
+}
+
 /**
  * SEARCH-universal (D-463, D-441): the city-empty line above the list, built only from the server's own
  * verdict (`locationResult.state === "none"`). A zero-length list never produces it on its own, so a
@@ -190,7 +197,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
  */
 export function cityEmptyNotice(state: Pick<UniversalSearchState, "locationState" | "rankedLocation" | "rankedQuery" | "query">): string | null {
   if (state.locationState !== "none") return null;
-  const place = (state.rankedLocation ?? "").trim();
+  const place = displayPlace(state.rankedLocation);
   if (!place) return null;
   const words = (state.rankedQuery ?? "").trim() || (state.query ?? "").trim() || "matching";
   return `No ${words} jobs in ${place} yet. Showing other cities.`;

@@ -1285,6 +1285,10 @@ describe("cityEmptyNotice", () => {
     expect(cityEmptyNotice({ ...base, locationState: "unavailable" })).toBeNull();
     expect(cityEmptyNotice({ ...base })).toBeNull();
   });
+  it("capitalises the place the server answers in lower case", () => {
+    expect(cityEmptyNotice({ query: "product manager", rankedQuery: "product manager", rankedLocation: "bengaluru", locationState: "none" })).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
+    expect(cityEmptyNotice({ query: "designer", rankedLocation: "new york", locationState: "none" })).toBe("No designer jobs in New York yet. Showing other cities.");
+  });
   it("falls back to the typed query, then to a neutral word, and never speaks without a place", () => {
     expect(cityEmptyNotice({ query: "designer", rankedLocation: "Pune", locationState: "none" })).toBe("No designer jobs in Pune yet. Showing other cities.");
     expect(cityEmptyNotice({ query: "", rankedLocation: "Pune", locationState: "none" })).toBe("No matching jobs in Pune yet. Showing other cities.");
