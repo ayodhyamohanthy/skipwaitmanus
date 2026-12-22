@@ -1,5 +1,5 @@
 import { registerCompanyClaimRoutes } from "../companyClaimRoutes";
-import { enqueueBillingReview } from "../billingReviewOutbox";
+import { enqueueBillingReview, listBillingReviewOutboxRows } from "../billingReviewOutbox";
 import { reconcileParkedInvoices } from "../billingReviewReconcile";
 import { createDrizzleReconcileStore } from "../billingReviewReconcileStore";
 import { jsonBodyError } from "../bodyErrors";
@@ -109,7 +109,6 @@ import { registerCareersSiteRoutes } from "../careersSiteRoutes";
 import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
-import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
 import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
@@ -143,6 +142,7 @@ import { registerAdminBillingCatalogRoutes } from "../adminBillingCatalog";
 import { registerAdminCatalogSyncRoutes } from "../adminCatalogSyncRoutes";
 import { registerPlansCatalogRoutes } from "../plansCatalogRoutes";
 import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
+import { registerAdminBillingReviewOutboxRoutes } from "../adminBillingReviewOutbox";
 import { registerAdminOtpSendRoutes } from "../adminOtpSends";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
 import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
@@ -188,6 +188,7 @@ import { registerPasswordAuthRoutes } from "./passwordAuthRoutes";
 import { apiTiming } from "./apiTiming";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, startSchemaReconcileRecovery } from "../schemaReconcile";
 import { registerHealthRoutes } from "../healthRoutes";
+import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { AssistantPlanRequiredError } from "../planGates";
 
 
@@ -314,7 +315,7 @@ async function startServer() {
 
 // Liveness is process-only; readiness gates on schema reconciliation. The
 // legacy endpoint stays 200-compatible for existing SHA verification clients.
-registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isSchemaReconciled,lastError:getLastReconcileError,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v`);const row=(r as unknown as Array<Array<{v:number|string}>>)[0]?.[0];return row?Number(row.v):undefined}});
+registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isSchemaReconciled,lastError:getLastReconcileError,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v`);const row=(r as unknown as Array<Array<{v:number|string}>>)[0]?.[0];return row?Number(row.v):undefined},productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
 
   registerAdminSmokeFixture(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   let sessionsApi: WorkOS | undefined;
@@ -630,6 +631,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   registerPlansCatalogRoutes(app);
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
+  // PAY-billing-review-outbox-read (D-1090): admin-gated, read-only view of the billing-review outbox.
+  registerAdminBillingReviewOutboxRoutes(app, { resolveIdentity, loadRows: limit => listBillingReviewOutboxRows(limit) });
   // P0-email-code-server: the sign-in send record is written to a table, so it needs a surface a report can read
   // it back from. Admin-gated, read-only, no address or code in the row itself.
   registerAdminOtpSendRoutes(app, { resolveIdentity });

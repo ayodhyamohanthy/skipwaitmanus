@@ -113,6 +113,7 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "alertChannelDeliveries", "alertChannelDestinations", // 0172_alert_channels.sql
   "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
   "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
+  "referrerRequestEmailOutbox", // 0183_referrer_request_email_outbox.sql
 ]);
 
 async function dropDeployOwnedTables(db) {

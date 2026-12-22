@@ -17,7 +17,7 @@ import { fetchCompanyAccess } from "@/components/referrer-home/referrerData";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { notifyInstallSuccess } from "@/lib/appBadge";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref, referrerSignInHref } from "@/lib/referrerSignIn";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { captureClientError, scrubSentryUrl } from "@/lib/sentry";
 import { hapticTick } from "@/lib/deviceNative";
@@ -328,7 +328,7 @@ export default function GoalEmailReviewAction() {
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Sign in with the verified work email that received this notification.</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
-            <a href={referrerSignInHref(returnTo)}>Sign in with work email</a>
+            <a href={referDoorHref(returnTo)}>Sign in with work email</a>
           </GoalButton>
           <ReferrerPasskeySignInLink returnTo={returnTo} />
         </div>

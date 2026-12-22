@@ -6,7 +6,12 @@ import type { CatalogJob, CompanyJobsResponse } from "@shared/jobCatalog";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import type { JobLevel } from "@shared/jobLevel";
-import { GoalButton, GoalJobTitleLink, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { ROW_NOTHING_SPENT_LINE } from "@shared/moneyCopy";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { CompanyPresence } from "./CompanyPresence";
@@ -83,6 +88,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const shownJobs = useMemo(() => needle ? jobs.filter(job => job.title.toLowerCase().includes(needle) || ("department" in job && job.department?.toLowerCase().includes(needle))) : jobs, [jobs, needle]);
   const hasFilters = Boolean(filters.location || filters.level || filters.function);
   const available = Boolean(first?.source && first.source.status !== "unverified" && first.completeness !== "unavailable");
+  // Z7 (owner, 22 Dec 2026): a company whose source is registered but not verified yet is not the same as one with no
+  // source at all, and the page says which it is.
+  const sourceUnverified = first?.source?.status === "unverified";
   const viewed = useRef(false);
   const companyPath = `/explore/${encodeURIComponent(company.slug)}`;
   const facets = first?.facets ?? knownFacets;
@@ -142,7 +150,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </div>;
   } else if (!available && !initial) {
     // B8 (D-490, D-431 (4)): a company with no readable source is not an outage; the page keeps the careers link below and this line says what is true.
-    body = <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
+    body = sourceUnverified
+      ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
+      : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>{hasFilters || needle ? "No listed jobs match these filters." : "No jobs were returned by this careers source."}</p>
@@ -159,7 +169,8 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
             {markerPost ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1 gdesk:flex-col gdesk:items-end gdesk:justify-center">
-            {"companyId" in job ? onPickJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); if (markerPost) onPickJob(job, markerPost); else onPickJob(job); }}>Ask for a referral</GoalButton> : null : onPickPublicJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); if (markerPost) onPickPublicJob(job, markerPost); else onPickPublicJob(job); }}>Ask for a referral</GoalButton> : null}
+            {"companyId" in job ? onPickJob ? <GoalButton variant="outline" size="sm" aria-label={`Ask for a referral for ${("title" in job && job.title) || ("roleTitle" in job && job.roleTitle) || "this role"}`} onClick={() => { trackClarityEvent("journey_job_picked"); if (markerPost) onPickJob(job, markerPost); else onPickJob(job); }}>Ask for a referral</GoalButton> : null : onPickPublicJob ? <GoalButton variant="outline" size="sm" aria-label={`Ask for a referral for ${("title" in job && job.title) || ("roleTitle" in job && job.roleTitle) || "this role"}`} onClick={() => { trackClarityEvent("journey_job_picked"); if (markerPost) onPickPublicJob(job, markerPost); else onPickPublicJob(job); }}>Ask for a referral</GoalButton> : null}
+            <p className="text-g-meta text-g-ink-3">{ROW_NOTHING_SPENT_LINE}</p>
             {job.publishedAt ? <p className="shrink-0 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
         </li>; })}

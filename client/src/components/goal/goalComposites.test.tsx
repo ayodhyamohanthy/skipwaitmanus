@@ -279,6 +279,19 @@ describe("GoalPassReasons", () => {
     expect(pass.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("starts clean after Cancel and reopen: no reason checked and Pass aria-disabled until a fresh pick", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><GoalPassReasons {...props} /></div>);
+    fireEvent.click(screen.getAllByRole("radio")[2]);
+    expect(screen.getAllByRole("radio")[2].getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBeNull();
+    rerender(<div className="relative"><GoalPassReasons {...closed} /></div>);
+    rerender(<div className="relative"><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("key 3 checks the third reason without confirming", () => {
     render(<div className="relative"><GoalPassReasons {...props} /></div>);
     fireEvent.keyDown(window, { key: "3" });

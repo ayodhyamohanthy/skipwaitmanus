@@ -71,11 +71,12 @@ describe("MOBILE_LANDING_V2 switch", () => {
     expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
-  it("on: signed-in people never see a landing (rule 2)", () => {
+  it("on: signed-in people never see a landing (rule 2)", async () => {
     setPhone(true);
     auth.isSignedIn = true;
     render(<HomeView mobileLandingEnabled />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
   });
 });

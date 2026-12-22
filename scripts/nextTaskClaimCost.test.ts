@@ -19,50 +19,72 @@ const assignments = (...tasks: ReturnType<typeof task>[]) => ({ version: 1, repo
 const missing = (id: string) => `task ${id}: packet ${PACKET} does not exist under docs/plans/`;
 
 describe("immutable, per-validation packet reads", () => {
-  it("validates every row while reading each successful exact path once", () => {
-    const read = vi.fn((..._args: string[]): string | null => "");
-    const exists = picker.packetExistsAt(SHA, read);
-    expect(validateAssignments(assignments(task("A"), task("B"), task("C", OTHER_PACKET)), exists)).toEqual([]);
-    expect(read.mock.calls).toEqual([["cat-file", "-e", `${SHA}:${PACKET}`], ["cat-file", "-e", `${SHA}:${OTHER_PACKET}`]]);
+  // PICKER-speed-dec16: a row's packet is answered from one `git ls-tree -r` listing of the commit, read once on the
+  // first question, instead of one `git cat-file -e` per row. The invariants are unchanged: one read per commit per
+  // validation however many rows share a path, no successful answer carried into another validation or another
+  // commit, and a listing that cannot be read falls back to the per-path check rather than guessing.
+  const listing = (...paths: string[]) => paths.join("\n");
+  const missingPath = (id: string, packet: string) => `task ${id}: packet ${packet} does not exist under docs/plans/`;
+
+  it("validates every row from one listing of the commit, however many rows share a path", () => {
+    const read = vi.fn((..._args: string[]): string | null => listing(PACKET, OTHER_PACKET));
+    expect(validateAssignments(assignments(task("A"), task("B"), task("C", OTHER_PACKET)), picker.packetExistsAt(SHA, read))).toEqual([]);
+    expect(read.mock.calls).toEqual([["ls-tree", "-r", "--name-only", SHA]]);
+    const partial = vi.fn((..._args: string[]): string | null => listing(PACKET));
+    expect(validateAssignments(assignments(task("A"), task("C", OTHER_PACKET)), picker.packetExistsAt(SHA, partial)))
+      .toEqual([missingPath("C", OTHER_PACKET)]);
+    expect(partial).toHaveBeenCalledTimes(1);
   });
 
   it("preserves separate row errors for shared valid and missing packets", () => {
-    const read = vi.fn((..._args: string[]): string | null => "");
+    const read = vi.fn((..._args: string[]): string | null => listing(PACKET, OTHER_PACKET));
     const doc = assignments({ ...task("A"), tier: 0 }, { ...task("B"), tier: 0 });
     expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([
       "task A: tier must be 1, 2 or 3", "task B: tier must be 1, 2 or 3",
     ]);
     expect(read).toHaveBeenCalledTimes(1);
+    // A listing that cannot be read falls back to one exact-path check per row, so each row keeps its own error.
     read.mockReturnValue(null);
     expect(validateAssignments(assignments(task("A"), task("B")), picker.packetExistsAt(SHA, read))).toEqual([missing("A"), missing("B")]);
-    expect(read).toHaveBeenCalledTimes(3);
+    expect(read.mock.calls).toEqual([
+      ["ls-tree", "-r", "--name-only", SHA], ["ls-tree", "-r", "--name-only", SHA],
+      ["cat-file", "-e", `${SHA}:${PACKET}`], ["cat-file", "-e", `${SHA}:${PACKET}`],
+    ]);
   });
 
-  it("does not cache a null read, so a later row and validation can recover", () => {
-    const answers: (string | null)[] = [null, ""];
-    const read = vi.fn((..._args: string[]): string | null => answers.shift() ?? null);
-    const exists = picker.packetExistsAt(SHA, read), doc = assignments(task("A"), task("B"));
-    expect(validateAssignments(doc, exists)).toEqual([missing("A")]);
-    expect(validateAssignments(doc, exists)).toEqual([]);
-    expect(read).toHaveBeenCalledTimes(2);
+  it("does not turn a failed listing into a cached miss, so a later validation can recover", () => {
+    let listingFails = true;
+    const read = vi.fn((...args: string[]): string | null =>
+      args[0] === "ls-tree" ? (listingFails ? null : listing(PACKET)) : null);
+    const doc = assignments(task("A"), task("B"));
+    expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([missing("A"), missing("B")]);
+    listingFails = false;
+    expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([]);
+    expect(read.mock.calls).toEqual([
+      ["ls-tree", "-r", "--name-only", SHA], ["cat-file", "-e", `${SHA}:${PACKET}`], ["cat-file", "-e", `${SHA}:${PACKET}`],
+      ["ls-tree", "-r", "--name-only", SHA],
+    ]);
   });
 
   it("starts a new reader for the same commit after a failed check", () => {
     const read = vi.fn((..._args: string[]): string | null => null), doc = assignments(task("A"));
     expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([missing("A")]);
-    read.mockReturnValue("");
+    read.mockReturnValue(listing(PACKET));
     expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([]);
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(read.mock.calls).toEqual([
+      ["ls-tree", "-r", "--name-only", SHA], ["cat-file", "-e", `${SHA}:${PACKET}`], ["ls-tree", "-r", "--name-only", SHA],
+    ]);
   });
 
   it("never carries a successful check into a new instance or a commit with a deleted packet", () => {
-    const read = vi.fn((...args: string[]): string | null => args[2] === `${SHA}:${PACKET}` ? "" : null);
+    const read = vi.fn((...args: string[]): string | null => args[0] === "ls-tree" && args[3] === SHA ? listing(PACKET) : null);
     const doc = assignments(task("A"));
     expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([]);
     expect(validateAssignments(doc, picker.packetExistsAt(SHA, read))).toEqual([]);
     expect(validateAssignments(doc, picker.packetExistsAt(NEXT_SHA, read))).toEqual([missing("A")]);
     expect(read.mock.calls).toEqual([
-      ["cat-file", "-e", `${SHA}:${PACKET}`], ["cat-file", "-e", `${SHA}:${PACKET}`], ["cat-file", "-e", `${NEXT_SHA}:${PACKET}`],
+      ["ls-tree", "-r", "--name-only", SHA], ["ls-tree", "-r", "--name-only", SHA],
+      ["ls-tree", "-r", "--name-only", NEXT_SHA], ["cat-file", "-e", `${NEXT_SHA}:${PACKET}`],
     ]);
   });
 
@@ -170,7 +192,8 @@ cp.spawnSync = (command, args, options) => {
   const pin = args[0] === 'rev-parse' && args.at(-1) === 'origin/main^{commit}';
   const list = args[0] === 'show' && args[1].endsWith(':' + setup.list);
   const register = args[0] === 'show' && args[1].endsWith(':' + setup.register);
-  const packet = args[0] === 'cat-file' && args[1] === '-e' && args[2].endsWith('.md');
+  const packet = (args[0] === 'cat-file' && args[1] === '-e' && args[2].endsWith('.md'))
+    || (args[0] === 'ls-tree' && args[1] === '-r' && args.length === 4);
   if (pin || list || register || packet) appendFileSync(setup.trace, JSON.stringify(args) + '\\n');
   if (pin && ['missing-commit', 'malformed-commit'].includes(setup.mode)) {
     const stdout = setup.mode === 'missing-commit' ? '' : 'origin/main\\n';
@@ -207,17 +230,14 @@ function check(mode: FixtureMode, test: (f: ReturnType<typeof fixture>) => void)
   try { test(f); } finally { rmSync(f.dir, { recursive: true, force: true }); }
 }
 const output = (r: ReturnType<typeof spawnSync>) => `${r.stdout}\n${r.stderr}`;
-const packetReads = (reads: string[][]) => reads.filter(args => args[0] === "cat-file");
+const packetReads = (reads: string[][]) => reads.filter(args => args[0] === "cat-file" || (args[0] === "ls-tree" && args.length === 4));
 
 describe("packet cost and snapshot wiring in the real picker CLI", () => {
   it("reads each shared packet once on an unchanged snapshot without changing the pick", () => check("unchanged", f => {
     const result = f.run();
     expect(result.status, output(result)).toBe(0);
     expect(result.stdout).toContain("NEXT: BUILD A");
-    expect(packetReads(f.reads())).toHaveLength(2);
-    expect(packetReads(f.reads())).toEqual([
-      ["cat-file", "-e", `${f.head}:${PACKET}`], ["cat-file", "-e", `${f.head}:${OTHER_PACKET}`],
-    ]);
+    expect(packetReads(f.reads())).toEqual([["ls-tree", "-r", "--name-only", f.head]]);
     expect(f.reads().filter(args => args[0] === "show")).toEqual([["show", `${f.head}:${LIST}`], ["show", `${f.head}:${REGISTER}`]]);
     expect(f.reads().filter(args => args[0] === "rev-parse")).toEqual([["rev-parse", "--verify", "origin/main^{commit}"]]);
   }), 60_000);
@@ -229,7 +249,7 @@ describe("packet cost and snapshot wiring in the real picker CLI", () => {
     expect(result.stdout).toContain("NEXT: BUILD A");
     expect(f.reads().filter(args => args[0] !== "rev-parse")).toEqual([
       ["show", `${f.head}:${LIST}`], ["show", `${f.head}:${REGISTER}`],
-      ["cat-file", "-e", `${f.head}:${PACKET}`], ["cat-file", "-e", `${f.head}:${OTHER_PACKET}`],
+      ["ls-tree", "-r", "--name-only", f.head],
     ]);
   }), 60_000);
 

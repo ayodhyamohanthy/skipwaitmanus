@@ -10,7 +10,7 @@
 import { useEffect } from "react";
 import { useAuth } from "@/_core/auth";
 import { resolveDeviceLocale, type DeviceLocaleSource } from "./device";
-import { setLanguage, LANGUAGE_STORAGE_KEY } from "./i18n";
+import { setLanguage, LANGUAGE_STORAGE_KEY } from "./i18nStore";
 import { isVisibleLanguage, type LanguageCode } from "../../../shared/languages";
 
 const MARKER_PREFIX = "sw:signup-language-sent:";

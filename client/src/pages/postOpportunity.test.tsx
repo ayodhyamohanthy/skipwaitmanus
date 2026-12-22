@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "./PostOpportunity";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 
 const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
 const getToken = vi.fn().mockResolvedValue("test-token");
@@ -93,7 +93,9 @@ describe("verified employee opportunity post", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const toggle = (await screen.findByLabelText(/Show my first name/)) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
-    const footerCopy = screen.getByText(/Your company is confirmed only when you publish/).textContent ?? "";
+    const footerCopy = screen.getByText(/Your company comes from your confirmed work email/).textContent ?? "";
+    // The old line said the company is confirmed at publish time; verification happens before the form.
+    expect(footerCopy).not.toContain("confirmed only when you publish");
     expect(footerCopy).toContain("Your name and work email never appear on the card.");
     expect(footerCopy).not.toContain("Your first name appears on the card.");
     fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/design" } });
@@ -111,7 +113,9 @@ describe("verified employee opportunity post", () => {
     fireEvent.change(screen.getByLabelText("Role or job title"), { target: { value: "Product Designer" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByLabelText(/Show my first name/));
-    const footerCopy = screen.getByText(/Your company is confirmed only when you publish/).textContent ?? "";
+    const footerCopy = screen.getByText(/Your company comes from your confirmed work email/).textContent ?? "";
+    // The old line said the company is confirmed at publish time; verification happens before the form.
+    expect(footerCopy).not.toContain("confirmed only when you publish");
     expect(footerCopy).toContain("Your first name appears on the card. Your last name and work email never appear.");
     expect(footerCopy).not.toContain("Your name and work email never appear on the card.");
     fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/design" } });
@@ -122,13 +126,14 @@ describe("verified employee opportunity post", () => {
     expect(screen.getByText(/Your last name and work email never appear/)).toBeTruthy();
   });
 
-  it("routes signed-out employees to the company-email-only sign-in flow before collecting opportunity fields", async () => {
+  it("routes signed-out employees through the referrer's door before collecting opportunity fields", async () => {
     authState.isSignedIn = false;
     renderPost();
     await screen.findByText("Verify your work email first.");
-    // The goal gate is the canonical referrer sign-in link (work-email code only), not a button.
+    // The goal gate is the canonical referrer door link (D-973), not a button.
     const verify = screen.getByRole("link", { name: "Verify work email" });
-    expect(verify.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
+    expect(verify.getAttribute("href")).toBe(referDoorHref("/post-opportunity"));
+    expect(verify.getAttribute("href")).toBe("/refer?returnTo=%2Fpost-opportunity");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
   });
 

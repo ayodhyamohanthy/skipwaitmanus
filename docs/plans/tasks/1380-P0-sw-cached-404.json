@@ -1,0 +1,21 @@
+{
+  "id": "P0-sw-cached-404",
+  "title": "P0: the service worker caches a 404 for a hashed asset and serves it cache-first, so /jobs, /ask and company pages show Something went wrong. for that browser",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-sw-cached-404.md",
+  "tier": 2,
+  "lane": "p0-sw-cached-404",
+  "branch": "agent/queue/p0-sw-cached-404",
+  "status": "todo",
+  "syncedTo": "D-1117",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/public/sw.js",
+    "client/src/lib/swCache.test.ts",
+    "docs/plans/P0-sw-cached-404.md",
+    "docs/plans/tasks/1380-P0-sw-cached-404.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey search/request; D-1110, D-437, D-153, D-434, D-200, D-085): live 22 Dec 2026 (web 0e5275f78) in a browser with the service worker registered, cache skipwait-shell-0e5275f78 holds 404 responses for /assets/jobLocation-CsW8E05S.js and /assets/CookieConsent-CNrvprjp.js; /jobs, /ask, /explore/stripe and /explore/cambly render the error boundary Something went wrong. while /plans renders; curl of the chunk answers 200 (1027 bytes) and a cache-busted fetch answers 200 (1025 bytes), the plain fetch answers 404 with an 80537-byte body; code read main aa4172aa2: client/public/sw.js:7-9 caches every /assets/ response including 404s and serves caches.match first, so a transient 404 during a deploy is served cache-first for the rest of the build; lazyWithReload's one reload gets the same cached 404. No open row or PR covers the worker cache (board and open PRs checked 22 Dec 2026). Fix per packet docs/plans/P0-sw-cached-404.md: cache an /assets/ response only when response.ok, serve a cached entry only when cached.ok, delete non-OK entries on activate; red-first client/src/lib/swCache.test.ts; live check that /jobs, /ask and /explore/<company> render after deploy. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/P0-sw-cached-404.md."
+}

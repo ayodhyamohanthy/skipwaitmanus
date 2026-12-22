@@ -21,7 +21,7 @@ import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsProm
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
-import { useOnlineStatus } from "@/components/goal";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -73,6 +73,11 @@ const MIN_WORDS = 10;
 
 function session(): Storage | null {
   try { return typeof window === "undefined" ? null : window.sessionStorage; } catch { return null; }
+}
+
+/** D-1101: the signed-out ask draft lives in the device store (localStorage) so a new tab restores it. */
+function device(): Storage | null {
+  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
 
 const ASK_TOPUP_SELECTION_KEY = "skipwait-ask-topup-selection";
@@ -330,7 +335,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const isAskPage = typeof window !== "undefined" && window.location.pathname === "/ask";
-  const [prefill] = useState(() => readAskPrefill(session()));
+  const [prefill] = useState(() => readAskPrefill(device()));
   const [discoveryPick, setDiscoveryPick] = useState(() => isAskPage ? readDiscoveryHandoff() : null);
   const [discoverySelection, setDiscoverySelection] = useState<DiscoveredCompanyRequest | null>(() => {
     if (!DISCOVERED_REQUEST_ENABLED || !isAskPage) return null;
@@ -586,7 +591,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setUrl("");
       setReasons(["", "", ""]);
       clearDiscoveryHandoff();
-      clearAskPrefill(session());
+      clearAskPrefill(device());
     }
     previouslySignedIn.current = Boolean(isSignedIn);
   }, [isLoaded, isSignedIn, discoveredCompany]);
@@ -851,7 +856,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         note: composeWhyMe(reasons),
         opportunityId: postSelection?.opportunityId,
         ...draftPrefillFields(resumeDoc),
-      });
+      }, device());
       if (discoveredCompany && !saved) {
         const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
         setSendError(message);
@@ -976,7 +981,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const created = response.ok ? parseSentAsk(payload) : null;
       if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
-      clearAskPrefill(session());
+      clearAskPrefill(device());
       clearAskTopUpSelection(session());
       clearStartHandoff();
       clearDiscoveryHandoff();
@@ -1034,7 +1039,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       note: composeWhyMe(reasons),
       opportunityId: postSelection?.opportunityId,
       ...draftPrefillFields(savedResume.doc),
-    }, session())) {
+    }, device())) {
       setDraftState("idle");
       setSendError("We could not keep your draft on this device. Allow tab storage and try again.");
       return;
@@ -1065,7 +1070,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       note: composeWhyMe(reasons),
       opportunityId: postSelection?.opportunityId,
       ...draftPrefillFields(savedResume.doc),
-    }, store)) {
+    }, device())) {
       clearAskTopUpSelection(store);
       setSendError("We could not save your referral request before opening plans. Your referral request is still here. Try again.");
       return;
@@ -1089,7 +1094,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!unreadableLink) return;
     const note = composeWhyMe(reasons);
     if (note.trim()) {
-      const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: "", note }, session());
+      const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: "", note }, device());
       if (!saved) {
         const message = "We could not keep your reasons on this device. Allow tab storage and try again.";
         setSendError(message);
@@ -1132,7 +1137,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       note: composeWhyMe(reasons),
       opportunityId: postSelection?.opportunityId,
       ...draftPrefillFields(resumeDoc),
-    });
+    }, device());
     if (discoveredCompany && !saved) {
       const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
       setSendError(message);

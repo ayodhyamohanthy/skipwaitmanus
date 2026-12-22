@@ -31,7 +31,7 @@ export function ReferDoorBand() {
           {EMPLOYER_RULES_POINTS.map(point => (
             <li key={point.title}>
               <details className="rounded-g-control border border-g-hairline bg-g-surface px-4 py-3">
-                <summary className="cursor-pointer text-g-label text-g-ink">{point.title}</summary>
+                <summary className="g-hit cursor-pointer text-g-label text-g-ink">{point.title}</summary>
                 <p className="mt-2 text-g-body text-g-ink-2">{point.body}</p>
               </details>
             </li>
