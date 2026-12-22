@@ -56,32 +56,59 @@ export function sitemapHost(token: string): string | null {
   return HOSTNAME.test(host) ? host : null;
 }
 
-/** Every <loc> in a sitemap, in document order. An unreadable sitemap is an empty list, never a guess. */
-export function parseSitemapLocs(xml: string): string[] {
+export type SitemapEntry = { loc: string; lastmod: string | null };
+
+/**
+ * Every <loc> in a sitemap with its <lastmod> when the file carries one, in document order. An unreadable sitemap is
+ * an empty list, never a guess. careers.hcltech.com's sitemap does carry it - `<lastmod>2026-12-19</lastmod>` on the
+ * first entry, measured 22 Dec 2026 - which is what lets a bounded slice be ordered newest-first instead of by
+ * document position, and document position on a 13,518-entry file is not a plan.
+ */
+export function parseSitemapEntries(xml: string): SitemapEntry[] {
   const text = String(xml ?? "");
-  const locs: string[] = [];
-  // A loop over exec rather than matchAll: this project compiles without downlevelIteration, so a RegExp string
-  // iterator is a type error here even though it is fine at runtime (TS2802).
-  const pattern = /<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(text)) !== null) {
+  const entries: SitemapEntry[] = [];
+  for (const block of text.matchAll(/<url>\s*([\s\S]*?)\s*<\/url>/gi)) {
+    const body = block[1] ?? "";
     // XML escaping: a <loc> is XML, so "&amp;" in it is a literal "&" in the URL. Leaving it encoded produced apply
     // links with "&amp;" in the path on the served feed (measured 28 Dec 2026, 40 Capgemini jobs), and a job seeker
     // who clicked one landed on a URL the server was never asked to serve.
-    const value = decodeEntities(match[1] ?? "").trim();
-    if (value) locs.push(value);
+    const loc = decodeEntities(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/i.exec(body)?.[1] ?? "").trim();
+    if (!loc) continue;
+    const lastmod = /<lastmod>\s*([^<\s][^<]*?)\s*<\/lastmod>/i.exec(body)?.[1]?.trim() || null;
+    entries.push({ loc, lastmod });
   }
-  return locs;
+  // A file that lists <loc> outside any <url> block still names postings: fall back to the flat read, not to nothing.
+  if (entries.length === 0) {
+    for (const match of text.matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)) {
+      const value = decodeEntities(match[1] ?? "").trim();
+      if (value) entries.push({ loc: value, lastmod: null });
+    }
+  }
+  return entries;
+}
+
+/** The locs alone, in document order. */
+export function parseSitemapLocs(xml: string): string[] {
+  return parseSitemapEntries(xml).map(entry => entry.loc);
+}
+
+/** A lastmod as a sortable number, or null when it is absent or not a date. */
+function lastmodTime(value: string | null): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
 }
 
 /**
  * The posting URLs on this host. A sitemap may name other hosts and other kinds of page, so only a same-host
  * `/job/...` URL is a posting here; everything else is dropped rather than fetched.
  */
-export function jobUrlsForHost(locs: readonly string[], host: string): string[] {
+export function jobUrlsForHost(entries: readonly (SitemapEntry | string)[], host: string): string[] {
   const seen = new Set<string>();
-  const urls: string[] = [];
-  for (const loc of locs) {
+  const found: { url: string; at: number | null; index: number }[] = [];
+  for (const entry of entries) {
+    const loc = typeof entry === "string" ? entry : entry.loc;
+    const at = typeof entry === "string" ? null : lastmodTime(entry.lastmod);
     let parsed: URL;
     try { parsed = new URL(loc); } catch { continue; }
     if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.port || parsed.username || parsed.password) continue;
@@ -90,9 +117,41 @@ export function jobUrlsForHost(locs: readonly string[], host: string): string[] 
     const href = `https://${host}${parsed.pathname}`;
     if (seen.has(href)) continue;
     seen.add(href);
-    urls.push(href);
+    found.push({ url: href, at, index: found.length });
   }
-  return urls;
+  // Newest first when the file dates its entries, so a bounded slice spends itself on the postings a person would
+  // actually apply to. An undated entry keeps its document position after the dated ones rather than jumping the queue.
+  const distinctDates = new Set(found.map(entry => entry.at).filter((value): value is number => value !== null));
+  if (distinctDates.size >= 2) {
+    found.sort((a, b) => {
+      if (a.at === null && b.at === null) return a.index - b.index;
+      if (a.at === null) return 1;
+      if (b.at === null) return -1;
+      return b.at - a.at || a.index - b.index;
+    });
+    return found.map(entry => entry.url);
+  }
+  // Every entry carries the same lastmod, so the file dates itself but the date orders nothing: careers.hcltech.com's
+  // whole 13,519-entry file is dated 2026-12-19 and its <priority> is a constant 0.9 (measured 22 Dec 2026). What is
+  // left is the SuccessFactors requisition id at the end of the path, which is issued in sequence, so a higher id is a
+  // newer posting. That is a PROXY, not a date: it is used only when the file dates itself uselessly, a file with no
+  // dates at all keeps its document order, and the reader never claims a posting date from it.
+  if (found.some(entry => entry.at !== null)) {
+    const idOf = (url: string): number | null => {
+      const match = /\/(\d{6,})\/?$/.exec(new URL(url).pathname);
+      const id = match ? Number(match[1]) : NaN;
+      return Number.isFinite(id) ? id : null;
+    };
+    found.sort((a, b) => {
+      const left = idOf(a.url);
+      const right = idOf(b.url);
+      if (left === null && right === null) return a.index - b.index;
+      if (left === null) return 1;
+      if (right === null) return -1;
+      return right - left || a.index - b.index;
+    });
+  }
+  return found.map(entry => entry.url);
 }
 
 /** The URLs this host's own robots.txt allows. A disallowed one is dropped here, before any request is made. */
@@ -325,7 +384,7 @@ export async function fetchSitemapJobBoard(
   if (!urls) {
     const xml = await readCached(`https://${host}/sitemap.xml`, host, SITEMAP_TTL_MS, SITEMAP_MAX_BYTES, opts.fetchImpl, sitemapTextCache);
     if (xml === null) return { ok: false, reason: "invalid_payload" };
-    urls = allowedSitemapUrls(robots, jobUrlsForHost(parseSitemapLocs(xml), host));
+    urls = allowedSitemapUrls(robots, jobUrlsForHost(parseSitemapEntries(xml), host));
     sitemapCache.set(host, urls, SITEMAP_TTL_MS);
   }
   if (urls.length === 0) return { ok: false, reason: "invalid_payload" };

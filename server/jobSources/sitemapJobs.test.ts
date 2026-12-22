@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   decodeEntities,
   SITEMAP_DEFAULT_BUDGET, allowedSitemapUrls, cursorOfEtag, fetchSitemapJobBoard, jobUrlsForHost, parseSitemapJobPage,
-  canonicalJobUrl, parseSitemapLocs, resetSitemapCachesForTests, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
+  canonicalJobUrl, parseSitemapEntries, parseSitemapLocs, resetSitemapCachesForTests, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
 } from "./sitemapJobs";
 
 // The two hosts' own robots.txt, measured 22 Dec 2026: identical 252-byte files that disallow /services/ outright.
@@ -339,5 +339,48 @@ describe("a sitemap <loc> is XML-escaped, and the posting page states its place"
       + `<meta itemprop="streetAddress" content="${address}"></head><body>${spans}</body></html>`;
     expect(parseSitemapJobPage(page("Navi Mumbai &amp; Pune, IN"))?.location).toBe("Navi Mumbai & Pune, IN");
     expect(parseSitemapJobPage(page("", '<span class="rtltextaligneligible">India</span><span class="rtltextaligneligible">| 600148</span>'))?.location).toBeNull();
+  });
+});
+
+describe("a dated sitemap is ordered newest-first", () => {
+  it("puts the newest lastmod first and keeps an undated entry behind the dated ones", () => {
+    const xml = "<urlset>" +
+      "<url><loc>https://careers.hcltech.com/job/Developer/1333636355/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.hcltech.com/job/Account-Manager/1341265555/</loc><lastmod>2026-12-21</lastmod></url>" +
+      "<url><loc>https://careers.hcltech.com/job/Hunter/1350000000/</loc></url>" +
+      "</urlset>";
+    expect(jobUrlsForHost(parseSitemapEntries(xml), HCL)).toEqual([
+      "https://careers.hcltech.com/job/Account-Manager/1341265555/",
+      "https://careers.hcltech.com/job/Developer/1333636355/",
+      "https://careers.hcltech.com/job/Hunter/1350000000/",
+    ]);
+  });
+
+  it("still reads a flat sitemap with no url blocks and no dates", () => {
+    expect(parseSitemapEntries(sitemap(["https://careers.hcltech.com/job/Developer/1333636355/"])))
+      .toEqual([{ loc: "https://careers.hcltech.com/job/Developer/1333636355/", lastmod: null }]);
+  });
+});
+
+describe("when the file cannot date itself, the requisition id is the only order left", () => {
+  it("orders by the trailing id descending when every entry shares one lastmod", () => {
+    const same = "<urlset>" +
+      "<url><loc>https://careers.hcltech.com/job/Developer/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.hcltech.com/job/Account-Manager/1382005455/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.hcltech.com/job/Hunter/1341265555/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "</urlset>";
+    expect(jobUrlsForHost(parseSitemapEntries(same), HCL)).toEqual([
+      "https://careers.hcltech.com/job/Account-Manager/1382005455/",
+      "https://careers.hcltech.com/job/Hunter/1341265555/",
+      "https://careers.hcltech.com/job/Developer/1332813755/",
+    ]);
+  });
+
+  it("prefers real dates over the id when the file carries more than one", () => {
+    const dated = "<urlset>" +
+      "<url><loc>https://careers.hcltech.com/job/Developer/1382005455/</loc><lastmod>2026-12-01</lastmod></url>" +
+      "<url><loc>https://careers.hcltech.com/job/Hunter/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "</urlset>";
+    expect(jobUrlsForHost(parseSitemapEntries(dated), HCL)[0]).toBe("https://careers.hcltech.com/job/Hunter/1332813755/");
   });
 });
