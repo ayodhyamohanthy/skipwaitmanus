@@ -709,7 +709,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`GET /api/agent/v1/credits` returns the grant owner's own job-seeker summary");
     expect(line).toContain("`GET /api/agent/v1/credits/ledger` returns the grant owner's own job-seeker credit history");
     expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
-    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout, refund or plan change stay person-only");
+    expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout and refund stay person-only");
+  });
+
+  it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/subscription-cancel"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/subscription-cancel`");
+    expect(line).toContain("`POST /api/agent/v1/subscription-cancel` needs the `send` scope");
+    expect(line).toContain("acts on the grant owner's own seeker plan");
+    expect(line).toContain("same active-plan and once-only rules as the person's own route");
+    expect(line).toContain("`{ status: \"non_renewing\", currentTermEnd }`");
+    expect(line).toContain("a retry on an already non-renewing plan changes nothing");
+    expect(line).toContain("a 404 when there is no active subscription");
+    expect(line).toContain("a 503 when the provider is unavailable");
+    expect(line).toContain("checkout and refund stay person-only");
+    expect(line).not.toContain("plan change stay person-only");
   });
 
   it("documents the agent verified-history routes and the truthful acting sentence (D-443, D-1074)", () => {
