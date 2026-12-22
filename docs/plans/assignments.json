@@ -19972,6 +19972,28 @@
       "priorityBy": "D-614"
     },
     {
+      "id": "GROUP-notifications-presend-state",
+      "title": "Group Plan: a state written before the provider call lets a crash-before-send retry fast while a lost acknowledgement still cannot double-send",
+      "row": "GROUP",
+      "packet": "docs/plans/GROUP-plan-split.md",
+      "tier": 1,
+      "lane": "group-notifications-presend-state",
+      "branch": "agent/queue/group-notifications-presend-state",
+      "status": "todo",
+      "syncedTo": "D-1128",
+      "dependsOn": [
+        "GROUP-notifications"
+      ],
+      "owns": [
+        "server/groupPlanNotifications.ts",
+        "server/groupPlanNotifications.test.ts",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from GROUP-notifications (23 Dec 2026). The outbox records one state for both a claim that died before the provider call and a claim whose acknowledgement was lost, so the conservative day cap added by GROUP-notifications (a claimed attempt spends the recipient's UTC day, D-060) also delays a genuinely unsent activation by up to a day. Acceptance: a state written before the provider call distinguishes the two, a crash-before-send retries inside the same UTC day, a lost acknowledgement still cannot produce two accepted sends in one UTC day, the five-attempt cap and durable review are unchanged, and the day cap is re-proved against real MySQL with the lost-ack probe. Group switches stay off (GROUP_PLAN_ENABLED false).",
+      "epic": "GROUP"
+    },
+    {
       "id": "GROUP-recovery",
       "title": "Group Plan: reconcile paid allocations, refunds and cancellation with audited recovery and money checks",
       "row": "GROUP",
