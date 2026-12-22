@@ -89,7 +89,7 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
     const jobs = screen.getByRole("region", { name: "Jobs from the company careers site" });
-    fireEvent.click(within(jobs).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(jobs).getByRole("button", { name: /Ask for a referral/ }));
     expect((await screen.findByRole("textbox", { name: "Selected job link" })).getAttribute("value")).toBe(job.applyUrl);
   });
 
@@ -104,7 +104,7 @@ describe("directory company SEO navigation", () => {
     await screen.findByText("No listed jobs were found in the latest careers-source check.");
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
-    expect(screen.getByRole("button", { name: "Ask for a referral" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ask for a referral/ })).toBeTruthy();
   });
 
   it("keeps the presence line, explainer and share prompt on an empty-state company page", async () => {
@@ -156,7 +156,7 @@ describe("directory company SEO navigation", () => {
     mount();
     await screen.findByRole("heading", { name: job.title });
     expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Ask for a referral/ }).length).toBeGreaterThan(0);
   });
 
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
@@ -173,7 +173,7 @@ describe("directory company SEO navigation", () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).includes("another-works") ? new Promise<Response>(() => {}) : response(String(input).startsWith("/api/company-seo/") ? documentFor() : { company })));
     const location = mount();
-    fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Ask for a referral/ })[0]);
     await screen.findByRole("region", { name: "Existing request drawer" });
     await act(async () => { location.navigate("/explore/another-works"); });
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
@@ -187,7 +187,7 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? missing : { company }, String(input).startsWith("/api/company-seo/") ? 404 : 200)));
     mount();
     await screen.findByText("This door doesn’t lead anywhere.");
-    expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ask for a referral/ })).toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
   });
 
@@ -214,7 +214,7 @@ describe("directory company SEO navigation", () => {
     expect(await screen.findByText(post.roleTitle)).toBeTruthy();
     expect(screen.queryByText("This door doesn’t lead anywhere.")).toBeNull();
     expect(screen.getByRole("heading", { name: "Get referred at reviewer.skipwait.me." })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Ask for a referral/ }).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Open roles from verified employees" })).toBeTruthy();
   });
 
