@@ -35346,8 +35346,8 @@
       "tier": 2,
       "lane": "agent-act-account-sessions",
       "branch": "agent/queue/agent-act-account-sessions",
-      "status": "todo",
-      "syncedTo": "D-1067",
+      "status": "done",
+      "syncedTo": "D-1073",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -35472,6 +35472,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "Follow-up to P0-company-seo-directory-cache (PR #4524). Main CI run 50942951709 failed e2e/referral-title.e2e.ts at 390: GET /api/company-seo/directory/<slug> answered 503 while GET /api/companies/<slug> answered 200. lookup resolved the newly listed company from the fresh directory read, but refreshOnce's stillCurrent re-resolved against the stale cached view, returned false and ended superseded, so nothing published. Fix: stillCurrent checks the cached view first, then re-reads fresh once when loadDirectoryFresh is wired and the cached view misses the target. Red-first test in server/companySeoService.test.ts (503 -> 200); 56 tests across companySeoService/companySeoRoutes/companySeoRefresh pass, pnpm check passes. No schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/P0-company-seo-still-current.md."
+    },
+    {
+      "id": "DEPLOY-durable-object-scheduling",
+      "title": "Deploy: judge whether six minutes of Cloudflare container rollout is worth migrating off legacy container scheduling",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/DEPLOY-durable-object-scheduling.md",
+      "tier": 3,
+      "lane": "deploy-do-scheduling",
+      "branch": "agent/queue/deploy-do-scheduling",
+      "status": "todo",
+      "dependsOn": [],
+      "syncedTo": "D-1073",
+      "note": "Measured 22 Dec 2026 on run 50901398839: the deploy step is 8m14s, of which the image build is 1m53s (base image pull ~3s, pnpm install + build 9s, layer export 33s, five layers already in the registry) and the rest is rollout - the served sha flipped at elapsed 358s, one attempt inside the 360s ceiling, with the endpoint answering 200 on the OLD release for attempts 2 to 11. `wrangler deploy` prints DEPRECATED: Legacy container scheduling and points at Durable Object scheduling. Not attempted: it is a replacement application rather than a setting, so it needs its own evidence that the rollout time costs something. Every deploy already picks the newest green commit and every verification is content-based, so the cost today is latency, not correctness."
+    },
+    {
+      "id": "SEARCH-jobs-workday",
+      "title": "Workday adapter: read Accenture's India roles and the other Workday employers over their own JSON search endpoint",
+      "row": "LIVE-OCT22",
+      "packet": "docs/plans/SEARCH-jobs-workday.md",
+      "tier": 2,
+      "lane": "search-jobs-workday",
+      "branch": "agent/queue/search-jobs-workday",
+      "status": "todo",
+      "dependsOn": [],
+      "syncedTo": "D-1073",
+      "note": "Issue #4521. Accenture alone has 94 India-located design postings readable over plain HTTP (measured 22 Dec 2026, six pages of 20 for searchText design: 120 scanned, 90 India-located by my own read, total 2000 which is the board cap, not a count). The provider is behind Cloudflare and rate-limits a short window per client - six pages fine at 06:23, seven in a row earned a 429 at 07:01 - so the reader spaces requests per host and holds a per-sweep page budget. Order: Accenture end to end first (count against the portal, seeker page, a posting opening through to Accenture with its title and India location from the posting page's JSON-LD), then the five zero-job Workday employers each with its own robots read, then Expedia with its site name read from its own careers page."
     },
     {
       "id": "AGENT-ACT-verified-history",
