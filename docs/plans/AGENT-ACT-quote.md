@@ -137,4 +137,4 @@ or contracts.
 ## Status
 
 - Registered by CEO review (D-PENDING), 22 Dec 2026, main `bdc8d831f`; build pending.
-- `AGENT-ACT-quote`: in progress — DeepSeek V4.1 Flash 1214 · 7b97 — 2026-12-22 — branch agent/queue/agent-act-quote
+- `AGENT-ACT-quote`: in progress — DeepSeek V4.1 Flash 1214 · 7b97 — 2026-12-22 — branch agent/queue/agent-act-quote — added `GET /api/agent/v1/quote` (lookup scope, 60/min limiter, `url`/`catalogJobId`/`opportunityId`, banded or legacy quote via `deps.askQuote` wired to `previewBandedAskCost`/`getTokenWallet`/`bandedSalesEnabled`), `agentLegacyAskQuoteSchema`/`agentAskQuoteResponseSchema` and `AGENT_ERROR.quoteTarget`/`quoteUnavailable`; llms.txt and its pin updated; head a6f8323ae; pnpm check, 15 new tests, focused agent/quote/llms tests (135), token audit, migration lint, deploy triggers and build green; full suite had only load-timeout and macOS `/var` symlink failures unrelated to this change; landing held by red live release light 5 (D-212).
