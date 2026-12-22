@@ -5,7 +5,7 @@
 | Task / tier | `QUALITY-referrer-routes-identity` / Tier 2 |
 | Lane / branch | `quality-referrer-routes-identity` / `agent/queue/quality-referrer-routes-identity` |
 | Packet | `docs/plans/QUALITY-referrer-routes-identity.md` |
-| Checked | main `3d4472641`, D-PENDING |
+| Checked | main `3d4472641`, D-1079 |
 | Depends on | none |
 
 ## Why
