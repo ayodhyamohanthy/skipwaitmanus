@@ -7822,7 +7822,28 @@ export async function listAdminApprovalQueue(limit: number = 100) {
     const duplicateDomainCount = domain ? employerApplications.filter(other => other.id !== application.id && other.billingEmail.endsWith(`@${domain}`)).length : 0;
     items.push({ kind:"employer_application", id:application.id, status:application.status === "approved" ? "approved" : application.status === "rejected" || application.status === "revoked" ? "declined" : application.status === "pending" ? "pending" : "under_review", companyDomain:domain, createdAt:application.submittedAt, updatedAt:application.updatedAt, summary:`${application.companyName} employer access application`, meta:{ companyName:application.companyName, billingEmail:application.billingEmail, duplicatePersonCount, duplicateDomainCount, evidenceVersion:application.evidenceVersion, reviewDueAt:new Date(application.submittedAt.getTime()+24*60*60*1000) } });
   }
-  return items.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, safeLimit);
+  return capApprovalQueue(items, safeLimit);
+}
+
+const OPEN_APPROVAL_STATUSES = new Set<AdminApprovalQueueStatus>(["pending", "under_review", "requires_review"]);
+
+/**
+ * The queue's cap keeps one row of every kind before the newest rows fill the rest, so a busy
+ * queue trims each kind's own tail and never drops a whole kind. Without it, 250 newer seeker
+ * requests hide a long-pending employer application that is the one record waiting for a decision.
+ * A kind contributes its newest open row, or its newest row when nothing in it is open.
+ */
+export function capApprovalQueue<T extends { kind: string; status: string; updatedAt: Date }>(items: readonly T[], limit: number): T[] {
+  const sorted = [...items].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  if (sorted.length <= limit) return sorted;
+  const reserved = new Map<string, T>();
+  for (const item of sorted) {
+    const held = reserved.get(item.kind);
+    if (!held || (OPEN_APPROVAL_STATUSES.has(item.status as AdminApprovalQueueStatus) && !OPEN_APPROVAL_STATUSES.has(held.status as AdminApprovalQueueStatus))) reserved.set(item.kind, item);
+  }
+  const kept = new Set<T>(Array.from(reserved.values()).slice(0, limit));
+  for (const item of sorted) { if (kept.size >= limit) break; kept.add(item); }
+  return sorted.filter(item => kept.has(item));
 }
 
 export async function resolveAdminApproval(adminUserId: number, itemKind: AdminApprovalQueueKind, itemId: number, decision: "approved" | "rejected", note?: string) {
