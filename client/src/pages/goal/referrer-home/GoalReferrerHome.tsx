@@ -18,7 +18,7 @@ import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
@@ -238,7 +238,7 @@ export default function GoalReferrerHome() {
         <GoalIntro />
         <div className="mt-6 max-w-[640px]">
           <GoalNextStep reason="Sign in with your work email to review referral requests for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
           </GoalNextStep>
         </div>
       </main>

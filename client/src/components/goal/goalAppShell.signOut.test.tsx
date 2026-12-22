@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GoalAppShell } from "./GoalAppShell";
 
 const { state, signOut, clearPrivate } = vi.hoisted(() => ({
-  state: { signedIn: true },
+  state: { signedIn: true, path: "/explore" },
   signOut: vi.fn(),
   clearPrivate: vi.fn(),
 }));
@@ -23,7 +23,7 @@ vi.mock("@/hooks/useReferrerAccess", () => ({
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/lib/logoutPrivacy", () => ({ clearPrivateReferralBrowserData: clearPrivate }));
 vi.mock("wouter", () => ({
-  useLocation: () => ["/explore", () => undefined],
+  useLocation: () => [state.path, () => undefined],
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 
@@ -39,7 +39,7 @@ beforeEach(() => {
   signOut.mockReset(); signOut.mockResolvedValue(undefined);
   clearPrivate.mockReset(); clearPrivate.mockResolvedValue(undefined);
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.signedIn = true; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.signedIn = true; state.path = "/explore"; });
 
 describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
   it("opens the account menu with Sign out from the avatar", async () => {
@@ -77,6 +77,15 @@ describe("signed-out shell header (AUDIT-first-minute-polish, B8)", () => {
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);
     expect(signIn[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("routes the signed-out Sign in on a referrer surface through the employer-policy door", () => {
+    state.signedIn = false;
+    state.path = "/queue";
+    renderShell();
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    expect(signIn[0].getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
   });
 
   it("keeps the bell for a signed-in person", () => {
