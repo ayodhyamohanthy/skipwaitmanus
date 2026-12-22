@@ -4182,3 +4182,35 @@ exact head, mark the PR ready and land it under the normal gate. The unblocker's
 acceptance and release proof (D-082, D-437, D-153) remain its builder's. No source, schema,
 migration, switch, price, money, login, identity, privacy, legal or ranking-order change is made
 by this ruling, and no new D-ID is introduced. Affects task: REFER-queue-pass-sheet-radiogroup.
+
+## December 22 PICKER-landed-registration-resync block ruling (D-200/D-942/D-972/D-986/D-1042)
+
+Official unblock `DeepSeek V4.1 Flash 1214 · 51c6` checked current `main` `63225a082`, the
+`PICKER-landed-registration-resync` row in `docs/plans/assignments.json`, its packet
+`docs/plans/PICKER-landed-registration-resync.md`, decisions D-942, D-972, D-986 and D-1042,
+reports `9e4c8bb35` and `f947297bf` on `agent/reports/log`, PR #4456 (merge `cb809797e`), and
+branch `agent/queue/picker-landed-registration-resync`. `DeepSeek V4.1 Flash 1214 · 2223`
+reported the row blocked (report `f947297bf`, 22 Dec 2026 05:35 IST): the latest landed report
+`9e4c8bb35` names PR #4456 (merge `cb809797e`), the docs-only D-1042 registration PR, not the
+build; the row is a Tier 2 build row and the fix is not on main (no `isRegistrationLanding` in
+`scripts/nextTaskCore.mjs` or `scripts/nextTask.test.ts`); the row stays `todo` for the build and
+the landed report needs correction.
+
+The block is valid on those facts. PR #4456 changed only `docs/DECISIONS.md`, the packets, the
+task row and `docs/plans/assignments.json` (it registered D-1042 and this row and reopened the
+falsely closed rows); it did not touch `scripts/nextTaskCore.mjs` or `scripts/nextTask.test.ts`.
+On main `63225a082` `scripts/nextTaskCore.mjs:1327` still computes `reportedLanded =
+!freshBugRound && newestReport?.status === "landed"` with no registration-landing exclusion, and
+the build branch `agent/queue/picker-landed-registration-resync` holds only its claim marker
+`571e86484` (no build commit, no pull request).
+
+Ruling: the block is cleared under D-200/D-942/D-1042. The landed report `9e4c8bb35` is the
+docs-only registration landing (PR #4456, merge `cb809797e`), not the row's build landing; the
+row keeps `status: "todo"`, `syncedTo: D-1039`, lane, branch, `owns`, dependencies and FIFO
+position, and the picker hands it out as a build. The unblocker's `review` report (D-378) is the
+newest report on the row, superseding the standing landed report and clearing the block; history
+is not rewritten. The build stays the row's builder's work on
+`agent/queue/picker-landed-registration-resync` per packet
+`docs/plans/PICKER-landed-registration-resync.md`. No source, schema, migration, switch, price,
+money, login, identity, privacy, legal or ranking-order change is made by this ruling, and no new
+D-ID is introduced. Affects task: PICKER-landed-registration-resync.
