@@ -35,6 +35,26 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     status: "verified",
   },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
+  // JOBS-sitemap (owner, 22 Dec 2026): two SuccessFactors Career Site Builder sites whose JSON endpoint sits on a
+  // robots-disallowed path. Their sitemaps are the permitted surface, so the source is the host and the reader walks
+  // /sitemap.xml then the /job/ pages. The rows go in with the reader; the company pages stay honestly empty until a
+  // sweep has actually produced rows.
+  {
+    companySlug: "wipro",
+    provider: "sitemap",
+    boardToken: "careers.wipro.com",
+    evidenceUrl: "https://careers.wipro.com/sitemap.xml",
+    verifiedAt: "2026-12-22T13:20:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "hcltech",
+    provider: "sitemap",
+    boardToken: "careers.hcltech.com",
+    evidenceUrl: "https://careers.hcltech.com/sitemap.xml",
+    verifiedAt: "2026-12-22T13:20:00.000Z",
+    status: "verified",
+  },
   {
     companySlug: "stripe",
     provider: "greenhouse",

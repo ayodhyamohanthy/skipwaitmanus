@@ -122,6 +122,13 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
     // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): the token is the company identifier SmartRecruiters
     // uses in its own URLs, and its public board is that company's page on jobs.smartrecruiters.com.
     case "smartrecruiters": return [`https://jobs.smartrecruiters.com/${t}`];
+    // JOBS-sitemap (owner, 22 Dec 2026): the token is the host, and the board a reader proves itself against is that
+    // host's own sitemap.
+    case "sitemap": {
+      const host = token.toLowerCase();
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
+      return [`https://${host}/sitemap.xml`];
+    }
   }
 }
 

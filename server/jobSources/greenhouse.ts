@@ -185,7 +185,9 @@ export async function fetchJobBoard(
 ): Promise<FetchJobBoardResult> {
   // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
   // so its token - the tenant host - is what the admission is asked about.
-  if (!isSourceAdmitted(source.provider, source.provider === "successfactors" ? source.boardToken : undefined)) {
+  // JOBS-sitemap and SEARCH-jobs-workday: their permission is per host too, so the token is what is asked about.
+  const tenantKey = ["successfactors", "workday", "sitemap"].includes(source.provider) ? source.boardToken : undefined;
+  if (!isSourceAdmitted(source.provider, tenantKey)) {
     return { ok: false, reason: "invalid_input" };
   }
   if (source.provider === "successfactors") {
@@ -195,6 +197,10 @@ export async function fetchJobBoard(
   if (source.provider === "workday") {
     const { fetchWorkdayJobBoard } = await import("./workday");
     return fetchWorkdayJobBoard(source, opts);
+  }
+  if (source.provider === "sitemap") {
+    const { fetchSitemapJobBoard } = await import("./sitemapJobs");
+    return fetchSitemapJobBoard(source, opts);
   }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
