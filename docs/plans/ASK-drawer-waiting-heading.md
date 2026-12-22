@@ -96,4 +96,4 @@ dependency, price, money, login, identity, privacy, legal-text or ranking-order 
 
 ## Status
 
-- ASK-drawer-waiting-heading: todo — registered by CEO review (D-PENDING), 2026-12-22.
+- ASK-drawer-waiting-heading: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-22 — branch agent/queue/ask-drawer-waiting-heading.
