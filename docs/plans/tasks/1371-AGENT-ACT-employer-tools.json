@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-employer-tools",
+  "title": "An agent acting for a signed-in employer cannot read the employer account, anonymized talent list, opportunities or spend history: the /api/employer/* read routes are session-only and the agent API has no employer route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-employer-tools.md",
+  "tier": 2,
+  "lane": "agent-act-employer-tools",
+  "branch": "agent/queue/agent-act-employer-tools",
+  "status": "todo",
+  "syncedTo": "D-1078",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/seekerAgents.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/seekerAgentEmployerTools.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-employer-tools.md",
+    "docs/plans/tasks/1371-AGENT-ACT-employer-tools.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, board's red, blocked and re-sync rows focus; D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 22 Dec 2026 (main 6bc9aa234, live web/API 62eec4c47) with a well-formed unusable swa_ grant bearer: GET https://skipwait.me/employer answers 200; GET /api/employer/account, /api/employer/talent, /api/employer/opportunities and /api/employer/spend-history each answer 401 {\"error\":\"Sign in to use the employer tools\"} (session-only routes ignore the grant bearer); GET /api/agent/v1/employer/account and /api/agent/v1/employer/talent answer 404 {\"error\":\"Not found\"}; control GET /api/agent/v1/requests answers 401 {\"error\":\"This agent key is not valid\"}. Code read (main 6bc9aa234): server/employerRoutes.ts:100 GET /api/employer/account, :136 GET /api/employer/talent, :205 GET /api/employer/opportunities, :214 GET /api/employer/spend-history, requireIdentity 401 at :68-72 and requireEmployer 403 at :74-80 (isEmployer = profiles.accountType employer and approvalStatus approved, server/db.ts:7901-7905); client/src/components/employer/employerData.ts:47,64-65 reads the same routes; client/src/pages/goal/employer/EmployerGoalFrame.tsx:12-15 is the employer nav; client/src/components/AccountMenu.tsx:131-157 shows the Employer dashboard entry to employer accounts; server/seekerAgentRoutes.ts has 106 /api/agent/v1/* route registrations and none for employer tools; shared/seekerAgents.ts has no employer schema or error (AGENT_ERROR at :748); server/seekerAgentDeps.ts has no employer dep; client/public/llms.txt never mentions the employer tools. No open row or PR covers it (board and open PRs checked 22 Dec 2026). Fix per packet docs/plans/AGENT-ACT-employer-tools.md: add read-only GET /api/agent/v1/employer/account, /employer/talent, /employer/opportunities and /employer/spend-history on the existing grant surface (any live grant; employer-only 403 Employer access is required for talent/opportunities/spend; account returns { account: null } for a non-employer), strict shared schemas and AGENT_ERROR entries, the employerTools dep wired to the same store functions the person routes use, red-first server/seekerAgentEmployerTools.test.ts, llms.txt rules and pins; unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay person-only. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/AGENT-ACT-employer-tools.md."
+}
