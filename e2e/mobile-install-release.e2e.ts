@@ -136,7 +136,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
   await searchBox(page).fill(companyName);
-  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
   await expect(find).not.toHaveAttribute("aria-disabled", "true");
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
