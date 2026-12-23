@@ -28897,7 +28897,7 @@
       "id": "SEARCH-api-paging",
       "title": "The public search API stops at 20 job hits: /api/search answers 20 jobs with no total, nextOffset or offset (400 Invalid search) and MCP search_referrals 10 jobs with no total and refuses offset, while /api/jobs/results pages 50 with total and nextOffset",
       "lane": "search-api-paging",
-      "branch": "agent/queue/search-api-paging",
+      "branch": "agent/queue/search-api-paging-repair",
       "owns": [
         "shared/search.ts",
         "server/search.ts",

@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Task / tier | `SEARCH-api-paging` / Tier 2 |
-| Lane / branch | `search-api-paging` / `agent/queue/search-api-paging` |
+| Lane / branch | `search-api-paging` / `agent/queue/search-api-paging-repair` |
 | Depends on | none (shares the search files with the todo search rows, D-748) |
-| Tracked issue | [#3396](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3396) (open; the search box's 20-job cap, paged on `/explore` by D-639) |
+| Tracked issue | [#3396](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3396) (closed 2026-12-22 for `/explore` UI paging, D-639) |
 | Checked | main `ad87dff45` (live API and MCP read 2026-12-19), D-748 |
 
 ## Why
@@ -50,7 +50,7 @@ Source on main `ad87dff45`:
 - `client/src/pages/explore/UniversalSearchResults.tsx:86-92` — the search box shows the first 20 and opens
   the `/explore` paged list (D-639) through `/api/jobs/results`.
 
-Issue #3396 (open) reports the search box's 20-job cap. D-612 and D-639 paged `/jobs` and `/explore`
+Issue #3396 (open on 19 Dec) reports the search box's 20-job cap. D-612 and D-639 paged `/jobs` and `/explore`
 through `/api/jobs/results`; `/api/search` itself and the public MCP remain first-page-only. No open row or
 pull request covers paging on `/api/search`: `SEARCH-universal` (todo) owns `shared/search.ts`,
 `server/search.ts` and `server/searchRoutes.ts` for the one-box contract, and no row names `offset`, `total`
@@ -152,6 +152,38 @@ identity, privacy, legal, matching, ranking order or `/explore`/`/jobs` change.
 - D-612, D-639, D-394, D-441, D-500, D-589, D-434, D-200, D-085.
 
 ## Status
+
+**SEARCH-api-paging: todo — GPT-6.3 Astra (Xingchi 5) · c867 — 2026-12-23.** Starting without an offset
+can skip one job and repeat another. [#3638](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3638)
+merged as `ff04ab76f` from `agent/queue/search-api-paging` on 19 Dec; head `5e82756be` passed
+[CI 50490479203](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50490479203). The new
+queue branch lets the picker assign the repair instead of verifying #3638 again (D-986, D-1129).
+
+Live curl checks on `skipwait.me`, 23 Dec UTC (API `c81901947`, web `21e3717c3`, catalog `updatedAt` `15:00:25Z`):
+
+- **Three paired checks, 15:53:53.983–15:54:18.810.** Compare `GET /api/search?q=engineer` with and without
+  `&offset=0`: 9/20 positions matched (19 common IDs). For `POST /api/mcp/public` → `search_referrals`
+  with `query: "engineer"` and no filters, 9/10 application URLs matched. Both first differed at job 10.
+  REST plain → 20 and MCP plain → 10 each repeated one job and missed one compared with explicit
+  offsets 0 → 20 and 0 → 10 respectively. Neither explicit pair had duplicates.
+- **Three broader checks, 15:48–15:50.** REST returned 13,099 matches, 20 jobs each at offsets 0 and 20,
+  now 20 at 11700 (`nextOffset: 11720`) and 19 at 13080 (`nextOffset: null`). MCP advanced by 10 both
+  unfiltered (13,099) and with `workMode: "remote"` (1,449); both last pages returned 9 jobs and null.
+  Plain REST and unfiltered MCP omitted paging keys; REST `updatedAt` is from D-755. Published `/llms.txt`
+  and `tools/list` described paging correctly.
+
+**Separate observation:** Three more GETs (plain, 0, 20) had the same catalog timestamp. During this
+one comparison, outside the stable samples, API `0c6b6f448` reported `503 validating`. The title of
+missing job `638677` began with a space (`U+0020`). Job `506779` was 20th on plain and first at offset 20.
+Include a leading-space title in the regression fixture; the live observations do not establish the cause.
+
+Local Vitest on `b28ffd848` (includes `c07ebd1b2`): 2,266/2,266 tests passed across 13 search suites;
+`nextTask` and `llmsTxt` had 265 passes, 1 existing skip. These checks did not catch the live mismatch.
+
+**Before closing:** test both actual readers in `server/search.ts` (plain: 100 candidates; SQL: 20-job page).
+Require identical ordered first pages and no missed or repeated jobs across both REST and MCP transitions.
+
+### Previous checkpoints
 
 - SEARCH-api-paging: in progress — new-provider-18/deepseekv4.1-flash-1214 · 919c (takeover from Kimi k3.1 pro · 2393), 2026-12-19 — offset/total/nextOffset on `/api/search` and MCP `search_referrals` with a bounded SQL page read and count; SQL rank order verified against the JS ranking on local MySQL 8 (3,087 rank checks, 98 query/location page-order cases); unverified: full gate, PR, live check.
 - SEARCH-api-paging: todo — registered by CEO review (D-748), 2026-12-19.
