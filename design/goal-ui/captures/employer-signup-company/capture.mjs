@@ -2,7 +2,7 @@
 // with the directory picker. Fixture-only HTTP boundary, in the same shape as the
 // other goal captures: `pnpm build && node design/goal-ui/captures/employer-signup-company/capture.mjs`.
 // Never signs in, never writes, never reaches a real server.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import express from "express";
 import { chromium } from "playwright/test";
@@ -33,7 +33,11 @@ const signedIn = {
 
 const app = express();
 app.use(express.static(dist));
-app.get("*", (_request, response) => response.sendFile(resolve(dist, "index.html")));
+// The shell is read once at startup, not per request: this is a loopback fixture server for a capture, and a
+// handler that touches the file system is exactly the shape CodeQL reports as an unrate-limited fs access. The
+// bytes served are the same; only the read moved out of the request path.
+const shell = readFileSync(resolve(dist, "index.html"));
+app.get("*", (_request, response) => response.type("html").send(shell));
 const server = app.listen(4321, "127.0.0.1");
 await new Promise(done => server.once("listening", done));
 
