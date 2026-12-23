@@ -1136,7 +1136,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
   const tables = {
     canonicalPeople, companies, companyDomains, profiles, users, userBlocks,
     referrerSearchConsents, referrerSearchExclusions, referrerSearchCardGrants,
-    referrerSearchDailyCounts, referrerSearchInterests, catalogJobs,
+    referrerSearchDailyCounts, referrerSearchInterests, referrerSearchTargets, catalogJobs,
     referrerFastTrackLinks, notifications,
   } as const;
   const toConsent = (row: typeof referrerSearchConsents.$inferSelect): ReferrerSearchConsentRecord => ({
