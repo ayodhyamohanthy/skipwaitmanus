@@ -32,6 +32,7 @@ import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
 import type { SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
+import { buildJobsResultsSearch, jobsResultsQuerySchema } from "@shared/jobsResults";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
@@ -300,6 +301,18 @@ export default function Explore() {
   };
   const findCompany = () => {
     if (!query.trim()) return;
+    // SPEC-first-ask A: a job-title answer sends the person to the roles they asked for, carrying the
+    // same words and place, instead of opening a drawer for whichever company the first hit named.
+    // A pasted job link keeps its drawer (checked here), and a company name keeps its door below.
+    if (jobTitleAnswer && !companySearch.jobLink && commitJobs.length > 0) {
+      const place = location.trim();
+      // buildJobsResultsSearch returns the query string only, so the /jobs path is added here. The filter
+      // goes through the schema rather than a hand-written literal: the schema is the only thing that
+      // knows every default the results page expects, and its parsed output is the type the builder takes.
+      const filters = jobsResultsQuerySchema.parse(place ? { q: query.trim(), loc: place } : { q: query.trim() });
+      navigate(`/jobs${buildJobsResultsSearch(filters)}`);
+      return;
+    }
     if (universalCommit) {
       if (universalCommit.url) openJobLink(universalCommit.slug, universalCommit.url);
       else selectCompany(universalCommit.slug);
@@ -411,6 +424,9 @@ export default function Explore() {
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
+        {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
+            city, or the search arrives with its own answer buried under another question. */}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
@@ -466,7 +482,9 @@ export default function Explore() {
                   }
                   onClick={findCompany}
                 >
-                  {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+                  {/* The label follows the destination, not what happens to be on screen: a title answer goes
+                      to /jobs even when a company suggestion sits beside it, so it says "Find a job" there too. */}
+                  {jobTitleAnswer || (typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink) ? "Find a job" : "Find your company"}
                 </GoalButton>
               </div>
             ) : null}
@@ -494,7 +512,6 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
             and any results it returned, so they can never sit over the search, the commit or a result. */}
         {phone ? <CookieConsent variant="inline" /> : null}

@@ -55,7 +55,7 @@ import { VOUCH_EVIDENCE_ENABLED } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError } from "./vouchEvidenceStore";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
-import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, companySlugFromDomain } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
 import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, isWorkEmailDomain, resolveAskJobContext } from "./db";
@@ -1433,7 +1433,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const link = await deps.getOrCreateReferrerFastTrackLink(identity.account.id);
       const origin = publicOutboundOrigin(req);
       const url = `${origin}/fast/${encodeURIComponent(link.linkCode)}`;
-      const vanityUrl = `${origin}/refer/${encodeURIComponent(link.companyDomain.split(".")[0] || link.companyDomain)}/${encodeURIComponent(link.vanityAlias)}`;
+      const vanityUrl = `${origin}/refer/${encodeURIComponent(companySlugFromDomain(link.companyDomain))}/${encodeURIComponent(link.vanityAlias)}`;
       record({ actorUserId: identity.account.id, action: "referrer_fast_track.link_accessed", outcome: "success", resourceType: "referrer_fast_track", companyDomain: link.companyDomain, metadata: { active: link.isActive } });
       res.set("Cache-Control", "private, no-store");
       // D-089.server (§4.6): the screen name the referrer chose, only while the switch is on.

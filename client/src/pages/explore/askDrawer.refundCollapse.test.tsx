@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// FIRSTVISIT-drafts-keep (packet §2.26): on the phone request sheet the long refund paragraph collapses
-// to one line plus a link to the refund policy, leaving the form more room; desktop keeps the full copy.
+// SPEC-first-ask C: the paragraph that used to collapse on phones (FIRSTVISIT-drafts-keep, packet §2.26)
+// is gone. Above Send there is now one sentence about price and one link to /help#charging, the same at
+// both widths, and the four conditionals it carried live on that help section instead.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -28,23 +29,24 @@ function renderDrawer() {
 
 afterEach(() => cleanup());
 
-describe("phone request sheet refund paragraph (Refs #2.26)", () => {
-  it("shows the whole refund rule on phones beside a Refund policy link while desktop keeps the full paragraph", () => {
+describe("charge sentence above Send (SPEC-first-ask C)", () => {
+  it("shows one sentence and one link at both widths, and not the old conditional paragraph", () => {
     const { container } = renderDrawer();
     const drawer = screen.getByTestId("goal-drawer");
-    const link = within(drawer).getByRole("link", { name: "Refund policy" });
-    expect(link.getAttribute("href")).toBe("/refunds");
-    const phoneLine = link.parentElement as HTMLElement;
-    expect(phoneLine.className).toContain("gdesk:hidden");
-    expect(phoneLine.className).toMatch(/flex/);
-    const sentence = phoneLine.querySelector("span") as HTMLElement;
-    expect(sentence.textContent).toContain("Refunded if you withdraw before pickup; after pickup it stays charged.");
-    expect(sentence.className).not.toContain("truncate");
-    expect(link.className).toContain("shrink-0");
-    const full = within(drawer).getByText(COST_DETAIL);
-    expect(full.className).toContain("hidden");
-    expect(full.className).toContain("gdesk:block");
-    expect(phoneLine.querySelector(".truncate")).toBeNull();
-    expect(container.querySelectorAll('a[href="/refunds"]')).toHaveLength(1);
+    const charge = screen.getByTestId("goal-ask-charge");
+    // No count: the allowance is a monthly figure and would be false past the first ask of the month.
+    expect(charge.textContent).not.toMatch(/of your \d+ free asks/);
+    expect(charge.textContent).toContain("You are charged only when a verified employee can see your request");
+    expect(charge.textContent).toContain("you get it back if you withdraw before someone picks it up");
+    // One paragraph for every width: the phone-only and desktop-only pair is what this test used to pin.
+    expect(charge.className).not.toContain("hidden");
+    expect(charge.className).not.toContain("gdesk:hidden");
+    expect(charge.className).not.toContain("gdesk:block");
+    const link = within(charge).getByRole("link", { name: "How charging works" });
+    expect(link.getAttribute("href")).toBe("/help#charging");
+    // The four-conditional paragraph is gone, and with it the Refund policy link the sheet used to carry.
+    expect(within(drawer).queryByText(COST_DETAIL)).toBeNull();
+    expect(container.querySelectorAll('a[href="/refunds"]')).toHaveLength(0);
+    expect(container.querySelectorAll('a[href="/help#charging"]')).toHaveLength(1);
   });
 });
