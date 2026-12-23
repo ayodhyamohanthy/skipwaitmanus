@@ -35675,7 +35675,7 @@
       "tier": 2,
       "lane": "agent-act-quote",
       "branch": "agent/queue/agent-act-quote",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1080",
       "dependsOn": [],
       "epic": "ROADMAP",
