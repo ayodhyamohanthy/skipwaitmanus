@@ -113,9 +113,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # BUILD-INFO-stamp + DEPLOY-flag-source (23 Dec 2026). Two facts, learned the hard way this morning:
+      #
+      # 1. A `VITE_*` change takes effect on the next deploy after this file lands on main, whatever source sha
+      #    that deploy ships. The source tree is checked out at the resolved target sha, but this env block is the
+      #    workflow file of the RUN, which for workflow_run and workflow_dispatch events is main's version at run
+      #    time. So an old source can ship with new flags, and the workflow file at the deployed sha is not
+      #    evidence of what shipped. That is how the live site served a Group Plan buyer surface from a commit
+      #    whose own copy of this file said the switch was off.
+      # 2. So the build records what it actually saw: scripts/writeBuildInfo.mjs runs in this same step, inherits
+      #    this exact env, and writes dist/public/build-info.json, which Pages serves at /build-info.json.
+      #    Anyone can `curl https://skipwait.me/build-info.json` and read the target sha, the run, and every
+      #    VITE_* value this build was given. Never reconstruct that from the workflow file.
       - name: Build web app
-        run: pnpm build
+        run: |
+          pnpm build
+          node scripts/writeBuildInfo.mjs
         env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
           VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
