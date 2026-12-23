@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskDrawer, type AskDrawerProps } from "./AskDrawer";
-import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
 
 // SEEKER-wait-expectation (D-438) ships the answer-time switch on; this sheet test isolates the refund paragraph from its optional read.
 vi.mock("@shared/companyResponseTime", async importOriginal => ({
@@ -35,7 +34,8 @@ describe("charge sentence above Send (SPEC-first-ask C)", () => {
     const { container } = renderDrawer();
     const drawer = screen.getByTestId("goal-drawer");
     const charge = screen.getByTestId("goal-ask-charge");
-    expect(charge.textContent).toContain(`${FREE_ASKS_PER_MONTH} free asks`);
+    // No count: the allowance is a monthly figure and would be false past the first ask of the month.
+    expect(charge.textContent).not.toMatch(/of your \d+ free asks/);
     expect(charge.textContent).toContain("You are charged only when a verified employee can see your request");
     expect(charge.textContent).toContain("you get it back if you withdraw before they pick it up");
     // One paragraph for every width: the phone-only and desktop-only pair is what this test used to pin.

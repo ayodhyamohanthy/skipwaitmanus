@@ -65,11 +65,15 @@ export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use
 /**
  * SPEC-first-ask C: the one sentence about price above Send, the same in every case. The edge cases
  * (when the charge comes back, what is not refunded) live on /help#charging behind the link, so the
- * moment of commitment carries one sentence instead of a paragraph of conditions. The count comes
- * from the Free plan, never a literal.
+ * moment of commitment carries one sentence instead of a paragraph of conditions.
+ *
+ * It carries no count on purpose. The allowance is a monthly figure, so "1 of your 3 free asks" would
+ * be false for anyone past their first ask of the month; the true number is the balance, and the cost
+ * line immediately above this sentence already states it ("Uses 1 from your balance of 2"). A sentence
+ * about money must not contain a number that is not the number true at that moment, and one that only
+ * makes sense in states where it is not shown is the wrong sentence. Do not add the count back.
  */
-export const askChargeSentence = (cost = 1): string =>
-  `${Math.max(1, Math.round(cost))} of your ${FREE_ASKS_PER_MONTH} free asks. You are charged only when a verified employee can see your request, and you get it back if you withdraw before they pick it up.`;
+export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employee can see your request, and you get it back if you withdraw before they pick it up.";
 
 /** The shortest referrer fact, for chips and footers. */
 export const REFERRERS_NEVER_PAID = "Referrers are never paid.";
