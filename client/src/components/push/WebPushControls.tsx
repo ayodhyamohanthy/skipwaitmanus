@@ -4,7 +4,7 @@
 // explicit tap and browser permission alone never counts as saved consent.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/auth";
-import { InlineError, Row, Section } from "@/pages/goal/settings/settingsParts";
+import { InlineError, Section } from "@/pages/goal/settings/settingsParts";
 import { INSTALL_SUCCESS_EVENT } from "@/lib/appBadge";
 import { trackClarityEvent } from "@/lib/clarity";
 import {
@@ -224,14 +224,16 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
   const zoneChoices = timeZoneChoices(timeZone);
   return (
     <Section title="Updates on this device">
-      <Row
-        label="Updates on this device"
-        hint="Get a notification when a referrer answers or someone asks for a referral. At most one a day, quiet at night."
-      >
-        {enabled
-          ? <ActionButton busy={busy} blocked={!online} onClick={() => { void disable(); }}>Turn off notifications</ActionButton>
-          : <ActionButton busy={busy} blocked={!online} onClick={() => { void enable(); }}>Turn on notifications</ActionButton>}
-      </Row>
+      {/* The section heading is the only label: repeating it as the row's own title read as an
+          unfinished page (23 Dec 2026). The row starts with what the control does. */}
+      <div className="flex min-h-14 items-center justify-between gap-4 border-b border-g-hairline py-3 last:border-0">
+        <p className="min-w-0 text-pretty text-g-meta text-g-ink-2">Get a notification when a referrer answers or someone asks for a referral. At most one a day, quiet at night.</p>
+        <span className="shrink-0">
+          {enabled
+            ? <ActionButton busy={busy} blocked={!online} onClick={() => { void disable(); }}>Turn off notifications</ActionButton>
+            : <ActionButton busy={busy} blocked={!online} onClick={() => { void enable(); }}>Turn on notifications</ActionButton>}
+        </span>
+      </div>
       {!online ? <p className="mt-2 text-g-meta text-g-ink-3">{OFFLINE_REASON}</p> : null}
       {enabled && blockedPermission ? <p className="mt-2 text-g-meta text-g-ink-2">{BLOCKED_MESSAGE} You can still turn notifications off for this account here.</p> : null}
       {enabled ? (
