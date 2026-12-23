@@ -7,6 +7,8 @@
 // the in-session step-up; a verified referrer gets a real next step.
 import { Suspense, type ReactNode } from "react";
 import { Link } from "wouter";
+import { QuietBoundary } from "@/components/app-states/QuietBoundary";
+import { GoalErrorState } from "@/components/goal/GoalStates";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -27,9 +29,13 @@ const normalizeDomain = (value: string | null | undefined): string => (value ?? 
 export function ReferrerVerifyLink({ children, companyDomain, className, onClick }: ReferrerVerifyLinkProps) {
   const access = useReferrerAccess();
   if (access.status === "code_required") return (
-    <Suspense fallback={<span className={className}>{children}</span>}>
-      <GoalWorkEmailStepUp access={access.access} />
-    </Suspense>
+    <QuietBoundary name="referrer-work-email-step-up" fallback={
+      <GoalErrorState title="We couldn’t load work email verification" retry={{ label: "Reload page", onClick: () => window.location.reload() }} />
+    }>
+      <Suspense fallback={<span className={className}>{children}</span>}>
+        <GoalWorkEmailStepUp access={access.access} />
+      </Suspense>
+    </QuietBoundary>
   );
   if (access.status === "checking") return <span className={className}>{children}</span>;
   if (access.status === "unverified") {

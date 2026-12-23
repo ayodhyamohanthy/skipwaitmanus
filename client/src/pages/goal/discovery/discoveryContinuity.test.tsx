@@ -4,20 +4,17 @@
 import React from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setMobileAppShellForTests } from "@shared/mobileApp";
-import { DiscoveryFrame } from "./DiscoveryFrame";
+let setMobileAppShellForTests: typeof import("@shared/mobileApp").setMobileAppShellForTests;
+let DiscoveryFrame: typeof import("./DiscoveryFrame").DiscoveryFrame;
 
-const state = vi.hoisted(() => ({ signedIn: false, nudgeLoaded: false }));
+const state = vi.hoisted(() => ({ signedIn: false, nudgeLoaded: false, captureError: vi.fn() }));
+vi.mock("@/lib/sentry", () => ({ captureClientError: state.captureError }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, userId: state.signedIn ? "12" : null, getToken: async () => "tok" }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "verified" }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
 vi.mock("@/components/goal/GoalLanguagePicker", () => ({ GoalLanguagePicker: () => null }));
 vi.mock("@/components/goal/GoalLanguageConsent", () => ({ GoalLanguageConsent: () => null }));
-vi.mock("@/components/continuity/ReferrerFindNudge", () => {
-  state.nudgeLoaded = true;
-  return { ReferrerFindNudge: () => <div data-testid="find-nudge" /> };
-});
 
 function phone(matches: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width") ? matches : !matches, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -26,8 +23,28 @@ const frame = (current: "/jobs" | "/wall") => (
   <DiscoveryFrame screen="job-explorer" page="discovery-jobs" current={current}><p>Job list</p></DiscoveryFrame>
 );
 
-beforeEach(() => { state.signedIn = true; phone(false); window.history.replaceState(null, "", "/jobs"); });
-afterEach(() => { cleanup(); setMobileAppShellForTests(null); vi.unstubAllGlobals(); });
+beforeEach(async () => {
+  // React.lazy caches both success and rejection; give each case a fresh import and mock factory.
+  vi.resetModules();
+  state.signedIn = true;
+  state.nudgeLoaded = false;
+  state.captureError.mockClear();
+  phone(false);
+  window.history.replaceState(null, "", "/jobs");
+  vi.doMock("@/components/continuity/ReferrerFindNudge", () => {
+    state.nudgeLoaded = true;
+    return { ReferrerFindNudge: () => <div data-testid="find-nudge" /> };
+  });
+  ({ setMobileAppShellForTests } = await import("@shared/mobileApp"));
+  ({ DiscoveryFrame } = await import("./DiscoveryFrame"));
+});
+afterEach(() => {
+  cleanup();
+  setMobileAppShellForTests(null);
+  vi.doUnmock("@/components/continuity/ReferrerFindNudge");
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("DiscoveryFrame Find continuity mount (D-057-referrer-continuity.find)", () => {
   it("keeps /jobs usable while the nudge loads after sign-in and lets it handle sign-out", async () => {
@@ -51,6 +68,19 @@ describe("DiscoveryFrame Find continuity mount (D-057-referrer-continuity.find)"
     render(frame("/jobs"));
     expect(await screen.findAllByTestId("find-nudge")).toHaveLength(1);
     expect(screen.getByText("Job list")).toBeTruthy();
+  });
+
+  it("keeps the same jobs visible when the lazy nudge fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("Nudge module unavailable");
+    vi.doMock("@/components/continuity/ReferrerFindNudge", () => ({ get ReferrerFindNudge() { throw failure; } }));
+    render(frame("/jobs"));
+    const body = screen.getByText("Job list");
+    await act(() => vi.dynamicImportSettled());
+    expect(state.captureError).toHaveBeenCalledWith(failure, expect.objectContaining({ boundary: "referrer-find-nudge" }));
+    expect(screen.getByText("Job list")).toBe(body);
+    expect(screen.getByRole("main").contains(body)).toBe(true);
+    expect(screen.queryByTestId("find-nudge")).toBeNull();
   });
 
   it("mounts the nudge once on /jobs phone with the app shell (never twice through the shell)", async () => {

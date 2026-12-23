@@ -7,10 +7,11 @@
 // the in-session step-up, and a verified referrer gets a real next step.
 import React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { ReferrerVerifyLink } from "./ReferrerVerifyLink";
+
+let ReferrerVerifyLink: typeof import("./ReferrerVerifyLink").ReferrerVerifyLink;
 
 const state = vi.hoisted(() => ({
   access: { status: "signed-out" } as unknown as ReferrerAccessState,
@@ -18,12 +19,6 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => state.access }));
-vi.mock("@/components/goal/GoalWorkEmailStepUp", () => {
-  state.stepUpImportedFor(state.access.status);
-  return {
-    GoalWorkEmailStepUp: ({ access }: { access: { domain?: string } }) => <div data-testid="step-up">Step up {access.domain}</div>,
-  };
-});
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
@@ -36,8 +31,24 @@ const renderLink = (props: { companyDomain?: string | null; onClick?: () => void
   <ReferrerVerifyLink companyDomain={props.companyDomain} onClick={props.onClick}>Verify your work email</ReferrerVerifyLink>,
 );
 
+beforeEach(async () => {
+  // Neither a cached lazy result nor an earlier mock import should satisfy the next case.
+  vi.resetModules();
+  state.stepUpImportedFor.mockClear();
+  vi.doMock("@/components/goal/GoalWorkEmailStepUp", () => {
+    state.stepUpImportedFor(state.access.status);
+    return {
+      GoalWorkEmailStepUp: ({ access }: { access: { domain?: string } }) => <div data-testid="step-up">Step up {access.domain}</div>,
+    };
+  });
+  ({ ReferrerVerifyLink } = await import("./ReferrerVerifyLink"));
+});
+
 afterEach(() => {
   cleanup();
+  vi.doUnmock("@/components/goal/GoalWorkEmailStepUp");
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   state.access = { status: "signed-out" } as unknown as ReferrerAccessState;
 });
 
@@ -68,6 +79,27 @@ describe("ReferrerVerifyLink", () => {
     expect((await screen.findByTestId("step-up")).textContent).toContain("acme.com");
     expect(state.stepUpImportedFor).toHaveBeenCalledWith("code_required");
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("offers only an in-session reload if the required step-up fails to load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.doMock("@/components/goal/GoalWorkEmailStepUp", () => ({
+      get GoalWorkEmailStepUp() { throw new Error("Step-up module unavailable"); },
+    }));
+    const reload = vi.fn();
+    const onClick = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    state.access = { status: "code_required", access: access({ codeRequired: true }) };
+    const { container } = renderLink({ companyDomain: "acme.com", onClick });
+    expect(container.querySelector("a")).toBeNull();
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.getByRole("alert").textContent).toContain("work email verification");
+    expect(screen.queryByTestId("step-up")).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reload page" }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it("shows plain text while the verdict is checking", () => {

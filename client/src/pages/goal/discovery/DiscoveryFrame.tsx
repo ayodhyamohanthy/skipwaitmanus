@@ -7,6 +7,7 @@
 // the second "Sign in" the scorecard found on mobile /jobs.
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
+import { QuietBoundary } from "@/components/app-states/QuietBoundary";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { PUBLIC_NAV_LINKS, PublicHeader, type PublicNavLink } from "@/components/nav/PublicNav";
 import { usePhoneAppShell } from "@/components/goal/mobileAppShell";
@@ -34,7 +35,11 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
   useEffect(() => {
     if (isLoaded && isSignedIn) setLoadNudge(true);
   }, [isLoaded, isSignedIn]);
-  const nudge = loadNudge ? <Suspense fallback={null}><ReferrerFindNudge /></Suspense> : null;
+  const nudge = loadNudge ? (
+    <QuietBoundary name="referrer-find-nudge">
+      <Suspense fallback={null}><ReferrerFindNudge /></Suspense>
+    </QuietBoundary>
+  ) : null;
   if (appShell) {
     return (
       <GoalAppShell active="find" pageTitle="Roles">
