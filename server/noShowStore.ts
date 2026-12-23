@@ -40,9 +40,24 @@ function toCallRow(row: typeof referralCalls.$inferSelect, request: { jobSeekerI
   };
 }
 
-export async function createNoShowStore(): Promise<NoShowStore> {
-  const db = await getDb();
+/** The levers the store borrows from the rest of the server. Injectable so an end-to-end test can
+ *  run the real SQL against a real database without standing up the whole moderation machinery; the
+ *  defaults are exactly what production uses, so nothing about the live path changes. */
+export type NoShowStoreDeps = {
+  database?: typeof getDb;
+  setUserSuspended?: typeof setUserSuspended;
+  issueDecision?: typeof issueModerationDecisionAndNotify;
+  notify?: typeof createNotification;
+  record?: typeof recordOperationalActivity;
+};
+
+export async function createNoShowStore(deps: NoShowStoreDeps = {}): Promise<NoShowStore> {
+  const db = await (deps.database ?? getDb)();
   if (!db) throw new Error("Database unavailable");
+  const suspend = deps.setUserSuspended ?? setUserSuspended;
+  const issueDecision = deps.issueDecision ?? issueModerationDecisionAndNotify;
+  const notify = deps.notify ?? createNotification;
+  const record = deps.record ?? recordOperationalActivity;
 
   const requestOf = async (requestId: number) =>
     (await db.select({ id: referralRequests.id, status: referralRequests.status, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId })
@@ -103,17 +118,17 @@ export async function createNoShowStore(): Promise<NoShowStore> {
     },
 
     suspendUser: async (userId, input) => {
-      await setUserSuspended(userId, true);
+      await suspend(userId, true);
       // The provisional hold's lapse time lives on the report that caused it, so the sweep can
       // restore the account without a second source of truth.
       await db.update(safetyReports).set({ holdLapsesAt: input.holdLapsesAt })
         .where(and(eq(safetyReports.reportedUserId, userId), eq(safetyReports.status, "open"), isNotNull(safetyReports.callId)));
     },
 
-    restoreUser: async userId => { await setUserSuspended(userId, false); },
+    restoreUser: async userId => { await suspend(userId, false); },
 
     banUser: async (userId, input) => {
-      await setUserSuspended(userId, true);
+      await suspend(userId, true);
       await recordBannedIdentities(db, userId, input.identities, input.reason);
     },
 
@@ -134,17 +149,17 @@ export async function createNoShowStore(): Promise<NoShowStore> {
     },
 
     issueDecision: async input => {
-      const issued = await issueModerationDecisionAndNotify(
+      const issued = await issueDecision(
         { userId: input.userId, kind: input.kind, reason: input.reason, ...(input.reportId ? { reportId: input.reportId } : {}) },
         {},
       );
       return { decisionId: issued.decisionId };
     },
 
-    notify: async (userId, title, body) => { await createNotification(userId, "system", title, body); },
+    notify: async (userId, title, body) => { await notify(userId, "system", title, body); },
 
     recordActivity: input => {
-      void recordOperationalActivity({
+      void record({
         actorUserId: input.actorUserId,
         action: input.action,
         outcome: input.outcome,
