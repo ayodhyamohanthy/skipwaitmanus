@@ -73,7 +73,7 @@ export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use
  * about money must not contain a number that is not the number true at that moment, and one that only
  * makes sense in states where it is not shown is the wrong sentence. Do not add the count back.
  */
-export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employee can see your request, and you get it back if you withdraw before they pick it up.";
+export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employee can see your request, and you get it back if you withdraw before someone picks it up.";
 
 /** The shortest referrer fact, for chips and footers. */
 export const REFERRERS_NEVER_PAID = "Referrers are never paid.";

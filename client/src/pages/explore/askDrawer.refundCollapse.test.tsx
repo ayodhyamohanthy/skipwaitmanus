@@ -37,7 +37,7 @@ describe("charge sentence above Send (SPEC-first-ask C)", () => {
     // No count: the allowance is a monthly figure and would be false past the first ask of the month.
     expect(charge.textContent).not.toMatch(/of your \d+ free asks/);
     expect(charge.textContent).toContain("You are charged only when a verified employee can see your request");
-    expect(charge.textContent).toContain("you get it back if you withdraw before they pick it up");
+    expect(charge.textContent).toContain("you get it back if you withdraw before someone picks it up");
     // One paragraph for every width: the phone-only and desktop-only pair is what this test used to pin.
     expect(charge.className).not.toContain("hidden");
     expect(charge.className).not.toContain("gdesk:hidden");
