@@ -200,7 +200,7 @@ that pass (D-409).
 ## PERF-jobs-lcp-live QA results (D-925)
 
 [PR #4191](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4191) merged as `9b3e00f04` on 21 Dec 2026 UTC after [CI 50755552069](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50755552069) passed.
-The #3633 pass predates the merge. All five later web builds below contain it.
+The #3633 pass predates the merge. All six later web builds below contain it.
 The `Live QA (signed in)` workflow [measures `/jobs` before sign-in](../../scripts/live-qa-network.mjs).
 These 390 px slow-4G results cover only the `network-public:/jobs` key used by the [QA filer](../../scripts/qa-file-bugs.mjs).
 
@@ -212,8 +212,9 @@ These 390 px slow-4G results cover only the `network-public:/jobs` key used by t
 | 23 Dec | [51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206) | `9419cc7d6` / `597bd3963` | 4204 / 4206 | [#4987](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987) first LCP failure |
 | 23 Dec | [51349820955](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51349820955) | `61738f170` / `61738f170` | 4184 / 4182 | [#4987](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987) LCP over budget |
 | 23 Dec | [51372572765](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372572765) | `21e3717c3` / `c81901947` | 4260 / 4255 | [#4987 bot update](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987#issuecomment-7998911797) LCP over budget |
+| 23 Dec | [51442493831](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51442493831) | `ddc46007` / `2cd4eca1` | 4324 / 4314 | [#4987 bot update](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987#issuecomment-8009756979) LCP over budget |
 
-**Still `todo`.** The [latest network summary and `slow--jobs-390.png`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372572765/artifacts/17680381139) show HTTP 200 for `/jobs` and one failure: LCP was 260 ms over budget.
+**Still `todo`.** The [latest network summary and `slow--jobs-390.png`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51442493831/artifacts/17710285786) show HTTP 200 for `/jobs` and one failure: LCP was 324 ms over budget.
 Only the QA filer can close the issue on a matching pass at 390 on a stable release containing #4191
 (LCP ≤ 4000 ms, usable ≤ 5000 ms; D-409).
 
