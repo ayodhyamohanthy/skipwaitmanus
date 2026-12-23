@@ -12,7 +12,7 @@ import { createServer } from "vite";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const coachPath = resolve(root, "shared/reasonsCoach.ts");
 const source = readFileSync(coachPath, "utf8");
-if (!source.includes("export const REASONS_COACH_ENABLED = false;")) {
+if (!source.includes('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);')) {
   console.error("reasons-coach proof server: shared/reasonsCoach.ts is not the expected default-off source");
   process.exit(1);
 }
@@ -35,7 +35,7 @@ const vite = await createServer({
       if (id.split("?")[0] !== coachPath) return null;
       return {
         code: text.replace(
-          "export const REASONS_COACH_ENABLED = false;",
+          'export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);',
           // PERF-explore-lcp: the drawer's chunk loads on first interaction, after the app's own navigation; the proof flag is the page's initial URL.
           'export const REASONS_COACH_ENABLED = new URL(performance.getEntriesByType("navigation")[0]?.name ?? location.href).searchParams.get("coach-proof") === "on";',
         ),

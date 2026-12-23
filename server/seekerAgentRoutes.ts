@@ -42,6 +42,7 @@ import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToRefer
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
 import {
@@ -130,6 +131,8 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentAskQuoteResponseSchema,
+  type AgentAskQuoteResponse,
   agentTrustScoreResponseSchema,
   agentSubscriptionCancelResponseSchema,
   agentSupplyRewardsResponseSchema,
@@ -331,6 +334,13 @@ export type SeekerAgentRouteDeps = {
   prices: (req: Request, region: "IN" | "INTL") => Promise<PlanCatalogResponse>;
   /** The same level/cost the pre-send quote route computes. */
   quoteCost: (targetRoleUrl: string) => { level: number; cost: number };
+  /**
+   * D-443 (2), AGENT-ACT-quote: the same pre-send quote the person's ask form reads
+   * (`GET /api/company-referrals/quote`) — the banded allocation when banded sales is on, the
+   * legacy level/cost otherwise, always on the grant owner's own wallet. Optional so an older
+   * caller answers 503 honestly until wired.
+   */
+  askQuote?: (userId: number, input: { url?: string; catalogJobId?: number; opportunityId?: number }) => Promise<AgentAskQuoteResponse>;
   /** Directory entry lookup, for validating a draft's company. */
   getCompanyDirectoryEntry: (slug: string) => Promise<{ name: string; domains: string[] } | undefined>;
   /** SKIPPY-6: the seeker's own unattached resumes, newest first, for the approval card's default. */
@@ -935,6 +945,17 @@ export class AgentVouchEvidenceError extends Error {
     this.name = "AgentVouchEvidenceError";
     this.status = status;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/**
+ * D-443 (2), AGENT-ACT-quote: a banded preview failure is a retryable condition, not a server
+ * fault (the same rule as the person's quote route). The route answers 503 with Retry-After: 30.
+ */
+export class AgentAskQuotePreviewError extends Error {
+  constructor() {
+    super("ask quote preview failed");
+    this.name = "AgentAskQuotePreviewError";
   }
 }
 
@@ -3017,6 +3038,49 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.prices", outcome: "failure" });
       noStore(res).status(503).json({ error: "Prices are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  // ---- D-443 (2), AGENT-ACT-quote: the pre-send quote the person's ask form shows ----
+  // Same strict quote, pricing and balance functions the person's /api/company-referrals/quote
+  // route calls, always on the grant owner's own wallet. Needs the `lookup` scope; read-only —
+  // sending and spending stay on the existing draft/send routes.
+  const quoteLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/quote", quoteLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.quote");
+    if (!grant) return;
+    if (!grant.canLookup) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "denied", detail: AGENT_ERROR.scope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.scope });
+    }
+    const url = typeof req.query.url === "string" ? req.query.url.trim() : "";
+    const catalogJobId = req.query.catalogJobId ? Number(req.query.catalogJobId) : undefined;
+    const opportunityId = req.query.opportunityId ? Number(req.query.opportunityId) : undefined;
+    const invalidTarget = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "denied", detail: "invalid target" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.quoteTarget });
+    };
+    if (!url && !catalogJobId && !opportunityId) return invalidTarget();
+    if (url && !isValidTargetRoleUrl(url)) return invalidTarget();
+    if (catalogJobId !== undefined && (!Number.isInteger(catalogJobId) || catalogJobId <= 0)) return invalidTarget();
+    if (opportunityId !== undefined && (!Number.isInteger(opportunityId) || opportunityId <= 0)) return invalidTarget();
+    if (!deps.askQuote) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.quoteUnavailable });
+    }
+    try {
+      const quote = agentAskQuoteResponseSchema.parse(await deps.askQuote(grant.userId, {
+        ...(url ? { url: normalizeTargetRoleUrl(url) } : {}),
+        ...(catalogJobId !== undefined ? { catalogJobId } : {}),
+        ...(opportunityId !== undefined ? { opportunityId } : {}),
+      }));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "success" });
+      return noStore(res).json(quote);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "failure" });
+      if (error instanceof AgentAskQuotePreviewError) res.set("Retry-After", "30");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.quoteUnavailable });
     }
   });
 
