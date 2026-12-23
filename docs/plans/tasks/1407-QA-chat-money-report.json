@@ -1,0 +1,26 @@
+{
+  "id": "QA-chat-money-report",
+  "title": "Prove a seeker's one-tap chat money report reaches the admin queue at 1280 and 390",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-chat-money-report.md",
+  "tier": 2,
+  "lane": "qa-chat-money-report",
+  "branch": "agent/queue/qa-chat-money-report",
+  "status": "todo",
+  "syncedTo": "D-1146",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-chat-money-report.mjs",
+    "scripts/liveQaChatMoneyReport.mjs",
+    "scripts/liveQaChatMoneyReport.test.ts",
+    "scripts/liveQaChatMoneyReportRunner.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
+    "scripts/liveQaWorkflows.test.ts",
+    "docs/plans/QA-chat-money-report.md",
+    "docs/plans/GAPS-dec9.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1146 (D-515 CEO review): manual main-only Live QA mode chat-money-report. The D-538 guard is on. Prove one D-393 demo warning-to-admin report and clean salary control per width, with redacted evidence and verified cleanup. GAPS-dec9.md B4-5 is evidence only; AUDIT-chat-money-guard stays open pending proof."
+}

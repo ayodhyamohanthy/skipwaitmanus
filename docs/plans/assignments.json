@@ -36549,6 +36549,32 @@
         "scripts/releaseSmoke.test.ts"
       ],
       "note": "CEO review (D-515 stand-in, 23 Dec 2026; D-212, D-520 (5), D-085): Deploy API run 51259139641 on 6795b307e failed at Update deployed runtime marker with ! [remote rejected] api-runtime -> api-runtime (refusing to allow a GitHub App to create or update workflow .github/workflows/deploy-pages.yml without workflows permission). The step runs git tag -f api-runtime and git push -f origin refs/tags/api-runtime with the default GITHUB_TOKEN (contents: write). refs/tags/api-runtime is still b0c1d9476; the deployed target 6795b307e and live API 88fd0fc24 span changes to .github/workflows/ci.yml and .github/workflows/deploy-pages.yml (PR #4895 and others), so GitHub refuses the push. Light 5 (API vs api-runtime) stays red and incident #4908 stays open. No board row or open PR covers it. rollback.yml:182 already moves the same tag through the REST API with the same GITHUB_TOKEN (gh api --method PATCH repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime -f sha=... -F force=true). Fix per packet docs/plans/P0-deploy-api-runtime-tag-workflows.md: use that REST ref update in deploy-api.yml, keep the step after the release gate with the same if: condition, update the PRODUCTION regex in scripts/requireGreenRelease.test.ts (line 634) and any other marker pin, add a focused regression test, red-first. No change to the deployed container, build output, VITE_* flags, prices, money, login, identity, privacy, legal text, target resolution, release gate or rollback behavior. Packet docs/plans/P0-deploy-api-runtime-tag-workflows.md."
+    },
+    {
+      "id": "QA-chat-money-report",
+      "title": "Prove a seeker's one-tap chat money report reaches the admin queue at 1280 and 390",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-chat-money-report.md",
+      "tier": 2,
+      "lane": "qa-chat-money-report",
+      "branch": "agent/queue/qa-chat-money-report",
+      "status": "todo",
+      "syncedTo": "D-1146",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-chat-money-report.mjs",
+        "scripts/liveQaChatMoneyReport.mjs",
+        "scripts/liveQaChatMoneyReport.test.ts",
+        "scripts/liveQaChatMoneyReportRunner.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/QA-chat-money-report.md",
+        "docs/plans/GAPS-dec9.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1146 (D-515 CEO review): manual main-only Live QA mode chat-money-report. The D-538 guard is on. Prove one D-393 demo warning-to-admin report and clean salary control per width, with redacted evidence and verified cleanup. GAPS-dec9.md B4-5 is evidence only; AUDIT-chat-money-guard stays open pending proof."
     }
   ]
 }
