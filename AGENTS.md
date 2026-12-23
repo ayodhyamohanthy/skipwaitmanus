@@ -158,6 +158,29 @@ This applies to every domain above: performance, accessibility, code quality, ma
 
 Measuring the top performer is therefore part of the work rather than a separate study, and it has the same rules as measuring ourselves: the same tool, the same conditions, the same hour, a stated method, at least three runs with the worst or the median named. A peer figure quoted from someone else's benchmark is a lead, not a measurement, and it is labelled as such until it is reproduced on our instrument.
 
+## Reputation: good actors gain standing, bad actors face consequences (owner, 23 Dec 2026)
+
+**The owner's words** (phone channel, 23 Dec 2026): "Make sure we appreciate good actors and penalise bad actors" (`phonemsg-01MAG9SPNSC8PV5FBT0HA3GBY0`), and "users should have this clarity of bad acting penalty :bans, suspension etc , and good actor rewards" (`phonemsg-01MAG9TGVYQ7JKQPTGRJN2C94`). One score per person, not two features: the same number moves on good behaviour and on bad, and it decides ordering rather than decorating a profile.
+
+**Every signal, with its threshold, its sample and its zero.** A signal with no number below is not a signal yet, and no lane may describe it as one.
+
+| Signal | Direction | Threshold | Sample | Enforced by |
+|---|---|---|---|---|
+| A referral that gets the seeker through to an interview | positive | +1 per referral | last 90 days | OUTCOME-tracking (released) |
+| Attending a call both sides confirmed | positive | +1 per confirmed call attended | last 90 days | the no-show call object (`NO-SHOW-ban`) |
+| Passing on a request | neutral | **0, always** | none | nothing; a pass is never a penalty |
+| No-show against a confirmed call | negative | suspension at filing, permanent ban when upheld | per call | `NO-SHOW-ban` (D-1131) |
+| A filed report that is overturned | negative, against the filer | 2 in 90 days suspend the filer, 3 ban | 90 days | `NO-SHOW-ban` (D-1131) |
+| Vouching for someone the referrer cannot vouch for | negative | warning, then restriction | per report | moderation (`safetyReports`) |
+| Claiming a company never worked at | negative | removal of the claim, then suspension | per claim | claim verification and moderation |
+| Bulk or duplicated asks | negative | warning at the first, restriction after | 24 hours | existing request-rate limits |
+
+**What the score does, in order of who feels it.** (1) Ordering: a higher score is placed earlier in the referrer queue and sees new requests in its companies first. (2) Limits: a negative score narrows how many asks a seeker may send in a day before a person reviews. (3) Consequences: the ladder above, which is a person's decision and always appealable. **The score never buys** a referral, an interview, a job or a place in a search result that is not ordered by it, and it cannot be paid for. Stated zero: a first warning carries no score weight; only a repeated act does.
+
+**Clarity is part of the rule, not marketing.** Every penalty that can cost a person their account is published on `/guidelines` in the same place as what raises standing, before they act, in the words a person reads rather than an internal code. A consequence that exists in the code but not on that page is a defect, and it is fixed by publishing the rule, not by softening it.
+
+**Sample and recovery.** The score is measured over a 90-day window, so it recovers. Nothing here is retroactive: a rule published today is enforced from the commit that ships it.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.

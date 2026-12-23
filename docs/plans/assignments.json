@@ -36496,6 +36496,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
+    },
+    {
+      "id": "REPUTATION-rule",
+      "title": "One standing score, and the penalties and rewards published where a person reads them before acting",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REPUTATION-rule.md",
+      "tier": 2,
+      "lane": "reputation-rule",
+      "branch": "agent/queue/reputation-rule",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "AGENTS.md",
+        "client/src/pages/Guidelines.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "docs/plans/REPUTATION-rule.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, 23 Dec 2026: appreciate good actors and penalise bad actors, and publish the clarity of bans, suspensions and rewards. One score per person with every signal carrying a threshold, a sample and a stated zero; the same rule in AGENTS.md and on /guidelines, served in the prerendered HTML. The score that orders the queue is not built; the page must not go live before NO-SHOW-ban enforces what it describes."
     }
   ]
 }

@@ -15,7 +15,7 @@ export default function Guidelines() {
     eyebrow="COMMUNITY GUIDELINES"
     title="Guidelines"
     description="How seekers and referrers treat each other on skipwait.me: no money between them, honest asks, respectful passes, zero tolerance for scams."
-    updated="18 Oct 2026"
+    updated="23 Dec 2026"
     summary={[
       "Never pay a referrer, and never ask a seeker for money.",
       "Ask for one specific role, honestly.",
@@ -29,6 +29,7 @@ export default function Guidelines() {
       { id: "04", label: "Respect" },
       { id: "05", label: "Scams and impersonation" },
       { id: "06", label: "What happens if rules are broken" },
+      { id: "07", label: "Good actors, and what standing gets you" },
     ]}
   >
     <PolicySection number="01" title="Referrers are never paid">
@@ -55,7 +56,20 @@ export default function Guidelines() {
     </PolicySection>
 
     <PolicySection number="06" title="What happens if rules are broken">
-      <p>Depending on severity: a warning, a temporary restriction, or a ban. Every decision is reviewed by a person and can be appealed within 14 days. The notice we send you includes a private, single-use &quot;Appeal this decision&quot; link; it works even while your account is restricted or suspended, and you get one answer by email.</p>
+      <p><strong>Warning.</strong> The first time a rule is broken in a way that cost nobody their time, you are told which rule, what it was about, and what changes if it happens again.</p>
+      <p><strong>Restriction.</strong> While a report is reviewed, the ability it concerns is paused (asking, or accepting), and nothing else on your account changes.</p>
+      <p><strong>Suspension.</strong> A no-show reported against a call you confirmed suspends the account while it is reviewed, for up to 7 days. Two reports you filed that were overturned in 90 days suspend your own account, because a false report costs the other person their account until it is answered.</p>
+      <p><strong>Permanent ban.</strong> An upheld no-show bans the account and blocks its email and mobile number from opening a new one. Scams, requests for money, and pretending to work somewhere are removed immediately.</p>
+      <p><strong>Every decision is reviewed by a person</strong> and can be appealed within 14 days. The notice names the rule, what it was about and the date the decision is due, and carries a private, single-use appeal link that works even while the account is suspended. You get one answer by email.</p>
+      <p>None of this is hidden: every rule that can cost you your account is on this page, in the same place as what raises your standing.</p>
+    </PolicySection>
+
+    <PolicySection number="07" title="Good actors, and what standing gets you">
+      <p>Behaving well is recorded, not just tolerated.</p>
+      <p><strong>What raises your standing:</strong> a referral that gets someone through to an interview; turning up to a call you confirmed; an honest pass. A pass costs you nothing: it carries no penalty, and never will, because a referral nobody can honestly give is worse than a clear no.</p>
+      <p><strong>What it gets you:</strong> an earlier place in the referrer queue, and first look at new requests in your companies. It never buys a referral, an interview or a job, and it cannot be paid for.</p>
+      <p><strong>What lowers it:</strong> not turning up to a call you confirmed, vouching for someone you cannot vouch for, claiming a company you have not worked at, and sending the same request in bulk. Each one has a consequence above, and the same act twice is worse than once.</p>
+      <p>Standing is measured over your last 90 days, so it can recover: a bad week is not a life sentence, and a good month is visible.</p>
     </PolicySection>
   </PolicyPageShell>;
 }
