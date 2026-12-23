@@ -142,14 +142,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         page.getByText(/^Wipro$/, { exact: true }).first(),
       ];
       let opened = false;
-      for (const candidate of candidates) {
-        if (!(await candidate.isVisible().catch(() => false))) continue;
+      const tried: string[] = [];
+      for (const [index, candidate] of candidates.entries()) {
+        const visible = await candidate.isVisible().catch(() => false);
+        tried.push(`#${index}:${visible ? "visible" : "absent"}`);
+        if (!visible) continue;
         await candidate.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         const find = page.getByRole("button", { name: /^Find your company$/ }).first();
-        if (await find.isVisible().catch(() => false)) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        const findVisible = await find.isVisible().catch(() => false);
+        tried.push(`find:${findVisible ? "visible" : "absent"}`);
+        if (findVisible) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         if (await heading.isVisible({ timeout: 20_000 }).catch(() => false)) { opened = true; break; }
+        tried.push(`after:#${index}=${page.url().split("?")[0]}`);
       }
-      if (!opened) throw new Error("the Wipro result did not open its company page");
+      if (!opened) {
+        // Name what the page offers, so the next run does not guess: every control whose text mentions Wipro.
+        const offers = await page.evaluate(() => [...document.querySelectorAll("a,button,[role=option],[role=button],[role=link]")]
+          .filter(element => /wipro/i.test(element.textContent ?? ""))
+          .slice(0, 8)
+          .map(element => `${element.tagName.toLowerCase()}[${element.getAttribute("role") ?? ""}] "${(element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}" href=${element.getAttribute("href") ?? "-"}`)
+          .join(" | ")).catch(() => "unreadable");
+        throw new Error(`the Wipro result did not open its company page (tried ${tried.join(", ")}; page offers: ${offers})`);
+      }
       await expect(heading).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))
         .toBeVisible({ timeout: STEP_TIMEOUT });
