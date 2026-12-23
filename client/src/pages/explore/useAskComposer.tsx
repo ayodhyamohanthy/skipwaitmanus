@@ -21,7 +21,7 @@ import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsProm
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
-import { useOnlineStatus } from "@/components/goal";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -42,7 +42,7 @@ import {
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
 import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
-import type { CatalogJob } from "@shared/jobCatalog";
+import type { AskJobSelection } from "./askJobSelection";
 import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -73,6 +73,11 @@ const MIN_WORDS = 10;
 
 function session(): Storage | null {
   try { return typeof window === "undefined" ? null : window.sessionStorage; } catch { return null; }
+}
+
+/** D-1101: the signed-out ask draft lives in the device store (localStorage) so a new tab restores it. */
+function device(): Storage | null {
+  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
 
 const ASK_TOPUP_SELECTION_KEY = "skipwait-ask-topup-selection";
@@ -308,14 +313,15 @@ export type AskComposer = {
   postRulesComplete: boolean;
   postRulesVersion: string | null;
   /** D-174: the careers-site catalog job this ask opened from, while it still applies. */
-  jobSelection: CatalogJob | null;
+  /** KEYWORD-ask: the catalog job this ask names, from a search row or a posted role. */
+  jobSelection: AskJobSelection | null;
   /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
   jobLinkPreview: JobLinkPreview | null;
   /** D-174: pick a posted role in place. Replaces the whole selection - a
    * linkless pick clears any stale link and identity from an earlier pick. */
   selectPost(selection: OpportunityAskSearch | null): void;
   /** D-174: pick a careers-site job in place. Clears any post selection. */
-  selectJob(job: CatalogJob | null): void;
+  selectJob(job: AskJobSelection | null): void;
   /** Fresh form for a new company; the resume carries unless clearResume is set. */
   resetForm(options?: { clearResume?: boolean }): void;
   /** Clear the terminal send view and error after the drawer has closed. */
@@ -330,7 +336,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const isAskPage = typeof window !== "undefined" && window.location.pathname === "/ask";
-  const [prefill] = useState(() => readAskPrefill(session()));
+  const [prefill] = useState(() => readAskPrefill(device()));
   const [discoveryPick, setDiscoveryPick] = useState(() => isAskPage ? readDiscoveryHandoff() : null);
   const [discoverySelection, setDiscoverySelection] = useState<DiscoveredCompanyRequest | null>(() => {
     if (!DISCOVERED_REQUEST_ENABLED || !isAskPage) return null;
@@ -466,7 +472,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // An unrelated directory draft never fills a newly picked worldwide company.
   const [startHandoff] = useState(() => readStartHandoff());
   const [postSelection, setPostSelection] = useState<OpportunityAskSearch | null>(() => discoveredCompany ? null : parseOpportunityAskSearch(typeof window === "undefined" ? "" : window.location.search));
-  const [jobSelection, setJobSelection] = useState<CatalogJob | null>(null);
+  const [jobSelection, setJobSelection] = useState<AskJobSelection | null>(null);
   // RULES-ask (D-517): the selected post's rules and version come from the same
   // company-page JSON the door read, so a post picked on the door shows the step
   // at once and /ask?post= reads the same shape. Posts without rules keep today's flow.
@@ -517,7 +523,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   };
 
   // D-174: pick a careers-site job in place. Picking a job clears any post.
-  const selectJob = (job: CatalogJob | null) => {
+  const selectJob = (job: AskJobSelection | null) => {
     if (job === null && jobSelection === null) return;
     setJobSelection(job);
     if (job) {
@@ -586,7 +592,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setUrl("");
       setReasons(["", "", ""]);
       clearDiscoveryHandoff();
-      clearAskPrefill(session());
+      clearAskPrefill(device());
     }
     previouslySignedIn.current = Boolean(isSignedIn);
   }, [isLoaded, isSignedIn, discoveredCompany]);
@@ -851,7 +857,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         note: composeWhyMe(reasons),
         opportunityId: postSelection?.opportunityId,
         ...draftPrefillFields(resumeDoc),
-      });
+      }, device());
       if (discoveredCompany && !saved) {
         const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
         setSendError(message);
@@ -976,7 +982,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const created = response.ok ? parseSentAsk(payload) : null;
       if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
-      clearAskPrefill(session());
+      clearAskPrefill(device());
       clearAskTopUpSelection(session());
       clearStartHandoff();
       clearDiscoveryHandoff();
@@ -1034,7 +1040,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       note: composeWhyMe(reasons),
       opportunityId: postSelection?.opportunityId,
       ...draftPrefillFields(savedResume.doc),
-    }, session())) {
+    }, device())) {
       setDraftState("idle");
       setSendError("We could not keep your draft on this device. Allow tab storage and try again.");
       return;
@@ -1065,7 +1071,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       note: composeWhyMe(reasons),
       opportunityId: postSelection?.opportunityId,
       ...draftPrefillFields(savedResume.doc),
-    }, store)) {
+    }, device())) {
       clearAskTopUpSelection(store);
       setSendError("We could not save your referral request before opening plans. Your referral request is still here. Try again.");
       return;
@@ -1089,7 +1095,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!unreadableLink) return;
     const note = composeWhyMe(reasons);
     if (note.trim()) {
-      const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: "", note }, session());
+      const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: "", note }, device());
       if (!saved) {
         const message = "We could not keep your reasons on this device. Allow tab storage and try again.";
         setSendError(message);
@@ -1132,7 +1138,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       note: composeWhyMe(reasons),
       opportunityId: postSelection?.opportunityId,
       ...draftPrefillFields(resumeDoc),
-    });
+    }, device());
     if (discoveredCompany && !saved) {
       const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
       setSendError(message);

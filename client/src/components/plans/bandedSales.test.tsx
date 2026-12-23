@@ -80,38 +80,72 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("loading: while the offer is checked no card offers a button", () => {
+  // P0-plans-cart (22 Dec 2026): the plans and their prices are static, so a slow availability read must not
+  // remove the only way to a cart. The card offers its action at once and says the check is still running.
+  it("loading: every buyable card offers its action and says the check is still running", () => {
     routes({ [BANDED_OFFER_PATH]: () => new Promise<Response>(() => undefined) });
     show();
-    expect(screen.getAllByText("Checking whether this plan is on sale…").length).toBe(PLAN_FAMILY.length);
-    // BUG-1760: the page's one button is the phone-only "How plans work" disclosure; no card offers one.
-    for (const plan of PLAN_FAMILY) expect(within(screen.getByRole("region", { name: plan.label })).queryAllByRole("button")).toEqual([]);
-    expect(screen.queryAllByRole("button").map(button => button.textContent)).toEqual(["How plans work"]);
+    expect(screen.getAllByText("Checking availability…").length).toBe(PLAN_FAMILY.filter(plan => !plan.byApplication).length);
+    expect(buyIn("Early to Mid")).toBeTruthy();
+    expect(buyIn("Mid to Senior")).toBeTruthy();
+    // By application never needed the check: it keeps its Apply link.
+    expect(within(card("Senior to Executive")).getByRole("link", { name: "Apply" })).toBeTruthy();
+    expect(screen.queryAllByText("Checkout not switched on yet")).toEqual([]);
+    // One black commit on the page (DESIGN.md rule 1), on the featured plan while the answer is unknown.
+    expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
+    expect(document.querySelector("[data-g-primary]")?.textContent).toBe("Claim Mid to Senior");
   });
 
-  it("error: an unavailable offer shows a plain error with a retry that loads the live offer", async () => {
+  it("loading: the buyer reaches the hosted checkout without waiting for the availability answer", async () => {
+    const fetchMock = routes({
+      [BANDED_OFFER_PATH]: () => new Promise<Response>(() => undefined),
+      [BANDED_PLAN_CHECKOUT_PATH]: () => json(200, HOSTED),
+    });
+    show("INR");
+    fireEvent.click(buyIn("Early to Mid")!);
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith(HOSTED.checkoutUrl));
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)[0]).toMatchObject({ planId: "early_to_mid", billingCountry: "IN" });
+  });
+
+  it("error: the card keeps its action beside a plain error and a retry that loads the live offer", async () => {
     routes({ [BANDED_OFFER_PATH]: (_init, call) => (call === 1 ? json(503, { error: "Plan checkout is not available right now." }) : json(200, onSale())) });
     show();
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("We couldn’t check whether these plans are on sale.");
-    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
+    expect(alert.textContent).toContain("We couldn’t check availability just now.");
+    expect(alert.textContent).toContain("You can still claim a plan");
+    expect(buyIn("Early to Mid")).toBeTruthy();
+    expect(within(card("Early to Mid")).getByText("We check availability again before you pay.")).toBeTruthy();
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("network failure: a thrown fetch says so in plain words and offers a retry", async () => {
+  it("error: the buyer still reaches the hosted checkout, and the server's refusal lands in the card", async () => {
+    const fetchMock = routes({
+      [BANDED_OFFER_PATH]: () => json(503, { error: "Plan checkout is not available right now." }),
+      [BANDED_PLAN_CHECKOUT_PATH]: () => json(409, { code: BANDED_REFUSALS.foundingFull, error: "Founding places are taken." }),
+    });
+    show();
+    await screen.findByRole("alert");
+    fireEvent.click(buyIn("Early to Mid")!);
+    expect(await within(card("Early to Mid")).findByText(BANDED_REFUSAL_COPY.founding_full)).toBeTruthy();
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toHaveLength(1);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("network failure: a thrown fetch says so in plain words, keeps the action and offers a retry", async () => {
     routes({ [BANDED_OFFER_PATH]: () => { throw new TypeError("Failed to fetch"); } });
     show();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("We couldn’t reach skipwait.me. Check your connection and try again.");
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(buyIn("Early to Mid")).toBeTruthy();
   });
 
   it("on sale: plan cards buy, Senior to Executive shows Apply with no checkout, places left come from the offer", async () => {
     const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale(null, { early_to_mid: 412, mid_to_senior: 9, senior_to_executive: 3 })) });
     show();
-    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy());
     expect(buyIn("Mid to Senior")).toBeTruthy();
     expect(buyIn("Senior to Executive")).toBeNull();
     const apply = within(card("Senior to Executive")).getByRole("link", { name: "Apply" });
@@ -128,7 +162,7 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
   it("cap full: a band with no founding places left says so, with no buy", async () => {
     routes({ [BANDED_OFFER_PATH]: () => json(200, onSale(null, { mid_to_senior: 0 })) });
     show();
-    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy());
     expect(within(card("Mid to Senior")).getByText("Founding places for this plan are taken")).toBeTruthy();
     expect(buyIn("Mid to Senior")).toBeNull();
     expect(within(card("Mid to Senior")).queryByTestId("places-left-mid_to_senior")).toBeNull();

@@ -5,7 +5,7 @@
 | Task / tier | `REFER-otp-landing-repeat` / Tier 2 |
 | Lane / branch | `refer-otp-landing-repeat` / `agent/queue/refer-otp-landing-repeat` |
 | Packet | `docs/plans/REFER-otp-landing-repeat.md` |
-| Checked | main `1f5b29b9c`, D-PENDING |
+| Checked | main `50b75fdb6`, D-1062; checked through D-1130 |
 | Depends on | none |
 
 ## Why
@@ -123,4 +123,6 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-otp-landing-repeat: done — 0cf11bca3 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · e3c8 — 2026-12-22 — branch agent/queue/refer-otp-landing-repeat. Evidence — `GoalReferrer.tsx` records the consumed work-email sign-in in the one-shot session key `skipwait:referrer-work-email-landed` (the legacy `skipwait:employee-sign-in-email` key stays for the push offer's first-load read), so the enrollment POST and the `/inbox` redirect fire once and a later `/referrer` visit in the same tab stays on the overview; the dialog landing marker is consumed with that same arrival. Red first: 2 new tests in `client/src/pages/referrer.otp.test.tsx` failed before the fix (later visit redirected to `/inbox`; dialog marker stayed `1`) and pass after (26/26); related 8 suites 70/70; `pnpm check` 0; design-token audit OK; migration lint OK; deploy triggers OK; full vitest 29,522 passed / 70 skipped / 10 failed outside this change (4 macOS script tests, 6 load flakes that pass alone); `pnpm build` 0. PR open, landing waits on green main CI and live-release recovery.
+- 2026-12-22 — Initial fix and regression tests: `0cf11bca3`, new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · e3c8. The integration below supersedes the separate email marker.
+- 2026-12-23 — REFER-otp-landing-repeat takeover: GPT-6.3 Astra (Xingchi 5) · cd24, PR #4526, integrating `50b75fdb6` and the earlier ab2b patch. The `/refer` door stays in place. Only after successful enrollment and inbox loading does `/referrer` consume the legacy landing marker and replace the email in the existing key with a non-email signal for the deferred push offer. Failed enrollment keeps both handoffs and the invite for retry. A fresh `/sign-in` with the same email lands once again.
+- Local proof: `referrer.otp.test.tsx` was red on main (4 failed, 23 passed) and green after the fix (27/27). The focused sign-in, door, workspace, logout and push-offer run passed 341/341 tests in 21 files including OTP. Exact-head CI, deployment and same-tab live checks at 1280 and 390 remain pending.

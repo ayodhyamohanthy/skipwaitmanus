@@ -55,6 +55,8 @@ type Deps = {
    * granted at 00:00:22Z, and because the park was only a log line nothing could ever go back and resolve it.
    */
   enqueueBillingReview?: (input: { eventId: string; eventType?: string; subscriptionId?: string; reason: "unapplied_event" | "unknown_subscription"; detail?: string }) => Promise<unknown>;
+  /** PAY-invoice-reconcile: re-answer parked rows once a subscription lands, so a park that predates it is not stranded. */
+  reconcileBillingReview?: () => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
   recordGiftEvent?: (input: { eventId: string; eventType: string; giftId: string; status: string; receiverEmail?: string; receiverCustomerId?: string; subscriptionId?: string; buyerUserId?: number }) => Promise<{ giftId: string; fulfillmentStatus: string; parked: boolean }>;
   listBuyerGifts?: (buyerUserId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; receiverEmail: string | null; providerStatus: string | null; fulfillmentStatus: string; subscriptionId: string | null; creditedAt: Date | null; createdAt: Date }>>;
@@ -542,6 +544,9 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       // e.g. a renamed item price on a kit subscription) is reviewed under its own neutral label,
       // never called Pro/Max, so nobody refunds a paying kit customer on a wrong label.
       const applied = obligations.subscription as { status?: string; reason?: string } | undefined;
+      // A subscription landing is exactly when a parked invoice can become answerable, so the reconciler runs here as
+      // well as on its hourly sweep: a park that predates the subscription is never left for the next tick alone.
+      if (applied?.status === "applied") void deps.reconcileBillingReview?.().catch(() => undefined);
       const retired = isRetiredPlanItemPrice(subscription.itemPriceId) || applied?.reason === PLAN_RETIRED_CODE;
       const unsupported = !retired && applied?.status === "ignored" && applied.reason === "unsupported_plan";
       // A redelivery of an event already recorded (duplicate) was alerted on its first delivery.
@@ -633,7 +638,13 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     // A paid invoice naming a subscription is a PLAN purchase. Bind it through
     // the subscription arm with the resolved ids, so a plan payment credits the
     // plan the same way a pack payment credits credits.
+    // The status is the subscription's own, never a blind "active": a paid invoice can arrive for a
+    // subscription already cancelled upstream (the 21 Dec Rs 229 case, paid 04:50 and cancelled 05:14).
+    // Stamping active there would leave an account looking subscribed forever with nothing to correct it.
+    // When the delivery carries no subscription object, the term is granted as active and left to the
+    // reconciliation check to correct.
     type SubscriptionEventInput = Parameters<NonNullable<typeof deps.applySubscriptionEvent>>[0];
+    const planStatus = subscription?.status ?? "active";
     let planApplied: { status?: string; reason?: string } | undefined;
     if (!groupOwned && payment?.subscriptionId && paidHostedPageId && paidCheckoutIntent && deps.applySubscriptionEvent) {
       handled = true;
@@ -644,7 +655,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
           hostedPageId: paidHostedPageId,
           passThruContent: paidCheckoutIntent,
           subscriptionId: payment.subscriptionId,
-          status: "active",
+          status: planStatus,
           currency: payment.currency as "INR" | "USD",
           currentTermStart: payment.occurredAt,
           // site is the billing ENVIRONMENT ("test" | "live"), not the Chargebee site name.
@@ -652,7 +663,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         } as unknown as SubscriptionEventInput)) as { status?: string; reason?: string } | undefined;
         obligations.subscription = planApplied;
         if (planApplied?.status === "applied") {
-          record({ action: "billing.plan_payment_fulfilled", outcome: "success", resourceType: "chargebee_subscription", resourceId: payment.subscriptionId, metadata: { eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: paidHostedPageId } });
+          record({ action: "billing.plan_payment_fulfilled", outcome: "success", resourceType: "chargebee_subscription", resourceId: payment.subscriptionId, metadata: { eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: paidHostedPageId, subscriptionStatus: planStatus } });
         } else if (planApplied?.status !== "duplicate") {
           console.error("[Chargebee] plan payment granted nothing", { eventId: payment.eventId, subscriptionId: payment.subscriptionId, reason: planApplied?.reason });
         }

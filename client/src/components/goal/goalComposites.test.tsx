@@ -91,7 +91,8 @@ describe("GoalShell", () => {
     expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-cols-[minmax(0,1fr)]");
     expect(screen.getByTestId("beta-badge").parentElement?.className).toContain("max-gdesk:hidden");
     expect(screen.getAllByTestId("goal-give-referral").length).toBe(2);
-    expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+    // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
   });
 
   it("allows the phone balance failure to wrap while keeping Retry fully reachable", () => {
@@ -114,7 +115,8 @@ describe("GoalShell", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.getByTestId("goal-shell").className).not.toContain("88px");
     expect(screen.getByRole("banner").className).not.toContain("88px");
-    expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+    // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
   });
 
   it("renders no credits pill when credits is null", () => {
@@ -279,6 +281,19 @@ describe("GoalPassReasons", () => {
     expect(pass.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("starts clean after Cancel and reopen: no reason checked and Pass aria-disabled until a fresh pick", () => {
+    const closed = { ...props, open: false };
+    const { rerender } = render(<div className="relative"><GoalPassReasons {...props} /></div>);
+    fireEvent.click(screen.getAllByRole("radio")[2]);
+    expect(screen.getAllByRole("radio")[2].getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBeNull();
+    rerender(<div className="relative"><GoalPassReasons {...closed} /></div>);
+    rerender(<div className="relative"><GoalPassReasons {...props} /></div>);
+    const radios = screen.getAllByRole("radio");
+    expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByRole("button", { name: /^pass$/i }).getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("key 3 checks the third reason without confirming", () => {
     render(<div className="relative"><GoalPassReasons {...props} /></div>);
     fireEvent.keyDown(window, { key: "3" });
@@ -325,6 +340,22 @@ describe("GoalDrawer and GoalSheet", () => {
     render(<GoalSheet open onOpenChange={() => {}} title="Pass on this ask"><p>body</p></GoalSheet>);
     expect(screen.getByRole("dialog", { name: /pass on this ask/i })).toBeTruthy();
     expect(screen.getByTestId("goal-sheet").className).toContain("g-scope");
+  });
+
+  it("stays inside the viewport and scrolls its body so a tall rules sheet keeps its title and actions reachable (D-517)", () => {
+    render(<GoalSheet open onOpenChange={() => {}} title="Pass privately"><p>body</p></GoalSheet>);
+    const sheet = screen.getByTestId("goal-sheet");
+    expect(sheet.className).toContain("max-h-[calc(100dvh-");
+    expect(sheet.className).toContain("flex-col");
+    expect(sheet.className).toContain("bottom-0");
+    expect(sheet.className).toContain("animate-g-sheet-in");
+    const handle = sheet.querySelector('[aria-hidden="true"]');
+    expect(handle?.className).toContain("shrink-0");
+    const body = screen.getByTestId("goal-sheet-body");
+    expect(body.className).toContain("min-h-0");
+    expect(body.className).toContain("overflow-y-auto");
+    expect(body.textContent).toBe("body");
+    expect(screen.getByRole("dialog", { name: /pass privately/i })).toBeTruthy();
   });
 });
 

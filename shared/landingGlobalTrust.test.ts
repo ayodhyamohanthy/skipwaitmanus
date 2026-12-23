@@ -16,10 +16,10 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
   });
 
   it("keeps the concept heading and small print verbatim", () => {
-    expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
-    expect(GLOBAL_LANDING.h1Sr).toBe("the company you want to join. Company logos below are illustrative.");
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Search the job.", "Then ask someone who works at"]);
+    expect(GLOBAL_LANDING.h1Sr).toBe("the company you want to join. Your request waits until a verified employee joins.");
     expect(GLOBAL_LANDING.wordmarks).toEqual(["stripe", "openai", "coinbase", "pinterest"]);
-    expect(GLOBAL_LANDING.qualifier).toEqual(["Illustrative company logos", "Referrer availability varies", "No employer endorsement."]);
+    expect(GLOBAL_LANDING.qualifier).toEqual(["Companies with a verified employee", "Referrer availability varies", "No employer endorsement."]);
   });
 
   it("holds the neutral hero slot text when no company has a verified referrer (LANDING-hero-referrer-presence, D-592)", () => {
@@ -27,7 +27,7 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
     expect(LANDING_ES.global.slotNeutralCompany).toBe("la empresa donde quieres entrar");
     expect(LANDING_PT_BR.global.slotNeutralCompany).toBe("empresa onde você quer entrar");
     // The owner-approved heading wording is unchanged.
-    expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Search the job.", "Then ask someone who works at"]);
   });
 
   it("invites both job titles and direct links in each language", () => {
@@ -64,13 +64,13 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
   it("promises no referral outcome", () => {
     expect(rule("noPromise")?.line).toMatch(/not a guaranteed referral/);
     expect(rule("noPromise")?.line).toMatch(/Employees choose whether to refer/);
-    expect(rule("wait")?.line).toMatch(/it waits/);
+    expect(rule("wait")?.line).toMatch(/waits/);
   });
 
   it("keeps each mark's line to what the landing and its FAQ already said", () => {
     expect(rule("verified")?.line).toBe("Only employees who verified a company email at that employer can see your request.");
     expect(rule("private")?.line).toBe("Your name and résumé stay private until an employee accepts.");
-    expect(rule("wait")?.line).toBe("If no eligible employee can review your request yet, it waits.");
+    expect(rule("wait")?.line).toBe("If no verified employee at that company has joined yet, your request waits, and you can withdraw it any time.");
   });
 });
 

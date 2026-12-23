@@ -1,0 +1,339 @@
+// Workday career-site adapter (issue #4521, SEARCH-jobs-workday). Workday serves a career site through an
+// unauthenticated JSON search endpoint:
+//
+//   POST https://<tenant>.wd<N>.myworkdayjobs.com/wday/cxs/<tenant>/<site>/jobs
+//   {"appliedFacets":{},"limit":20,"offset":N,"searchText":"<term>"}
+//   -> {"total":<int>,"jobPostings":[{"title","externalPath","postedOn","bulletFields":["<reqId>","<location>"]}]}
+//
+// Two traps, both measured on Accenture on 22 Dec 2026:
+//   1. `total` is not the match count. An empty search and a search for "designer" both report 2000, which is a cap on
+//      the whole board rather than the size of the result set.
+//   2. `total` is unreliable after the first page: with an empty search at offset 20 the API reported 0 while still
+//      returning 20 postings.
+// So the reader pages until a page comes back SHORT and never stops on `total`. Trusting a portal's own total is the
+// failure the SuccessFactors reader was fixed for on the same night; this provider repeats the trap in a different shape.
+//
+// The token is the host the postings live on plus one path segment, because one Workday tenant hosts several career
+// sites (Accenture runs AccentureCareers, AccentureLeadershipCareers, AvanadeCareers and AvanadeLeadershipCareers on one
+// host). A bare host is still a valid token shape for every provider that only needs a host, so this widens the token
+// shape additively rather than changing it: `workdayTargetOf` accepts both and reports which it read.
+import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
+import { fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
+import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
+
+export const WORKDAY_PAGE_SIZE = 20;
+
+/**
+ * Workday rate-limits hard, and a throttled read is the employer telling us our rate is wrong rather than an error to
+ * retry (owner, 22 Dec 2026). The rules this file keeps:
+ *   - a 429 ends the read at once: no second attempt inside the request that earned it, ever;
+ *   - the wait is the provider's own Retry-After when it sent one, otherwise exponential with jitter;
+ *   - the wait is remembered PER HOST, because one host serves many employers - hammering one tenant gets the whole
+ *     host's range blocked and every employer on it goes dark at once, not just the one being read;
+ *   - a source that is still inside its wait finishes on a later sweep instead of fighting for it in this one;
+ *   - requests to a host are sequential (one page at a time), which is the in-flight cap.
+ */
+export const WORKDAY_BASE_BACKOFF_MS = 5_000;
+/**
+ * The measured shape of Workday's limit: six pages in one burst were fine at 06:23, seven in a row earned the first 429
+ * at 07:01, and single spaced requests still succeeded in between. So it is a short-window rate per client, and the
+ * answer is spacing plus a budget rather than backoff alone (owner, 22 Dec 2026):
+ *   - at least this long between two requests to the same host - sequential is not enough if sequential means back to
+ *     back;
+ *   - at most WORKDAY_SWEEP_PAGE_BUDGET pages per host per read, so one big board cannot consume the sweep's allowance
+ *     and starve the other tenants on that host.
+ */
+export const WORKDAY_MIN_HOST_INTERVAL_MS = 3_000;
+export const WORKDAY_SWEEP_PAGE_BUDGET = 6;
+/** The count Workday reports is capped here, so a board reporting exactly this is not reporting its own size. */
+export const WORKDAY_TOTAL_CAP = 2000;
+const hostLastRequestAt = new Map<string, number>();
+export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
+const hostThrottle = new Map<string, { until: number; strikes: number }>();
+
+/** When this host may next be read, 0 when it may be read now. */
+export function workdayHostReadyAt(host: string): number {
+  return hostThrottle.get(host.toLowerCase())?.until ?? 0;
+}
+
+/** Forget every host's wait. Tests only. */
+export function resetWorkdayThrottleForTests(): void {
+  hostThrottle.clear();
+  hostLastRequestAt.clear();
+}
+
+/** Record a refusal: the provider's own Retry-After wins, otherwise a jittered exponential backoff per host. */
+export function noteWorkdayThrottle(host: string, retryAfterMs: number | null | undefined, nowMs: number = Date.now()): number {
+  const key = host.toLowerCase();
+  const previous = hostThrottle.get(key)?.strikes ?? 0;
+  const strikes = Math.min(previous + 1, 10);
+  const exponential = Math.min(WORKDAY_BASE_BACKOFF_MS * 2 ** (strikes - 1), WORKDAY_MAX_BACKOFF_MS);
+  // Jitter keeps several sources on one host from coming back in lockstep after a shared refusal.
+  const jittered = Math.round(exponential * (0.75 + Math.random() * 0.5));
+  const wait = Math.max(0, Math.min(retryAfterMs ?? jittered, WORKDAY_MAX_BACKOFF_MS));
+  const until = nowMs + wait;
+  hostThrottle.set(key, { until, strikes });
+  return until;
+}
+
+/** A completed read clears the host's strikes, so a host that recovers is not punished for one bad minute. */
+export function clearWorkdayThrottle(host: string): void {
+  hostThrottle.delete(host.toLowerCase());
+}
+/** A page cap, not a total: the reader stops on a short page, so this only bounds a board that never ends. */
+export const WORKDAY_MAX_PAGES = 200;
+
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const SITE = /^[A-Za-z0-9._-]{1,64}$/;
+
+export type WorkdayTarget = {
+  /** The host the postings live on, lowercased: `accenture.wd103.myworkdayjobs.com`. */
+  host: string;
+  /** The career site on that host: `AccentureCareers`. Null when the token carried only a host. */
+  site: string | null;
+  /** The tenant the CXS path needs: the host's first label, `accenture`. */
+  tenant: string;
+};
+
+/**
+ * The target a Workday source names. Two shapes are accepted, and only these:
+ *   `host`                  - the bare host, which every provider that needs only a host still uses (D-1025);
+ *   `host/site`             - one path segment, which is what Workday needs.
+ * Anything else (a scheme, a deeper path, a trailing slash, a port, a query) is refused rather than cleaned up.
+ */
+export function workdayTargetOf(token: string): WorkdayTarget | null {
+  const raw = (token ?? "").trim();
+  if (!raw || raw.includes("://") || raw.includes("?") || raw.includes("#") || raw.includes(":")) return null;
+  const parts = raw.split("/");
+  if (parts.length > 2) return null;
+  const host = parts[0].toLowerCase();
+  if (!HOST.test(host)) return null;
+  const site = parts.length === 2 ? parts[1] : null;
+  if (parts.length === 2 && !SITE.test(site as string)) return null;
+  const tenant = host.split(".")[0];
+  return { host, site, tenant };
+}
+
+/** The search endpoint for one page. Refuses a target with no site: the site cannot be guessed from the host. */
+export function workdaySearchUrl(target: WorkdayTarget): string | null {
+  if (!target.site) return null;
+  return `https://${target.host}/wday/cxs/${target.tenant}/${target.site}/jobs`;
+}
+
+/** The public page of one posting, which is where the JSON-LD JobPosting block lives. */
+export function workdayPostingUrl(target: WorkdayTarget, externalPath: string): string | null {
+  if (!target.site) return null;
+  const path = (externalPath ?? "").trim();
+  if (!path.startsWith("/job/") || path.includes("..")) return null;
+  return `https://${target.host}/en-US/${target.site}${path}`;
+}
+
+/** The search body for one page. The term is the caller's; the rest is fixed. */
+export function workdaySearchBody(searchText: string, offset: number): string {
+  const start = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
+  return JSON.stringify({ appliedFacets: {}, limit: WORKDAY_PAGE_SIZE, offset: start, searchText: searchText ?? "" });
+}
+
+type WorkdayPosting = { title?: unknown; externalPath?: unknown; postedOn?: unknown; locationsText?: unknown; bulletFields?: unknown };
+
+/** The postings on one page, or null when the payload is not a Workday search response at all. */
+export function workdayPagePostings(payload: unknown): WorkdayPosting[] | null {
+  if (!payload || typeof payload !== "object") return null;
+  const postings = (payload as { jobPostings?: unknown }).jobPostings;
+  return Array.isArray(postings) ? (postings as WorkdayPosting[]) : null;
+}
+
+/** The board's own count of postings, which is what a read has to match before it may call itself complete. */
+export function workdayPageTotal(payload: unknown): number | null {
+  if (!payload || typeof payload !== "object") return null;
+  const total = (payload as { total?: unknown }).total;
+  return typeof total === "number" && Number.isFinite(total) && total >= 0 ? total : null;
+}
+
+/** One posting as a catalog job. The list carries no description, no real date and no work mode, so none is invented. */
+export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): NormalizedCatalogJob | null {
+  const title = typeof posting.title === "string" ? posting.title.trim() : "";
+  const externalPath = typeof posting.externalPath === "string" ? posting.externalPath.trim() : "";
+  if (!title || !externalPath) return null;
+  const applyUrl = workdayPostingUrl(target, externalPath);
+  if (!applyUrl) return null;
+  const fields = Array.isArray(posting.bulletFields) ? posting.bulletFields.filter((value): value is string => typeof value === "string") : [];
+  const reqId = fields[0]?.trim();
+  // The location is `locationsText` on the boards measured on 22-23 Dec 2026 ("India - Gurgaon", "Washington -
+  // Seattle Campus"); `bulletFields` carries only the requisition id there, so the second bullet is the fallback for
+  // older shapes rather than the primary. Reading the bullet first published every job with no location at all.
+  const locationsText = typeof posting.locationsText === "string" ? posting.locationsText.trim() : "";
+  const location = locationsText || fields[1]?.trim() || "";
+  // "2 Locations" is a count, not a place: kept as the raw text, but not a location a filter can match on.
+  const singlePlace = location !== "" && !/^\d+\s+locations?$/i.test(location);
+  const externalId = reqId || externalPath.split("/").filter(Boolean).pop() || externalPath;
+  return {
+    externalId,
+    title,
+    rawLocation: location || null,
+    locations: singlePlace ? [location] : [],
+    workMode: "unknown",
+    department: null,
+    applyUrl,
+    snippet: "",
+    // "Posted 18 Days Ago" is not a date. The posting page's JSON-LD carries the real one, and that is the verified read.
+    publishedAt: null,
+  };
+}
+
+
+/**
+ * The posting page's own JSON-LD JobPosting block, which is the verified read: title, posted date, country, city and
+ * req id in one place. Measured on Accenture 22 Dec 2026:
+ *   {"title":"Product Designer","datePosted":"2026-12-11","identifier":{"value":"14969243"},
+ *    "jobLocation":{"address":{"addressCountry":"India","addressLocality":"Bengaluru, BDC10A"}}}
+ * The list a search returns has none of this but a relative "Posted 18 Days Ago", so a posting is only ever verified
+ * from here.
+ */
+export type WorkdayPostingFacts = {
+  title: string;
+  postedAt: string | null;
+  country: string | null;
+  locality: string | null;
+  reqId: string | null;
+};
+
+export function parseWorkdayPostingJsonLd(html: string): WorkdayPostingFacts | null {
+  // Array.from, not a spread: the typecheck target refuses a spread of a RegExpStringIterator (TS2802).
+  const blocks = Array.from(String(html ?? "").matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi));
+  for (const block of blocks) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(block[1].trim()); } catch { continue; }
+    const candidates = Array.isArray(parsed) ? parsed : [parsed];
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate !== "object") continue;
+      const posting = candidate as Record<string, unknown>;
+      if (posting["@type"] !== "JobPosting") continue;
+      const title = typeof posting.title === "string" ? posting.title.trim() : "";
+      if (!title) continue;
+      const identifier = posting.identifier as { value?: unknown } | undefined;
+      const location = posting.jobLocation as { address?: Record<string, unknown> } | undefined;
+      const address = location?.address ?? {};
+      const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+      return {
+        title,
+        postedAt: text(posting.datePosted),
+        country: text(address.addressCountry),
+        locality: text(address.addressLocality),
+        reqId: text(identifier?.value),
+      };
+    }
+  }
+  return null;
+}
+
+/** Reads one posting page and returns its JSON-LD facts, or null when the page carries none. */
+export async function fetchWorkdayPostingFacts(
+  target: WorkdayTarget,
+  externalPath: string,
+  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"] } = {},
+): Promise<{ ok: true; facts: WorkdayPostingFacts; url: string } | { ok: false; reason: string }> {
+  const url = workdayPostingUrl(target, externalPath);
+  if (!url || !workdayTargetAdmitted(target)) return { ok: false, reason: "invalid_input" };
+  const read = await fetchGuardedText(url, { allowedHost: [target.host], maxBytes: 2 * 1024 * 1024, fetchImpl: opts.fetchImpl });
+  if (!read.ok) return { ok: false, reason: read.reason };
+  const facts = parseWorkdayPostingJsonLd(read.text);
+  return facts ? { ok: true, facts, url } : { ok: false, reason: "invalid_payload" };
+}
+
+/**
+ * Reads a Workday career site: page after page until a page comes back with fewer rows than asked for, or the page cap
+ * is reached. `total` is read for nothing and never ends the read.
+ */
+export async function fetchWorkdayJobBoard(
+  source: { provider: string; boardToken: string; evidenceUrl?: string },
+  opts: {
+    fetchImpl?: GuardedFetchOptions["fetchImpl"]; maxPages?: number; searchText?: string; now?: () => number;
+    /**
+     * The ids the caller already holds for this board. When every posting on the first page is already known, the
+     * board has nothing new at the top and the rest of the walk is skipped: that is what keeps an hourly sweep from
+     * re-reading a whole board every hour, and it is the same lever that keeps the rate limit out of reach. `total` is
+     * not used for this either, for the same reason it is not used to stop.
+     */
+    knownExternalIds?: readonly string[];
+    /** Pages this read may spend on the host. The sweep's own allowance, not the board's size. */
+    pageBudget?: number;
+    /** Test seam: never actually sleep. */
+    sleep?: (ms: number) => Promise<void>;
+  } = {}
+): Promise<FetchJobBoardResult> {
+  const target = workdayTargetOf(source.boardToken);
+  const url = target ? workdaySearchUrl(target) : null;
+  if (!target || !url) return { ok: false, reason: "invalid_input" };
+  if (!workdayTargetAdmitted(target) || !isSourceAdmitted("workday", `${target.host}/${target.site}`)) return { ok: false, reason: "invalid_input" };
+  const pages = Math.max(1, Math.min(opts.maxPages ?? WORKDAY_MAX_PAGES, WORKDAY_MAX_PAGES));
+  const budget = Math.max(1, Math.min(opts.pageBudget ?? WORKDAY_SWEEP_PAGE_BUDGET, pages));
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const searchText = opts.searchText ?? "";
+  const jobs: NormalizedCatalogJob[] = [];
+  const seen = new Set<string>();
+  const known = opts.knownExternalIds ? new Set(opts.knownExternalIds) : null;
+  let bytes = 0;
+  // The board's own total, read from the first page. A read that comes back short of it is not the whole board and
+  // must never be stored as one - the failure that put 50 of Expedia's 115 postings on the site labelled "complete".
+  let boardTotal: number | null = null;
+  let stoppedOnKnownIds = false;
+  for (let page = 0; page < pages; page += 1) {
+    // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
+    // finishes on a later sweep rather than fighting for it in this one.
+    const now = opts.now?.() ?? Date.now();
+    const readyAt = workdayHostReadyAt(target.host);
+    if (readyAt > now) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
+    // Never back to back: hold the host's minimum interval before each request after the first.
+    const last = hostLastRequestAt.get(target.host);
+    if (last !== undefined) {
+      const wait = WORKDAY_MIN_HOST_INTERVAL_MS - (now - last);
+      if (wait > 0) await sleep(wait);
+    }
+    hostLastRequestAt.set(target.host, opts.now?.() ?? Date.now());
+    const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, page * WORKDAY_PAGE_SIZE), {
+      allowedHost: [target.host], fetchImpl: opts.fetchImpl,
+    });
+    // A 304 cannot happen here (the search POST sends no validator), but the result type allows it and the payload
+    // must not be read off it. The flag, not the key, is what distinguishes the two shapes.
+    if (read.ok && read.notModified) return page === 0 ? { ok: false, reason: "http_error", status: 304 } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    if (!read.ok) {
+      // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
+      if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) {
+        noteWorkdayThrottle(target.host, read.retryAfterMs, now);
+        return { ok: false, reason: "http_error", status: read.status, ...(read.retryAfterMs === undefined ? {} : { retryAfterMs: read.retryAfterMs }) };
+      }
+      return page === 0 ? { ok: false, reason: read.reason } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    }
+    bytes += read.bytes;
+    const postings = workdayPagePostings(read.payload);
+    if (!postings) return page === 0 ? { ok: false, reason: "invalid_payload" } : { ok: true, notModified: false, jobs, bytes, etag: null };
+    if (page === 0) boardTotal = workdayPageTotal(read.payload);
+    for (const posting of postings) {
+      const job = workdayJobOf(target, posting);
+      if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
+    }
+    // Nothing new at the top of the board: the caller already holds every id on the first page, so the rest of the
+    // walk would only re-read rows it has. Stop here rather than paying for the whole board every sweep.
+    if (page === 0 && known && postings.length > 0 && postings.every(posting => {
+      const job = workdayJobOf(target, posting);
+      return job ? known.has(job.externalId) : true;
+    })) { stoppedOnKnownIds = true; break; }
+    // The only stop that means anything: a page shorter than the page size. `total` is ignored on purpose.
+    if (postings.length < WORKDAY_PAGE_SIZE) break;
+    // A full page and no budget left is NOT the end of the board: say so, so a truncated read is never stored as a
+    // complete one. The next sweep gets a fresh budget and carries on from the top.
+    if (page + 1 >= budget) return { ok: false, reason: "budget_exhausted" };
+  }
+  clearWorkdayThrottle(target.host);
+  // A short page usually means the end of the board, but the board's own total is what settles it: if fewer postings
+  // came back than it reports, this read is partial and says so rather than publishing a truncated board as complete.
+  // The exception is the incremental read that stopped because its first page held only ids the caller already has:
+  // there the caller keeps what it had, and a count below the total is what was asked for.
+  // Workday caps the count it reports at 2000, so a board reporting exactly that is not telling us its size and the
+  // number cannot settle anything. Below the cap it is a real count, and a read that came back short of it is partial.
+  if (!stoppedOnKnownIds && boardTotal !== null && boardTotal < WORKDAY_TOTAL_CAP && jobs.length < boardTotal) {
+    return { ok: false, reason: "budget_exhausted" };
+  }
+  return { ok: true, notModified: false, jobs, bytes, etag: null };
+}

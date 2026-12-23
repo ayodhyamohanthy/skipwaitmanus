@@ -117,13 +117,13 @@ describe("/referrer-setup referrer access gate", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/referrer-preferences")).toBe(true);
   });
 
-  it("keeps the signed-out gate on the work-email referrer sign-in", () => {
+  it("routes the signed-out gate through the employer-policy door", () => {
     const fetchMock = stubSetupFetch();
     state.signedIn = false;
     state.access = { status: "signed-out" };
     mount();
     const link = screen.getByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toContain("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(screen.queryByRole("heading", { name: "Which roles can you judge?" })).toBeNull();
     expect(setupCalls(fetchMock)).toHaveLength(0);
   });

@@ -167,4 +167,4 @@ environment key, and any change to the person UI, the scoring formula or the per
 
 ## Status
 
-- `AGENT-ACT-trust-score`: todo — registered by CEO review — 21 Dec 2026 (main `379cf475d`). The decision row is pending the 4-digit register parser (`PROCESS-decision-id-4digit`): the 3-digit ID space is exhausted (main’s newest decision is D-998; D-999 is claimed by open PRs), so this row registers without a new decision row, like JOBS-page-referrer-invite (D-998).
+- `AGENT-ACT-trust-score`: done — e23b06ab5 — DeepSeek V4.1 Flash 1214 · f2bd — 2026-12-22 — branch agent/queue/agent-act-trust-score. Merged origin/main (`e23b06ab5`) and resolved the shared-file conflicts in `client/public/llms.txt`, `server/seekerAgentDeps.ts`, `server/seekerAgentRoutes.ts` and `shared/seekerAgents.ts` keeping main's routes plus the trust-score route, schema and deps; focused `server/seekerAgentTrustScore.test.ts`, `server/seekerAgents.test.ts`, `server/seekerAgentCredits.test.ts`, `server/seekerAgentBestBets.test.ts` and `scripts/llmsTxt.test.ts` pass 115/115; `pnpm check` clean; PR #4354.
