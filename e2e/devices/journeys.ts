@@ -58,7 +58,14 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     const seen = await page.locator("body").innerText({ timeout: 5_000 })
       .then(text => `${page.url()} :: ${text.replace(/\s+/g, " ").slice(0, 400)}`)
       .catch(() => `${page.url()} :: page unreadable`);
-    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`);
+    // Which build the page itself is on: a defect on a build that is not production is a different answer from the same
+    // defect on production, and the break line has to say which one it saw.
+    const build = await page.evaluate(() => [...document.querySelectorAll("meta")]
+      .filter(meta => /commit|sha|version|build/i.test(`${meta.getAttribute("name") ?? ""} ${meta.getAttribute("property") ?? ""}`))
+      .map(meta => `${meta.getAttribute("name") ?? meta.getAttribute("property")}=${(meta.getAttribute("content") ?? "").slice(0, 40)}`)
+      .slice(0, 4).join(" | ")).catch(() => "");
+    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
+      + ` [page build: ${build || "no commit meta on the page"}]`);
   }
 }
 
