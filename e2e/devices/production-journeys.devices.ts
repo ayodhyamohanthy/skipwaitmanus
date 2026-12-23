@@ -48,7 +48,12 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     await run();
   } catch (error) {
     await capture(page, info, name);
-    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error}`);
+    // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
+    // actually showed at the break, and where it was.
+    const seen = await page.locator("body").innerText({ timeout: 5_000 })
+      .then(text => `${page.url()} :: ${text.replace(/\s+/g, " ").slice(0, 400)}`)
+      .catch(() => `${page.url()} :: page unreadable`);
+    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`);
   }
 }
 
