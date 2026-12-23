@@ -7,6 +7,7 @@ import Referrer, { ReferralCoverageInviteBanner } from "./Referrer";
 // Warm the real chunk; assertions still exercise the lazy route entrypoint.
 import "./goal/referrer/GoalReferrer";
 import { REFERRER_OTP_LANDING_KEY } from "@/components/referrer/ReferrerSignInDialog";
+import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { GoalReferrerCodeForm } from "./goal/sign-in/GoalReferrerCodeForm";
 
 const authState = vi.hoisted(() => {
@@ -436,7 +437,11 @@ describe("Referrer compat OTP session (no legacy sessionStorage enrollment key)"
 describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries the coverage invite", () => {
   const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
 
-  function stubGoalSignInEnrollment({ reward }: { reward?: { rewarded: boolean; tokenCount?: number } } = {}) {
+  function stubGoalSignInEnrollment({ reward, failFirst = false, failFirstInbox = false }: {
+    reward?: { rewarded: boolean; tokenCount?: number };
+    failFirst?: boolean;
+    failFirstInbox?: boolean;
+  } = {}) {
     const enrollBodies: unknown[] = [];
     const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input);
@@ -445,9 +450,14 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
       if (url.endsWith("/api/auth/password/referrer/sign-in")) return { ok: true, json: async () => ({ ok: true, step: "signed_in", redirectTo: "/referrer-home" }) };
       if (url.endsWith("/api/auth/passkey/referrer/availability")) return { ok: true, json: async () => ({ enabled: false }) };
       if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
+      if (failFirstInbox && url.endsWith("/inbox")) {
+        failFirstInbox = false;
+        return { ok: false, json: async () => ({ error: "Inbox unavailable." }) };
+      }
       if (url.endsWith("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
       if (url.endsWith("/verify-work-email")) {
         enrollBodies.push(JSON.parse(String(init?.body ?? "{}")));
+        if (failFirst && enrollBodies.length === 1) return { ok: false, json: async () => ({ error: "Enrollment failed." }) };
         return { ok: true, json: async () => ({ verified: true, workEmailDomain: "acme.com", ...(reward ? { reward } : {}) }) };
       }
       return { ok: true, json: async () => ({}) };
@@ -523,5 +533,113 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
     expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBe("cov-acme-pw");
+  });
+
+  // D-1062: an enrollment handoff belongs to one sign-in, not every visit in the tab.
+  it.each([
+    ["/referrer", "/inbox", false],
+    ["/referrer", "/inbox", true],
+    ["/referrer?returnTo=/post-opportunity", "/post-opportunity", true],
+  ] as const)("lands once from %s on %s (legacy dialog marker: %s) and keeps Overview reachable", async (start, destination, dialog) => {
+    resetReferrerState();
+    window.history.pushState({}, "", start);
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    if (dialog) sessionStorage.setItem(REFERRER_OTP_LANDING_KEY, "1");
+    const { fetchMock, enrollBodies } = stubGoalSignInEnrollment();
+    const first = renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe(destination));
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }]);
+    expect(sessionStorage.getItem(REFERRER_OTP_LANDING_KEY)).toBeNull();
+    first.unmount();
+
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByRole("button", { name: /Preview incoming referral requests/ })).toBeTruthy();
+    expect(screen.getByText("Help when the fit feels right.")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/api/company-referrals/inbox"))).toHaveLength(2));
+    expect(window.location.pathname).toBe("/referrer");
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }]);
+    // DeferredChrome can mount WebPushOffer after the landing. It checks presence, not the address.
+    const signal = sessionStorage.getItem("skipwait:employee-sign-in-email");
+    expect(signal).toBeTruthy();
+    expect(signal).not.toContain("@");
+  });
+
+  it("enrolls the same address after sign-out through /sign-in without a signed-out Overview mount", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    const { enrollBodies } = stubGoalSignInEnrollment();
+    const first = renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    first.unmount();
+    await clearPrivateReferralBrowserData();
+    expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBeNull();
+
+    authState.isSignedIn = false;
+    window.history.pushState({}, "", "/sign-in?intent=referrer&returnTo=%2Freferrer");
+    render(<GoalReferrerCodeForm compact />);
+    await completeGoalCodeSignIn("employee@acme.com");
+    await waitFor(() => expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com"));
+    cleanup();
+    authState.isSignedIn = true;
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com" }, { email: "employee@acme.com" }]);
+  });
+
+  it("retries a failed inbox load without repeating enrollment or losing the one-time landing", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer");
+    const enrollment = { email: "employee@acme.com", inviteCode: "cov-acme-1" };
+    sessionStorage.setItem("skipwait:employee-sign-in-email", enrollment.email);
+    sessionStorage.setItem("skipwait:company-coverage-invite", enrollment.inviteCode);
+    const { fetchMock, enrollBodies } = stubGoalSignInEnrollment({ failFirstInbox: true });
+    const first = renderWithQuery(<Referrer />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Inbox unavailable.");
+    expect(window.location.pathname).toBe("/referrer");
+    expect(enrollBodies).toEqual([enrollment]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/verify-work-email", expect.objectContaining({ method: "POST" }));
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
+    const pending = sessionStorage.getItem("skipwait:employee-sign-in-email");
+    first.unmount();
+
+    const retry = renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    expect(enrollBodies).toEqual([enrollment]);
+    expect(pending).toBeTruthy();
+    expect(pending).not.toContain("@");
+    retry.unmount();
+
+    window.history.pushState({}, "", "/referrer");
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByRole("button", { name: /Preview incoming referral requests/ })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/api/company-referrals/inbox"))).toHaveLength(3));
+    expect(window.location.pathname).toBe("/referrer");
+    expect(enrollBodies).toEqual([enrollment]);
+  });
+
+  it("keeps the invitation and shows a failed enrollment until a successful retry", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    sessionStorage.setItem(REFERRER_OTP_LANDING_KEY, "1");
+    const { fetchMock, enrollBodies } = stubGoalSignInEnrollment({ failFirst: true });
+    const first = renderWithQuery(<Referrer />);
+    expect(await screen.findByText("Enrollment failed.")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/inbox"))).toBe(true));
+    expect(window.location.pathname).toBe("/referrer");
+    expect(sessionStorage.getItem(REFERRER_OTP_LANDING_KEY)).toBe("1");
+    expect(sessionStorage.getItem("skipwait:employee-sign-in-email")).toBe("employee@acme.com");
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBe("cov-acme-1");
+    first.unmount();
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    const enrollment = { email: "employee@acme.com", inviteCode: "cov-acme-1" };
+    expect(enrollBodies).toEqual([enrollment, enrollment]);
+    expect(sessionStorage.getItem(REFERRER_OTP_LANDING_KEY)).toBeNull();
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
   });
 });

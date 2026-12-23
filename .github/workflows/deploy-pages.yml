@@ -59,6 +59,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # web-target needs local history to prove ancestry against api-runtime.
       # DEPLOY-gate-the-target (23 Dec 2026): the gate judges the commit this workflow will actually
       # publish, which is the commit the live API serves, not the tip this run was dispatched for. The
       # tip moves faster than CI finishes, so gating the tip refused a deploy of a commit that was green
@@ -86,9 +88,17 @@ jobs:
       # scripts/rollbackTarget.mjs" on every run since REL-web-follows-api landed, which stopped the web
       # deploying at all. The checkout below still pins the deploy to the target commit.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # The target reader must prove sampled commits are ancestors of api-runtime.
       - name: Resolve the web deploy target from the live API
         id: target
-        run: node scripts/rollbackTarget.mjs web-target
+        shell: bash
+        run: |
+          # The target can predate these tools. Save this run's versions outside the checkout,
+          # then run them from the target workspace so they use its Git history and build output.
+          mkdir "$RUNNER_TEMP/pages-tools"
+          cp scripts/{classify-api-changes.sh,rollbackTarget.mjs,require-green-release.mjs,writeBuildInfo.mjs} "$RUNNER_TEMP/pages-tools/"
+          node scripts/rollbackTarget.mjs web-target
 
       # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
       - uses: actions/checkout@v4
@@ -101,7 +111,7 @@ jobs:
         id: api-changes
         env:
           BEFORE_SHA: ${{ github.event.before }}
-        run: bash scripts/classify-api-changes.sh >> "$GITHUB_OUTPUT"
+        run: bash "$RUNNER_TEMP/pages-tools/classify-api-changes.sh" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v4
 
@@ -113,9 +123,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # BUILD-INFO-stamp + DEPLOY-flag-source (23 Dec 2026). Two facts, learned the hard way this morning:
+      #
+      # 1. A `VITE_*` change takes effect on the next deploy after this file lands on main, whatever source sha
+      #    that deploy ships. The source tree comes from the resolved target, but this env block comes from
+      #    the workflow that started this run. An old source can ship with new flags, so the workflow file
+      #    at the deployed sha is not evidence of what shipped. That is how the live site served a Group Plan
+      #    buyer surface from a commit whose own copy of this file said the switch was off.
+      # 2. So the build records what it actually saw: the saved writer runs in this same step, inherits
+      #    this exact env, and writes dist/public/build-info.json, which Pages serves at /build-info.json.
+      #    Anyone can `curl https://skipwait.me/build-info.json` and read the target sha, the run, and every
+      #    VITE_* value this build was given. Never reconstruct that from the workflow file.
       - name: Build web app
-        run: pnpm build
+        run: |
+          pnpm build
+          node "$RUNNER_TEMP/pages-tools/writeBuildInfo.mjs"
         env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
           VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
@@ -141,8 +165,25 @@ jobs:
           VITE_SHARE_WIN_CARD: "true"
           # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
           VITE_COMPANY_RESPONSE_SIGNAL: "true"
-          # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          # D-826 + RELEASE-group-plan-off (owner, 23 Dec 2026): Group Plan stays off on both halves. With the
+          # buyer surface on and GROUP_PLAN_ENABLED off, a person could fill a group order and be told at the
+          # end that it is not available; with both on, a paid order could not be claimed, because the claim
+          # path has only ever been exercised against a paid fixture. Release needs both lines set "true"
+          # together after that end-to-end proof.
           VITE_GROUP_PLAN: "false"
+          # RELEASE-nine-switches (owner, 23 Dec 2026): the client half of each switch. Its server half
+          # lives in wrangler.jsonc, so one switch reverses there without rebuilding the others.
+          VITE_ERASURE_COMPLETION_ENABLED: "true"
+          VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
+          VITE_WEB_PUSH_ENABLED: "true"
+          # RELEASE-coach-surface-off (owner, 23 Dec 2026): the coach's provider is unfunded, so the
+          # service answers 503 to every press (server/_core/index.ts: "Coach stays dark and unfunded; no
+          # env value enables it"). With the client flag on, /ask rendered a "Sharpen this" button whose
+          # only outcome was that 503 - a control that errors is worse than no control. Flip to "true"
+          # only once REASONS_COACH_PROVIDER config exists and the service reports ready.
+          VITE_REASONS_COACH_ENABLED: "false"
+          VITE_REFERRER_CONTINUITY_ENABLED: "true"
+          VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
           # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
           # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
           # the line or clear the variable.
@@ -165,7 +206,7 @@ jobs:
           # web deploy that gives up fails closed - the live web keeps its release - and the web catch-up
           # dispatches again once the API has converged, so giving up sooner loses nothing.
           RELEASE_API_WAIT_MINUTES: "12"
-        run: node scripts/rollbackTarget.mjs wait-api
+        run: node "$RUNNER_TEMP/pages-tools/rollbackTarget.mjs" wait-api
 
       # The Deploy failed issue says why. The notify step below records the failed run on it.
       - name: Record that the web was not deployed because the API did not converge
@@ -199,7 +240,7 @@ jobs:
           # it shipped 8bb870ac8, and refused a deploy of a commit that was green).
           GITHUB_SHA: ${{ steps.target.outputs.sha }}
           RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
-        run: node scripts/require-green-release.mjs --target web --once
+        run: node "$RUNNER_TEMP/pages-tools/require-green-release.mjs" --target web --once
 
       # REL-web-gate-before-promotion (owner, 23 Dec 2026): on 23 Dec a Pages deployment went straight to
       # production and every non-API path answered Cloudflare 1101 for twenty minutes, including static assets,

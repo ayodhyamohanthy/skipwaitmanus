@@ -4,6 +4,8 @@ import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
+import { isMixpanelActive } from "@/lib/mixpanel";
+import { trackLandingView } from "@/lib/journeyEvents";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
 import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -173,6 +175,9 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
 function Router() {
   const [path] = useLocation();
+  // D-715: every later page counts too, not just the landing. Guarded so nothing fires before consent
+  // and nothing fires after a withdrawal; the route is normalised to a closed allow-list inside.
+  useEffect(() => { if (isMixpanelActive()) trackLandingView(path); }, [path]);
   // PERF-phone-budget-2500 (issue 2239): the company SEO skeleton is only for the company routes; every
   // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
   const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);
@@ -299,9 +304,19 @@ function Router() {
           <Route path="/circles">
             {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
           </Route>
-          <Route path="/groups/claim" component={GoalGroupClaim} />
-          <Route path="/groups/claim/:token" component={GoalGroupClaim} />
-          <Route path="/groups/permissions" component={GoalGroupPermissions} />
+          {/* RELEASE-group-plan-off (owner, 23 Dec 2026): every group surface follows the one switch. A claim
+              link is the worst thing to leave reachable while the plan is dark - it is the URL a person may hold
+              from before or be sent, and it promises a seat waiting to be claimed. Dark means not found, not a
+              page that cannot claim. */}
+          <Route path="/groups/claim">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupClaim /> : <NotFound />}
+          </Route>
+          <Route path="/groups/claim/:token">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupClaim /> : <NotFound />}
+          </Route>
+          <Route path="/groups/permissions">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupPermissions /> : <NotFound />}
+          </Route>
           <Route path="/groups">
             {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
           </Route>

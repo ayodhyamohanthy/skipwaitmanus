@@ -25,6 +25,11 @@ export const JOB_CATALOG_WRITE_CHUNK = 200;
 export const JOB_CATALOG_CLOSE_CHUNK = 500;
 export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
 
+// The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
+// without a database (JOBS-accumulate, 23 Dec 2026).
+import { shouldRetireUnseen } from "./absenceRetirement";
+import { boardCursorOffset, publicationReadWhole } from "./boardCursor";
+
 export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
   return status === "failing" ? "verified" : status;
 }
@@ -109,6 +114,8 @@ export type StoredCatalogJob = {
   applyUrl: string;
   snippet: string;
   publishedAt: Date | null;
+  /** When a read last saw this posting; the accumulation rule retires a row only after it has gone unseen for a while. */
+  lastSeenAt: Date | null;
   closedAt: Date | null;
   employmentType: CatalogEmploymentType | null;
   salaryMin: number | null;
@@ -151,7 +158,25 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  * stored is not written; a new, edited or reopened job is; an open row the board no longer returns is closed.
  * When a board repeats an id, its last copy wins, as a row-by-row upsert would leave it. No I/O.
  */
-export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs: readonly CatalogJobUpsert[]): CatalogPublicationPlan {
+/**
+ * The value written to `companyJobSources.etag`. Two different things live in that column: a provider's HTTP validator,
+ * which must be a real entity-tag, and our own `cursor:<offset>` resume marker, which is not an entity-tag at all.
+ * Running the cursor through the validator parser silently dropped it - the row stored null, the page read that as a
+ * whole board and said "complete" while holding 120 of 2,000 postings, and the next sweep started at the top again so
+ * the board never accumulated. A cursor is kept verbatim; anything else must parse as an entity-tag or is not stored.
+ */
+export function storedSourceEtag(value: string | null | undefined): string | null {
+  const raw = String(value ?? "").trim();
+  return boardCursorOffset(raw) === null ? parseJobSourceEtag(raw) : raw;
+}
+
+export function planCatalogPublication(
+  stored: readonly StoredCatalogJob[],
+  jobs: readonly CatalogJobUpsert[],
+  now: Date = new Date(),
+  /** Whether this read reached the end of the board. A part-read board closes nothing it did not read. */
+  readWhole = true,
+): CatalogPublicationPlan {
   const published = new Map<string, CatalogJobUpsert>();
   for (const job of jobs) published.set(job.externalId, job);
   const held = new Map(stored.map(row => [row.externalId, row]));
@@ -162,9 +187,20 @@ export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs
     if (row && storedAs(row, job)) unchanged += 1;
     else write.push(job);
   });
-  const closeIds = stored.filter(row => row.closedAt === null && !published.has(row.externalId)).map(row => row.id);
+  // JOBS-accumulate (owner, 23 Dec 2026): a sweep adds what it read and closes nothing it did not read. A board larger
+  // than the sweep budget is read across sweeps, so a posting missing from this slice is evidence of nothing - closing
+  // it would delete exactly the postings the accumulation exists to keep. Two cases, one rule each:
+  //   - the board was read to its end, so a stored posting it did not return is genuinely gone: close it now;
+  //   - the read stopped partway, so nothing is closed on this slice. A posting is retired only when it has gone unseen
+  //     for ABSENCE_RETIRE_AFTER_MS - three of the three-hourly quiet sweeps (D-614) - which is repeated evidence, the
+  //     same shape as the empty-source rule, rather than absence from one read.
+  const closeIds = stored
+    .filter(row => row.closedAt === null && !published.has(row.externalId) && (readWhole || shouldRetireUnseen(row.lastSeenAt, now)))
+    .map(row => row.id);
   return { write, closeIds, unchanged };
 }
+
+export { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
 
 /** Stored `locations` JSON text back as places; null when it is not a list of strings, so the row stays untouched. */
 function storedLocationsOf(text: string): string[] | null {
@@ -286,7 +322,7 @@ async function readStoredJobs(tx: CatalogTx, sourceId: number): Promise<StoredCa
     id: catalogJobs.id, externalId: catalogJobs.externalId, title: catalogJobs.title, rawLocation: catalogJobs.rawLocation,
     locations: catalogJobs.locations, workMode: catalogJobs.workMode, department: catalogJobs.department,
     jobFunction: catalogJobs.jobFunction, level: catalogJobs.level, applyUrl: catalogJobs.applyUrl,
-    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, closedAt: catalogJobs.closedAt,
+    snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, lastSeenAt: catalogJobs.lastSeenAt, closedAt: catalogJobs.closedAt,
     employmentType: catalogJobs.employmentType, salaryMin: catalogJobs.salaryMin, salaryMax: catalogJobs.salaryMax,
     salaryCurrency: catalogJobs.salaryCurrency, salaryPeriod: catalogJobs.salaryPeriod, dedupeKey: catalogJobs.dedupeKey,
   }).from(catalogJobs).where(eq(catalogJobs.sourceId, sourceId));
@@ -416,7 +452,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
             ourSource: { sourceId: locked.id, ownBoard: isOwnBoardEvidence(locked.evidenceUrl, domains) },
             incoming: publication.jobs, otherOpen,
           });
-          const plan = planCatalogPublication(stored, dedupe.effectiveJobs);
+          const plan = planCatalogPublication(stored, dedupe.effectiveJobs, now, publicationReadWhole(publication));
           await writeJobs(tx, plan.write, now, writeChunk);
           await closeJobs(tx, locked.id, plan.closeIds, now);
           await closeOtherJobs(tx, dedupe.closeOtherIds, now);
@@ -424,7 +460,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
         const count = publication.notModified ? locked.lastCount ?? null : new Set(publication.jobs.map(job => job.externalId)).size;
-        const etag = publication.notModified ? locked.etag ?? null : parseJobSourceEtag(publication.etag);
+        const etag = publication.notModified ? locked.etag ?? null : storedSourceEtag(publication.etag);
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),

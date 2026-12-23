@@ -157,20 +157,59 @@ export function tagRecoveredStaleChunk<Event extends { tags?: Record<string, unk
   return { ...event, tags: { ...(event.tags ?? {}), stale_chunk: "recovered" }, level: "warning" };
 }
 
+// SENTRY-qa-headless (23 Dec 2026): a headless browser is not a person. The marker below only covers the
+// walks that set it, and on 23 Dec 2026 twenty-two live-qa scripts launched Chromium without it: 149 of
+// the 155 stale-chunk events on the /jobs issue in one seven-day window were HeadlessChrome, and one
+// 18-minute sweep filed 62 more. The UA check closes the class rather than the instance, because a new
+// walk cannot forget it.
+const HEADLESS_BROWSER = /HeadlessChrome/i;
+
+/**
+ * A per-tab identifier, so "how many distinct sessions" is a query rather than a guess. sessionStorage is
+ * per tab and survives a reload, which is what makes a stale-chunk reload and the failure that preceded it
+ * one session. A browser that refuses storage gets a fresh id per page rather than none, because a
+ * repeated id would merge two people.
+ */
+export function clientSessionId(
+  storage: Storage | undefined = typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+  mint: () => string = () => crypto.randomUUID(),
+): string {
+  try {
+    const existing = storage?.getItem("sw-session-id");
+    if (existing) return existing;
+    const id = mint();
+    storage?.setItem("sw-session-id", id);
+    return id;
+  } catch {
+    return mint();
+  }
+}
+
 export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
   if (initialized || typeof window === "undefined") return initialized;
   // Our own QA walks mark the page before it boots; they never report as production user errors.
   if (window.__swQaTraffic === true) return false;
+  if (HEADLESS_BROWSER.test(typeof navigator === "undefined" ? "" : navigator.userAgent)) return false;
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
   if (!dsn) return false;
   const origin = window.location.origin;
   const scrubUrl = (value: string) => scrubClientTelemetryUrl(value, origin);
+  const shellSha = (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined;
   Sentry.init({
     dsn,
-    release: (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined,
+    release: shellSha,
     environment: window.location.hostname === "localhost" ? "development" : "production",
     tracesSampleRate: 0.1,
     sendDefaultPii: false,
+    initialScope: {
+      tags: {
+        // The shell the browser is actually running, kept separate from `release` so a filter never depends
+        // on how that string is parsed. A failure whose shell_sha is older than the deploy is the stale-shell
+        // case; one on the current sha is something else.
+        shell_sha: shellSha ?? "unknown",
+        session_id: clientSessionId(),
+      },
+    },
     beforeSend(event) {
       const scrubbed = tagRecoveredStaleChunk(scrubEvent(event, origin));
       if (scrubbed.user) {

@@ -13,7 +13,6 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
-import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
@@ -21,8 +20,8 @@ import type { AskJobSelection } from "./askJobSelection";
 import type { PublicCompany } from "@shared/companies";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
-import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_REFUND_CLAUSE, ASK_TRUST_LINE, type AskCostLine } from "@shared/moneyCopy";
+import { askCardPrivacySentence, noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
@@ -91,6 +90,8 @@ export type AskDrawerProps = {
   /** VOUCH-ui (D-572): verified past employers and AI summary consent; the parent composer owns the state. */
   evidence?: EvidenceChoicesState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
+  /** PULL-standing-ask: the company's referrer presence, so a card with nobody joined says what the wait is. */
+  presence?: "present" | "none" | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
   costRetry?: AskCostRetry | null;
@@ -137,6 +138,10 @@ export type AskDrawerProps = {
 const jobLevelLabel = (level: number): string | null =>
   Number.isInteger(level) && level >= 1 && level <= 10 ? JOB_LEVEL_LABELS[level as JobLevel] : null;
 
+/** The cost line is a clause that may have no full stop; the merged block reads it as a sentence. The stop sits
+ * outside the live region so the cost line's own text stays exactly the price, unchanged for screen readers. */
+const sentenceStop = (line: string): string => (/[.!?]$/.test(line) ? "" : ".");
+
 export function AskDrawer(props: AskDrawerProps) {
   const { company, sent } = props;
   const isPostSelected = Boolean(props.isPostSelected || props.postSelection?.opportunityId);
@@ -173,21 +178,31 @@ export function AskDrawer(props: AskDrawerProps) {
     </div>
   ) : (
     <>
-      {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
-      <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
+      {/* PULL-standing-ask: the privacy half of the wait, above the money block and only when nobody has joined. */}
+      {props.presence === "none" ? (
+        <p data-testid="goal-ask-privacy" className="text-pretty text-g-meta text-g-ink-2">{askCardPrivacySentence()}</p>
+      ) : null}
+      {/* ASK-copy-merge (owner, 23 Dec 2026): one block, one sentence, all four facts - price, charge
+          condition, refund, link. The price clause is the cost line itself, so the number is readable
+          before the tap; the refund clause and the link are what the old second sentence added. The two
+          used to say the charge condition twice and cost five lines at 390 between them. */}
       {isRefundDetail ? (
+        <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
+          <span data-testid="goal-ask-cost" aria-live="polite" className="font-medium text-g-ink">{props.cost.line}</span>{sentenceStop(props.cost.line)}{" "}
+          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+        </p>
+      ) : (
         <>
-          <p className="hidden text-pretty text-g-meta text-g-ink-2 gdesk:block">{props.cost.detail}</p>
-          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-start gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
-            <span className="min-w-0">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
-            <Link href="/refunds" className="shrink-0 whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Refund policy</Link>
-          </p>
+          {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
+          <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
+          <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
         </>
-      ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
+      )}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
-      {/* D-438 (switch off): optional answer-time context after the cost; it never gates Send. */}
-      <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={company?.name ?? null} />
-      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
+      {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
+          so only the trust fact stays. It is the one a nervous person needs - whether this is a scam - and it
+          keeps the block above Send shorter than it was. */}
+      <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{ASK_TRUST_LINE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
         <div data-testid="ask-send-guidance" className="mt-2">

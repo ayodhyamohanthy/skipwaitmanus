@@ -143,7 +143,10 @@ export type NormalizedCatalogJob = {
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  // JOBS-accumulate: `whole` says whether this read reached the end of the board. A reader that does not set it read
+  // the board whole; a reader that stopped partway sets it false, because a publication must not close a posting the
+  // read could never have seen.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean }
   | { ok: true; notModified: true; bytes: 0; etag: string }
   // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
   // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
@@ -217,6 +220,10 @@ export async function fetchJobBoard(
   if (source.provider === "smartrecruiters") {
     const { fetchSmartRecruitersJobBoard } = await import("./smartRecruiters");
     return fetchSmartRecruitersJobBoard(source, opts);
+  }
+  if (source.provider === "phenom") {
+    const { fetchPhenomJobBoard } = await import("./phenom");
+    return fetchPhenomJobBoard(source, opts);
   }
   if (source.provider === "careers_page") {
     const { fetchCareersPageJobBoard } = await import("./careersPage");

@@ -5,7 +5,7 @@
 | Task / tier | `REFER-signin-dialog-close-label` / Tier 2 |
 | Lane / branch | `refer-signin-dialog-close-label` / `agent/queue/refer-signin-dialog-close-label` |
 | Packet | `docs/plans/REFER-signin-dialog-close-label.md` |
-| Checked | main `586a30bb0`, D-1130 |
+| Checked | main `ab7f81e24`, D-1150 |
 | Depends on | none |
 
 ## What changed
@@ -50,4 +50,4 @@ Keep the employer-policy step before work-email sign-in (D-508, D-511).
 
 ## Status
 
-- REFER-signin-dialog-close-label: done on branch — `75d911ebc` removed the sign-in dialog; GPT-6.3 Astra (Xingchi 4) · c3e1, 2026-12-23, claim `37d032f75`. [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539): integrated checks, exact-head CI, landing and BrowserStack proof pending.
+- REFER-signin-dialog-close-label: [PR #4539](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4539) — GPT-6.3 Astra (Xingchi 5) · 2ea3, 2026-12-23, takeover `ac935a4b3`. Integrating main `ab7f81e24` reduced missing queue lines from 130 to 0; queue checks and 146/146 focused tests passed. Exact-head CI, landing and BrowserStack proof for signed-in setup remain pending.

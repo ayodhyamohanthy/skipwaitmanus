@@ -16,8 +16,10 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
   });
 
   it("keeps the concept heading and small print verbatim", () => {
-    expect(GLOBAL_LANDING.h1Lines).toEqual(["Search the job.", "Then ask someone who works at"]);
-    expect(GLOBAL_LANDING.h1Sr).toBe("the company you want to join. Your request waits until a verified employee joins.");
+    // 23 Dec 2026: the owner moved the approved heading to the conversion claim, with its source in
+    // h1Sr so the claim and the attribution cannot be separated by a layout.
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Referred applications reach an interview 40% of the time.", "Cold ones, 3%."]);
+    expect(GLOBAL_LANDING.h1Sr).toContain("Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024.");
     expect(GLOBAL_LANDING.wordmarks).toEqual(["stripe", "openai", "coinbase", "pinterest"]);
     expect(GLOBAL_LANDING.qualifier).toEqual(["Companies with a verified employee", "Referrer availability varies", "No employer endorsement."]);
   });
@@ -26,8 +28,8 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
     expect(GLOBAL_LANDING.slotNeutralCompany).toBe("the company you want to join");
     expect(LANDING_ES.global.slotNeutralCompany).toBe("la empresa donde quieres entrar");
     expect(LANDING_PT_BR.global.slotNeutralCompany).toBe("empresa onde você quer entrar");
-    // The owner-approved heading wording is unchanged.
-    expect(GLOBAL_LANDING.h1Lines).toEqual(["Search the job.", "Then ask someone who works at"]);
+    // The neutral slot text still holds; the heading moved to the approved conversion claim on 23 Dec.
+    expect(GLOBAL_LANDING.h1Lines[0]).toContain("Referred applications reach an interview");
   });
 
   it("invites both job titles and direct links in each language", () => {

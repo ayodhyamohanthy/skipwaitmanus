@@ -33,17 +33,43 @@ describe("D-212 release lights are evidence, never guesses", () => {
     expect(result.lights.map(l => [l.number, l.state])).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => [n, "green"]));
     const rendered = text.renderReleaseLights(result);
     expect(rendered).toContain(SHA);
-    expect(rendered).toContain(API);
+    expect(rendered).toContain(`API serves api-runtime ${API}; rollout age is unknown`);
     expect(rendered).toContain("7. No open incident: green");
   });
 
   it.each([
     [1, { mainCi: { state: "red", sha: SHA } }], [2, { checks: run("failure") }], [3, { landed: "red" }],
     [4, { deployApi: run("failure") }], [4, { deployWeb: run("failure") }],
-    [5, { verified: { state: "failure", sha: SHA } }], [5, { liveApi: OLD }], [5, { liveWeb: OLD }],
+    [5, { verified: { state: "failure", sha: SHA } }], [5, { liveApi: OLD, liveApiIsAncestor: false }], [5, { liveWeb: OLD }],
     [6, { downIssues: [{ number: 7 }] }], [6, { jobs: { ok: false } }], [7, { incidents: [{ number: 8 }] }],
   ])("classifies light %s red from its own failed evidence", (number, extra) => {
     expect(lights(extra).lights.find(l => l.number === number)?.state).toBe("red");
+  });
+
+  const rollout = { liveApi: OLD, liveApiIsAncestor: true, now: NOW };
+  const deployedAgo = (ms: number) => ({ ...run(), created_at: new Date(NOW - ms).toISOString() });
+
+  it.each([
+    [3_599_999, "unknown", "rolling out, 59 min"],
+    [3_600_000, "red", "rollout stalled, 60 min"],
+  ] as const)("an ancestor at %i ms is %s", (elapsed, state, reason) => {
+    const result = lights({ ...rollout, deployApi: deployedAgo(elapsed) });
+    expect(result.lights[4]).toMatchObject({ state, detail: expect.stringContaining(`${reason} into a 60 min window`) });
+    expect(result.lights[4].detail).toContain(`ancestor ${OLD} of api-runtime ${API}`);
+    expect(core.releaseLandingHold(result)?.lights ?? []).toEqual(state === "red" ? [5] : []);
+  });
+
+  it.each([undefined, "invalid", new Date(NOW + 1).toISOString()])("does not infer a rollout age from %s", created_at => {
+    const result = lights({ ...rollout, deployApi: { ...run(), created_at } });
+    expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining("rollout age is unknown") });
+    expect(core.releaseLandingHold(result)).toBeNull();
+  });
+
+  it.each([{ expectedWeb: OLD }, { verified: { state: "failure", sha: SHA } }])
+  ("a confirmed web or verification failure still holds during API grace: %o", failure => {
+    const result = lights({ ...rollout, deployApi: deployedAgo(12 * 60_000), ...failure });
+    expect(result.lights[4]).toMatchObject({ state: "red", detail: expect.stringContaining("rolling out, 12 min into a 60 min window") });
+    expect(core.releaseLandingHold(result)).toMatchObject({ sha: SHA, lights: [5] });
   });
 
   it("all unreadable evidence is unknown, not green or a landing hold", () => {

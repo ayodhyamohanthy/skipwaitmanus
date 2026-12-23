@@ -42,6 +42,7 @@ import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToRefer
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
 import {
@@ -130,6 +131,11 @@ import {
   agentCreditsSummarySchema,
   agentCreditsResponseSchema,
   type AgentCreditsSummary,
+  agentPrivacyRequestSchema,
+  agentPrivacyRequestsResponseSchema,
+  type AgentPrivacyRequest,
+  agentAskQuoteResponseSchema,
+  type AgentAskQuoteResponse,
   agentTrustScoreResponseSchema,
   agentSubscriptionCancelResponseSchema,
   agentSupplyRewardsResponseSchema,
@@ -202,7 +208,7 @@ import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
-import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
+import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -331,6 +337,13 @@ export type SeekerAgentRouteDeps = {
   prices: (req: Request, region: "IN" | "INTL") => Promise<PlanCatalogResponse>;
   /** The same level/cost the pre-send quote route computes. */
   quoteCost: (targetRoleUrl: string) => { level: number; cost: number };
+  /**
+   * D-443 (2), AGENT-ACT-quote: the same pre-send quote the person's ask form reads
+   * (`GET /api/company-referrals/quote`) — the banded allocation when banded sales is on, the
+   * legacy level/cost otherwise, always on the grant owner's own wallet. Optional so an older
+   * caller answers 503 honestly until wired.
+   */
+  askQuote?: (userId: number, input: { url?: string; catalogJobId?: number; opportunityId?: number }) => Promise<AgentAskQuoteResponse>;
   /** Directory entry lookup, for validating a draft's company. */
   getCompanyDirectoryEntry: (slug: string) => Promise<{ name: string; domains: string[] } | undefined>;
   /** SKIPPY-6: the seeker's own unattached resumes, newest first, for the approval card's default. */
@@ -560,6 +573,15 @@ export type SeekerAgentRouteDeps = {
     latest: (userId: number) => Promise<ExportSummary | null>;
     request: (userId: number) => Promise<RequestExportResult>;
     file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-privacy-requests: the person's own privacy-requests list
+   * (`listMyPrivacyRequests` in `server/db.ts`), always on the grant owner's user id;
+   * the same rows the person's GET /api/privacy/requests answers. Read-only: account
+   * deletion stays person-only (D-774). Optional so an older caller answers 503.
+   */
+  privacyRequests?: {
+    list: typeof listMyPrivacyRequests;
   };
   /**
    * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
@@ -935,6 +957,17 @@ export class AgentVouchEvidenceError extends Error {
     this.name = "AgentVouchEvidenceError";
     this.status = status;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/**
+ * D-443 (2), AGENT-ACT-quote: a banded preview failure is a retryable condition, not a server
+ * fault (the same rule as the person's quote route). The route answers 503 with Retry-After: 30.
+ */
+export class AgentAskQuotePreviewError extends Error {
+  constructor() {
+    super("ask quote preview failed");
+    this.name = "AgentAskQuotePreviewError";
   }
 }
 
@@ -3020,6 +3053,49 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- D-443 (2), AGENT-ACT-quote: the pre-send quote the person's ask form shows ----
+  // Same strict quote, pricing and balance functions the person's /api/company-referrals/quote
+  // route calls, always on the grant owner's own wallet. Needs the `lookup` scope; read-only —
+  // sending and spending stay on the existing draft/send routes.
+  const quoteLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/quote", quoteLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.quote");
+    if (!grant) return;
+    if (!grant.canLookup) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "denied", detail: AGENT_ERROR.scope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.scope });
+    }
+    const url = typeof req.query.url === "string" ? req.query.url.trim() : "";
+    const catalogJobId = req.query.catalogJobId ? Number(req.query.catalogJobId) : undefined;
+    const opportunityId = req.query.opportunityId ? Number(req.query.opportunityId) : undefined;
+    const invalidTarget = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "denied", detail: "invalid target" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.quoteTarget });
+    };
+    if (!url && !catalogJobId && !opportunityId) return invalidTarget();
+    if (url && !isValidTargetRoleUrl(url)) return invalidTarget();
+    if (catalogJobId !== undefined && (!Number.isInteger(catalogJobId) || catalogJobId <= 0)) return invalidTarget();
+    if (opportunityId !== undefined && (!Number.isInteger(opportunityId) || opportunityId <= 0)) return invalidTarget();
+    if (!deps.askQuote) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.quoteUnavailable });
+    }
+    try {
+      const quote = agentAskQuoteResponseSchema.parse(await deps.askQuote(grant.userId, {
+        ...(url ? { url: normalizeTargetRoleUrl(url) } : {}),
+        ...(catalogJobId !== undefined ? { catalogJobId } : {}),
+        ...(opportunityId !== undefined ? { opportunityId } : {}),
+      }));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "success" });
+      return noStore(res).json(quote);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "failure" });
+      if (error instanceof AgentAskQuotePreviewError) res.set("Retry-After", "30");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.quoteUnavailable });
+    }
+  });
+
   app.post("/api/agent/v1/drafts", async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.draft_create");
@@ -3503,6 +3579,42 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       return noStore(res).status(503).json({ error: "We could not download your data export" });
+    }
+  });
+
+  // ---- AGENT-ACT-privacy-requests (D-443 (2), D-774): the person's own privacy requests ----
+  // Same owner-scoped store the person's GET /api/privacy/requests calls: the rows, statuses and
+  // resolution stay single-sourced. Read-only, any live grant; account deletion stays person-only
+  // (D-774). Audit detail carries only the outcome — never a request id, kind, status or resolution.
+  const privacyRequestsGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const privacyRequestsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const privacyRequestView = (row: Awaited<ReturnType<typeof listMyPrivacyRequests>>[number]): AgentPrivacyRequest => agentPrivacyRequestSchema.parse({
+    id: row.id,
+    kind: row.kind,
+    status: row.status,
+    resolution: row.resolution ?? null,
+    createdAt: isoOf(row.createdAt) ?? "",
+    updatedAt: isoOf(row.updatedAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/privacy-requests", privacyRequestsGate, privacyRequestsLimit, async (req, res) => {
+    const grant = await agentGuard(req, res, "agent.privacy_requests_read");
+    if (!grant) return;
+    if (!deps.privacyRequests) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.privacyRequestsUnavailable });
+    }
+    try {
+      const rows = await deps.privacyRequests.list(grant.userId);
+      const view = agentPrivacyRequestsResponseSchema.parse({ requests: rows.map(privacyRequestView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.privacyRequestsUnavailable });
     }
   });
 
