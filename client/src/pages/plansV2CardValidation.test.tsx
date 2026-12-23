@@ -128,7 +128,9 @@ describe("PlansV2 free card validation entry point (D-1126)", () => {
     offer.resolve(Response.json({}, { status: 503 }));
     await screen.findByText("We couldn’t check availability just now.");
     expect(freeCard().getByRole("button", validate)).toBe(button);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // BANDED-offer-retry: a 503 is retried once before the card admits it could not check, so the
+    // offer is asked twice and the summary once. Both attempts resolve the same 503 promise above.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("explains an unavailable hosted page without leaving Plans", async () => {
