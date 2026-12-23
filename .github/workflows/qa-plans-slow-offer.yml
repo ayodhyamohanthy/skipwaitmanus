@@ -1,13 +1,21 @@
 name: QA plans slow offer (harness proof)
 
-# #4769 harness proof. The spec holds /api/chargebee/banded/offer for 20 s and asserts a
-# purchase control is still present. A pass on the fixed build only means something if the
-# same spec fails on the build without the fix, so this workflow runs both and requires the
-# pre-fix job to fail.
+# #4769 harness proof, two-sided.
 #
-# Scoped on purpose: it runs only when dispatched, or when this branch is pushed. It never
-# runs on main, pull_request or the merge queue, so it cannot add load to the queue that
-# every landing waits on.
+# The fix is e2928d20b ("fix(plans): a buyer reaches the cart even when the
+# availability check is slow"); the build that exhibits the bug is its parent,
+# 470d1f09c. Before the fix the plan card rendered "Checking whether this plan is
+# on sale…" with no button while the offer was in flight, and the timeout
+# sentence with a lone "Try again" after 20 s, so /plans had no route to a cart.
+#
+# The fixed job must pass the five journeys. The pre-fix job must fail them, and
+# must also pass the env-gated journey that asserts the broken build's own
+# symptom (timeout sentence present, no purchase control) - a red run alone does
+# not say the failure was #4769.
+#
+# Scoped on purpose: it runs only when dispatched, or when this branch is pushed.
+# It never runs on main, pull_request or the merge queue, so it cannot add load to
+# the queue that every landing waits on.
 on:
   workflow_dispatch:
   push:
@@ -26,6 +34,8 @@ env:
   VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
   VITE_COMPANY_TYPEAHEAD: "true"
   E2E_SLOW_ROUTE_DELAY_MS: "20000"
+  # The fix under test. Both jobs take only the harness from the pushed commit.
+  FIX_SHA: e2928d20b
 
 jobs:
   fixed-build:
@@ -47,6 +57,15 @@ jobs:
           --health-retries=30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check out the fix commit
+        run: |
+          git cat-file -e "${FIX_SHA}^{commit}"
+          git checkout "${FIX_SHA}"
+          echo "on $(git rev-parse --short HEAD) (the fix for #4769)"
+      - name: Take only the harness from the branch under test
+        run: git checkout "${GITHUB_SHA}" -- e2e/support/slowRoutes.ts e2e/plans-slow-offer.e2e.ts
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -86,18 +105,17 @@ jobs:
           --health-timeout=5s
           --health-retries=30
     env:
-      # f113eeb0e is the merge commit of the fix for #4769; its first parent is the build
-      # that still showed "The plan check didn't answer in time" with no Claim button.
-      PREFIX_MERGE_SHA: f113eeb0e
+      # Assert the broken symptom here, and only here.
+      E2E_EXPECT_BROKEN: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Check out the build before the fix
         run: |
-          git cat-file -e "${PREFIX_MERGE_SHA}^{commit}"
-          git checkout "$(git rev-parse "${PREFIX_MERGE_SHA}^")"
-          echo "on $(git rev-parse --short HEAD) (parent of ${PREFIX_MERGE_SHA})"
+          git cat-file -e "${FIX_SHA}^{commit}"
+          git checkout "$(git rev-parse "${FIX_SHA}^")"
+          echo "on $(git rev-parse --short HEAD) (parent of ${FIX_SHA})"
       - name: Take only the harness from the branch under test
         run: git checkout "${GITHUB_SHA}" -- e2e/support/slowRoutes.ts e2e/plans-slow-offer.e2e.ts
       - uses: pnpm/action-setup@v4
@@ -121,14 +139,23 @@ jobs:
       - name: The harness must catch the bug
         run: |
           set +e
-          pnpm exec playwright test -c e2e/playwright.config.ts plans-slow-offer
-          code=$?
+          pnpm exec playwright test -c e2e/playwright.config.ts plans-slow-offer --reporter=list 2>&1 | tee /tmp/prefix-run.log
+          code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -eq 0 ]; then
             echo "::error::The spec passed on the pre-fix build, so it does not catch #4769."
             exit 1
           fi
-          echo "Spec failed on the pre-fix build as it must (exit $code). The harness catches the bug."
+          if ! grep -aq "shows the timeout sentence and no purchase control" /tmp/prefix-run.log; then
+            echo "::error::The pre-fix build did not run the broken-symptom journey at all, so the red run proves nothing."
+            exit 1
+          fi
+          if ! grep -aqE "✓.*shows the timeout sentence and no purchase control" /tmp/prefix-run.log; then
+            echo "::error::The pre-fix build failed the spec but did not show the #4769 symptom (no timeout sentence, or a purchase control was present). This commit is not the fix, or the symptom moved."
+            grep -aE "✓|✘|Error" /tmp/prefix-run.log | head -40 || true
+            exit 1
+          fi
+          echo "Pre-fix build shows #4769 (timeout sentence present, no purchase control) and fails the fixed-behaviour journeys as it must (exit $code)."
       - name: Upload the pre-fix failure evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
