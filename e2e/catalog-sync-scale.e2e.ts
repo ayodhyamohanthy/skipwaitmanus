@@ -15,9 +15,6 @@ import {
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
 const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
-// JOBS-empty-boards (0185): the store selects zeroPostingReads and statusReason, which this migration adds to
-// companyJobSources. Without it the store's own SELECT names a column this fixture's database does not have.
-const emptyReadsMigration = readFileSync(new URL("../drizzle/deploy/0185_job_source_empty_reads.sql", import.meta.url), "utf8");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -57,7 +54,6 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
-      await pool.query(emptyReadsMigration);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;

@@ -13,9 +13,6 @@ import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow, ty
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
 const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
-// JOBS-empty-boards (0185): the store selects zeroPostingReads and statusReason, which this migration adds to
-// companyJobSources. Without it the store's own SELECT names a column this fixture's database does not have.
-const emptyReadsMigration = readFileSync(new URL("../drizzle/deploy/0185_job_source_empty_reads.sql", import.meta.url), "utf8");
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 type Fixture = { pool: Pool; cron: CatalogSyncStore; page: CatalogSyncStore; source: () => Promise<CatalogSourceRow> };
 interface CountRow extends RowDataPacket { total: number }
@@ -56,7 +53,6 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
-      await pool.query(emptyReadsMigration);
       target.pathname = `/${database}`;
       process.env.DATABASE_URL = target.href;
       const runtime = await getDb();
