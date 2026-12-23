@@ -41,3 +41,7 @@ Validate optional `locationMode` as `rank` or `filter` in the strict tool argume
 1. **Red first:** in `server/publicMcp.test.ts` exercise the table and `tools/list` through JSON-RPC. Assert exact catalog keys and calls, both sorts, empty normalized filters, explicit overrides, no-place compatibility and invalid input with zero reads. Cover first, later and last pages, omitted offset, known zero/false versus unknown, unavailable catalog, typo help and public fields only. Pin the matching MCP guidance in `scripts/llmsTxt.test.ts` without weakening existing checks.
 2. Run `pnpm vitest run server/publicMcp.test.ts scripts/llmsTxt.test.ts`, `pnpm check`, `pnpm build` and required CI on the integrated head. No migration, switch or dependency. Roll back by reverting the adapter and corresponding documentation together.
 3. **After deployment:** record exact API/web SHAs, UTC time and catalog freshness. Repeat the same three anonymous pairs and HTTP controls. **Pass target: in 3/3 pairs, both MCP totals match that pair's current ranked HTTP total.** Totals may change between pairs. If the catalog changes within a pair, report that comparison as inconclusive. Check explicit `filter` against the strict control, then verify reported modes, known local counts, `tools/list` and `/llms.txt`. Order may differ.
+
+## Status
+
+- SEARCH-mcp-location-mode: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-23 — branch agent/queue/search-mcp-location-mode
