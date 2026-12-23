@@ -50,11 +50,18 @@ export async function performance(page: Page): Promise<Measurement[]> {
 }
 
 /**
- * Tap-target sizes on the page currently shown. `minimum` is 44 for iOS (HIG, points) and 48 for Android (Material,
- * dp); both are compared against the CSS pixel box the device actually renders.
+ * Waits until the page has stopped fetching, so a measurement describes the page a person sees and not its skeleton.
+ * A settled page is the difference between "one control, all big enough" and a real sample.
  */
-export async function tapTargets(page: Page, minimum: number): Promise<Measurement[]> {
-  const result = await page.evaluate(({ selector, min }) => {
+async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(750);
+}
+
+type TargetSample = { total: number; small: number; worst: { label: string; width: number; height: number }[] } | null;
+
+async function readTargets(page: Page, minimum: number): Promise<TargetSample> {
+  return page.evaluate(({ selector, min }) => {
     const elements = [...document.querySelectorAll(selector)] as HTMLElement[];
     const visible = elements.filter(element => {
       const box = element.getBoundingClientRect();
@@ -70,13 +77,132 @@ export async function tapTargets(page: Page, minimum: number): Promise<Measureme
       })
       .filter(entry => entry.side < min);
     return { total: visible.length, small: small.length, worst: small.slice(0, 8) };
-  }, { selector: INTERACTIVE, min: minimum }).catch(() => null);
+  }, { selector: INTERACTIVE, min: minimum }).catch(() => null) as Promise<TargetSample>;
+}
+
+/**
+ * Tap-target sizes on the page currently shown. `minimum` is 44 for iOS (HIG, points) and 48 for Android (Material,
+ * dp); both are compared against the CSS pixel box the device actually renders.
+ */
+export async function tapTargets(page: Page, minimum: number): Promise<Measurement[]> {
+  await settle(page);
+  let result = await readTargets(page, minimum);
+  // A page that is still mounting can answer with a single control and read as clean. Take a thin sample again before
+  // believing it: "1 checked, 0 under 44" is not a claim about the page.
+  if (result && result.total < 3) {
+    await page.waitForTimeout(2_500);
+    result = (await readTargets(page, minimum)) ?? result;
+  }
   if (!result) return [{ name: "tap_targets", value: null, detail: "unreadable" }];
   return [
     { name: "tap_targets_checked", value: result.total },
     { name: `tap_targets_under_${minimum}`, value: result.small },
+    { name: "tap_targets_sample", value: result.total < 3 ? "thin" : "ok" },
     { name: "tap_targets_worst", value: result.worst.map(entry => `${entry.label} ${entry.width}x${entry.height}`).join(" | ") || "none" },
   ];
+}
+
+/**
+ * Spacing between neighbouring tap targets. Material asks for 8dp between touch targets and HIG for comfortable
+ * separation; touching or overlapping boxes are the failure that makes a thumb hit the wrong control. Reported as a
+ * count with the worst pair named, never as a pass.
+ */
+export async function tapSpacing(page: Page, minimumGap: number): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(({ selector, gap }) => {
+    const boxes = ([...document.querySelectorAll(selector)] as HTMLElement[])
+      .filter(element => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+      })
+      .map(element => {
+        const box = element.getBoundingClientRect();
+        const label = (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 30);
+        return { label, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      });
+    const close: string[] = [];
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const horizontal = Math.max(b.left - a.right, a.left - b.right);
+        const vertical = Math.max(b.top - a.bottom, a.top - b.bottom);
+        const distance = Math.max(horizontal, vertical);
+        if (distance < gap) close.push(`${a.label} / ${b.label} ${Math.round(distance)}px`);
+      }
+    }
+    return { checked: boxes.length, close: close.length, worst: close.slice(0, 6) };
+  }, { selector: INTERACTIVE, gap: minimumGap }).catch(() => null);
+  if (!result) return [{ name: "tap_spacing", value: null, detail: "unreadable" }];
+  return [
+    { name: "tap_spacing_checked", value: result.checked },
+    { name: `tap_spacing_under_${minimumGap}`, value: result.close },
+    { name: "tap_spacing_worst", value: result.worst.join(" | ") || "none" },
+  ];
+}
+
+/**
+ * The safe-area inset the device actually resolves, and whether a bar pinned to the bottom accounts for it. An iPhone
+ * with a home indicator draws over anything that ignores it, so this is measured rather than assumed.
+ */
+export async function safeArea(page: Page): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;";
+    document.body.appendChild(probe);
+    const inset = Math.round(probe.getBoundingClientRect().height);
+    probe.remove();
+    const pinned = ([...document.querySelectorAll("body *")] as HTMLElement[])
+      .filter(element => {
+        const style = getComputedStyle(element);
+        if (style.position !== "fixed" && style.position !== "sticky") return false;
+        const box = element.getBoundingClientRect();
+        return box.height > 0 && box.bottom >= window.innerHeight - 2 && box.width > window.innerWidth / 3;
+      })
+      .map(element => {
+        const style = getComputedStyle(element);
+        const padding = Math.round(parseFloat(style.paddingBottom || "0"));
+        const label = (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 30);
+        return { label, padding };
+      });
+    return { inset, pinned };
+  }).catch(() => null);
+  if (!result) return [{ name: "safe_area", value: null, detail: "unreadable" }];
+  const ignoring = result.pinned.filter(entry => entry.padding < result.inset);
+  return [
+    { name: "safe_area_inset_px", value: result.inset },
+    { name: "safe_area_pinned_bars", value: result.pinned.length },
+    { name: "safe_area_bars_ignoring_inset", value: ignoring.length },
+    { name: "safe_area_worst", value: ignoring.map(entry => `${entry.label} padding ${entry.padding}px`).join(" | ") || "none" },
+  ];
+}
+
+/**
+ * The same surfaces the headless audit measured, on the device in hand: LCP, CLS and 44/48 tap targets per page, plus the
+ * keyboard's first stops on the entry page. Each page is measured from a fresh load. A page that cannot be read is
+ * reported by its own line instead of ending the audit, so one broken route never hides the other numbers.
+ */
+export async function pageAudit(page: Page, targets: { label: string; url: string }[], minimum: number): Promise<Measurement[]> {
+  const out: Measurement[] = [];
+  for (const [index, target] of targets.entries()) {
+    try {
+      await page.goto(target.url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      await settle(page);
+      for (const entry of await performance(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await tapTargets(page, minimum)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await tapSpacing(page, 8)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await safeArea(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      if (index === 0) {
+        for (const entry of await focusWalk(page, 10)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      }
+      out.push({ name: `${target.label}.landed`, value: page.url().replace(/\?.*$/, "") });
+    } catch (error) {
+      out.push({ name: `${target.label}.unreadable`, value: (error as Error)?.message ?? String(error) });
+    }
+  }
+  return out;
 }
 
 /** The keyboard's first stops: does focus move in a sane order and is it visible? */
