@@ -11,7 +11,7 @@ import Plans from "./Plans";
 import PlansV2 from "./PlansV2";
 
 function PlansV2ConnectedContent() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const utils = trpc.useUtils();
   const level = trpc.profile.level.useQuery(undefined, { enabled: Boolean(isSignedIn), retry: false, staleTime: 60_000 });
   const save = trpc.profile.setLevel.useMutation({ onSuccess: () => utils.profile.level.invalidate() });
@@ -23,7 +23,11 @@ function PlansV2ConnectedContent() {
   // BANDED-ui: buying follows the server's banded offer. D-055: the referrer role is
   // never offered a purchase, so it never reads the offer and keeps the read-only page.
   const isReferrer = searchParams?.get("role") === "referrer";
-  const banded = useBandedSales({ book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn, enabled: !isReferrer });
+  // A pending cookie session is not a visitor. Avoid fetching its offer under both query keys.
+  const banded = useBandedSales({
+    book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn,
+    enabled: !isReferrer && (isLoaded || isSignedIn),
+  });
   const sales = isReferrer ? undefined : banded;
   // PLANS-claim-signin-return (D-776): a signed-in return with a claim marker resumes that plan's hosted
   // checkout once, stripping the marker before the request so reload, back or a re-render never repeats it.

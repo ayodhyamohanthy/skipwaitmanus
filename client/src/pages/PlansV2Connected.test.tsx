@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { planCatalogResponse } from "@shared/billingCatalog";
 import { EARLY_BIRD_OFFER_COPY } from "@shared/earlyBirdOffer";
 import { PLAN_FAMILY } from "@shared/planFamily";
+import { BANDED_OFFER_PATH, bandedOfferKey } from "@/components/plans/bandedSales";
 import PlansV2Connected from "./PlansV2Connected";
 
 const auth = vi.hoisted(() => ({
@@ -32,8 +33,9 @@ const clients: QueryClient[] = [];
 function renderConnected() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><PlansV2Connected /></QueryClientProvider>);
-  return client;
+  const page = () => <QueryClientProvider client={client}><PlansV2Connected /></QueryClientProvider>;
+  const { rerender } = render(page());
+  return { client, rerender: () => rerender(page()) };
 }
 
 function stubOnSale() {
@@ -66,6 +68,9 @@ afterEach(() => {
   clients.splice(0).forEach(client => client.clear());
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  auth.isLoaded = true;
+  auth.isSignedIn = false;
+  auth.getToken.mockResolvedValue("test-token");
   window.history.pushState({}, "", "/");
 });
 
@@ -74,12 +79,42 @@ const sessions = [
   { label: "signed-in", isSignedIn: true },
 ];
 
+it.each(sessions)("reads the offer once after auth resolves an initially unknown $label session", async ({ isSignedIn }) => {
+  auth.isLoaded = false;
+  auth.isSignedIn = false;
+  auth.getToken.mockResolvedValue(null);
+  window.history.pushState({}, "", "/plans");
+  const fetchMock = stubOffer({ onSale: false });
+  const offers = () => fetchMock.mock.calls.filter(([url]) => url === BANDED_OFFER_PATH);
+  const { client, rerender } = renderConnected();
+  expect(screen.getByRole("button", { name: "Claim Mid to Senior" }).matches(":disabled")).toBe(false);
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect.soft(offers()).toHaveLength(0);
+  expect(auth.getToken).not.toHaveBeenCalled();
+  expect(planPosts(fetchMock)).toEqual([]);
+
+  auth.isLoaded = true;
+  auth.isSignedIn = isSignedIn;
+  rerender();
+  expect(await screen.findAllByText("Checkout not switched on yet")).toHaveLength(PLAN_FAMILY.length);
+  expect(offers()).toHaveLength(1);
+  const init = offers()[0]?.[1];
+  expect(init?.credentials).toBe("include");
+  expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+  expect(auth.getToken).toHaveBeenCalledTimes(isSignedIn ? 1 : 0);
+  expect(client.getQueryData(bandedOfferKey(isSignedIn))).toEqual({ onSale: false });
+  expect(fetchMock.mock.calls.every(([, request]) => (request?.method ?? "GET") === "GET")).toBe(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryAllByRole("button", { name: /^(claim|buy)\b/i })).toEqual([]);
+  expect(screen.queryByRole("link", { name: "Apply" })).toBeNull();
+});
+
 describe("PlansV2Connected early bird audience boundary (D-055, D-474)", () => {
   it.each(sessions)("keeps $label referrers read-only without the highlighted offer", async ({ isSignedIn }) => {
     auth.isSignedIn = isSignedIn;
     window.history.pushState({}, "", "/plans?role=referrer&offer=early-bird");
     const fetchMock = stubOnSale();
-    const client = renderConnected();
+    const { client } = renderConnected();
     await waitFor(() => expect(client.isFetching()).toBe(0));
 
     expect(screen.getByRole("heading", { level: 1, name: "Choose your referrers." })).toBeTruthy();
@@ -176,7 +211,7 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
     auth.isSignedIn = true;
     window.history.pushState({}, "", url);
     const fetchMock = stubOffer(offer);
-    const client = renderConnected();
+    const { client } = renderConnected();
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(planPosts(fetchMock)).toEqual([]);
     expect(window.location.search).toBe("");
@@ -214,7 +249,7 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
     auth.isSignedIn = true;
     window.history.pushState({}, "", "/plans?role=referrer&claim=mid_to_senior");
     const fetchMock = stubOffer(offerOf());
-    const client = renderConnected();
+    const { client } = renderConnected();
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(planPosts(fetchMock)).toEqual([]);
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/chargebee/"))).toBe(false);
