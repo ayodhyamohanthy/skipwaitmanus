@@ -2685,7 +2685,10 @@
         "scripts/browserstack-devices.mjs",
         "AGENTS.md",
         "docs/MOBILE-PWA-STANDARD.md",
-        "docs/DEVICE-GUIDELINES.md"
+        "docs/DEVICE-GUIDELINES.md",
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts",
+        "e2e/devices/playwright.android.config.ts"
       ],
       "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
       "epic": "FINAL-open-all"

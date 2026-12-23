@@ -1,0 +1,225 @@
+// QA-device-cloud (D-482, D-486, D-495): the two journeys that matter, on real devices, against production.
+//
+//   seeker:   signs in, searches a company, opens it, and sends a referral ask
+//   referrer: opens the queue and accepts that ask
+//
+// This module holds the journey itself, so the same code runs wherever the browser comes from: the iOS WebKit path
+// connects Playwright to BrowserStack directly (production-journeys.devices.ts), and Android Chrome runs through the
+// provider's Node SDK (production-journeys.sdk.devices.ts). Neither entry point restates a step.
+//
+// Both journeys share one device session because the provider's iOS devices do not support more than one browser
+// context per session. The run puts the sandbox back the way it found it: the referrer steps back and the seeker
+// withdraws, which refunds the free referral it spent.
+//
+// Every step asserts the page rendered and the journey reached its end state. The first break takes a screenshot,
+// attaches it to the test and fails - the run never carries on to a later step that would only report noise.
+import { expect } from "playwright/test";
+import type { Page, TestInfo } from "playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { ACCOUNTS, ORIGIN } from "../../scripts/live-qa-signed-in.mjs";
+import { SANDBOX_COMPANY } from "../../scripts/liveQaJourneyContracts.mjs";
+import { RESUME } from "../../scripts/live-qa-journeys.mjs";
+
+const CAPTURES = path.join("e2e", "devices", ".results");
+const STEP_TIMEOUT = 45_000;
+
+export function password(role: "seeker" | "referrer"): string {
+  const value = (role === "seeker" ? process.env.REVIEWER_SEEKER_PASSWORD : process.env.REVIEWER_REFERRER_PASSWORD) ?? "";
+  if (!value.trim()) throw new Error(`device run: missing repository secret ${role === "seeker" ? "REVIEWER_SEEKER_PASSWORD" : "REVIEWER_REFERRER_PASSWORD"}`);
+  return value;
+}
+
+/** A screenshot of the moment that broke, saved for the workflow artifact and attached to the test. */
+export async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
+  try {
+    // A real device does not always support a full-page capture; the viewport shot is still the break, so take it.
+    const png = await page.screenshot({ fullPage: true, timeout: 20_000 })
+      .catch(() => page.screenshot({ timeout: 20_000 }));
+    await mkdir(CAPTURES, { recursive: true });
+    const file = path.join(CAPTURES, `${info.project.name}-${name}.png`);
+    await writeFile(file, png);
+    await info.attach(`${info.project.name}-${name}`, { body: png, contentType: "image/png" });
+  } catch {
+    /* A screenshot that cannot be taken never hides the original failure. */
+  }
+}
+
+async function step(page: Page, info: TestInfo, name: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    await capture(page, info, name);
+    // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
+    // actually showed at the break, and where it was.
+    const seen = await page.locator("body").innerText({ timeout: 5_000 })
+      .then(text => `${page.url()} :: ${text.replace(/\s+/g, " ").slice(0, 400)}`)
+      .catch(() => `${page.url()} :: page unreadable`);
+    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`);
+  }
+}
+
+/** Signed-out state, whatever the app uses to remember a session. */
+async function signOut(page: Page): Promise<void> {
+  await page.context().clearCookies();
+  await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }).catch(() => {});
+  await page.evaluate(() => {
+    try { localStorage.clear(); sessionStorage.clear(); } catch { /* storage may be unavailable mid-navigation */ }
+  }).catch(() => {});
+  await page.context().clearCookies();
+}
+
+/** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
+async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
+  await signOut(page);
+  await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
+  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+  await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
+  await page.getByLabel("Password", { exact: true }).fill(password(role));
+  await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+  const home = role === "seeker" ? "/plans" : "/referrer-home";
+  await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+  await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
+}
+
+export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
+
+/**
+ * Drives both journeys on one page and leaves the sandbox as it found it. The caller owns the browser, the session
+ * verdict and the report; this function owns only the journey.
+ */
+export async function runAskAndAccept(page: Page, info: TestInfo): Promise<JourneyResult> {
+  const reasons = [
+    `QA device ${randomUUID()} I build and operate reliable services, and I test their recovery paths.`,
+    "I explain technical decisions clearly and review changes carefully.",
+    "This synthetic demo request is withdrawn by its own QA run.",
+  ];
+  const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
+  let requestId: number | null = null;
+  let accepted = false;
+  let failure: Error | null = null;
+  const leftovers: string[] = [];
+
+  try {
+    await step(page, info, "seeker-sign-in", async () => {
+      await signIn(page, "seeker");
+    });
+
+    await step(page, info, "company-search", async () => {
+      // The app's own search route (D-508). A fresh signed-in session can land back on /plans from a cold entry, so
+      // the search is entered the way a person reaches it (home first) and the arrival is asserted.
+      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      if (!new URL(page.url()).pathname.startsWith("/explore")) {
+        await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      }
+      // A phone's search is a picker, not a list of links: the matches render with a "Find your company" action, so
+      // the journey picks the exact company and submits the picker. The desktop anchor shape is tried first.
+      const heading = page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true });
+      const candidates = [
+        page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first(),
+        page.getByRole("link", { name: /^Wipro$/ }).first(),
+        page.getByRole("button", { name: /^Wipro$/ }).first(),
+        page.getByText(/^Wipro$/, { exact: true }).first(),
+      ];
+      let opened = false;
+      for (const candidate of candidates) {
+        if (!(await candidate.isVisible().catch(() => false))) continue;
+        await candidate.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        const find = page.getByRole("button", { name: /^Find your company$/ }).first();
+        if (await find.isVisible().catch(() => false)) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
+        if (await heading.isVisible({ timeout: 20_000 }).catch(() => false)) { opened = true; break; }
+      }
+      if (!opened) throw new Error("the Wipro result did not open its company page");
+      await expect(heading).toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(page.getByRole("button", { name: "Ask for a referral", exact: true }))
+        .toBeVisible({ timeout: STEP_TIMEOUT });
+    });
+
+    await step(page, info, "send-ask", async () => {
+      await page.getByRole("button", { name: "Ask for a referral", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${SANDBOX_COMPANY.slug}|/ask`), { timeout: STEP_TIMEOUT });
+      const jobLink = page.getByLabel("Job link", { exact: true });
+      await expect(jobLink).toBeVisible({ timeout: STEP_TIMEOUT });
+      await jobLink.fill(SANDBOX_COMPANY.jobUrl);
+      await jobLink.blur();
+      for (let index = 0; index < reasons.length; index += 1) {
+        await page.getByRole("textbox", { name: `Reason ${index + 1}`, exact: true }).fill(reasons[index]);
+      }
+      await page.locator('input[type="file"]').setInputFiles({
+        name: `qa-device-${randomUUID()}.png`, mimeType: RESUME.mimeType, buffer: resume,
+      });
+      // The one price the seeker is shown, before anything is spent.
+      await expect(page.getByTestId("goal-ask-cost")).toContainText("Uses 1 from your balance", { timeout: STEP_TIMEOUT });
+      const sent = page.waitForResponse(
+        response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals",
+        { timeout: STEP_TIMEOUT },
+      );
+      await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      const response = await sent;
+      const body = await response.json().catch(() => null);
+      if (![200, 201].includes(response.status()) || !Number.isSafeInteger(body?.requestId)) {
+        throw new Error(`the send answered ${response.status()} without a request id`);
+      }
+      requestId = body.requestId as number;
+      await expect(page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true }))
+        .toBeVisible({ timeout: STEP_TIMEOUT });
+    });
+
+    await step(page, info, "my-requests", async () => {
+      await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await expect(page.locator(`a[href="/conversation/${requestId}"]`).first()).toBeVisible({ timeout: STEP_TIMEOUT });
+    });
+
+    await step(page, info, "referrer-queue", async () => {
+      await signIn(page, "referrer");
+      await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
+      await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
+      await queued.click();
+      await page.waitForURL(url => url.pathname === `/conversation/${requestId}`, { timeout: STEP_TIMEOUT });
+      await expect(page.getByRole("button", { name: "Accept & connect", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+    });
+
+    await step(page, info, "accept", async () => {
+      await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
+      const group = page.getByRole("group", { name: "Accept this request" });
+      await expect(group).toBeVisible({ timeout: STEP_TIMEOUT });
+      await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
+      await group.getByRole("group", { name: "How do you know this person?" })
+        .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+      await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
+      // The end state of an accepted request: the referrer can now mark it referred.
+      await expect(page.getByRole("button", { name: "Mark as referred", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      accepted = true;
+    });
+  } catch (error) {
+    failure = error as Error;
+  } finally {
+    // Leave the sandbox as it was found: release the acceptance, then withdraw and refund the ask. Best effort, and it
+    // never turns a passed journey into a failed one - a leftover is reported instead.
+    try {
+      if (requestId !== null) {
+        if (accepted) {
+          await signIn(page, "referrer");
+          await page.goto(`${ORIGIN}/conversation/${requestId}`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+          await page.getByRole("button", { name: /I can.t refer this after all/ }).click({ timeout: STEP_TIMEOUT });
+          const stepBack = page.getByRole("group", { name: "Step back from this referral" });
+          await stepBack.getByRole("button", { name: "Step back", exact: true }).click({ timeout: STEP_TIMEOUT });
+        }
+        await signIn(page, "seeker");
+        await page.goto(`${ORIGIN}/conversation/${requestId}`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        await page.getByRole("button", { name: "Withdraw request", exact: true }).click({ timeout: STEP_TIMEOUT });
+        const confirm = page.getByRole("group", { name: "Withdraw this request" });
+        await confirm.getByRole("button", { name: "Withdraw", exact: true }).click({ timeout: STEP_TIMEOUT });
+        await expect(page.getByText("Withdrawn", { exact: true }).first()).toBeVisible({ timeout: STEP_TIMEOUT });
+      }
+    } catch (error) {
+      leftovers.push(`request ${requestId ?? "unknown"} may need a manual withdraw: ${(error as Error)?.message ?? error}`);
+    }
+  }
+
+  return { failure, leftovers, requestId };
+}
