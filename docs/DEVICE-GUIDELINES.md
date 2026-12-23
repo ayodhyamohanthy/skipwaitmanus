@@ -65,6 +65,11 @@ https://skipwait.me, on BrowserStack real devices.
 | Referral link `/r/<token>` and `/refer/<companySlug>`, signed out and cold | the landing page renders and the token or slug is still in the app's state | `journeys.ts` capture plus the state the app holds after the landing (the request the page makes, the slug in the URL it keeps) | not yet read | not yet read |
 | Referral link, signed in and warm | same, with the session's own state not replacing the link's | as above, with a warm session | not yet read | not yet read |
 | Referral link, no network at the click | the link does not render a page that looks right and has lost the token | as above, with the network cut at the click | not yet read | not yet read |
+
+The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
+reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
+these rows stay unread here and the build lane's end-to-end matrix owns the case. A row that says why it has no number is
+worth keeping; a row filled in from a page that never had a token would be worse than empty.
 | Screen-reader traversal | every control announced in order | not measurable from a Playwright device session - recorded as unverified, never as a pass | unverified | unverified |
 | Bottom sheet and menu patterns | the platform's own pattern for a sheet and a menu | not yet instrumented | unverified | unverified |
 
