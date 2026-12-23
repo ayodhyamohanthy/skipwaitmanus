@@ -153,7 +153,9 @@ async function openContext(browser: Browser, width: number, state: State): Promi
 }
 
 async function fillAsk(page: Page) {
-  const link = page.getByLabel("Job link");
+  // The /explore search box is labelled "Job title, company or job link", which Playwright's
+  // substring label match also resolves, so the composer field is anchored at the start.
+  const link = page.getByLabel(/^Job link/);
   await link.fill("https://careers.wipro.com/jobs/1234567-product-designer");
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);

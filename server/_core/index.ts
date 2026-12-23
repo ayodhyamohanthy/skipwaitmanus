@@ -10,6 +10,7 @@ import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { createReasonsCoachService } from "../reasonsCoachProvider";
 import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
+import { registerCompanyCoverageRoutes } from "../companyCoverageRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 import { feedbackOffSwitchGate, registerFeedbackRoutes } from "../feedbackRoutes";
 import { createFeedbackStore } from "../feedbackStore";
@@ -237,6 +238,8 @@ async function startServer() {
   app.use(globalSecurityHeaders);
   // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
   registerInviteUnfurlRoutes(app);
+  // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
+  registerCompanyCoverageRoutes(app);
   // Every API 5xx must reach Sentry and the owner, sign-in and webhooks included.
   app.use(httpErrorCaptureMiddleware);
   app.use(materialErrorAlertMiddleware);

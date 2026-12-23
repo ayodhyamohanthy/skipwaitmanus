@@ -31,7 +31,9 @@ function password(role: "seeker" | "referrer"): string {
 /** A screenshot of the moment that broke, saved for the workflow artifact and attached to the test. */
 async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
   try {
-    const png = await page.screenshot({ fullPage: true, timeout: 20_000 });
+    // A real device does not always support a full-page capture; the viewport shot is still the break, so take it.
+    const png = await page.screenshot({ fullPage: true, timeout: 20_000 })
+      .catch(() => page.screenshot({ timeout: 20_000 }));
     await mkdir(CAPTURES, { recursive: true });
     const file = path.join(CAPTURES, `${info.project.name}-${name}.png`);
     await writeFile(file, png);
@@ -46,7 +48,12 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     await run();
   } catch (error) {
     await capture(page, info, name);
-    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error}`);
+    // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
+    // actually showed at the break, and where it was.
+    const seen = await page.locator("body").innerText({ timeout: 5_000 })
+      .then(text => `${page.url()} :: ${text.replace(/\s+/g, " ").slice(0, 400)}`)
+      .catch(() => `${page.url()} :: page unreadable`);
+    throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`);
   }
 }
 
@@ -98,9 +105,20 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
     });
 
     await step(page, info, "company-search", async () => {
-      // The app's own search route (D-508): a phone's /explore has no desktop search box to type into.
+      // The app's own search route (D-508), then whatever search control the phone actually shows: a phone's
+      // /explore may open its field from a button instead of rendering a desktop search box.
       await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const company = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
+      if (!(await company.isVisible().catch(() => false))) {
+        const field = page.locator('input[type="search"], input[role="searchbox"], input[role="combobox"]').first();
+        if (!(await field.isVisible().catch(() => false))) {
+          await page.getByRole("button", { name: /search/i }).first().click({ timeout: 15_000 }).catch(() => {});
+        }
+        if (await field.isVisible().catch(() => false)) {
+          await field.fill("Wipro");
+          await field.press("Enter");
+        }
+      }
       await expect(company).toBeVisible({ timeout: STEP_TIMEOUT });
       await company.click();
       await expect(page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true }))
