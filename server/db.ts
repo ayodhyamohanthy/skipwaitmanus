@@ -1413,6 +1413,14 @@ export async function listSafetyReportsAdmin(limit = 100) {
   return reports.map(report => ({ ...report, sandbox: isSandboxReport(report), events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
 }
 
+/** NO-SHOW-ban (D-1131): the facts a decision needs before it moves an account. */
+export async function getSafetyReportForDecision(reportId: number) {
+  const db = await getDb(); if (!db) return null;
+  const row = (await db.select({ id: safetyReports.id, reporterUserId: safetyReports.reporterUserId, reportedUserId: safetyReports.reportedUserId, callId: safetyReports.callId, status: safetyReports.status })
+    .from(safetyReports).where(eq(safetyReports.id, reportId)).limit(1))[0];
+  return row ?? null;
+}
+
 export async function reviewSafetyReport(adminId: number, reportId: number, input: { status?: unknown; note?: unknown }, notify?: (userId: number, title: string, body: string) => Promise<unknown>) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   if (input.status !== "resolved" && input.status !== "dismissed" && input.status !== "under_review") throw new Error("Choose under review, resolved, or dismissed");
