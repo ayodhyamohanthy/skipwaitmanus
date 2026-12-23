@@ -2,7 +2,7 @@
 
 ## What was reported
 
-Signed-in Live QA `network-public` on run
+The public, signed-out `network-public` check on run
 [50625460050](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50625460050) (20 Dec 2026, API
 `47fb0d20` / web `cb156940`) measured `/explore/wipro` at 390px slow-4G: document 200, **LCP 2,752 ms**
 (inside 4,000 ms), **commit usable 5,613 ms** (budget 5,000 ms), issue #3632. The 19 Dec run
@@ -107,8 +107,45 @@ html body size before/after on the cold sample: 27,030 B → 26,673 B.
   `scripts/companyPageFunction.test.ts`, `server/companySeoEdge.test.ts`,
   `scripts/companyPagePreloads.test.ts` — 3 files, 80 tests passed.
 
-## Unverified
+## D-986 verification (23 Dec 2026)
 
-Required CI on the pull request head; landing is held by D-212 while live release `1bec87b3` has red lights
-4 and 7. After deploy, the signed-in live QA `network-public` run at 390 on a web release containing the
-merge must show `/explore/wipro` inside both budgets; only the QA filer closes #3632 on that pass (D-409).
+[CI 50755714661](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50755714661) passed on
+`6d86ec236`, including all four Journeys shards. [PR #4195](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4195)
+merged as `0e4930cdc` on 21 Dec at 19:42:32 UTC. On `8ab7ed717` (includes `1fee9edc5`), 96/96 focused
+tests passed across the three suites. Both saved screenshot pairs were byte-identical and all 36 timing
+values matched the [saved results](../../design/goal-ui/captures/perf-explore-company-lcp/).
+
+The `Live QA (signed in)` workflow measures `/explore/wipro` in its public, signed-out `network-public`
+context. The screenshots show “Sign in”. At 390px on slow 4G, the budgets are LCP ≤ 4,000 ms and primary
+action usable ≤ 5,000 ms. Releases are the web and API commits served during each run.
+
+| Start (UTC, Dec 2026) | Run | Web / API | HTTP | LCP (ms) | Commit usable (ms) |
+|---|---|---|---:|---:|---:|
+| 21 Dec 13:14 | [50808584121](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50808584121) | `8892c4d56` / `8892c4d56` | 200 | 3,096 | 4,660 |
+| 22 Dec 18:12 | [51132911619](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51132911619) | `8856a1167` / `8856a1167` | 503 | 5,672 | Unusable |
+| 22 Dec 19:17 | [51146971236](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51146971236) | `470d1f09c` / `a4f3ebfaa` | 200 | 2,964 | 3,883 |
+| 23 Dec 09:14 | [51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206) | `9419cc7d6` / `597bd3963` | 200 | 2,636 | 4,213 |
+
+**Post-merge pass:** Run 51146971236 passed both budgets and the full workflow. The `github-actions` bot
+closed [#4772](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4772#issuecomment-7964506052) on
+22 Dec at 19:23:36 UTC. The 23 Dec run passed Wipro again and failed only on `/jobs`. Both runs recorded
+zero failures on `/explore/wipro`. Screenshots were inspected in artifacts
+[17584649560](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51146971236/artifacts/17584649560)
+and [17648296874](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206/artifacts/17648296874).
+Git ancestry confirmed that both web and API releases in each pass include `0e4930cdc`.
+
+**D-925 acceptance: todo.** The 21 Dec run passed Wipro and failed overall. The QA filer closed
+[#3632](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3632#issuecomment-7913263402) at
+13:16:11 UTC that day, before the merge. Both issues share the D-409 key `network-public:/explore/wipro`.
+The [packet](../plans/PERF-explore-company-lcp.md#acceptance) requires the filer to close #3632 on a
+post-merge pass. The successor's closure cannot establish that sequence. The row stays open pending
+resolution of this condition. No issue was changed manually.
+
+On 23 Dec at 13:25 UTC, a no-cache GET of [the canonical page](https://skipwait.me/explore/wipro) returned
+HTTP 200, title “How to get a referral at Wipro”, canonical `https://skipwait.me/explore/wipro` and two
+valid JSON-LD blocks. [API readiness](https://skipwait.me/api/health/ready) returned HTTP 200, `ready`.
+Web `git-commit` and API `commitSha` both reported `b44cdd7bdc9eadbf9f2e800b9ffee07fb8a34ad0`, which
+includes the merge. The separate BrowserStack build
+[skipwait-devices-51342456677](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51342456677)
+failed at the invite-link step on iOS and demo sign-in on Android. It did not measure the Wipro
+slow-4G scenario. Device coverage for this route remains unverified.
