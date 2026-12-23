@@ -24306,7 +24306,7 @@
       "tier": 2,
       "lane": "picker-speed-dec16",
       "branch": "agent/queue/picker-speed-dec16",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-520",
       "dependsOn": [],
       "owns": [
