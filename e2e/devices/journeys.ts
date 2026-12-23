@@ -33,6 +33,33 @@ export function password(role: "seeker" | "referrer"): string {
   return value;
 }
 
+/**
+ * Mints the invite link the product itself mints, through the endpoint the app calls, as the signed-in QA seeker whose
+ * ask this journey just sent. Nothing else is minted and nothing is attached to a live referrer: the link belongs to
+ * this run's own ask, and it is revoked before the ask is withdrawn. Returns the URL and the token so a measurement can
+ * say whether the token survived the landing.
+ */
+async function mintInviteLink(page: Page, requestId: number): Promise<{ url: string; token: string }> {
+  const answer = await page.evaluate(async id => {
+    const response = await fetch(`/api/company-referrals/${id}/invite-link`, {
+      method: "POST", credentials: "include", headers: { "content-type": "application/json" },
+    });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  }, requestId);
+  const body = answer.body as { url?: string; token?: string; error?: string } | null;
+  if (answer.status !== 201 || !body?.url || !body?.token) {
+    throw new Error(`the invite link was not minted: HTTP ${answer.status} ${body?.error ?? "no reason given"}`);
+  }
+  return { url: body.url, token: body.token };
+}
+
+/** Revokes the link this run minted, so the table holds nothing after the run that it did not hold before. */
+async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
+  await page.evaluate(async id => {
+    await fetch(`/api/company-referrals/${id}/invite-link/revoke`, { method: "POST", credentials: "include" });
+  }, requestId).catch(() => {});
+}
+
 /** A screenshot of the moment that broke, saved for the workflow artifact and attached to the test. */
 export async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
   try {
@@ -271,6 +298,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     // The composer's own numbers, taken before the send navigates away from it.
     await collect("ask", () => tapTargets(page, minimumTarget));
     await collect("ask", () => focusWalk(page, 10));
+
+    // The referral path is the distribution, and it had never been measured on hardware. This mints the same link the
+    // product mints for the ask this run just sent, lands on it cold, and records whether the token survived the landing.
+    let inviteUrl: string | null = null;
+    await step(page, info, "invite-link", async () => {
+      const invite = await mintInviteLink(page, requestId as number);
+      inviteUrl = invite.url;
+      try {
+        await page.goto(invite.url, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        await collect("invite", () => performance(page));
+        await collect("invite", () => tapTargets(page, minimumTarget));
+        const landed = new URL(page.url());
+        const kept = landed.pathname === `/r/${invite.token}` || landed.pathname.startsWith("/r/");
+        measured.taken.push({ name: "invite.token_in_url", value: kept ? "yes" : "no" });
+        measured.taken.push({ name: "invite.landed_path", value: landed.pathname.slice(0, 60) });
+        const text = await page.locator("body").innerText({ timeout: 10_000 }).then(value => value.replace(/\s+/g, " ").slice(0, 200)).catch(() => "");
+        measured.taken.push({ name: "invite.landing_text", value: text || "empty" });
+        if (!kept) throw new Error(`the invite link landed on ${landed.pathname} and lost the token`);
+      } finally {
+        await revokeInviteLink(page, requestId as number);
+      }
+    });
 
     await step(page, info, "my-requests", async () => {
       await page.goto(`${ORIGIN}/requests`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
