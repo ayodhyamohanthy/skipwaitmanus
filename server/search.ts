@@ -1180,17 +1180,26 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           // D-857: a place trailing the phrase's role words ("hybrid engineer in bengaluru").
           let kept: { query: string; location: string } | null = null;
           try { kept = await splitTrailingLocation(phrase.query, undefined, { isCompanyName: isListedCompanyWord }); } catch { kept = null; }
+          // D-857 remaining leg: a place leading the phrase's role words ("bengaluru hybrid
+          // engineer", "bengaluru onsite engineer"), the same D-815 leading-place reading /jobs uses.
+          let leadingPlace = false;
+          if (!kept) {
+            try { kept = await splitLeadingLocation(phrase.query, undefined, { isCompanyName: isListedCompanyWord }); } catch { kept = null; }
+            if (kept && await companyPlaceAliasWins(query, kept, snapshot.companies)) kept = null;
+            leadingPlace = kept !== null;
+          }
           const role = kept?.query.trim() ?? "";
           let known = false;
           if (kept) {
             try { known = await isKnownPlaceName(kept.location); } catch { known = false; }
           }
           if (kept && known && role.length > 0) {
-            workModePhrase = { mode: phrase.mode, query: role, location: kept.location };
+            const location = leadingPlace ? typedPlace(query, kept.location) : kept.location;
+            workModePhrase = { mode: phrase.mode, query: role, location };
             searchText = role;
-            effectiveLocation = kept.location;
-            inline = { query: role, location: kept.location };
-            workModeSplitLocation = kept.location;
+            effectiveLocation = location;
+            inline = { query: role, location };
+            workModeSplitLocation = location;
           } else {
             workModePhrase = { mode: phrase.mode, query: phrase.query };
             searchText = phrase.query;
