@@ -1,0 +1,23 @@
+{
+  "id": "REFER-link-single-read",
+  "title": "Read the referrer's link once for the home panel and message templates",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-link-single-read.md",
+  "tier": 2,
+  "syncedTo": "D-1156",
+  "lane": "refer-link-single-read",
+  "branch": "agent/queue/refer-link-single-read",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/referrer-home/GoalReferralLinkPanel.tsx",
+    "client/src/components/referrer-home/ReferrerDmKit.tsx",
+    "client/src/components/referrer-home/ReferralLinkOwner.tsx",
+    "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+    "client/src/components/referrer-home/referrerDmKit.test.tsx",
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "docs/plans/REFER-link-single-read.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1156: 6/6 staggered mounts made two GETs in the synthetic probe. Share one lazy read on verified home, preserve both switches and fresh reads on return. Target 9/9 one-read trials. Live frequency unknown. Copy controls stay with #5038."
+}
