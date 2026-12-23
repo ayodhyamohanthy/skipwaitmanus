@@ -36781,7 +36781,7 @@
       "syncedTo": "D-1165",
       "lane": "p0-device-no-show-state",
       "branch": "agent/queue/p0-device-no-show-state",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa-devices-live.yml",
