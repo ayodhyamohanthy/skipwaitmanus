@@ -113,6 +113,16 @@ Two standing rules, one instruction file, so nobody reads one without the other.
 - **Fees and identity stay his (D-434 (3)).** The 25 USD Play fee, the personal-versus-organisation account choice (personal shows his legal name publicly; organisation needs the D-U-N-S number) and the Apple membership are owner decisions. No agent pays a store fee or picks the account type.
 - **A rule change is corrected where it is found.** If a store's own text disagrees with the checklist, the store's text wins and the file is fixed in the same change that found it.
 
+## Numbers, not adjectives: the published bars (owner, 23 Dec 2026)
+
+**His rule:** skipwait.me is built to the published bars of the top-rated websites and apps from Apple and Google, and his purpose for it is that "the ranking algorithms recommend us" and that we are "selected for best designed app". The bars live in [`docs/DESIGN-BENCHMARKS.md`](./docs/DESIGN-BENCHMARKS.md), which is the single source for the numbers; this section is the rule that makes them binding.
+
+- **A claim needs a number, and a number needs a source.** "Fast", "stable", "accessible" and "ready" are not claims until a measurement is beside them, with the tool, the date, the sample and whether it is field or lab data. A number with no measurement is not a claim, and a number with no source is not a bar.
+- **The published numbers we build to.** Google Play's app quality bar: user-perceived crash rate below 1.09% and ANR below 0.47% (per-device bad behaviour 8%), DAU/MAU at or above 8%, user loss below 5%. Core Web Vitals at the 75th percentile: LCP 2.5 s, INP 200 ms, CLS 0.1. WCAG 2.2 AA: 24x24 CSS px minimum targets and 4.5:1 contrast, with our own mobile standard stricter at 44x44 and the stricter rule winning.
+- **No published number means say so.** Apple publishes no crash-free threshold: 99.5% is an industry convention and is reported as measured, never quoted as Apple's rule. The Apple Design Awards and Google Play Best of are judged editorially, so "selected for best designed app" is not a number to optimise; it follows from being inside every bar above plus the frozen craft rules.
+- **Lab data never stands in for field data.** A Lighthouse score or a local trace is labelled as a lab proxy; if there is no field data yet, the report says "no field data".
+- **A new published bar is adopted where it is found.** The file gets the number and its source in the same change that finds it.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
