@@ -86,7 +86,7 @@ export function GoalGallery() {
           <GoalField label="Role link" error="That link didn't load. Paste the full role URL.">
             <GoalTextInput invalid placeholder="https://" />
           </GoalField>
-          <div role="group" aria-label="Filter companies" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Filter companies" className="flex flex-wrap gap-3 g-focus-inside">
             <GoalFilterChip label="Open to refer" pressed={chip} onPressedChange={setChip} />
             <GoalFilterChip label="Engineering" pressed={false} onPressedChange={() => {}} />
           </div>
