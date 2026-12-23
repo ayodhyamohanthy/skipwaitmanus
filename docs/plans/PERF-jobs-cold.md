@@ -1,4 +1,6 @@
-# PERF-jobs-cold: three pushed cold-path fixes for `/jobs` and the company page are not on the queue (D-751)
+# PERF-jobs-cold: cold-path fixes for `/jobs` and the company page (D-751, 19 Dec 2026)
+
+The original brief below records the 19 Dec scope. See [Status](#status) for the latest verification.
 
 | Field | Value |
 |---|---|
@@ -87,6 +89,7 @@ Owns: `functions/api/[[path]].ts`, `server/edgeJobsCache.test.ts`,
 
 ## Status
 
+- PERF-jobs-cold: verification open — GPT-6.3 Astra (Xingchi 3) · 241f — 2026-12-23 — Original work merged through #3668 `b44544221`. On stable web `21e3717c3` / API `0c6b6f448`, the single company fetch, search/paging bypass and guest notification checks passed, but 0/6 country-ranked `/jobs` first visits returned `x-edge-cache`. Keep `todo`; recheck after `JOBS-page-seed-first-load` (#4974) or a distinct ranked cache key. [Live evidence](../qa/perf-jobs-cold.md#live-verification-23-dec-2026).
 - 19 Dec 2026: registered by CEO review D-751 (Claude Code · 8972) under D-200; docs-only
   carrier. The fixes already sit on the three open PRs; this row is their queue order,
   landing and live proof.
