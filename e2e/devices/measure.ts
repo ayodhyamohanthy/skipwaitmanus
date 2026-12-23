@@ -180,6 +180,59 @@ export async function safeArea(page: Page): Promise<Measurement[]> {
 }
 
 /**
+ * Overlays against the primary action: a consent bar or a sign-in prompt that covers the one control the page exists for
+ * is a first-visit experience problem, not a tap-target one. Measured at the device's own width (a phone renders at its
+ * own width; the narrow and wide cases belong to the headless lane and to the small-device rows of the full matrix).
+ */
+export async function overlaysVsPrimaryAction(page: Page): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(() => {
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    };
+    const overlays = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"],aside,[class*="fixed"],[class*="sticky"]')]
+      .filter(visible)
+      .filter(element => {
+        const style = getComputedStyle(element as HTMLElement);
+        return style.position === "fixed" || style.position === "sticky";
+      })
+      .map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          label: (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 40),
+          top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height),
+        };
+      });
+    const primary = document.querySelector('[data-g-primary="true"], main form button[type="submit"], main a[href], main button') as HTMLElement | null;
+    if (!primary) return { overlays, primary: null };
+    const rect = primary.getBoundingClientRect();
+    const centre = { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y) as HTMLElement | null;
+    const reachable = Boolean(hit && (hit === primary || primary.contains(hit)));
+    const coveredBy = overlays.filter(overlay => overlay.top < centre.y + rect.height / 2 && overlay.bottom > centre.y - rect.height / 2 && overlay.height > 40);
+    return {
+      overlays,
+      primary: {
+        label: (primary.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+        box: { y: Math.round(rect.y), h: Math.round(rect.height) },
+        reachable,
+        coveredBy: coveredBy.map(overlay => `${overlay.label} (${overlay.top}-${overlay.bottom})`),
+      },
+    };
+  }).catch(() => null);
+  if (!result) return [{ name: "overlay_primary", value: null, detail: "unreadable" }];
+  return [
+    { name: "overlay_fixed_visible", value: result.overlays.length },
+    { name: "overlay_labels", value: result.overlays.map(overlay => overlay.label).join(" | ") || "none" },
+    { name: "overlay_primary_action", value: result.primary ? result.primary.label : "no primary action found" },
+    { name: "overlay_primary_reachable", value: result.primary ? (result.primary.reachable ? "yes" : "no") : "unknown" },
+    { name: "overlay_primary_covered_by", value: result.primary ? (result.primary.coveredBy.join(" | ") || "none") : "unknown" },
+  ];
+}
+
+/**
  * The same surfaces the headless audit measured, on the device in hand: LCP, CLS and 44/48 tap targets per page, plus the
  * keyboard's first stops on the entry page. Each page is measured from a fresh load. A page that cannot be read is
  * reported by its own line instead of ending the audit, so one broken route never hides the other numbers.
@@ -194,6 +247,7 @@ export async function pageAudit(page: Page, targets: { label: string; url: strin
       for (const entry of await tapTargets(page, minimum)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       for (const entry of await tapSpacing(page, 8)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       for (const entry of await safeArea(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await overlaysVsPrimaryAction(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       if (index === 0) {
         for (const entry of await focusWalk(page, 10)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       }
