@@ -132,8 +132,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       if (!new URL(page.url()).pathname.startsWith("/explore")) {
         await page.goto(`${ORIGIN}/explore?q=Wipro`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       }
-      // A phone's search is a picker, not a list of links: the matches render with a "Find your company" action, so
-      // the journey picks the exact company and submits the picker. The desktop anchor shape is tried first.
+      // Try the company link first. If the phone shows a picker, choose the exact company and press Search.
       const heading = page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true });
       const candidates = [
         page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first(),
@@ -148,7 +147,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         tried.push(`#${index}:${visible ? "visible" : "absent"}`);
         if (!visible) continue;
         await candidate.click({ timeout: STEP_TIMEOUT }).catch(() => {});
-        const find = page.getByRole("button", { name: /^Find your company$/ }).first();
+        const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true }).first();
         const findVisible = await find.isVisible().catch(() => false);
         tried.push(`find:${findVisible ? "visible" : "absent"}`);
         if (findVisible) await find.click({ timeout: STEP_TIMEOUT }).catch(() => {});
