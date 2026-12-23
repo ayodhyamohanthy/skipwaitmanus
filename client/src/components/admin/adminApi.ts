@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activationFunnelSchema } from "@shared/activationFunnel";
 import { flowBaselineSchema } from "@shared/flowBaseline";
 import { jobFunctionFieldSchema } from "@shared/jobFunctions";
 import { readApiJson } from "@/lib/apiResponse";
@@ -35,26 +36,7 @@ export const adminRetry = (count: number, error: Error) => !(error instanceof Ad
 
 const truthy = z.union([z.boolean(), z.number()]).transform(value => Boolean(value));
 
-/** D-054: aggregate server-side activation funnel; optional so an older API answer still parses. */
-export const activationFunnelStepSchema = z.object({
-  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
-  label: z.string(),
-  measured: z.boolean(),
-  count: z.number().int().nonnegative().nullable(),
-  conversionPct: z.number().int().nonnegative().nullable(),
-});
-/** D-937: valid job-link preview counts by closed source and device labels; optional for older API answers. */
-export const activationFunnelVisitCountsSchema = z.object({
-  total: z.number().int().nonnegative(),
-  bySource: z.array(z.object({ source: z.enum(["direct", "internal", "search", "social", "referral", "unknown"]), count: z.number().int().nonnegative() })),
-  byDevice: z.array(z.object({ device: z.enum(["desktop", "mobile", "tablet", "unknown"]), count: z.number().int().nonnegative() })),
-});
-export const activationFunnelSchema = z.object({
-  windowDays: z.number().int().positive(),
-  generatedAt: z.string(),
-  steps: z.array(activationFunnelStepSchema),
-  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
-});
+export { activationFunnelSchema, activationFunnelStepSchema, activationFunnelVisitCountsSchema } from "@shared/activationFunnel";
 
 export const flowHealthSchema = z.object({
   health: z.object({

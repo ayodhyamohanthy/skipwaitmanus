@@ -36610,7 +36610,7 @@
       "syncedTo": "D-1154",
       "lane": "admin-activation-conversion-cohort",
       "branch": "agent/queue/admin-activation-conversion-cohort",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/activationFunnel.ts",
