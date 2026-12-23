@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { describe, expect, it, vi } from "vitest";
+import { EXPLORE_SEARCH_INPUT } from "./liveQaJourneyContracts.mjs";
 import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 import { NETWORK_RELEASE_ATTEMPTS, NETWORK_RETRY_WAIT_MS, installNetworkGuard, networkAttemptClean, runNetwork, shouldRetryNetwork } from "./live-qa-network.mjs";
 import { bugsFromSummary } from "./qa-file-bugs.mjs";
@@ -13,6 +15,33 @@ describe("offline /ask job-link locator", () => {
     const source = readFileSync(new URL("./live-qa-network.mjs", import.meta.url), "utf8");
     expect(source).toContain("page.getByLabel(/^Job link/)");
     expect(source).not.toContain("page.locator('input[type=\"url\"]')");
+  });
+});
+
+describe("/explore search readiness", () => {
+  it.each(['type="text" role="combobox"', 'type="search"'])("times only the editable blank query (%s)", attributes => {
+    const page = JSDOM.fragment(`<button id="sign-in" data-g-primary="true">Sign in</button>
+      <input id="other-search" type="search" aria-label="Search companies">
+      <div data-testid="search-dual-bar">
+        <div data-testid="goal-search-input"><input id="query" ${attributes} aria-label="Job title, company or job link"></div>
+        <input id="location" role="combobox" aria-label="Your location">
+        <button id="submit" data-g-primary="true" aria-disabled="true">Find your company</button>
+      </div>`);
+    const query = page.getElementById("query");
+    if (!query) throw new Error("Missing query input");
+    expect([...page.querySelectorAll(EXPLORE_SEARCH_INPUT)].map(field => field.id)).toEqual(["query"]);
+    for (const attr of ["disabled", "readonly", "aria-disabled", "aria-busy"]) {
+      query.setAttribute(attr, "true");
+      expect(page.querySelector(EXPLORE_SEARCH_INPUT), attr).toBeNull();
+      query.removeAttribute(attr);
+    }
+  });
+
+  it("shares the network target but requires the labeled combobox for keyboard search", () => {
+    const network = readFileSync(new URL("./live-qa-network.mjs", import.meta.url), "utf8");
+    const a11y = readFileSync(new URL("./live-qa-a11y.mjs", import.meta.url), "utf8");
+    expect(network).toContain('["/explore", EXPLORE_SEARCH_INPUT]');
+    expect(a11y).toContain('const SEARCH = `${EXPLORE_SEARCH_INPUT}[role="combobox"][aria-label="Job title, company or job link"]`');
   });
 });
 

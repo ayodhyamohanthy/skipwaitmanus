@@ -6,6 +6,10 @@ export const DEMO = Object.freeze({ seeker: ACCOUNTS.seeker.email, referrer: ACC
 export const SANDBOX_COMPANY = Object.freeze({
   slug: "wipro", domain: "wipro.com", jobUrl: "https://careers.wipro.com/job/Software-Engineer/213488-en_US",
 });
+// The submit button stays disabled for a blank query. Time the field a seeker can type in,
+// not the adjacent location combobox or another primary action.
+export const EXPLORE_SEARCH_INPUT = '[data-testid="goal-search-input"] input:is([role="combobox"], [type="search"]):enabled:not([readonly], [aria-disabled="true"], [aria-busy="true"])';
+
 const positiveId = z.number().int().positive();
 const successReply = body => z.object({ status: z.literal(200), body });
 const directoryProjection = z.object({ company: z.object({

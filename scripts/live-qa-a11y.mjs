@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ACCOUNTS, ORIGIN, VIEWPORTS, redactor, signInMessage } from "./live-qa-signed-in.mjs";
 import {
-  SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
+  EXPLORE_SEARCH_INPUT, SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
   moneyProblems, seekerRequests, transitionProblems, trpcJson, uploadedAttachment,
 } from "./liveQaJourneyContracts.mjs";
 import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
@@ -15,7 +15,7 @@ import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets
 const TIMEOUT = 30_000;
 export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
 export const SIGNED_IN = { seeker: ["/requests", "/ask", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"], referrer: ["/referrer-home", "/inbox", "/queue"] };
-const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
+const SEARCH = `${EXPLORE_SEARCH_INPUT}[role="combobox"][aria-label="Job title, company or job link"]`;
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 
 /** Page traffic cannot mutate business state. The one demo sign-in uses context.request separately. */

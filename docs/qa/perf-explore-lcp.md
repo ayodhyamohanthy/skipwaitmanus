@@ -35,7 +35,7 @@ Captures: [390 drawer open](../../design/goal-ui/captures/perf-explore-lcp/explo
 [1280 drawer open](../../design/goal-ui/captures/perf-explore-lcp/explore-1280-drawer.png); numbers in
 [results.json](../../design/goal-ui/captures/perf-explore-lcp/results.json).
 
-## Tests
+## Tests for the 17 Dec change
 
 - `scripts/routePreload.test.ts` pins the lazy import and that `explore.html`'s preload graph keeps the
   composer chunk out (red without the Explore change).
@@ -44,11 +44,29 @@ Captures: [390 drawer open](../../design/goal-ui/captures/perf-explore-lcp/explo
 - `e2e/reasons-coach.e2e.ts` passes (5/5) with its test-only proof server reading the page's initial
   URL for the `coach-proof=on` flag, because the drawer's chunk now loads after the app's own navigation.
 
-## Live public re-measure, 23 Dec 2026 01:20 IST (Refs #2566)
+## Release and public Live QA, 17–22 Dec 2026
 
-The drawer/composer change above is on main (`client/src/pages/Explore.tsx:54` lazy-loads
-`explore/ExploreAskDrawer`, and `scripts/routePreload.test.ts` pins it), so the packet's proposed fix has
-already shipped. What was not recorded is whether the live page is still over budget.
+[PR #2877](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2877) shipped on 17 Dec. All four
+required checks passed for head `028ff4131` in [CI 50066161284](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50066161284).
+Merge `c3254be37` is an ancestor of `586a30bb0` and the releases below.
+
+`scripts/live-qa-network.mjs` measures `network-public:/explore` before seeker sign-in. Each downloaded
+`summary.json` below records HTTP 200 and `fails: []` for this route at 390 px. The results cover this
+route only; the usable times reflect the selector in use then.
+
+| Dec 2026 (UTC) | Actions run | Web / API | LCP (ms) | Usable (ms) |
+| --- | --- | --- | ---: | ---: |
+| 17 | [50150118050](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50150118050) | `4461798d7` / `4461798d7` | 2092 | 4296 |
+| 20 (D-925) | [50625460050](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50625460050) | `cb156940c` / `47fb0d200` | 2228 | 4774 |
+| 22 | [51195332064](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51195332064) | `a4f3ebfaa` / `c5538972f` | 2640 | 3874 |
+
+The [#2566 timeline](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2566) records closure by
+[registration PR #2654](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2654) on 16 Dec, before the fix.
+The specific post-deploy QA closure required by D-521 remains unproven. D-409 automation later closed
+[#2661](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2661#issuecomment-7820012125) and
+[#3631](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3631#issuecomment-7886770317) for the same route key.
+
+## Live public re-measure, 23 Dec 2026 01:20 IST (Refs #2566)
 
 Method: headless Chrome (the repo's Playwright, system `/opt/google/chrome`), 390 × 844 at deviceScaleFactor 2,
 fresh context per run, cache disabled, and the same live-QA throttle as `scripts/liveQaNetwork.mjs`
@@ -62,18 +80,30 @@ fresh context per run, cache disabled, and the same live-QA throttle as `scripts
 | 3 | 2772 | a directory list item (`LI`) | 548,495 | 125 |
 | 4 | 2724 | a directory list item (`LI`) | 548,547 | 125 |
 
-So the public `/explore` is inside the 4000 ms budget today, 2.72–2.77 s across four runs, and its largest
-paint is a company row, not the heading. The waterfall before LCP says what gates it: `/api/companies`
-answers at 2,459–2,571 ms and the LCP lands about 150 ms later, while the stylesheet (42,029 B) ends at
-2,653 ms, the four Instrument Sans faces at 2,285–2,345 ms and `Explore-*.js` (10,946 B) at 1,970 ms. The
-drawer/composer graph is no longer in that path.
+In these four runs `/api/companies` answered at 2459–2571 ms. The recorded response ends were
+2653 ms for CSS, 2285–2345 ms for the four Instrument Sans faces and 1970 ms for `Explore-*.js`.
 
-The 4,192 ms figure in #2566 is a **signed-in** network-public run; this capture is signed out and cannot
-reproduce it. If the signed-in page is slower, the measurement points at the directory read (and whatever
-the signed-in session adds before it) rather than at the first-paint module graph this row names.
+## Live search baseline, 23 Dec 2026 · web `1cc21ed7e`
 
-## Unverified
+Three cold public visits returned HTTP 200 in Chromium 151 at 390 × 844, 4× CPU and 150 ms latency
+(200,000 B/s down, 93,750 B/s up). CDP allowed only same-origin GET/HEAD, with service workers blocked.
+Every 50 ms the probe checked for an editable search input that could receive a tap and the first actual
+directory link. The LCP element was a prerendered `LI` in each visit. Times are ms from navigation.
 
-Required CI on the pull request, signed-in live QA network-public `/explore` at 390 on a web release
-containing the merge (the QA filer closes #2566 only on that pass, D-409), and the signed-in composer on
-the live API.
+| Visit | LCP | Search ready | First link | `/api/companies` GET | CSS end | Four initial fonts end |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| 1 | 2952 | 3877 | 4786 | 2267–4723 | 2914 | 2818 |
+| 2 | 3304 | 4037 | 4129 | 2278–3768 | 3267 | 2973 |
+| 3 | 3104 | 4038 | 4130 | 1049–2847 | 3063 | 2817 |
+
+On visit 3 the old selector matched only a disabled primary button and still missed the editable search
+field at 30 s. A shared field guard is in progress in `scripts/liveQaJourneyContracts.mjs` for the timing
+and keyboard checks in `scripts/live-qa-network.mjs` and `scripts/live-qa-a11y.mjs`, with regression
+coverage in `scripts/liveQaNetwork.test.ts`. It targets the search input and excludes the disabled button
+and neighboring location field. The change affects QA only; app code and UI stay unchanged.
+
+## Acceptance remains open
+
+[BrowserStack build `skipwait-devices-51228874685`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51228874685)
+failed at iOS search. Android remains unverified. Pending: corrected public 390 slow-4G and keyboard
+checks, device proof, the signed-in composer on the live API and the original #2566 closure evidence.
