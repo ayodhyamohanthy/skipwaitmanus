@@ -1,6 +1,6 @@
 # ADMIN-activation-conversion-cohort: how many signed-in accounts sent a request?
 
-**Status: `todo` · registration only, 23 Dec 2026.** [D-1154](../decisions/D-1154.md) · Tier 2 · L6 · no dependencies · `agent/queue/admin-activation-conversion-cohort` · related [#102](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/102). Runtime work requires a separate assignment.
+**ADMIN-activation-conversion-cohort: in progress — GPT-6.3 Astra · a88e — 2026-12-23** · [D-1154](../decisions/D-1154.md) · Tier 2 · L6 · no dependencies · `agent/queue/admin-activation-conversion-cohort` · integrated `main` at [`cfbf5a471`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/cfbf5a4715a23be0215c86e603ff351e0b5025ec) · related [#102](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/102). Live and BrowserStack admin verification pending.
 
 **Human:** A seeker who signs in and stalls needs the team to spot that friction. An admin deciding where to help can miss it when one frequent sender masks several stalled accounts. Show the denominator and limits together to reduce uncertainty ([Hirsh et al., 2012](../PSYCHOLOGY.md)). Keep individual activity private.
 
@@ -19,7 +19,7 @@ On `ab7f81e24`, Node 22.21.1 with `tsx` ran `activationFunnelSchema.parse(buildA
 
 Set `nowMs` to 2026-12-23 00:00 UTC, window 30 days. Use one `landing_link_valid` preview (search, mobile) on Dec 19, successful seeker `auth.password_sign_in` events on Dec 20 and eligible requests on Dec 21, all at midnight UTC. Use separate non-operator domains, unsuspended users and no sandbox matches. Mark each request visible at +1 h; the first alone gets claim, approved review and `intro_made` progress at +2/+3/+4 h. The second stays pending. Two sign-ins divided by that one preview also give 200%.
 
-## Contract for the future build
+## Contract for the current build
 
 1. In `shared/activationFunnel.ts`, keep D-937 valid preview calls and source/device totals, distinct sign-ins including unlinked events, unmeasured draft, eligible request volume and all downstream request conversions. Set only the `sign_in` and `request_sent` step `conversionPct` values to `null` (D-807 amendment).
 2. Preserve D-712 sandbox exclusions. For each positive integer `actorUserId`, keep the earliest D-644 qualifying seeker sign-in in the inclusive window. Count every such account once, including those with no requests. Count a sender once if **any** in-window D-807 eligible request has the same `jobSeekerId` and `createdAt >= earliestSignIn`. Ignore input order and earlier sends. Never infer a match from email, hash, mask or alias.

@@ -5,14 +5,16 @@ import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useAdminCompanyResponseTime } from "@/lib/companyResponseTimeApi";
+import type { ActivationFunnel, ActivationFunnelStep } from "@shared/activationFunnel";
 import { COMPANY_RESPONSE_TIME_ENABLED } from "@shared/companyResponseTime";
 import { PLAN_FAMILY } from "@shared/planFamily";
 import { EMPTY_BANDED_REVENUE, loadFlowHealth } from "./adminOpsApi";
-import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./goalOpsParts";
+import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal, number } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
 import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
@@ -29,12 +31,34 @@ const bandedPlanLabel = (planId: string) => PLAN_FAMILY.find(plan => plan.id ===
 const VISIT_SOURCE_LABELS: Readonly<Record<string, string>> = { direct: "Direct (no referrer)", internal: "Internal", search: "Search", social: "Social", referral: "Referral", unknown: "Unknown" };
 const VISIT_DEVICE_LABELS: Readonly<Record<string, string>> = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
 
+function RequestConversion({ conversion }: { conversion: ActivationFunnel["requestConversion"] }) {
+  if (!conversion) return <p className="mt-4 text-g-meta text-g-ink-2">Request conversion by account is unavailable.</p>;
+  const { sendingAccounts, signedInAccounts, conversionPct } = conversion;
+  return (
+    <div className="mt-4 max-w-2xl">
+      <p className="text-g-label text-g-ink tabular-nums">
+        {conversionPct === null ? "No observed sign-ins were linked to a seeker account." : (
+          <>{number(sendingAccounts)} of {number(signedInAccounts)} observed signed-in account{signedInAccounts === 1 ? "" : "s"} sent a request <GoalNum>({conversionPct}%)</GoalNum>.</>
+        )}
+      </p>
+      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial: we use the newest 5,000 successful auth events before filtering for seekers.</p>
+    </div>
+  );
+}
+
+function stepRate(step: ActivationFunnelStep) {
+  if (!step.measured) return "Not measured server-side";
+  // Older reports divided sign-ins by previews and requests by sign-ins.
+  if (step.key === "sign_in" || step.key === "request_sent" || step.conversionPct === null) return "—";
+  return `${step.conversionPct}%`;
+}
+
 export default function GoalAdminFlowHealth() {
   useGoalPageTitle("adminFlowHealth");
   const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   const reach = useReachReport();
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
   const responseTime = useAdminCompanyResponseTime();
 
@@ -65,10 +89,12 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
-      {report.error ? (
+      {!reach.online ? (
+        <p role="status" className="mt-6 text-g-meta text-g-ink">You’re offline. Figures will refresh when you reconnect.</p>
+      ) : report.error ? (
         <GoalErrorState className="mt-6" title={report.error.message} body="No figures are shown as zero while the flow health failed to load." retry={{ label: "Try again", onClick: recheck }} />
       ) : report.isPending ? (
         <div className="mt-6 border border-g-hairline bg-g-surface py-4"><GoalSkeletonRows density="company" count={5} /></div>
@@ -92,20 +118,23 @@ export default function GoalAdminFlowHealth() {
               title="Activation funnel"
               subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit counts valid job-link previews; drafted is not measured server-side.`}
             >
-              {health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
+              {report.isFetching ? (
+                <GoalSkeletonRows density="company" count={5} />
+              ) : health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
                 <OpsNote>No sign-in or request was recorded in this window yet. Nothing here is estimated or filled in.</OpsNote>
               ) : (
                 <>
+                  <RequestConversion conversion={health.activationFunnel.requestConversion} />
                   <OpsTable
                     label="Activation funnel"
                     head={["Step", "Count", "Conversion"]}
                     rows={health.activationFunnel.steps.map(step => [
                       step.label,
                       step.measured && step.count !== null ? String(step.count) : "Not measured",
-                      step.measured ? (step.conversionPct === null ? "—" : `${step.conversionPct}%`) : "Not measured server-side",
+                      stepRate(step),
                     ])}
                   />
-                  <p className="mt-2 text-g-meta text-g-ink-2">Conversion is the share of the previous measured step. Visit counts valid job-link previews that reach the server, not page views or people; drafted has no server-side event today (D-054).</p>
+                  <p className="mt-2 text-g-meta text-g-ink-2">From “Seen” onward, each percentage is a share of the previous request step.</p>
                   {health.activationFunnel.visitCounts ? (
                     <div className="mt-4">
                       <h3 className="text-g-label text-g-ink">Valid job-link previews by source and device</h3>
@@ -243,7 +272,7 @@ export default function GoalAdminFlowHealth() {
           <p className="mt-4 text-g-meta text-g-ink-3">Privacy boundary: metrics are aggregated. Company gaps show only the need for coverage—not the people behind a request.</p>
         </>
       ) : null}
-      {reach.enabled ? <GoalReachPanel state={reach} onRetry={recheck} /> : null}
+      {reach.enabled && reach.online ? <GoalReachPanel state={reach} onRetry={recheck} /> : null}
     </AdminGoalFrame>
   );
 }
