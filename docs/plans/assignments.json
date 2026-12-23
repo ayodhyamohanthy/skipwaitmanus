@@ -36424,6 +36424,25 @@
         "docs/plans/CI-deploy-head-move.md"
       ],
       "note": "D-1130. No workflow-level path filter: it would silence the CI completion both deploy catch-ups listen to, and require-green-release refuses a commit with no green run of its own. The classifier answers docs_only for a push to main from the event's own before/after pair under the same trusted read and allow-list, and the deploy decision moves into scripts/deployTargetDecision.mjs with a blocked answer that fails the run with its reason. Typecheck stays in full (ciMarkerSkip pins it); lightening it is an open owner question in the packet."
+    },
+    {
+      "id": "SERIOUSNESS-guidelines-snapshot",
+      "title": "/guidelines serves its six sections in the HTML, and the site makes one reply promise (2 business days)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SERIOUSNESS-guidelines-snapshot.md",
+      "tier": 2,
+      "lane": "seriousness-guidelines-snapshot",
+      "branch": "agent/queue/SERIOUSNESS-guidelines-snapshot",
+      "status": "todo",
+      "syncedTo": "D-1125",
+      "dependsOn": [],
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "shared/landingContent.ts",
+        "docs/plans/SERIOUSNESS-guidelines-snapshot.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "From the product designer lane: the /guidelines snapshot carried only the short version, so crawlers and no-JS visitors got no rules; it now renders all six sections with section 01 reading MONEY_SENTENCE. The landing footer's one-business-day promise becomes two, matching /contact, /refunds and /cancellations. No pricing, money, auth, schema or server change."
     }
   ]
 }
