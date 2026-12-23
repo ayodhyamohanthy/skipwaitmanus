@@ -3120,6 +3120,57 @@ describe("GET /api/search", () => {
     expect((await request(app).get(`/api/search?q=${"a".repeat(SEARCH_QUERY_MAX + 1)}`)).status).toBe(400);
   });
 
+  describe("D-1142 posting link boundaries", () => {
+    function posting(length: number) {
+      const prefix = "https://boards.greenhouse.io/acme/jobs/123?source=";
+      const suffix = "&ref=design%2Fux+team";
+      return prefix.padEnd(length - suffix.length, "x") + suffix;
+    }
+
+    it.each([200, 201, 300, 2048])("preserves a %i-character HTTPS posting through preview and the strict response", async length => {
+      const link = posting(length);
+      const resolve = vi.fn(async (url: string) => preview({ canonicalUrl: url }));
+      const app = appWith({ search: q => runUniversalSearch(q, deps({ preview: resolve })) });
+      const response = await request(app).get("/api/search").query({ q: `  ${link}  ` });
+      expect(response.status).toBe(200);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(link);
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme" }],
+        jobLink: { url: link, companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer" },
+      });
+    });
+
+    it("still accepts 200 characters of ordinary text", async () => {
+      const q = "a".repeat(200);
+      const response = await request(appWith()).get("/api/search").query({ q });
+      expect(response.status).toBe(200);
+      expect(searchResponseSchema.parse(response.body).query).toBe(q);
+    });
+
+    it.each([
+      ["2,049-character posting", posting(2049)],
+      ["201-character text", "a".repeat(201)],
+      ["HTTP", "http://acme.com/jobs/123?x="],
+      ["bare host", "acme.com/jobs/123?x="],
+      ["root path", "https://acme.com/?x="],
+      ["slash-only path", "https://acme.com///?x="],
+      ["missing host", "https:///acme.com/jobs/123?x="],
+      ["invalid port", "https://acme.com:bad/jobs/123?x="],
+      ["credentials", "https://user:pass@acme.com/jobs/123?x="],
+      ["space", "https://acme.com/jobs/one two?x="],
+      ["control character", "https://acme.com/jobs/1\u00002?x="],
+    ])("rejects long %s before dispatch and in the strict response", async (_reason, input) => {
+      const q = input.padEnd(201, "x");
+      const search = vi.fn((query: string) => runUniversalSearch(query, deps()));
+      const response = await request(appWith({ search })).get("/api/search").query({ q });
+      expect(response.status).toBe(400);
+      expect(search).not.toHaveBeenCalled();
+      expect(searchResponseSchema.safeParse({
+        kind: "job-link", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok",
+      }).success).toBe(false);
+    });
+  });
+
   it("rate limits one client and says when to retry", async () => {
     const app = appWith();
     let last = 0;
