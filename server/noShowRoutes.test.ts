@@ -42,6 +42,10 @@ describe("no-show endpoints", () => {
     expect(noShowBanEnabled()).toBe(false);
     const { server, origin } = await listen();
     try {
+      // The one route that must still answer: the warning's own question. It says off.
+      const state = await fetch(`${origin}/api/no-show/state`);
+      expect(state.status).toBe(200);
+      expect(await state.json()).toEqual({ enabled: false });
       for (const route of PATHS) {
         const response = await fetch(`${origin}${route.path}`, {
           method: route.method.toUpperCase(),
@@ -72,6 +76,8 @@ describe("no-show endpoints", () => {
     expect(noShowBanEnabled()).toBe(true);
     const { server, origin } = await listen();
     try {
+      const state = await fetch(`${origin}/api/no-show/state`);
+      expect(await state.json()).toEqual({ enabled: true });
       const response = await fetch(`${origin}/api/referrals/1/calls`);
       // 401 is the handler's own answer: the route exists, and it wants a session.
       expect(response.status).toBe(401);

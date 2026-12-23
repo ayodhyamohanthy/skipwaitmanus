@@ -670,10 +670,12 @@ describe("company registry config contract (JOBS-company-registries-wire, D-609)
 // change made after the device pass, and it is the only way this test can be made to pass with the
 // switches on.
 describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
-  it("defaults both readers off in .env.example", () => {
+  it("defaults the switch off in .env.example and has no build-time mirror", () => {
     const example = readFileSync(join(ROOT, ".env.example"), "utf8");
     expect(example).toMatch(/^NO_SHOW_BAN_ENABLED=false$/m);
-    expect(example).toMatch(/^VITE_NO_SHOW_BAN=false$/m);
+    // The warning asks the server (/api/no-show/state); a build-time mirror could disagree with the
+    // rule, so there must not be one.
+    expect(example).not.toMatch(/^VITE_NO_SHOW_BAN=/m);
   });
 
   it("leaves production dark: no release path turns it on", () => {
@@ -683,10 +685,21 @@ describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
     expect(pages).not.toMatch(/VITE_NO_SHOW_BAN\s*:/);
   });
 
-  it("forwards the server key to the container and never the build key", () => {
+  it("forwards the server key to the container and never a build key", () => {
     const keys = workerPassthroughKeys();
     expect(keys).toContain("NO_SHOW_BAN_ENABLED");
     expect(keys).not.toContain("VITE_NO_SHOW_BAN");
+  });
+
+  it("answers the warning from the server, so the copy and the rule cannot disagree", () => {
+    const routes = readFileSync(join(ROOT, "server", "noShowRoutes.ts"), "utf8");
+    const stateRoute = routes.indexOf('app.get("/api/no-show/state"');
+    const gate = routes.indexOf("if (!noShowBanEnabled()) return;");
+    // The state route is registered before the gate, so it always answers; everything else is after.
+    expect(stateRoute).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(-1);
+    expect(stateRoute).toBeLessThan(gate);
+    expect(routes).toMatch(/res\.json\(\{ enabled: noShowBanEnabled\(\) \}\)/);
   });
 
   it("reads the switch in one module, and only that module reads the variable", () => {

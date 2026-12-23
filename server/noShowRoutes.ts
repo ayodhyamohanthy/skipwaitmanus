@@ -23,8 +23,17 @@ export type NoShowRouteDeps = {
 const statusFor = (message: string) => (/could not be found/i.test(message) ? 404 : /administrator/i.test(message) ? 403 : 400);
 
 export function registerNoShowRoutes(app: Express, deps: NoShowRouteDeps) {
-  // D-1141: while the switch is off nothing is registered, so no crafted call can start the ladder.
-  // The test (server/noShowRoutes.test.ts) proves every path answers 404 in that state.
+  // D-1141: the one answer the client is allowed to ask for while the ladder is dark. The warning a
+  // person reads and the rule that suspends them come from the same read of the same switch, so they
+  // cannot disagree: if this says true the endpoints below exist, and if it says false they do not.
+  // Read-only and public on purpose - it discloses nothing but whether a feature is on.
+  app.get("/api/no-show/state", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ enabled: noShowBanEnabled() });
+  });
+
+  // D-1141: while the switch is off nothing else is registered, so no crafted call can start the
+  // ladder. The test (server/noShowRoutes.test.ts) proves every path answers 404 in that state.
   if (!noShowBanEnabled()) return;
   const record = (input: Parameters<NonNullable<typeof deps.recordActivity>>[0]) => { void deps.recordActivity?.(input); };
   const requireUser = async (req: Request, res: express.Response) => {
