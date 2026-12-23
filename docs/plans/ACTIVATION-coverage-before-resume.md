@@ -64,3 +64,19 @@ a public fact the directory already answers at `/api/companies/:slug`.
   the changed files, focused suites green (159 files / 4,221 tests in `shared/` + the touched server/scripts/client
   suites). Whole-project `pnpm check` cannot finish in this sandbox (heap limit, D-225 rule 7), so main CI is the
   typecheck evidence. Landing, deploy and the live 1280/390 check remain.
+- ACTIVATION-coverage-before-resume: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 23 Dec 2026 — branch
+  `agent/queue/activation-coverage-v2`; the implementation is on main (PR #4825, `bc25fb5ff`). Fixed the `www.`
+  coverage-domain canonicalization in `GoalStart.tsx` (`normalizeCoverageDomain`) so a verified `www.` catalog
+  preview reads `/api/company-coverage/<canonical>` once, shows the line before Continue and tracks
+  `step1_coverage_shown.<state>` once; a response for another domain stays hidden and untracked. Red-first tests
+  added in `startGoal.coverage.test.tsx`; focused suites 17/17 pass. Full gate and live 1280/390 check follow.
+- ACTIVATION-coverage-before-resume: done — 8a49b9362 — verified 2026-12-23 (takeover, D-986) by DeepSeek V4.1
+  Flash 1214 · e3ce — [PR #4875](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4875) merged as
+  `8a49b9362`; the implementation is on main from PR #4825 (`bc25fb5ff`). Fixed the `www.` coverage-domain
+  canonicalization in `GoalStart.tsx` (`normalizeCoverageDomain`), with red-first tests in
+  `startGoal.coverage.test.tsx`; focused suites 17/17 pass, `pnpm check`, design-token audit, migration lint,
+  deploy triggers, scope-check and `pnpm build` pass. Live `/start` at 1280 and 390 with a real Playpower Labs
+  Ashby link shows "Company identified: Playpower Labs · Backend Software Engineer" and the waiting coverage line
+  + explainer with no overflow; `GET /api/company-coverage/stripe.com` answers
+  `{domain: "stripe.com", state: "waiting", companyName: "Stripe"}`. No price, plan, money, login, identity,
+  credit, request, migration or switch change.

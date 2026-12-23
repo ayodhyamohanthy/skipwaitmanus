@@ -42,7 +42,7 @@ let serverProcess: ReturnType<typeof spawn> | undefined;
 let base = "";
 
 test.beforeAll(async () => {
-  expect(readFileSync(coachPath, "utf8")).toContain("export const REASONS_COACH_ENABLED = false;");
+  expect(readFileSync(coachPath, "utf8")).toContain('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);');
   serverProcess = spawn(process.execPath, [serverScript], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
   serverProcess.stderr?.on("data", chunk => { stderr += String(chunk); });
@@ -68,7 +68,7 @@ test.afterAll(async () => {
       serverProcess?.once("exit", () => { clearTimeout(timer); resolveExit(undefined); });
     });
   }
-  expect(readFileSync(coachPath, "utf8")).toContain("export const REASONS_COACH_ENABLED = false;");
+  expect(readFileSync(coachPath, "utf8")).toContain('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);');
 });
 
 async function openContext(browser: Browser, width: number, state: State): Promise<BrowserContext> {
