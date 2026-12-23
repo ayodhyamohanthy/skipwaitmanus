@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { describe, expect, it, vi } from "vitest";
+import { SEARCH as keyboardSearch } from "./live-qa-a11y.mjs";
 import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
-import { NETWORK_RELEASE_ATTEMPTS, NETWORK_RETRY_WAIT_MS, installNetworkGuard, networkAttemptClean, runNetwork, shouldRetryNetwork } from "./live-qa-network.mjs";
+import { NETWORK_RELEASE_ATTEMPTS, NETWORK_RETRY_WAIT_MS, PAGES as networkPages, installNetworkGuard, networkAttemptClean, runNetwork, shouldRetryNetwork } from "./live-qa-network.mjs";
 import { bugsFromSummary } from "./qa-file-bugs.mjs";
 
 const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawal_refund" : "credit_spend", credits: refund ? 1 : -1, bucket: "cycle", reference: { type: "referral_request", id: `91#${refund ? "refund#1" : "1"}` }, createdAt: "2026-12-02T10:00:00.000Z" });
@@ -16,11 +18,43 @@ describe("offline /ask job-link locator", () => {
   });
 });
 
-describe("/explore primary-action locator", () => {
-  it("matches the search box by its current D-506 label, not the retired Search companies name", () => {
-    const source = readFileSync(new URL("./live-qa-network.mjs", import.meta.url), "utf8");
-    expect(source).toContain('["/explore", \'[data-g-primary="true"], input[aria-label="Job title, company or job link"]\']');
-    expect(source).not.toContain('input[aria-label="Search companies"]');
+describe("/explore search readiness", () => {
+  const networkSearch = networkPages.find(([route]: readonly string[]) => route === "/explore")?.[1];
+  if (!networkSearch) throw new Error("Network QA is missing the /explore selector");
+
+  it.each([
+    { attributes: 'type="text" role="combobox"', keyboardIds: ["query"] },
+    { attributes: 'type="search"', keyboardIds: [] },
+  ])("times only the editable D-506 query and requires a combobox for keyboard search ($attributes)", ({ attributes, keyboardIds }) => {
+    const page = JSDOM.fragment(`<button id="sign-in" data-g-primary="true">Sign in</button>
+      <input id="other-search" ${attributes} aria-label="Job title, company or job link">
+      <div data-testid="search-dual-bar">
+        <div data-testid="goal-search-input"><input id="query" ${attributes} aria-label="Job title, company or job link"></div>
+        <input id="location" role="combobox" aria-label="Your location">
+        <button id="submit" data-g-primary="true" aria-disabled="true">Find your company</button>
+      </div>`);
+    const query = page.getElementById("query");
+    if (!query) throw new Error("Missing query input");
+    const ids = (selector: string) => Array.from(page.querySelectorAll(selector), field => field.id);
+    expect(ids(networkSearch)).toEqual(["query"]);
+    expect(ids(keyboardSearch)).toEqual(keyboardIds);
+    for (const attr of ["disabled", "readonly", "aria-disabled", "aria-busy"]) {
+      query.setAttribute(attr, "true");
+      expect(ids(networkSearch), attr).toEqual([]);
+      expect(ids(keyboardSearch), attr).toEqual([]);
+      query.removeAttribute(attr);
+    }
+    for (const label of ["Search companies", "Job title, company or job link (optional)"]) {
+      query.setAttribute("aria-label", label);
+      expect(ids(networkSearch), label).toEqual([]);
+      expect(ids(keyboardSearch), label).toEqual([]);
+    }
+  });
+
+  it("rejects a plain text field even when the container and label match", () => {
+    const page = JSDOM.fragment('<div data-testid="goal-search-input"><input type="text" aria-label="Job title, company or job link"></div>');
+    expect(page.querySelector(networkSearch)).toBeNull();
+    expect(page.querySelector(keyboardSearch)).toBeNull();
   });
 });
 
