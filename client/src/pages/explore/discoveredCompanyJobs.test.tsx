@@ -284,7 +284,7 @@ describe("DiscoveredCompanyJobs", () => {
 describe("/explore with a worldwide company picked", () => {
   async function pickZalando() {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zalando" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zalando" } });
     fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
     return screen.findByTestId("company-discovery-confirm");
   }
@@ -325,7 +325,7 @@ describe("/explore commit when the search names a company (SEARCH-company-first-
       catalogState: "ok",
     }));
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "google" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
     await screen.findByRole("list", { name: "Other jobs that mention “google”" });
     expect(screen.queryByRole("button", { name: "Find a job" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Find your company/ }));

@@ -42,6 +42,7 @@ type Harness = {
   events: Array<{ action: string; outcome: string; detail?: string | null; userId?: number; grantId?: number | null }>;
   list: ReturnType<typeof vi.fn>;
   findGrantByKeyHash: ReturnType<typeof vi.fn>;
+  resolveIdentity: ReturnType<typeof vi.fn>;
 };
 
 function makeApp(options: {
@@ -64,12 +65,13 @@ function makeApp(options: {
     isPaused: async () => options.paused ?? false,
     recordEvent: async (input: Harness["events"][number]) => { events.push(input); },
   } as unknown as SeekerAgentRouteDeps["store"];
+  const resolveIdentity = vi.fn(async () => ({ account: { id: 42 } }));
   const app = express();
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
     enabled: () => options.enabled ?? true,
     allowedUser: userId => userId === 7,
-    resolveIdentity: async () => ({ account: { id: 7 } }),
+    resolveIdentity,
     store,
     listCompanies: async () => [],
     prices: async () => ({}) as never,
@@ -79,13 +81,9 @@ function makeApp(options: {
     listRequests: async () => [],
     notifySendRequest: async () => undefined,
     now: () => NOW.getTime(),
-    ...(options.privacyDep === false ? {} : {
-      privacyRequests: {
-        list: list as unknown as NonNullable<SeekerAgentRouteDeps["privacyRequests"]>["list"],
-      },
-    }),
+    ...(options.privacyDep === false ? {} : { privacyRequests: { list } }),
   });
-  return { app, events, list, findGrantByKeyHash };
+  return { app, events, list, findGrantByKeyHash, resolveIdentity };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -135,12 +133,25 @@ describe("GET /api/agent/v1/privacy-requests (D-443 (2), D-774)", () => {
       expect(res.status).toBe(200);
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(agentPrivacyRequestsResponseSchema.parse(res.body)).toEqual({ requests: EXPECTED_REQUESTS });
+      expect(app.list).toHaveBeenCalledTimes(1);
       expect(app.list).toHaveBeenCalledWith(7);
+      expect(app.resolveIdentity).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.privacy_requests_read", outcome: "success", userId: 7, grantId: 1,
       }));
       expect(JSON.stringify(app.events)).not.toMatch(/erasure|in_review|declined|resolution|request 12|request 9/);
     }
+  });
+
+  it("returns an empty list without falling back to the browser session when the grant owner has no requests", async () => {
+    const app = makeApp({ listResult: [] });
+    const res = await listRequest(app.app);
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(res.body).toEqual({ requests: [] });
+    expect(app.list).toHaveBeenCalledTimes(1);
+    expect(app.list).toHaveBeenCalledWith(7);
+    expect(app.resolveIdentity).not.toHaveBeenCalled();
   });
 
   it("answers 503 with the plain fallback when the store fails and records a failure", async () => {
@@ -165,6 +176,7 @@ describe("agent privacy-requests auth refusals (D-443 (2), D-774)", () => {
     expect((await request(app.app).get("/api/agent/v1/privacy-requests")).status).toBe(401);
     expect((await auth(request(app.app).get("/api/agent/v1/privacy-requests")).set("Authorization", "Bearer swa_" + "z".repeat(64))).status).toBe(401);
     expect(app.list).not.toHaveBeenCalled();
+    expect(app.resolveIdentity).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });

@@ -108,6 +108,20 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     expect(screen.getAllByRole("radio")).toHaveLength(7);
   });
 
+  it("starts clean after Cancel and reopening the desktop pass popover", async () => {
+    render(<ReferrerConversation {...props} request={rulesRequest} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const first = await screen.findAllByRole("radio");
+    fireEvent.click(first[2]);
+    expect(first[2].getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryAllByRole("radio")).toHaveLength(0));
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    const reopened = await screen.findAllByRole("radio");
+    expect(reopened.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByRole("button", { name: /^Pass$/ }).getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("a digit typed in the pre-accept question textarea is not swallowed and preselects no pass reason", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "can_ask", claimEventId: 500, replyDeadlineAt: "2027-01-01T00:00:00.000Z" }) };

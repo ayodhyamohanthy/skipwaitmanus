@@ -72,11 +72,14 @@ export const BANDED_OFFER_NETWORK = "We couldn’t reach skipwait.me. Check your
  * never a resting state.
  *
  * The deadline is deliberately generous: this is one small JSON read, and a slow-but-working answer on a
- * poor connection must not be turned into an error. Twenty seconds is far beyond a healthy answer and far
- * short of "for ever", and the sentence it produces says the check did not answer in time - never that the
- * plan is not on sale, which we do not know.
+ * poor connection must not be turned into an error. Ten seconds is far beyond a healthy answer (3.3s seen
+ * on production) and far short of "for ever", and the sentence it produces says the check did not answer in
+ * time - never that the plan is not on sale, which we do not know.
+ *
+ * P0-plans-cart (22 Dec 2026): the answer no longer gates the Claim button, so this deadline now only
+ * decides how long the card says "Checking availability…" before it says the check failed.
  */
-export const BANDED_OFFER_TIMEOUT_MS = 20_000;
+export const BANDED_OFFER_TIMEOUT_MS = 10_000;
 export const BANDED_OFFER_TIMEOUT = "The plan check didn’t answer in time. Try again.";
 
 const authHeaders = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});

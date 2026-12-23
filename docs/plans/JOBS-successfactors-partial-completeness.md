@@ -1,6 +1,6 @@
 # JOBS-successfactors-partial-completeness: a failed page, the page cap or the changed-page stop is not a complete SuccessFactors board
 
-Status: todo. Registered 22 Dec 2026 by the DeepSeek V4.1 Flash · 91f3 CEO review under D-085. The registration decision for this row is this pull request's new CEO-review decision in `docs/DECISIONS.md`; its id is assigned at merge (D-1037). Re-read 22 Dec 2026 after #4482's shifted-page fix (D-1059) landed: the byte-identical repeated page stays the only "adds nothing new" natural end; every other stop before the portal's total is a failure.
+Status: done — b64f10f5f — new-provider-18/deepseekv4.1-flash-1214 · 0ba6 — 2026-12-22 — branch agent/queue/jobs-successfactors-partial-completeness. Registered 22 Dec 2026 by the DeepSeek V4.1 Flash · 91f3 CEO review under D-085. The registration decision for this row is this pull request's new CEO-review decision in `docs/DECISIONS.md`; its id is assigned at merge (D-1037). Re-read 22 Dec 2026 after #4482's shifted-page fix (D-1059) landed: the byte-identical repeated page stays the only "adds nothing new" natural end; every other stop before the portal's total is a failure.
 
 ## The gap
 

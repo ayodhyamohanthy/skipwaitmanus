@@ -5,7 +5,7 @@ import { CompanyResponseSignalView } from "@/components/explore/CompanyResponseS
 import { BadgeCheck } from "lucide-react";
 import { PublicHeader } from "@/components/nav/PublicNav";
 import { useAuth } from "@/_core/auth";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import content from "../../../design/goal-ui/content.json";
@@ -103,7 +103,7 @@ export default function CompanyClaim() {
       <section className="mt-8 rounded-g-tile border border-g-hairline bg-g-surface p-5">
         {!isSignedIn ? <div>
           <p className="text-g-body leading-[1.6] text-g-ink-2">{copy.signin}</p>
-          <p className="mt-2 text-g-meta text-g-ink-2">Want to give referrals instead? <Link href={referrerSignInHref()} className="font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Verify your work email</Link></p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Want to give referrals instead? <Link href={referDoorHref()} className="font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Verify your work email</Link></p>
           <div className="mt-4"><SeekerSignIn returnTo={window.location.pathname} /></div>
         </div> : isDashboard ? <div>
           {!dashboard && !error ? <p role="status" className="text-g-body text-g-ink-2">{copy.loading}</p> : null}

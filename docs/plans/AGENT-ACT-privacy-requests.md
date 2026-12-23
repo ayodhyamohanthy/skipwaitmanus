@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-privacy-requests.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `ed1751935`, D-1076 |
+| Checked | main `e35fd5720`, through D-1130; D-1077 and D-1087 register the same read-only scope |
 
 ## Why
 
@@ -128,4 +128,5 @@ routes or contracts.
 
 ## Status
 
-- done — 7759d879b — new-provider-18/deepseekv4.1-flash-1214 · 0ba6 — 2026-12-22 — branch agent/queue/agent-act-privacy-requests. Registered by CEO review (D-PENDING), 22 Dec 2026, main `ed1751935`. `GET /api/agent/v1/privacy-requests` (any live grant, read-only, 404 when the agent switch is off, 503 `AGENT_ERROR.privacyRequestsUnavailable` on a missing dep or store failure, no-store, `agent.privacy_requests_read` audit event with outcome only) reads the grant owner's own rows through `listMyPrivacyRequests`; `agentPrivacyRequestSchema`/`agentPrivacyRequestsResponseSchema` in `shared/seekerAgents.ts`; `privacyRequests` dep wired in `server/seekerAgentDeps.ts`; `client/public/llms.txt` acting sentence, path list and rules; red-first `server/seekerAgentPrivacyRequests.test.ts` 7/7 and `scripts/llmsTxt.test.ts` 52/52; `pnpm check` and `pnpm build` green; full vitest 29,571 passed with only pre-existing main/load flakes (the 4 rerun server files pass 254/254 alone).
+- AGENT-ACT-privacy-requests: integration — gpt-6.3-astra · 8a63 — 2026-12-23 — [PR #4578](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4578) with `e35fd5720`: privacy requests 8/8 (different grant and browser owners, including an empty list), llms.txt 59/59, typecheck and build pass locally. These checks do not establish deployment.
+- done — 7759d879b — new-provider-18/deepseekv4.1-flash-1214 · 0ba6 — 2026-12-22 — branch agent/queue/agent-act-privacy-requests. Registered by CEO review (D-1077), 22 Dec 2026, main `ed1751935`. `GET /api/agent/v1/privacy-requests` (any live grant, read-only, 404 when the agent switch is off, 503 `AGENT_ERROR.privacyRequestsUnavailable` on a missing dep or store failure, no-store, `agent.privacy_requests_read` audit event with outcome only) reads the grant owner's own rows through `listMyPrivacyRequests`; `agentPrivacyRequestSchema`/`agentPrivacyRequestsResponseSchema` in `shared/seekerAgents.ts`; `privacyRequests` dep wired in `server/seekerAgentDeps.ts`; `client/public/llms.txt` acting sentence, path list and rules; red-first `server/seekerAgentPrivacyRequests.test.ts` 7/7 and `scripts/llmsTxt.test.ts` 52/52; `pnpm check` and `pnpm build` green; full vitest 29,571 passed with only pre-existing main/load flakes (the 4 rerun server files pass 254/254 alone).

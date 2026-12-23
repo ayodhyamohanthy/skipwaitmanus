@@ -9,7 +9,7 @@
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { JobsResultsResponse } from "@shared/jobsResults";
-import { SEARCH_JOB_LIMIT, type SearchJobLink } from "@shared/search";
+import { SEARCH_JOB_LIMIT, type SearchJobHit, type SearchJobLink } from "@shared/search";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import type { UniversalSearchState } from "./universalSearch";
@@ -44,9 +44,18 @@ export function namedCompany(state: Pick<UniversalSearchState, "query" | "sugges
   return worldwide ? { name: worldwide.name, slug: null } : null;
 }
 
+/**
+ * D-1026: one quiet line above a search answer that resolved a shorthand. It is a caption, not a correction:
+ * no action, no explanation, no exclamation, and the same shape in the results and the typeahead.
+ */
+export function AliasCaption({ aliasFor, className = "" }: { aliasFor?: UniversalSearchState["aliasFor"]; className?: string }) {
+  if (!aliasFor) return null;
+  return <p data-testid="alias-caption" className={`text-g-meta text-g-ink-2 ${className}`.trim()}>Showing {aliasFor.name} for {aliasFor.query}.</p>;
+}
+
 export interface UniversalSearchResultsProps {
   state: UniversalSearchState;
-  onOpenJobLink(slug: string, url: string): void;
+  onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void;
 }
 
 function JobLinkCard({ link, onOpen, marked }: { link: SearchJobLink; onOpen(slug: string, url: string): void; marked: boolean }) {
@@ -100,10 +109,13 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const { jobLink, jobs } = state;
   // A marked job's ask opens that post's own link (/ask?post=<id>&job=<link>), so the request carries the
   // post id (first look, or the poster alone with rules) and the composer reads its rules and cost first.
-  const askFor = (slug: string, url: string) => {
+  const askFor = (slug: string, url: string, job?: SearchJobHit) => {
     const opportunityId = markers.get(url);
     if (opportunityId !== undefined) { navigate(wallJobAskHref(opportunityId, url)); return; }
-    onOpenJobLink(slug, url);
+    // A row that carries its job widens the call; a resolved posting keeps the exact
+    // two-argument call every other caller and test pins.
+    if (job) onOpenJobLink(slug, url, job);
+    else onOpenJobLink(slug, url);
   };
   const location = state.location ?? "";
   // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;
@@ -138,8 +150,11 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
     ? <SaveSearchAlertButton filters={{ query: rankedQuery, location: alertLocation || null }} /> : null;
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
-  // silent instead of repeating it, apart from the alert offer.
-  if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
+  // silent instead of repeating it, apart from the alias caption and the alert offer.
+  const caption = <AliasCaption aliasFor={state.aliasFor} className="mb-3" />;
+  if (!jobLink && jobs.length === 0) {
+    return alert || state.aliasFor ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{caption}{alert}</section> : null;
+  }
   // #3396: the box shows the first SEARCH_JOB_LIMIT jobs; a full page means more may match, so the whole list (with
   // paging, filters and sort) is one link away on /jobs, for the same words and place.
   const seeAll = splitEmploymentType
@@ -185,6 +200,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
+      {caption}
       {jobLink ? <JobLinkCard link={jobLink} onOpen={askFor} marked={markers.has(jobLink.url)} /> : null}
       {alert}
       {!jobLink && jobs.length > 0 && !paged ? <ListUpdatedLine updatedAt={state.updatedAt} /> : null}

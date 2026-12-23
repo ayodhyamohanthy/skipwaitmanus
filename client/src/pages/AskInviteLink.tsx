@@ -9,7 +9,7 @@ import { ASK_INVITE_STATE_COPY, type AskInviteClaimOutcome, type AskInviteLandin
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BYOR_LINK } from "@/lib/flags";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { useRoute } from "wouter";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
@@ -97,7 +97,7 @@ function SignInAction({ token, companyName }: { token: string; companyName: stri
   return (
     <div className="grid gap-2">
       <p className="text-g-meta text-g-ink-2">Sign in with a verified work email at {companyName || "this company"} to take this referral request.</p>
-      <GoalButton asChild variant="primary"><a href={referrerSignInHref(`/r/${token}`)}>Use your company email</a></GoalButton>
+      <GoalButton asChild variant="primary"><a href={referDoorHref(`/r/${token}`)}>Use your company email</a></GoalButton>
     </div>
   );
 }
@@ -173,7 +173,7 @@ export default function AskInviteLink() {
     return () => { active = false; };
   }, [getTokenRef, isLoaded, isSignedIn, token]);
 
-  const signInHref = referrerSignInHref(`/r/${token}`);
+  const signInHref = referDoorHref(`/r/${token}`);
   const claim = async () => {
     if (!token || claiming) return;
     setClaiming(true);
