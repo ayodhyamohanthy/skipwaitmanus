@@ -3,14 +3,19 @@
 // answer and the app paints it instead of fetching the same page again. A key that answers a different
 // request is never used (D-514: a country default or a typed place must still fetch its own list).
 import React from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resultPage } from "./jobsResults.fixtures";
 import JobsResultsPage, { jobsPageRequestKey } from "./JobsResultsPage";
 
 vi.mock("wouter", async importOriginal => ({ ...(await importOriginal<typeof import("wouter")>()), useLocation: () => ["/jobs", vi.fn()] }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
+const state = vi.hoisted(() => ({ signedIn: false, betsImported: false }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
+vi.mock("@/components/home/BestBets", () => {
+  state.betsImported = true;
+  return { default: () => <section aria-label="Your best bets" /> };
+});
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
@@ -27,14 +32,17 @@ function seedDocument(key: string, response: unknown = page) {
   element.setAttribute("data-skipwait-jobs-seed", "1");
   element.textContent = JSON.stringify({ key, response });
   document.body.appendChild(element);
+  return element;
 }
+const jobsPage = () => <QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>;
 function mount() {
-  return render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);
+  return render(jobsPage());
 }
 const resultsCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
 
 beforeEach(() => {
+  state.signedIn = false;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: !query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
@@ -53,6 +61,34 @@ afterEach(() => {
 });
 
 describe("JOBS-page-seed: the app paints the rows the worker already fetched", () => {
+  it("reads the document seed only once across rerenders of the same page", () => {
+    const seed = seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
+    const read = vi.spyOn(seed, "textContent", "get");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ place: null })));
+    const { rerender } = mount();
+    rerender(jobsPage());
+    rerender(jobsPage());
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the best bets import for visitors and keeps the search and seeded list mounted while it loads after sign-in", async () => {
+    seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
+    vi.stubGlobal("fetch", vi.fn(async () => json({ place: null })));
+    const { rerender } = mount();
+    await act(() => vi.dynamicImportSettled());
+    expect(state.betsImported).toBe(false);
+    const search = screen.getByRole("searchbox", { name: "Search jobs" });
+    const list = screen.getByRole("list", { name: "Job results" });
+    state.signedIn = true;
+    rerender(jobsPage());
+    expect(screen.queryByRole("region", { name: "Your best bets" })).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search jobs" })).toBe(search);
+    expect(screen.getByRole("list", { name: "Job results" })).toBe(list);
+    expect(await screen.findByRole("region", { name: "Your best bets" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search jobs" })).toBe(search);
+    expect(screen.getByRole("list", { name: "Job results" })).toBe(list);
+  });
+
   it("renders the seeded page and never asks the API for it again", async () => {
     seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
     const fetchMock = vi.fn(async () => json({ place: null }));

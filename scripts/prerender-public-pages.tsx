@@ -700,7 +700,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   // Refs #3528: the /jobs Pages Function serves the server-rendered list inside this shell, so the
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
-  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
+  writeFileSync(path.join(dist, "jobs-shell.html"), routeTemplates.get("/jobs") ?? companyTemplate);
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);

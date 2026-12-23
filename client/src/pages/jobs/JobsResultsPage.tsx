@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
@@ -14,12 +14,15 @@ import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, jobsResult
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
-import BestBets from "@/components/home/BestBets";
+import { QuietBoundary } from "@/components/app-states/QuietBoundary";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
+
+const BestBets = lazyWithReload(() => import("@/components/home/BestBets"));
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
 
@@ -132,7 +135,7 @@ export default function JobsResultsPage() {
     catch { /* An unusable saved value leaves the search unfiltered. */ }
   }, [preferred, preferredSource, nav]);
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
-  const seed = useRef(readJobsPageSeed()).current;
+  const [seed] = useState(readJobsPageSeed);
   const seededPage = seed !== null && seed.key === jobsPageRequestKey(nav.filters, nav.page) ? seed.response : undefined;
   const results = useQuery({
     queryKey: ["jobs-results", nav.filters, nav.page],
@@ -293,7 +296,11 @@ export default function JobsResultsPage() {
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
-      <BestBets />
+      {isSignedIn ? (
+        <QuietBoundary name="jobs-best-bets">
+          <Suspense fallback={null}><BestBets /></Suspense>
+        </QuietBoundary>
+      ) : null}
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
       {rankedDefault || savedDefault ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
         {rankedDefault
