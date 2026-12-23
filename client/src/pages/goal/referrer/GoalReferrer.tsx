@@ -37,6 +37,22 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
 type View = "overview" | "setup";
 const alertClass = "rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink";
+const WORK_EMAIL_SIGN_IN_KEY = "skipwait:employee-sign-in-email";
+// Once enrolled, a failed inbox load needs only the landing, never another enrollment POST.
+const WORK_EMAIL_PENDING_LANDING = "pending-landing";
+// WebPushOffer loads after the page and needs only a truthy signal. A new sign-in overwrites it.
+const WORK_EMAIL_LANDED = "landed";
+
+function pendingWorkEmailHandoff() {
+  try {
+    const handoff = window.sessionStorage.getItem(WORK_EMAIL_SIGN_IN_KEY)?.trim().toLowerCase();
+    return handoff && handoff !== WORK_EMAIL_LANDED ? handoff : "";
+  } catch { return ""; }
+}
+
+function markWorkEmailHandoff(marker: typeof WORK_EMAIL_PENDING_LANDING | typeof WORK_EMAIL_LANDED) {
+  try { window.sessionStorage.setItem(WORK_EMAIL_SIGN_IN_KEY, marker); } catch { /* storage is best effort */ }
+}
 
 function Kicker({ children }: { children: string }) {
   return <p className="flex items-center gap-2 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3"><span className="h-1.5 w-1.5 rounded-full bg-g-ink" aria-hidden="true" />{children}</p>;
@@ -321,7 +337,8 @@ export default function GoalReferrer() {
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
   const safeReturnTo = params.get("returnTo") === "/post-opportunity" ? "/post-opportunity" : "";
-  const employeeSignInEmail = typeof window === "undefined" ? "" : window.sessionStorage.getItem("skipwait:employee-sign-in-email")?.trim().toLowerCase() || "";
+  const workEmailHandoff = pendingWorkEmailHandoff();
+  const employeeSignInEmail = workEmailHandoff === WORK_EMAIL_PENDING_LANDING ? "" : workEmailHandoff;
   const [setupStep, setSetupStep] = useState<number | null>(null);
   const [decision, setDecision] = useState<"" | "approved" | "passed">("");
   const [deciding, setDeciding] = useState(false);
@@ -373,6 +390,7 @@ export default function GoalReferrer() {
     setEmployeeEnrollmentReady(false);
     void companyFetch("/api/company-referrals/verify-work-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: employeeSignInEmail, inviteCode: savedInviteCode || undefined }) }).then(payload => {
       if (!active) return;
+      markWorkEmailHandoff(WORK_EMAIL_PENDING_LANDING);
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
       if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
@@ -399,9 +417,12 @@ export default function GoalReferrer() {
   }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view]);
 
   useEffect(() => {
-    if (!isSignedIn || !verified || !inboxReady || claimedRequest || hasClaimedRequestId || inboxError || view !== "overview") return;
-    if (employeeSignInEmail || safeReturnTo || consumeReferrerOtpLanding()) go(safeReturnTo || "/inbox");
-  }, [claimedRequest, employeeSignInEmail, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view]);
+    if (!isSignedIn || !verified || !employeeEnrollmentReady || workEmailError || !inboxReady || claimedRequest || hasClaimedRequestId || inboxError || view !== "overview") return;
+    const dialogLanding = consumeReferrerOtpLanding();
+    if (!workEmailHandoff && !safeReturnTo && !dialogLanding) return;
+    if (workEmailHandoff) markWorkEmailHandoff(WORK_EMAIL_LANDED);
+    go(safeReturnTo || "/inbox");
+  }, [claimedRequest, employeeEnrollmentReady, workEmailHandoff, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view, workEmailError]);
 
   const decide = async (approved: boolean) => {
     if (!claimedRequest || deciding || (approved && !vouch)) return;
