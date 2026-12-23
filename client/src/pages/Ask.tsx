@@ -27,6 +27,7 @@ import {
 } from "@/components/goal";
 import { AskContactFields } from "@/components/ask/AskContactFields";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 // The poster's first look is one clock (D-220): the sentence below reads it rather than a copy of 24.
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
@@ -206,6 +207,8 @@ export default function Ask() {
                   <p className="font-semibold text-g-ink">Before you send:</p>
                   <p className="mt-0.5">{MONEY_SENTENCE}</p>
                   <p className="mt-0.5 text-g-ink-3">{composer.contact ? "Your identity, resume and shared contact details stay hidden until accepted." : "Your identity and resume stay hidden until accepted."}</p>
+                  {/* D-1131: the consequence, before they commit, in the words the server enforces. */}
+                  <NoShowConsequence role="seeker" className="mt-0.5 text-g-ink-3" />
                 </div>
               </GoalNextStep>
             </div>
