@@ -4325,7 +4325,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
       "syncedTo": "D-474",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "REFER-packet",
       "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
