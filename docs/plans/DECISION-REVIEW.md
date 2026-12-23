@@ -3663,3 +3663,20 @@ The lower newly landed entries are D-951 (8/10), the release-verification decisi
 **Cursor batch (D-722–D-741, 20 active entries; re-rated, no score changes):** 9/10: D-739. 8/10: D-722, D-724, D-725, D-728, D-732, D-734, D-737, D-738. 7/10: D-723, D-726, D-730, D-731, D-735, D-740, D-741. 6/10: D-727, D-729, D-733, D-736.
 
 - Cursor: next extant entry **D-742**; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review 5798 · money and funnel numbers
+
+**Active, 8/10 each.** D-1150: the `/jobs` seed key omits `loc` and `locDefault=1`; the country-defaulted first request misses it. [D-1154](../decisions/D-1154.md): 18 synthetic parses on `ab7f81e24` reproduced a 100% request rate for cohorts with 0%, 50% and 100% matched senders. Registered [one `todo` row](ADMIN-activation-conversion-cohort.md). No new owner choice.
+
+D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-065/D-064 private figures remain unmeasured. One `GET /api/public-proof` (`asOf` 23 Dec) returned `insufficient` for 4/4 measures. No values inferred. Refund work: #4949 and #4575.
+
+**Top five open items · active decisions:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Public jobs LCP reached 4,204 ms against 4,000 ms. Repeat the same live QA check on the fix.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Four HTTP 200 pages, zero saved-and-idle cases: [the signed-in demo showed Roles and 7 waiting](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4965#issuecomment-7995517200), above the proposed cap of 2. #5036 handles queue integration. The prompt still needs proof.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Board ownership still needs proof; Firecrawl credits remain with the owner.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. Reject both contradictory recovery states. Verify deletion and notice delivery separately from the release flags.
+
+**Cursor · 20 active decisions:** 9/10: D-752, D-761. 8/10: D-742, D-744, D-746, D-749, D-753, D-754, D-756, D-757, D-758, D-759, D-760. 7/10: D-745, D-748, D-750, D-751, D-755. 6/10: D-743, D-747. Two of 37 sweeps were overdue; 23 locations exceeded the limit of 20 and broke remote search. D-753 superseded D-751's initial PR approach. Test incomplete region and city samples against known locations before broadening the rules.
+
+- Cursor: next extant entry **D-762**.
