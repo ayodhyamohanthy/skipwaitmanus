@@ -36500,6 +36500,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s."
+    },
+    {
+      "id": "PICKER-resync-lease",
+      "title": "Keep a fresh re-sync with its holder and give the next session another eligible row",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-resync-lease.md",
+      "tier": 2,
+      "lane": "picker-resync-lease",
+      "branch": "agent/queue/picker-resync-lease",
+      "status": "todo",
+      "syncedTo": "D-1143",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTaskResyncLease.test.ts",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-resync-lease.md",
+        "docs/plans/tasks/1404-PICKER-resync-lease.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1143: enforce D-085 §4 for merged-PR, landed-report and decision re-syncs. Preserve the verification evidence on resume, renew the architect lock and show its holder and age. Do not change evidence classification or mark rows done automatically."
     }
   ]
 }
