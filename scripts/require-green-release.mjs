@@ -233,11 +233,23 @@ const descends = c => c.status === "ahead" && c.behind_by === 0;
 
 // The live site's own build marker: the commit the Web actually serves.
 const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
-async function readLiveWebMarker() {
-  const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) return null;
-  const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
-  return m ? m[1] : null;
+export async function readLiveWebMarker(attempts = 3, delayMs = 1_000) {
+  // REL-web-marker-retry (23 Dec 2026): a single read is not a measurement. The 05:09Z Deploy Web
+  // re-check could not read the site once, fell through to the run list and refused a legitimate
+  // target as superseded while the site was serving an older commit. Three attempts, short backoff.
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const res = await fetch(`${LIVE_SITE}/`, { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+      if (res.ok) {
+        const m = /name="git-commit" content="([0-9a-f]{40})"/.exec(await res.text());
+        if (m) return m[1];
+      }
+    } catch {
+      // A transport failure is retried like a non-200; only a spent attempt count is a null read.
+    }
+    if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, delayMs * (attempt + 1)));
+  }
+  return null;
 }
 
 /** Production already runs a commit newer than sha: the reason, or null. */
@@ -262,8 +274,11 @@ async function supersededBy({ gh, sha, target, runId }) {
   const deployed = (await gh.pagesRuns())
     .filter(r => r.conclusion === "success" && r.head_branch === RELEASE_BRANCH && String(r.id) !== String(runId) && r.head_sha !== sha)
     .map(r => r.head_sha);
+  // The run list answers "which commit did the run carry", not "what does the site serve": a Pages run
+  // deploys the live API's commit (REL-web-follows-api), so this fallback is a guess and says so. It is
+  // reached only when the site could not be read at all, and it must never read as a fact about production.
   for (const other of [...new Set(deployed)].slice(0, 10)) {
-    if (descends(await compare(gh, sha, other))) return `the Web already serves ${other}, which is newer than ${sha}`;
+    if (descends(await compare(gh, sha, other))) return `the live site's git-commit tag could not be read after three attempts, and the last successful Pages run ran from ${other}, which is newer than ${sha}; this is a run's commit, not what production serves`;
   }
   return null;
 }
