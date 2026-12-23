@@ -65,6 +65,7 @@ function memoryStore(): ReferrerSearchStore {
         .map(row => ({ consent: row as never, person: people.get(row.canonicalPersonId)!, profile: profiles.find(p => p.userId === people.get(row.canonicalPersonId)!.aliases[0]?.userId) ?? null }));
     },
     async loadExcludedCompanyIds() { return []; },
+    async loadChosenCompanyIds() { return [company.companyId]; },
     async insertConsent(input) {
       const id = state.consents.length + 1;
       state.consents.push({ id, canonicalPersonId: input.canonicalPersonId, operationId: input.operationId, payloadDigest: input.payloadDigest, consent: input.consent, profileJson: input.profileJson, createdAt: input.createdAt, policyVersion: input.policyVersion });
@@ -148,7 +149,7 @@ function appFor(overrides: Partial<ReferrerSearchRouteDeps> = {}, serviceOverrid
 }
 
 const optInBody = () => ({
-  policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: ref(), consent: true, profile, excludedCompanySlugs: [],
+  policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: ref(), consent: true, profile, chosenCompanySlugs: ["acme"], excludedCompanySlugs: [],
 });
 
 describe("referrer search routes", () => {

@@ -19,7 +19,7 @@ const profile = {
 };
 const { jobFunction: _jobFunction, noticePeriodDays: _noticePeriodDays, ...cardFacts } = profile;
 const card = { ...cardFacts, cardRef: reference };
-const grant = { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: reference, consent: true, profile, excludedCompanySlugs: ["fictional-company"] };
+const grant = { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: reference, consent: true, profile, chosenCompanySlugs: ["fictional-company"], excludedCompanySlugs: [] };
 const cost = { units: 1, band: "mid", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] };
 const accept = { decision: "accept", idempotencyKey: reference, request: { attachmentIds: [12], candidateMessage: "Relevant shipped work", expectedCost: cost } };
 const interest = {
@@ -30,7 +30,7 @@ const interest = {
 const proof: ReferrerSearchVisibilityProof = {
   enabled: true, consent: true, policyVersion: REFERRER_SEARCH_POLICY_VERSION, viewerVerified: true,
   viewerCanonicalPersonId: 1, seekerCanonicalPersonId: 2, viewerCompanyId: 3,
-  viewerCompanyDomains: ["fictional.test", "alternate.test"], seekerWorkEmails: [], excludedCompanyIds: [], blocked: false,
+  viewerCompanyDomains: ["fictional.test", "alternate.test"], seekerWorkEmails: [], excludedCompanyIds: [], chosenCompanyIds: [3], blocked: false,
 };
 const protectedFields = ["name", "photo", "email", "phone", "userId", "canonicalPersonId", "referrerId", "employer", "currentEmployer", "resume", "resumeUrl", "age", "gender", "ethnicity", "disability", "religion", "salary", "paidRank", "score"];
 
@@ -45,7 +45,7 @@ describe("referrer candidate search privacy contracts (D-460/D-475)", () => {
     expect(referrerSearchVisibilityInputSchema.parse(JSON.parse(JSON.stringify(grant)))).toEqual(grant);
     const revoke = { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: reference, consent: false };
     expect(referrerSearchVisibilityInputSchema.parse(revoke)).toEqual(revoke);
-    for (const value of [{ ...grant, consent: undefined }, { ...grant, consent: "true" }, { ...grant, policyVersion: "old" }, { ...revoke, profile }, { ...grant, excludedCompanySlugs: ["duplicate", "duplicate"] }]) {
+    for (const value of [{ ...grant, consent: undefined }, { ...grant, consent: "true" }, { ...grant, policyVersion: "old" }, { ...revoke, profile }, { ...grant, chosenCompanySlugs: ["duplicate", "duplicate"] }, { ...grant, chosenCompanySlugs: [] }]) {
       expect(referrerSearchVisibilityInputSchema.safeParse(value).success).toBe(false);
     }
   });
@@ -97,7 +97,9 @@ describe("referrer candidate search privacy contracts (D-460/D-475)", () => {
 
   it("allows only proven, opted-in, unrelated canonical people", () => {
     expect(canViewReferrerSearchCandidate(proof)).toBe(true);
-    for (const value of [{ ...proof, enabled: false }, { ...proof, consent: false }, { ...proof, viewerVerified: false }, { ...proof, blocked: true }, { ...proof, blocked: null }, { ...proof, policyVersion: "old" }, { ...proof, seekerCanonicalPersonId: 1 }, { ...proof, viewerCompanyId: 0 }, { ...proof, viewerCompanyDomains: null }, { ...proof, viewerCompanyDomains: [] }, { ...proof, viewerCompanyDomains: ["invalid"] }, { ...proof, seekerWorkEmails: null }, { ...proof, excludedCompanyIds: null }, { ...proof, excludedCompanyIds: [3] }]) {
+    for (const value of [{ ...proof, enabled: false }, { ...proof, consent: false }, { ...proof, viewerVerified: false }, { ...proof, blocked: true }, { ...proof, blocked: null }, { ...proof, policyVersion: "old" }, { ...proof, seekerCanonicalPersonId: 1 }, { ...proof, viewerCompanyId: 0 }, { ...proof, viewerCompanyDomains: null }, { ...proof, viewerCompanyDomains: [] }, { ...proof, viewerCompanyDomains: ["invalid"] }, { ...proof, seekerWorkEmails: null }, { ...proof, excludedCompanyIds: null }, { ...proof, excludedCompanyIds: [3] },
+    { ...proof, chosenCompanyIds: null }, { ...proof, chosenCompanyIds: [] }, { ...proof, chosenCompanyIds: [4] },
+    { ...proof, chosenCompanyIds: [0] }, { ...proof, chosenCompanyIds: [3], excludedCompanyIds: [3] }]) {
       expect(canViewReferrerSearchCandidate(value)).toBe(false);
     }
   });

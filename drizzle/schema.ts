@@ -3697,6 +3697,18 @@ export const referrerSearchExclusions = mysqlTable("referrerSearchExclusions", {
   foreignKey({ name: "rsearch_exclusion_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
 ]);
 
+// PULL-standing-ask (owner, 23 Dec 2026): the companies a seeker chose to be referred into. A candidate
+// card is only shown to a viewer whose verified work email is at one of them; an exclusion always wins.
+export const referrerSearchTargets = mysqlTable("referrerSearchTargets", {
+  consentId: int("consentId").notNull(),
+  companyId: int("companyId").notNull(),
+}, table => [
+  primaryKey({ columns: [table.consentId, table.companyId] }),
+  index("rsearch_target_company_idx").on(table.companyId),
+  foreignKey({ name: "rsearch_target_consent_fk", columns: [table.consentId], foreignColumns: [referrerSearchConsents.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_target_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
 export const referrerSearchCardGrants = mysqlTable("referrerSearchCardGrants", {
   cardRef: referrerSearchAscii("cardRef", { length: 37 }).notNull().primaryKey(),
   consentId: int("consentId").notNull(),

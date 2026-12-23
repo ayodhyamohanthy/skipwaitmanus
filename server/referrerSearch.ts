@@ -23,7 +23,7 @@ import { and, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   canonicalPeople, catalogJobs, companies, companyDomains, notifications, profiles,
   referrerFastTrackLinks, referrerSearchCardGrants, referrerSearchConsents, referrerSearchDailyCounts,
-  referrerSearchExclusions, referrerSearchInterests, userBlocks, users,
+  referrerSearchExclusions, referrerSearchInterests, referrerSearchTargets, userBlocks, users,
 } from "../drizzle/schema";
 import {
   REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_POLICY_VERSION,
@@ -148,7 +148,9 @@ export type ReferrerSearchTransaction = {
   /** Latest consent per canonical person that is active at the current policy; includes each consent's person and profile. */
   loadActiveConsents(): Promise<Array<{ consent: ReferrerSearchConsentRecord; person: ReferrerSearchPersonRecord; profile: ReferrerSearchProfileRecord | null }>>;
   loadExcludedCompanyIds(consentId: number): Promise<readonly number[]>;
-  insertConsent(input: { canonicalPersonId: number; actorUserId: number; operationId: string; payloadDigest: string; policyVersion: string; consent: boolean; profileJson: unknown; createdAt: Date; excludedCompanyIds: readonly number[] }): Promise<{ id: number }>;
+  /** PULL-standing-ask: the companies this consent chose to be visible to. */
+  loadChosenCompanyIds(consentId: number): Promise<readonly number[]>;
+  insertConsent(input: { canonicalPersonId: number; actorUserId: number; operationId: string; payloadDigest: string; policyVersion: string; consent: boolean; profileJson: unknown; createdAt: Date; excludedCompanyIds: readonly number[]; chosenCompanyIds: readonly number[] }): Promise<{ id: number }>;
   findConsentByOperation(personId: number, operationId: string): Promise<ReferrerSearchConsentRecord | null>;
   insertCardGrants(grants: readonly ReferrerSearchCardGrantRecord[]): Promise<void>;
   findCardGrant(cardRef: string): Promise<ReferrerSearchCardGrantRecord | null>;
@@ -380,7 +382,7 @@ function snapshotDigest(visible: ReadonlyArray<{ consentId: number; seekerPerson
 
 function proofFor(input: {
   viewer: AllowedViewer; consent: ReferrerSearchConsentRecord; person: ReferrerSearchPersonRecord;
-  excludedCompanyIds: readonly number[]; blocked: boolean | null;
+  excludedCompanyIds: readonly number[]; chosenCompanyIds: readonly number[]; blocked: boolean | null;
 }): ReferrerSearchVisibilityProof {
   const seekerWorkEmails: PersonWorkEmail[] = input.person.aliases.map(alias => ({
     workEmailDomain: alias.workEmailDomain, workEmailVerifiedAt: alias.workEmailVerifiedAt,
@@ -396,6 +398,7 @@ function proofFor(input: {
     viewerCompanyDomains: input.viewer.company.domains,
     seekerWorkEmails,
     excludedCompanyIds: input.excludedCompanyIds,
+    chosenCompanyIds: input.chosenCompanyIds,
     blocked: input.blocked,
   };
 }
@@ -409,6 +412,7 @@ export type ReferrerSearchVisibilityView = {
   policyVersion: string | null;
   profile: ReferrerSearchProfile | null;
   excludedCompanySlugs: readonly string[];
+  chosenCompanySlugs: readonly string[];
   effectiveAt: string | null;
 };
 
@@ -433,6 +437,7 @@ async function writeVisibility(options: ResolvedOptions, userId: number, input: 
       return { state: "replayed", response: { consent: prior.consent, effectiveAt: isoOf(prior.createdAt) } };
     }
     let excludedCompanyIds: number[] = [];
+    let chosenCompanyIds: number[] = [];
     if (input.consent) {
       const ids: number[] = [];
       for (const slug of input.excludedCompanySlugs) {
@@ -441,11 +446,25 @@ async function writeVisibility(options: ResolvedOptions, userId: number, input: 
         ids.push(company.companyId);
       }
       excludedCompanyIds = Array.from(new Set(ids));
+      // PULL-standing-ask: the position is the chosen list. A slug outside the directory is refused
+      // rather than silently dropped, so a person never believes they chose a company we ignored.
+      const chosen: number[] = [];
+      for (const slug of input.chosenCompanySlugs) {
+        const company = await tx.loadCompanyBySlug(slug);
+        if (!company) return { state: "invalid", error: "Choose companies from the list" };
+        chosen.push(company.companyId);
+      }
+      chosenCompanyIds = Array.from(new Set(chosen));
+      // A company both chosen and excluded is a contradiction; the exclusion wins everywhere else,
+      // so refuse it here instead of storing a row that can never be honoured.
+      if (chosenCompanyIds.some(id => excludedCompanyIds.includes(id))) {
+        return { state: "invalid", error: "Remove a company from your exclusions before choosing it" };
+      }
     }
     await tx.insertConsent({
       canonicalPersonId: account.canonicalPersonId, actorUserId: userId, operationId: input.idempotencyKey,
       payloadDigest, policyVersion: REFERRER_SEARCH_POLICY_VERSION, consent: input.consent,
-      profileJson: input.consent ? input.profile : null, createdAt: now, excludedCompanyIds,
+      profileJson: input.consent ? input.profile : null, createdAt: now, excludedCompanyIds, chosenCompanyIds,
     });
     return { state: "updated", response: { consent: input.consent, effectiveAt: now.toISOString() } } as const;
   });
@@ -481,11 +500,11 @@ export async function getReferrerSearchVisibility(
   return resolved.store.transaction(async tx => {
     const account = await tx.loadAccount(userId);
     if (!account || account.canonicalPersonId === null) {
-      return { state: "ok", view: { consent: false, policyVersion: null, profile: null, excludedCompanySlugs: [], effectiveAt: null } };
+      return { state: "ok", view: { consent: false, policyVersion: null, profile: null, excludedCompanySlugs: [], chosenCompanySlugs: [], effectiveAt: null } };
     }
     const consent = await tx.loadLatestConsent(account.canonicalPersonId);
     if (!consent || !consent.consent || consent.policyVersion !== REFERRER_SEARCH_POLICY_VERSION) {
-      return { state: "ok", view: { consent: false, policyVersion: consent?.policyVersion ?? null, profile: null, excludedCompanySlugs: [], effectiveAt: consent ? isoOf(consent.createdAt) : null } };
+      return { state: "ok", view: { consent: false, policyVersion: consent?.policyVersion ?? null, profile: null, excludedCompanySlugs: [], chosenCompanySlugs: [], effectiveAt: consent ? isoOf(consent.createdAt) : null } };
     }
     const excludedIds = await tx.loadExcludedCompanyIds(consent.id);
     const slugs: string[] = [];
@@ -493,9 +512,15 @@ export async function getReferrerSearchVisibility(
       const company = await tx.loadCompanyById(companyId);
       if (company) slugs.push(company.slug);
     }
+    const chosenIdsForView = await tx.loadChosenCompanyIds(consent.id);
+    const chosenSlugs: string[] = [];
+    for (const companyId of chosenIdsForView) {
+      const company = await tx.loadCompanyById(companyId);
+      if (company) chosenSlugs.push(company.slug);
+    }
     return {
       state: "ok",
-      view: { consent: true, policyVersion: consent.policyVersion, profile: parseStoredProfile(consent.profileJson), excludedCompanySlugs: slugs, effectiveAt: isoOf(consent.createdAt) },
+      view: { consent: true, policyVersion: consent.policyVersion, profile: parseStoredProfile(consent.profileJson), excludedCompanySlugs: slugs, chosenCompanySlugs: chosenSlugs, effectiveAt: isoOf(consent.createdAt) },
     };
   });
 }
@@ -534,10 +559,11 @@ async function loadVisibleCandidates(tx: ReferrerSearchTransaction, viewer: Allo
     const person = entry.person;
     if (person.aliases.length === 0) continue;
     const excludedCompanyIds = await tx.loadExcludedCompanyIds(entry.consent.id);
+    const chosenCompanyIds = await tx.loadChosenCompanyIds(entry.consent.id);
     const targetUserIds = person.aliases.map(alias => alias.userId);
     const blocks = await tx.loadBlocksBetween(viewer.userIds, targetUserIds);
     const blocked = blocks === null ? null : blocks.length > 0;
-    if (!canViewReferrerSearchCandidate(proofFor({ viewer, consent: entry.consent, person, excludedCompanyIds, blocked }))) continue;
+    if (!canViewReferrerSearchCandidate(proofFor({ viewer, consent: entry.consent, person, excludedCompanyIds, chosenCompanyIds, blocked }))) continue;
     visible.push({ consentId: entry.consent.id, seekerPersonId: person.canonicalPersonId, profile });
   }
   return visible;
@@ -690,10 +716,11 @@ async function attemptSend(
     const viewerRecord = await tx.loadPersonByUserId(viewer.userId);
     if (!viewerRecord) return { state: "denied" } as const;
     const excludedCompanyIds = await tx.loadExcludedCompanyIds(consent.id);
+    const chosenCompanyIds = await tx.loadChosenCompanyIds(consent.id);
     const blocks = await tx.loadBlocksBetween(viewerRecord.aliases.map(alias => alias.userId), personRecord.aliases.map(alias => alias.userId));
     if (blocks === null) return { state: "denied" } as const;
     const proof = proofFor({
-      viewer: allowed, consent, person: personRecord, excludedCompanyIds, blocked: blocks.length > 0,
+      viewer: allowed, consent, person: personRecord, excludedCompanyIds, chosenCompanyIds, blocked: blocks.length > 0,
     });
     if (!canViewReferrerSearchCandidate(proof)) return { state: "denied" } as const;
     const job = await resolveJobForInterest(tx, allowed, input.job);
@@ -1158,6 +1185,10 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
     const rows = await tx.select({ companyId: tables.referrerSearchExclusions.companyId }).from(tables.referrerSearchExclusions).where(eq(tables.referrerSearchExclusions.consentId, consentId));
     return rows.map(row => row.companyId);
   }
+  async function chosenIds(consentId: number): Promise<number[]> {
+    const rows = await tx.select({ companyId: tables.referrerSearchTargets.companyId }).from(tables.referrerSearchTargets).where(eq(tables.referrerSearchTargets.consentId, consentId));
+    return rows.map(row => row.companyId);
+  }
   function createReferrerSearchTransactionImpl(): ReferrerSearchTransaction {
     return {
       async loadAccount(userId) {
@@ -1215,6 +1246,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
         return out;
       },
       loadExcludedCompanyIds: excludedIds,
+      loadChosenCompanyIds: chosenIds,
       async insertConsent(input) {
         const inserted = await tx.insert(tables.referrerSearchConsents).values({
           canonicalPersonId: input.canonicalPersonId, actorUserId: input.actorUserId, operationId: input.operationId,
@@ -1224,6 +1256,9 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
         const id = Number(inserted[0].insertId);
         for (const companyId of input.excludedCompanyIds) {
           await tx.insert(tables.referrerSearchExclusions).values({ consentId: id, companyId });
+        }
+        for (const companyId of input.chosenCompanyIds) {
+          await tx.insert(tables.referrerSearchTargets).values({ consentId: id, companyId });
         }
         return { id };
       },
@@ -1429,13 +1464,14 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
           const person = await loadPersonRecord(row.canonicalPersonId);
           if (!person || person.aliases.length === 0) continue;
           const excludedCompanyIds = await excludedIds(row.id);
+          const chosenCompanyIds = await chosenIds(row.id);
           const blocks = await tx.select({ blockerUserId: tables.userBlocks.blockerUserId, blockedUserId: tables.userBlocks.blockedUserId }).from(tables.userBlocks).where(and(
             or(
               and(inArray(tables.userBlocks.blockerUserId, [...viewerUserIds]), inArray(tables.userBlocks.blockedUserId, person.aliases.map(alias => alias.userId))),
               and(inArray(tables.userBlocks.blockerUserId, person.aliases.map(alias => alias.userId)), inArray(tables.userBlocks.blockedUserId, [...viewerUserIds])),
             ),
           ));
-          if (!canViewReferrerSearchCandidate(proofFor({ viewer, consent: toConsent(row), person, excludedCompanyIds, blocked: blocks.length > 0 }))) continue;
+          if (!canViewReferrerSearchCandidate(proofFor({ viewer, consent: toConsent(row), person, excludedCompanyIds, chosenCompanyIds, blocked: blocks.length > 0 }))) continue;
           count += 1;
         }
         return count;
