@@ -113,9 +113,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # BUILD-INFO-stamp + DEPLOY-flag-source (23 Dec 2026). Two facts, learned the hard way this morning:
+      #
+      # 1. A `VITE_*` change takes effect on the next deploy after this file lands on main, whatever source sha
+      #    that deploy ships. The source tree is checked out at the resolved target sha, but this env block is the
+      #    workflow file of the RUN, which for workflow_run and workflow_dispatch events is main's version at run
+      #    time. So an old source can ship with new flags, and the workflow file at the deployed sha is not
+      #    evidence of what shipped. That is how the live site served a Group Plan buyer surface from a commit
+      #    whose own copy of this file said the switch was off.
+      # 2. So the build records what it actually saw: scripts/writeBuildInfo.mjs runs in this same step, inherits
+      #    this exact env, and writes dist/public/build-info.json, which Pages serves at /build-info.json.
+      #    Anyone can `curl https://skipwait.me/build-info.json` and read the target sha, the run, and every
+      #    VITE_* value this build was given. Never reconstruct that from the workflow file.
       - name: Build web app
-        run: pnpm build
+        run: |
+          pnpm build
+          node scripts/writeBuildInfo.mjs
         env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
           VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
@@ -141,8 +156,20 @@ jobs:
           VITE_SHARE_WIN_CARD: "true"
           # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
           VITE_COMPANY_RESPONSE_SIGNAL: "true"
-          # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          # D-826 + RELEASE-group-plan-off (owner, 23 Dec 2026): Group Plan stays off on both halves. With the
+          # buyer surface on and GROUP_PLAN_ENABLED off, a person could fill a group order and be told at the
+          # end that it is not available; with both on, a paid order could not be claimed, because the claim
+          # path has only ever been exercised against a paid fixture. Release needs both lines set "true"
+          # together after that end-to-end proof.
           VITE_GROUP_PLAN: "false"
+          # RELEASE-nine-switches (owner, 23 Dec 2026): the client half of each switch. Its server half
+          # lives in wrangler.jsonc, so one switch reverses there without rebuilding the others.
+          VITE_ERASURE_COMPLETION_ENABLED: "true"
+          VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
+          VITE_WEB_PUSH_ENABLED: "true"
+          VITE_REASONS_COACH_ENABLED: "true"
+          VITE_REFERRER_CONTINUITY_ENABLED: "true"
+          VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
           # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
           # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
           # the line or clear the variable.

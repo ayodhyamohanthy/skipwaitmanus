@@ -9,20 +9,25 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { REQUIRED_JOBS, SCHEMA_CONTRACT, ciVerdict, contextProblem, evaluateRelease, gitHubClient, parseCompare, recoveryProblem, runGate } from "./require-green-release.mjs";
+import { REQUIRED_JOBS, SCHEMA_CONTRACT, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, runGate, sameTreeVerdict } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
 const NEWER = "b".repeat(40);
 const OLDER = "c".repeat(40);
 type Run = { id: number; name: string; path: string; event: string; head_branch: string; head_sha: string; status: string; conclusion: string | null; run_attempt: number };
-type Job = { name: string; status: string; conclusion: string | null; head_sha: string };
+type Step = { name: string; status: string; conclusion: string | null };
+type Job = { name: string; status: string; conclusion: string | null; head_sha: string; steps?: Step[] };
 type Cmp = { status: string; ahead_by: number; behind_by: number };
 const run = (extra: Partial<Run> = {}): Run => ({
   id: 1, name: "CI", path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: T, status: "completed", conclusion: "success", run_attempt: 1, ...extra,
 });
+// The journey lane as CI actually reports it: four shards, each with a "Journeys" step that ran. A shard can
+// conclude success with that step skipped (a docs-only diff), which is why the gate reads the step.
+const journeyJobs = (over: Partial<Job> = {}, sha = T, step: Partial<Step> = {}): Job[] =>
+  [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion: "success", head_sha: sha, steps: [{ name: "Journeys", status: "completed", conclusion: "success", ...step }], ...over }));
 const jobs = (over: Record<string, Partial<Job>> = {}, sha = T): Job[] =>
-  REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion: "success", head_sha: sha, ...over[name] }));
+  [...REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion: "success", head_sha: sha, ...over[name] })), ...journeyJobs(over.journeys ?? {}, sha, over.journeyStep ?? {})];
 // Counts as GitHub reports them for each status: a diverged compare has commits on both sides.
 const cmp = (status: string): Cmp => ({ status, ahead_by: status === "ahead" || status === "diverged" ? 2 : 0, behind_by: status === "behind" || status === "diverged" ? 3 : 0 });
 
@@ -31,7 +36,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents> } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -43,6 +48,7 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async commitTree(sha: string) { gate(`tree ${sha}`); return sha in trees ? trees[sha] : `tree-${sha}`; },
     async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
+    async liveWebMarker() { gate("webMarker"); return webMarker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
     async contents(p: string, ref: string) { gate(`contents ${p}@${ref}`); return `${p}@${ref}` in schema ? schema[`${p}@${ref}`] : sameSchema(p); },
   };
@@ -129,6 +135,51 @@ describe("release context", () => {
   });
 });
 
+describe("the journeys have to have run", () => {
+  // 23 Dec 2026, three times in one night: a docs-only diff sends the e2e shards down "Docs-only change exits
+  // green", every later step including "Journeys" is skipped, and the job still reports success. 586a30bb0 was
+  // called green that way while two e2e files could not even load.
+  it("passes when every shard ran its Journeys step", () => {
+    expect(verdict([run()]).state).toBe("green");
+    expect(journeyProblem(jobs(), T, "run 1")).toBeNull();
+  });
+
+  it("refuses a run whose shards concluded success with the Journeys step skipped", () => {
+    const skipped = jobs({ journeyStep: { conclusion: "skipped" } });
+    const v = verdict([run()], { 1: skipped });
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("Journeys");
+    expect(v.reason).toContain("executed nothing");
+    // The three required jobs really did pass in that shape; the journey lane is the only thing that did not run.
+    expect(skipped.filter(j => REQUIRED_JOBS.includes(j.name)).every(j => j.conclusion === "success")).toBe(true);
+  });
+
+  it("refuses a run with no journey job at all, and one whose shard has no Journeys step", () => {
+    const absent = jobs().filter(j => !j.name.startsWith("e2e journeys"));
+    expect(verdict([run()], { 1: absent }).state).toBe("red");
+    const noStep = jobs({ journeys: { steps: [] } });
+    const v = verdict([run()], { 1: noStep });
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("no \"Journeys\" step");
+  });
+
+  it("waits rather than passing while a shard or its step is still running", () => {
+    expect(verdict([run()], { 1: jobs({ journeys: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
+    expect(verdict([run()], { 1: jobs({ journeyStep: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
+  });
+
+  it("does not borrow the evidence of a same-tree run whose journeys never ran", async () => {
+    const sameTree = "d".repeat(40);
+    const gh = fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [NEWER]: sameTree },
+      greenRuns: [{ id: 7, head_sha: NEWER }],
+      jobsOf: { 1: jobs(), 7: jobs({ journeyStep: { conclusion: "skipped" } }, NEWER) },
+    });
+    await expect(sameTreeVerdict({ gh, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+  });
+});
+
 describe("superseded and out-of-line releases", () => {
   const evaluate = (gh: ReturnType<typeof fake>, target = "api") => evaluateRelease({ gh, sha: T, target, runId: "999" });
 
@@ -148,6 +199,47 @@ describe("superseded and out-of-line releases", () => {
     const pages = [{ id: 5, head_sha: NEWER }, { id: 4, head_sha: T }, { id: 3, head_sha: OLDER }];
     expect((await evaluate(fake({ pages, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
     expect((await evaluate(fake({ pages: [{ id: 4, head_sha: T }, { id: 3, head_sha: OLDER }] }), "web")).state).toBe("green");
+  });
+
+  it("retries a live-site read that fails, so one dropped connection is not an unreadable site", async () => {
+    // 23 Dec 2026, Deploy Web re-check run 51253154426: one failed read fell through to the run list and
+    // refused b0c1d9476 as superseded by 1101e7f27 - a run's head_sha, not what the site served.
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      if (calls < 3) throw new Error("ECONNRESET");
+      return new Response(`<meta name="git-commit" content="${T}" />`, { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await readLiveWebMarker(3, 0)).toBe(T);
+      expect(calls).toBe(3);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("judges the Web by what the live site serves, not by a Pages run's head_sha", async () => {
+    // 23 Dec 2026: run 51221598425 has head_sha b3788409 (a descendant of the target) and published
+    // 3bc8ea1c0, which is what the live site carried. The run list alone refused every web deploy for
+    // 34 minutes and the Web fell 49 commits behind main.
+    const published = [{ id: 5, head_sha: NEWER }];
+    expect((await evaluate(fake({ pages: published, webMarker: T, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("green");
+    expect((await evaluate(fake({ pages: published, webMarker: NEWER, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
+    expect((await evaluate(fake({ pages: published, webMarker: OLDER, compares: { [`${T}...${OLDER}`]: "behind" } }), "web")).state).toBe("green");
+    // A site that cannot be read falls back to the run list rather than passing everything.
+    expect((await evaluate(fake({ pages: published, webMarker: null, compares: { [`${T}...${NEWER}`]: "ahead" } }), "web")).state).toBe("red");
+  });
+
+  it("refuses a target production left several merges behind, and releases one production is behind", async () => {
+    // Parsing the tag is not the decision: ancestry is. Production seven commits ahead of the target refuses;
+    // production seven commits behind it is a genuine lag and must release, or the Web never catches up.
+    const sevenAhead = { status: "ahead", ahead_by: 7, behind_by: 0 };
+    const sevenBehind = { status: "behind", ahead_by: 0, behind_by: 7 };
+    const stale = await evaluate(fake({ webMarker: NEWER, compares: { [`${T}...${NEWER}`]: sevenAhead } }), "web");
+    expect(stale.state).toBe("red");
+    expect(stale.reason).toContain(NEWER);
+    expect((await evaluate(fake({ webMarker: OLDER, compares: { [`${T}...${OLDER}`]: sevenBehind } }), "web")).state).toBe("green");
   });
 
   it("never reads superseded state for a commit whose CI is not green", async () => {
@@ -535,7 +627,11 @@ function workflow(file: string) {
   return { text, jobs, needs, steps };
 }
 const has = (step: Step, pattern: RegExp) => step.body.some(l => pattern.test(l));
-const PRODUCTION = /wrangler|deploy-cloudflare-gated|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime/;
+// A production write is a wrangler COMMAND, not any mention of the word: the "Build web app" step carries a
+// comment saying the server half of a switch "lives in wrangler.jsonc", and matching that called the build a
+// production step and failed "no production step before the re-check" on a workflow that was correct. A comment
+// is not a write.
+const PRODUCTION = /npx wrangler|wrangler deploy|wrangler pages deploy|deploy-cloudflare-gated|apply-deploy-migrations|git push -f origin refs\/tags\/api-runtime/;
 const RECHECK = (target: string) => new RegExp(`node scripts/require-green-release\\.mjs --target ${target} --once`);
 
 describe.each([

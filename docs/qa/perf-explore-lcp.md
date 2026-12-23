@@ -62,7 +62,7 @@ route only; the usable times reflect the selector in use then.
 
 The [#2566 timeline](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2566) records closure by
 [registration PR #2654](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2654) on 16 Dec, before the fix.
-The specific post-deploy QA closure required by D-521 remains unproven. D-409 automation later closed
+D-409 automation later closed
 [#2661](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2661#issuecomment-7820012125) and
 [#3631](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3631#issuecomment-7886770317) for the same route key.
 
@@ -97,13 +97,29 @@ directory link. The LCP element was a prerendered `LI` in each visit. Times are 
 | 3 | 3104 | 4038 | 4130 | 1049–2847 | 3063 | 2817 |
 
 On visit 3 the old selector matched only a disabled primary button and still missed the editable search
-field at 30 s. A shared field guard is in progress in `scripts/liveQaJourneyContracts.mjs` for the timing
-and keyboard checks in `scripts/live-qa-network.mjs` and `scripts/live-qa-a11y.mjs`, with regression
-coverage in `scripts/liveQaNetwork.test.ts`. It targets the search input and excludes the disabled button
-and neighboring location field. The change affects QA only; app code and UI stay unchanged.
+field at 30 s. The corrected selectors in `scripts/liveQaJourneyContracts.mjs` each identify one search
+field for `scripts/live-qa-network.mjs` and `scripts/live-qa-a11y.mjs`, excluding the disabled button and
+location field. Three regression tests failed with the old selectors; 417 tests across eight files passed
+after the QA-only change. App code and UI stayed unchanged.
+
+## Corrected checks, 23 Dec 2026
+
+Three Chromium 151 visits on web `586a30bb0` under the same conditions recorded LCP of 2688/2908/3636 ms
+and search ready at 4265/4032/4636 ms. Both Live QA runs below used PR #4889 head `47ad624a3` against
+web `ae88c1517` / API `b0c1d9476`.
+
+- [Network 51254138394](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51254138394):
+  `network-public:/explore` at 390 px on slow 4G returned HTTP 200, LCP 2800 ms, search ready at 4043 ms,
+  `fails: []`. QA [closed #2566](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2566#issuecomment-7980470386)
+  on this pass after it reopened for the stale selector. The run failed only on `/jobs` (4092 ms, #4817).
+- [Accessibility 51255130426](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51255130426)
+  passed. Public and signed-in seeker `/explore` returned HTTP 200 at 1280 and 390 px with zero violations
+  or failures. The seeker used the keyboard to select Wipro, open the composer and reach Send without
+  submitting. Cleanup left zero demo requests.
 
 ## Acceptance remains open
 
 [BrowserStack build `skipwait-devices-51228874685`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51228874685)
-failed at iOS search. Android remains unverified. Pending: corrected public 390 slow-4G and keyboard
-checks, device proof, the signed-in composer on the live API and the original #2566 closure evidence.
+failed at iOS search. [Build `skipwait-devices-51255750130`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51255750130)
+failed at iOS seeker sign-in and Android company search after entering Wipro. Real-device journeys and
+PR #4889 landing remain unverified.

@@ -59,7 +59,7 @@ a local slow-4G A/B capture before changing code: the cause of the 4192 ms is no
 
 ## Status
 
-- PERF-explore-lcp: GPT-6.3 Astra (Xingchi 5) · 4af0 · 23 Dec 2026 · working · branch `agent/queue/perf-explore-lcp` — PR #2877 shipped. [Acceptance remains open](../qa/perf-explore-lcp.md): corrected search-field checks, device and live composer proof pending; #2566 closed before the fix.
-- 23 Dec 2026, 01:20 IST: four public 390 × 844 runs measured 2724–2772 ms LCP on a directory list item. The QA field guard is in progress so network and keyboard checks target the editable search field, excluding the disabled button and nearby location field. No app code or UI change.
+- PERF-explore-lcp: GPT-6.3 Astra (Xingchi 5) · 4af0 · 23 Dec 2026 · working · PR #4889 head `47ad624a3` — #2877 shipped; [public `/explore` network and signed-in keyboard checks passed](../qa/perf-explore-lcp.md). QA closed #2566. Real-device journeys and PR #4889 landing remain unverified.
+- 23 Dec 2026, 01:20 IST: four public 390 × 844 runs measured 2724–2772 ms LCP on a directory list item.
 - 17 Dec 2026: Claude Opus 5.5 · 6381 · `agent/queue/perf-explore-lcp` — lazy-loaded `explore/ExploreAskDrawer` on first interaction. Module preloads fell from 39 to 20 (151,182 to 47,546 B); local 390 slow-4G LCP went from 3.48–3.58 s to 3.26–3.32 s on the same element. 13 suites (335 tests) passed; the routePreload regression failed without the change.
 - 16 Dec 2026: registered by CEO review D-521 (Claude Code · 226f) under D-200; docs-only carrier.
