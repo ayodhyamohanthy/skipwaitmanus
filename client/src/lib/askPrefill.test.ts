@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ASK_NOTE_LIMIT, ASK_PREFILL_KEY, ASK_PREFILL_TTL_MS, clearAskPrefill, readAskPrefill, saveAskPrefill } from "./askPrefill";
 
 function memoryStorage() {
@@ -121,5 +121,86 @@ describe("ask prefill hand-off", () => {
     const store = memoryStorage();
     store.setItem(ASK_PREFILL_KEY, JSON.stringify({ ...identity, discoveredCompany: { name: "Acme Corp", domain: "acme.example" }, targetRoleUrl: "", note: "A reason", savedAt: 1_000 }));
     expect(readAskPrefill(store, 1_001)).toBeNull();
+  });
+});
+
+// D-1101: the signed-out draft lives in the device store (localStorage) so a new tab opened from the
+// emailed sign-in link restores it; still strict, one-hour, resume-reference-only and cleared on send/discard.
+describe("D-1101 device-scoped ask prefill (new tab)", () => {
+  const withWindow = () => {
+    const local = memoryStorage();
+    const session = memoryStorage();
+    vi.stubGlobal("window", { localStorage: local, sessionStorage: session, location: { pathname: "/ask", search: "" } });
+    return { local, session };
+  };
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("saves to localStorage and a new tab reads the draft back", () => {
+    const { local, session } = withWindow();
+    expect(saveAskPrefill({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Strong fit." }, undefined, 1_000)).toBe(true);
+    expect(local.getItem(ASK_PREFILL_KEY)).not.toBeNull();
+    // A fresh tab has its own empty sessionStorage but shares the device's localStorage.
+    session.removeItem(ASK_PREFILL_KEY);
+    expect(readAskPrefill(undefined, 1_001)).toEqual({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Strong fit.", savedAt: 1_000 });
+    clearAskPrefill();
+    expect(local.getItem(ASK_PREFILL_KEY)).toBeNull();
+    expect(session.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+
+  it("reads a legacy tab-scoped draft and carries it into the device store", () => {
+    const { local, session } = withWindow();
+    session.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Strong fit.", savedAt: 1_000 }));
+    expect(readAskPrefill(undefined, 1_001)).toEqual({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Strong fit.", savedAt: 1_000 });
+    expect(local.getItem(ASK_PREFILL_KEY)).not.toBeNull();
+  });
+
+  it("rejects expired, malformed and resume-byte-bearing drafts from the device store", () => {
+    const { local } = withWindow();
+    saveAskPrefill({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Strong fit." }, undefined, 0);
+    expect(readAskPrefill(undefined, ASK_PREFILL_TTL_MS + 1)).toBeNull();
+    expect(local.getItem(ASK_PREFILL_KEY)).toBeNull();
+    local.setItem(ASK_PREFILL_KEY, "{not json");
+    expect(readAskPrefill(undefined, 1)).toBeNull();
+    local.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://a.b/c", note: "Fit", savedAt: 1, resumeFile: { fileName: "cv.pdf", dataUrl: "data:application/pdf;base64,AAAA" } }));
+    expect(readAskPrefill(undefined, 1)).toBeNull();
+    expect(local.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+});
+
+describe("extension fallback into the existing prefill reader", () => {
+  const link = "https://careers.wipro.com/jobs/42";
+  const query = `?jobUrl=${encodeURIComponent(link)}`;
+
+  it("returns an ephemeral sanitized link without storing or selecting a company", () => {
+    const storage = memoryStorage();
+    expect(readAskPrefill(storage, 100, `?jobUrl=${encodeURIComponent("https://user:secret@careers.wipro.com/jobs/42")}`))
+      .toEqual({ companySlug: null, targetRoleUrl: link, note: "", savedAt: 100 });
+    expect(storage.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+
+  it("preserves a saved session prefill, its note and routing selection", () => {
+    const storage = memoryStorage();
+    const saved = { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/previous", note: "My own reasons", opportunityId: 42 };
+    saveAskPrefill(saved, storage, 100);
+    expect(readAskPrefill(storage, 101, query)).toEqual({ ...saved, savedAt: 100 });
+  });
+
+  it("uses a fresh incoming link when the saved prefill expired", () => {
+    const storage = memoryStorage();
+    saveAskPrefill({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/previous", note: "" }, storage, 0);
+    expect(readAskPrefill(storage, ASK_PREFILL_TTL_MS + 1, query)?.targetRoleUrl).toBe(link);
+    expect(storage.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+
+  it("still prefills when browser storage is missing, blocked or malformed", () => {
+    expect(readAskPrefill(null, 100, query)?.targetRoleUrl).toBe(link);
+    expect(readAskPrefill(throwingStorage, 100, query)?.targetRoleUrl).toBe(link);
+    const storage = memoryStorage();
+    storage.setItem(ASK_PREFILL_KEY, "{malformed");
+    expect(readAskPrefill(storage, 100, query)?.targetRoleUrl).toBe(link);
+  });
+
+  it("never admits an unsafe URL when storage is unavailable", () => {
+    expect(readAskPrefill(throwingStorage, 100, "?jobUrl=https%3A%2F%2F127.0.0.1%2Fprivate")).toBeNull();
   });
 });

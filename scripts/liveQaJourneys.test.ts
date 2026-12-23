@@ -27,7 +27,7 @@ describe("sandbox journeys", () => {
       expect(call.headers?.["Idempotency-Key"]).toMatch(/^[\x21-\x7E]{16,64}$/);
     });
     expect(new Set(creates.map(call => call.headers?.["Idempotency-Key"])).size).toBe(3);
-    expect(posts(h).find(call => review(call, "approved"))?.body).toMatchObject({ ethicsConfirmed: true });
+    expect(posts(h).find(call => review(call, "approved"))?.body).toEqual({ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" });
     expect(posts(h).find(call => review(call, "declined"))?.body).toMatchObject({ declineReason: "cannot_support" });
     expect(h.ledger().map(row => [row.reference.id, row.kind, row.credits, row.bucket])).toEqual([
       ["9001#1", "credit_spend", -1, "cycle"], ["9001#refund#1", "withdrawal_refund", 1, "cycle"],
@@ -431,12 +431,15 @@ describe("mode input", () => {
   });
 });
 
-// Restored verbatim from the pre-sandbox suite: the workflow file is unchanged, and these pins keep the journeys
+// The workflow mode list grows as manual-only journeys are added; these pins keep the journeys
 // mode manual-only, one run at a time and masked.
 const WORKFLOW = readFileSync(path.join(path.resolve(__dirname, ".."), ".github/workflows/live-qa.yml"), "utf8");
 describe("workflow", () => {
   it("adds a mode input that defaults to navigate and offers journeys", () => {
-    expect(WORKFLOW).toMatch(/mode:[\s\S]*options: \[navigate, journeys(, passkey)?(, a11y)?(, network)?(, referrer-journey)?\][\s\S]*default: navigate/);
+    const mode = WORKFLOW.match(/^      mode:\n([\s\S]*?)(?=^  workflow_run:)/m)?.[1];
+    const options = mode?.match(/options: \[([^\]\n]+)\]/)?.[1].split(",").map(value => value.trim());
+    expect(options).toEqual(expect.arrayContaining(["navigate", "journeys"]));
+    expect(mode).toMatch(/default: navigate/);
   });
 
   it("runs journeys only on a manual dispatch, never after a release", () => {

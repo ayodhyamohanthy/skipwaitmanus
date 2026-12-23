@@ -15,11 +15,14 @@ import {
   type ReachReport, type ReachResolutionInput,
 } from "../shared/reach";
 import { utcWeekStartMs } from "../shared/flowBaseline";
+import { reachInviteWeeklyReportUnavailable } from "../shared/reachInvites";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
 import { ENV } from "./_core/env";
 import type { CompanyDirectorySource } from "./companyDirectorySource";
 import { operatorDomains } from "./flowBaseline";
 import { loadReachDirectory, measureReachEvidence, rankReachOutreach, reachDirectorySource, resolveReachCompany, type ReachCompanyReference, type ReachDirectory, type ReachOutreach, type ResolvedReachCompany } from "./reachEvidence";
+import { buildReachInviteWeeklyReport } from "./reachInvites";
+import { ReachInviteStoreError, type ReachInviteStore, type ReachInviteWeekRows } from "./reachInviteStore";
 import { defaultReachStore, ReachStoreError, type ReachSearcherWitness, type ReachStore, type ReachWeekRows } from "./reachStore";
 import { classifyReachActor, createReachSigner, createReachWitnessIssuer, hasSuppliedSession, reachIdentitySchema, type ReachIdentity, type ReachSigner, type ReachWitnessIssuer } from "./reachTelemetry";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
@@ -39,7 +42,8 @@ const ADMIN_ROUTE = "/api/admin/reach";
 export type ReachFailureCode =
   | "reach_signing_unavailable" | "reach_identity_failed" | "reach_store_unavailable" | "reach_store_write_failed"
   | "reach_store_read_failed" | "reach_store_corrupt" | "reach_directory_unavailable" | "reach_evidence_unknown"
-  | "reach_report_invalid" | "reach_unexpected";
+  | "reach_report_invalid" | "reach_unexpected"
+  | "reach_invite_store_unavailable" | "reach_invite_store_read_failed" | "reach_invite_store_corrupt";
 
 export type ReachRouteDeps = {
   /** Any identity shape; only the fields the actor rule needs are parsed, never stored. */
@@ -47,6 +51,8 @@ export type ReachRouteDeps = {
   enabled?: () => boolean;
   signingRoot?: () => string;
   store?: () => Promise<ReachStore | undefined>;
+  /** The private invitation-arrival store; absent only for callers that do not collect invites (the honest placeholder stays). */
+  inviteStore?: () => Promise<ReachInviteStore | undefined>;
   directorySource?: () => Promise<CompanyDirectorySource>;
   operatorDomains?: () => string[];
   now?: () => number;
@@ -68,10 +74,11 @@ function addSafely(left: number, right: number): number {
 }
 
 /** The report payload from one consistent read; the caller parses it strictly before answering. */
-export function buildReachReport(input: { now: Date; weekStart: string; rows: ReachWeekRows; outreach: ReachOutreach }): ReachReport {
+export function buildReachReport(input: { now: Date; weekStart: string; rows: ReachWeekRows; outreach: ReachOutreach; inviteRows?: ReachInviteWeekRows }): ReachReport {
   const nowMs = input.now.getTime();
   const startMs = dayTime(input.weekStart);
   const endMs = Math.min(startMs + WEEK_MS, nowMs);
+  const weekEndExclusive = new Date(endMs).toISOString();
   const totals = { resolvedSearches: 0, reachableSearches: 0, presentUnavailableSearches: 0, noReferrerSearches: 0, unknownSearches: 0 };
   for (const row of input.rows.companies) {
     totals.resolvedSearches = addSafely(totals.resolvedSearches, row.resolvedSearches);
@@ -105,7 +112,7 @@ export function buildReachReport(input: { now: Date; weekStart: string; rows: Re
     version: 1,
     generatedAt: input.now.toISOString(),
     weekStart: input.weekStart,
-    weekEndExclusive: new Date(endMs).toISOString(),
+    weekEndExclusive,
     collectionStartedAt,
     ...totals,
     reach: totals.unknownSearches > 0 ? null : lower,
@@ -114,6 +121,11 @@ export function buildReachReport(input: { now: Date; weekStart: string; rows: Re
     dailySignedInSearchers,
     outreachState: input.outreach.state,
     topCompaniesWithoutReferrers: input.outreach.state === "ok" ? input.outreach.companies : [],
+    // D-450 (5): the weekly invitation arrivals from stored coverage and distinct canonical-person arrivals; without
+    // an invite store the exact reported week keeps the honest unavailable placeholder with both channels uncovered.
+    invitationArrivals: input.inviteRows
+      ? buildReachInviteWeeklyReport({ weekStart: input.weekStart, weekEndExclusive, coverage: input.inviteRows.coverage, counts: input.inviteRows.counts })
+      : reachInviteWeeklyReportUnavailable({ weekStart: input.weekStart, weekEndExclusive }),
   };
 }
 
@@ -285,6 +297,18 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
     try { rows = await reachStore.readWeek({ firstDay: weekStart, lastDay }); }
     catch (error) { return failed(error instanceof Error ? storeCode(error) : "reach_unexpected"); }
 
+    let inviteRows: ReachInviteWeekRows | undefined;
+    if (deps.inviteStore) {
+      let inviteStore: ReachInviteStore | undefined;
+      try { inviteStore = await deps.inviteStore(); } catch { return failed("reach_invite_store_unavailable"); }
+      if (!inviteStore) return failed("reach_invite_store_unavailable");
+      try { inviteRows = await inviteStore.readWeek({ weekStart, weekEndExclusive: new Date(endMs).toISOString() }); }
+      catch (error) {
+        return failed(error instanceof ReachInviteStoreError && error.code === "reach_invite_store_corrupt"
+          ? "reach_invite_store_corrupt" : "reach_invite_store_read_failed");
+      }
+    }
+
     let outreach: ReachOutreach = { state: "ok", companies: [] };
     if (rows.companies.length) {
       try {
@@ -296,7 +320,7 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
     }
 
     let report: ReachReport;
-    try { report = buildReachReport({ now: nowDate, weekStart, rows, outreach }); } catch { return failed("reach_report_invalid"); }
+    try { report = buildReachReport({ now: nowDate, weekStart, rows, outreach, ...(inviteRows ? { inviteRows } : {}) }); } catch { return failed("reach_report_invalid"); }
     const checked = reachReportSchema.safeParse(report);
     if (!checked.success) return failed("reach_report_invalid");
     return res.status(200).json(checked.data);

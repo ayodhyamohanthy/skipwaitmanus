@@ -10,6 +10,7 @@ import { REFERRER_PURCHASE_REFUSED_CODE } from "@shared/referrerPurchases";
 import type { PlanFamilyId, PlanPriceBook, ReferralLevel } from "@shared/planFamily";
 import { openChargebeeCheckout } from "@/lib/chargebeeCheckout";
 import { clearPendingCheckout } from "./PlansKitSections";
+import { claimReturnTo } from "./claimReturn";
 
 export const BANDED_OFFER_PATH = "/api/chargebee/banded/offer";
 export const BANDED_PLAN_CHECKOUT_PATH = "/api/chargebee/banded/plan-checkout";
@@ -64,15 +65,38 @@ export function newCheckoutKey(): string {
 export class BandedOfferError extends Error {}
 export const BANDED_OFFER_ERROR = "Nothing is charged. Try again in a moment.";
 export const BANDED_OFFER_NETWORK = "We couldn’t reach skipwait.me. Check your connection and try again.";
+/**
+ * SCORECARD-plans-check (owner, 21 Dec 2026): a check that never answers used to leave every card saying
+ * "Checking whether this plan is on sale…" for ever, with no action and no way forward. The read is now
+ * abandoned after this long and answered as something a person can act on, so "Checking" is a moment and
+ * never a resting state.
+ *
+ * The deadline is deliberately generous: this is one small JSON read, and a slow-but-working answer on a
+ * poor connection must not be turned into an error. Ten seconds is far beyond a healthy answer (3.3s seen
+ * on production) and far short of "for ever", and the sentence it produces says the check did not answer in
+ * time - never that the plan is not on sale, which we do not know.
+ *
+ * P0-plans-cart (22 Dec 2026): the answer no longer gates the Claim button, so this deadline now only
+ * decides how long the card says "Checking availability…" before it says the check failed.
+ */
+export const BANDED_OFFER_TIMEOUT_MS = 10_000;
+export const BANDED_OFFER_TIMEOUT = "The plan check didn’t answer in time. Try again.";
 
 const authHeaders = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
 export async function fetchBandedOffer(getToken: () => Promise<string | null>): Promise<BandedOfferResponse> {
   let response: Response;
+  // The timer is ours rather than AbortSignal.timeout so the abandonment also works where that helper is
+  // missing; either way the card stops saying "Checking" and says what happened.
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), BANDED_OFFER_TIMEOUT_MS) : null;
   try {
-    response = await fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()) });
-  } catch {
-    throw new BandedOfferError(BANDED_OFFER_NETWORK);
+    response = await fetch(BANDED_OFFER_PATH, { credentials: "include", headers: authHeaders(await getToken()), ...(controller ? { signal: controller.signal } : {}) });
+  } catch (error) {
+    const timedOut = controller !== null && controller.signal.aborted;
+    throw new BandedOfferError(timedOut ? BANDED_OFFER_TIMEOUT : BANDED_OFFER_NETWORK);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
   const payload: unknown = await response.json().catch(() => null);
   // The route answers 200 {onSale:false} while sales are off; a 409 not_on_sale means the same.
@@ -108,7 +132,7 @@ export const bandedOfferKey = (signedIn: boolean) => ["banded-offer", signedIn] 
 // WorkOS refuses with 400, which logs a console error on /plans and fails live release verification (incident #1439).
 const noToken = async (): Promise<string | null> => null;
 
-export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean; getToken: () => Promise<string | null>; openSignIn: () => void; enabled?: boolean }): BandedSales {
+export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean; getToken: () => Promise<string | null>; openSignIn: (options?: { returnTo?: string }) => void; enabled?: boolean }): BandedSales {
   const queryClient = useQueryClient();
   const query = useQuery<BandedOfferResponse, Error>({
     queryKey: bandedOfferKey(input.isSignedIn),
@@ -129,8 +153,15 @@ export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean
     return attempt.current.key;
   };
 
-  const start = async (itemKey: string, path: string, fields: Record<string, unknown>): Promise<void> => {
-    if (!input.isSignedIn) { input.openSignIn(); return; }
+  // PLANS-claim-signin-return (D-776): a plan claim carries the chosen plan through sign-in; a referral
+  // purchase keeps the bare sign-in it always had.
+  const signIn = (claimPlanId?: PlanFamilyId) => {
+    if (claimPlanId) input.openSignIn({ returnTo: claimReturnTo(window.location.href, claimPlanId) });
+    else input.openSignIn();
+  };
+
+  const start = async (itemKey: string, path: string, fields: Record<string, unknown>, claimPlanId?: PlanFamilyId): Promise<void> => {
+    if (!input.isSignedIn) { signIn(claimPlanId); return; }
     if (buying !== null) return;
     const fingerprint = JSON.stringify([path, billingCountry, fields]);
     const body = { ...fields, billingCountry, idempotencyKey: keyFor(fingerprint) };
@@ -156,7 +187,7 @@ export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean
       const code = typeof payload === "object" && payload !== null ? Reflect.get(payload, "code") : undefined;
       // A lost or failed answer keeps the key for the retry; any other answer is final for this attempt.
       if (response.status < 500) attempt.current = null;
-      if (response.status === 401) input.openSignIn();
+      if (response.status === 401) signIn(claimPlanId);
       setFailure({ key: itemKey, message: bandedFailureLine(response.status, code) });
       // The offer may have changed under us (sold out, switched off, a plan bought elsewhere): reload it.
       if (response.status === 409 || response.status === 403) void queryClient.invalidateQueries({ queryKey: ["banded-offer"] });
@@ -176,7 +207,7 @@ export function useBandedSales(input: { book: PlanPriceBook; isSignedIn: boolean
     book: input.book,
     buying,
     failure,
-    buyPlan: planId => start(planKey(planId), BANDED_PLAN_CHECKOUT_PATH, { planId }),
+    buyPlan: planId => start(planKey(planId), BANDED_PLAN_CHECKOUT_PATH, { planId }, planId),
     buyReferrals: items => start(EXTRAS_KEY, BANDED_REFERRAL_CHECKOUT_PATH, { items: items.filter(item => item.quantity > 0) }),
   };
 }

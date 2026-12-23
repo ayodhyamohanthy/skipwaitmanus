@@ -1,0 +1,112 @@
+{
+  "release": {
+    "api": "bb4cc39f607d36b49cff64e49ce69a1831a14309",
+    "web": "bb4cc39f607d36b49cff64e49ce69a1831a14309"
+  },
+  "timing": [
+    {
+      "route": "/post-opportunity",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 5152,
+      "headingMs": null,
+      "fails": [
+        "heading did not become visible"
+      ],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/post-opportunity",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4960,
+      "headingMs": null,
+      "fails": [
+        "heading did not become visible"
+      ],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 1268,
+      "headingMs": 5626,
+      "fails": [],
+      "lcpWithinBudget": true,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 1264,
+      "headingMs": 5142,
+      "fails": [],
+      "lcpWithinBudget": true,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/talent",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4312,
+      "headingMs": 4305,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/talent",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4184,
+      "headingMs": 4173,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/billing",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4960,
+      "headingMs": 4308,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/billing",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4944,
+      "headingMs": 4151,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/opportunities",
+      "width": 390,
+      "status": 200,
+      "lcpMs": 4348,
+      "headingMs": 4340,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    },
+    {
+      "route": "/employer/opportunities",
+      "width": 1280,
+      "status": 200,
+      "lcpMs": 4124,
+      "headingMs": 4114,
+      "fails": [],
+      "lcpWithinBudget": false,
+      "headingWithin2500": false
+    }
+  ]
+}

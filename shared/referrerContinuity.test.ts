@@ -19,8 +19,12 @@ import {
   employmentChangeConfirmSchema,
   employmentChangeStartSchema,
   employmentGapSchema,
+  personalLoginStartResponseSchema,
   personalLoginStartSchema,
   personalPasswordConfirmSchema,
+  REFERRER_CONTINUITY_BASE_PATH,
+  REFERRER_CONTINUITY_PATHS,
+  referrerContinuityOperationPath,
 } from "./referrerContinuity";
 
 const operationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -96,7 +100,7 @@ describe("referrer continuity consumer contracts", () => {
     expect(personalLoginStartSchema.parse({ operationId, method: "password", email: "me@example.com" }).method).toBe("password");
     expect(personalPasswordConfirmSchema.parse({ intentId, resetToken: "reset-token_123", password: "long enough1!" }).password).toBe("long enough1!");
     expect(employmentChangeStartSchema.parse({ operationId, email: "owner@acme.com", expectedEmploymentVersion: 0 }).email).toBe("owner@acme.com");
-    expect(employmentChangeConfirmSchema.parse({ intentId, email: "owner@acme.com", receipt: challenge }).receipt).toBe(challenge);
+    expect(employmentChangeConfirmSchema.parse({ intentId, email: "owner@acme.com", code: "012345" }).code).toBe("012345");
     expect(employmentGapSchema.parse({ operationId, expectedEmploymentVersion: 0 })).toEqual({ operationId, expectedEmploymentVersion: 0 });
     expect(continuityIntentActionSchema.parse({ intentId })).toEqual({ intentId });
   });
@@ -262,11 +266,11 @@ describe("referrer continuity consumer contracts", () => {
     const gap = validIntent({ target: { kind: "gap" }, proof: gapProof, state: "committed", consumedAt: "2026-01-01T00:02:00.000Z", result: gapResult });
     expect(continuityIntentSchema.parse(gap).result?.kind).toBe("employment_gap");
     rejects(continuityIntentSchema, { ...gap, result: { ...gapResult, state: state({ personalLogin: "absent", employment: "gap", employmentVersion: 1 }) } });
-    rejects(employmentChangeConfirmSchema, { intentId, receipt: "not-a-challenge" });
+    rejects(employmentChangeConfirmSchema, { intentId, email: "owner@acme.com", code: "not-a-code" });
   });
 
   it("requires the exact work email for confirmation and accepts only count-only employment disposition", () => {
-    rejects(employmentChangeConfirmSchema, { intentId, receipt: challenge });
+    rejects(employmentChangeConfirmSchema, { intentId, code: "012345" });
     const disposition = { releasedUnaccepted: 1, reopenedAccepted: 2, retainedReferred: 3, revokedGrants: 3, closedPosts: 0, releasedAllocations: 1, cancelledDispatches: 2 };
     const result = { version: 1, kind: "employment_gap", state: state({ employment: "gap", employmentVersion: 1, canChangeEmployment: true }), disposition };
     expect(continuityResultSchema.parse(result)).toEqual(result);
@@ -286,5 +290,28 @@ describe("referrer continuity consumer contracts", () => {
     rejects(continuityRefusalResponseSchema, { version: 1, code: "proof_invalid", retryAfterSeconds: 30 });
     rejects(continuityRefusalResponseSchema, { version: 1, code: "provider_unavailable", retryAfterSeconds: 0 });
     rejects(continuityRefusalResponseSchema, { version: 1, code: "not_available", retryAfterSeconds: null, detail: "other account" });
+  });
+
+  it("exposes the exact account route paths and a closed personal-start response", () => {
+    expect(REFERRER_CONTINUITY_BASE_PATH).toBe("/api/account/referrer-continuity");
+    expect(REFERRER_CONTINUITY_PATHS).toEqual({
+      state: "/api/account/referrer-continuity",
+      personalPasswordStart: "/api/account/referrer-continuity/personal/password/start",
+      personalPasswordConfirm: "/api/account/referrer-continuity/personal/password/confirm",
+      personalGoogleStart: "/api/account/referrer-continuity/personal/google/start",
+      personalConfirm: "/api/account/referrer-continuity/personal/confirm",
+      employmentStart: "/api/account/referrer-continuity/employment/start",
+      employmentConfirm: "/api/account/referrer-continuity/employment/confirm",
+      gap: "/api/account/referrer-continuity/gap",
+      cancel: "/api/account/referrer-continuity/cancel",
+      operation: "/api/account/referrer-continuity/operations/:operationId",
+    });
+    expect(referrerContinuityOperationPath(operationId)).toBe(`/api/account/referrer-continuity/operations/${operationId}`);
+    const response = { version: 1, operationId, intentId, expiresAt, state: "pending" };
+    expect(personalLoginStartResponseSchema.parse({ response, authorizationUrl: null }).authorizationUrl).toBeNull();
+    expect(personalLoginStartResponseSchema.parse({ response, authorizationUrl: "https://auth.example/start" }).response.state).toBe("pending");
+    rejects(personalLoginStartResponseSchema, { response, authorizationUrl: "not a url" });
+    rejects(personalLoginStartResponseSchema, { response, authorizationUrl: null, email: "me@example.com" });
+    rejects(personalLoginStartResponseSchema, { response: { ...response, proof: "private" }, authorizationUrl: null });
   });
 });

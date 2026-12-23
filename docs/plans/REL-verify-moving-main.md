@@ -1,0 +1,68 @@
+# REL-verify-moving-main: verification runs when the live release is settled even while the deploy queue is busy
+
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** rel-verify-moving-main · **Synced to:** D-951
+
+## Why
+
+D-212 light 7 turns red while any "Release not verified" incident is open, and D-520 (5) then holds every runtime
+landing except a registered fix or a documentation-only pull request. The verifier is supposed to clear that state:
+`release-verify.yml` smokes the live release at its expected SHAs and, on a pass, sets `release/verified` on the live
+web SHA and closes every open incident. D-551 added `release-verify-catch-up.yml` so a busy main would still get
+verified once deploys settle.
+
+On 17 December 2026 the deploy queue never settled. `deploy-api.yml:33-35` and `deploy-pages.yml:24-26` serialize with
+`concurrency: cancel-in-progress: false`, and every deploy waits for exact-main CI and a container rollout (15-25
+minutes). While landings continued, `activeDeployRun` always found a queued or running deploy:
+`scripts/releaseVerifyCatchUp.mjs` skipped with `Deploy Web (Cloudflare Pages) run … is in_progress; waiting for deploys
+to settle`, and `planVerification` planned `action=superseded` for every dispatch or completion.
+
+- Incident #3011 opened at 18:21 UTC (`page /settings` navigation timeout on `fca32c3e`).
+- All 32 `Release verify` runs from 18:26 to 21:05 UTC were planned `action=superseded` (plan logs:
+  50149894284, 50149983169, 50151370650, 50153236164, 50153421475, 50153628844, 50156105716, 50156155751,
+  50157150509, 50157530466, 50157533039, and the rest in the same window).
+- None of the 12 main commits `8423e1d6`..`5185fbe4` had a `release/verified` status (GitHub commit status API).
+- CEO review (D-951) verified the live release by hand at 21:02 UTC when live web `5185fbe4` matched the newest
+  successful Deploy Web head and live API `ff9953a5` matched `refs/tags/api-runtime`: a read-only
+  `scripts/release-smoke.mjs` run was 18/18 PASS (including `/settings`); `release/verified` was recorded and #3011
+  closed. Lights 5-7 then went green and the picker reported no landing hold.
+
+The fix must not smoke a moving site (D-240) or turn a mid-smoke switch into a false failure. It must let the verifier
+run when the live web and API already equal their expected deploy heads, and then prove they stayed equal.
+
+## What
+
+- `scripts/releaseSmokeCore.mjs` (`activeDeployRun`, `supersededBy`, `planVerification`) and
+  `scripts/releaseVerifyCatchUp.mjs` (`decideVerifyCatchUp`): when live web equals `expectedWebSha` and live API
+  equals `expectedApiSha` (from `refs/tags/api-runtime`), a dispatched verification is allowed to run even while a
+  newer Deploy API/Web run is queued or running; otherwise keep the existing wait/supersede behaviour.
+- `scripts/release-smoke.mjs`: after the full smoke, re-read the live web `git-commit` meta and `/api/health`
+  `commitSha`. If either differs from the expected SHA (a deploy switched live mid-run), report it as
+  superseded/inconclusive: no `release/verified` status change, no incident and no incident comment.
+- `.github/workflows/release-verify.yml` and `.github/workflows/release-verify-catch-up.yml`: an inconclusive exit
+  does not set a status or call the failure step; a real smoke failure with unchanged SHAs keeps today's `Release not
+  verified` behaviour byte-for-byte.
+- Update `docs/DEPLOY.md` with the rule and the rollback (the previous all-supersede guard is one flag/commit).
+
+## Owns
+
+`scripts/releaseSmokeCore.mjs`, `scripts/releaseSmoke.test.ts`, `scripts/releaseVerifyCatchUp.mjs`,
+`scripts/releaseVerifyCatchUp.test.ts`, `scripts/release-smoke.mjs`, `.github/workflows/release-verify.yml`,
+`.github/workflows/release-verify-catch-up.yml`, `docs/DEPLOY.md`, `docs/plans/REL-verify-moving-main.md`,
+`docs/plans/assignments.json`.
+
+## Acceptance
+
+- Red-first unit tests in `scripts/releaseSmokeCore.test.ts` and `scripts/releaseVerifyCatchUp.test.ts`:
+  (a) busy deploy queue + live SHAs equal to expected heads -> verification is allowed and sets `release/verified`;
+  (b) a mid-run SHA switch -> inconclusive, no status and no incident;
+  (c) live SHAs ahead of or behind the expected heads -> existing wait/supersede semantics unchanged;
+  (d) a real failure with unchanged SHAs still opens/updates one incident.
+- Focused tests, `pnpm check`, token audit, migration lint, deploy triggers, `pnpm build` and the full test run on the branch merged with latest main.
+- A live verification on a settled release while a deploy run is queued sets the status and closes an incident; a
+  mid-run switch leaves no status or incident.
+- No deploy-workflow behaviour, smoke check, timeout, secret, dependency, money, privacy, login or production write
+  change.
+
+## Status
+
+- REL-verify-moving-main: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2d69 — 2026-12-21 — branch agent/queue/rel-verify-moving-main

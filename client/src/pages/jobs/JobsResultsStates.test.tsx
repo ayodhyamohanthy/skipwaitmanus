@@ -9,13 +9,26 @@ import JobsResultsPage, { GOAL_PAGE } from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
-// Test only: production's shared source constant remains false.
-vi.mock("@shared/jobsResults", async importOriginal => ({ ...await importOriginal<typeof import("@shared/jobsResults")>(), JOBS_RESULTS_V2: true }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;
 let online = true;
 function mount(wrapper = false) { return render(<QueryClientProvider client={client}>{wrapper ? <JobExplorer /> : <JobsResultsPage />}</QueryClientProvider>); }
+// The detail panel also reads the selected job's public full description (SEARCH-full-description-release).
+// These tests are about the results list, so that read answers 404 and stays out of the counts.
+function routed(results: (url: string) => Promise<Response> | Response) {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/description")) return jsonResponse({ error: "Job not found" }, 404);
+    if (url.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+    return results(url);
+  });
+}
+const resultReads = (mock: ReturnType<typeof routed>) => mock.mock.calls.map(([input]) => String(input)).filter(url => url.startsWith("/api/jobs/results?"));
 function offline() { online = false; act(() => { onlineManager.setOnline(false); window.dispatchEvent(new Event("offline")); }); }
 
 beforeEach(() => {
@@ -25,15 +38,17 @@ beforeEach(() => {
   // A desktop width, answered like a real browser: the phone query "(max-width: 640px)" does not match.
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: !query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   window.history.replaceState(null, "", "/jobs"); localStorage.clear(); onlineManager.setOnline(true);
+  // These cases are about loading states; a seeker who emptied the location box gets no country default (D-514).
+  localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
 
 describe("jobs-results loading and recovery", () => {
   it("routes through the lazy flag wrapper only when the source flag is enabled", async () => {
-    const fetchMock = vi.fn(async (url: RequestInfo | URL) => { expect(String(url)).toMatch(/^\/api\/jobs\/results\?/); return jsonResponse(resultPage()); });
+    const fetchMock = routed(url => { expect(url).toMatch(/^\/api\/jobs\/results\?/); return jsonResponse(resultPage()); });
     vi.stubGlobal("fetch", fetchMock); mount(true);
     await screen.findByRole("heading", { name: "Summary" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(resultReads(fetchMock)).toHaveLength(1);
   });
 
   it("shows a static loading skeleton, not zero results or an endless spinner", () => {
@@ -52,12 +67,13 @@ describe("jobs-results loading and recovery", () => {
     expect(screen.getByRole("button", { name: "Reset search" })).toBeTruthy();
     fireEvent.click(container.querySelector<HTMLButtonElement>("[data-g-primary]") ?? screen.getAllByRole("button", { name: "Paste a job link" })[1]);
     expect(go).toHaveBeenCalledWith("/start");
-    expect(localStorage.getItem("skipwait-job-source")).toBe("sample");
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
   });
 
   it("keeps search/filter intent and retries a gateway error without ever calling it zero matches", async () => {
     window.history.replaceState(null, "", "/jobs?q=工程師&location=London");
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response("<html>Gateway</html>", { status: 503 })).mockResolvedValue(jsonResponse(resultPage()));
+    let reads = 0;
+    const fetchMock = routed(() => (reads++ === 0 ? new Response("<html>Gateway</html>", { status: 503 }) : jsonResponse(resultPage())));
     vi.stubGlobal("fetch", fetchMock); mount();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("could not load the job results");
@@ -65,7 +81,7 @@ describe("jobs-results loading and recovery", () => {
     expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("工程師");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("heading", { name: "Summary" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(resultReads(fetchMock)).toHaveLength(2);
     expect(new URLSearchParams(window.location.search).get("location")).toBe("London");
   });
 
@@ -94,18 +110,18 @@ describe("jobs-results loading and recovery", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("retains cached jobs/counts offline and disables rather than spins the next-page action", async () => {
+  it("retains cached jobs/counts offline and disables numbered page links rather than spinning", async () => {
     const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 80, nextOffset: 50 });
-    client.setQueryData(["jobs-results", { q: "" }], { pages: [page], pageParams: [0] });
+    client.setQueryData(["jobs-results", { q: "" }, 1], page);
     offline(); const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock); mount();
     expect(screen.getByText(/Showing cached results/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
-    const more = screen.getByRole("button", { name: "Load more roles" });
-    expect(more.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(more); expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.queryByRole("status", { name: "Loading more roles" })).toBeNull();
+    const next = screen.getByRole("link", { name: "Next page" });
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(next); expect(fetchMock).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get("page")).toBeNull();
     act(() => { online = true; onlineManager.setOnline(true); window.dispatchEvent(new Event("online")); });
-    await waitFor(() => expect(more.getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(next.getAttribute("aria-disabled")).toBeNull());
   });
 
   it("makes retry inert and explained while offline after an error", async () => {
@@ -114,16 +130,61 @@ describe("jobs-results loading and recovery", () => {
     expect(screen.getByRole("button", { name: "Try again" }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("retains already loaded jobs after a next-page failure and retries that same offset", async () => {
+  it("keeps the page address and filters after a next-page failure, then retries that same offset", async () => {
     const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 51, nextOffset: 50 });
-    client.setQueryData(["jobs-results", { q: "" }], { pages: [page], pageParams: [0] });
-    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({}, 503)).mockResolvedValue(jsonResponse(resultPage({ jobs: [resultJob(51)], total: 51 })));
+    client.setQueryData(["jobs-results", { q: "" }, 1], page);
+    let reads = 0;
+    const fetchMock = routed(() => (reads++ === 0 ? jsonResponse({}, 503) : jsonResponse(resultPage({ jobs: [resultJob(51)], total: 51 }))));
     vi.stubGlobal("fetch", fetchMock); mount();
-    fireEvent.click(screen.getByRole("button", { name: "Load more roles" }));
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    fireEvent.click(screen.getByRole("link", { name: "Next page" }));
     await screen.findByRole("alert");
-    expect(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get("page")).toBe("2");
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
-    expect(fetchMock.mock.calls.every(([url]) => String(url).endsWith("offset=50"))).toBe(true);
+    expect(resultReads(fetchMock).every(url => url.endsWith("offset=50"))).toBe(true);
+  });
+});
+
+describe("JOBS-country-default-ranked (D-1122): the guessed country is named as a ranked default", () => {
+  function stubDefault() {
+    return routed(url => url === "/api/locations/default"
+      ? jsonResponse({ place: { label: "India", countryCode: "IN" } })
+      : jsonResponse(resultPage({
+        total: 716, locationTotal: 44,
+        jobs: [
+          resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),
+          resultJob(2, { locations: ["London"], locationMatch: false }),
+        ],
+      })));
+  }
+
+  it("says first and names the connection country only for the network default", async () => {
+    localStorage.clear();
+    const fetchMock = stubDefault();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in India first, from your internet connection's country.");
+    expect(window.location.search).toBe("?loc=India");
+    await waitFor(() => expect(resultReads(fetchMock)).toContain("/api/jobs/results?loc=India&locDefault=1&offset=0"));
+    expect(await screen.findByText((_content, element) => element?.tagName === "P" && element.textContent === "44 in India · 716 across all locations")).toBeTruthy();
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
+  });
+
+  it("does not say first or name the connection country for a saved typed place", async () => {
+    localStorage.setItem("skipwait:preferred-location", "Bengaluru");
+    localStorage.setItem("skipwait:preferred-location-source", "typed");
+    const fetchMock = stubDefault();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in Bengaluru.");
+    expect(note.textContent).not.toContain("first");
+    expect(note.textContent).not.toContain("internet connection");
+    expect(window.location.search).toBe("?location=Bengaluru");
+    await waitFor(() => expect(resultReads(fetchMock)).toContain("/api/jobs/results?location=Bengaluru&offset=0"));
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
   });
 });

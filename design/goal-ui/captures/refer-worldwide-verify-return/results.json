@@ -1,0 +1,69 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; no account, provider or production write; every external request is blocked.",
+  "sourceCommit": "97d7658c792c6e6edf0131ef0ed047e143563533",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "name": "worldwide-intel",
+      "width": 1280,
+      "path": "/companies/intel.com",
+      "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "directory-openai",
+      "width": 1280,
+      "path": "/explore/openai",
+      "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "worldwide-intel",
+      "width": 390,
+      "path": "/companies/intel.com",
+      "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "directory-openai",
+      "width": 390,
+      "path": "/explore/openai",
+      "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "worldwide-intel-1280.png",
+      "width": 1280,
+      "height": 900,
+      "horizontalOverflow": 0,
+      "sha256": "39d7d6df1086d6786a13ae4e4e0e9cc0073f9ad92bb48afaede641fece495ad2"
+    },
+    {
+      "name": "directory-openai-1280.png",
+      "width": 1280,
+      "height": 1347,
+      "horizontalOverflow": 0,
+      "sha256": "8681f4c11bd99872d372cdbc17791b530cb42f3378ee1173a0862b4282daa350"
+    },
+    {
+      "name": "worldwide-intel-390.png",
+      "width": 390,
+      "height": 1061,
+      "horizontalOverflow": 0,
+      "sha256": "d22a96d9d9e9bf7e8f4834c32ea7e39c1b0b91909c580eb75aa7a8d753018e19"
+    },
+    {
+      "name": "directory-openai-390.png",
+      "width": 390,
+      "height": 1699,
+      "horizontalOverflow": 0,
+      "sha256": "7981a377171bd662caf7159033e5a8ed0e7e69fee462b3b609f20c843dc839f4"
+    }
+  ]
+}

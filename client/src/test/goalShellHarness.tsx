@@ -106,6 +106,12 @@ vi.mock("@/hooks/useCreditBalance", () => ({
 // its own; it has its own tests, so the harness stubs it and the network stays impossible here.
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
 
+// OFFER-early-bird-release (D-474): the released Claim offer pill checks the seeker's plan and the banded offer
+// inside GoalAppShell; its own tests cover it, so the harness stubs the slots and keeps the network impossible.
+vi.mock("@/components/goal/GoalClaimOfferButton", () => ({
+  useShellClaimOfferSlots: () => ({ desktop: undefined, mobile: undefined }),
+}));
+
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>{children}</a>

@@ -12,10 +12,10 @@ const COLLECTED_POLICY = [
   "form-action 'self'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com",
-  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io",
-  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
+  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ https://*.clarity.ms https://c.bing.com https://cdn.mxpnl.com",
+  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ https://cloudflareinsights.com https://*.clarity.ms https://c.bing.com https://api-js.mixpanel.com https://api.mixpanel.com",
+  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
 
@@ -60,7 +60,7 @@ describe("Pages CSP enforcement after collection (D-350)", () => {
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(response.headers.get("X-Frame-Options")).toBe("DENY");
     expect(response.headers.get("Strict-Transport-Security")).toBe("max-age=15552000; includeSubDomains");
-    expect(response.headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
+    expect(response.headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=(self)");
     expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(upstream.headers.get(ENFORCED)).toBe("default-src 'none'; report-uri /old-enforcing-report");
     expect(upstream.headers.get(REPORT_ONLY)).toBe("default-src 'none'; report-uri /old-report");

@@ -2,9 +2,12 @@
 // from GoalLandingV9 so the desktop landing and /how-it-works render the same words, figures and
 // sources from one place. Moving them changed no markup, class or copy.
 import { Link } from "wouter";
+import { useLandingContent } from "@/lib/landingLocale";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
+import { LandingFaq } from "../home/LandingFaq";
 import { AskCardArt, COST_COPY, FAIR_RULES, FOOTER_COLS, Kicker, Reveal } from "../../GoalLanding";
 import { GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingSteps, goalLandingTrust } from "@shared/landingContent";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const V9_STEPS = goalLandingSteps(COST_COPY);
 const V9_TRUST = goalLandingTrust(COST_COPY);
@@ -114,7 +117,7 @@ export function LandingProofSections() {
             <Kicker>For employees</Kicker>
             <h2 className="mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{GOAL_LANDING_EMPLOYEE_H2}</h2>
             <p className="mt-4 max-w-[440px] text-g-body leading-[1.6] text-g-ink-2">{GOAL_LANDING_EMPLOYEE_LEAD}</p>
-            <Link href="/referrer" className="mt-6 inline-flex h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-g-small font-semibold hover:bg-g-surface-hover">Join as a referrer <span aria-hidden="true">&rarr;</span></Link>
+            <Link href={REFER_DOOR_ROUTE} className="mt-6 inline-flex h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-g-small font-semibold hover:bg-g-surface-hover">Join as a referrer <span aria-hidden="true">&rarr;</span></Link>
           </Reveal>
           <Reveal className="justify-self-center"><AskCardArt /></Reveal>
         </div>
@@ -136,20 +139,23 @@ export function LandingProofSections() {
           </div>
         </div>
       </section>
+
+      <LandingFaq />
     </>
   );
 }
 
-/** The black landing footer (Uber style; light lockup asset). */
+/** The black landing footer (Uber style; light lockup asset). Locale landings resolve blurb and columns through the landing locale context. */
 export function LandingFooter() {
+  const content = useLandingContent();
   return (
     <footer className="bg-g-ink text-g-ink-inverse">
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
+      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
         <div>
           <img src="/brand/lockup-dark.svg" alt="SkipWait.me" className="h-[22px] w-auto" />
-          <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">{GOAL_LANDING_FOOTER_BLURB}</p>
+          <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">{content.footerBlurb}</p>
         </div>
-        {FOOTER_COLS.map((col) => (
+        {content.footerCols.map((col) => (
           <nav key={col.title} aria-label={col.title}>
             <h3 className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">{col.title}</h3>
             <ul className="mt-4 space-y-2.5">
@@ -160,10 +166,21 @@ export function LandingFooter() {
           </nav>
         ))}
       </div>
+      <div className="border-t border-g-ink-3/30" data-testid="footer-featured-on">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8">
+          <span className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">{content.global.featuredOnLabel}</span>
+          <a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&utm_medium=badge&utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer">
+            <img src="/brand/featured/startupbase-launched.svg" alt="Launched on StartupBase" height={55} style={{ height: 55, width: "auto" }} loading="lazy" decoding="async" />
+          </a>
+          <a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener">
+            <img alt="SkipWait.me - Featured on Startup Fame" width={171} height={54} src="/brand/featured/startupfame-featured.svg" loading="lazy" decoding="async" />
+          </a>
+        </div>
+      </div>
       <div className="border-t border-g-ink-3/30">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8">
           <span>skipwait.me</span>
-          <span>Made with care, in beta.</span>
+          <span>{content.global.madeWithCare}</span>
         </div>
       </div>
     </footer>

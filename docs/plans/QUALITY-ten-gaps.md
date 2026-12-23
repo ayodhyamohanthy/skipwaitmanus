@@ -51,7 +51,7 @@ Keyboard navigation uses the named keys above; text needed to operate search is 
 ## Row 3: `SEEKER-wait-expectation` (Tier 1, v1, architect first)
 **Who and what moment:** a seeker who has just sent a request, and the same seeker three days later with no answer. They want to know whether waiting is normal; they fear that nobody looked and they wasted a referral. The referrer must never feel watched or pressured (D-006, no pressure on referrers).
 
-**Executable packet:** [`SEEKER-wait-expectation.md`](SEEKER-wait-expectation.md) registers three file-owned contract/backend/UI children and the retained release parent at this v1 position. `COMPANY_RESPONSE_TIME_ENABLED` starts off. The following is the approved brief; the packet defines exact clocks, canonical deciding-person floors, sparse/error copy, admin cohorts and release proof. No runtime or activation is established by this planning split.
+**Executable packet:** [`SEEKER-wait-expectation.md`](SEEKER-wait-expectation.md) registers three file-owned contract/backend/UI children and the retained release parent at this v1 position. The release row flipped `COMPANY_RESPONSE_TIME_ENABLED` to `true` on its branch (false is the rollback) after the composed real-MySQL e2e, 370 focused tests and 21 fictional 1280/390/320 captures passed; landing waits on two outside-owns switch-pin tests and live signed-in acceptance (`docs/qa/seeker-wait-expectation.md`). The following is the approved brief; the packet defines exact clocks, canonical deciding-person floors, sparse/error copy, admin cohorts and release proof.
 1. **The number:** per company, the median time from a request's first visibility to a referrer (`coverageVisibleAt`) to its first referrer decision (accept or decline), over the last 90 days.
 2. **The privacy floor:** shown only when at least 3 answered requests and at least 3 distinct deciding referrers stand behind it (the D-086 and D-104 floors). Nothing per referrer, no "seen", "opened" or "viewed" signal, no ranking of referrers.
 3. **Where it shows:** the composer before send, and the waiting status in My requests. State the historical median and its first-visibility clock, never a promised “within” deadline. Below the floor use neutral insufficient-data wording; existing owner-authorized queue state retains the D-363 waiting explanation without adding directory availability fields. Never invent a figure (D-153).
@@ -80,6 +80,27 @@ Hindi is first because it is first in the D-093 list and India is the INR market
 
 **Acceptance:** the catalogue tests pass with Hindi complete. The picker shows हिन्दी only after the review flip. Captures. Required CI.
 
+**Execution scope, December 6:** the hidden catalogue uses the existing English
+key paths, preserving machine values and interpolation data. The font loader has
+a minimal connection in `client/src/lib/i18n.ts`. The token audit rejected the
+separate `client/src/lib/languageFontHindi.css` with two R8 errors. The font worker
+completed the scoped integration repair under D-370 full-edit rights: moved the
+exact three Hindi-scoped sans overrides into the existing `client/src/index.css`
+and removed the separate stylesheet and its dynamic import. Only the fontsource
+assets remain lazy. The unchanged token audit now passes with zero findings;
+there is no separate Hindi CSS file and no audit waiver.
+
+The scoped D-370 extension also covers the reconfirm capture builder at
+`docs/evidence/D-174-reconfirm/capture.mjs`: native WOFF/WOFF2 data-URL loaders,
+named `app.js`/CSS output selection, and linking/serving the generated CSS in
+memory. Actual application imports and every reconfirm assertion are unchanged.
+The local compile/serve self-check passes; the unchanged journey awaits new-head
+CI with its prepared database. This fixture proof does not establish a Hindi
+production journey. The
+[evidence checklist](../../design/goal-ui/captures/i18n-hindi/README.md) separates
+catalogue/font preparation from the missing mounted-page translation and fluent
+review needed for actual Hindi journey captures. `reviewed: false` is retained.
+
 ## Unchanged
 No price, plan, money, login-method, legal or Terms/Privacy change. No spending: every new dependency here is free. No production switch flips in these rows. Live QA uses the demo accounts only (D-373) and never an administrator.
 
@@ -93,6 +114,7 @@ Tests: the bottom-bar re-measure keeps a real undersized target failing and pass
 
 ## Status
 
+- I18N-hindi: in progress — GPT-6.1 Sol · de0d — 2026-12-06 — draft PR #2155: hidden 680/680 catalogue, main integrated at `75569c6f0`, capture asset repair pushed as `c89bad171`; 82 focused tests pass ([proof](../../design/goal-ui/captures/i18n-hindi/README.md)); exact-head CI is tracked on the PR; pages, Hindi captures and fluent review remain open; `reviewed: false`, Terms/Privacy English.
 - Dec 3 2026: QA-a11y-precision registered by Claude Code · a746 (bottom-bar re-measure and a self-made demo request for the referrer checks).
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
 - QA-a11y-precision: done — Claude Code · 617d — bottom-bar targets are re-measured once scrolled clear (dropped only when axe then passes them; kept when still failing, when the page cannot scroll them clear or on any error), and the referrer checks make, open and withdraw their own demo request with id, ledger keys and cleanup recorded. Local real-browser proof: the #2014 shape (171 px by 3 px) clears, a no-padding page and crowded undersized targets stay failing. The live `mode=a11y` run is unverified until the next scheduled Live QA.

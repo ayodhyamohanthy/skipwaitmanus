@@ -10,7 +10,7 @@ describe("skipwait.me metadata and route loading", () => {
     expect(html).toContain('<link rel="canonical" href="https://skipwait.me/"');
     expect(html).toContain('<meta property="og:url" content="https://skipwait.me/"');
     expect(html).toContain('<meta property="og:site_name" content="skipwait.me"');
-    expect(html).toContain('content="https://skipwait.me/brand/og.png"');
+    expect(html).toContain('content="https://skipwait.me/brand/og-v2.png"');
     expect(html).not.toContain("manus-storage");
     expect(html).not.toMatch(/Sarah was just|fast-tracked|hiring guarantee/i);
   });
@@ -18,7 +18,11 @@ describe("skipwait.me metadata and route loading", () => {
   it("shows the kit loading skeleton while dashboard-heavy screens are imported on demand", () => {
     expect(app).toContain('lazy(() => import("./pages/MyRequests")');
     expect(app).toContain('lazy(() => import("./pages/MyCompanyInbox")');
-    expect(app).toContain('<Suspense fallback={<LoadingScreen />}>');
+    // PERF-phone-budget-2500 (issue 2239): the company SEO fallback is lazy and only used on company
+    // routes; every other route shows LoadingScreen while its page chunk loads.
+    expect(app).toContain('const routeFallback = companyRoute');
+    expect(app).toContain('<Suspense fallback={routeFallback}>');
+    expect(app).toContain('<Suspense fallback={<LoadingScreen />}><CompanySeoRouteLoading fallback={<LoadingScreen />} /></Suspense>');
     expect(app).toContain('RouteErrorBoundary');
     expect(app).toContain('<ErrorScreen screen="route-error"');
     // The raw error message goes to Sentry, never onto the screen.

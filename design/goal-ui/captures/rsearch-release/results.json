@@ -1,0 +1,86 @@
+[
+  {
+    "state": "seeker-optin",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "privacy-05",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-home",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-candidates",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-sent",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-interest",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-accepted",
+    "width": 1280,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-optin",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "privacy-05",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-home",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-candidates",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "referrer-sent",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-interest",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  },
+  {
+    "state": "seeker-accepted",
+    "width": 390,
+    "overflow": 0,
+    "a11y": []
+  }
+]

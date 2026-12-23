@@ -79,7 +79,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("DiscoveredCompanyJobs", () => {
-  it("lists every job with its careers-site link, honest presence label and the board it came from", async () => {
+  it("lists every job with its title linking to the original posting, honest presence label and the board it came from", async () => {
     stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst", workMode: "remote", level: 3, locations: [] }), job(3, { title: "Remote Designer", workMode: "remote", locations: ["Remote"] })])));
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
@@ -88,7 +88,13 @@ describe("DiscoveredCompanyJobs", () => {
     expect(list.textContent).toContain("Location not stated · Remote · Early mid-level");
     expect(list.textContent).not.toContain("Remote · Remote");
     expect(within(list).getAllByText(/Request now · goes to .+ employees as they join/)).toHaveLength(3);
-    expect(within(list).getByRole("link", { name: "Apply on the careers site for Data Analyst" }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
+    const posting = within(list).getByRole("link", { name: "Data Analyst" });
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Zalando, opens in a new tab");
+    expect(posting.getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    // Owner, Dec 17 2026 (#3031): one action per job; the per-job careers-site link is gone.
+    expect(within(list).queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 3 of 3 jobs");
     expect(screen.getByText(/open jobs on Zalando’s public Greenhouse careers board/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open the careers board/ }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando");
@@ -175,6 +181,26 @@ describe("DiscoveredCompanyJobs", () => {
     expect(screen.queryByLabelText("Location")).toBeNull();
   });
 
+  it("while the boards could not be checked, the company's site and the referral request stay beside the retry (D-500)", async () => {
+    stub(() => json(200, empty("degraded")));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    expect(await screen.findByText(/couldn’t reach Zalando’s careers board just now/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Visit zalando.de/ }).getAttribute("href")).toBe("https://zalando.de");
+    fireEvent.click(screen.getByRole("button", { name: "Request a referral at Zalando" }));
+    // The picked company travels with the seeker to the request page.
+    expect(JSON.parse(window.localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "{}")).toMatchObject(zalando);
+    expect(go).toHaveBeenCalledWith("/ask");
+  });
+
+  it("a board with jobs shows its jobs, never the no-jobs next steps", async () => {
+    stub(() => json(200, listed([job(1)])));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    await screen.findByText("Software Engineer 1");
+    expect(screen.queryByRole("button", { name: "Request a referral at Zalando" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Visit zalando.de/ })).toBeNull();
+  });
+
   it("never reads a failed board as none: degraded and errors offer a retry", async () => {
     let answer: Response = json(200, empty("degraded"));
     const fetchMock = stub(() => answer);
@@ -201,12 +227,64 @@ describe("DiscoveredCompanyJobs", () => {
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     expect(await screen.findByText("Zalando’s careers board lists no open jobs right now.")).toBeTruthy();
   });
+
+  it("keeps the current snapshot while pending, then replaces it with the full paginated board and server filters", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const firstPage = Array.from({ length: 50 }, (_, index) => job(index + 1));
+    const fetchMock = stub(url => url.searchParams.get("offset") === "50"
+      ? json(200, listed([job(51)], { offset: 50, total: 51, matched: 51 }))
+      : pending.promise);
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    expect(screen.getByRole("link", { name: "Current snapshot role" }).getAttribute("href")).toBe("https://zalando.de/jobs/snapshot");
+    await act(async () => { pending.resolve(json(200, listed(firstPage, { nextOffset: 50, total: 51, matched: 51 }))); });
+    fireEvent.click(await screen.findByRole("button", { name: "Load more jobs" }));
+    await screen.findByText("Software Engineer 51");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Jobs at Zalando" })).toBeNull();
+    expect(screen.queryByText(/Request now · goes to Zalando employees as they join/)).toBeNull();
+    expect(screen.getByLabelText("Date posted")).toBeTruthy();
+    expect(screen.getByLabelText("On-site or remote")).toBeTruthy();
+    expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 51 of 51 jobs");
+    expect(jobCalls(fetchMock).map(url => url.searchParams.get("offset"))).toEqual([null, "50"]);
+  });
+
+  it.each(["degraded", "error"] as const)("shows the refresh failure with current snapshot content for %s, then accepts a healthy empty result", async state => {
+    let answer = state === "degraded" ? json(200, empty("degraded")) : json(503, {});
+    stub(() => answer);
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    await screen.findByText(/couldn’t refresh Zalando’s/);
+    expect(screen.getByRole("link", { name: "Current snapshot role" })).toBeTruthy();
+    expect(screen.queryByText(/lists no open jobs|No listed jobs we can read/)).toBeNull();
+    answer = json(200, listed([], { facets: { locations: {}, workModes: {}, levels: {}, functions: {} } }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Zalando’s careers board lists no open jobs right now.");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+  });
+
+  it("does not preserve initial jobs when the ordinary lookup successfully finds no readable board", async () => {
+    stub(() => json(200, empty("none")));
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    await screen.findByText("No listed jobs we can read yet for Zalando. Its jobs may be on its own careers site.");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+  });
+
+  it("does not navigate away from an embedded role when session storage refuses its exact handoff", async () => {
+    stub(() => json(200, listed([job(1)])));
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded />);
+    const request = await screen.findByRole("button", { name: "Request a referral for Software Engineer 1" });
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage blocked"); });
+    try {
+      fireEvent.click(request);
+      expect(go).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert").textContent).toContain("Nothing was sent");
+    } finally { storage.mockRestore(); }
+  });
 });
 
 describe("/explore with a worldwide company picked", () => {
   async function pickZalando() {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zalando" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "zalando" } });
     fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
     return screen.findByTestId("company-discovery-confirm");
   }
@@ -247,7 +325,7 @@ describe("/explore commit when the search names a company (SEARCH-company-first-
       catalogState: "ok",
     }));
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "google" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Job title, company or job link" }), { target: { value: "google" } });
     await screen.findByRole("list", { name: "Other jobs that mention “google”" });
     expect(screen.queryByRole("button", { name: "Find a job" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Find your company/ }));

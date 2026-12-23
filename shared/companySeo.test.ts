@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COMPANY_SEO_ENABLED, COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_MAX_BYTES,
-  companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema,
-  createCompanySeoDocumentSchema, createCompanySeoPublicationSchema,
+  COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES,
+  companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema, companySeoPublicationPageSchema,
+  createCompanySeoDocumentSchema, createCompanySeoPublicationSchema, createCompanySeoPublicationPageSchema,
   companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
+  createCompanySeoResolver, createCompanySeoResolverCache,
   isCompanySeoIndexable, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
-  type CompanySeoDirectoryRecord, type CompanySeoDocument,
+  type CompanySeoDirectoryRecord, type CompanySeoDocument, type CompanySeoLookup, type CompanySeoPublicationPage,
 } from "./companySeo";
 import { jobCatalogProviderSchema } from "./jobCatalog";
 
@@ -36,8 +38,8 @@ const lookup = (domain: string) => companySeoLookupSchema.parse({ version: 1, ki
 afterEach(() => vi.useRealTimers());
 
 describe("company SEO identity boundary", () => {
-  it("starts dark and normalizes source identity rather than work-email eligibility", () => {
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+  it("is released and normalizes source identity rather than work-email eligibility", () => {
+    expect(COMPANY_SEO_ENABLED).toBe(true);
     expect(normalizeCompanySeoDomain("  CEDAR-LABS.COM  ")).toBe("cedar-labs.com");
     expect(normalizeCompanySeoDomain("Bücher.com")).toBe("xn--bcher-kva.com");
     expect(normalizeCompanySeoDomain("microsoft.com")).toBe("microsoft.com");
@@ -109,6 +111,94 @@ describe("company SEO identity boundary", () => {
     expect(normalizeCompanySeoDomain("Bücher.com")).toBe("xn--bcher-kva.com");
     expect(normalizeCompanySeoDomain("кедр.рф")).toBeNull();
     expect(normalizeCompanySeoDomain("xn--d1abk0b.xn--p1ai")).toBeNull();
+  });
+});
+
+describe("company SEO identity resolver built once over a directory", () => {
+  const collision: CompanySeoDirectoryRecord = { slug: "other-cedar", primaryDomain: "cedar-labs.com", aliasDomains: [], status: "listed" };
+  const slugLookup = (slug: string): CompanySeoLookup => ({ version: 1, kind: "directory", slug });
+  const directories: CompanySeoDirectoryRecord[][] = [
+    directory,
+    [],
+    [...directory, { ...directory[0], slug: "another-company", primaryDomain: "another-company.com", aliasDomains: ["cedar-research.com"] }],
+    [...directory, collision],
+    [...directory, { ...collision, status: "hidden" }],
+    [{ slug: "cedar-labs", primaryDomain: "cedar-labs.com", aliasDomains: ["cedar-labs.com", "cedar-research.com", "cedar-research.com"], status: "listed" }],
+    [{ slug: "Bad Slug", primaryDomain: "cedar-labs.com", aliasDomains: [], status: "listed" }, ...directory],
+  ];
+  const lookups: CompanySeoLookup[] = [
+    lookup("cedar-labs.com"), lookup("CEDAR-LABS.COM"), lookup("cedar-research.com"), lookup("hidden-labs.com"),
+    lookup("hidden-alias.com"), lookup("jobs.cedar-labs.com"), lookup("Bücher.com"),
+    slugLookup("cedar-labs"), slugLookup("missing"), slugLookup("../private"),
+  ];
+  it("gives exactly the result resolveCompanySeoIdentity gives for every existing case", () => {
+    for (const records of directories) {
+      const resolver = createCompanySeoResolver(records);
+      for (const item of lookups) expect(resolver(item)).toEqual(resolveCompanySeoIdentity(item, records));
+      for (const item of lookups) expect(resolver(item)).toEqual(resolveCompanySeoIdentity(item, records));
+    }
+  });
+  it("reuses the resolver for one loaded directory and reindexes a replacement view", () => {
+    const resolverFor = createCompanySeoResolverCache();
+    const original = [...directory];
+    const before = resolverFor(original);
+    expect(resolverFor(original)).toBe(before);
+    expect(before(slugLookup("cedar-labs")).status).toBe("resolved");
+
+    const afterHide = original.map(record => record.slug === "cedar-labs" ? { ...record, status: "hidden" as const } : record);
+    const after = resolverFor(afterHide);
+    expect(after).not.toBe(before);
+    expect(after(slugLookup("cedar-labs"))).toEqual({ status: "not_found" });
+    expect(after(lookup("cedar-research.com"))).toEqual({ status: "not_found" });
+  });
+  it("validates the directory once however many lookups it answers", () => {
+    const record: CompanySeoDirectoryRecord = { slug: "cedar-labs", primaryDomain: "cedar-labs.com", aliasDomains: ["cedar-research.com"], status: "listed" };
+    let reads = 0;
+    Object.defineProperty(record, "slug", { get() { reads += 1; return "cedar-labs"; }, enumerable: true });
+    const resolver = createCompanySeoResolver([record, ...directory.slice(1)]);
+    const afterBuild = reads;
+    expect(afterBuild).toBeGreaterThan(0);
+    for (let index = 0; index < 500; index += 1) {
+      expect(resolver(lookup("cedar-research.com")).status).toBe("resolved");
+      expect(resolver(lookup("missing.com")).status).toBe("candidate");
+      expect(resolver(slugLookup("cedar-labs")).status).toBe("resolved");
+    }
+    expect(reads).toBe(afterBuild);
+  });
+});
+
+describe("company SEO resolver cache (P0-company-seo-resolver-cpu)", () => {
+  const slugLookup = (slug: string): CompanySeoLookup => ({ version: 1, kind: "directory", slug });
+  it("reuses one validated resolver while the records array is unchanged", () => {
+    const record: CompanySeoDirectoryRecord = { ...directory[0] };
+    let reads = 0;
+    Object.defineProperty(record, "slug", { get() { reads += 1; return "cedar-labs"; }, enumerable: true });
+    const records = [record, ...directory.slice(1)];
+    const resolverFor = createCompanySeoResolverCache();
+    const resolver = resolverFor(records);
+    const afterBuild = reads;
+    expect(afterBuild).toBeGreaterThan(0);
+    expect(resolverFor(records)).toBe(resolver);
+    for (let index = 0; index < 500; index += 1) {
+      expect(resolverFor(records)(lookup("cedar-research.com")).status).toBe("resolved");
+      expect(resolverFor(records)(slugLookup("cedar-labs")).status).toBe("resolved");
+      expect(resolverFor(records)(lookup("missing.com")).status).toBe("candidate");
+    }
+    expect(reads).toBe(afterBuild);
+  });
+  it("rebuilds when a replacement records array hides a slug or an alias", () => {
+    const resolverFor = createCompanySeoResolverCache();
+    const listed = resolverFor(directory);
+    expect(listed(slugLookup("cedar-labs")).status).toBe("resolved");
+    expect(listed(lookup("cedar-research.com")).status).toBe("resolved");
+    const hidden = resolverFor([{ ...directory[0], status: "hidden" }, ...directory.slice(1)]);
+    expect(hidden).not.toBe(listed);
+    expect(hidden(slugLookup("cedar-labs"))).toEqual({ status: "not_found" });
+    expect(hidden(lookup("cedar-research.com"))).toEqual({ status: "not_found" });
+    const aliasHidden = resolverFor([directory[0], ...directory.slice(1), { slug: "alias-owner", primaryDomain: "alias-owner.com", aliasDomains: ["cedar-research.com"], status: "hidden" }]);
+    expect(aliasHidden).not.toBe(hidden);
+    expect(aliasHidden(slugLookup("cedar-labs")).status).toBe("resolved");
+    expect(aliasHidden(lookup("cedar-research.com"))).toEqual({ status: "not_found" });
   });
 });
 
@@ -248,7 +338,7 @@ describe("state, clock and publication invariants", () => {
   });
   it("uses fixed-origin referral metadata with no count, price or guarantee", () => {
     const doc: CompanySeoDocument = schema.parse(ready());
-    expect(companySeoMetadata(doc, NOW)).toMatchObject({ title: "Get referred at Cedar Labs", h1: "Get referred at Cedar Labs", canonicalUrl: "https://skipwait.me/explore/cedar-labs", robots: "index,follow" });
+    expect(companySeoMetadata(doc, NOW)).toMatchObject({ title: "How to get a referral at Cedar Labs", h1: "How to get a referral at Cedar Labs", canonicalUrl: "https://skipwait.me/explore/cedar-labs", robots: "index,follow" });
     expect(companySeoMetadata(doc, NOW).description).toMatch(/jobs.*private referral/i);
     expect(companySeoMetadata(doc, NOW).description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
     expect(companySeoMetadata(doc, NOW + 60_000).robots).toBe("noindex,follow");
@@ -266,5 +356,129 @@ describe("state, clock and publication invariants", () => {
     expect(companySeoPublicationSchema.safeParse(publication).success).toBe(true);
     vi.setSystemTime(NOW + 60_000);
     expect(companySeoPublicationSchema.safeParse(publication).success).toBe(false);
+  });
+});
+
+describe("bounded company SEO publication pages", () => {
+  const pageSchema = () => createCompanySeoPublicationPageSchema(() => NOW);
+  function publication(domain = "cedar-labs.com") {
+    return {
+      version: 1, lastmod: null,
+      document: { ...ready(), identity: { kind: "worldwide", domain }, canonicalPath: `/companies/${domain}`, officialWebsite: `https://${domain}/careers` },
+    };
+  }
+  it("roundtrips current directory and worldwide evidence in canonical domain order", () => {
+    const publications = [{ ...publication(), document: ready() }, publication("cedar.com"), publication("xn--bcher-kva.com")];
+    const page = { version: 1, publications, nextCursor: "xn--bcher-kva.com" };
+    const parsed: CompanySeoPublicationPage = pageSchema().parse(JSON.parse(JSON.stringify(page)));
+    expect(parsed).toEqual(page);
+    expect(pageSchema().parse({ ...page, nextCursor: "zebra-labs.com" }).publications).toHaveLength(3);
+    expect(pageSchema().parse({ ...page, nextCursor: null }).nextCursor).toBeNull();
+  });
+  it("requires version one, publications and an explicit nullable cursor", () => {
+    for (const page of [
+      { version: 2, publications: [], nextCursor: null }, { publications: [], nextCursor: null },
+      { version: 1, nextCursor: null }, { version: 1, publications: [] },
+    ]) expect(pageSchema().safeParse(page).success).toBe(false);
+  });
+  it("rejects unwanted keys at the page and every nested evidence boundary", () => {
+    const current = { ...publication(), document: { ...ready(), demand: { state: "few" } } };
+    const page = { version: 1, publications: [current], nextCursor: null };
+    const sentinel = { userId: "PRIVATE_SENTINEL" };
+    for (const value of [
+      { ...page, ...sentinel }, { ...page, publications: [{ ...current, ...sentinel }] },
+      ...[
+        { ...current.document, ...sentinel }, { ...current.document, identity: { ...identity, ...sentinel } },
+        { ...current.document, jobs: [{ ...job, ...sentinel }] },
+        { ...current.document, sources: [{ ...current.document.sources[0], ...sentinel }] },
+        { ...current.document, demand: { state: "few", ...sentinel } },
+      ].map(document => ({ ...page, publications: [{ ...current, document }] })),
+    ]) expect(pageSchema().safeParse(value).success).toBe(false);
+  });
+  it("rejects a stale or non-ready entry and invalid publication lastmod", () => {
+    const current = publication("maple-labs.com"), doc = current.document;
+    for (const entry of [
+      { ...current, document: { ...doc, validUntil: iso(NOW) } },
+      { ...current, document: { ...doc, state: "empty", jobs: [], total: 0, indexable: false } },
+      { ...current, document: { ...doc, state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false } },
+      { ...current, document: { version: 1, state: "not_found", generatedAt: doc.generatedAt, validUntil: doc.validUntil, digest: doc.digest, indexable: false } },
+      { ...current, lastmod: iso(NOW + 1) },
+    ]) expect(pageSchema().safeParse({ version: 1, publications: [publication(), entry], nextCursor: null }).success).toBe(false);
+  });
+  it("rechecks injected and default clocks on every page parse", () => {
+    let now = NOW;
+    const injected = createCompanySeoPublicationPageSchema(() => now);
+    const page = { version: 1, publications: [publication()], nextCursor: null };
+    vi.useFakeTimers(); vi.setSystemTime(now);
+    expect(injected.safeParse(page).success).toBe(true);
+    expect(companySeoPublicationPageSchema.safeParse(page).success).toBe(true);
+    now += 60_000; vi.setSystemTime(now);
+    expect(injected.safeParse(page).success).toBe(false);
+    expect(companySeoPublicationPageSchema.safeParse(page).success).toBe(false);
+  });
+  it("accepts ten distinct publications and rejects eleven", () => {
+    expect(COMPANY_SEO_PUBLICATION_LIMIT).toBe(10);
+    const publications = Array.from({ length: 11 }, (_, i) => publication(`cedar-${String(i).padStart(2, "0")}.com`));
+    expect(pageSchema().safeParse({ version: 1, publications: publications.slice(0, 10), nextCursor: null }).success).toBe(true);
+    expect(pageSchema().safeParse({ version: 1, publications, nextCursor: null }).success).toBe(false);
+  });
+  it.each(["", "CEDAR-LABS.COM", " cedar-labs.com", "Bücher.com", "https://cedar-labs.com", "cedar-labs.com/", "cedar-labs.com?x=1", "cedar-labs.com:443", "127.0.0.1", "corp.local", "gmail.com", "cedar-labs.com\n", 1, {}])("rejects malformed or unnormalized cursor %s", nextCursor => {
+    expect(pageSchema().safeParse({ version: 1, publications: [], nextCursor }).success).toBe(false);
+  });
+  it("rejects duplicate domains even across distinct directory and worldwide paths", () => {
+    const publications = [{ ...publication(), document: ready() }, publication()];
+    expect(pageSchema().safeParse({ version: 1, publications, nextCursor: null }).success).toBe(false);
+  });
+  it("rejects unordered domains using binary rather than locale order", () => {
+    const publications = [publication("cedar.com"), publication("cedar-labs.com")];
+    expect(pageSchema().safeParse({ version: 1, publications, nextCursor: null }).success).toBe(false);
+  });
+  it("rejects a duplicate canonical path across otherwise distinct ordered domains", () => {
+    const publications = [
+      { ...publication(), document: ready() },
+      { ...publication("maple-labs.com"), document: { ...ready(), identity: { ...identity, domain: "maple-labs.com" }, officialWebsite: "https://maple-labs.com/careers" } },
+    ];
+    for (const entry of publications) expect(createCompanySeoPublicationSchema(() => NOW).safeParse(entry).success).toBe(true);
+    expect(pageSchema().safeParse({ version: 1, publications, nextCursor: null }).success).toBe(false);
+  });
+  it("requires continuation to be at or beyond every returned primary domain", () => {
+    const publications = [publication(), publication("maple-labs.com")];
+    for (const nextCursor of ["apple-labs.com", "cedar-labs.com", "elm-labs.com"])
+      expect(pageSchema().safeParse({ version: 1, publications, nextCursor }).success).toBe(false);
+    expect(pageSchema().safeParse({ version: 1, publications, nextCursor: "maple-labs.com" }).success).toBe(true);
+  });
+  it("allows terminal empty pages and continuation after all scanned rows were filtered", () => {
+    for (const nextCursor of [null, "cedar-labs.com", "xn--bcher-kva.com"])
+      expect(pageSchema().parse({ version: 1, publications: [], nextCursor })).toEqual({ version: 1, publications: [], nextCursor });
+  });
+  it("bounds serialized UTF-8 bytes across maximum-size publication wrappers", () => {
+    expect(COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES).toBe(COMPANY_SEO_MAX_BYTES * 10 + 4096);
+    const full = publication("cedar-labs-00.com");
+    full.document.jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: `public-${i}`, locations: Array.from({ length: 20 }, () => "x".repeat(200)) }));
+    full.document.total = 50;
+    const bytes = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length;
+    let remaining = COMPANY_SEO_MAX_BYTES - bytes(full);
+    expect(remaining).toBeGreaterThan(0);
+    for (const item of full.document.jobs) item.locations = item.locations.map(location => {
+      const replace = Math.min(remaining, location.length);
+      remaining -= replace;
+      return "é".repeat(replace) + "x".repeat(location.length - replace);
+    });
+    expect(remaining).toBe(0);
+    const publications = Array.from({ length: 11 }, (_, i) => {
+      const domain = `cedar-labs-${String(i).padStart(2, "0")}.com`;
+      return { ...full, document: { ...full.document, identity: { kind: "worldwide", domain }, canonicalPath: `/companies/${domain}`, officialWebsite: `https://${domain}/careers` } };
+    });
+    for (const entry of publications) {
+      expect(bytes(entry)).toBe(COMPANY_SEO_MAX_BYTES);
+      expect(createCompanySeoPublicationSchema(() => NOW).safeParse(entry).success).toBe(true);
+    }
+    const page = { version: 1, publications: publications.slice(0, 10), nextCursor: null };
+    expect(bytes(page)).toBeLessThanOrEqual(COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES);
+    expect(pageSchema().safeParse(page).success).toBe(true);
+    const oversized = { ...page, publications };
+    expect(JSON.stringify(oversized).length).toBeLessThan(COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES);
+    expect(bytes(oversized)).toBeGreaterThan(COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES);
+    expect(pageSchema().safeParse(oversized).success).toBe(false);
   });
 });

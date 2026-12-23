@@ -44,7 +44,6 @@ export const privacyRequestRowSchema = z.object({
 export type PrivacyRequestRow = z.infer<typeof privacyRequestRowSchema>;
 
 export const privacyRequestsResponseSchema = z.object({ requests: z.array(privacyRequestRowSchema).default([]) });
-export const privacyReviewResultSchema = z.object({ request: privacyRequestRowSchema.partial().default({}) });
 
 export const adminPeopleKeys = { users: ["admin", "users"], privacyRequests: ["admin", "privacy-requests"] } as const;
 export const adminPeoplePaths = { users: "/api/admin/users?limit=200", privacyRequests: "/api/admin/privacy-requests?limit=100" } as const;
@@ -95,12 +94,12 @@ export function suspensionOutcome(userId: number, suspended: boolean, reread: re
   return row.suspended === suspended ? "saved" : "unchanged";
 }
 
-/** The server stamps reviewedAt on every start, so a new stamp (or a new in_review status) proves the review started. */
-export function privacyReviewOutcome(before: PrivacyRequestRow, reread: readonly PrivacyRequestRow[] | null): WriteOutcome {
+/** The server stamps reviewedAt on every start or decline, so a new stamp (or the new status) proves the action landed. */
+export function privacyReviewOutcome(before: PrivacyRequestRow, reread: readonly PrivacyRequestRow[] | null, status: "in_review" | "declined" = "in_review"): WriteOutcome {
   const row = reread?.find(request => request.id === before.id);
   if (!row) return "unknown";
-  const started = row.status === "in_review" && (before.status !== "in_review" || row.reviewedAt !== before.reviewedAt);
-  return started ? "saved" : "unchanged";
+  const landed = row.status === status && (before.status !== status || row.reviewedAt !== before.reviewedAt);
+  return landed ? "saved" : "unchanged";
 }
 
 /** A server message as one sentence, so "...try again." never reads "try again..". */

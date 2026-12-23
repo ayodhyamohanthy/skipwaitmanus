@@ -18,15 +18,20 @@ import { Link } from "wouter";
 import { GoalButton, GoalErrorState, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
 import { coverageInviteSessionKey } from "@/components/WorkEmailSignIn";
 import { ReferralCoverageInviteBanner } from "@/components/referrer/CoverageInviteBanner";
-import { consumeReferrerOtpLanding, markReferrerOtpLanding } from "@/components/referrer/ReferrerSignInDialog";
+import { consumeReferrerOtpLanding } from "@/components/referrer/ReferrerSignInDialog";
 import { ClaimedReview, DecisionRecorded, ReviewFrame, type ClaimedCompanyRequest } from "@/components/referrer/ClaimedReview";
 import { CAPACITY_MAX, CAPACITY_MIN, WORK_FUNCTIONS, capacitySettingsKey, fetchCapacitySettings, orderAreas, saveCapacitySettings, type CapacitySettings, type TokenSource } from "@/components/referrer/capacitySettingsData";
 import { saveReferrerPreferences } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { applySeo } from "@/lib/seo";
-import { GoalOtpSignIn } from "./GoalOtpSignIn";
+import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
+import { normalizeAlertDomain } from "@shared/alerts";
+import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
+import type { VouchBasis } from "@shared/referralVouch";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
 type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
@@ -48,20 +53,22 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   return (
     <nav aria-label="Referrer workspace" className="flex flex-wrap gap-2">
       {WORKSPACE_LINKS.map(item => (
-        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
+        <Link key={item.id} href={item.href} aria-current={view === item.id ? "page" : undefined} className={`g-hit inline-flex h-9 items-center rounded-g-control border px-3 text-g-label transition-colors ${view === item.id ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{item.label}</Link>
       ))}
     </nav>
   );
 }
 
-function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
+function GoalOverview({ onPreviewAsks, nextHref }: { onPreviewAsks?: () => void; nextHref?: string }) {
   return (
     <section className="mt-6 grid grid-cols-1 gap-4">
       <div className="max-w-[640px]">
         <GoalNextStep>
           <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
           <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
-          <div className="mt-4"><GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton></div>
+          <div className="mt-4">{nextHref
+            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -76,12 +83,14 @@ function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
   );
 }
 
-/** The one commit for a signed-in account the server has not verified yet. */
-function GoalVerifyGate() {
+/** The one commit for a signed-in account the server has not verified yet. D-064: a coverage invite link keeps its banner and company context. */
+function GoalVerifyGate({ inviteCompany, inviteCode }: { inviteCompany?: string; inviteCode?: string }) {
+  const verifyHref = inviteCompany ? `/verify?company=${encodeURIComponent(inviteCompany)}` : "/verify";
   return (
     <section className="mt-6 max-w-[640px]">
-      <GoalNextStep reason="Confirm a company email with a one-time code to see the request, resume, and forwardable note. Your identity stays private until you accept.">
-        <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+      {inviteCompany ? <div className="mb-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
+      <GoalNextStep reason="Confirm a company email with a one-time code to review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active.">
+        <div className="mt-4"><GoalButton variant="primary" asChild><Link href={verifyHref}>Verify your work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
       </GoalNextStep>
     </section>
   );
@@ -101,50 +110,24 @@ function trapTab(event: KeyboardEvent, container: HTMLElement | null) {
   else if (!event.shiftKey && (active === last || !container.contains(active))) { event.preventDefault(); first.focus(); }
 }
 
-function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompany?: string; inviteCode?: string; onClose: () => void }) {
-  const dialogRef = useRef<HTMLElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    markReferrerOtpLanding(true);
-    dialogRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Tab") { trapTab(event, dialogRef.current); return; }
-      if (event.key !== "Escape") return;
-      markReferrerOtpLanding(false);
-      closeRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  const close = () => { markReferrerOtpLanding(false); onClose(); };
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={close}>
-      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8">
-        <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
-        <Kicker>REFERRER SETUP</Kicker>
-        {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
-        <div className="mt-5">
-          <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
-          <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email.</h2>
-        </div>
-        <GoalOtpSignIn />
-      </section>
-    </div>
-  );
-}
-
 const SETUP_LAST_STEP = 2;
-function GoalSetupDialog({ initialStep = 0, onClose }: { initialStep?: number; onClose: () => void }) {
+function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: number; access: ReferrerAccessState; onClose: () => void }) {
   const { getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
-  const settings = useQuery({ queryKey: capacitySettingsKey, queryFn: () => fetchCapacitySettings(fetchToken), retry: false });
+  // D-969: the dialog is a referrer surface too. It gates on the page's useReferrerAccess
+  // verdict (same query, no extra request): a code_required session confirms its work email
+  // in place, and a refused or unknown session never fetches settings or reaches a Finish
+  // that can only fail.
+  const stepsOpen = access.status === "unverified" || access.status === "verified";
+  const settings = useQuery({ queryKey: capacitySettingsKey, queryFn: () => fetchCapacitySettings(fetchToken), retry: false, enabled: stepsOpen });
   const [step, setStep] = useState(Math.min(Math.max(initialStep, 0), SETUP_LAST_STEP));
   const [picked, setPicked] = useState("");
+  const [capacity, setCapacity] = useState<number | null>(null);
   const area = picked || settings.data?.areas[0] || WORK_FUNCTIONS[0];
+  const capacityValue = Math.min(CAPACITY_MAX, Math.max(CAPACITY_MIN, capacity ?? settings.data?.capacity ?? 3));
   const save = useMutation({
-    mutationFn: (saved: readonly string[]) => saveReferrerPreferences(fetchToken, { preferAreas: orderAreas(area, saved) }),
+    mutationFn: (saved: readonly string[]) => saveReferrerPreferences(fetchToken, { preferAreas: orderAreas(area, saved), referralCapacity: capacityValue }),
     onSuccess: () => {
       for (const queryKey of [capacitySettingsKey, ["referrer-home"], ["referrer-setup"]]) void queryClient.invalidateQueries({ queryKey });
       onClose();
@@ -170,50 +153,72 @@ function GoalSetupDialog({ initialStep = 0, onClose }: { initialStep?: number; o
   };
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={onClose}>
-      <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby="goal-setup-title" onClick={event => event.stopPropagation()}>
-        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
-        <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>
-        <div className="mt-3 flex gap-1.5" aria-hidden="true">{[0, 1, 2].map(index => <span key={index} className={`h-0.5 flex-1 rounded-full ${index <= step ? "bg-g-ink" : "bg-g-hairline"}`} />)}</div>
-        {step === 0 ? (
-          <div className="mt-5">
-            <UserRound className="h-5 w-5 text-g-ink" aria-hidden="true" />
-            <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Your private profile.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see the company, not who refers.</p>
-            <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-g-hairline font-g-mono text-[13px]">?</span><span><strong className="block text-g-label">Verified person inside</strong><span className="block text-g-meta text-g-ink-3">Identity shown after acceptance</span></span></div>
-          </div>
-        ) : null}
-        {step === 1 ? (
-          <div className="mt-5">
-            <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
-            <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify work email.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
-            {settings.isPending ? (
-              <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
-            ) : domain ? (
-              <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
-            ) : (
-              <div className="mt-4"><GoalButton variant="outline" asChild><Link href="/verify">Verify with a one-time code<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
-            )}
-          </div>
-        ) : null}
-        {step === 2 ? (
-          <div className="mt-5">
-            <BriefcaseBusiness className="h-5 w-5 text-g-ink" aria-hidden="true" />
-            <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Choose your lane.</h2>
-            <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the kinds of roles you can assess and how many referral requests you want to receive.</p>
-            <label className="mt-4 block text-g-label text-g-ink">Function
-              <span className="relative mt-2 block"><select className="h-(--g-control-h) w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
-            </label>
-            {settings.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{settings.error.message || "We could not load your referrer settings."} Finish tries again.</p> : null}
-            {save.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{save.error.message || "We could not save your referrer settings."}</p> : null}
-          </div>
-        ) : null}
-        <footer className="mt-6 flex justify-between gap-3">
-          {step > 0 ? <GoalButton variant="ghost" onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Back</GoalButton> : <span />}
-          {step < SETUP_LAST_STEP
-            ? <GoalButton variant="primary" onClick={() => setStep(step + 1)}>Continue<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
-            : <GoalButton variant="primary" busy={save.isPending || settings.isFetching} busyLabel="Saving…" onClick={finish}>Finish<Check className="h-4 w-4" aria-hidden="true" /></GoalButton>}
-        </footer>
+      <section ref={dialogRef} tabIndex={-1} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8" role="dialog" aria-modal="true" aria-labelledby={stepsOpen ? "goal-setup-title" : undefined} aria-label={stepsOpen ? undefined : "Referrer setup"} onClick={event => event.stopPropagation()}>
+        <button type="button" aria-label="Close setup" onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"><X className="h-4 w-4" aria-hidden="true" /></button>
+        {stepsOpen ? (
+          <>
+            <Kicker>{`REFERRER SETUP · ${step + 1} OF 3`}</Kicker>
+            <div className="mt-3 flex gap-1.5" aria-hidden="true">{[0, 1, 2].map(index => <span key={index} className={`h-0.5 flex-1 rounded-full ${index <= step ? "bg-g-ink" : "bg-g-hairline"}`} />)}</div>
+            {step === 0 ? (
+              <div className="mt-5">
+                <UserRound className="h-5 w-5 text-g-ink" aria-hidden="true" />
+                <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Your private profile.</h2>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see the company, not who refers.</p>
+                <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-g-hairline font-g-mono text-[13px]">?</span><span><strong className="block text-g-label">Verified person inside</strong><span className="block text-g-meta text-g-ink-3">Identity shown after acceptance</span></span></div>
+              </div>
+            ) : null}
+            {step === 1 ? (
+              <div className="mt-5">
+                <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
+                <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify work email.</h2>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
+                {settings.isPending ? (
+                  <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
+                ) : domain ? (
+                  <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
+                ) : (
+                  <div className="mt-4"><GoalButton variant="outline" asChild><Link href="/verify">Verify with a one-time code<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+                )}
+              </div>
+            ) : null}
+            {step === 2 ? (
+              <div className="mt-5">
+                <BriefcaseBusiness className="h-5 w-5 text-g-ink" aria-hidden="true" />
+                <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Choose your lane.</h2>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the main kind of role you can assess and how many referral requests you want to receive.</p>
+                <label className="mt-4 block text-g-label text-g-ink">Function
+                  <span className="relative mt-2 block"><select className="h-(--g-control-h) w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
+                </label>
+                <label className="mt-4 grid gap-2 text-g-label text-g-ink">
+                  <span>Monthly referral capacity <strong>{capacityValue}</strong></span>
+                  <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacityValue} aria-label="Monthly referral capacity" onChange={event => { setCapacity(Number(event.target.value)); if (save.isError) save.reset(); }} className="accent-g-ink" />
+                </label>
+                <p className="mt-1 text-g-meta text-g-ink-2">{capacityValue} referral requests each month</p>
+                {settings.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{settings.error.message || "We could not load your referrer settings."} Finish tries again.</p> : null}
+                {save.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{save.error.message || "We could not save your referrer settings."}</p> : null}
+              </div>
+            ) : null}
+            <footer className="mt-6 flex justify-between gap-3">
+              {step > 0 ? <GoalButton variant="ghost" onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Back</GoalButton> : <span />}
+              {step < SETUP_LAST_STEP
+                ? <GoalButton variant="primary" onClick={() => setStep(step + 1)}>Continue<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+                : <GoalButton variant="primary" busy={save.isPending || settings.isFetching} busyLabel="Saving…" onClick={finish}>Finish<Check className="h-4 w-4" aria-hidden="true" /></GoalButton>}
+            </footer>
+          </>
+        ) : (
+          <>
+            <Kicker>REFERRER SETUP</Kicker>
+            <div className="mt-5">
+              {access.status === "error" ? (
+                <GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
+              ) : access.status === "code_required" ? (
+                <GoalWorkEmailStepUp access={access.access} />
+              ) : (
+                <GoalSkeletonRows density="company" count={3} />
+              )}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
@@ -232,6 +237,8 @@ function GoalCapacityForm({ initial, getToken }: { initial: CapacitySettings; ge
     mutationFn: () => saveCapacitySettings(getToken, { preferAreas: orderAreas(area, savedAreas), referralCapacity: capacity, paused }),
     onSuccess: next => {
       setSavedAreas(next.areas);
+      // The select shows what the server kept, never only what was sent.
+      setArea(next.areas[0] ?? "");
       setCapacity(next.capacity);
       setPaused(next.paused);
       setSaved(true);
@@ -296,26 +303,31 @@ export function GoalCapacityPanel({ isSignedIn, getToken, onSignIn }: { isSigned
 }
 
 export default function GoalReferrer() {
-  const [, go] = useLocation();
-  const params = new URLSearchParams(useSearch());
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [location, go] = useLocation();
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const currentPath = `${location}${search ? `?${search}` : ""}`;
+  const doorHref = referDoorHref(currentPath);
+  const { isSignedIn, getToken } = useAuth();
   const queryClient = useQueryClient();
   const access = useReferrerAccess();
   const verified = access.status === "verified";
   const inviteCompany = params.get("company")?.trim().toLowerCase() || "";
   const inviteCode = params.get("invite")?.trim() || "";
+  // D-064: the signed-in unverified gate only trusts a real company domain and a bounded invite code.
+  const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
+  const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
   const safeReturnTo = params.get("returnTo") === "/post-opportunity" ? "/post-opportunity" : "";
-  const wantsSignIn = Boolean(inviteCompany || params.get("setup") === "work-email" || safeReturnTo || hasClaimedRequestId);
   const employeeSignInEmail = typeof window === "undefined" ? "" : window.sessionStorage.getItem("skipwait:employee-sign-in-email")?.trim().toLowerCase() || "";
-  const [signInOpen, setSignInOpen] = useState(wantsSignIn);
-  const [signInDismissed, setSignInDismissed] = useState(false);
   const [setupStep, setSetupStep] = useState<number | null>(null);
   const [decision, setDecision] = useState<"" | "approved" | "passed">("");
   const [deciding, setDeciding] = useState(false);
   const [message, setMessage] = useState("");
+  // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry after an error keeps the choice.
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [activeDocument, setActiveDocument] = useState(0);
   const [inboxReady, setInboxReady] = useState(false);
   const [claimedRequest, setClaimedRequest] = useState<ClaimedCompanyRequest | null>(null);
@@ -323,14 +335,27 @@ export default function GoalReferrer() {
   const [workEmailError, setWorkEmailError] = useState("");
   const [coverageRewardMessage, setCoverageRewardMessage] = useState("");
   const [employeeEnrollmentReady, setEmployeeEnrollmentReady] = useState(false);
+  // REFER-dialog-background-inert (D-1094): the page behind the setup dialog is inert while it is open,
+  // and closing returns focus to the opener. REFER-door-referrer-pages (D-973): signed-out visitors go to
+  // the /refer door instead of a sign-in dialog on this page.
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const setupDialogOpen = setupStep !== null && isSignedIn;
+  const dialogOpen = setupDialogOpen;
+  const wasSetupOpen = useRef(setupDialogOpen);
+  useEffect(() => {
+    if (wasSetupOpen.current && !setupDialogOpen) openerRef.current?.focus();
+    wasSetupOpen.current = setupDialogOpen;
+  }, [setupDialogOpen]);
 
   useEffect(() => {
     applySeo({ title: "Verify a work email to review private referrals", description: "Verify a company email once, then review private referral requests for your own company and choose whether to help. Reviewing never costs you anything.", path: "/referrer" });
   }, []);
-  useEffect(() => {
-    if (isLoaded !== false && !isSignedIn && !signInDismissed && view !== "setup") setSignInOpen(true);
-  }, [isLoaded, isSignedIn, signInDismissed, view]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
+  // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
+  useEffect(() => {
+    if (typeof window === "undefined" || !isSignedIn || access.status !== "unverified" || !safeInviteCode) return;
+    try { window.sessionStorage.setItem(coverageInviteSessionKey, safeInviteCode); } catch { /* storage is best effort; the link still carries the company */ }
+  }, [isSignedIn, access.status, safeInviteCode]);
 
   const companyFetch = async (path: string, init?: RequestInit) => {
     const token = await getToken();
@@ -349,7 +374,7 @@ export default function GoalReferrer() {
     void companyFetch("/api/company-referrals/verify-work-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: employeeSignInEmail, inviteCode: savedInviteCode || undefined }) }).then(payload => {
       if (!active) return;
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
-      if (payload.reward?.rewarded) setCoverageRewardMessage("You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.");
+      if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
@@ -379,19 +404,29 @@ export default function GoalReferrer() {
   }, [claimedRequest, employeeSignInEmail, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view]);
 
   const decide = async (approved: boolean) => {
-    if (!claimedRequest || deciding) return;
+    if (!claimedRequest || deciding || (approved && !vouch)) return;
     setDeciding(true); setInboxError("");
     try {
-      await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", message: message.trim() || undefined }) });
+      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", ...(approved ? { ethicsConfirmed: true } : {}), message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
+      if (approved) {
+        const confirmed = readConfirmedAcceptance(result);
+        if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
+        countConfirmedVouch(confirmed);
+      }
       setDecision(approved ? "approved" : "passed");
-    } catch (error) { setInboxError(error instanceof Error ? error.message : "We could not record this referral decision"); }
+    } catch (error) {
+      // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
+      const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
+      if (recovered) setDecision("approved");
+      else setInboxError(error instanceof Error ? error.message : "We could not record this referral decision");
+    }
     finally { setDeciding(false); }
   };
 
   if (decision) return <DecisionRecorded decision={decision} request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
-    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} onDecide={approved => { void decide(approved); }} />;
+    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={approved => { void decide(approved); }} />;
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">
@@ -406,34 +441,37 @@ export default function GoalReferrer() {
   const overviewAlert = isSignedIn && view === "overview" ? workEmailError || inboxError : "";
 
   const workspace = (() => {
-    if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
+    if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview nextHref={doorHref} />;
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
-    if (access.status === "unverified") return <GoalVerifyGate />;
+    if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
-    return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => setSignInOpen(true)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
+    return view === "setup" ? <GoalCapacityPanel isSignedIn getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview onPreviewAsks={() => go("/queue")} />;
   })();
 
   return (
     <main data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Kicker>REFERRER WORKSPACE</Kicker>
-          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">Open doors. On your terms.</h1>
-          <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Choose the requests you believe in. Keep your identity private until you accept.</p>
+      <div inert={dialogOpen ? true : undefined} aria-hidden={dialogOpen ? "true" : undefined}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <Kicker>REFERRAL DESK</Kicker>
+            <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
+            <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
+          </div>
+          {isSignedIn
+            ? <GoalButton ref={openerRef} variant="outline" onClick={() => setSetupStep(0)}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+            : <GoalButton variant="outline" asChild><Link href={doorHref}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>}
         </div>
-        <GoalButton variant="outline" onClick={() => { if (isSignedIn) setSetupStep(0); else setSignInOpen(true); }}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+          <GoalWorkspaceNav view={view} />
+          <Link href="/referrer/impact" className="g-hit inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+        </div>
+        {workspace}
+        {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
+        {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-        <GoalWorkspaceNav view={view} />
-        <Link href="/referrer/impact" className="inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
-      </div>
-      {workspace}
-      {coverageRewardMessage && view === "overview" ? <p role="status" className="mt-6 max-w-[640px] rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink-2">{coverageRewardMessage}</p> : null}
-      {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
-      {signInOpen && !isSignedIn && isLoaded !== false ? <GoalSignInDialog inviteCompany={inviteCompany || undefined} inviteCode={inviteCode || undefined} onClose={() => { setSignInOpen(false); setSignInDismissed(true); }} /> : null}
-      {setupStep !== null && isSignedIn ? <GoalSetupDialog initialStep={setupStep} onClose={() => setSetupStep(null)} /> : null}
+      {setupDialogOpen ? <GoalSetupDialog initialStep={setupStep ?? 0} access={access} onClose={() => setSetupStep(null)} /> : null}
     </main>
   );
 }

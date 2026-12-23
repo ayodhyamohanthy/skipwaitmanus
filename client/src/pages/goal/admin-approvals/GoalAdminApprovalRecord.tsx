@@ -13,9 +13,11 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { compactDateTime, formatAmount } from "@/lib/adminApproval";
+import { APPEAL_DECISION_LABELS } from "@shared/appeals";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
-import { ACCESS_MESSAGE, ADMIN_DECISION_MONEY_NOTE, adminSignInHref, approvalStatus, approvalTitle, decisionFailureCopy, decisionFailureDetail, decisionFailureOf, decisionLabel, ENROLLMENT_MONEY_NOTE, holdsDecision, isApprovalKind, isResolved, KIND_LABEL, loadApprovalRecord, postApprovalDecision, RECORD_LOAD_FALLBACK, referralCreditGuidance, statusAfter, tokenCountLine, type ApprovalDecision, type ApprovalItem, type DecisionFailure, type EmployerApplicationItem, type HistoryEvent } from "./approvalsData";
+import { ACCESS_MESSAGE, ADMIN_DECISION_MONEY_NOTE, adminSignInHref, approvalStatus, approvalTitle, decisionFailureCopy, decisionFailureDetail, decisionFailureOf, decisionLabel, ENROLLMENT_MONEY_NOTE, holdsDecision, isApprovalKind, isResolved, KIND_LABEL, loadApprovalRecord, postApprovalDecision, RECORD_LOAD_FALLBACK, referralCreditGuidance, requiresDecisionNote, statusAfter, tokenCountLine, type ApprovalDecision, type ApprovalItem, type DecisionFailure, type EmployerApplicationItem, type HistoryEvent } from "./approvalsData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide this approval." } as const;
 const BODY = "Read the record and its history, then approve or reject it. The decision and its note are recorded on the item's audit trail.";
@@ -50,8 +52,29 @@ function EmployerBlocks({ item }: { item: EmployerApplicationItem }) {
   );
 }
 
+function AppealBlocks({ item }: { item: Extract<ApprovalItem, { kind: "moderation_appeal" }> }) {
+  return (
+    <div className="grid gap-3">
+      <RecordBlock eyebrow="Enforcement decision" title={item.meta.decisionKind ? APPEAL_DECISION_LABELS[item.meta.decisionKind] : "Enforcement decision"}>
+        <p className="break-words">{item.meta.decisionReason || "No reason recorded"}</p>
+        <p className="mt-2">Issued {compactDateTime(item.meta.issuedAt ?? item.createdAt)} · appeal deadline {compactDateTime(item.meta.deadlineAt ?? item.createdAt)}</p>
+        {item.meta.reportId ? <p className="mt-1">Linked report #{item.meta.reportId}</p> : null}
+      </RecordBlock>
+      <RecordBlock eyebrow="The person's appeal" title={item.meta.userEmail || "Appellant"}>
+        <p className="break-words">{item.meta.statement || item.summary}</p>
+        <p className="mt-2">Submitted {compactDateTime(item.meta.submittedAt ?? item.createdAt)}</p>
+      </RecordBlock>
+      <RecordBlock eyebrow="What the answer does" title="One answer, emailed to the person">
+        <p>Approving overturns the decision; rejecting upholds it. The answer note is required and is emailed to the person once. Recording the answer does not by itself change the account&apos;s sign-in state.</p>
+        {item.meta.outcome ? <p className="mt-2">Outcome: {item.meta.outcome === "overturned" ? "Decision overturned" : "Decision upheld"} · Answer email: {item.meta.emailStatus === "sent" ? "sent" : item.meta.emailStatus === "failed" ? "failed to send — the person has not received the answer" : "not sent yet"}</p> : null}
+      </RecordBlock>
+    </div>
+  );
+}
+
 function RecordBlocks({ item }: { item: ApprovalItem }) {
   if (item.kind === "employer_application") return <EmployerBlocks item={item} />;
+  if (item.kind === "moderation_appeal") return <AppealBlocks item={item} />;
   const tokens = tokenCountLine(item.meta.tokenCount);
   if (item.kind === "referral_request") {
     const guidance = referralCreditGuidance(item);
@@ -133,6 +156,7 @@ function History({ events }: { events: HistoryEvent[] }) {
 }
 
 export default function GoalAdminApprovalRecord() {
+  useGoalPageTitle("adminApprovalRecord");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [match, params] = useRoute<{ kind: string; id: string }>("/admin/approvals/:kind/:id");
   const routeKind = match ? params.kind : "";
@@ -166,13 +190,14 @@ export default function GoalAdminApprovalRecord() {
 
   const decide = async (decision: ApprovalDecision) => {
     if (!item) return;
+    if (requiresDecisionNote(item.kind) && !note.trim()) { setDecisionError({ failure: "refused", detail: "Write the answer that will be emailed to the person." }); return; }
     setWorkingDecision(decision); setDecisionError(null);
     try {
       const payload = await postApprovalDecision(getToken, item.kind, item.id, { decision, note: note.trim() || undefined });
       const nextStatus = statusAfter(decision, payload.status);
       const now = new Date();
       setItem(current => current ? { ...current, status: nextStatus, meta: { ...current.meta, approvalNote: note.trim() || current.meta.approvalNote } } : current);
-      setEvents(current => [...current.filter(event => event.label !== decisionLabel(decision)), { id: `local-decision-${now.getTime()}`, label: decisionLabel(decision), actor: "You (administrator)", time: now, note: note.trim() || undefined }].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime()));
+      setEvents(current => [...current.filter(event => event.label !== decisionLabel(decision, item.kind)), { id: `local-decision-${now.getTime()}`, label: decisionLabel(decision, item.kind), actor: "You (administrator)", time: now, note: note.trim() || undefined }].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime()));
     } catch (resolveError) { setDecisionError({ failure: decisionFailureOf(resolveError), detail: decisionFailureDetail(resolveError) }); }
     finally { setWorkingDecision(null); }
   };
@@ -269,10 +294,10 @@ export default function GoalAdminApprovalRecord() {
           <RecordBlocks item={item} />
         </div>
         <div className="min-w-0 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1">
-          <GoalNextStep reason="Record a decision on this item. The note is optional and recorded on the item.">
+          <GoalNextStep reason={item.kind === "employer_application" ? "Record a decision on this item. The employer reads your note on their own page, so write it for them." : "Record a decision on this item. The note is optional and recorded on the item."}>
             {resolved ? <p className="mt-3"><GoalStatus status="withdrawn" label="Already resolved" /></p> : null}
-            <label htmlFor="decision-note" className="mt-3 block text-g-label text-g-ink">Decision note (optional, recorded on the item)</label>
-            <textarea id="decision-note" value={note} onChange={event => setNote(event.target.value)} placeholder="Operational context for the audit trail" rows={2}
+            <label htmlFor="decision-note" className="mt-3 block text-g-label text-g-ink">{requiresDecisionNote(item.kind) ? "Answer (required, emailed to the person)" : item.kind === "employer_application" ? "Note the employer reads on their page (optional)" : "Decision note (optional, recorded on the item)"}</label>
+            <textarea id="decision-note" value={note} onChange={event => setNote(event.target.value)} placeholder={item.kind === "employer_application" ? "What the employer will read if this application is turned down" : "Operational context for the audit trail"} rows={2}
               className="mt-2 block w-full resize-none rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
             {decisionError ? (
               <div role="alert" className="mt-3 border-l-2 border-g-crimson pl-3">
@@ -281,8 +306,8 @@ export default function GoalAdminApprovalRecord() {
               </div>
             ) : null}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <GoalButton variant="primary" busy={workingDecision === "approved"} busyLabel="Saving…" disabledReason={held ?? (working && workingDecision !== "approved" ? "A decision is being recorded" : undefined)} onClick={() => void decide("approved")}>Approve</GoalButton>
-              <GoalButton variant="ghost" className="text-g-crimson" busy={workingDecision === "rejected"} busyLabel="Saving…" disabledReason={held ?? (working && workingDecision !== "rejected" ? "A decision is being recorded" : undefined)} onClick={() => void decide("rejected")}>Reject</GoalButton>
+              <GoalButton variant="primary" busy={workingDecision === "approved"} busyLabel="Saving…" disabledReason={held ?? (working && workingDecision !== "approved" ? "A decision is being recorded" : undefined)} onClick={() => void decide("approved")}>{item.kind === "moderation_appeal" ? "Overturn decision" : "Approve"}</GoalButton>
+              <GoalButton variant="ghost" className="text-g-crimson" busy={workingDecision === "rejected"} busyLabel="Saving…" disabledReason={held ?? (working && workingDecision !== "rejected" ? "A decision is being recorded" : undefined)} onClick={() => void decide("rejected")}>{item.kind === "moderation_appeal" ? "Uphold decision" : "Reject"}</GoalButton>
             </div>
           </GoalNextStep>
         </div>

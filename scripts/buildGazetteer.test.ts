@@ -9,14 +9,16 @@ import { buildGazetteer, downloadSource, writeGazetteer } from "./build-gazettee
 const country = (code: string, name: string, id: number) => [code, code + "X", "001", "", name, "", "0", "1000000", "AS", "", "", "", "", "", "", "en", String(id), "", ""].join("\t");
 const city = (id: number, population = 100000, feature = "PPLA", lat = "12.97194") => [id, "Bengaluru", "Bengaluru", "Bangalore,ಬೆಂಗಳೂರು", lat, "77.59369", "P", feature, "IN", "", "19", "", "", "", population, "", "0", "Asia/Kolkata", "2026-01-01"].join("\t");
 const inputs = (cities = city(1277333)) => ({
-  "cities15000.zip": zipSync({ "cities15000.txt": strToU8(cities + "\n") }),
+  "cities15000.zip": zipSync({ "cities15000.txt": strToU8(cities + "\n") }, { mtime: new Date("2026-01-01T00:00:00Z") }),
   "admin1CodesASCII.txt": strToU8("IN.19\tKarnataka\tKarnataka\t1267701\n"),
   "countryInfo.txt": strToU8("# public source\n" + country("IN", "India", 1269750) + "\n"),
 });
 const dirs: string[] = [];
-afterEach(() => { vi.unstubAllGlobals(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 it("builds a versioned hierarchy deterministically and drops small cities and neighbourhoods", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
   const rows = [city(1277333), city(10, 15000), city(11, 100000, "PPLX"), city(12, 200, "PPLC")];
   const result = buildGazetteer(inputs(rows.join("\n")));
   expect(result.version).toBe(1);
@@ -27,6 +29,7 @@ it("builds a versioned hierarchy deterministically and drops small cities and ne
   expect(result.places.find(place => place.id === 1277333)).toMatchObject({ aliases: ["Bangalore", "ಬೆಂಗಳೂರು"], regionCode: "IN.19", latitude: 12.97, longitude: 77.59, featureCode: "PPLA" });
   const reordered = buildGazetteer(inputs([...rows].reverse().join("\n")));
   expect(reordered.places).toEqual(result.places);
+  vi.setSystemTime(new Date("2026-01-01T00:00:02Z"));
   expect(buildGazetteer(inputs(rows.join("\n")))).toEqual(result);
 });
 

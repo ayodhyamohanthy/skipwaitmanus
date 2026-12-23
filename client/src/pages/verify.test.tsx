@@ -50,6 +50,7 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
 async function reachCodeStep(email = "name@wipro.com") {
   renderVerify();
   await screen.findAllByRole("radio");
+  fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
   fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
   fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: email } });
   fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
@@ -100,6 +101,10 @@ describe("Verify work email", () => {
     release?.();
     const radios = await screen.findAllByRole("radio");
     expect(radios.map(radio => radio.textContent)).toEqual(["SWskipwait.me@skipwait.me", "WWipro@wipro.com", "NNeutrinos@neutrinos.com", "TTCS@tcs.com", "MMerkle@merkle.com"]);
+    for (const radio of radios) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Pick your company first")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     expect(screen.getByRole("radio", { name: /Wipro/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
   });
@@ -118,6 +123,7 @@ describe("Verify work email", () => {
     stubApi({ send: [ok({ sent: true })], directory: [ok(directoryWith({ wipro: ["wipro.com", "wipro.co.in"] }))] });
     renderVerify();
     await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.in" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
@@ -156,7 +162,7 @@ describe("Verify work email", () => {
     expect(calls.map(call => call.path).slice(0, 3)).toEqual(["/api/work-email/otp/send", "/api/work-email/otp/verify", "/api/company-referrals/verify-work-email"]);
     expect(calls[2]?.body).toEqual({ email: "name@wipro.com", receipt: "receipt-1" });
     expect(screen.getByText("Someone at Wipro")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Set up referring/ }).getAttribute("href")).toBe("/referrer-setup");
+    expect((await screen.findByRole("link", { name: /Set up referring/ })).getAttribute("href")).toBe("/referrer-setup");
     // No handle yet: the profile link lands on the handle field. No saved function: no suffix.
     await waitFor(() => expect(calls.some(call => call.path === "/api/profile/me")).toBe(true));
     expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/profile?focus=handle");
@@ -232,6 +238,7 @@ describe("Verify work email", () => {
     stubApi({ send: [reply(429, { error: "Too many code requests. Wait before trying again.", retryAfterSeconds: 600 })] });
     renderVerify();
     await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
@@ -243,6 +250,7 @@ describe("Verify work email", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => { if (url === "/api/companies") return asResponse(ok(DIRECTORY)); throw new TypeError("Failed to fetch"); }));
     renderVerify();
     await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
@@ -254,6 +262,7 @@ describe("Verify work email", () => {
     const calls = stubApi({ send: [ok({ sent: true }), reply(429, { error: "Too many code requests. Wait before trying again." })] });
     renderVerify();
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));

@@ -4,9 +4,9 @@
 //
 // Read-only and keyless. Every read goes through the shared career reader (server/jobSources/careerRead.ts):
 // robots.txt honoured (crawl delays over one second refused), one request per second per host, the named
-// "skipwait.me job catalog" user agent with its contact URL, no redirects, byte caps, and a host that answers
-// 429 or 403 is left alone for an hour (D-452 (4)). At most DETECT_PAGE_READS pages plus JOB_PAGES_MAX job
-// pages per company, inside CAREERS_SITE_DEADLINE_MS. Detected SmartRecruiters, BambooHR, Rippling, Workday,
+// "skipwait.me job catalog" user agent with its contact URL, at most three guarded same-site redirects,
+// byte caps, and a host that answers 429 or 403 is left alone for an hour (D-452 (4)). At most DETECT_PAGE_READS
+// pages plus JOB_PAGES_MAX job pages per company, inside CAREERS_SITE_DEADLINE_MS. Detected SmartRecruiters, BambooHR, Rippling, Workday,
 // iCIMS, JazzHR and Breezy boards are only linked, never read (D-452 (5), careersSiteDetect.ts ATS_NOT_READ).
 //
 // Cached per company domain (careers page, provider, slug, when checked), so a later page view reads the
@@ -21,6 +21,7 @@ import type { GuardedFetchFailure, GuardedFetchResult, GuardedTextResult } from 
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
+import { nothingToReadHere } from "./jobSources/officialCareers";
 import {
   careersLinksOf, careersPathCandidates, detectAts, pickDetection, readsAsCareersPage, registrable, robotsSitemaps,
   sitemapCareersPage, sitemapLocs, type AtsDetection, type PickedBoard,
@@ -55,6 +56,12 @@ export type CareersSite = {
   /** A complete list read from the company's own job pages, when no board is readable. */
   schemaJobs: NormalizedCatalogJob[] | null;
   checkedAt: number;
+  /**
+   * JOBS-careers-page-detail (owner, 22 Dec 2026): why a site produced no jobs, in one sentence.
+   * Without it the only thing a caller could say was "http_error", which is how a real careers page
+   * (career.spendesk.com, 10 open roles) read as an unreadable board with nothing to diagnose.
+   */
+  detail?: string;
 };
 export type CareersSiteDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number };
 
@@ -62,6 +69,8 @@ export type CareersSiteDeps = { io?: BoardIo; now?: () => number; deadlineMs?: n
 export const CAREERS_SITE_HOST_BACKOFF_MS = 60 * 60 * 1000;
 const HOST_BACKOFF_MAX = 5_000;
 const backedOff = new Map<string, { until: number; status: number }>();
+/** D-500: origins whose own robots.txt refused our crawler (401/403/410/451 or a refused redirect), held while fresh. */
+const robotsRefusedUntil = new Map<string, number>();
 
 /**
  * Backs off a host that throttles (429) or refuses (403) us: for CAREERS_SITE_HOST_BACKOFF_MS its reads answer
@@ -108,8 +117,12 @@ export function memoIo(io: BoardIo): BoardIo {
   return { text: (url, host) => once(texts, url, () => io.text(url, host)), json: (url, host) => once(jsons, url, () => io.json(url, host)), leverPace: io.leverPace };
 }
 
-const transientRead = (result: { ok: false; reason: string; status?: number }) =>
-  result.reason === "network_error" || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429));
+// A byte cap or host refusal leaves the page unread, never proof that no careers page exists.
+// D-500/D-834: a redirect to another domain is nothing to read here (matching nothingToReadHere), not a failed read.
+// D-991: a 403 refusal is nothing to read here too (D-452 (4), matching nothingToReadHere), not a failed read.
+const transientRead = (result: GuardedFetchFailure) =>
+  result.reason === "network_error" || result.reason === "over_cap"
+  || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429));
 const unique = (urls: string[]) => Array.from(new Set(urls));
 function mergeDetections(found: AtsDetection[]): AtsDetection[] {
   const merged = new Map<string, AtsDetection>();
@@ -124,19 +137,54 @@ function mergeDetections(found: AtsDetection[]): AtsDetection[] {
 
 /** One check of a company's official site. Never throws. */
 export async function detectCareersSite(company: DiscoveredCompanyRef, deps: CareersSiteDeps = {}): Promise<CareersSite> {
-  const io = memoIo(backoffIo(deps.io ?? careerIo, deps.now ?? Date.now));
   const nowMs = (deps.now ?? Date.now)();
+  const robotsFailures = new WeakSet<object>();
+  const definitiveRobotsFailure = (result: { reason: string; status?: number }) =>
+    nothingToReadHere(result) && !(result.reason === "http_error" && result.status === 404);
+  const robotsRefused = (origin: string) => {
+    const until = robotsRefusedUntil.get(origin);
+    if (until === undefined) return false;
+    if (until > nowMs) return true;
+    robotsRefusedUntil.delete(origin);
+    return false;
+  };
+  const observeRobots = (base: BoardIo): BoardIo => ({
+    text: async (url, host) => {
+      const result = await base.text(url, host);
+      const parsed = new URL(url);
+      if (!result.ok && parsed.pathname === "/robots.txt" && definitiveRobotsFailure(result)) {
+        robotsFailures.add(result);
+        robotsRefusedUntil.delete(parsed.origin);
+        robotsRefusedUntil.set(parsed.origin, nowMs + CAREERS_SITE_HOST_BACKOFF_MS);
+        while (robotsRefusedUntil.size > HOST_BACKOFF_MAX) {
+          const oldest = robotsRefusedUntil.keys().next().value;
+          if (oldest === undefined) break;
+          robotsRefusedUntil.delete(oldest);
+        }
+      }
+      return result;
+    },
+    json: (url, host) => base.json(url, host),
+    leverPace: base.leverPace,
+  });
+  const io = memoIo(backoffIo(observeRobots(deps.io ?? careerIo), deps.now ?? Date.now));
   const deadlineAt = Date.now() + (deps.deadlineMs ?? CAREERS_SITE_DEADLINE_MS);
   const domain = registrable(company.domain) || company.domain;
   let reads = 0;
   let transient = false;
-  const read = async (url: string): Promise<string | null> => {
+  const read = async (url: string): Promise<{ text: string; url: string } | null> => {
     if (reads >= DETECT_PAGE_READS) return null;
     if (Date.now() >= deadlineAt) { transient = true; return null; }
     reads += 1;
     try {
       const page = await permittedCareerRead(io, url, "text");
-      if (page.ok) return "text" in page ? page.text : null;
+      if (page.ok) {
+        if (!("text" in page)) return null;
+        const finalUrl = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;
+        return { text: page.text, url: finalUrl };
+      }
+      // D-500: robots.txt refusing our crawler or redirecting away is nothing to read here, not a failed read.
+      if (robotsFailures.has(page) || (definitiveRobotsFailure(page) && robotsRefused(new URL(url).origin))) return null;
       if (transientRead(page)) transient = true;
     } catch { transient = true; }
     return null;
@@ -146,8 +194,8 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   let homeUrl: string | null = null;
   let home: string | null = null;
   for (const url of unique([`https://${company.domain}/`, `https://www.${company.domain.replace(/^www\./, "")}/`])) {
-    home = await read(url);
-    if (home !== null) { homeUrl = url; break; }
+    const page = await read(url);
+    if (page !== null) { home = page.text; homeUrl = page.url; break; }
   }
   const detections: AtsDetection[] = home && homeUrl ? detectAts(home, homeUrl) : [];
   const board = () => pickDetection(mergeDetections(detections), company);
@@ -159,15 +207,15 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   const take = (html: string, url: string) => { detections.push(...detectAts(html, url)); };
   const linked = home && homeUrl ? careersLinksOf(home, homeUrl, domain) : [];
   for (const url of unique([...linked, ...careersPathCandidates(company.domain.replace(/^www\./, ""))])) {
-    const html = await read(url);
-    if (html === null) continue;
-    if (!linked.includes(url) && !detectAts(html, url).length && !readsAsCareersPage(html)) continue;
-    careersUrl = url;
-    take(html, url);
+    const page = await read(url);
+    if (page === null) continue;
+    if (!linked.includes(url) && !detectAts(page.text, page.url).length && !readsAsCareersPage(page.text)) continue;
+    careersUrl = page.url;
+    take(page.text, page.url);
     if (!board()?.readable) {
-      const deeper = careersLinksOf(html, url, domain).find(link => link !== url && link !== homeUrl);
+      const deeper = careersLinksOf(page.text, page.url, domain).find(link => link !== page.url && link !== homeUrl);
       const more = deeper ? await read(deeper) : null;
-      if (deeper && more !== null) take(more, deeper);
+      if (more !== null) take(more.text, more.url);
     }
     break;
   }
@@ -183,7 +231,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
     const listed = robots?.ok ? robotsSitemaps(robots.text, domain) : [];
     const first = await read(listed[0] ?? `${origin}/sitemap.xml`);
     if (first !== null) {
-      const top = sitemapLocs(first, domain);
+      const top = sitemapLocs(first.text, domain);
       if (top.kind === "urls") { sitemapUrls = top.urls; sitemapWhole = true; }
       else {
         const jobMaps = top.urls.filter(url => /career|job|vacanc|position|stellen/i.test(url));
@@ -191,7 +239,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
         let readAll = (jobMaps.length || top.urls.length) <= SITEMAPS_MAX;
         for (const url of nested) {
           const xml = await read(url);
-          const inner = xml === null ? null : sitemapLocs(xml, domain);
+          const inner = xml === null ? null : sitemapLocs(xml.text, domain);
           if (!inner || inner.kind === "index") { readAll = false; continue; }
           sitemapUrls.push(...inner.urls.slice(0, 50_000 - sitemapUrls.length));
         }
@@ -199,8 +247,8 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
       }
     }
     const root = careersUrl ? null : sitemapCareersPage(sitemapUrls);
-    const html = root ? await read(root) : null;
-    if (root && html !== null) { careersUrl = root; take(html, root); }
+    const page = root ? await read(root) : null;
+    if (page !== null) { careersUrl = page.url; take(page.text, page.url); }
   }
 
   // 4. The board the official pages prove; a homepage that links its board directly makes that board its careers page.
@@ -212,16 +260,29 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   //    careers page itself is read by the official-careers probe (server/jobSources/officialCareers.ts).
   let schemaJobs: NormalizedCatalogJob[] | null = null;
   let harvestUnsure = false;
+  let detail: string | undefined;
   if (careersUrl && !picked?.readable && sitemapWhole) {
-    const harvest = await readJsonLdJobs(io, jobPageCandidates(sitemapUrls, domain), company, { nowMs, deadlineAt });
+    const candidates = jobPageCandidates(sitemapUrls, domain);
+    const harvest = await readJsonLdJobs(io, candidates, company, { nowMs, deadlineAt });
     if (harvest.status === "complete" && harvest.jobs.length) schemaJobs = harvest.jobs;
     // A job page that could not be read now (not refused, not malformed) may list jobs: check again later.
     harvestUnsure = harvest.status === "incomplete" && !["robots", "invalid_page", "over_cap"].includes(harvest.reason);
+    if (!schemaJobs) {
+      if (!candidates.length) detail = `the careers page at ${careersUrl} was found and its sitemap read in full, but the sitemap lists no job pages, so there was no JobPosting data to read and no board to read instead`;
+      else if (harvest.status === "incomplete") detail = `the careers page at ${careersUrl} was found, but its job pages could not all be read now (${harvest.reason}), so a partial list cannot be published`;
+      else detail = `the careers page at ${careersUrl} was found and ${candidates.length} job page(s) were read, but none carried schema.org JobPosting data and the site has no readable board`;
+    }
+  } else if (careersUrl && !picked?.readable) {
+    detail = `the careers page at ${careersUrl} was found, but the site's sitemap could not be read in full, so its job pages are not a whole list`;
+  } else if (!careersUrl) {
+    detail = transient
+      ? `no careers page was named by ${domain} and a read failed, so this is a retry rather than an empty site`
+      : `${domain} names no careers page on its own site and has no board on it`;
   }
 
   const found = careersUrl !== null || picked !== null;
   const state = found ? (harvestUnsure ? "degraded" : "found") : transient ? "degraded" : "none";
-  return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs };
+  return { domain, state, careersUrl, board: picked, schemaJobs, checkedAt: nowMs, ...(detail ? { detail } : {}) };
 }
 
 type Entry = { site: CareersSite; company: DiscoveredCompanyRef; viewedAt: number };
@@ -230,7 +291,7 @@ const inflight = new Map<string, Promise<CareersSite>>();
 let active = 0;
 
 /** Test hook: forget every cached check. */
-export function resetCareersSiteCache(): void { cache.clear(); inflight.clear(); active = 0; backedOff.clear(); }
+export function resetCareersSiteCache(): void { cache.clear(); inflight.clear(); active = 0; backedOff.clear(); robotsRefusedUntil.clear(); }
 
 const keyOf = (company: DiscoveredCompanyRef) => registrable(company.domain) || company.domain.toLowerCase();
 function remember(company: DiscoveredCompanyRef, site: CareersSite, viewedAt: number): void {

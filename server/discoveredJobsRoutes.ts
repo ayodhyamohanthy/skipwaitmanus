@@ -15,6 +15,7 @@ import {
 } from "../shared/discoveredJobs";
 import { lookupDiscoveredCompanyJobs, type HeldBoard } from "./discoveredCompanyJobs";
 import { facetsOf, pageOf } from "./discoveredJobsPage";
+import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
@@ -22,6 +23,7 @@ export type DiscoveredJobsRouteDeps = {
   lookup?: (company: DiscoveredCompanyRef) => Promise<HeldBoard>;
   enabled?: boolean;
   now?: () => number;
+  places?: () => Promise<JobPlaceResolver>;
 };
 
 const WINDOW_MS = 60_000;
@@ -60,13 +62,20 @@ export function registerDiscoveredJobsRoutes(app: Express, deps: DiscoveredJobsR
       const { name, domain, offset, ...filters } = parsed.data;
       const held = await lookup({ name, domain });
       const listed = held.state === "listed";
+      let page: ReturnType<typeof pageOf> = { jobs: [], offset: 0, nextOffset: null, matched: 0 };
+      let facets: DiscoveredJobsResponse["facets"] = EMPTY_DISCOVERED_FACETS;
+      if (listed) {
+        const places = await (deps.places ?? loadJobPlaceResolver)();
+        page = pageOf(held.jobs, filters, offset ?? 0, at, places);
+        facets = facetsOf(held.jobs, places);
+      }
       const body: DiscoveredJobsResponse = {
         state: held.state,
         company: held.company,
         source: held.source,
-        ...(listed ? pageOf(held.jobs, filters, offset ?? 0, at) : { jobs: [], offset: 0, nextOffset: null, matched: 0 }),
+        ...page,
         total: held.total,
-        facets: listed ? facetsOf(held.jobs) : EMPTY_DISCOVERED_FACETS,
+        facets,
         checkedAt: held.checkedAt,
       };
       res.set("Cache-Control", held.state === "degraded" ? "private, no-store" : "public, max-age=300").json(body);

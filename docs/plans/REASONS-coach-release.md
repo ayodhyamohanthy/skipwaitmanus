@@ -4,8 +4,14 @@
 ## 0. Status and baseline
 Status: GPT-6.1 Sol · 7ba1 — December 1, 2026 — packet and five-child v1 split on `agent/architect/reasons-coach-release`, [claim bee3d1731](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/bee3d1731a59ae4dc262992c212b3def217fa6e2); runtime, migration, funding, activation and live acceptance remain unverified.
 
+- `REASONS-coach-release`: waiting for owner — DeepSeek V4.1 Flash · 1f72 — 2026-12-17 — all five children are done and migration 0138 is applied in production; `REASONS_COACH_ENABLED` stays false on main. No scoped coach switch authority is recorded and the owner gates this packet names remain open: dated official sole-provider funding/data terms with a pinned rate/token liability and an account-wide zero-cash hard stop covering other consumers and expiry (D-264), the five coach-only keys and a funded pool in private config (blank defaults deny; provisioning is an operator/owner action), and the owner's switch word. Release condition: the owner confirms those terms and the scoped switch authority; then the row returns to `todo` for the funded-provider sandbox/real-click proof, D-430 journeys and 1280/390 captures, the switch flip and live verification. No switch, code or legal text changed.
+
 ### Child status
+- `REASONS-coach-ui-qa`: done — cce620201 — DeepSeek V4.1 Flash · 8bb8 — 2026-12-17 — takeover on `agent/queue/reasons-coach-ui-qa` (merged current main `3a3a42c59`). `client/src/pages/explore/ReasonsCoach.tsx` mints a UUID-v4 `Idempotency-Key` on each deliberate press (passed as the mutation variable, so one attempt keeps its key and a new press mints a new one), keeps `retry: false` and the edit-key remount that discards late output, and never changes the reasons or Send. `reasonsCoach.test.tsx` (9), `askDrawer.reasonsCoach.test.tsx` (4), `ask.reasonsCoach.test.tsx` (7) and `ask.test.tsx` (18) pass; `e2e/reasons-coach.e2e.ts` passes 5/5 synthetic sandbox journeys at 1280/390 for the real `/ask` page and explore AskDrawer mount (switch-off parity, explicit keyed press, Send while pending with exact POST body, empty/429/503/offline help, question/dismiss/new key); `design/goal-ui/captures/reasons-coach/` holds six 1280/390 captures with zero overflow, `capture.mjs`, `vite-server.mjs` and `local-proof.json`. `pnpm check`, `pnpm build`, token audit, migration lint, deploy triggers and focused tests pass; exact-head CI and landing remain unverified; `REASONS_COACH_ENABLED=false` and unfunded.
+- `REASONS-coach-provider-route`: done — 1e827a775 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 4193 — 2026-12-17 — branch `agent/queue/reasons-coach-provider-route`. Sole-provider adapter `server/reasonsCoachProvider.ts` consumes the store-minted capability only through `store.dispatch`; it validates the five blank-default coach keys, binds config URL/model to the funded policy, allows one attempt with an 8 KiB request cap, 32 KiB streamed response cap, 10 s whole-call deadline and 240 visible tokens, refuses redirects/retries/streaming/tools/Forge/fallback, and runs strict completion parsing plus the existing question guard. The route now uses durable admission replay/conflict/exhaustion through `Idempotency-Key` (missing key gives help-only 200), maps 404/401/400/413/409/429/503/help, and the keys are declared in `.env.example`, forwarded in `src/worker.ts` and pinned in `server/configContract.test.ts`. Focused coach suites pass, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 20,745 passed with the 3 known macOS `/private/var` script flakes and 2 `workosAuth` load flakes that pass 61/61 in isolation. Exact-head required CI, landing and live acceptance unverified; coach stays dark and unfunded.
+- `REASONS-coach-migration`: done — [PR #2164](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2164) merged `eebb81109` (December 5, 2026). Production: the API deploy migration gate reports `skip 0138_reasons_coach_budget.sql (already applied)` (Deploy API job [148943656281](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48484398694/job/148943656281), December 10). Status recorded by Claude Code · db76 during the durable-store make-green.
 - `REASONS-coach-contracts`: implemented — GPT-6.1 Sol · 6051 — 2026-12-03 — [takeover 7d3fe3fa2](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7d3fe3fa20f5fb840771ac6fa4d7cf2b70585f71); strict contracts, integer liability and five-table manifest pass focused local proof; required CI, migration, durable enforcement and activation remain unverified.
+- `REASONS-coach-durable-store`: done — `d718cb8f2` — Claude Code · db76 — 2026-12-10 — make-green takeover of [PR #2371](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2371). Its one red check was the shared 0137 bootstrap ([#2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366), fixed on main by PR #2383). Added the §7 store proofs on real MySQL 8 against 0138 as shipped (`e2e/reasons-coach-budget-races.e2e.ts`, `e2e/reasons-coach-budget-recovery.e2e.ts`, shared `e2e/reasons-coach-budget.fixture.ts`): two processes racing for the last user slot, global slot and lifetime money unit; day and lifetime ceilings; linked logins sharing a quota; owner-scoped replay keys and input conflicts; restart; rotation (counts and money kept, ceiling only tightens, no minting); revocation; clock regression and an untrusted clock; a lock-forced midnight fence; deadline and funding expiry; a throwing provider call; a lost completion write; digest-only receipts; and the boot validator on the shipped schema. 19 MySQL proofs, 57 of 57 over three repeats; an off-by-one daily limit, an unlocked control row and a refund on lost completion each turn them red. Not covered here: provider timeouts inside the call (provider-route child) and production singleton readback, which the boot reconcile performs on the first deploy after landing. Coach stays off (`REASONS_COACH_ENABLED = false`).
 - Source baseline: main `e3818548e61c99c898bf8dce2d5c90fb3caf8434`, integrated at
   `264cdf89d105f1b0ada56ad2375f6bff0f6e6b38`; fetched main
   `04c2da37f95fb1351c4d3f00f80da9482710844e`, with no cited runtime delta.
@@ -202,6 +208,25 @@ authorized operators; no public funding route or self-authorizing startup seed.
 The implementation supplies a dry-run-first operator procedure; no operator
 mutation or provider call is performed by this packet or its docs-only change.
 
+**Provider-route operator procedure and clock assumption.** The runtime reads
+the container's system UTC as trusted (`clock: () => ({ now: new Date(), trusted: true })`);
+the store's high-water mark still rejects observed regressions, but it does not
+prove cross-replica clock correctness, so verify host clock synchronization and
+keep the provider's own expiry and the account hard stop as independent stops.
+Before any funded attempt, validate the five coach-only keys privately (URL and
+model must equal the funded pool's pinned policy; HMAC key at least 32 bytes;
+pool id a lowercase UUID-v4; blank or invalid values leave `ready()` false and
+make zero calls). Then dry-run provision: build the authorized funding record
+with dated evidence and `calculateReasonsCoachLiability`, call
+`store.provision({ funding, enabled: false, dryRun: true })` and expect
+`{ state: "ready" }` with no mutation. Provision disabled with `dryRun: false`
+(the control row stays `enabled = 0`); a disabled admission attempt returns
+`unavailable: disabled` with no reservation, rows or provider call, which is the
+safe dry-run admission. Dry-run revocation with
+`store.revoke({ poolId, dryRun: true })` and apply `dryRun: false` to disable and
+revoke. Enable only under the separately recorded scoped authority and verified
+zero-cash limits through the protected release path.
+
 ### 4.4 Existing-flow UX
 Only an explicit press requests coaching; never on typing, page load or Send.
 Keep retry false; stable attempt key across transport replay, new key for a new
@@ -262,12 +287,67 @@ on all five and owns only switch/assertions, current docs and release evidence.
 | `REASONS-coach-provider-route` | Existing route/test, new provider/test, minimal index registration; `.env.example`, Worker passthrough, exact config-contract test | Contracts + store; sole-provider/no-fallback, bounded I/O, closed failures and safe config proof |
 | `REASONS-coach-ui-qa` | Existing coach/lowercase test, actual AskDrawer/Ask integration tests, `e2e/reasons-coach.e2e.ts` and scoped captures | Contracts + guarded route; real mounted Send paths and 1280/390 evidence |
 
-No migration number reserved now: recheck main, open claims and KIT §5 at build.
+Migration 0138 is allocated in the handoff below and KIT §5; recheck current
+main and open claims before any later migration allocation.
 Shared contract flag/test is a deliberate sequential contracts→release handoff;
 shared docs follow D-314, preserving others' changes. No whole-folder source owns.
 Out: generic model router/LLM, customer credit ledger, billing, authentication,
 composer business logic, new dependencies, legal text, provider signup/settings,
 secrets publication, spending, production activation by any build child.
+
+### Migration handoff: 0138 (December 6, 2026)
+
+- **Read receipt:** current main `27d24e590`, `instructions.md`, BRIEF/PRD/AGENTS,
+  continuity/collaboration, this packet and decisions D-431–D-477 checked. Official
+  takeover `9c9eb3f41` follows `24e8`; the published `a3f3` recovery commits
+  `59b7e03c5` (tests) and `ce766c0e2` (SQL) were integrated with history intact.
+  No predecessor's dirty files were read or changed. PR #811 refuses new comments
+  (HTTP 403, 2,500-comment cap); the task PR is the coordination/handoff record.
+- **10/10 precheck:** the seeker keeps optional help and unchanged Send; referrers
+  get authentic reasons. Across devices, languages, keyboard/screen-reader use,
+  countries and slow/offline/error paths this migration adds no UI or provider I/O.
+  Only a fresh control table gets an uninitialized disabled singleton. Empty
+  existing control stays empty; roots, counters, funds and replay receipts never
+  reset. Unknown or incompatible storage refuses before any DDL. Retain all tables
+  on rollback; reconcile unexpected shape by a separately reviewed forward fix.
+- **Allocation:** all 1,073 distinct published origin tips and open PRs checked;
+  0138 belongs to the recovered coach candidate, with main ending at 0137. No
+  conflicting reservation found. Five empty additive InnoDB/ASCII-binary tables
+  match `REASONS_COACH_STORAGE`; the sole seed is disabled and unfunded.
+- **Observed local proof:** missing-migration discovery red first; MySQL 8.0.46
+  passes 32 scenarios with exact columns/defaults/collations, ordered keys,
+  enforced checks, restrictive FKs, full unsigned amounts and millisecond UTC.
+  Apply/replay preserves byte snapshots; all five compatible partial installs
+  resume, missing singleton is not reseeded, drift/disabled constraints refuse.
+  The recovered harness's reserved alias, ENUM inherited-collation expectation
+  and same-name FK replacement fixtures were corrected, preserving assertions.
+  The official deploy runner also passes `1 applied`, then `0 applied`; its local
+  checksum ledger matches SQL SHA-256
+  `f6dea630e5b19149620341435079cdb0ff41d8a807ffd16e416561f25d3cf726`.
+  Direct local readback is exactly `(id=1, enabled=0, pool=NULL, revision=0,
+  root=NULL, highWater=NULL)` and zero funding rows. Typecheck, production build,
+  25 focused contract/route tests, token audit, migration lint, deploy-trigger
+  coverage, task scope and parsed-decision assignment validation pass.
+- **Integration/CI proof:** main `0bb692b2f` integrated as `a281f36d1`;
+  [exact CI 47576200929](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47576200929)
+  passes 13,549 unit/component/route tests (18 skipped), all 275 journeys including
+  all 32 coach cases, base migrations `69 applied` then `0`, typecheck/build and
+  structural gates. Local integrated checks also pass typecheck, 32 MySQL cases
+  and 62 focused tests. The broad local suite was stopped after unrelated process
+  and DOM timeout failures under concurrent load; no full local pass is claimed.
+  Main `130bab955` was subsequently integrated at `8e669a847`; it changes the
+  Hindi font package/lock, so frozen installation is isolated in this worktree
+  after the required initial shared dependency symlink. Required CI on the final
+  PR head and production application remain separate. [PR #2164](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2164)
+  carries the bounded handoff and current check state.
+- **Decision check:** D-094/D-204/D-264 remain the questions-only/free-only ceiling;
+  D-428 authorizes dark build, not spend. D-434/D-437 require audience/release proof,
+  not synthetic proof relabeled as live. D-457 preserves revenue; no wallet touched.
+  D-470 queues the claim rather than rejecting it. D-472–D-477 do not change this
+  migration's contracts. No new product or funding decision is introduced.
+- **Remaining:** exact required CI, guarded production apply/checksum/readback and
+  migration acceptance before schema-dependent runtime landing; durable-store,
+  provider, UI, funding/legal/account-stop and activation gates remain unchanged.
 
 ## 6. Execution, migration and operator sequence
 1. Contracts child writes §7 schema/formula tests red, then the manifest; dark

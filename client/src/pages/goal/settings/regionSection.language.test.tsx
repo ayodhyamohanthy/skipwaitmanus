@@ -27,12 +27,14 @@ const sectionText = (container: HTMLElement) => (container.textContent ?? "").re
 beforeEach(() => { visible.list = []; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("Goal Region section while English is the only visible language (C6)", () => {
-  it("states that English is available today and that only currency follows the device", () => {
+describe("Goal Region section with the reviewed but untranslated registry (en, es, pt)", () => {
+  it("hides the switch and says English is the language available today", () => {
     const { container } = render(<RegionSection />);
     const text = sectionText(container);
     expect(text).toContain("English is the language available today");
     expect(text).toContain("Currency follows this device");
+    expect(text).not.toContain("Language follows your choice");
+    expect(container.querySelector('select[aria-label="Language"]')).toBeNull();
   });
 
   it("does not restore the old device-language claim, a choice promise, or a future-language promise", () => {
@@ -43,10 +45,11 @@ describe("Goal Region section while English is the only visible language (C6)", 
     expect(text).not.toMatch(/coming|soon|more languages/i);
   });
 
-  it("shows the static English field and hides the picker", () => {
+  it("offers no untranslated language options", () => {
     const { container } = render(<RegionSection />);
-    expect(sectionText(container)).toContain("English");
     expect(container.querySelector('select[aria-label="Language"]')).toBeNull();
+    expect(container.textContent ?? "").not.toMatch(/español|Português/);
+    expect(container.textContent ?? "").toContain("English");
   });
 });
 

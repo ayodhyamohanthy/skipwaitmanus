@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // MOBILE-both-prompt (D-414 (2), packet docs/plans/MOBILE-app-flow.md): the "Where do you work now?" sheet.
-// 1. The contract (shared/bothRolesPrompt.ts): the switch ships off, the packet's words verbatim, the read's edges.
+// 1. The contract (shared/bothRolesPrompt.ts): the switch ships on (false is the rollback), the packet's words verbatim, the read's edges.
 // 2. The sheet: dialog semantics, "Not now" and Escape, the personal-inbox refusal, and the verification through the
 //    existing in-portal work-email routes (D-057) only - never the standalone referrer code login.
 // 3. The mount: only in the composer's sent state, only with the switch on and the server's yes, at most once.
 import React from "react";
+import { setTimeout as delay } from "node:timers/promises";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,9 +62,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the contract (shared/bothRolesPrompt.ts)", () => {
-  it("ships the switch off", async () => {
+  it("ships the switch on (MOBILE-both-prompt-release, D-538); false is the rollback", async () => {
     const actual = await vi.importActual<typeof import("@shared/bothRolesPrompt")>("@shared/bothRolesPrompt");
-    expect(actual.BOTH_ROLES_PROMPT).toBe(false);
+    expect(actual.BOTH_ROLES_PROMPT).toBe(true);
   });
 
   it("carries the packet's words verbatim", () => {
@@ -374,7 +375,8 @@ function pageStub(prompt: (requestId: number) => Reply) {
 
 async function sendFirstRequest() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
-  fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
+  const row = await screen.findByTestId("goal-company-wipro");
+  fireEvent.click(within(row).getByRole("link", { name: /^Wipro / }));
   await sendFromDrawer();
 }
 async function sendFromDrawer() {
@@ -423,7 +425,8 @@ describe("the mount (the composer's sent state)", () => {
     // (it is no longer the person's first request), so nothing needs a stored dismissal to stay closed.
     const active = await screen.findByTestId("goal-drawer");
     fireEvent.click(within(active).getByRole("button", { name: "New request" }));
-    fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
+    const row = await screen.findByTestId("goal-company-wipro");
+    fireEvent.click(within(row).getByRole("link", { name: /^Wipro / }));
     await sendFromDrawer();
     await new Promise(resolve => setTimeout(resolve, 20));
     // The composer keeps the optional prompt settled for its lifetime; a new
@@ -445,15 +448,14 @@ describe("the mount (the composer's sent state)", () => {
     expect(track).toHaveBeenCalledWith(BOTH_ROLES_EVENTS.dismissed);
   });
 
-  it("never shows when the server says no: a verified work email, a later request, or a failed read", async () => {
-    flags.bothRoles = true;
-    for (const reply of [{ status: 200, body: { show: false } }, { status: 500, body: { error: "x" } }, "offline"] as Reply[]) {
+  it.each<Reply>([{ status: 200, body: { show: false } }, { status: 500, body: { error: "x" } }, "offline"])(
+    "never shows when the server says no or the read fails: %j", async reply => {
+      flags.bothRoles = true;
       const fetchMock = pageStub(() => reply);
       await sendFirstRequest();
       await waitFor(() => expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_PATH)).toHaveLength(1));
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await delay(20);
       expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
-      cleanup();
-    }
-  });
+    },
+  );
 });

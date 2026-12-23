@@ -1,9 +1,12 @@
 // BANDED-ui: the bottom of one plan card on /plans, from the server's offer.
 // Off (or no offer wired): the honest not-on-sale state, never a button.
-// On sale: Buy (hosted checkout), Apply for a by-application plan, the
-// cap-full state, or the member's own plan. Places left come only from the
-// offer's real count.
+// Unknown (the availability check is still in flight, or it failed): the plan
+// and its price are static and known, so the card still offers its action and
+// the server keeps the final say when the cart is created. On sale: Buy
+// (hosted checkout), Apply for a by-application plan, the cap-full state, or
+// the member's own plan. Places left come only from the offer's real count.
 import type { ReactNode } from "react";
+import { EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { planFamilyEntry, type PlanFamilyId } from "@shared/planFamily";
 import type { BandedSales } from "./bandedSales";
 import { planKey } from "./bandedSales";
@@ -11,7 +14,9 @@ import { planKey } from "./bandedSales";
 /** Off state label, unchanged from the read-only page. */
 export const CHECKOUT_OFF_LABEL = "Checkout not switched on yet";
 export const CAP_FULL_LABEL = "Founding places for this plan are taken";
-export const OFFER_LOADING_LABEL = "Checking whether this plan is on sale…";
+/** A quiet note while availability is unknown; the action itself never waits on the check. */
+export const OFFER_CHECKING_LABEL = "Checking availability…";
+export const OFFER_UNKNOWN_NOTE = "We check availability again before you pay.";
 const APPLY_EMAIL = "support@skipwait.me";
 
 const buttonBase = "g-hit flex w-full items-center justify-center rounded-[10px] border px-5 text-center text-g-small font-semibold";
@@ -21,22 +26,24 @@ export const primaryButton = `${actionBase} border-transparent bg-g-primary text
 export const outlineButton = `${actionBase} border-g-ink bg-g-surface text-g-ink hover:bg-g-surface-hover`;
 export const inertButton = `${actionBase} cursor-not-allowed border-g-control-edge bg-g-surface text-g-ink-3`;
 const statusBox = `${buttonBase} border-g-hairline bg-g-surface text-g-ink-3`;
+// Compact cards on phones keep the full label on one line inside a two-column grid.
+const compactAction = "max-gdesk:px-1.5 max-gdesk:text-[12px]";
 
 function Note({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-g-badge text-g-ink-3">{children}</p>;
 }
 
-function OffState({ primary }: { primary: boolean }) {
+function OffState({ primary, compact }: { primary: boolean; compact?: boolean }) {
   return (
     <>
-      <p data-g-primary={primary || undefined} aria-disabled="true" className={statusBox}>{CHECKOUT_OFF_LABEL}</p>
+      <p data-g-primary={primary || undefined} aria-disabled="true" className={`${statusBox}${compact ? ` ${compactAction}` : ""}`}>{CHECKOUT_OFF_LABEL}</p>
       <Note>These are the frozen founding prices. Billing is not switched on yet.</Note>
     </>
   );
 }
 
-function Status({ children, busy }: { children: ReactNode; busy?: boolean }) {
-  return <p aria-busy={busy || undefined} className={statusBox}>{children}</p>;
+function Status({ children, busy, compact }: { children: ReactNode; busy?: boolean; compact?: boolean }) {
+  return <p aria-busy={busy || undefined} className={`${statusBox}${compact ? ` ${compactAction}` : ""}`}>{children}</p>;
 }
 
 function PlacesLeft({ planId, count }: { planId: PlanFamilyId; count: number }) {
@@ -46,41 +53,52 @@ function PlacesLeft({ planId, count }: { planId: PlanFamilyId; count: number }) 
 /** Featured plan first; the page's one black commit goes to the first plan a visitor can actually buy. */
 const PRIMARY_ORDER: readonly PlanFamilyId[] = ["mid_to_senior", "early_to_mid"];
 
-/** Which on-sale action carries the page's single black commit: a plan, the member's extras, or none. */
+/**
+ * Which on-sale action carries the page's single black commit: a plan, the member's extras, or none.
+ * While availability is unknown the featured plan carries it, so the page never loses its one commit
+ * to a check that has not answered (P0-plans-cart, 22 Dec 2026).
+ */
 export function bandedPrimaryTarget(sales: BandedSales | undefined): PlanFamilyId | "referrals" | null {
-  if (!sales || sales.offer.status !== "ready" || !sales.offer.offer.onSale) return null;
+  if (!sales) return null;
+  if (sales.offer.status !== "ready") return "mid_to_senior";
+  if (!sales.offer.offer.onSale) return null;
   const live = sales.offer.offer;
   if (live.memberPlan !== null) return "referrals";
   return PRIMARY_ORDER.find(id => live.plans.some(plan => plan.planId === id && !plan.byApplication && plan.foundingPlacesLeft > 0)) ?? null;
 }
 
 /** The action area of one plan card. `primary` marks the page's one black commit. */
-export function BandedPlanAction({ planId, sales, primary, offPrimary }: { planId: PlanFamilyId; sales?: BandedSales; primary: boolean; offPrimary: boolean }) {
+export function BandedPlanAction({ planId, sales, primary, offPrimary, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED, compact = false }: { planId: PlanFamilyId; sales?: BandedSales; primary: boolean; offPrimary: boolean; earlyBirdEnabled?: boolean; compact?: boolean }) {
   const entry = planFamilyEntry(planId);
-  if (!sales) return <OffState primary={offPrimary} />;
+  const actionClass = (base: string) => compact ? `${base} ${compactAction}` : base;
+  if (!sales) return <OffState primary={offPrimary} compact={compact} />;
   const { offer } = sales;
-  if (offer.status === "loading") return <Status busy>{OFFER_LOADING_LABEL}</Status>;
-  if (offer.status === "error") return <><Status>Not available right now</Status><Note>Nothing is charged.</Note></>;
-  if (!offer.offer.onSale) return <OffState primary={offPrimary} />;
+  const live = offer.status === "ready" ? offer.offer : null;
+  if (live && !live.onSale) return <OffState primary={offPrimary} compact={compact} />;
 
-  const live = offer.offer;
-  const row = live.plans.find(plan => plan.planId === planId);
-  if (live.memberPlan === planId) return <><Status>Your plan</Status><Note>Manage it from Billing.</Note></>;
-  if (!row) return <><Status>Not on sale right now</Status><Note>Nothing is charged.</Note></>;
-  if (row.foundingPlacesLeft === 0) return <><Status>{CAP_FULL_LABEL}</Status><Note>Nothing is on sale for this plan right now.</Note></>;
-  if (live.memberPlan !== null) return <><Status>You already have a plan</Status><PlacesLeft planId={planId} count={row.foundingPlacesLeft} /></>;
+  const row = live?.plans.find(plan => plan.planId === planId) ?? null;
+  if (live && row) {
+    if (live.memberPlan === planId) return <><Status compact={compact}>Your plan</Status><Note>Manage it from Billing.</Note></>;
+    if (row.foundingPlacesLeft === 0) return <><Status compact={compact}>{CAP_FULL_LABEL}</Status><Note>Nothing is on sale for this plan right now.</Note></>;
+    if (live.memberPlan !== null) return <><Status compact={compact}>You already have a plan</Status><PlacesLeft planId={planId} count={row.foundingPlacesLeft} /></>;
+  } else if (live) {
+    return <><Status compact={compact}>Not on sale right now</Status><Note>Nothing is charged.</Note></>;
+  }
 
-  if (row.byApplication) {
+  // By application is static, so it never waited on the check either.
+  if (entry.byApplication || row?.byApplication) {
     const subject = encodeURIComponent(`${entry.label} plan application`);
     return (
       <>
-        <a href={`mailto:${APPLY_EMAIL}?subject=${subject}`} className={outlineButton}>Apply</a>
-        <PlacesLeft planId={planId} count={row.foundingPlacesLeft} />
-        <Note>By application: we set it up with you. No checkout here.</Note>
+        <a href={`mailto:${APPLY_EMAIL}?subject=${subject}`} className={actionClass(outlineButton)}>Apply</a>
+        {row ? <PlacesLeft planId={planId} count={row.foundingPlacesLeft} /> : null}
       </>
     );
   }
 
+  // P0-plans-cart (22 Dec 2026): the check decides what we say, never whether the buyer has a way to the
+  // cart. The plan id, price and billing route are static; the server checks on-sale and founding places
+  // again when it creates the cart and refuses with its own plain line, so nothing unsellable is sold.
   const key = planKey(planId);
   const opening = sales.buying === key;
   const blocked = sales.buying !== null;
@@ -93,11 +111,12 @@ export function BandedPlanAction({ planId, sales, primary, offPrimary }: { planI
         aria-disabled={blocked ? "true" : undefined}
         aria-busy={opening ? "true" : undefined}
         onClick={() => { if (!blocked) void sales.buyPlan(planId); }}
-        className={blocked ? inertButton : primary ? primaryButton : outlineButton}
+        className={actionClass(blocked ? inertButton : primary ? primaryButton : outlineButton)}
       >
-        {opening ? "Opening secure checkout…" : `Buy ${entry.label}`}
+        {opening ? "Opening secure checkout…" : earlyBirdEnabled ? `Claim ${entry.label}` : `Buy ${entry.label}`}
       </button>
-      <PlacesLeft planId={planId} count={row.foundingPlacesLeft} />
+      {row ? <PlacesLeft planId={planId} count={row.foundingPlacesLeft} /> : null}
+      {live ? null : <Note>{offer.status === "loading" ? OFFER_CHECKING_LABEL : OFFER_UNKNOWN_NOTE}</Note>}
       {failure ? <p role="alert" className="mt-2 text-g-small text-g-ink">{failure}</p> : null}
     </>
   );

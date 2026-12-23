@@ -17,6 +17,7 @@ const OTHER_REFERRER = 4;
 const REQUEST_ID = 501;
 const LINK_ID = 21;
 const TOKEN = "a".repeat(43);
+const SECONDARY = "acme-group.example";
 const NOW = new Date("2026-10-23T12:00:00.000Z");
 
 const store = createInMemoryDrizzle();
@@ -33,7 +34,10 @@ function seed(options: { ask?: Row; invite?: Row; wallet?: Row; referrer?: Row; 
     [askInviteLinks, [options.invite ?? invite()]],
     [canonicalPeople, [full(canonicalPeople, { id: 100, suspended: options.personSuspended ?? false })]],
     [companies, [full(companies, { id: 1, slug: "acme", name: "Acme Corporation", initials: "AC", industry: "Technology", location: "Remote", functions: "[\"design\"]", blurb: "Acme", status: "listed", sortOrder: 1 })]],
-    [companyDomains, [full(companyDomains, { id: 1, companyId: 1, domain: "acme.com", isPrimary: true })]],
+    [companyDomains, [
+      full(companyDomains, { id: 1, companyId: 1, domain: "acme.com", isPrimary: true }),
+      full(companyDomains, { id: 2, companyId: 1, domain: SECONDARY, isPrimary: false }),
+    ]],
     [users, [options.seeker ?? person(SEEKER, "Seeker Name", "seeker@example.com"), person(REFERRER, "Referrer Name", "insider@acme.com", { canonicalPersonId: 100 }), person(OTHER_REFERRER, "Other Name", "other@other.com")]],
     [profiles, [employee(31, REFERRER, options.referrer ?? {}), employee(33, OTHER_REFERRER, { workEmailDomain: "other.com", ...options.otherReferrer }), ...(options.seekerProfile ? [employee(35, SEEKER, options.seekerProfile)] : [])]],
     [jobs, [full(jobs, { id: 11, company: "acme.com", title: "Product Designer", location: "Remote", workMode: "remote", jobFunction: "design", seniority: "mid", employmentType: "full-time", description: "Design systems" })]],
@@ -103,6 +107,54 @@ describe("D-090 C3 landing data", () => {
     seed({ invite: invite({ status: "claimed", claimedByUserId: REFERRER, claimedAt: NOW, reservationExpiresAt: new Date(NOW.getTime() + ASK_INVITE_RESERVATION_MS), activeRequestKey: null }) });
     await expect(callLanding(TOKEN, REFERRER)).resolves.toMatchObject({ invite: { state: "claimed_by_you", note: "I led two launches." } });
     await expect(callLanding(TOKEN, OTHER_REFERRER)).resolves.toMatchObject({ invite: { state: "used", note: null, lockedFileCount: null } });
+  });
+});
+
+describe("D-490 A1 invite domain family", () => {
+  const publicInvite = {
+    state: "open", companyName: "Acme Corporation", roleTitle: "Product Designer",
+    jobFunction: "design", workMode: "remote", location: "Remote", note: null, lockedFileCount: null,
+  };
+
+  it("shows a verified listed sibling only the note and locked count before acceptance", async () => {
+    seed({ referrer: { workEmailDomain: SECONDARY } });
+    await expect(callLanding(TOKEN, REFERRER)).resolves.toEqual({
+      invite: { ...publicInvite, note: "I led two launches.", lockedFileCount: 1 },
+      requestId: REQUEST_ID, linkId: LINK_ID,
+    });
+    expect(store.rows(referralDocumentAccessGrants)).toEqual([]);
+    expect(spends()).toEqual([]);
+  });
+
+  it("delivers to the listed sibling and charges once across a claim replay", async () => {
+    seed({ referrer: { workEmailDomain: SECONDARY }, otherReferrer: { workEmailDomain: "acme.com" } });
+    await expect(callClaim(TOKEN, REFERRER)).resolves.toMatchObject({ outcome: "delivered", claimedNow: true });
+    await expect(callClaim(TOKEN, REFERRER, NOW.getTime() + 1)).resolves.toMatchObject({ outcome: "delivered", claimedNow: false });
+    await expect(callClaim(TOKEN, OTHER_REFERRER)).rejects.toMatchObject({ code: "link_used" });
+    expect(askById()).toMatchObject({ referrerId: REFERRER, waitingForCoverage: false, coverageVisibleAt: NOW });
+    expect(inviteById()).toMatchObject({ status: "delivered", claimedByUserId: REFERRER, reservationExpiresAt: null });
+    expect(spends()).toEqual([expect.objectContaining({ userId: SEEKER, idempotencyKey: `ask-delivery:${REQUEST_ID}#1` })]);
+    expect(store.rows(referralAvailabilitySlots)).toEqual([expect.objectContaining({ referrerId: REFERRER, referralRequestId: REQUEST_ID, status: "allocated" })]);
+    expect(store.rows(profiles).find(row => row.userId === REFERRER)?.workEmailDomain).toBe(SECONDARY);
+    expect(store.rows(referralDocumentAccessGrants)).toEqual([]);
+  });
+
+  it.each<{ label: string; referrer: Row; blocked: boolean }>([
+    { label: "an unlisted subdomain", referrer: { workEmailDomain: "staff.acme.com" }, blocked: false },
+    { label: "an unrelated domain", referrer: { workEmailDomain: "other.com" }, blocked: false },
+    { label: "an unverified sibling", referrer: { workEmailDomain: SECONDARY, workEmailVerifiedAt: null }, blocked: false },
+    { label: "a blocked sibling", referrer: { workEmailDomain: SECONDARY }, blocked: true },
+  ])("withholds private fields and refuses a claim by $label without spending", async ({ referrer, blocked }) => {
+    seed({ referrer, blocked });
+    const landing = await callLanding(TOKEN, REFERRER);
+    if (blocked) expect(landing).toBeUndefined();
+    else expect(landing).toEqual({ invite: publicInvite, requestId: REQUEST_ID, linkId: LINK_ID });
+    await expect(callClaim(TOKEN, REFERRER)).rejects.toMatchObject({ code: blocked ? "not_available" : "company_email_required" });
+    expect(inviteById()).toEqual(invite());
+    expect(askById()).toEqual(ask());
+    expect(store.rows(referralDocumentAccessGrants)).toEqual([]);
+    expect(store.rows(referralAvailabilitySlots)).toEqual([]);
+    expect(spends()).toEqual([]);
   });
 });
 

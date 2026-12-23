@@ -12,6 +12,10 @@ config();
 // data to a provider by forgetting to stub a call.
 isolateLiveOutboundCredentials(process.env);
 
+// D-490 A5: default tests to a build that includes a Clarity project id, so the choice-banner tests
+// keep pinning a configured build; tests for the essential-only notice stub VITE_CLARITY_PROJECT_ID blank.
+if (!process.env.VITE_CLARITY_PROJECT_ID) process.env.VITE_CLARITY_PROJECT_ID = "test-clarity-project";
+
 // vitest.config.ts pins LC_ALL/LANG to en_US.UTF-8 for the forked workers because date
 // and number fixtures assume the en-US default locale. If the pin did not reach this
 // worker (a threads pool shares the parent process's locale), stop here with the cause

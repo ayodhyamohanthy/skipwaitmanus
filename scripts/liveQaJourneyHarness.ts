@@ -125,8 +125,10 @@ export function harness(options: Options = {}): Harness {
     if (action === "one-click-review") {
       if (body.decision === "approved") {
         if (body.ethicsConfirmed !== true) return { status: 400, body: { error: "Confirmation required" } };
+        // D-511: like the server, a new acceptance needs one of the two honest answers.
+        if (body.vouchBasis !== "known_work" && body.vouchBasis !== "profile_match") return { status: 400, body: { error: "Choose how you know this person before accepting." } };
         row.status = "approved";
-        return { status: 200, body: { status: "approved" } };
+        return { status: 200, body: { status: "approved", vouchBasis: body.vouchBasis, replayed: false } };
       }
       if (body.decision !== "declined" || body.declineReason !== "cannot_support") return { status: 400, body: { error: "Choose cannot_support" } };
       row.status = "passed";

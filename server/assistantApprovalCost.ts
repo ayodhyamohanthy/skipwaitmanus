@@ -20,7 +20,7 @@ export function quoteApprovalCost(targetRoleUrl: string): ApprovalCost {
 export type ApprovalCostRow = {
   id: number;
   userId: number;
-  kind: "ask_send" | "credit_spend";
+  kind: "ask_send" | "credit_spend" | "checkout_prepare";
   status: "pending" | "approved" | "declined" | "expired";
   expiresAt: Date;
   targetRoleUrl: string | null;

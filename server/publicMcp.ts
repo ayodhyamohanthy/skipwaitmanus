@@ -11,10 +11,12 @@
 import express, { type Express, type Request, type Response } from "express";
 import { z } from "zod";
 import type { PublicCompany } from "../shared/companies";
-import type { SearchResponse } from "../shared/search";
+import { searchNextOffset, searchOffsetSchema, type SearchResponse } from "../shared/search";
 import { preferredLocationSchema } from "../shared/jobLocation";
 import { referrerPresenceLabel } from "../shared/referrerPresenceCopy";
+import { jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import type { PublicCompanyJobs } from "./jobCatalogRoutes";
+import { createJobExplorerStore, type JobExplorerStore } from "./jobExplorerStore";
 import { MCP_PROTOCOL_VERSION } from "./mcpServer";
 import { setRetryAfter, retryAfterSecondsUntil } from "./retryAfter";
 import { captureServerError } from "./sentry";
@@ -27,23 +29,59 @@ const JOB_LIMIT = 10;
 const SITE = "https://skipwait.me";
 
 export type PublicMcpDeps = {
-  search: (query: string, clientKey?: string, location?: string) => Promise<SearchResponse>;
+  /** Called with correctTypos on (D-498), so an agent gets the same typo help as the search box; `offset` only when asked (SEARCH-api-paging). */
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, locationDefault?: boolean, offset?: number) => Promise<SearchResponse>;
   getCompany: (slug: string) => Promise<PublicCompany | undefined>;
   companyJobs: (slug: string, limit: number) => Promise<PublicCompanyJobs>;
+  /** JOBS-filters-more (D-501): the same /api/jobs/results query the /jobs page uses, so MCP filters match the page. */
+  searchJobs?: (query: JobsResultsQuery) => Promise<JobsResultsResponse>;
   now?: () => number;
 };
 
 const SLUG = /^[a-z0-9-]{1,48}$/;
-const searchArgs = z.strictObject({ query: z.string().trim().min(1).max(200), location: preferredLocationSchema.optional() });
+const FILTER_KEYS = ["company", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"] as const;
+const searchFilterShape = jobsResultsQuerySchema.pick({
+  company: true, workMode: true, level: true, function: true, posted: true,
+  employmentType: true, postedSalary: true, referrer: true, industry: true, sort: true,
+}).shape;
+const searchArgs = z.strictObject({
+  query: z.string().trim().min(1).max(200),
+  location: preferredLocationSchema.optional(),
+  /** SEARCH-api-paging: no default; present only when the caller asked to page. */
+  offset: searchOffsetSchema.optional(),
+  ...searchFilterShape,
+});
 const companyArgs = z.strictObject({ slug: z.string().regex(SLUG) });
 const noArgs = z.strictObject({});
+
+let defaultJobExplorer: JobExplorerStore | undefined;
+const defaultSearchJobs = (query: JobsResultsQuery) => (defaultJobExplorer ??= createJobExplorerStore()).results(query);
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 export const PUBLIC_MCP_TOOLS = [
   {
     name: "search_referrals",
-    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Read-only, public data.",
-    inputSchema: { type: "object", properties: { query: { type: "string", description: "One thing: a company or brand name, a job title (e.g. software engineer), a job link or a company website. Put a place in location, not here." }, location: { type: "string", description: "Optional place, e.g. Bengaluru or Remote: jobs there are listed first" } }, required: ["query"], additionalProperties: false },
+    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Optional job filters are the same as the skipwait.me/jobs page and its URL query. Pass offset (0, 10, 20 …) to page through jobs 10 at a time: the answer then includes total and nextOffset. Read-only, public data.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "One thing: a company or brand name, a job title (e.g. software engineer), a job link or a company website. Put a place in location, not here." },
+        location: { type: "string", description: "Optional place, e.g. Bengaluru or Remote: jobs there are listed first" },
+        offset: { type: "integer", minimum: 0, maximum: 1_000_000, description: "Optional 0-based job offset: returns the next page of jobs (10 at a time) with total and nextOffset" },
+        company: { type: "array", items: { type: "string" }, description: "Optional company slugs (up to 25), e.g. [\"openai\"]: only jobs at those companies" },
+        workMode: { type: "string", enum: ["onsite", "hybrid", "remote", "unknown"], description: "Optional work mode" },
+        level: { type: "integer", minimum: 1, maximum: 10, description: "Optional job level, 1 to 10" },
+        function: { type: "string", description: "Optional job function name, e.g. Engineering" },
+        posted: { type: "string", enum: ["day", "week", "month"], description: "Optional posting age window: day (24 h), week (7 days) or month (30 days)" },
+        employmentType: { type: "string", enum: ["full_time", "part_time", "contract", "temporary", "internship"], description: "Only jobs whose posting states this employment type" },
+        postedSalary: { type: "string", enum: ["posted"], description: "Set to \"posted\" for only jobs whose posting states a salary; salaries are never estimated or converted" },
+        referrer: { type: "string", enum: ["verified"], description: "Set to \"verified\" for only jobs at companies with a verified employee who has joined (Has a verified referrer)" },
+        industry: { type: "string", description: "Only jobs at companies in this directory industry, e.g. Technology" },
+        sort: { type: "string", enum: ["newest", "relevant"], description: "Order: newest (default) or most relevant (title matches first)" },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
     annotations: READ_ONLY,
   },
   {
@@ -60,19 +98,19 @@ export const PUBLIC_MCP_TOOLS = [
   },
 ] as const;
 
-const INSTRUCTIONS = "Public, read-only skipwait.me tools. Use them to find a company or role and the page where a person can request a private referral from verified employees there. Nothing here sends, spends or signs anyone in: a request is made by the person, signed in on skipwait.me, and the employee decides. Never present a referral or interview as guaranteed or bought.";
+const INSTRUCTIONS = "Public, read-only skipwait.me tools. Use them to find a company or role and the page where a person can request a private referral from verified employees there. Nothing here sends, spends or signs anyone in: acting for a person (sending, withdrawing, replying, confirming and the rest of the grant surface) happens only under that person's own live grant — OAuth 2.0 authorization code + PKCE through https://skipwait.me/connect-assistant, the authenticated POST https://skipwait.me/api/mcp, and https://skipwait.me/api/agent/v1/* — with approval by default, opt-in auto-send inside the grant's limits, and never as a referrer; see https://skipwait.me/llms.txt. The employee decides. Never present a referral or interview as guaranteed or bought.";
 
 const HOW_IT_WORKS = {
   steps: [
     "Find the company or paste the job link on skipwait.me.",
-    "Sign in (email or a social sign-in) and send one private request: the job link and three short reasons why you fit.",
+    "Sign in with email (a one-click link and code, or a password) or a social account, and send one private request: the job link and three short reasons why you fit.",
     "Only employees who verified a work email at that company can see it. One may accept and refer you through the company's own process.",
   ],
   privacy: "Your name and resume stay hidden until an employee accepts.",
   noReferrerYet: "If no verified employee has joined a company yet, a request still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.",
   cost: `Seekers get a free monthly allowance of referral requests; current prices are only on ${SITE}/pricing. Employees are never paid.`,
   guarantees: "No referral or interview is guaranteed.",
-  assistants: "This public server only reads. Acting for a person (sending, withdrawing or paying) happens only inside that person's own signed-in account. A public agent API for acting is not open yet.",
+  assistants: "This public server only reads. Acting for a person (sending, withdrawing, replying in an accepted conversation, confirming, and the rest of the grant surface) happens only under that person's own live grant: OAuth 2.0 authorization code + PKCE through https://skipwait.me/connect-assistant, the authenticated POST https://skipwait.me/api/mcp, and https://skipwait.me/api/agent/v1/* — with approval by default, opt-in auto-send inside the grant's limits, and never as a referrer. Details: https://skipwait.me/llms.txt.",
   moreInfo: `${SITE}/llms.txt`,
 };
 
@@ -90,6 +128,21 @@ function searchView(answer: SearchResponse) {
     jobs: answer.jobs.slice(0, JOB_LIMIT).map(job => ({ title: job.title, company: job.companyName, locations: job.locations, applyOnCareersSite: job.applyUrl, insiders: insiders(job.referrerPresence, job.companyName), requestPage: pageUrl(job.companySlug) })),
     ...(answer.jobLink ? { jobLink: { url: answer.jobLink.url, company: answer.jobLink.companyName, role: answer.jobLink.roleTitle, requestPage: answer.jobLink.companySlug ? pageUrl(answer.jobLink.companySlug) : `${SITE}/ask` } } : {}),
     ...(answer.catalogState === "unavailable" ? { note: "Job listings are unavailable right now; companies are still searchable." } : {}),
+    // SEARCH-company-typos (D-498): a clear company-name typo is answered for the company meant, and says so.
+    ...(answer.correctedQuery ? { showingResultsFor: answer.correctedQuery, searchedFor: answer.query } : {}),
+    ...(answer.suggestions ? { didYouMean: answer.suggestions.map(company => ({ name: company.name, slug: company.slug, requestPage: pageUrl(company.slug) })) } : {}),
+  };
+}
+
+/** One filtered catalog job in the same honest public fields as an unfiltered search hit (JOBS-filters-more). */
+function filteredJobView(job: JobsResultsJob) {
+  return {
+    title: job.title, company: job.companyName, locations: job.locations,
+    applyOnCareersSite: job.applyUrl, insiders: insiders(job.referrerPresence, job.companyName),
+    requestPage: pageUrl(job.companySlug),
+    ...(job.publishedAt ? { posted: job.publishedAt } : {}),
+    ...(job.employmentType ? { employmentType: job.employmentType } : {}),
+    ...(job.postedSalary ? { postedSalary: job.postedSalary } : {}),
   };
 }
 
@@ -97,8 +150,38 @@ async function callTool(name: unknown, args: unknown, clientKey: string, deps: P
   const input = args ?? {};
   if (name === "search_referrals") {
     const parsed = searchArgs.safeParse(input);
-    if (!parsed.success) return toolError("Send a query of 1 to 200 characters, and an optional location of up to 80.");
-    return textResult(searchView(await deps.search(parsed.data.query, clientKey, parsed.data.location)));
+    if (!parsed.success) return toolError("Send a query of 1 to 200 characters, an optional location of up to 80, and valid job filters.");
+    const { query, location, offset, ...filterArgs } = parsed.data;
+    const hasFilters = FILTER_KEYS.some(key => filterArgs[key] !== undefined);
+    if (!hasFilters) {
+      const answer = offset === undefined
+        ? await deps.search(query, clientKey, location, false, true)
+        : await deps.search(query, clientKey, location, false, true, false, offset);
+      const view = searchView(answer);
+      if (offset === undefined) return textResult(view);
+      // SEARCH-api-paging: 10-job steps over the same ranked order; total and nextOffset only when asked.
+      const total = answer.total ?? offset + answer.jobs.length;
+      return textResult({ ...view, total, nextOffset: searchNextOffset(offset, view.jobs.length, total) });
+    }
+    // JOBS-filters-more: the same validated query and catalog projection as GET /api/jobs/results.
+    const explorerQuery = jobsResultsQuerySchema.parse({ ...filterArgs, q: query, ...(location !== undefined ? { location } : {}), ...(offset !== undefined ? { offset } : {}) });
+    const answer = await deps.search(query, clientKey, location, false, true);
+    let results: JobsResultsResponse;
+    try {
+      results = jobsResultsResponseSchema.parse(await (deps.searchJobs ?? defaultSearchJobs)(explorerQuery));
+    } catch (error) {
+      captureServerError(error, { route: PUBLIC_MCP_PATH });
+      return toolError("Job listings are unavailable right now. Try again in a moment.");
+    }
+    // The filtered catalog read replaces the unfiltered hits and their catalog note: these jobs are live.
+    const { jobs: _unfilteredJobs, note: _catalogNote, ...base } = searchView(answer);
+    const jobs = results.jobs.slice(0, JOB_LIMIT).map(filteredJobView);
+    return textResult({
+      ...base,
+      jobs,
+      total: results.total,
+      ...(offset !== undefined ? { nextOffset: searchNextOffset(offset, jobs.length, results.total) } : {}),
+    });
   }
   if (name === "get_company") {
     const parsed = companyArgs.safeParse(input);
