@@ -37,15 +37,42 @@ export async function watchPerformance(page: Page): Promise<void> {
   });
 }
 
-/** Real-device LCP and CLS for the page currently shown. */
+/**
+ * Real-device LCP and CLS for the page currently shown, with what the page was waiting on.
+ *
+ * Run 51299348666 read /explore at 17,635 ms of LCP on the same device that read /plans at 0 (no entry at all). One
+ * number that large is either the page or the device's connection, and a reading cannot tell which on its own - so the
+ * network the device reported and the slowest request the page made are recorded beside it, every time.
+ */
 export async function performance(page: Page): Promise<Measurement[]> {
   const read = await page.evaluate(() => {
     const w = window as unknown as { __lcp?: number; __cls?: number };
-    return { lcp: w.__lcp ?? null, cls: w.__cls ?? null };
-  }).catch(() => ({ lcp: null, cls: null }));
+    const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
+    const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const slowest = [...resources].sort((a, b) => b.duration - a.duration);
+    const describe = (entry?: PerformanceResourceTiming) => entry
+      ? `${entry.name.replace(location.origin, "").split("?")[0].slice(0, 60)} ${Math.round(entry.duration)}ms`
+      : "none";
+    return {
+      lcp: w.__lcp ?? null,
+      cls: w.__cls ?? null,
+      network: connection
+        ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
+        : "not reported",
+      slowest: describe(slowest[0]),
+      slowestApi: describe(slowest.find(entry => entry.name.includes("/api/"))),
+      slowRequests: resources.filter(entry => entry.duration >= 1000).length,
+      requests: resources.length,
+    };
+  }).catch(() => null);
+  if (!read) return [{ name: "lcp_ms", value: null }, { name: "cls", value: null }];
   return [
     { name: "lcp_ms", value: read.lcp === null ? null : Math.round(read.lcp) },
     { name: "cls", value: read.cls === null ? null : Math.round(read.cls * 1000) / 1000 },
+    { name: "network", value: read.network },
+    { name: "slowest_request", value: read.slowest },
+    { name: "slowest_api_request", value: read.slowestApi },
+    { name: "requests_over_1s", value: `${read.slowRequests} of ${read.requests}` },
   ];
 }
 
