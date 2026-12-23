@@ -36759,10 +36759,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ALERTS-jobs-return.md",
       "tier": 2,
-      "syncedTo": "D-1164",
+      "syncedTo": "D-1168",
       "lane": "alerts-jobs-return",
       "branch": "agent/queue/alerts-jobs-return",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/jobs/JobsResultsPage.tsx",
