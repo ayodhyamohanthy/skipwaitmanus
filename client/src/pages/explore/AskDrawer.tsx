@@ -13,7 +13,6 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
-import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
@@ -21,7 +20,7 @@ import type { AskJobSelection } from "./askJobSelection";
 import type { PublicCompany } from "@shared/companies";
 import { isPlaceholderLocation } from "@shared/jobLocation";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
-import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
+import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, ASK_CHARGE_SENTENCE, MONEY_SENTENCE, type AskCostLine } from "@shared/moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
@@ -175,18 +174,15 @@ export function AskDrawer(props: AskDrawerProps) {
     <>
       {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
       <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
+      {/* SPEC-first-ask C: one sentence about price, the same at every width, with the edge cases behind
+          a link to the section that states them. The old paragraph carried four conditionals and a hedge
+          about answer-time data; a hedge at the moment of commitment is not honesty, it is noise. */}
       {isRefundDetail ? (
-        <>
-          <p className="hidden text-pretty text-g-meta text-g-ink-2 gdesk:block">{props.cost.detail}</p>
-          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-start gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
-            <span className="min-w-0">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
-            <Link href="/refunds" className="shrink-0 whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Refund policy</Link>
-          </p>
-        </>
+        <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
+          {ASK_CHARGE_SENTENCE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+        </p>
       ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
-      {/* D-438 (switch off): optional answer-time context after the cost; it never gates Send. */}
-      <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={company?.name ?? null} />
       <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
