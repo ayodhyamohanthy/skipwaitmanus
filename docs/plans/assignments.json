@@ -36478,7 +36478,7 @@
       "packet": "docs/plans/SHARE-unfurl-company.md",
       "tier": 2,
       "lane": "share-unfurl-company",
-      "branch": "agent/queue/SHARE-unfurl-company",
+      "branch": "agent/queue/share-unfurl-company",
       "status": "todo",
       "syncedTo": "D-1125",
       "dependsOn": [],
