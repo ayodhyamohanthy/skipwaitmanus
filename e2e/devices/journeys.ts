@@ -302,8 +302,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await collect("explore", () => tapTargets(page, minimumTarget));
 
     await step(page, info, "send-ask", async () => {
-      await page.getByRole("button", { name: "Ask for a referral", exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`${SANDBOX_COMPANY.slug}|/ask`), { timeout: STEP_TIMEOUT });
+      // The sheet's "Request a referral" already opens the composer, so the company page's own button is only needed when
+      // the row navigated instead of opening a sheet. Click it when it is there; never require it.
+      const askButton = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
+      if (await askButton.isVisible().catch(() => false)) await askButton.click({ timeout: STEP_TIMEOUT });
       const jobLink = page.getByLabel("Job link", { exact: true });
       await expect(jobLink).toBeVisible({ timeout: STEP_TIMEOUT });
       await jobLink.fill(SANDBOX_COMPANY.jobUrl);
