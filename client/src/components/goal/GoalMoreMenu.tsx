@@ -12,7 +12,11 @@ import { GoalFeedbackModal } from "./GoalFeedbackModal";
 import { InstallSheet } from "@/components/install/InstallPrompt";
 import { useInstallMenuItem } from "@/components/install/InstallMenuOffer";
 
-const MORE_LINKS = [
+export const MORE_LINKS = [
+  // DAILY-RETURN-alerts-centre (23 Dec 2026): the phone bar is four nav slots plus More, so
+  // "Referrals offered" (/wall) lives here rather than clipping in a six-slot bar. It leads the
+  // menu because it is a nav destination, not a policy page.
+  { label: "Referrals offered", href: "/wall" },
   // SCORECARD-nav-shell (21 Dec 2026): Pricing and Plans were footer-only, so the app shell on a
   // phone (Find, My referrals, Inbox, More) had no route to either. They lead the menu.
   { label: "Pricing", href: "/pricing" },

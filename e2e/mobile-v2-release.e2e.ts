@@ -150,8 +150,13 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       // used to surface as a three-minute fill timeout with no clue where the page actually was; this fails in 20s
       // on the assertion that says so, and the screenshot on failure shows the screen the run really reached.
       await expect(page.getByTestId("goal-search-input")).toBeVisible({ timeout: 20_000 });
-      await page.getByLabel("Search companies", { exact: true }).fill(companyName);
-      const find = page.getByRole("button", { name: "Find your company", exact: true });
+      // D-506 renamed the search box to "Job title, company or job link" and the typeahead renders it as a
+      // combobox; the old "Search companies" label no longer exists, so the field is resolved by its current
+      // name inside the visible search bar.
+      const companyBox = page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+      await expect(companyBox).toBeVisible({ timeout: 20_000 });
+      await companyBox.fill(companyName);
+      const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
       await expect(find).not.toHaveAttribute("aria-disabled", "true");
       await find.click();
       await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);

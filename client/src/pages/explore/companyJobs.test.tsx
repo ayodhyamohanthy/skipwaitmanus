@@ -388,13 +388,22 @@ describe("Honest catalog read states", () => {
   it.each([
     { ...catalog, jobs: [], source: null, completeness: "unavailable" as const },
     { ...catalog, completeness: "unavailable" as const },
-    { ...catalog, source: { ...catalog.source!, status: "unverified" as const } },
-  ])("does not show inventory from an unavailable or unverified source", async body => {
+  ])("does not show inventory from an unavailable source", async body => {
     stubCatalog(body);
     renderJobs();
     await screen.findByText(/No listed jobs we can read yet for Example Works/);
     expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
     expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
+  });
+
+  // Z7 (owner, 22 Dec 2026): a registered-but-unverified source is a different fact from no source at all, and the page
+  // says which one it is instead of serving both as "no listed jobs we can read yet".
+  it("says a registered source is not verified yet, rather than looking like no source at all", async () => {
+    stubCatalog({ ...catalog, jobs: [], source: { ...catalog.source!, status: "unverified" as const } });
+    renderJobs();
+    await screen.findByText(/careers source registered but not verified yet/);
+    expect(screen.queryByText(/No listed jobs we can read yet for Example Works/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
   });
 
   it("says what is true (no listed jobs we can read yet) and keeps the next step beside it", async () => {

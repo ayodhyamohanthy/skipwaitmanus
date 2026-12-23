@@ -192,8 +192,40 @@ function contradiction(reason, changedFiles, mode = null) {
  * `eventClaimedEmpty` is the workflow's own evaluation of the event counts.
  * `baseIsDefaultBranch` is true only for a pull request opened against `main`.
  */
-export function decide({ eventName, base, head, diff, eventClaimedEmpty = false, baseIsDefaultBranch = false } = {}) {
+export function decide({ eventName, base, head, diff, eventClaimedEmpty = false, baseIsDefaultBranch = false, pushIsMain = false } = {}) {
   const mode = diff && typeof diff.mode === "string" ? diff.mode : null;
+  // CI-docs-light-on-main (23 Dec 2026): a push to main is judged on its own before/after pair, with the
+  // same trusted read and the same allow-list a docs-only pull request needs. This is the event that
+  // actually costs a cycle: a docs-only commit pushed to main used to run the whole matrix, and every
+  // full run on main also moves the deploy target forward. No other push, dispatch or re-run qualifies.
+  if (eventName === "push") {
+    if (!isTrue(pushIsMain)) return substantive("not a pull request, and not a push to main: every other push, dispatch and re-run runs the full required steps");
+    const pushBase = parseSha(base);
+    const pushHead = parseSha(head);
+    if (!pushBase || !pushHead) return substantive("the push's before or after is not a pinned commit SHA");
+    // A zero `before` is git's "no parent" (a created ref), not a commit this push changed anything from.
+    if (/^0+$/.test(pushBase)) return substantive("the push's before is the all-zero commit, so it names no parent to compare against");
+    if (pushBase === pushHead) return substantive("the push's before and after are the same commit");
+    if (!diff || diff.ok !== true || !Array.isArray(diff.files) || typeof diff.identical !== "boolean") {
+      return substantive(`the push diff could not be read: ${(diff && diff.reason) || "no result from the reader"}`);
+    }
+    const pushFiles = diff.files.filter((file) => typeof file === "string" && file.trim() !== "");
+    if (pushFiles.length === 0 || pushFiles.length !== diff.files.length || diff.identical) {
+      return substantive("the push diff is empty or its two reads disagree, so it is not trusted as documentation only");
+    }
+    const pushDocsOnly = mode === TRUSTED_MODE && diff.files.every((file) => isDocsOnlyPath(file));
+    if (pushDocsOnly) {
+      return {
+        markerOnly: false,
+        docsOnly: true,
+        contradiction: false,
+        reason: `${pushFiles.length} file(s) changed on a push to main, every one of them documentation on the allow-list`,
+        changedFiles: pushFiles.length,
+        mode,
+      };
+    }
+    return substantive(`${pushFiles.length} file(s) changed on a push to main`, pushFiles.length, mode);
+  }
   if (eventName !== "pull_request") {
     return substantive("not a pull request event: every push, dispatch and re-run runs the full required steps");
   }
@@ -288,12 +320,19 @@ export function selectDocsLightTests(files, read) {
 export function classify(env = {}, read = readGitDiff) {
   const source = env ?? {};
   const eventName = typeof source.GITHUB_EVENT_NAME === "string" ? source.GITHUB_EVENT_NAME : "";
-  const base = parseSha(source.BASE_SHA);
-  const head = parseSha(source.HEAD_SHA);
   const eventClaimedEmpty = isTrue(source.EVENT_CLAIMED_EMPTY);
   const baseIsDefaultBranch = isTrue(source.BASE_IS_DEFAULT_BRANCH);
-  if (eventName !== "pull_request" || !base || !head || base === head) {
-    return decide({ eventName, base: source.BASE_SHA, head: source.HEAD_SHA, diff: { ok: false, reason: "not read" }, eventClaimedEmpty, baseIsDefaultBranch });
+  const pushIsMain = isTrue(source.PUSH_IS_MAIN);
+  // CI-docs-light-on-main: a push to main is read exactly like a pull request, from its own before/after pair.
+  // The pull request pair keeps its own names, so nothing about that read changed.
+  const isPush = eventName === "push";
+  const rawBase = isPush ? source.PUSH_BASE_SHA : source.BASE_SHA;
+  const rawHead = isPush ? source.PUSH_HEAD_SHA : source.HEAD_SHA;
+  const base = parseSha(rawBase);
+  const head = parseSha(rawHead);
+  const readable = eventName === "pull_request" || (isPush && pushIsMain);
+  if (!readable || !base || !head || base === head) {
+    return decide({ eventName, base: rawBase, head: rawHead, diff: { ok: false, reason: "not read" }, eventClaimedEmpty, baseIsDefaultBranch, pushIsMain });
   }
   let diff;
   try {
@@ -301,7 +340,7 @@ export function classify(env = {}, read = readGitDiff) {
   } catch (error) {
     diff = { ok: false, reason: describe(error) };
   }
-  return decide({ eventName, base, head, diff, eventClaimedEmpty, baseIsDefaultBranch });
+  return decide({ eventName, base, head, diff, eventClaimedEmpty, baseIsDefaultBranch, pushIsMain });
 }
 
 /**

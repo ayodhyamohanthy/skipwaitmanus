@@ -53,7 +53,7 @@ export const activationFunnelStepSchema = z.object({
   measured: z.boolean(),
   /** Whole count, or null when the step is not measured. */
   count: z.number().int().nonnegative().nullable(),
-  /** Share of the previous measured step, or null when there is no previous count. */
+  /** Share of the previous request step, or null when the counts are not comparable. */
   conversionPct: z.number().int().nonnegative().nullable(),
 });
 export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
@@ -66,13 +66,34 @@ export const activationFunnelVisitCountsSchema = z.object({
 });
 export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
 
+function requestConversionPct(signedInAccounts: number, sendingAccounts: number): number | null {
+  return signedInAccounts === 0 ? null : Math.round(100 * sendingAccounts / signedInAccounts);
+}
+
 export const activationFunnelSchema = z.object({
   windowDays: z.number().int().positive(),
   generatedAt: z.string(),
   steps: z.array(activationFunnelStepSchema),
   /** D-937: additive visit counts; absent or null on an older API answer keeps visit not measured. */
   visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
-});
+  /** D-1154: observed accounts only. Older replies have no matched cohort. */
+  requestConversion: z.strictObject({
+    signedInAccounts: z.number().int().nonnegative(),
+    sendingAccounts: z.number().int().nonnegative(),
+    conversionPct: z.number().int().min(0).max(100).nullable(),
+  }).optional(),
+}).refine(({ steps, requestConversion }) => {
+  if (requestConversion === undefined) return true;
+  const { signedInAccounts, sendingAccounts, conversionPct } = requestConversion;
+  const withinMeasuredCount = (key: "sign_in" | "request_sent", accounts: number) => {
+    const [step, duplicate] = steps.filter(row => row.key === key);
+    return !duplicate && step?.measured === true && step.count !== null && accounts <= step.count;
+  };
+  return sendingAccounts <= signedInAccounts
+    && withinMeasuredCount("sign_in", signedInAccounts)
+    && withinMeasuredCount("request_sent", sendingAccounts)
+    && conversionPct === requestConversionPct(signedInAccounts, sendingAccounts);
+}, { path: ["requestConversion"], message: "Request conversion is inconsistent with the measured counts" });
 export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
 
 export type ActivationFunnelRequestRow = {
@@ -200,6 +221,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   // with no account and no hashed/masked email is its own person and is never merged with another
   // anonymous event.
   const people = new Set<string>();
+  const firstSignInByAccount = new Map<number, number>();
   input.authEvents.forEach((event, index) => {
     if (event.outcome !== "success" || !SIGN_IN_ACTION_SET.has(event.action) || !inWindow(event.createdAt)) return;
     const meta = parseMetadata(event.metadata);
@@ -221,7 +243,20 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
           ? `masked:${meta.maskedEmail}`
           : `anon:${index}`;
     people.add(key);
+
+    // D-1154: email and anonymous keys count above but never establish an account match.
+    const id = event.actorUserId;
+    if (id == null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) return;
+    const at = timeOf(event.createdAt);
+    const first = firstSignInByAccount.get(id);
+    if (first === undefined || at < first) firstSignInByAccount.set(id, at);
   });
+
+  const senders = new Set<number>();
+  for (const { jobSeekerId, createdAt } of requests) {
+    const first = firstSignInByAccount.get(jobSeekerId);
+    if (first !== undefined && timeOf(createdAt) >= first) senders.add(jobSeekerId);
+  }
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
@@ -280,9 +315,15 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   for (const key of ACTIVATION_FUNNEL_STEPS) {
     const measured = key === "visit" ? visitMeasured : MEASURED_STEPS.has(key);
     const count = measured ? counts[key] : null;
-    const conversionPct = measured && count !== null && previous !== null && previous > 0 ? Math.round((count / previous) * 100) : null;
+    const conversionPct = key !== "sign_in" && key !== "request_sent" && count !== null && previous !== null && previous > 0
+      ? Math.round((count / previous) * 100) : null;
     steps.push({ key, label: STEP_LABELS[key], measured, count, conversionPct });
     if (measured && count !== null) previous = count;
   }
-  return { windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts };
+  const signedInAccounts = firstSignInByAccount.size;
+  const sendingAccounts = senders.size;
+  return {
+    windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts,
+    requestConversion: { signedInAccounts, sendingAccounts, conversionPct: requestConversionPct(signedInAccounts, sendingAccounts) },
+  };
 }

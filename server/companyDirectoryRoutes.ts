@@ -15,7 +15,7 @@ import express, { type Express, type Request, type Response } from "express";
 import { companyImportRequestSchema } from "../shared/companyImport";
 import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
-import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { LANDING_PRESENCE_COMPANIES, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
 import { aliasResolution, namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
@@ -23,7 +23,7 @@ import { companyOpportunitiesResponseSchema } from "../shared/companyOpportuniti
 import { normalizePublicOpportunityPost } from "./companyReferralRequestRules";
 import { listOpportunityAskRules as storeListOpportunityAskRules } from "./opportunityAskRulesStore";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
-import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, openingOnlyPublicCompany } from "./companyDirectory";
+import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, listCompanyDirectoryWithTag, openingOnlyPublicCompany } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
@@ -43,6 +43,8 @@ export type CompanyDirectoryRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;
   recordActivity?: (input: ActivityInput) => void | Promise<void>;
   listCompanyDirectory?: () => Promise<CompanyDirectoryResponse>;
+  /** PERF-companies-etag: the public list with its version tag. Defaults to the directory service. */
+  listCompanyDirectoryWithTag?: () => Promise<{ directory: CompanyDirectoryResponse; etag: string }>;
   getCompanyDirectoryEntry?: (slug: string) => Promise<PublicCompany | undefined>;
   /** Worldwide discovery (D-174-worldwide-discovery); defaults to the Wikidata adapter. The client key feeds its per-client upstream budget. */
   discoverCompanies?: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
@@ -77,6 +79,8 @@ export type CompanyDirectoryRouteDeps = {
 };
 
 const PUBLIC_CACHE = "public, max-age=60";
+/** The company list: a longer shared-cache life is safe now that a revalidation costs two reads and an ETag compare. */
+const PUBLIC_LIST_CACHE = "public, max-age=60, s-maxage=600, stale-while-revalidate=60";
 
 function failure(res: Response, error: unknown, fallback: string) {
   res.set("Cache-Control", "no-store");
@@ -87,8 +91,35 @@ function failure(res: Response, error: unknown, fallback: string) {
   return res.status(500).json({ error: fallback });
 }
 
+/** The query parameters the company search reads. Anything else a caller sends is ignored. */
+export const COMPANY_SEARCH_PARAMS = ["q", "exact"] as const;
+
+/** Only the known search parameters, values untouched, so the schema still decides what a malformed value is. */
+export function pickSearchParams(query: Record<string, unknown>): Record<string, unknown> {
+  const picked: Record<string, unknown> = {};
+  for (const name of COMPANY_SEARCH_PARAMS) {
+    if (query[name] !== undefined) picked[name] = query[name];
+  }
+  return picked;
+}
+
+/**
+ * PERF-companies-etag: does the caller already hold this version? Handles the list form and a weak validator prefix;
+ * `*` matches any current representation, as the HTTP spec says.
+ */
+export function matchesIfNoneMatch(header: string | string[] | undefined, etag: string): boolean {
+  if (header === undefined) return false;
+  const raw = Array.isArray(header) ? header.join(",") : header;
+  return raw.split(",").some(part => {
+    const value = part.trim();
+    if (value === "*") return true;
+    return value.replace(/^W\//, "") === etag;
+  });
+}
+
 export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirectoryRouteDeps) {
   const list = deps.listCompanyDirectory ?? listCompanyDirectory;
+  const listWithTag = deps.listCompanyDirectoryWithTag ?? listCompanyDirectoryWithTag;
   const discover = deps.discoverCompanies ?? ((query: string, clientKey?: string) => discoverCompanies(query, { clientKey }));
   const getOne = deps.getCompanyDirectoryEntry ?? getCompanyDirectoryEntry;
   const retiredTarget = deps.retiredSlugTarget ?? retiredCompanySlugTarget;
@@ -135,7 +166,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   // no person, count or availability. A directory outage answers the existing sanitised 503.
   app.get(LANDING_WORDMARKS_PATH, async (_req, res) => {
     try {
-      const wordmarks = await Promise.all(GLOBAL_LANDING.wordmarks.map(async slug => ({
+      const wordmarks = await Promise.all(LANDING_PRESENCE_COMPANIES.map(async slug => ({
         slug,
         present: (await getOne(slug))?.referrerPresence === "present",
       })));
@@ -143,15 +174,29 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     } catch (error) { failure(res, error, "We could not load the landing wordmarks"); }
   });
 
-  app.get("/api/companies", async (_req, res) => {
-    try { const directory = await list(); res.set("Cache-Control", PUBLIC_CACHE).json(directory); }
-    catch (error) { failure(res, error, "We could not load companies"); }
+  /**
+   * PERF-companies-etag (owner, 22 Dec 2026): the directory list is 138KB for 875 companies, and it was re-sent in full
+   * to every visitor and every revalidation. It now carries an ETag over the exact rows it is built from, answers 304
+   * when the caller already holds that version, and may be held by a shared cache for longer because revalidation is
+   * now two small reads rather than a rebuild and 138KB.
+   */
+  app.get("/api/companies", async (req, res) => {
+    try {
+      const { directory, etag } = await listWithTag();
+      res.set("ETag", etag);
+      res.set("Cache-Control", PUBLIC_LIST_CACHE);
+      if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) return res.status(304).end();
+      res.json(directory);
+    } catch (error) { failure(res, error, "We could not load companies"); }
   });
 
   // D-174 company search: name and alias only, at most 10, no availability
   // field (D-176). Registered before /:slug or "search" would read as a slug.
   app.get("/api/companies/search", async (req, res) => {
-    const parsed = companySearchQuerySchema.safeParse(req.query);
+    // SEARCH-ignore-unknown-params (owner, 22 Dec 2026): a stray tracking parameter must not break company search. Only
+    // the parameters this route reads are parsed, so an unknown one is ignored; a malformed value of a known one still
+    // fails, which is what keeps `exact=0` and an over-long `q` a 400 rather than a silent guess.
+    const parsed = companySearchQuerySchema.safeParse(pickSearchParams(req.query));
     if (!parsed.success) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid search" });
     try {
       const { companies } = await list();

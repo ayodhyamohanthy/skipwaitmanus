@@ -249,4 +249,52 @@ describe("Settings: Alerts beyond email", () => {
     expect(fetch.mock.calls.some(([url]) => /\/api\/referrer-(preferences|slack-webhook)/.test(String(url)))).toBe(false);
     expect(screen.queryByText(/WhatsApp/i)).toBeNull();
   });
+
+  // BUG-4968 (Refs #4968): a retained WhatsApp destination after a rollback must not offer verification
+  // against a disabled route or promise delivery while the WhatsApp switch is off.
+  it("with WhatsApp off, a retained pending WhatsApp destination shows no phone hint, code input or Verify action, and keeps Disconnect and Replace", async () => {
+    const fetch = mockFetch({ "GET /api/alert-channels": () => json({ destination: destination({ channel: "whatsapp", status: "pending_verification", hint: "phone ending in 23" }) }) });
+    renderSection({ flags: { channels: true, whatsapp: false } });
+    expect(await screen.findByText("WhatsApp alerts are off")).toBeTruthy();
+    expect(screen.queryByText(/phone ending in 23/)).toBeNull();
+    expect(screen.queryByLabelText("6-digit verification code")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Verify code" })).toBeNull();
+    expect(screen.queryByText("WhatsApp verification pending")).toBeNull();
+    expect(screen.getByRole("button", { name: "Disconnect alert channel" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Replace channel" })).toBeTruthy();
+    expect(fetch.mock.calls.some(([, init]) => { const method = (init as RequestInit | undefined)?.method; return Boolean(method) && method !== "GET"; })).toBe(false);
+  });
+
+  it("with WhatsApp off, a retained active WhatsApp destination shows no phone hint or delivery promise, and keeps Disconnect and Replace", async () => {
+    const fetch = mockFetch({ "GET /api/alert-channels": () => json({ destination: destination({ channel: "whatsapp", status: "active", hint: "phone ending in 23" }) }) });
+    renderSection({ flags: { channels: true, whatsapp: false } });
+    expect(await screen.findByText("WhatsApp alerts are off")).toBeTruthy();
+    expect(screen.queryByText(/phone ending in 23/)).toBeNull();
+    expect(screen.queryByText("WhatsApp connected")).toBeNull();
+    expect(screen.queryByText(/Your daily alert goes here/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Disconnect alert channel" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Replace channel" })).toBeTruthy();
+    expect(fetch.mock.calls.some(([, init]) => { const method = (init as RequestInit | undefined)?.method; return Boolean(method) && method !== "GET"; })).toBe(false);
+  });
+
+  it("with WhatsApp off, Replace on a retained WhatsApp destination offers Slack and Teams, not WhatsApp", async () => {
+    mockFetch({ "GET /api/alert-channels": () => json({ destination: destination({ channel: "whatsapp", status: "active", hint: "phone ending in 23" }) }) });
+    const user = userEvent.setup();
+    renderSection({ flags: { channels: true, whatsapp: false } });
+    await screen.findByText("WhatsApp alerts are off");
+    await user.click(screen.getByRole("button", { name: "Replace channel" }));
+    expect(screen.getByRole("radio", { name: /Slack/i })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Microsoft Teams/i })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /WhatsApp/i })).toBeNull();
+  });
+
+  it("with WhatsApp off, Disconnect on a retained WhatsApp destination calls DELETE and clears the panel", async () => {
+    const fetch = mockFetch({ "GET /api/alert-channels": () => json({ destination: destination({ channel: "whatsapp", status: "active", hint: "phone ending in 23" }) }) });
+    const user = userEvent.setup();
+    renderSection({ flags: { channels: true, whatsapp: false } });
+    await screen.findByText("WhatsApp alerts are off");
+    await user.click(screen.getByRole("button", { name: "Disconnect alert channel" }));
+    await waitFor(() => expect(screen.getByText("Your alert channel is disconnected.")).toBeTruthy());
+    expect(fetch.mock.calls.some(([, init]) => (init as RequestInit)?.method === "DELETE")).toBe(true);
+  });
 });

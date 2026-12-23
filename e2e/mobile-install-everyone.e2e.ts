@@ -14,6 +14,11 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { expect, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_BAR = true;";
 const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
@@ -94,7 +99,7 @@ async function settled(page: Page) {
 }
 
 async function searchForCompany(page: Page) {
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  await searchBox(page).fill(companyName);
   await expect(page.locator('[data-testid^="goal-company-"]').first()).toBeVisible();
   await settled(page);
 }
@@ -179,7 +184,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/explore");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
       await settled(page);
       await expect(barRegion(page), "never before the first search or second visit").toHaveCount(0);
@@ -209,7 +214,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       // A new browser session is the second visit: the bar shows at the start without a search.
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page)).toBe(true);
       await showBarFromTheTop(page);
       const bar = barRegion(page);
@@ -250,7 +255,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/explore");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       await answerCookieNotice(page);
       await settled(page);
       await expect(barRegion(page)).toHaveCount(0);

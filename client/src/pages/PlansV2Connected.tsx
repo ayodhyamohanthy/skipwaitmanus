@@ -1,7 +1,7 @@
 // D-148: wires the plans page to the seeker's own picked level (flag-gated by the route in App.tsx).
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/_core/auth";
-import type { PlanPriceBook } from "@shared/planFamily";
+import { planFamilyEntry, type PlanPriceBook } from "@shared/planFamily";
 import { browserPaymentRoute } from "@/lib/paymentRoute";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { useBandedSales } from "@/components/plans/bandedSales";
@@ -38,12 +38,20 @@ function PlansV2ConnectedContent() {
       if (claim.present) stripClaimFromLocation();
       return;
     }
-    if (!readyOffer) return;
+    // P0-plans-cart (22 Dec 2026): a claim no longer waits for the availability read. Waiting here left a
+    // returning buyer on a page that never opened their checkout whenever the read was slow or failed; the
+    // plan id and billing route are static and the server checks on-sale, band and founding places when it
+    // creates the cart. A ready offer that already says no still skips the pointless POST.
     claimHandled.current = true;
     if (claim.present) stripClaimFromLocation();
-    if (!claim.plan || !readyOffer.onSale || readyOffer.memberPlan !== null) return;
-    const row = readyOffer.plans.find(plan => plan.planId === claim.plan);
-    if (!row || row.byApplication || row.foundingPlacesLeft <= 0) return;
+    if (!claim.plan) return;
+    if (readyOffer) {
+      if (!readyOffer.onSale || readyOffer.memberPlan !== null) return;
+      const row = readyOffer.plans.find(plan => plan.planId === claim.plan);
+      if (!row || row.byApplication || row.foundingPlacesLeft <= 0) return;
+    } else if (planFamilyEntry(claim.plan).byApplication) {
+      return;
+    }
     void buyPlan(claim.plan);
   }, [isSignedIn, isReferrer, claim.present, claim.plan, readyOffer, buyPlan]);
   if (!isSignedIn) return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} />;

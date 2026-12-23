@@ -1561,6 +1561,16 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // stale with no holder: a docs edit that marks the row done, never a build, takeover, review, fix or landing.
   const landedReportStale = v => v.reportGap === "landed-report-not-done";
   const landedResync = v => ({ kind: "resync", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: v.arch ? holderOf(v.arch, v.task.id) : null, landedReport: true });
+  // PICKER-resync-lease (D-1155, enforcing D-085 §4): a re-sync lock its holder pushed to or heartbeat within IDLE_MS is
+  // theirs. Every other session is handed other work (a restricted pick refuses); only a lock quiet past IDLE_MS is free.
+  const resyncLeaseHolder = v => {
+    const writer = v.arch ? holderOf(v.arch, v.task.id) : null;
+    return writer && writer !== claimant && !quiet(archAt(v)) ? writer : null;
+  };
+  const leasedResync = (v, make) => {
+    const writer = resyncLeaseHolder(v);
+    return writer ? skip(v, `${writer} is re-syncing it on ${v.archName} (D-1155: free only after 2 hours with no push or heartbeat)`) : make(v);
+  };
   const reportWhy = said => `${said.who} reported it ${said.status}${said.note ? `: ${said.note}` : ""}`;
   const slot = landingSlot(branches, now);
   const slotBusyFor = cl => Boolean(slot.holder && slot.holder !== cl && !slot.quiet);
@@ -1643,9 +1653,9 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     if (v.task.needsAccess) return skip(v, `waits for ${v.task.needsAccess}: ${v.task.needsAccessReason}`);
     if (v.blockWaitingForEvidence) return gate(`${v.task.id} was reported blocked; waiting for new evidence or 24h`, { blocked: true });
     // D-986: a merged own-branch pull request with the row not done is verified by a re-sync, never handed as a build.
-    if (mergedPrPending(v)) return mergedPrResync(v);
+    if (mergedPrPending(v)) return leasedResync(v, mergedPrResync);
     // D-942: a latest landed report with the assignment row still not done is re-synced (docs only, D-202's lane).
-    if (landedReportStale(v)) return landedResync(v);
+    if (landedReportStale(v)) return leasedResync(v, landedResync);
     if (v.open) {
       const said = v.said;
       if (said?.status === "blocked") {
@@ -1658,7 +1668,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
       }
       // D-202: a decision newer than the packet's stamp names this task: re-sync the packet first.
       const stale = staleOf(v);
-      if (stale) return resync(v);
+      if (stale) return leasedResync(v, resync);
       // D-109: one pull request whose CI cannot be read is skipped, never a stop for everyone (GitHub refuses a red landing anyway, D-082).
       const idle = quiet(workAt(v));
       // D-412 (3): a pull request holding only status notes is not built: no review, landing or make-green for it.
@@ -1708,7 +1718,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // D-202: no packet, review, fix, landing or build until the packet is re-synced; a task
     // that waits for the owner stays with the owner.
     const stale = staleOf(v);
-    if (stale && v.task.status !== "owner") return resync(v);
+    if (stale && v.task.status !== "owner") return leasedResync(v, resync);
     // D-190: Tier 2/3 packets go the docs path; Tier 1 packets need their review (D-074 (3), D-294).
     // A packet's pull request with green CI lands through the slot,
     // by any session but a writer of the packet; anything else about it stays with the packet stage below.
@@ -1758,7 +1768,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   };
 
   const onlyAt = only ? view.findIndex(v => v.task.id === only) : -1;
-  const ownedAll = claimant ? ownWorkList(view, claimant) : null;
+  const ownedAll = claimant ? ownWorkList(view, claimant, { register }) : null;
   // A restricted pick holds only the target's own stage: your other claims are not candidates for it.
   const owned = ownedAll && only
     ? { found: ownedAll.found.filter(p => p.task?.id === only), blockedOwn: ownedAll.blockedOwn?.task?.id === only ? ownedAll.blockedOwn : null }
@@ -1778,7 +1788,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // (a blocked wait still comes first: the block is cleared before the packet moves).
   if (mine && mine.kind !== "wait" && mine.task) {
     const own = byId.get(mine.task.id);
-    if (own && staleOf(own)) mine = { ...resync(own), at: mine.at };
+    // PICKER-resync-lease (D-1155): a held re-sync continues as itself; another session's fresh lock is never taken.
+    if (own && staleOf(own) && mine.of !== "resync") mine = resyncLeaseHolder(own) ? null : { ...resync(own), at: mine.at };
   }
   // D-134: whether a pick's plan row is shared by several tasks (their status then goes in their packet's Status section).
   const sharedRows = new Set(view.map(v => v.task.row).filter((r, k, all) => all.indexOf(r) !== k));
@@ -1966,8 +1977,19 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   return ceo ? { kind: "ceo", skipped } : { kind: "none", skipped };
 }
 
+/**
+ * PICKER-resync-lease (D-1155): the re-sync a row needs, with the evidence its pick carries, or null. The same three
+ * hand-outs as pickNextTask (D-986 merged pull request, D-942 landed report, D-202 decision), in the same order.
+ */
+function resyncNeedOf(v, register) {
+  if (v.mergedPrGap === "merged-pr-not-done") return { mergedBranchPr: v.mergedBranchPr };
+  if (v.reportGap === "landed-report-not-done") return { landedReport: true };
+  if (!v.done && v.task.status !== "owner" && register?.length && outOfSyncOf(v, register)) return { decisions: decisionsSince(register, v.task.syncedTo) };
+  return null;
+}
+
 /** D-085: one task's stage that this agent holds, if any: a continue, a blocked wait, or null. */
-function ownStage(v, claimant) {
+function ownStage(v, claimant, register = null) {
   if (v.blockWaitingForEvidence) return null;
   // D-1028: a row that needs access no agent holds is owner-held for hand-out purposes, even to its holder.
   if (v.task.needsAccess) return null;
@@ -2004,6 +2026,12 @@ function ownStage(v, claimant) {
   if (v.task.status === "architect" && v.arch && holderOf(v.arch, v.task.id) === claimant) {
     return { kind: "continue", of: "architect", task: v.task, lock: v.archName, ...(v.packetFindingsCommit ? { packetFindingsCommit: v.packetFindingsCommit } : {}), at: v.at };
   }
+  // PICKER-resync-lease (D-1155): the holder of a re-sync lock continues it there, with the evidence it was handed;
+  // a heartbeat on the lock renews it, and after 2 quiet hours the holder and a taker race on the lock (first push wins).
+  if (v.task.status !== "architect" && v.arch && holderOf(v.arch, v.task.id) === claimant) {
+    const need = resyncNeedOf(v, register);
+    if (need) return { kind: "continue", of: "resync", task: v.task, lock: v.archName, ...need, at: v.at };
+  }
   if (v.open && v.said?.status === "blocked" && v.unblocker === claimant && !(v.said.blockers ?? [v.said.who]).includes(claimant)) return { kind: "continue", of: "unblock", task: v.task, report: v.said, lock: v.archName, at: v.at };
   return null;
 }
@@ -2012,7 +2040,7 @@ function ownStage(v, claimant) {
  * D-085: everything this agent holds, in queue order, and its first blocked task. A Tier 1 builder waiting for
  * review holds nothing; a task whose dependency is not done is nobody's work yet (D-134).
  */
-function ownWorkList(view, claimant, { includeWaiting = false } = {}) {
+function ownWorkList(view, claimant, { includeWaiting = false, register = null } = {}) {
   const doneIds = new Set(view.filter(x => x.done).map(x => x.task.id));
   const found = [];
   let blockedOwn = null;
@@ -2020,7 +2048,7 @@ function ownWorkList(view, claimant, { includeWaiting = false } = {}) {
     if (!includeWaiting && v.task.dependsOn.some(d => !doneIds.has(d))) continue;
     // A writer waiting for CI has no work to resume but still holds the architect lease.
     if (!includeWaiting && v.owner === claimant && v.fixedPacket && (v.gateOnlyRed || ["green", "running", "running-after-red", "no-tip-ci"].includes(v.ci))) continue;
-    const hit = ownStage(v, claimant);
+    const hit = ownStage(v, claimant, register);
     if (hit?.kind === "wait") blockedOwn ??= hit;
     else if (hit) found.push(hit);
   }
@@ -2028,8 +2056,8 @@ function ownWorkList(view, claimant, { includeWaiting = false } = {}) {
 }
 
 /** D-085: what this agent already holds, first in queue order (a blocked task only when nothing else). */
-function ownWork(view, claimant) {
-  const { found, blockedOwn } = ownWorkList(view, claimant);
+function ownWork(view, claimant, register = null) {
+  const { found, blockedOwn } = ownWorkList(view, claimant, { register });
   return found[0] ?? blockedOwn;
 }
 
@@ -2048,14 +2076,14 @@ function fixMainLocks(branches, now) {
 }
 
 /** D-085: what `--heartbeat` keeps alive, whatever main's CI says. mainSha: main's red commit, if any. */
-export function heldBy({ tasks, branches, openPrs, prCi = new Map(), prFacts = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], claimant, mainSha = null, now = 0 }) {
+export function heldBy({ tasks, branches, openPrs, prCi = new Map(), prFacts = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], claimant, mainSha = null, now = 0, register = null }) {
   if (mainSha) {
     const current = fixMainLockOf(mainSha);
     const mine = fixMainLocks(branches, now).find(l => l.holder === claimant && (!l.quiet || l.lock === current));
     if (mine) return { kind: "continue", of: "fix-main", sha: mine.sha8, lock: mine.lock };
   }
   const view = buildView({ tasks, branches, openPrs: openPrs ?? new Map(), prCi, prFacts, mergedHeads: mergedHeads ?? new Map(), reports, landedEvidence, landedUnblocks, now });
-  const own = ownWork(view, claimant);
+  const own = ownWork(view, claimant, register);
   if (!own || own.kind !== "continue") return null;
   const { at, ...pick } = own;
   return pick;
@@ -2065,7 +2093,7 @@ export function heldBy({ tasks, branches, openPrs, prCi = new Map(), prFacts = n
  * D-134: every claim this agent holds (the fix-main lock first), so a heartbeat keeps all of them alive, not only
  * the first; that includes a claim on a task that waits for a dependency, which is nobody's work yet but stays its holder's.
  */
-export function heldAllBy({ tasks, branches, openPrs, prCi = new Map(), prFacts = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], claimant, mainSha = null, now = 0 }) {
+export function heldAllBy({ tasks, branches, openPrs, prCi = new Map(), prFacts = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], claimant, mainSha = null, now = 0, register = null }) {
   const out = [];
   if (mainSha) {
     const current = fixMainLockOf(mainSha);
@@ -2073,7 +2101,7 @@ export function heldAllBy({ tasks, branches, openPrs, prCi = new Map(), prFacts 
     if (mine) out.push({ kind: "continue", of: "fix-main", sha: mine.sha8, lock: mine.lock });
   }
   const view = buildView({ tasks, branches, openPrs: openPrs ?? new Map(), prCi, prFacts, mergedHeads: mergedHeads ?? new Map(), reports, landedEvidence, landedUnblocks, now });
-  for (const { at, ...pick } of ownWorkList(view, claimant, { includeWaiting: true }).found) out.push(pick);
+  for (const { at, ...pick } of ownWorkList(view, claimant, { includeWaiting: true, register }).found) out.push(pick);
   const slot = landingSlot(branches, now);
   if (slot.holder === claimant && !slot.quiet) {
     out.push({ kind: "continue", of: "landing-slot", task: { id: slot.task }, lock: LAND_SLOT });
@@ -2197,7 +2225,9 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
   return view.map(v => {
     const { task, pr } = v;
     const archHeld = task.status === "architect" && Boolean(v.arch);
-    const activeAt = archHeld ? archAt(v) : v.open ? workAt(v) : null;
+    // PICKER-resync-lease (D-1155): a row waiting for its re-sync shows who holds the lock and how long it is quiet.
+    const resyncHeld = !archHeld && Boolean(v.arch) && Boolean(holderOf(v.arch, task.id)) && Boolean(resyncNeedOf(v, register));
+    const activeAt = archHeld || resyncHeld ? archAt(v) : v.open ? workAt(v) : null;
     const quiet = activeAt !== null && now - activeAt > IDLE_MS;
     // D-190/D-294: Tier 2/3 packets go the docs path; Tier 1 packets need their review.
     const review = pr && needsReview(v) ? v.review : null;
@@ -2236,7 +2266,7 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       : state === "pr-green" ? (!review || review === "passed" || review === "landing" ? "green" : "progress")
       : ["todo", "waiting", "architect"].includes(state) ? "open" : "progress";
     const behind = prBehind.get(v.work);
-    const holder = archHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
+    const holder = archHeld || resyncHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
     const level = state === "done" || v.done ? null : levels.get(task.id) ?? null;
     return {
       id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health, reportGap: v.reportGap,
@@ -2443,6 +2473,66 @@ function withPriority(pick, levels) {
  *    held P0 row's build-ahead counts as P0.
  * 5. `--task` names one row and hands only that row, under the normal rules; the pick says the row's level.
  */
+/**
+ * PICKER-git-queue (coordinator, 22:57 22 Dec 2026): "the picker reads its task queue from GitHub over the API, so
+ * when the allowance is gone every agent waits. Point that read at git instead, which costs nothing and cannot run
+ * out." This is the degraded pick: it uses only what git already holds - the task list read from the list ref, the
+ * branches and their claim markers from `git ls-remote`, the dependency rows in the list itself - and nothing from
+ * GitHub's API. A claim it hands out is still pushed to origin, which is git and free.
+ *
+ * It is deliberately narrower than the real picker, because three things the real picker knows are missing here:
+ * open pull requests, merged pull request heads and main's CI. A row whose branch is already on origin may be in
+ * review, landed or abandoned, and git alone cannot tell those apart - so this pick only ever hands out a row with
+ * no branch on origin at all, where none of those can be true. It never hands out a landing, a review, a takeover
+ * or a fix-main, all of which need CI to judge. Order is tier then list order, since the level rules rank rows
+ * against pull-request state that is not available here.
+ */
+// Match only GitHub's canonical merge subjects from this repository owner's branch. A match
+// withholds a fresh build: it is not proof that the old PR delivered anything or met live acceptance.
+export function gitOnlyMergedBranches(mergeSubjects, repo) {
+  const owner = repo.split("/", 1)[0];
+  const merged = new Set();
+  for (const subject of mergeSubjects.split("\n")) {
+    const match = /^Merge pull request #[1-9][0-9]* from ([^/\s]+)\/(agent\/[^\s]+)$/.exec(subject);
+    if (match?.[1] === owner) merged.add(match[2]);
+  }
+  return merged;
+}
+
+export function pickGitOnly({ tasks, branches, mergedBranches = new Set(), avoid = new Set(), only = null }) {
+  const done = new Set(tasks.filter(t => t.status === "done").map(t => t.id));
+  const ordered = tasks
+    .map((task, at) => ({ task, at }))
+    .sort((a, b) => (a.task.tier ?? 9) - (b.task.tier ?? 9) || a.at - b.at)
+    .map(entry => entry.task);
+  const why = [];
+  for (const task of ordered) {
+    if (only && task.id !== only) continue;
+    if (task.status !== "todo") { if (only) why.push(`${task.id} is ${task.status}, not open work`); continue; }
+    if (avoid.has(task.id)) { if (only) why.push(`${task.id} is on this session's avoid list`); continue; }
+    const waiting = (task.dependsOn ?? []).filter(id => !done.has(id));
+    if (waiting.length) { if (only) why.push(`${task.id} waits on ${waiting.join(", ")}`); continue; }
+    // A branch on origin means the row may be claimed, in review, landed or abandoned: git cannot tell which, so it
+    // is not handed out as fresh work. Only a row nobody has pushed a branch for is safe to hand out here.
+    if (task.branch && branches?.has?.(task.branch)) { if (only) why.push(`${task.id} already has ${task.branch} on origin`); continue; }
+    if (mergedBranches.has(task.branch)) { if (only) why.push(`${task.id} has a merge for ${task.branch} in origin/main; verify the earlier work rather than starting a new build`); continue; }
+    return {
+      kind: "build",
+      task,
+      work: task.branch,
+      gitOnly: true,
+      reason: "GitHub is unreadable, so this pick comes from git alone: the task list, the branches and their claim markers, and main's merge history. " + `${task.id} has no branch on origin and no recorded merge from its exact branch. No PR or release state was verified`,
+    };
+  }
+  return {
+    kind: "none",
+    gitOnly: true,
+    reason: only
+      ? `${only} cannot be handed out from git alone: ${why.join("; ") || "it is not open work"}`
+      : "no fresh row found from git alone: open rows already have a branch or recorded merge, wait on a dependency, or are waiting on the owner",
+  };
+}
+
 export function pickNextTask(input) {
   // D-509: without the rules module there are no levels, and list order is not the order the owner asked for
   // ("p0 then p1 then p2"). Refuse rather than hand out whatever the file happens to list first.
@@ -2489,7 +2579,7 @@ export function pickNextTask(input) {
   const present = new Set([...levels.values()].map(p => p.level));
   // What this session still holds, in list order. A higher level handed out first says so (D-085: it stays yours).
   const own = input.claimant
-    ? ownWorkList(view, input.claimant).found.filter(h => h.kind === "continue" && h.task && !asked.includes(h.task.id))
+    ? ownWorkList(view, input.claimant, { register: input.register ?? null }).found.filter(h => h.kind === "continue" && h.task && !asked.includes(h.task.id))
     : [];
   const holding = pick => {
     if (pick.kind === "continue" || pick.holds || !pick.task) return pick;

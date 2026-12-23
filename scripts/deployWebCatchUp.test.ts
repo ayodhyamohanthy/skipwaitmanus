@@ -125,8 +125,12 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
   it("leaves Deploy Web's own triggers and gate untouched", () => {
-    expect(PAGES).toMatch(/^ {2}workflow_dispatch:/m);
-    expect(PAGES).not.toMatch(/workflow_run/);
+    // DEPLOY-trigger-block (23 Dec 2026): read the `on:` block, not the whole file. A BUILD-INFO-stamp comment
+    // above the build step explains that the workflow file of the RUN is main's version, and it says so using
+    // the word workflow_run - which the whole-file check read as a trigger and turned main red.
+    const onBlock = PAGES.slice(PAGES.indexOf("\non:\n"), PAGES.indexOf("\nconcurrency:\n"));
+    expect(onBlock, "deploy-pages.yml needs an on: block before concurrency:").toContain("workflow_dispatch:");
+    expect(onBlock).not.toMatch(/workflow_run/);
     expect(PAGES).toMatch(/run: node scripts\/require-green-release\.mjs --target web\s*$/m);
   });
 });
