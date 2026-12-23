@@ -75,6 +75,26 @@ async function signOut(page: Page): Promise<void> {
 /** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await signOut(page);
+  // Where the sign-in page sent the device, when it did not stay put. On 23 Dec 2026 every device run started landing on
+  // the home page instead of /reviewer-sign-in, and the break line could only say "device showed https://skipwait.me/".
+  // A redirect chain in the error says who moved it: the server (3xx with a Location) or the client bundle (none).
+  const redirects: string[] = [];
+  const onResponse = (response: { status(): number; url(): string; headers(): Record<string, string> }) => {
+    const status = response.status();
+    if (status < 300 || status >= 400) return;
+    redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+  };
+  page.on("response", onResponse as never);
+  try {
+    await signInAt(page, role);
+  } catch (error) {
+    throw new Error(`${(error as Error)?.message ?? error} [redirects: ${redirects.join(" | ") || "none"}]`);
+  } finally {
+    page.off("response", onResponse as never);
+  }
+}
+
+async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
   // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
   await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
