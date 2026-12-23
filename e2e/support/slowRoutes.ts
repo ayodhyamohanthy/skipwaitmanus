@@ -21,6 +21,14 @@ export interface HeldRoute {
   path: string;
   /** How long to hold the answer, in milliseconds. */
   delayMs?: number;
+  /**
+   * What the page finally receives:
+   * - "delay" (default) holds the answer and then lets the real request through, so the
+   *   page gets a late success;
+   * - "abort" never lets it through and fails the request at the network layer, which is
+   *   the other half of the reported failure: a fetch that never answers at all.
+   */
+  mode?: "delay" | "abort";
 }
 
 export const DEFAULT_SLOW_ROUTE_DELAY_MS = 20_000;
@@ -46,6 +54,10 @@ export async function holdRoutes(page: Page, routes: HeldRoute[]): Promise<void>
     const delayMs = route.delayMs ?? delayFromEnv();
     await page.route(`**${route.path}*`, async (handler: Route) => {
       await new Promise(resolve => setTimeout(resolve, delayMs));
+      if (route.mode === "abort") {
+        await handler.abort("failed").catch(() => undefined);
+        return;
+      }
       await handler.continue().catch(() => undefined);
     });
   }

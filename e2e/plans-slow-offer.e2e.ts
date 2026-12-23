@@ -52,6 +52,26 @@ for (const viewport of [{ name: "390", width: 390, height: 844 }, { name: "deskt
   });
 }
 
+// The other half of the report: the offer request never answered at all (20.0 s and 20.1 s
+// with no response). A page that only survives a late success is still broken for a user
+// whose request fails, so this asserts the same outcome when the request is aborted.
+for (const viewport of [{ name: "390", width: 390, height: 844 }, { name: "desktop", width: 1280, height: 900 }]) {
+  test(`a failed plan check still leaves a route to a cart at ${viewport.name}`, async ({ context, page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await devSignIn(context);
+    await holdRoutes(page, [{ path: OFFER_PATH, delayMs: 0, mode: "abort" }]);
+
+    const offerRequested = page.waitForRequest(request => request.url().includes(OFFER_PATH), { timeout: 20_000 });
+    await page.goto("/plans");
+    await offerRequested;
+
+    const action = purchaseActions(page).first();
+    await expect(action, "a route to a cart is present when the check fails").toBeVisible({ timeout: 15_000 });
+    await expect(action).toBeEnabled();
+    await expect(page.getByText(TIMEOUT_SENTENCE)).toHaveCount(0);
+  });
+}
+
 test("the environment can ask for held routes without editing this spec", async ({ context, page }) => {
   await devSignIn(context);
   const routes = heldRoutesFromEnv();
