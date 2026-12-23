@@ -72,14 +72,18 @@ const freeCheckError = "We couldn’t check your free referrals.";
 
 // D-1126: only mount the account check when the card requirement is on.
 function FreePlanAction({ sales }: { sales?: BandedSales }) {
-  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const isReferrer = new URLSearchParams(useSearch()).get("role") === "referrer";
   const offer = sales?.offer;
   const isMember = offer?.status === "ready" && offer.offer.onSale && offer.offer.memberPlan !== null;
-  const canCheck = isLoaded && isSignedIn && Boolean(userId) && !isReferrer && !isMember;
+  if (!isLoaded || !isSignedIn || !userId || isReferrer || isMember) return <FreePlanLink />;
+  return <FreePlanCheck userId={userId} />;
+}
+
+function FreePlanCheck({ userId }: { userId: string }) {
+  const { getToken } = useAuth();
   const check = useQuery({
     queryKey: ["free-card-validation", "job_seeker", userId],
-    enabled: canCheck,
     retry: false,
     refetchOnMount: "always", // A return from the hosted page must not reuse a cached lock.
     networkMode: "always",
@@ -93,7 +97,6 @@ function FreePlanAction({ sales }: { sales?: BandedSales }) {
       return isFreeCardLocked(summary);
     },
   });
-  if (!canCheck) return <FreePlanLink />;
   if (check.isPending || check.isFetching) return <p role="status" className="text-g-badge text-g-ink-2">Checking your free referrals…</p>;
   if (check.isError) return (
     <>

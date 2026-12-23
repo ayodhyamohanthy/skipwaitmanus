@@ -7,12 +7,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CardValidationAction, SeekerCreditsCard, type SeekerCredits } from "./SeekerCreditsCard";
 
+const flags = vi.hoisted(() => ({ requireCard: false }));
+vi.mock("@shared/planFamily", async importOriginal => ({
+  ...(await importOriginal<typeof import("@shared/planFamily")>()),
+  get FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD() { return flags.requireCard; },
+}));
+
 const credits = (overrides: Partial<SeekerCredits> = {}): SeekerCredits => ({
   plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: 3, purchasedCreditsRemaining: 0, totalAvailable: 3,
   cycleKey: "2026-12", subscriptionStatus: null, subscriptionCurrentTermEnd: null, ...overrides,
 });
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); flags.requireCard = false; });
 
 describe("SeekerCreditsCard card-validation entry point (D-1126)", () => {
   it("keeps the D-127 ordinary card while the switch is off", () => {
