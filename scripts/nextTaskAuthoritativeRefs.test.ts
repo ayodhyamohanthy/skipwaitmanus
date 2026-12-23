@@ -367,11 +367,14 @@ describe("authoritative refs in the real picker CLI", () => {
       "commit-tree", `${f.head}^{tree}`, "-p", f.head, "-m", `Claim A: ${OTHER}`], { encoding: "utf8" }).trim();
     const result = f.run({ mutation: { ref: "agent/architect/a", sha: rival } });
     expect(result.status, output(result)).toBe(0);
-    expect(result.stdout).toContain("NEXT: RESYNC A");
     expect(result.stderr).toContain(`another agent claimed A first (attempt 1)`);
     expect(result.stderr).not.toContain("snapshot changed");
     expect(result.stderr).not.toContain("STOP: authoritative refs kept changing");
-    expect(f.git("log", "-1", "--format=%s", f.remoteTip("agent/architect/a"))).toContain(`Takeover A: ${ME}`);
+    // PICKER-resync-lease (D-1155, D-085 §4): the rival's fresh claim holds A, so the re-pick hands the next row and
+    // never takes the lock over (before D-1155 this pushed `Takeover A` on top of a claim seconds old).
+    expect(result.stdout).not.toContain("NEXT: RESYNC A");
+    expect(result.stdout).toContain("NEXT: BUILD W");
+    expect(f.git("log", "-1", "--format=%s", f.remoteTip("agent/architect/a"))).toContain(`Claim A: ${OTHER}`);
   }, true, ["| D-002 | 2026-11-21 | Later | e | Affects tasks: A. | adopted |"]));
 
   it("claims while main keeps moving without changing the picked task's inputs", () => check(f => {
