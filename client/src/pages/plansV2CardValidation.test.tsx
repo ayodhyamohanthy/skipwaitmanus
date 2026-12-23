@@ -42,6 +42,7 @@ function renderPlans(sales?: BandedSales, client = new QueryClient({ defaultOpti
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   auth.getToken.mockReset().mockResolvedValue("test-token");
@@ -113,10 +114,15 @@ describe("PlansV2 free card validation entry point (D-1126)", () => {
     expect(auth.getToken).toHaveBeenCalledTimes(2);
   });
 
-  it("checks Free on the connected page while paid availability is pending and after it fails", async () => {
-    const offer = Promise.withResolvers<Response>();
+  it("checks Free once while paid availability is pending and keeps its action after two 503s", async () => {
+    vi.useFakeTimers();
+    const offerPath = "/api/chargebee/banded/offer";
+    const offer = Promise.withResolvers<void>();
     const fetchMock = vi.fn<typeof fetch>(async path => {
-      if (path === "/api/chargebee/banded/offer") return offer.promise;
+      if (path === offerPath) {
+        await offer.promise;
+        return Response.json({}, { status: 503 });
+      }
       if (path === summaryPath) return Response.json({ summary: locked });
       throw new Error("Unexpected request");
     });
@@ -124,11 +130,14 @@ describe("PlansV2 free card validation entry point (D-1126)", () => {
     const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
     render(<QueryClientProvider client={client}><PlansV2Connected /></QueryClientProvider>);
     expect(freeCard().getByRole("status").textContent).toBe("Checking your free referrals…");
-    const button = await freeCard().findByRole("button", validate);
-    offer.resolve(Response.json({}, { status: 503 }));
-    await screen.findByText("We couldn’t check availability just now.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const button = freeCard().getByRole("button", validate);
+    offer.resolve();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_501); });
+    expect(screen.getByText("We couldn’t check availability just now.")).toBeTruthy();
     expect(freeCard().getByRole("button", validate)).toBe(button);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const requests = fetchMock.mock.calls.map(([path, init]) => `${init?.method ?? "GET"} ${path}`);
+    expect(requests.sort()).toEqual([`GET ${summaryPath}`, `GET ${offerPath}`, `GET ${offerPath}`].sort());
   });
 
   it("explains an unavailable hosted page without leaving Plans", async () => {
