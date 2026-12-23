@@ -277,7 +277,6 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       const sheetAction = page.getByRole("button", { name: /request a referral/i }).first();
-      const askForReferral = page.getByRole("button", { name: "Ask for a referral", exact: true }).first();
       // The cookie bar is one overlay on every page; a sheet on top of it makes two. So "the sheet opened" is measured as
       // an overlay count above the cookie bar, not by a button label - run 51279887328 proved the sheet opens on the first
       // tap and stays open, while the label we were looking for never matched.
