@@ -4,6 +4,7 @@
 // else. Unmoved surfaces keep AppShell until their own packet.
 import { useLocation } from "wouter";
 import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
@@ -40,6 +41,9 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
   // D-467: a two-role person still needs their allowance while acting as a seeker.
   // Conversation callers mark the referrer side explicitly, including inbox entry.
   const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  // EXT-flow-returnTo (23 Dec 2026): the signed-out control carries the page the person is on, so the
+  // extension's "Sign in" on /ask comes back to /ask with the job link intact instead of dropping to /explore.
+  const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
   const claimOfferSlots = useShellClaimOfferSlots({
     isLoaded,
     isSignedIn: Boolean(isSignedIn),
@@ -62,13 +66,12 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       account={{
         initials: isSignedIn && isLoaded ? initialsOf(user) : "",
         // B8 (D-490): a signed-out visitor gets a Sign in control (never a dead-end avatar); referrer surfaces keep work-email sign-in.
-        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referDoorHref() : "/sign-in"} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
+        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referDoorHref() : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
         identity: isSignedIn && isLoaded ? signedInIdentityOf(user, access) : null,
       }}
       welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
-      showAlerts={isLoaded && Boolean(isSignedIn)}
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
       // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
       // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision

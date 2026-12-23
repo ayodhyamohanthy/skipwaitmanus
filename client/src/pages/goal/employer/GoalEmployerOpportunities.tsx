@@ -6,11 +6,17 @@
 // line (§4.1); the goal dialog names what the money buys (a featured listing)
 // and states the cost plainly without the internal unit word (rule 1a,
 // D-153/D-173/D-180).
+// EMPLOYER-post-urgent-role: this page also posts an urgent (hiring_now) role.
+// Publishing used to require a personal verified work email, which an approved
+// employer account does not have to hold, so an approved employer had no way to
+// post. The company comes from the approved account on the server; this form
+// only sends the role, its link and the optional facts.
 import { ArrowLeft, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows } from "@/components/goal";
+import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalFieldError, GoalNextStep, GoalNum, GoalSkeletonRows, GoalTextInput } from "@/components/goal";
+import { postEmployerOpportunityFromGoal } from "@/components/employer/employerData";
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { EmployerGoalFrame } from "./EmployerGoalFrame";
@@ -33,6 +39,14 @@ export default function GoalEmployerOpportunities() {
   const [tier, setTier] = useState<SponsorTier["id"]>("featured");
   const [sponsoring, setSponsoring] = useState(false);
   const [sponsorAttemptKey, setSponsorAttemptKey] = useState("");
+  // The posting form. Its own error line stays beside the action, so a refused
+  // post never looks like a page that failed to load.
+  const [postTitle, setPostTitle] = useState("");
+  const [postUrl, setPostUrl] = useState("");
+  const [postLocation, setPostLocation] = useState("");
+  const [postPay, setPostPay] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState("");
 
   useEffect(() => {
     applySeo({ title: "Sponsor a role on skipwait.me", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", path: "/employer/opportunities" });
@@ -50,6 +64,19 @@ export default function GoalEmployerOpportunities() {
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
+
+  const post = async () => {
+    setPostError("");
+    setPosting(true);
+    try {
+      await postEmployerOpportunityFromGoal({ roleTitle: postTitle, targetRoleUrl: postUrl, location: postLocation, pay: postPay });
+      toast("Urgent role posted.");
+      setPostTitle(""); setPostUrl(""); setPostLocation(""); setPostPay("");
+      void load();
+    } catch (postFailure) {
+      setPostError(postFailure instanceof Error ? postFailure.message : "We could not post that role");
+    } finally { setPosting(false); }
+  };
 
   const sponsor = async () => {
     if (!sponsorFor) return;
@@ -80,6 +107,30 @@ export default function GoalEmployerOpportunities() {
           <h1 className="text-g-heading text-g-ink">{GOAL_PAGE.goalLine}</h1>
           <p className="mt-2 text-g-meta text-g-ink-2">A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.</p>
         </section>
+        {!restricted ? (
+          <section aria-labelledby="employer-post-role" className="mt-6 border border-g-hairline bg-g-surface p-4">
+            <h2 id="employer-post-role" className="text-g-label text-g-ink">Post an urgent role</h2>
+            <p className="mt-1 text-g-meta text-g-ink-2">It goes live as Hiring now for the same window an employee post gets, labeled with your company. Sponsoring it afterwards is optional.</p>
+            <div className="mt-4 grid gap-3">
+              <GoalField label="Role" htmlFor="employer-post-title">
+                <GoalTextInput id="employer-post-title" value={postTitle} onChange={event => setPostTitle(event.target.value)} placeholder="Product Designer" maxLength={180} />
+              </GoalField>
+              <GoalField label="Link to the role" htmlFor="employer-post-url" help="The posting must be on your company's own domain.">
+                <GoalTextInput id="employer-post-url" value={postUrl} onChange={event => setPostUrl(event.target.value)} placeholder="https://acme.com/careers/123" inputMode="url" />
+              </GoalField>
+              <GoalField label="Location (optional)" htmlFor="employer-post-location">
+                <GoalTextInput id="employer-post-location" value={postLocation} onChange={event => setPostLocation(event.target.value)} placeholder="Bengaluru · hybrid" maxLength={180} />
+              </GoalField>
+              <GoalField label="Pay (optional)" htmlFor="employer-post-pay">
+                <GoalTextInput id="employer-post-pay" value={postPay} onChange={event => setPostPay(event.target.value)} placeholder="₹18–24 LPA" maxLength={80} />
+              </GoalField>
+              {postError ? <GoalFieldError role="alert">{postError}</GoalFieldError> : null}
+              {/* The page keeps one black commit (the goal page contract): the next step
+                  owns it, so the form action is the plain button. */}
+              <GoalButton touch="large" busy={posting} busyLabel="Posting your role" onClick={() => void post()}>Post urgent role</GoalButton>
+            </div>
+          </section>
+        ) : null}
         {restricted ? (
           <GoalEmptyState title="Employer access is required." body="Sponsoring a role opens once your employer application is approved. Nothing was changed." className="mt-5 px-0" />
         ) : error ? (
@@ -87,7 +138,7 @@ export default function GoalEmployerOpportunities() {
         ) : loading ? (
           <div className="mt-5"><GoalSkeletonRows density="company" count={3} className="px-0" /></div>
         ) : !opportunities.length ? (
-          <GoalEmptyState title="No opportunities yet." body="Verify a work email and post an opening first — sponsorship is one tap after that." className="mt-5 px-0" />
+          <GoalEmptyState title="No opportunities yet." body="Post an urgent role above; sponsorship is one tap after that." className="mt-5 px-0" />
         ) : (
           <ul className="mt-5 grid gap-3 pb-8">
             {opportunities.map(opportunity => (
@@ -110,7 +161,7 @@ export default function GoalEmployerOpportunities() {
       {!sponsorFor && !loading && !error ? (
         <GoalNextStep reason={opportunities.length
           ? "Pick a role above; the cost is stated in the dialog before anything is deducted."
-          : "Verify a work email and post an opening first — sponsorship is one tap after that."}>
+          : "Post an urgent role above; sponsorship is one tap after that."}>
           <GoalButton
             variant="primary"
             touch="large"
