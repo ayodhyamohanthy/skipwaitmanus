@@ -40,6 +40,11 @@ on:
         required: false
         type: string
         default: main
+      expectCommit:
+        description: "Optional page build commit the run must see (the page's own meta). A mismatch fails the run before any reading."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -93,6 +98,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+          EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
 
       # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
@@ -108,6 +114,7 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+          EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.

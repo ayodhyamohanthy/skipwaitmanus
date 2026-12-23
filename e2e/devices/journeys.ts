@@ -60,6 +60,15 @@ async function revokeInviteLink(page: Page, requestId: number): Promise<void> {
   }, requestId).catch(() => {});
 }
 
+/** The build the page itself reports. A reading taken on a build that is not production is not a production reading. */
+async function pageBuildCommit(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const metas = [...document.querySelectorAll("meta")];
+    const named = metas.find(meta => /commit|sha/i.test(`${meta.getAttribute("name") ?? ""} ${meta.getAttribute("property") ?? ""}`));
+    return (named?.getAttribute("content") ?? "").trim();
+  }).catch(() => "");
+}
+
 /** A screenshot of the moment that broke, saved for the workflow artifact and attached to the test. */
 export async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
   try {
@@ -212,6 +221,19 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
+
+    // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
+    // reading can never be taken on a preview build and reported as production.
+    await step(page, info, "page-build", async () => {
+      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      const commit = await pageBuildCommit(page);
+      measured.taken.push({ name: "page.build_commit", value: commit || "no commit meta on the page" });
+      const expected = (process.env.EXPECTED_PAGE_COMMIT ?? "").trim();
+      if (expected && commit !== expected) {
+        throw new Error(`the page reports build ${commit || "(none)"} but this run expects ${expected}: the device is not on the build the reading is meant for`);
+      }
+    });
+
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
     });
