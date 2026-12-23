@@ -31591,7 +31591,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-vouch-evidence.md",
       "syncedTo": "D-858",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -36705,6 +36705,96 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-515 agent-readiness review, D-1158: all three live pairs on 23 Dec 2026 changed from 3,822 to 128 jobs when only sort=newest was added. Offer rank or filter with a location, preserve strict defaults for narrowing filters and optional paging, and report known location facts from the selected job source. No store or permission change."
+    },
+    {
+      "id": "ASK-draft-role-match",
+      "title": "Keep the selected job and its reasons when an older account draft loads on /ask",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-draft-role-match.md",
+      "tier": 2,
+      "syncedTo": "D-1162",
+      "lane": "ask-draft-role-match",
+      "branch": "agent/queue/ask-draft-role-match",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/ask.remoteDraft.test.tsx",
+        "design/goal-ui/captures/ask-draft-role-match/",
+        "docs/plans/ASK-draft-role-match.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 CEO review, D-1162: a signed-in fixture mixed the prior employer into 6/6 forms and reused reasons for a different role at the same employer in 3/3. Preserve explicit job choices, active edits and plain draft restore. Zero sends; live impact unverified."
+    },
+    {
+      "id": "EXPLORE-drawer-back",
+      "title": "Close the Explore referral drawer on Back and keep the seeker at the same result",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-drawer-back.md",
+      "tier": 2,
+      "syncedTo": "D-1163",
+      "lane": "explore-drawer-back",
+      "branch": "agent/queue/explore-drawer-back",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.drawerBack.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "e2e/explore-drawer-back.e2e.ts",
+        "design/goal-ui/captures/explore-drawer-back/",
+        "docs/plans/EXPLORE-drawer-back.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 CEO review, D-1163: Back from the second drawer went home in 6/6 signed-out Chromium journeys on web 21e3717c3. Preserve the search, page, scroll and focus, support direct links and keep repeated open and close cycles bounded. Real-device checks remain open."
+    },
+    {
+      "id": "ALERTS-jobs-return",
+      "title": "Save the chosen job alert once after sign-in even when /jobs waits for results",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-jobs-return.md",
+      "tier": 2,
+      "syncedTo": "D-1164",
+      "lane": "alerts-jobs-return",
+      "branch": "agent/queue/alerts-jobs-return",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/useJobsResultsNavigation.ts",
+        "client/src/pages/explore/SaveSearchAlertButton.tsx",
+        "client/src/pages/explore/saveSearchAlertButton.test.tsx",
+        "client/src/pages/jobs/jobsAlertReturn.test.tsx",
+        "design/goal-ui/captures/alerts-jobs-return/",
+        "docs/plans/ALERTS-jobs-return.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 CEO review, D-1164: marked signed-in /jobs fixtures saved 0/3 times with delayed results and 3/3 with a matching seed. Keep D-922's one-time choice on the page for the original valid search only. All six signed-out live visits had a seed; signed-in live behavior is unverified."
+    },
+    {
+      "id": "P0-device-no-show-state",
+      "title": "P0: Check the expected no-show state before Send and Accept on both real-device runners",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-device-no-show-state.md",
+      "tier": 2,
+      "syncedTo": "D-1165",
+      "lane": "p0-device-no-show-state",
+      "branch": "agent/queue/p0-device-no-show-state",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa-devices-live.yml",
+        "e2e/devices/journeys.ts",
+        "e2e/devices/production-journeys.devices.ts",
+        "e2e/devices/production-journeys.sdk.devices.ts",
+        "e2e/devices/noShowExpectation.ts",
+        "scripts/deviceNoShowExpectation.test.ts",
+        ".env.example",
+        "docs/plans/P0-device-no-show-state.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 CEO review, D-1165: run 51365692959 confirmed the rule was off, then iOS waited for its warning. Android failed separately at sign-in. Neither device reached Send. Require matching live and signed-in state on both runners; keep enabled warnings and suspension checks strict. No product or flag change."
     }
   ]
 }
