@@ -53,7 +53,7 @@ export function GoalListRow({ id, href, onSelect, selected = false, selectable =
   return (
     <li id={id} data-testid="goal-list-row">
       {href !== undefined ? (
-        <Link href={href} aria-current={selected && selectable ? "true" : undefined} onClick={onSelect ? event => enhancedRowClick(event, onSelect) : undefined} className={className}>{body}</Link>
+        <Link href={href} aria-current={selected && selectable ? "true" : undefined} onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined} className={className}>{body}</Link>
       ) : (
         <button type="button" aria-current={selected && selectable ? "true" : undefined} onClick={onSelect} className={className}>{body}</button>
       )}
@@ -79,6 +79,9 @@ export function GoalListRow({ id, href, onSelect, selected = false, selectable =
  * cancelled and the tap does nothing: a person taps a company and the page sits there. The enhancement
  * is kept, but it is only allowed to swallow the click when it actually moved the page; otherwise the
  * link navigates, as it would have without the enhancement.
+ *
+ * Scope: the directory row only. A generic list row may open a sheet without moving the URL, and there
+ * "the URL did not change" is not evidence of a dead tap, so those rows keep their previous handler.
  */
 export function enhancedRowClick(
   event: { preventDefault(): void; currentTarget: { getAttribute(name: string): string | null }; button?: number; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean },
