@@ -28,7 +28,7 @@ export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
 import { shouldRetireUnseen } from "./absenceRetirement";
-import { publicationReadWhole } from "./boardCursor";
+import { boardCursorOffset, publicationReadWhole } from "./boardCursor";
 
 export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
   return status === "failing" ? "verified" : status;
@@ -158,6 +158,18 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
  * stored is not written; a new, edited or reopened job is; an open row the board no longer returns is closed.
  * When a board repeats an id, its last copy wins, as a row-by-row upsert would leave it. No I/O.
  */
+/**
+ * The value written to `companyJobSources.etag`. Two different things live in that column: a provider's HTTP validator,
+ * which must be a real entity-tag, and our own `cursor:<offset>` resume marker, which is not an entity-tag at all.
+ * Running the cursor through the validator parser silently dropped it - the row stored null, the page read that as a
+ * whole board and said "complete" while holding 120 of 2,000 postings, and the next sweep started at the top again so
+ * the board never accumulated. A cursor is kept verbatim; anything else must parse as an entity-tag or is not stored.
+ */
+export function storedSourceEtag(value: string | null | undefined): string | null {
+  const raw = String(value ?? "").trim();
+  return boardCursorOffset(raw) === null ? parseJobSourceEtag(raw) : raw;
+}
+
 export function planCatalogPublication(
   stored: readonly StoredCatalogJob[],
   jobs: readonly CatalogJobUpsert[],
@@ -448,7 +460,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
         const count = publication.notModified ? locked.lastCount ?? null : new Set(publication.jobs.map(job => job.externalId)).size;
-        const etag = publication.notModified ? locked.etag ?? null : parseJobSourceEtag(publication.etag);
+        const etag = publication.notModified ? locked.etag ?? null : storedSourceEtag(publication.etag);
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),
