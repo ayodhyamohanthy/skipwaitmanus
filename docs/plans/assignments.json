@@ -31758,7 +31758,7 @@
       "id": "SEARCH-work-mode-place-query",
       "title": "Place-first hybrid and onsite queries answer title matches instead of the work-mode jobs in that place: \"bengaluru hybrid jobs\" 2 vs 59, \"bengaluru onsite jobs\" 11 vs 838, and the one search box answers 2,313/31,405 wrong jobs for \"bengaluru hybrid engineer\"/\"hybrid engineer in bengaluru\"",
       "lane": "search-work-mode-place-query",
-      "branch": "agent/queue/search-work-mode-place-query",
+      "branch": "agent/queue/search-work-mode-place-query-2",
       "owns": [
         "shared/jobsResults.ts",
         "shared/jobsResults.test.ts",
