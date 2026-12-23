@@ -69,6 +69,18 @@ async function signOut(page: Page): Promise<void> {
   await page.evaluate(() => {
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* storage may be unavailable mid-navigation */ }
   }).catch(() => {});
+  // A shell from before the last deploy names old chunk hashes, and the lazy route then 404s into a blank page. Cookies
+  // and storage do not clear that: the service worker and the cache storage do. Every run starts from the current shell.
+  await page.evaluate(async () => {
+    try {
+      const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+      await Promise.all(registrations.map(registration => registration.unregister()));
+    } catch { /* no service worker, or none reachable */ }
+    try {
+      const keys = (await caches?.keys?.()) ?? [];
+      await Promise.all(keys.map(key => caches.delete(key)));
+    } catch { /* no cache storage */ }
+  }).catch(() => {});
   await page.context().clearCookies();
 }
 
@@ -79,18 +91,28 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   // the home page instead of /reviewer-sign-in, and the break line could only say "device showed https://skipwait.me/".
   // A redirect chain in the error says who moved it: the server (3xx with a Location) or the client bundle (none).
   const redirects: string[] = [];
+  const broken: string[] = [];
   const onResponse = (response: { status(): number; url(): string; headers(): Record<string, string> }) => {
     const status = response.status();
-    if (status < 300 || status >= 400) return;
-    redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+    if (status >= 300 && status < 400) {
+      redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+    }
+    // A chunk the shell asks for and the server does not have is the mechanism behind a stale shell, so name it.
+    if (status >= 400) broken.push(`${status} ${new URL(response.url()).pathname}`);
+  };
+  const onFailed = (request: { url(): string; failure(): { errorText?: string } | null }) => {
+    broken.push(`failed ${new URL(request.url()).pathname} (${request.failure()?.errorText ?? "unknown"})`);
   };
   page.on("response", onResponse as never);
+  page.on("requestfailed", onFailed as never);
   try {
     await signInAt(page, role);
   } catch (error) {
-    throw new Error(`${(error as Error)?.message ?? error} [redirects: ${redirects.join(" | ") || "none"}]`);
+    throw new Error(`${(error as Error)?.message ?? error} [redirects: ${redirects.join(" | ") || "none"}]`
+      + ` [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
   } finally {
     page.off("response", onResponse as never);
+    page.off("requestfailed", onFailed as never);
   }
 }
 
