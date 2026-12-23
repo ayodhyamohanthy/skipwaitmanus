@@ -112,7 +112,15 @@ jobs:
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
         timeout-minutes: 20
-        run: pnpm exec browserstack-node-sdk playwright test -c e2e/devices/playwright.android.config.ts < /dev/null
+        # `timeout` inside the step, not only the step limit: a cancelled job took its log with it (run 51230082899's
+        # log answers 404), while a process killed by this line still leaves everything it printed in the step.
+        run: |
+          set +e
+          timeout --signal=SIGINT --kill-after=30 900 pnpm exec browserstack-node-sdk playwright test \
+            -c e2e/devices/playwright.android.config.ts < /dev/null
+          code=$?
+          echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
+          exit $code
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
       - name: Upload the device evidence
