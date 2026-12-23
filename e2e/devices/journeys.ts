@@ -221,6 +221,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
+    // THROWAWAY probe: unfiltered console and network for the whole run, so the tap can be read against them.
+    const consoleLines: string[] = [];
+    const netFailed: string[] = [];
+    const inFlight = new Map<string, string>();
+    page.on("console", message => consoleLines.push(`${message.type()}: ${message.text().slice(0, 200)}`));
+    page.on("pageerror", error => consoleLines.push(`pageerror: ${String((error as Error)?.message ?? error).slice(0, 200)}`));
+    page.on("request", request => inFlight.set(request.url(), request.resourceType()));
+    page.on("requestfinished", request => inFlight.delete(request.url()));
+    page.on("requestfailed", request => {
+      inFlight.delete(request.url());
+      netFailed.push(`failed ${new URL(request.url()).pathname} (${request.failure()?.errorText ?? "unknown"})`);
+    });
 
     // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
     // reading can never be taken on a preview build and reported as production.
