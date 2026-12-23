@@ -26981,7 +26981,7 @@
       "id": "SEARCH-description-words",
       "title": "A search in your own words answers zero jobs: every title word is required and the description is never read (D-360 (1))",
       "lane": "search-description-words",
-      "branch": "agent/queue/search-description-words",
+      "branch": "agent/queue/search-description-words-repair",
       "owns": [
         "server/search.ts",
         "server/search.test.ts",
@@ -27865,7 +27865,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-company-verify-return.md",
       "syncedTo": "D-702",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
