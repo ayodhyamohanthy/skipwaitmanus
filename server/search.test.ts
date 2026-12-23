@@ -1443,6 +1443,25 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
+  it.each([
+    ["bengaluru hybrid engineer", "engineer", "hybrid", [701]],
+    ["bengaluru onsite engineer", "engineer", "onsite", [704]],
+  ] as const)("%j reads the leading place and searches %j in the %s work mode", async (query, role, mode, ids) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === mode && location === "bengaluru" && q === role
+        ? catalog.filter(row => row.workMode === mode && row.locations.includes("Bengaluru"))
+        : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(role, SEARCH_JOB_LIMIT * 5, "bengaluru", [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(result.splitQuery).toBe(role);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: role });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
   it("keeps a non-place word and a bare phrase, and lets a typed place win over a saved location (D-1057)", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode) =>
       workMode === "hybrid" ? catalog.filter(row => row.workMode === "hybrid") : catalog);
