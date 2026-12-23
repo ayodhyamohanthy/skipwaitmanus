@@ -8,6 +8,10 @@
 | Checked | main `8d698d2ed`, D-1143 |
 | Depends on | none |
 
+## Status
+
+- P0-deploy-web-build-info-missing: in progress — GPT-6.3 Astra · aecc — 2026-12-23 — branch agent/queue/p0-deploy-web-build-info-missing
+
 ## Why
 
 On 23 Dec 2026 Deploy Web (Cloudflare Pages) fails on every run with
