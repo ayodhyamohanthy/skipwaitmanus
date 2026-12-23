@@ -305,7 +305,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   it("starts the Instrument Sans latin files with every prerendered goal page, never the landing (PERF-prerender-remount-lcp)", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-brand-fonts-"));
     try {
-      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`));
       mkdirSync(path.join(scratch, ".vite"));
       const font = (weight: number) => `assets/instrument-sans-latin-${weight}-normal-test${weight}.woff2`;
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
@@ -327,6 +327,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
+      // Refs #4817: the streamed /jobs response uses jobs-shell.html, not the jobs.html snapshot.
+      const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
+      expect(jobsShell).not.toContain("/brand/landing/fonts/");
+      const dom = new JSDOM(jobsShell);
+      try {
+        const fonts = [...dom.window.document.head.querySelectorAll('link[rel="preload"][as="font"]')];
+        expect(fonts.map(link => link.getAttribute("href"))).toEqual([400, 500, 600, 700].map(weight => `/${font(weight)}`));
+        for (const link of fonts) {
+          expect(link.getAttribute("type")).toBe("font/woff2");
+          expect(link.getAttribute("crossorigin")).toBe("");
+        }
+      } finally { dom.window.close(); }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useAuth } from "@/_core/auth";
-import { readCookieConsent } from "@/components/CookieConsent";
+import { readCookieConsent } from "@/lib/cookieConsent";
 import { captureClientError } from "@/lib/sentry";
 import {
   REACH_ACTION_MAX_AGE_MS, REACH_TELEMETRY_ENABLED,

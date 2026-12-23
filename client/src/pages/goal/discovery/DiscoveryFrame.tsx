@@ -5,11 +5,14 @@
 // SCORECARD-nav-shell (21 Dec 2026): on a phone /jobs joins the app shell, which
 // already carries the account control, so the page's own slot is gone - it was
 // the second "Sign in" the scorecard found on mobile /jobs.
-import type { ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { useAuth } from "@/_core/auth";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { PUBLIC_NAV_LINKS, PublicHeader, type PublicNavLink } from "@/components/nav/PublicNav";
 import { usePhoneAppShell } from "@/components/goal/mobileAppShell";
-import { ReferrerFindNudge } from "@/components/continuity/ReferrerFindNudge";
+import { lazyWithReload } from "@/lib/lazyWithReload";
+
+const ReferrerFindNudge = lazyWithReload(() => import("@/components/continuity/ReferrerFindNudge").then(module => ({ default: module.ReferrerFindNudge })));
 
 /**
  * SCORECARD-nav-shell: the discovery pages keep their own two doors beside the site links - Roles and
@@ -25,6 +28,13 @@ const DISCOVERY_LINKS: readonly PublicNavLink[] = [
 export function DiscoveryFrame({ screen, page, current, account, children }: { screen: string; page: string; current: "/jobs" | "/wall"; account?: ReactNode; children: ReactNode }) {
   // MOBILE-app-shell (D-435 (1), on since D-459): on a phone /jobs joins the app shell and its tab bar (Find).
   const appShell = usePhoneAppShell() && current === "/jobs";
+  // Don't fetch the nudge for visitors. Once mounted, it must see sign-out to clear the prior account's dismissal and cache.
+  const { isLoaded, isSignedIn } = useAuth();
+  const [loadNudge, setLoadNudge] = useState(isLoaded && isSignedIn);
+  useEffect(() => {
+    if (isLoaded && isSignedIn) setLoadNudge(true);
+  }, [isLoaded, isSignedIn]);
+  const nudge = loadNudge ? <Suspense fallback={null}><ReferrerFindNudge /></Suspense> : null;
   if (appShell) {
     return (
       <GoalAppShell active="find" pageTitle="Roles">
@@ -36,7 +46,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
             </nav>
           </div>
           {/* D-057-referrer-continuity.find: mounted once here; the phone /jobs GoalAppShell above is not a Find path. */}
-          <ReferrerFindNudge />
+          {nudge}
           {children}
         </div>
       </GoalAppShell>
@@ -45,7 +55,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
   return (
     <div data-skipwait-screen={screen} data-goal-page={page} className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <PublicHeader current={current} width="wide" account={account} links={DISCOVERY_LINKS} />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 outline-none gdesk:px-5 gdesk:pt-8"><ReferrerFindNudge />{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 outline-none gdesk:px-5 gdesk:pt-8">{nudge}{children}</main>
     </div>
   );
 }

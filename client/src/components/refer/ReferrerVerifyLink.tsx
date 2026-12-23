@@ -5,12 +5,14 @@
 // its work email at the in-portal /verify enrollment (never the standalone sign-in,
 // which would mint a session for another account); a code_required session gets
 // the in-session step-up; a verified referrer gets a real next step.
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Link } from "wouter";
-import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+
+const GoalWorkEmailStepUp = lazyWithReload(() => import("@/components/goal/GoalWorkEmailStepUp").then(module => ({ default: module.GoalWorkEmailStepUp })));
 
 export type ReferrerVerifyLinkProps = {
   children: ReactNode;
@@ -24,7 +26,11 @@ const normalizeDomain = (value: string | null | undefined): string => (value ?? 
 
 export function ReferrerVerifyLink({ children, companyDomain, className, onClick }: ReferrerVerifyLinkProps) {
   const access = useReferrerAccess();
-  if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
+  if (access.status === "code_required") return (
+    <Suspense fallback={<span className={className}>{children}</span>}>
+      <GoalWorkEmailStepUp access={access.access} />
+    </Suspense>
+  );
   if (access.status === "checking") return <span className={className}>{children}</span>;
   if (access.status === "unverified") {
     return <Link href="/verify" className={className} onClick={onClick}>{children}</Link>;
