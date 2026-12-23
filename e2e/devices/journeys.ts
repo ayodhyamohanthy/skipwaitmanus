@@ -204,7 +204,48 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
-  await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+  // THROWAWAY probe: what is on top at the button's centre, and the button's own state, at the instant of the click.
+  {
+    const submit = page.getByRole("button", { name: "Sign in to review", exact: true });
+    const box = await submit.boundingBox().catch(() => null);
+    const aim = box ? { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) } : null;
+    const state = await page.evaluate(({ x, y }) => {
+      const button = [...document.querySelectorAll("button")].find(element => (element.textContent ?? "").includes("Sign in to review")) as HTMLButtonElement | undefined;
+      const hit = x !== null ? document.elementFromPoint(x, y) as HTMLElement | null : null;
+      const describe = (element: HTMLElement | null) => {
+        if (!element) return null;
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id || null,
+          className: typeof element.className === "string" ? element.className.slice(0, 60) : null,
+          text: (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+          box: { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) },
+          pointerEvents: style.pointerEvents, zIndex: style.zIndex, position: style.position,
+          opacity: style.opacity, visibility: style.visibility, display: style.display,
+        };
+      };
+      const chain: unknown[] = [];
+      let node = hit;
+      for (let depth = 0; node && depth < 4; depth += 1) {
+        chain.push(describe(node));
+        node = node.parentElement;
+      }
+      const buttonState = button ? {
+        disabled: button.disabled,
+        ariaDisabled: button.getAttribute("aria-disabled"),
+        pointerEvents: getComputedStyle(button).pointerEvents,
+        box: (() => { const r = button.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; })(),
+        isHit: hit === button || (hit ? button.contains(hit) : false),
+      } : null;
+      return { aim: x !== null ? { x, y } : null, onTop: describe(hit), onTopChain: chain, button: buttonState };
+    }, aim).catch(error => ({ unreadable: String((error as Error)?.message ?? error) }));
+    await submit.click({ timeout: 30_000 }).catch(() => {});
+    await page.waitForTimeout(1_000);
+    throw new Error(`SIGN-IN FORENSICS ${JSON.stringify({ box, state, url: page.url().split("?")[0] })}`);
+  }
+
   const home = role === "seeker" ? "/plans" : "/referrer-home";
   await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
