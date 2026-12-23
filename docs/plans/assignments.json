@@ -1740,13 +1740,13 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-503",
-      "status": "done",
+      "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-link-company",
       "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
       "tier": 2,
       "lane": "firstvisit-job-link",
-      "branch": "agent/queue/firstvisit-job-link-company",
+      "branch": "agent/queue/firstvisit-job-link-recovery",
       "dependsOn": [],
       "owns": [
         "docs/plans/FIRSTVISIT-fixes.md",
@@ -1761,7 +1761,7 @@
         "client/src/pages/explore/findModel.ts",
         "client/src/pages/explore/findModel.test.ts"
       ],
-      "note": "Packet §2.1. Live Dec 9: a real OpenAI Ashby link is 'unreachable' although 1,891 catalog jobs come from that board. D-503: moved up; live Dec 9 23:00 UTC jobs.ashbyhq.com/openai and jobs.lever.co/palantir still answer unreachable."
+      "note": "Packet §2.1. Live Dec 9: a real OpenAI Ashby link is 'unreachable' although 1,891 catalog jobs come from that board. D-503: moved up; live Dec 9 23:00 UTC jobs.ashbyhq.com/openai and jobs.lever.co/palantir still answer unreachable. #2538 landed board matching. Reopened Dec 23 after #4846 (D-373(6), D-1129): /start claims several matches for an unreadable link. Explain the error and ask for the company by name. Keep rejecting unverified or other companies' boards. Recheck first-visit selection, verify private-link mismatches before résumé entry and prove the zero-referrer Ashby send waits hidden at zero cost through the server and MySQL."
     },
     {
       "id": "JOBS-url-any",
