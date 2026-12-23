@@ -36691,7 +36691,7 @@
       "tier": 2,
       "lane": "search-mcp-location-mode",
       "branch": "agent/queue/search-mcp-location-mode",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1158",
       "dependsOn": [],
       "owns": [
