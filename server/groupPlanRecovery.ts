@@ -25,7 +25,7 @@ import {
 import { REFERRAL_LEVELS, type ReferralLevel } from "../shared/planFamily";
 import { writeLedgerRow } from "./creditLedger";
 import {
-  grantGroupAllocation, groupIncludedCycleKey, groupWithdrawalLedgerKey,
+  grantGroupAllocation, groupCycleIdentity, groupIncludedCycleKey, groupProviderTermKey, groupWithdrawalLedgerKey,
   type GroupGrantBalanceFacts, type GroupGrantReceiptFacts, type GroupPlanGrantStore,
 } from "./groupPlanGrants";
 import {
@@ -379,6 +379,14 @@ const componentFacts = (row: typeof groupPlanPaymentComponents.$inferSelect): Gr
   paidAt: row.paidAt?.toISOString() ?? null,
 });
 
+/** A provider term must identify one funding component, never the first of several matches. */
+function componentForProviderTerm(components: readonly GroupPaymentComponentFacts[], subscriptionId: string, start: Date) {
+  const termStart = start.toISOString();
+  const matches = components.filter(component => component.purpose === "plan" && component.kind === "recurring"
+    && component.providerSubscriptionId === subscriptionId && component.termStart === termStart);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 const FINAL_REFUND_DECISIONS = new Set(["revoke_purchased", "prevent_activation", "already_revoked"]);
 const refundHistorySchema = z.object({
   refundId: z.string().min(1).max(255),
@@ -590,45 +598,50 @@ export function createGroupPlanRecoveryStore(db: GroupPlanDb): GroupPlanRecovery
             });
           },
           async endIncludedTerm({ planTerm, now }) {
-            if (!walletRow) return 0;
-            const planComponent = components.find(component => component.purpose === "plan" && component.kind === "recurring"
-              && component.providerSubscriptionId === planTerm.providerSubscriptionId && component.termStart === planTerm.termStart.toISOString());
+            const claimedAt = allocationRow.claimedAt;
+            if (!walletRow || !claimedAt) return 0;
+            const planComponent = componentForProviderTerm(components, planTerm.providerSubscriptionId, planTerm.termStart);
             if (!planComponent) return 0;
+            // D-413: the provider term identifies funding; the seat's receipt and cycle start at claim.
+            const seatTermKey = groupProviderTermKey(orderRow.site, orderRow.environment, planTerm.providerSubscriptionId, claimedAt);
             let ended = 0;
             for (const receipt of receipts) {
-              if (receipt.grantKind !== "included") continue;
+              if (receipt.grantKind !== "included" || receipt.componentId !== planComponent.id
+                || receipt.providerTermKey !== seatTermKey || receipt.ledgerTransactionId === null) continue;
               const cycleKey = groupIncludedCycleKey(orderRow.site, orderRow.environment,
-                planTerm.providerSubscriptionId, planTerm.termStart, receipt.level);
+                planTerm.providerSubscriptionId, claimedAt, receipt.level);
               const balance = balances.find(row => row.level === receipt.level);
               if (!balance || balance.includedCycleKey !== cycleKey) continue;
-              const units = Math.max(0, balance.includedRemaining);
-              if (units === 0) continue;
+              const units = balance.includedRemaining;
+              if (units < 0 || units > receipt.remainingUnits) continue;
               const changedBalance = await tx.update(bandedReferralBalances)
                 .set({ includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, updatedAt: now })
                 .where(and(eq(bandedReferralBalances.userId, walletRow.userId), eq(bandedReferralBalances.level, receipt.level),
                   eq(bandedReferralBalances.includedRemaining, balance.includedRemaining),
                   eq(bandedReferralBalances.includedCycleKey, cycleKey)));
               if (Number(changedBalance[0]?.affectedRows) !== 1) throw new GroupPlanRecoveryError("conflict");
+              // Even a spent cycle must close so a late debit reversal cannot restore it.
+              balance.includedRemaining = 0;
+              balance.includedCycleKey = null;
+              balance.includedExpiresAt = null;
+              if (units === 0) continue;
               await writeLedgerRow(tx, {
                 userId: walletRow.userId, role: "job_seeker", tokenCount: -units,
                 kind: "plan_credit_expiry", source: `banded:included:${receipt.level}`,
-                sourceCycleKey: receipt.providerTermKey, referenceType: "group_plan_cancellation",
+                sourceCycleKey: groupCycleIdentity(cycleKey), referenceType: "group_plan_cancellation",
                 referenceId: `${allocationId}:${receipt.level}`.slice(0, 80),
                 idempotencyKey: groupWithdrawalLedgerKey(allocationId, receipt.providerTermKey, receipt.level),
                 balanceAfter: walletRow.balance, monthlyCreditsAfter: walletRow.monthlyCreditsRemaining,
               });
               const changedReceipt = await tx.update(groupPlanGrantReceipts)
-                .set({ remainingUnits: BigInt(Math.max(0, receipt.remainingUnits - units)),
+                .set({ remainingUnits: BigInt(receipt.remainingUnits - units),
                   revokedUnits: BigInt(receipt.revokedUnits + units) })
                 .where(and(eq(groupPlanGrantReceipts.id, BigInt(receipt.id)),
                   eq(groupPlanGrantReceipts.revokedUnits, BigInt(receipt.revokedUnits)),
                   eq(groupPlanGrantReceipts.remainingUnits, BigInt(receipt.remainingUnits))));
               if (Number(changedReceipt[0]?.affectedRows) !== 1) throw new GroupPlanRecoveryError("conflict");
-              balance.includedRemaining = 0;
-              balance.includedCycleKey = null;
-              balance.includedExpiresAt = null;
               receipt.revokedUnits += units;
-              receipt.remainingUnits = Math.max(0, receipt.remainingUnits - units);
+              receipt.remainingUnits -= units;
               ended += units;
             }
             if (ended > 0) {
@@ -956,16 +969,23 @@ export function createGroupPlanRecoveryService(deps: GroupPlanRecoveryServiceDep
     async recoverCancelledSubscription({ site, environment, subscriptionId }) {
       if (!deps.readSubscription) return { allocations: 0, endedIncludedUnits: 0 };
       const subscription = await deps.readSubscription(site, environment, subscriptionId);
-      if (!subscription || subscription.status !== "cancelled") return { allocations: 0, endedIncludedUnits: 0 };
+      const termStart = subscription?.currentTermStart;
+      // A stopped renewal is not a terminal Group cancellation (D-1056).
+      if (!subscription || subscription.status !== "cancelled" || subscription.subscriptionId !== subscriptionId
+        || !subscription.customerId || !termStart || !Number.isFinite(termStart.getTime())) {
+        return { allocations: 0, endedIncludedUnits: 0 };
+      }
       const allocationIds = await deps.store.listSubscriptionAllocations({ site, environment, subscriptionId, limit: 100 });
       let endedIncludedUnits = 0;
       for (const allocationId of allocationIds) {
         endedIncludedUnits += await deps.store.withLockedRefund(allocationId, async transaction => {
-          const planComponent = transaction.snapshot.components.find(component => component.purpose === "plan"
-            && component.kind === "recurring" && component.providerSubscriptionId === subscriptionId
-            && component.termStart !== null);
-          if (!planComponent || planComponent.termStart === null) return 0;
-          return transaction.endIncludedTerm({ planTerm: { providerSubscriptionId: subscriptionId, termStart: new Date(planComponent.termStart) }, now: now() });
+          const { order, allocation, components } = transaction.snapshot;
+          if (order.site !== site || order.environment !== environment || allocation.currency !== subscription.currency) return 0;
+          const component = componentForProviderTerm(components, subscriptionId, termStart);
+          if (!component || component.site !== site || component.environment !== environment || component.orderId !== order.id
+            || component.providerCustomerId !== subscription.customerId || component.currency !== subscription.currency
+            || component.state !== "paid" || !component.providerInvoiceId || !component.paidAt || !component.termEnd) return 0;
+          return transaction.endIncludedTerm({ planTerm: { providerSubscriptionId: subscriptionId, termStart }, now: now() });
         });
       }
       return { allocations: allocationIds.length, endedIncludedUnits };
