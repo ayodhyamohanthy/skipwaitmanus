@@ -59,7 +59,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/referrer-setup` | `pages/ReferrerSetup` | `D-048-p3-referrer-home` | D-048-p3-referrer-home: todo |
 | `/safety` | `pages/Safety` | `D-048-p3-support` | D-048-p3-support: to be added by its lane packet |
 | `/help` | `pages/Help` | `D-048-p3-support` | D-048-p3-support: to be added by its lane packet |
-| `/landed` | `pages/Landed` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
+| `/landed` | `pages/Landed` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo; `PAYFORWARD-ui-release` (D-476, dark behind `PAY_FORWARD_INSIDER_ENABLED`): `pages/goal/seeker-small/PayForwardInsiderCard.tsx` |
 | `/sign-in` | `pages/SignIn` | `D-048-p3-signin` | D-048-p3-signin: to be added by its lane packet |
 | `/reviewer-sign-in` | `pages/ReviewerSignIn` | `D-048-p3-signin` (D-167) | D-048-p3-signin: to be added by its lane packet |
 | `/report` | `pages/Report` | `D-048-p3-support` | D-048-p3-support: to be added by its lane packet |
@@ -261,6 +261,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Home.tsx`: `VisualJourney.tsx`
 - `pages/Invite.tsx`: `referrer-home/CompanyRequestPanel.tsx`, `referrer-home/InviteLinkPanel.tsx`
 - `pages/Landed.tsx`: `requests/RequestStates.tsx`
+- `pages/goal/seeker-small/GoalLanded.tsx` (row `PAYFORWARD-ui-release`, D-476; goal-native, dark behind `PAY_FORWARD_INSIDER_ENABLED`): `pages/goal/seeker-small/PayForwardInsiderCard.tsx`, the Hired -> Verified Insider invitation and user-copied milestone after the seeker chooses to pay it forward. It reads the shared eligibility boolean and never writes, emails or posts the milestone.
 - `pages/Messages.tsx`: `FollowButton.tsx`, `messages/ReferrerRuleCard.tsx`
 - `pages/MyCompanyInbox.tsx` (child build `RULES-decide`, D-517): `opportunities/PostRulesReview.tsx` (goal tokens and GoalNum only; mounted by the goal queue; the poster reads each rule beside the seeker's answer and may decline naming the rule)
 - `pages/MyRequests.tsx`: `requests/AskInviteSheet.tsx`, `requests/ReconfirmRequest.tsx`, `requests/CoverageInviteSheet.tsx` (new goal-native control owned by `D-174-held-ask-reconfirm`, D-193; company-coverage invitation sheet owned by `REFER-coverage-invite-sender`, D-1004; page redesign ownership unchanged)
