@@ -1,4 +1,4 @@
-// Actual production factory and MySQL transactions; no application server or live
+
 // provider. The worker owns a random database, never the URL's existing schema.
 //
 // This fixture builds that schema by hand, from the deploy migrations listed below, and nothing here knows when the
