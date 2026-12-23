@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { z } from "zod";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
-import { buildJobsResultsSearch, jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
+import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
+import { jobsPageSeedKey as jobsPageRequestKey, JOBS_SEED_WAIT_MS } from "@shared/jobsListPageHtml";
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
@@ -22,34 +24,50 @@ import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+export { jobsPageRequestKey };
 
-/**
- * JOBS-page-seed (23 Dec 2026): the worker fetches page 1 to server-render it, and the app then fetched the
- * same page again, so the first row waited on a second round trip to an API that can take seconds when cold.
- * The document carries that answer; when its key is exactly the request this page would make, the app paints
- * it instead. Any difference (a saved or typed place, a country default, another page) makes the keys differ
- * and the app fetches as before, so D-514's country-first rule is untouched.
- */
+// D-1150: the plain and country-ranked answers are independent. Only validate rows for the exact API key.
 const JOBS_SEED_SELECTOR = 'script[data-skipwait-jobs-seed="1"]';
+const jobsSeedSchema = z.strictObject({ key: z.string(), response: jobsResultsResponseSchema });
 
-export function readJobsPageSeed(): { key: string; response: JobsResultsResponse } | null {
-  if (typeof document === "undefined") return null;
-  const raw = document.querySelector(JOBS_SEED_SELECTOR)?.textContent;
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const key: unknown = Reflect.get(parsed, "key");
-    const response = jobsResultsResponseSchema.safeParse(Reflect.get(parsed, "response"));
-    return typeof key === "string" && response.success ? { key, response: response.data } : null;
-  } catch { return null; }
+function createJobsPageSeedReader() {
+  // Per mount: a later search can discover new streamed scripts without decoding the earlier ones again.
+  const scripts = new WeakMap<Element, unknown>();
+  const pages = new Map<string, JobsResultsResponse>();
+  return (key: string, offset: number) => {
+    if (pages.has(key)) return pages.get(key);
+    for (const script of Array.from(document.querySelectorAll(JOBS_SEED_SELECTOR))) {
+      if (!scripts.has(script)) {
+        const raw = script.textContent;
+        if (!raw) continue;
+        try { scripts.set(script, JSON.parse(raw)); } catch { scripts.set(script, null); }
+      }
+      const parsed = scripts.get(script);
+      if (typeof parsed !== "object" || !parsed || !("key" in parsed) || parsed.key !== key) continue;
+      const seed = jobsSeedSchema.safeParse(parsed);
+      if (!seed.success) continue;
+      const { response } = seed.data;
+      if (response.nextOffset !== null && response.nextOffset !== offset + response.jobs.length) continue;
+      pages.set(key, response);
+      return response;
+    }
+  };
 }
 
-/** The request this page makes for its filters and page, in the same shape the worker seeds. */
-export function jobsPageRequestKey(filters: Filters, page: number): string {
-  const params = new URLSearchParams(buildJobsResultsSearch(filters));
-  params.set("offset", String(jobsResultsPageOffset(page)));
-  return `/api/jobs/results?${params.toString()}`;
+// The streamed shell can start React before the seed scripts have been parsed (D-925).
+function waitForJobsBody(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      document.removeEventListener("readystatechange", finish);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, JOBS_SEED_WAIT_MS);
+    document.addEventListener("readystatechange", finish);
+    signal.addEventListener("abort", finish);
+  });
 }
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
@@ -132,11 +150,30 @@ export default function JobsResultsPage() {
     catch { /* An unusable saved value leaves the search unfiltered. */ }
   }, [preferred, preferredSource, nav]);
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
-  const seed = useRef(readJobsPageSeed()).current;
-  const seededPage = seed !== null && seed.key === jobsPageRequestKey(nav.filters, nav.page) ? seed.response : undefined;
+  const offset = jobsResultsPageOffset(nav.page);
+  const [readJobsPageSeed] = useState(createJobsPageSeedReader);
+  const { seededPage, streamKey } = useMemo(() => {
+    if (nav.error || awaitingDefault || typeof document === "undefined") return {};
+    const key = jobsPageRequestKey(nav.filters, nav.page, rankedDefault);
+    const seededPage = readJobsPageSeed(key, offset);
+    const announced = !seededPage && document.readyState === "loading"
+      && Array.from(document.head.querySelectorAll<HTMLMetaElement>('meta[name="skipwait-jobs-stream"]')).some(meta => meta.content === key);
+    return { seededPage, streamKey: announced ? key : undefined };
+  }, [nav.error, awaitingDefault, nav.filters, nav.page, rankedDefault, offset, readJobsPageSeed]);
+  const streamRead = useRef(false);
   const results = useQuery({
-    queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, rankedDefault),
+    queryKey: ["jobs-results", rankedDefault ? { ...nav.filters, locDefault: "1" } : nav.filters, nav.page],
+    queryFn: async ({ signal }) => {
+      if (streamKey && !streamRead.current) {
+        // Parsing may already have finished between rendering and subscribing to the query.
+        if (document.readyState === "loading") await waitForJobsBody(signal);
+        signal.throwIfAborted();
+        streamRead.current = true;
+        const streamedPage = readJobsPageSeed(streamKey, offset);
+        if (streamedPage) return streamedPage;
+      }
+      return fetchJobsResultsPage({ ...nav.filters, offset }, signal, rankedDefault);
+    },
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,

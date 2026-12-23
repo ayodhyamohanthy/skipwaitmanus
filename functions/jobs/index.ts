@@ -1,7 +1,9 @@
 // JOBS-numbered-pages (D-612, D-443): server-rendered /jobs HTML so crawlers and agents without JavaScript read the
 // same 50-role page, total count and numbered page links the app renders. Every failure falls back to today's page.
-import { buildJobsResultsSearch, jobsResultsPageCount, jobsResultsPageOffset, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsFilters, type JobsResultsResponse } from "../../shared/jobsResults";
-import { renderJobsListPage, renderJobsListStream, splitJobsListShell } from "../../shared/jobsListPageHtml";
+import { edgeCountryOf } from "../../shared/billingRegion";
+import { countryName } from "../../shared/jobPostingPlace";
+import { jobsResultsPageCount, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsResponse } from "../../shared/jobsResults";
+import { JOBS_SEED_WAIT_MS, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, type JobsPageSeed } from "../../shared/jobsListPageHtml";
 import { readPublicPageJson } from "../../shared/publicPageRead";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
@@ -28,10 +30,7 @@ export const RESULTS_EDGE_CACHE_SECONDS = 30;
 
 type CacheStorage = { default?: { match: (request: Request) => Promise<Response | undefined>; put: (request: Request, response: Response) => Promise<void> } };
 
-async function readResults(env: Env, apiOrigin: string, filters: JobsResultsFilters, offset: number): Promise<JobsResultsResponse | null> {
-  const params = new URLSearchParams(buildJobsResultsSearch(filters));
-  params.set("offset", String(offset));
-  const target = `${apiOrigin}/api/jobs/results?${params}`;
+async function readResults(env: Env, target: string): Promise<JobsResultsResponse | null> {
   const cache = (globalThis as { caches?: CacheStorage }).caches?.default;
   const key = cache ? new Request(target, { method: "GET" }) : null;
   if (cache && key) {
@@ -73,10 +72,17 @@ async function fallback(context: Context, message: string): Promise<Response> {
  * commit usable over 5000 ms. After this bound the shell closes and the app loads its own list; a
  * warm API answers in about 0.7 s and still injects the whole no-JS list.
  */
-export const STREAMED_LIST_WAIT_MS = 2000;
+export const STREAMED_LIST_WAIT_MS = JOBS_SEED_WAIT_MS;
+
+function pageHeaders(countrySpecific = false): HeadersInit {
+  return {
+    "content-type": "text/html; charset=utf-8", "x-skipwait-snapshot": "jobs",
+    "cache-control": countrySpecific ? "private, no-store" : "public, max-age=30",
+  };
+}
 
 /** D-744: send the shell head immediately, then the server-rendered list when the API answers. */
-function streamJobsListPage(head: string, bodyPromise: Promise<string>): Response {
+function streamJobsListPage(head: string, bodyPromise: Promise<string>, headers: HeadersInit): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -90,10 +96,7 @@ function streamJobsListPage(head: string, bodyPromise: Promise<string>): Respons
       }
     },
   });
-  return new Response(stream, {
-    status: 200,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=30", "x-skipwait-snapshot": "jobs" },
-  });
+  return new Response(stream, { status: 200, headers });
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -104,59 +107,56 @@ export const onRequest: PagesFunction<Env> = async context => {
   if (state.error) return context.next();
   if (!context.env?.ASSETS) return context.next();
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
+  const read = (key: string) => readResults(context.env, `${apiOrigin}${key}`).catch(() => null);
   const shellPromise = context.env.ASSETS.fetch(new URL(JOBS_SHELL_PATH, context.request.url)).catch(() => null);
   // D-744: page 1 GET streams the shell before the API answers; its canonical and title are fixed.
   // Pages past the end and HEAD keep the full render because the clamped canonical needs the API total.
   if (context.request.method === "GET" && state.page === 1) {
-    let settled = false;
-    let firstResults: JobsResultsResponse | null = null;
-    const resultsPromise = readResults(context.env, apiOrigin, state.filters, 0).then(results => {
-      settled = true;
-      firstResults = results;
-      return results;
+    // D-1150: the connection can rank a first visit, never override a chosen place or job.
+    const { filters, selectedId } = state;
+    const code = selectedId === null && !filters.loc && !filters.location ? edgeCountryOf(context.request) : null;
+    const country = code && countryName(code);
+    const plainKey = jobsPageSeedKey(filters, 1);
+    const rankedKey = country ? jobsPageSeedKey({ ...filters, loc: country }, 1, true) : null;
+    const headers = pageHeaders(rankedKey !== null);
+    // Undefined means still in flight, null means failed. Keep the two outcomes independent.
+    const answers: { plain?: JobsResultsResponse | null; ranked?: JobsPageSeed | null } = {};
+    const plainRead = read(plainKey).then(response => { answers.plain = response; });
+    const rankedRead = rankedKey === null ? null : read(rankedKey).then(response => {
+      answers.ranked = response && { key: rankedKey, response };
     });
     const shellResponse = await shellPromise;
     const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
     if (shell === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable");
-    if (settled) {
-      // The API answered before the shell: render the full page as before (or fall back on failure).
-      if (firstResults === null) return fallback(context, "[jobs-page] fell back: results unreadable for page 1");
-      const html = renderJobsListPage(shell, firstResults, state.filters, state.selectedId, 1);
+    if (answers.plain !== undefined && (!rankedRead || answers.ranked !== undefined)) {
+      if (!answers.plain && !answers.ranked) return fallback(context, "[jobs-page] fell back: results unreadable for page 1");
+      const html = renderJobsListPage(shell, answers.plain, filters, selectedId, 1, undefined, answers.ranked);
       if (html === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
-      return new Response(html, {
-        status: 200,
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=30", "x-skipwait-snapshot": "jobs" },
-      });
+      return new Response(html, { status: 200, headers });
     }
-    const parts = splitJobsListShell(shell, 1);
+    // On a country stream, a visitor who cleared their place needs the plain answer instead.
+    const parts = splitJobsListShell(shell, 1,
+      answers.ranked === null ? null : rankedKey,
+      rankedKey && answers.plain !== null ? plainKey : null,
+    );
     if (parts === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
-    const closedShell = `</div>${parts.tail}`;
-    const bodyPromise = new Promise<string>(resolve => {
-      let settled = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const finish = (body: string) => {
-        if (settled) return;
-        settled = true;
-        if (timer !== undefined) clearTimeout(timer);
-        resolve(body);
-      };
-      timer = setTimeout(() => finish(closedShell), STREAMED_LIST_WAIT_MS);
-      resultsPromise.then(results => {
-        if (results === null) { finish(closedShell); return; }
-        const streamed = renderJobsListStream(shell, results, state.filters, state.selectedId, 1);
-        finish(streamed ? streamed.body : closedShell);
-      }, () => finish(closedShell));
+    // One deadline for both reads. At the cutoff emit only answers already available under their own keys.
+    const ready = new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, STREAMED_LIST_WAIT_MS);
+      const complete = rankedRead ? Promise.all([plainRead, rankedRead]) : plainRead;
+      void complete.then(() => { clearTimeout(timer); resolve(); });
     });
-    return streamJobsListPage(parts.head, bodyPromise);
+    const body = ready.then(() => renderJobsListStream(parts, answers.plain ?? null, filters, selectedId, 1, undefined, answers.ranked)?.body ?? `</div>${parts.tail}`);
+    return streamJobsListPage(parts.head, body, headers);
   }
   let page = state.page;
-  let results = await readResults(context.env, apiOrigin, state.filters, jobsResultsPageOffset(page));
+  let results = await read(jobsPageSeedKey(state.filters, page));
   if (results === null) return fallback(context, `[jobs-page] fell back: results unreadable for page ${page}`);
   // A page past the end shows the last page (D-612).
   const lastPage = jobsResultsPageCount(results.total);
   if (page > lastPage) {
     page = lastPage;
-    const clamped = await readResults(context.env, apiOrigin, state.filters, jobsResultsPageOffset(page));
+    const clamped = await read(jobsPageSeedKey(state.filters, page));
     if (clamped === null) return fallback(context, `[jobs-page] fell back: last page ${lastPage} unreadable`);
     results = clamped;
   }
@@ -165,8 +165,5 @@ export const onRequest: PagesFunction<Env> = async context => {
   if (shell === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell unreadable`);
   const html = renderJobsListPage(shell, results, state.filters, state.selectedId, page);
   if (html === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell is not the expected template`);
-  return new Response(context.request.method === "HEAD" ? null : html, {
-    status: 200,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=30", "x-skipwait-snapshot": "jobs" },
-  });
+  return new Response(context.request.method === "HEAD" ? null : html, { status: 200, headers: pageHeaders() });
 };

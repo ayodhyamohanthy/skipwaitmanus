@@ -3,10 +3,10 @@
 // answer and the app paints it instead of fetching the same page again. A key that answers a different
 // request is never used (D-514: a country default or a typed place must still fetch its own list).
 import React from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resultPage } from "./jobsResults.fixtures";
+import { resultJob, resultPage } from "./jobsResults.fixtures";
 import JobsResultsPage, { jobsPageRequestKey } from "./JobsResultsPage";
 
 vi.mock("wouter", async importOriginal => ({ ...(await importOriginal<typeof import("wouter")>()), useLocation: () => ["/jobs", vi.fn()] }));
@@ -27,6 +27,7 @@ function seedDocument(key: string, response: unknown = page) {
   element.setAttribute("data-skipwait-jobs-seed", "1");
   element.textContent = JSON.stringify({ key, response });
   document.body.appendChild(element);
+  return element;
 }
 function mount() {
   return render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);
@@ -46,7 +47,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   client.clear();
-  document.querySelectorAll('script[data-skipwait-jobs-seed="1"]').forEach(element => element.remove());
+  document.querySelectorAll('script[data-skipwait-jobs-seed="1"], meta[name="skipwait-jobs-stream"]').forEach(element => element.remove());
+  localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   onlineManager.setOnline(true);
@@ -92,5 +94,152 @@ describe("JOBS-page-seed: the app paints the rows the worker already fetched", (
     vi.stubGlobal("fetch", fetchMock);
     mount();
     await waitFor(() => expect(resultsCalls(fetchMock)).toBe(1));
+  });
+});
+
+describe("D-1150: the first /jobs request uses only its own page seed", () => {
+  const plainKey = "/api/jobs/results?offset=0";
+  const explicitKey = "/api/jobs/results?loc=United+States&offset=0";
+  const countryKey = "/api/jobs/results?loc=United+States&locDefault=1&offset=0";
+  const filteredKey = "/api/jobs/results?q=engineer&workMode=hybrid&loc=United+States&locDefault=1&offset=0";
+  const plain = resultPage({ jobs: [resultJob(10, { title: "Payments Engineer" })], total: 1 });
+  const ranked = resultPage({ locationTotal: 1, jobs: [
+    resultJob(11, { title: "Search Engineer", locations: ["Seattle, WA"], locationMatch: true }),
+    resultJob(12, { title: "Analytics Engineer", locations: ["London"], locationMatch: false }),
+  ] });
+
+  const us = { label: "United States", countryCode: "US" };
+  beforeEach(() => localStorage.clear());
+  function visit(path = "/jobs", place: typeof us | null = us) {
+    window.history.replaceState(null, "", path);
+    const requests: string[] = [];
+    const pending = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/locations/default") return json({ place });
+      if (!url.startsWith("/api/jobs/results")) return json({});
+      requests.push(url);
+      return pending.promise;
+    });
+    mount();
+    return { requests, respond: pending.resolve };
+  }
+
+  it.each([
+    ["/jobs", plainKey, countryKey],
+    ["/jobs?q=engineer&workMode=hybrid", "/api/jobs/results?q=engineer&workMode=hybrid&offset=0", filteredKey],
+  ])("paints the second, ranked seed for %s and keeps the plain seed for Show jobs everywhere", async (path, plainUrl, countryUrl) => {
+    const plainReads = vi.spyOn(seedDocument(plainUrl, plain), "textContent", "get");
+    seedDocument(countryUrl, ranked);
+    const { requests } = visit(path);
+    const everywhere = await screen.findByRole("button", { name: "Show jobs everywhere" });
+    expect(requests).toEqual([]);
+    expect(await screen.findByRole("heading", { name: "Matching jobs in United States" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Details for Analytics Engineer" })).toBeTruthy();
+    expect(screen.queryByText("Payments Engineer")).toBeNull();
+    fireEvent.click(everywhere);
+    expect(await screen.findByRole("button", { name: "Details for Payments Engineer" })).toBeTruthy();
+    expect(screen.queryByText("Search Engineer")).toBeNull();
+    expect(requests).toEqual([]);
+    expect(plainReads).toHaveBeenCalledTimes(1);
+  });
+
+  it("paints the plain seed after the first country lookup settles without a place", async () => {
+    seedDocument(plainKey, plain);
+    seedDocument(countryKey, ranked);
+    const { requests } = visit("/jobs", null);
+    expect(screen.getByRole("status", { name: "Loading job results" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Details for Payments Engineer" })).toBeTruthy();
+    expect(screen.queryByText("Search Engineer")).toBeNull();
+    expect(requests).toEqual([]);
+  });
+
+  it("skips malformed JSON in the first script without discarding a valid second seed", async () => {
+    seedDocument(plainKey).textContent = "{";
+    seedDocument(countryKey, ranked);
+    const { requests } = visit();
+    await screen.findByTestId("jobs-location-default");
+    expect(requests).toEqual([]);
+    expect(await screen.findByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+  });
+
+  it.each([
+    ["an explicit location, not a default", "/jobs?loc=United+States", countryKey, explicitKey],
+    ["a default, not an explicit location", "/jobs", explicitKey, countryKey],
+    ["a different country", "/jobs", "/api/jobs/results?loc=Canada&locDefault=1&offset=0", countryKey],
+    ["different filters", "/jobs?q=engineer&workMode=hybrid", countryKey, filteredKey],
+    ["a missing seed", "/jobs", "", countryKey],
+  ])("waits for the exact network request for %s", async (_, path, seedKey, expected) => {
+    if (seedKey) seedDocument(seedKey, ranked);
+    const { requests, respond } = visit(path);
+    await waitFor(() => expect(requests).toEqual([expected]));
+    expect(screen.getByRole("status", { name: "Loading job results" })).toBeTruthy();
+    expect(screen.queryByText("Search Engineer")).toBeNull();
+    respond(json(resultPage({ jobs: [resultJob(13, { title: "Cloud Engineer" })], total: 1 })));
+    expect(await screen.findByRole("button", { name: "Details for Cloud Engineer" })).toBeTruthy();
+  });
+
+  it.each([
+    ["an extra envelope field", { key: countryKey, response: ranked, extra: true }],
+    ["a skipped next offset", { key: countryKey, response: resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 100 }) }],
+  ])("rejects a matching seed with %s", async (_, envelope) => {
+    seedDocument(countryKey).textContent = JSON.stringify(envelope);
+    const { requests } = visit();
+    await screen.findByTestId("jobs-location-default");
+    expect(requests).toEqual([countryKey]);
+  });
+
+  function startStream(keys = [countryKey]) {
+    const ready = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    for (const content of keys) {
+      document.head.appendChild(Object.assign(document.createElement("meta"), { name: "skipwait-jobs-stream", content }));
+    }
+    return () => act(async () => {
+      ready.mockReturnValue("interactive");
+      document.dispatchEvent(new Event("readystatechange"));
+    });
+  }
+
+  it.each([
+    [countryKey, "Search Engineer"], [plainKey, "Payments Engineer"],
+  ])("waits for %s among both announced seeds, then refreshes from the API", async (key, title) => {
+    const finish = startStream([countryKey, plainKey]);
+    if (key === plainKey) localStorage.setItem("skipwait:preferred-location-source", "cleared");
+    const { requests, respond } = visit();
+    if (key === countryKey) await screen.findByTestId("jobs-location-default");
+    expect(screen.getByRole("status", { name: "Loading job results" })).toBeTruthy();
+    expect(requests).toEqual([]);
+    seedDocument(plainKey, plain);
+    seedDocument(countryKey, ranked);
+    await finish();
+    expect(await screen.findByRole("button", { name: `Details for ${title}` })).toBeTruthy();
+    expect(requests).toEqual([]);
+    respond(json(resultPage({ jobs: [resultJob(13, { title: "Cloud Engineer" })], total: 1 })));
+    await act(() => client.invalidateQueries({ queryKey: ["jobs-results"] }));
+    expect(await screen.findByRole("button", { name: "Details for Cloud Engineer" })).toBeTruthy();
+    expect(requests).toEqual([key]);
+  });
+
+  it("fetches as soon as parsing ends without the announced country seed", async () => {
+    const finish = startStream();
+    const { requests, respond } = visit();
+    await screen.findByTestId("jobs-location-default");
+    expect(requests).toEqual([]);
+    seedDocument(plainKey, plain);
+    await finish();
+    expect(requests).toEqual([countryKey]);
+    expect(screen.getByRole("status", { name: "Loading job results" })).toBeTruthy();
+    respond(json(ranked));
+    expect(await screen.findByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+  });
+
+  it("cancels the wait on a filter change without holding the new request", async () => {
+    const finish = startStream();
+    const { requests } = visit();
+    fireEvent.click(await screen.findByRole("button", { name: "Show jobs everywhere" }));
+    expect(requests).toEqual([plainKey]);
+    await finish();
+    expect(requests).toEqual([plainKey]);
   });
 });
