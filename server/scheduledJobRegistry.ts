@@ -71,13 +71,6 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAskExpirySweep(),
   },
   {
-    name: "no-show-hold-lapse",
-    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
-    windowMs: 60 * MINUTE,
-    leaseMs: 5 * MINUTE,
-    run: createNoShowLapseJob(),
-  },
-  {
     name: "ask-invite-expiry",
     description: "Expires BYOR links and reservations, releases waiting asks, and sends one-time notices",
     windowMs: 60 * MINUTE,
@@ -382,6 +375,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createOpenReferralsSweep(),
+  },
+  {
+    name: "no-show-hold-lapse",
+    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createNoShowLapseJob(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
