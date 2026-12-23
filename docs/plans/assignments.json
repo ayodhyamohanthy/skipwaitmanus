@@ -32547,7 +32547,7 @@
       "tier": 2,
       "lane": "agent-act-invite-link",
       "branch": "agent/queue/agent-act-invite-link",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-895",
       "dependsOn": [],
       "epic": "ROADMAP",
