@@ -35,9 +35,31 @@ test("the no-show consequence is on the screen where a seeker commits, at 390 an
     const warning = page.getByTestId("no-show-consequence-seeker");
     await expect(warning, `the consequence is missing at ${viewport.width}`).toBeVisible({ timeout: 20_000 });
     await expect(warning).toContainText("banned for good if the report holds");
-    const file = path.join(CAPTURES, `ask-${viewport.width}.png`);
+
+    // The first version captured the top of the form, where the line is not: visible in the DOM is not
+    // the same as in front of the person. The screenshot is taken where the commitment happens instead -
+    // Send scrolled into view - and the assertion is that the warning is in that same viewport, above the
+    // button, at both widths.
+    const send = page.getByRole("button", { name: "Send referral request", exact: true });
+    await send.scrollIntoViewIfNeeded();
+    await expect(send).toBeVisible({ timeout: 20_000 });
+    const placement = await page.evaluate(() => {
+      const line = document.querySelector('[data-testid="no-show-consequence-seeker"]');
+      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Send referral request");
+      if (!line || !button) return null;
+      const lineRect = line.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      return {
+        inView: lineRect.top >= 0 && lineRect.bottom <= window.innerHeight,
+        above: lineRect.bottom <= buttonRect.top + 1,
+      };
+    });
+    expect(placement?.inView, `the warning must be on screen with Send at ${viewport.width}`).toBe(true);
+    expect(placement?.above, `the warning must sit above Send at ${viewport.width}`).toBe(true);
+
+    const file = path.join(CAPTURES, `ask-${viewport.width}-at-send.png`);
     const png = await page.screenshot({ path: file, fullPage: false });
-    await info.attach(`ask-${viewport.width}`, { body: png, contentType: "image/png" });
+    await info.attach(`ask-${viewport.width}-at-send`, { body: png, contentType: "image/png" });
     await writeFile(file, png);
   }
 });
