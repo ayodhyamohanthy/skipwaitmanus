@@ -6,7 +6,7 @@
   "tier": 1,
   "lane": "agent-act-request-review-state",
   "branch": "agent/queue/agent-act-request-review-state",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1157",
   "dependsOn": [],
   "epic": "ROADMAP",

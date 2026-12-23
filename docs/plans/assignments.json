@@ -22585,7 +22585,7 @@
       "tier": 2,
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "DM-KIT-contracts-ui"
@@ -36568,7 +36568,7 @@
       "syncedTo": "D-1146",
       "lane": "start-fresh-link-wins",
       "branch": "agent/queue/start-fresh-link-wins",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/start/GoalStart.tsx",
@@ -36590,7 +36590,7 @@
       "syncedTo": "D-1158",
       "lane": "jobs-page-seed-first-load",
       "branch": "agent/queue/jobs-page-seed-first-load",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/jobsListPageHtml.ts",
@@ -36659,7 +36659,7 @@
       "tier": 1,
       "lane": "agent-act-request-review-state",
       "branch": "agent/queue/agent-act-request-review-state",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1157",
       "dependsOn": [],
       "epic": "ROADMAP",
