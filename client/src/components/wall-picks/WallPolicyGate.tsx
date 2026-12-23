@@ -21,7 +21,7 @@ export function WallPolicyGate({
         {REFER_DOOR.policy.question}
       </p>
       <p className="mt-1 text-g-meta text-g-ink-2">Answer this before you tick a role for {companyName}.</p>
-      <div role="group" aria-labelledby={questionId} className="mt-3 flex flex-wrap gap-2">
+      <div role="group" aria-labelledby={questionId} className="mt-3 flex flex-wrap gap-3 g-focus-inside">
         {REFER_DOOR_ANSWER_ORDER.map(choice => (
           <GoalFilterChip key={choice} label={REFER_DOOR.policy.choices[choice]} pressed={answer === choice} onPressedChange={() => onAnswer(choice)} />
         ))}

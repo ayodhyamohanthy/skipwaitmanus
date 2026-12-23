@@ -315,7 +315,7 @@ function CirclesHub() {
         </GoalField>
         <fieldset className="min-w-0">
           <legend className="text-g-label text-g-ink">Kind of circle</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-3 g-focus-inside">
             {REFERRAL_CIRCLE_KINDS.map(item => (
               <GoalFilterChip key={item} label={REFERRAL_CIRCLE_KIND_LABELS[item]} pressed={kind === item} onPressedChange={() => setKind(item)} />
             ))}
