@@ -25,6 +25,8 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
+> **Free allowance · 23 Dec 2026 ([D-1147](../decisions/D-1147.md)).** This supersedes only the Free entries in the table and recounts through §5.13. Both switches are on and the client build is done. In local tests the wallet grants three without validation. [Interim copy and isolated wallet work](FREE-credits-card-prerequisites.md) precede `FREE-credits-card-release` (`owner`, after isolated Chargebee TEST proof).
+
 | Feature | Code state | Switch | Row that finishes it |
 |---|---|---|---|
 | Skippy (seeker assistant) | built and live | `SKIPPIE_SEEKER_ENABLED=true`, `SKIPPIE_SEEKER_USER_IDS=all` (released, D-540); `AI_MODEL=gpt-5.4-mini` | `SKIPPY-surface` |

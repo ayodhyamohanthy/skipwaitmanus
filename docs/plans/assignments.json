@@ -31928,28 +31928,45 @@
     },
     {
       "id": "FREE-credits-card-release",
-      "title": "Release the D-219 (3) verified-card rule for the free allowance: restore the card-validation entry point, prove on the Chargebee TEST site, then flip FREE_CREDITS_REQUIRE_CARD_VALIDATION and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD after the owner's yes (D-219 (3), D-079, D-481)",
+      "title": "Release verified-card enforcement for the Free wallet only after isolated Chargebee TEST proof and explicit owner approval (D-079, D-219 (3), D-1147)",
       "row": "ROADMAP",
       "packet": "docs/plans/FREE-credits-card-release.md",
       "tier": 1,
       "lane": "free-credits-card-release",
       "branch": "agent/queue/free-credits-card-release",
       "status": "owner",
-      "syncedTo": "D-1126",
-      "dependsOn": [],
+      "syncedTo": "D-1147",
+      "dependsOn": [
+        "P0-free-allowance-copy",
+        "FREE-credits-card-wallet"
+      ],
       "owns": [
         "wrangler.jsonc",
+        ".env.example",
         "shared/planFamily.ts",
         "shared/planFamily.test.ts",
         "shared/moneyCopy.ts",
         "shared/earlyBirdOffer.ts",
+        "shared/earlyBirdOffer.test.ts",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/pages/policyPages.test.tsx",
+        "client/src/pages/pricingConsistency.test.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "server/billingSettings.ts",
+        "server/billingSettings.test.ts",
+        "server/freeAllowanceCardGate.ts",
+        "server/freeAllowanceCardGate.test.ts",
+        "server/creditCycles.cardValidation.test.ts",
+        "server/db.cardValidation.test.ts",
+        "server/dailyMoneyCheck.cardValidation.test.ts",
         "server/configContract.test.ts",
         "docs/qa/free-credits-card-release.md",
         "docs/plans/FREE-credits-card-release.md",
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-939 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-219 (3), D-079, D-127, D-481, D-434 (3), D-153, D-437, D-085): the D-219 (3) verified-card rule for the free allowance is built server-side behind FREE_CREDITS_REQUIRE_CARD_VALIDATION (false in .env.example, unset in wrangler.jsonc) and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD (false in shared/planFamily.ts:76) with no queue row or open PR flipping it, while the live product grants 3 free referrals a month with no card and /plans says no card needed (PlansV2.tsx:62); the client card-validation entry point was removed in D-127's goal-UI migration (93003de21). Parked at owner for the owner's yes to the D-219 (3) rule (D-079: production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile, declined card grants nothing, nothing settles, no real card), flip the env true in wrangler.jsonc vars and the constant true, update the copy lines and pins, verify live. Rollback: env false + constant false. No schema, migration, new switch, dependency, price, legal text, login, identity, privacy or ranking-order change. D-1126 split: this row is now the flip alone — the client entry point moved to FREE-credits-card-build (Tier 2, todo), which lands it on main behind the off switch, and its owns here dropped SeekerCreditsCard.tsx and PlansV2.tsx and gained nothing; syncedTo D-1126. The owner's yes stays the one action and its condition is now executable in order: Chargebee TEST-site QA on a page that is already on main, then the yes, then the flip."
+      "note": "D-1147: At the owner's direction #4823 already set FREE_CREDITS_REQUIRE_CARD_VALIDATION and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true. #4822 restored the UI. Neither restores wallet enforcement removed by D-127. After both prerequisites, prove the flow on isolated Chargebee TEST with zero settlement, then obtain explicit owner approval for enforcement. Only then enable the wallet source constant, align public copy and pins and verify live. Rollback: constant false, neutral copy and matching pins."
     },
     {
       "id": "FREE-credits-card-build",
@@ -36571,6 +36588,65 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-437, D-434, D-200, D-085): live 23 Dec 2026 (web/API 4235a9ec7), signed out at 390: /jobs -> Details on Senior Corporate Security Engineer (Airwallex) -> Request a referral opens /ask?jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Fairwallex%2F089c7a41-f382-4312-a24c-b98121cc132d and saves skipwait-ask-prefill {companySlug:null, targetRoleUrl:airwallex link, note:\"\", savedAt:1798008068983}; then /jobs -> Paste a job link -> /start (empty input) -> paste https://stripe.com/jobs/search?gh_jid=8447237 -> Continue -> /ask shows 'Get referred at Airwallex.' with the Airwallex link in the Job link field while skipwait-pwa-referral-draft holds the Stripe link (updatedAt:1798008109922) and is ignored. Cause: GoalStart.begin (client/src/pages/goal/start/GoalStart.tsx:136) writes the referral draft and confirmation binding but not skipwait-ask-prefill; useAskComposer reads the saved prefill first (useAskComposer.tsx:565-566) and the /start handoff fills only the still-empty link (useAskComposer.tsx:572-579); readStartHandoff (useAskComposer.tsx:174-190) returns only { targetUrl }. No board row or open PR covers it. Fix per packet docs/plans/START-fresh-link-wins.md: GoalStart.begin writes the ask prefill for the confirmed link (companySlug null, note kept only when the normalized link is unchanged, resume reference kept), replacing an older prefill so /ask fills the new link and resolves the company from it; the sign-in return (prefill newer than the draft) still wins; stale/mismatched handoffs still never apply. Red-first tests in goalStart.prefill.test.tsx/startGoal.test.tsx and ask.startHandoff.test.tsx. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/START-fresh-link-wins.md."
+    },
+    {
+      "id": "P0-free-allowance-copy",
+      "title": "P0: Remove the unsupported verified-card claim from live /plans and shared Free allowance copy",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FREE-credits-card-prerequisites.md",
+      "tier": 2,
+      "lane": "p0-free-allowance-copy",
+      "branch": "agent/queue/p0-free-allowance-copy",
+      "status": "todo",
+      "syncedTo": "D-1147",
+      "dependsOn": [],
+      "epic": "FREE-credits-card-release",
+      "owns": [
+        "shared/moneyCopy.ts",
+        "shared/earlyBirdOffer.ts",
+        "shared/earlyBirdOffer.test.ts",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/pages/policyPages.test.tsx",
+        "client/src/pages/pricingConsistency.test.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "design/goal-ui/captures/free-allowance-copy/",
+        "docs/plans/FREE-credits-card-prerequisites.md",
+        "docs/plans/tasks/1407-P0-free-allowance-copy.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1147: On 23 Dec 2026 signed-out /plans said 'verified card required' at 390 and 1280 px on 787c20700. Local tests show freeCreditsLocked is always false and the initial and renewal grants are 3 without validation. Recheck live first. Until enforcement is verified, state 3 free referrals a month at any level, no carry-forward, without claiming a card is required or unnecessary. Preserve 'Validate your card' for explicitly locked, unvalidated Free seekers. Copy only; no switch or money change."
+    },
+    {
+      "id": "FREE-credits-card-wallet",
+      "title": "Dormant proof only: build the Free wallet check behind a separate default-false server source constant. Both flags stay on with behaviour unchanged. No new env key, paid or referrer change, live balance writes, provider calls or activation",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FREE-credits-card-prerequisites.md",
+      "tier": 1,
+      "lane": "free-credits-card-wallet",
+      "branch": "agent/queue/free-credits-card-wallet",
+      "status": "todo",
+      "syncedTo": "D-1147",
+      "dependsOn": [],
+      "epic": "FREE-credits-card-release",
+      "owns": [
+        "server/billingSettings.ts",
+        "server/billingSettings.test.ts",
+        "server/creditCycles.ts",
+        "server/db.ts",
+        "server/adminSupport.ts",
+        "server/adminSupport.test.ts",
+        "server/creditCycles.cardValidation.test.ts",
+        "server/db.cardValidation.test.ts",
+        "server/dailyMoneyCheck.cardValidation.test.ts",
+        "server/freeAllowanceCardGate.ts",
+        "server/freeAllowanceCardGate.test.ts",
+        "e2e/free-allowance-card.e2e.ts",
+        "docs/plans/FREE-credits-card-prerequisites.md",
+        "docs/plans/tasks/1408-FREE-credits-card-wallet.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-1147: Local tests show 3 granted initially and at renewal without validation and freeCreditsLocked always false. Preserve that behaviour with the source constant off. Enable only in isolated tests with simulated provider events: prove accurate locks, one grant per month after provider confirmation and preservation of existing grants until reset. No new environment key, runtime override, provider call, live balance mutation, paid or referrer change, or activation."
     }
   ]
 }

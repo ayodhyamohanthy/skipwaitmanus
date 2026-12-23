@@ -1,0 +1,31 @@
+{
+  "id": "FREE-credits-card-wallet",
+  "title": "Dormant proof only: build the Free wallet check behind a separate default-false server source constant. Both flags stay on with behaviour unchanged. No new env key, paid or referrer change, live balance writes, provider calls or activation",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FREE-credits-card-prerequisites.md",
+  "tier": 1,
+  "lane": "free-credits-card-wallet",
+  "branch": "agent/queue/free-credits-card-wallet",
+  "status": "todo",
+  "syncedTo": "D-1147",
+  "dependsOn": [],
+  "epic": "FREE-credits-card-release",
+  "owns": [
+    "server/billingSettings.ts",
+    "server/billingSettings.test.ts",
+    "server/creditCycles.ts",
+    "server/db.ts",
+    "server/adminSupport.ts",
+    "server/adminSupport.test.ts",
+    "server/creditCycles.cardValidation.test.ts",
+    "server/db.cardValidation.test.ts",
+    "server/dailyMoneyCheck.cardValidation.test.ts",
+    "server/freeAllowanceCardGate.ts",
+    "server/freeAllowanceCardGate.test.ts",
+    "e2e/free-allowance-card.e2e.ts",
+    "docs/plans/FREE-credits-card-prerequisites.md",
+    "docs/plans/tasks/1408-FREE-credits-card-wallet.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1147: Local tests show 3 granted initially and at renewal without validation and freeCreditsLocked always false. Preserve that behaviour with the source constant off. Enable only in isolated tests with simulated provider events: prove accurate locks, one grant per month after provider confirmation and preservation of existing grants until reset. No new environment key, runtime override, provider call, live balance mutation, paid or referrer change, or activation."
+}

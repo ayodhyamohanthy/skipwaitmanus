@@ -1,0 +1,28 @@
+{
+  "id": "P0-free-allowance-copy",
+  "title": "P0: Remove the unsupported verified-card claim from live /plans and shared Free allowance copy",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FREE-credits-card-prerequisites.md",
+  "tier": 2,
+  "lane": "p0-free-allowance-copy",
+  "branch": "agent/queue/p0-free-allowance-copy",
+  "status": "todo",
+  "syncedTo": "D-1147",
+  "dependsOn": [],
+  "epic": "FREE-credits-card-release",
+  "owns": [
+    "shared/moneyCopy.ts",
+    "shared/earlyBirdOffer.ts",
+    "shared/earlyBirdOffer.test.ts",
+    "client/src/pages/PlansV2.tsx",
+    "client/src/pages/PlansV2.test.tsx",
+    "client/src/pages/policyPages.test.tsx",
+    "client/src/pages/pricingConsistency.test.tsx",
+    "client/src/pages/pricingGoal.test.tsx",
+    "design/goal-ui/captures/free-allowance-copy/",
+    "docs/plans/FREE-credits-card-prerequisites.md",
+    "docs/plans/tasks/1407-P0-free-allowance-copy.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1147: On 23 Dec 2026 signed-out /plans said 'verified card required' at 390 and 1280 px on 787c20700. Local tests show freeCreditsLocked is always false and the initial and renewal grants are 3 without validation. Recheck live first. Until enforcement is verified, state 3 free referrals a month at any level, no carry-forward, without claiming a card is required or unnecessary. Preserve 'Validate your card' for explicitly locked, unvalidated Free seekers. Copy only; no switch or money change."
+}

@@ -115,6 +115,8 @@ Banded sales are enabled by the merged release configuration (`BANDED_SALES_ENAB
 
 One source of truth: [`docs/PRICING.md`](PRICING.md) (D-219, owner freeze Oct 25: banded seeker plans Early to Mid, Mid to Senior and Senior to Executive with per-level extra referrals; 3 free referrals a month at any level with a verified card; legacy packs paused; passes off). The D-132 credit-dropdown model and the D-152 plan names are superseded. Decisions are recorded in `docs/DECISIONS.md` before anything is built on them. Writing rule (D-153, frozen): intent reaches users faster anywhere - every page says plainly what users can do, what they get and what it costs, and promises only what works today.
 
+**Free allowance (23 Dec 2026, [D-1147](decisions/D-1147.md)).** Both switches are on. Signed-out `/plans` said “verified card required”. In local tests the wallet grants three without validation. [Interim wording and an isolated wallet build](plans/FREE-credits-card-prerequisites.md) come first. Enforcement still needs owner approval.
+
 ## Group Plan bulk purchase - approved build direction (Oct 31)
 
 Extend the existing Group Plan with bulk plans and referrals using candidate email lists, initial seats and later

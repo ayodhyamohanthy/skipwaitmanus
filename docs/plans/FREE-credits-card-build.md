@@ -1,4 +1,6 @@
-# FREE-credits-card-build: land the D-219 (3) card-validation entry point behind the off switch (D-1126)
+# FREE-credits-card-build: D-219 (3) card-validation entry point restored (D-1126)
+
+> **Historical scope:** “Why” through “Acceptance” record the 22 Dec 2026 assumptions at `e623838a9`. [D-1147](../decisions/D-1147.md) supersedes the switch and copy instructions below.
 
 | Field | Value |
 |---|---|
@@ -71,13 +73,14 @@ build):
 - No schema, migration, new switch, dependency, price, money rule, legal text, login, identity,
   privacy or ranking-order change.
 
-## After this lands
+## After landing (23 Dec 2026)
 
-**Keep `FREE-credits-card-release` at `owner` and both switches off.** A flip alone cannot enforce
-D-219 (3). D-1126 is client-only. Changes to the wallet summary contract and Free grant logic
-require separate money-rule approval and must land before full Chargebee TEST-site QA. Only after
-that QA passes and the owner says yes may the release change both switches, copy and pins and
-verify live. Rollback remains switching both off.
+#4823 set both switches true. #4822 restored the client action; #4945 marked this build done.
+The [two prerequisites](FREE-credits-card-prerequisites.md) preserve both switches and the locked-account action:
+`P0-free-allowance-copy` gives neutral interim wording; `FREE-credits-card-wallet` tests enforcement
+in isolation behind a separate server constant that stays false in production.
+[FREE-credits-card-release](FREE-credits-card-release.md) stays at `owner` for enforcement after
+isolated Chargebee TEST proof and explicit owner approval (D-079).
 
 ### Evidence on `fc65794c5` (23 Dec 2026)
 
