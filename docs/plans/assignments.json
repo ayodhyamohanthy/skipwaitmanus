@@ -34906,7 +34906,7 @@
       "tier": 2,
       "lane": "refer-verify-gate-copy",
       "branch": "agent/queue/refer-verify-gate-copy-seeker-20261222",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1117",
       "dependsOn": [],
       "epic": "ROADMAP",
