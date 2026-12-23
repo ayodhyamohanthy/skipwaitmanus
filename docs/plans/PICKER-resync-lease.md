@@ -37,4 +37,4 @@ Run `pnpm exec vitest run scripts/nextTaskResyncLease.test.ts scripts/nextTask.t
 
 ## Status
 
-`PICKER-resync-lease`: todo — registration only (D-1155); repair and regression tests not implemented.
+`PICKER-resync-lease`: in progress — Claude Code · db76 — 2026-12-23 — branch agent/queue/picker-resync-lease
