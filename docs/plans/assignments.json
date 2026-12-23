@@ -3129,7 +3129,9 @@
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B4-5. Reproduce first, then fix.",
-      "epic": "GAPS-dec9"
+      "epic": "GAPS-dec9",
+      "needsAccess": "demo-accounts",
+      "needsAccessReason": "the D-393 sandbox conversation between the fixed demo seeker and referrer accounts with matching and clean messages at 1280 and 390, and the one-tap report reaching the admin queue, need the demo credentials (repository secrets; no session holds them) and a sandbox conversation; no live QA mode covers the chat money guard (the safety mode covers reports, blocks and suggestions, not chat)."
     },
     {
       "row": "ROADMAP",
@@ -4171,7 +4173,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery-migration",
       "branch": "agent/queue/privacy-erasure-recovery-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-484",
       "dependsOn": [
         "PRIVACY-erasure-recovery-contracts"
@@ -5138,7 +5140,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels-contracts"
       ],
@@ -5246,7 +5248,7 @@
       "tier": 1,
       "lane": "d048-kit-company-signin",
       "branch": "agent/queue/d048-k-kit-company-claim-signin",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -6042,7 +6044,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-486",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
@@ -6129,7 +6131,7 @@
       "tier": 1,
       "lane": "push-contracts",
       "branch": "agent/queue/push-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "owns": [
@@ -6151,7 +6153,7 @@
       "tier": 1,
       "lane": "push-migration",
       "branch": "agent/queue/push-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "PUSH-contracts"
@@ -36549,6 +36551,28 @@
         "scripts/releaseSmoke.test.ts"
       ],
       "note": "CEO review (D-515 stand-in, 23 Dec 2026; D-212, D-520 (5), D-085): Deploy API run 51259139641 on 6795b307e failed at Update deployed runtime marker with ! [remote rejected] api-runtime -> api-runtime (refusing to allow a GitHub App to create or update workflow .github/workflows/deploy-pages.yml without workflows permission). The step runs git tag -f api-runtime and git push -f origin refs/tags/api-runtime with the default GITHUB_TOKEN (contents: write). refs/tags/api-runtime is still b0c1d9476; the deployed target 6795b307e and live API 88fd0fc24 span changes to .github/workflows/ci.yml and .github/workflows/deploy-pages.yml (PR #4895 and others), so GitHub refuses the push. Light 5 (API vs api-runtime) stays red and incident #4908 stays open. No board row or open PR covers it. rollback.yml:182 already moves the same tag through the REST API with the same GITHUB_TOKEN (gh api --method PATCH repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime -f sha=... -F force=true). Fix per packet docs/plans/P0-deploy-api-runtime-tag-workflows.md: use that REST ref update in deploy-api.yml, keep the step after the release gate with the same if: condition, update the PRODUCTION regex in scripts/requireGreenRelease.test.ts (line 634) and any other marker pin, add a focused regression test, red-first. No change to the deployed container, build output, VITE_* flags, prices, money, login, identity, privacy, legal text, target resolution, release gate or rollback behavior. Packet docs/plans/P0-deploy-api-runtime-tag-workflows.md."
+    },
+    {
+      "id": "START-fresh-link-wins",
+      "title": "A fresh /start Continue is ignored when an older saved ask prefill exists, so /ask shows the earlier job instead of the link the seeker just pasted",
+      "row": "ROADMAP",
+      "packet": "docs/plans/START-fresh-link-wins.md",
+      "tier": 2,
+      "syncedTo": "D-1146",
+      "lane": "start-fresh-link-wins",
+      "branch": "agent/queue/start-fresh-link-wins",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/startGoal.test.tsx",
+        "client/src/pages/ask.startHandoff.test.tsx",
+        "design/goal-ui/captures/start-fresh-link-wins/",
+        "docs/plans/START-fresh-link-wins.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-437, D-434, D-200, D-085): live 23 Dec 2026 (web/API 4235a9ec7), signed out at 390: /jobs -> Details on Senior Corporate Security Engineer (Airwallex) -> Request a referral opens /ask?jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Fairwallex%2F089c7a41-f382-4312-a24c-b98121cc132d and saves skipwait-ask-prefill {companySlug:null, targetRoleUrl:airwallex link, note:\"\", savedAt:1798008068983}; then /jobs -> Paste a job link -> /start (empty input) -> paste https://stripe.com/jobs/search?gh_jid=8447237 -> Continue -> /ask shows 'Get referred at Airwallex.' with the Airwallex link in the Job link field while skipwait-pwa-referral-draft holds the Stripe link (updatedAt:1798008109922) and is ignored. Cause: GoalStart.begin (client/src/pages/goal/start/GoalStart.tsx:136) writes the referral draft and confirmation binding but not skipwait-ask-prefill; useAskComposer reads the saved prefill first (useAskComposer.tsx:565-566) and the /start handoff fills only the still-empty link (useAskComposer.tsx:572-579); readStartHandoff (useAskComposer.tsx:174-190) returns only { targetUrl }. No board row or open PR covers it. Fix per packet docs/plans/START-fresh-link-wins.md: GoalStart.begin writes the ask prefill for the confirmed link (companySlug null, note kept only when the normalized link is unchanged, resume reference kept), replacing an older prefill so /ask fills the new link and resolves the company from it; the sign-in return (prefill newer than the draft) still wins; stale/mismatched handoffs still never apply. Red-first tests in goalStart.prefill.test.tsx/startGoal.test.tsx and ask.startHandoff.test.tsx. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/START-fresh-link-wins.md."
     }
   ]
 }
