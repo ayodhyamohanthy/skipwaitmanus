@@ -1,11 +1,18 @@
 # Group Plan provider contract (GROUP-provider, packet §6.2)
 
-Scope: `server/groupPlanProvider.ts`, `server/groupPlanProviderEvents.ts` and their tests.
-This is a dormant provider boundary, not complete Group checkout or payment acceptance.
-It creates no Group SKU and changes no route, flag, customer, price or provider setting.
-No TEST or live provider call, payment or email was made.
+**2026-12-23 — [D-1148](../decisions/D-1148.md), in progress; Group sales off.** #4134 allowed
+subscription checkout per component, not independent terms per seat. The December 7 ruling requires
+refusal before provider HTTP until the [§6.2 lifecycle](../plans/GROUP-plan-split.md#62-group-provider)
+is proven on TEST. No provider or card run was made.
 
-Checked 2026-11-30 against current official Chargebee API v2/Product Catalog 2.0 documentation.
+Checked 2026-12-23: [subscription checkout](https://apidocs.chargebee.com/docs/api/hosted_pages/create-checkout-for-a-new-subscription.md),
+[applying payments to an existing invoice](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md)
+and [Razorpay card mandates](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+do not establish isolated prepayment reservations or buyer renewal consent for each future seat.
+`.github/workflows/banded-test-card-qa.yml` has no authorized Group lifecycle mode. This is an
+evidence gap, not proof that Chargebee cannot support it.
+
+Historical source review — 2026-11-30 (Chargebee API v2/Product Catalog 2.0):
 The published checkout safety checkpoint `489a13b3b` and event checkpoint `7f05cd11d`
 were reused; their historical test results are not fresh validation of this candidate.
 
@@ -137,17 +144,15 @@ payer. Duplicate component/item/key identities, unsafe amounts, inconsistent sta
 paid/page/term evidence are refused before HTTP. Policy/catalog approval belongs to the server
 quote and durable checkout caller; parsing a policy label is not approval.
 
-| Order shape | Current outcome |
+| Order shape | New checkout via `createGroupPlanCheckoutProvider` (TEST and live, repair in progress) |
 | --- | --- |
-| Single-band plan group | `unsupported_composition`, no HTTP: claim-start term mapping unproven |
-| Mixed-band plans | Same explicit refusal, not a fixture-only supported subscription |
-| One added plan seat | Same refusal; the original group's terms are never modified |
-| Plan plus extra referrals | Refused before any page; no lost first page or repeated discount |
-| Existing one-time referral charge components only | One one-time page, with one approved invoice discount |
+| Single-band, mixed-band or added plan seat | `unsupported_composition` before founding reservation, checkout intent storage or provider I/O |
+| Plan plus extra referrals | Refuse the whole order before opening even a one-time page |
+| Valid one-time referral charges only | One page per component, with its approved discount share if applicable |
 
-Planner, direct serializer and HTTP entry share the same support/input guards. Recurring serializer
-and timeout branches were removed, not left as an alternate path. Item quantities use existing
-provider prices; no item price amount override is emitted.
+At the lower level, `validatedOrder` rejects any live order containing a `plan` or `recurring`
+component. TEST fixtures still exercise the standalone planner and recurring serializer with mocked
+HTTP. These fixtures do not prove support. Existing hosted pages and invoices remain retrievable.
 
 The returned metadata binds component IDs, order/site/environment, expected payer and idempotency
 key. **Expected payer is not verified payer evidence:** Chargebee may create a new customer when
@@ -316,8 +321,8 @@ remains incomplete provider acceptance on `agent/queue/group-provider-refund-com
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.
 - No Group SKU, item price, customer, subscription, invoice or setting was created or changed.
-- No route, flag or UI calls this adapter; `GROUP_PLAN_ENABLED` remains false.
+- `server/groupPlanRoutes.ts` wires the provider into the mounted checkout routes. `GROUP_PLAN_ENABLED=false` disables new checkout, not recovery of existing obligations.
 - Cross-page atomicity is explicitly not claimed.
 - Independent claim-started monthly plan terms, prepaid funding/renewal/refund composition and
   end-to-end Group provider acceptance remain unverified. The provider row is not complete.
-- No durable checkout/settlement, candidate entitlement, TEST-card proof or Group activation is claimed.
+- Mounted checkout and settlement code is not TEST-card, entitlement or Group activation proof.
