@@ -266,6 +266,47 @@ describe("GET /api/agent/v1/requests (D-178.read)", () => {
   });
 });
 
+describe("GET /api/agent/v1/requests reviewState (D-1157)", () => {
+  it("projects waiting, under_review and null reviewState without referrer identity", async () => {
+    const rows = [
+      sourceRow({ id: 31, reviewState: "waiting" }),
+      sourceRow({ id: 32, reviewState: "under_review" }),
+      sourceRow({ id: 33, reviewState: null }),
+    ];
+    const { app } = makeApp({ rows });
+    const res = await request(app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(res.status).toBe(200);
+    expect(res.body.requests.map((row: { id: number; reviewState: unknown }) => [row.id, row.reviewState])).toEqual([[31, "waiting"], [32, "under_review"], [33, null]]);
+    const body = JSON.stringify(res.body);
+    expect(body).not.toMatch(/referrerId|referrerName|referrerTitle|Priya Sharma|Design Lead|"88"/);
+  });
+
+  it("keeps old payloads without reviewState unchanged", async () => {
+    const { app } = makeApp({ rows: [sourceRow()] });
+    const res = await request(app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(res.status).toBe(200);
+    expect("reviewState" in res.body.requests[0]).toBe(false);
+  });
+
+  it("stays uncapped beyond 25 requests", async () => {
+    const rows = Array.from({ length: 30 }, (_, index) => sourceRow({ id: 100 + index, reviewState: index % 2 === 0 ? "waiting" : "under_review" }));
+    const { app } = makeApp({ rows });
+    const res = await request(app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(res.status).toBe(200);
+    expect(res.body.requests).toHaveLength(30);
+    expect(res.body.requests[29]).toMatchObject({ id: 129, reviewState: "under_review" });
+  });
+
+  it("answers 503 with the sanitized message when visibility cannot be established", async () => {
+    const { app, deps } = makeApp();
+    deps.listRequests.mockRejectedValueOnce(new Error("Block checks are temporarily unavailable"));
+    const res = await request(app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: "Your referral requests are unavailable right now. Try again in a moment." });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.requests", outcome: "failure" }));
+  });
+});
+
 describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () => {
   const post = (app: express.Express, id: string | number = 31, key = KEY) =>
     request(app).post(`/api/agent/v1/requests/${id}/withdraw`).set("Authorization", `Bearer ${key}`);
