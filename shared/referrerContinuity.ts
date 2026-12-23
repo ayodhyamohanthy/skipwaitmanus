@@ -4,8 +4,12 @@ import { companyDomainSchema, companyIdentityFieldsSchema } from "./companies";
 import { normalizeVerifiedEmail } from "./loginIdentity";
 import { PASSWORD_MAX, passwordPolicyError, resetTokenSchema } from "./passwordAuth";
 
-export const REFERRER_CONTINUITY_ENABLED = false;
-export const REFERRER_EMPLOYMENT_CHANGE_ENABLED = false;
+import { runtimeFlag } from "./runtimeFlag";
+
+// The defaults stay off; the deployed Worker overrides each from its own variable, so one
+// can reverse without the other.
+export const REFERRER_CONTINUITY_ENABLED = runtimeFlag("REFERRER_CONTINUITY_ENABLED", false);
+export const REFERRER_EMPLOYMENT_CHANGE_ENABLED = runtimeFlag("REFERRER_EMPLOYMENT_CHANGE_ENABLED", false);
 export const CONTINUITY_INTENT_TTL_MS = 10 * 60 * 1000;
 export const REFERRER_CONTINUITY_BASE_PATH = "/api/account/referrer-continuity";
 export const REFERRER_CONTINUITY_PATHS = {
