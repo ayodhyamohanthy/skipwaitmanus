@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task / tier | `SEARCH-description-words` / Tier 2 |
-| Lane / branch | `search-description-words` / `agent/queue/search-description-words` |
+| Lane / branch | `search-description-words` / `agent/queue/search-description-words-repair` (moved 2026-12-23: the original branch carried only the registration, see Status) |
 | Depends on | none |
 | Tracked issue | new (D-360 (1) gap, filed with this packet) |
 | Checked | main `e13ee6dff` (API `443e9dbf5`), D-597 |
@@ -85,3 +85,4 @@ money, refund, login, identity, privacy or legal-text change.
 ## Status
 
 - SEARCH-description-words: registered — Claude Code · 7b00 — 2026-12-18 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- SEARCH-description-words: todo — verification re-sync (D-986) — Claude Code · db76 — 2026-12-23 — **not built.** PR #3354 (merge `bae7e0a97`), the merged pull request the picker read as this row's landing, is the docs-only registration (`docs/DECISIONS.md`, this packet, `docs/plans/assignments.json`); no `server/search.ts` or `server/search.test.ts` change has landed. Live on API `51a7c7cfa` (which contains `bae7e0a97`), `GET /api/search?q=` still answers `build payments infrastructure` → `job-title`, **0** jobs; `build payments` → **0**; `payments infrastructure` → 1; `payments`, `infrastructure`, `product design`, `ai engineer` → 20 each, the same as the 18 Dec evidence. The live acceptance leg is not met, so the row stays `todo`. Because the registration merged from the row's own branch, the picker counted it as landed: the board showed `done` and `--claim` handed only this verification. The row now builds on `agent/queue/search-description-words-repair` so the picker hands out the build; scope, `owns` and acceptance are unchanged.
