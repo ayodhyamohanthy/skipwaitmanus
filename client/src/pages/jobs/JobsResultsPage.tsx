@@ -5,6 +5,8 @@ import { z } from "zod";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
 import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, jobsResultsResponseSchema, locatedJobsNoMatchSentence, type JobsResultsFilters as Filters, type JobsResultsJob, type JobsResultsResponse } from "@shared/jobsResults";
+import { buildJobsResultsSearch, readJobsResultsUrl } from "@shared/jobsResults";
+import { savedJobSearchKey } from "@shared/seekerJobAlerts";
 import { jobsPageSeedKey as jobsPageRequestKey, JOBS_SEED_WAIT_MS } from "@shared/jobsListPageHtml";
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
@@ -19,7 +21,7 @@ import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
-import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
+import { SaveSearchAlertButton, readAlertSave, saveSearchDraft, type AlertSaveResume } from "../explore/SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 
@@ -92,6 +94,24 @@ export function jobsAlertFilters(filters: Filters) {  const omitted = [
   return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
 }
 
+type AlertSaveIntent = { readonly filtersKey: string; readonly searchKey: string };
+
+/**
+ * ALERTS-jobs-return (D-1164): read the one-shot save marker before /jobs rewrites the address to its
+ * canonical search, and remember the valid search it came with so a later search or account cannot use it.
+ */
+function readAlertSaveIntent(search: string): AlertSaveIntent | null {
+  if (!readAlertSave(search)) return null;
+  const parsed = readJobsResultsUrl(search);
+  if (parsed.error !== null) return null;
+  const draft = saveSearchDraft(jobsAlertFilters(parsed.filters));
+  if (!draft.ok) return null;
+  return {
+    filtersKey: buildJobsResultsSearch(parsed.filters, null, 1),
+    searchKey: savedJobSearchKey(draft.search),
+  };
+}
+
 /** D-1029: a ranked loc page splits the page's jobs by the API's locationMatch, the paged list's own headings. */
 function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
   jobs: JobsResultsJob[];
@@ -113,13 +133,17 @@ function RankedJobsList({ jobs, place, locationTotal, selectedId, onSelect }: {
 }
 
 export default function JobsResultsPage() {
-  const { isSignedIn, openSignIn } = useAuth();
+  const { isSignedIn, isLoaded, userId, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();
   const recordReach = useReachTelemetry();
   const desktop = useIsDesktop();
   const online = useOnlineStatus();
   const [notice, setNotice] = useState("");
+  const [alertSaveIntent, setAlertSaveIntent] = useState<AlertSaveIntent | null>(() =>
+    typeof window === "undefined" ? null : readAlertSaveIntent(window.location.search),
+  );
+  const alertIntentAccount = useRef<string | null | undefined>(undefined);
   // SEARCH-job-pages-pages (D-545): on /jobs/<id>-<slug> the worker has already written that role's
   // title, canonical and JobPosting markup. Overwriting them with the listing's /jobs canonical made the
   // role's own page a duplicate of the listing, so the client leaves the head alone on a job path.
@@ -328,6 +352,26 @@ export default function JobsResultsPage() {
   const retry = () => { if (online) void results.refetch(); };
   const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
   const paused = !online || results.fetchStatus === "paused";
+  const intentAccount = isLoaded ? (isSignedIn ? userId ?? null : null) : undefined;
+  if (alertSaveIntent && alertIntentAccount.current === undefined && intentAccount !== undefined) {
+    alertIntentAccount.current = intentAccount;
+  }
+  const alertFiltersKey = alertSaveIntent && !nav.error ? buildJobsResultsSearch(nav.filters, null, 1) : null;
+  const resumeAlertSave = alertSaveIntent !== null && alertFiltersKey === alertSaveIntent.filtersKey
+    && (alertIntentAccount.current === undefined || intentAccount === undefined || alertIntentAccount.current === intentAccount);
+  const alertResume: AlertSaveResume | null = resumeAlertSave && alertSaveIntent
+    ? { searchKey: alertSaveIntent.searchKey, onConsumed: () => setAlertSaveIntent(null) }
+    : null;
+  useEffect(() => {
+    if (!alertSaveIntent) return;
+    if (nav.error) { setAlertSaveIntent(null); return; }
+    if (buildJobsResultsSearch(nav.filters, null, 1) !== alertSaveIntent.filtersKey) setAlertSaveIntent(null);
+  }, [alertSaveIntent, nav.error, nav.filters]);
+  useEffect(() => {
+    if (!alertSaveIntent || !isLoaded) return;
+    const current = isSignedIn ? userId ?? null : null;
+    if (alertIntentAccount.current !== undefined && alertIntentAccount.current !== current) setAlertSaveIntent(null);
+  }, [alertSaveIntent, isLoaded, isSignedIn, userId]);
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 
   return (
@@ -362,7 +406,7 @@ export default function JobsResultsPage() {
               : <><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.</>}
             {first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}
           </p>
-          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
+          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} resume={alertResume} />
           {first.total > 0 && rankedPlace !== undefined && rankedTotal !== undefined && !rankedDefault ? <p data-testid="jobs-ranked-location" className="mt-3 text-g-meta text-g-ink-2">
             Showing jobs in {rankedPlace} first.{" "}
             <GoalButton variant="ghost" flush onClick={() => { const { loc: _loc, ...rest } = nav.filters; changeFilters(rest); }}>Show jobs everywhere</GoalButton>
