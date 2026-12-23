@@ -299,9 +299,19 @@ function Router() {
           <Route path="/circles">
             {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
           </Route>
-          <Route path="/groups/claim" component={GoalGroupClaim} />
-          <Route path="/groups/claim/:token" component={GoalGroupClaim} />
-          <Route path="/groups/permissions" component={GoalGroupPermissions} />
+          {/* RELEASE-group-plan-off (owner, 23 Dec 2026): every group surface follows the one switch. A claim
+              link is the worst thing to leave reachable while the plan is dark - it is the URL a person may hold
+              from before or be sent, and it promises a seat waiting to be claimed. Dark means not found, not a
+              page that cannot claim. */}
+          <Route path="/groups/claim">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupClaim /> : <NotFound />}
+          </Route>
+          <Route path="/groups/claim/:token">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupClaim /> : <NotFound />}
+          </Route>
+          <Route path="/groups/permissions">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <GoalGroupPermissions /> : <NotFound />}
+          </Route>
           <Route path="/groups">
             {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
           </Route>

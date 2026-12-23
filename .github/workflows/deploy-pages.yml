@@ -141,8 +141,12 @@ jobs:
           VITE_SHARE_WIN_CARD: "true"
           # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
           VITE_COMPANY_RESPONSE_SIGNAL: "true"
-          # D-826: switched back off until the owner's one-line yes to the Group sales and consent wording and GROUP-qa passing on the exact commit; release: set "true" here and GROUP_PLAN_ENABLED in the API Worker vars.
-          VITE_GROUP_PLAN: "true"
+          # D-826 + RELEASE-group-plan-off (owner, 23 Dec 2026): Group Plan stays off on both halves. With the
+          # buyer surface on and GROUP_PLAN_ENABLED off, a person could fill a group order and be told at the
+          # end that it is not available; with both on, a paid order could not be claimed, because the claim
+          # path has only ever been exercised against a paid fixture. Release needs both lines set "true"
+          # together after that end-to-end proof.
+          VITE_GROUP_PLAN: "false"
           # RELEASE-nine-switches (owner, 23 Dec 2026): the client half of each switch. Its server half
           # lives in wrangler.jsonc, so one switch reverses there without rebuilding the others.
           VITE_ERASURE_COMPLETION_ENABLED: "true"
