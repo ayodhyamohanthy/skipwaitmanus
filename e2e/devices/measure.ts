@@ -19,12 +19,25 @@ const INTERACTIVE = "a[href], button, input, select, textarea, [role=button], [r
 /** Installs the performance observers a later read needs. Call before the first navigation. */
 export async function watchPerformance(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number };
+    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
     w.__lcp = 0;
     w.__cls = 0;
     try {
       new PerformanceObserver(list => {
-        for (const entry of list.getEntries()) w.__lcp = Math.max(w.__lcp ?? 0, entry.startTime);
+        for (const entry of list.getEntries()) {
+          if (entry.startTime < (w.__lcp ?? 0)) continue;
+          w.__lcp = entry.startTime;
+          // Which element was the largest paint. A number without this invites a correction: "17.6 s" is one page, and
+          // "17.6 s, waiting on a hotlinked Wikimedia logo" is a finding with a cause. Not every engine reports the
+          // element, so its absence is recorded as such rather than guessed.
+          const paint = entry as unknown as { element?: Element | null; url?: string };
+          const element = paint.element ?? null;
+          w.__lcpElement = {
+            tag: element?.tagName?.toLowerCase() ?? (paint.url ? "image" : "not reported"),
+            src: paint.url ?? (element as HTMLImageElement | null)?.currentSrc ?? (element as HTMLImageElement | null)?.src ?? "",
+            text: (element?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+          };
+        }
       }).observe({ type: "largest-contentful-paint", buffered: true });
     } catch { /* not supported on this engine */ }
     try {
@@ -37,15 +50,72 @@ export async function watchPerformance(page: Page): Promise<void> {
   });
 }
 
-/** Real-device LCP and CLS for the page currently shown. */
+/**
+ * Real-device LCP and CLS for the page currently shown, with what the page was waiting on.
+ *
+ * Run 51299348666 read /explore at 17,635 ms of LCP on the same device that read /plans at 0 (no entry at all). One
+ * number that large is either the page or the device's connection, and a reading cannot tell which on its own - so the
+ * network the device reported and the slowest request the page made are recorded beside it, every time.
+ */
 export async function performance(page: Page): Promise<Measurement[]> {
   const read = await page.evaluate(() => {
-    const w = window as unknown as { __lcp?: number; __cls?: number };
-    return { lcp: w.__lcp ?? null, cls: w.__cls ?? null };
-  }).catch(() => ({ lcp: null, cls: null }));
+    const w = window as unknown as { __lcp?: number; __cls?: number; __lcpElement?: { tag: string; src: string; text: string } };
+    const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
+    const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const slowest = [...resources].sort((a, b) => b.duration - a.duration);
+    // 201 requests for a search page is a problem on its own, and where they go decides what kind of problem: our API,
+    // our chunks, third-party fetches, or images (the company logos are hotlinked). Counted, never assumed.
+    const hosts = new Map<string, number>();
+    const buckets = { ownApi: 0, assets: 0, thirdParty: 0, images: 0 };
+    for (const entry of resources) {
+      let url: URL;
+      try { url = new URL(entry.name, location.href); } catch { continue; }
+      hosts.set(url.host, (hosts.get(url.host) ?? 0) + 1);
+      const image = entry.initiatorType === "img" || /\.(png|jpe?g|svg|webp|avif|gif)$/i.test(url.pathname);
+      if (url.origin === location.origin) {
+        if (url.pathname.startsWith("/api/")) buckets.ownApi += 1;
+        else if (url.pathname.startsWith("/assets/")) buckets.assets += 1;
+      } else {
+        buckets.thirdParty += 1;
+      }
+      if (image) buckets.images += 1;
+    }
+    const topHosts = [...hosts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([host, count]) => `${host} ${count}`).join(" | ");
+    const describe = (entry?: PerformanceResourceTiming) => entry
+      ? `${entry.name.replace(location.origin, "").split("?")[0].slice(0, 60)} ${Math.round(entry.duration)}ms`
+      : "none";
+    return {
+      lcp: w.__lcp ?? null,
+      cls: w.__cls ?? null,
+      lcpElement: w.__lcpElement ?? null,
+      network: connection
+        ? `${connection.effectiveType ?? "?"} ${connection.downlink ?? "?"}Mbps ${connection.rtt ?? "?"}ms rtt`
+        : "not reported",
+      slowest: describe(slowest[0]),
+      slowestApi: describe(slowest.find(entry => entry.name.includes("/api/"))),
+      slowRequests: resources.filter(entry => entry.duration >= 1000).length,
+      requests: resources.length,
+      buckets,
+      topHosts,
+    };
+  }).catch(() => null);
+  if (!read) return [{ name: "lcp_ms", value: null }, { name: "cls", value: null }];
   return [
     { name: "lcp_ms", value: read.lcp === null ? null : Math.round(read.lcp) },
     { name: "cls", value: read.cls === null ? null : Math.round(read.cls * 1000) / 1000 },
+    { name: "lcp_element", value: read.lcpElement
+      ? `${read.lcpElement.tag}${read.lcpElement.src ? ` ${read.lcpElement.src.replace(/^https?:\/\//, "").slice(0, 80)}` : ""}${read.lcpElement.text ? ` "${read.lcpElement.text}"` : ""}`
+      : "not reported by this engine" },
+    { name: "network", value: read.network },
+    { name: "slowest_request", value: read.slowest },
+    { name: "slowest_api_request", value: read.slowestApi },
+    { name: "requests_over_1s", value: `${read.slowRequests} of ${read.requests}` },
+    { name: "requests_own_api", value: read.buckets.ownApi },
+    { name: "requests_assets", value: read.buckets.assets },
+    { name: "requests_third_party", value: read.buckets.thirdParty },
+    { name: "requests_images", value: read.buckets.images },
+    { name: "requests_by_host", value: read.topHosts },
   ];
 }
 
@@ -180,6 +250,59 @@ export async function safeArea(page: Page): Promise<Measurement[]> {
 }
 
 /**
+ * Overlays against the primary action: a consent bar or a sign-in prompt that covers the one control the page exists for
+ * is a first-visit experience problem, not a tap-target one. Measured at the device's own width (a phone renders at its
+ * own width; the narrow and wide cases belong to the headless lane and to the small-device rows of the full matrix).
+ */
+export async function overlaysVsPrimaryAction(page: Page): Promise<Measurement[]> {
+  await settle(page);
+  const result = await page.evaluate(() => {
+    const visible = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    };
+    const overlays = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"],aside,[class*="fixed"],[class*="sticky"]')]
+      .filter(visible)
+      .filter(element => {
+        const style = getComputedStyle(element as HTMLElement);
+        return style.position === "fixed" || style.position === "sticky";
+      })
+      .map(element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          label: (element.getAttribute("aria-label") || element.textContent || element.tagName).trim().replace(/\s+/g, " ").slice(0, 40),
+          top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height),
+        };
+      });
+    const primary = document.querySelector('[data-g-primary="true"], main form button[type="submit"], main a[href], main button') as HTMLElement | null;
+    if (!primary) return { overlays, primary: null };
+    const rect = primary.getBoundingClientRect();
+    const centre = { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y) as HTMLElement | null;
+    const reachable = Boolean(hit && (hit === primary || primary.contains(hit)));
+    const coveredBy = overlays.filter(overlay => overlay.top < centre.y + rect.height / 2 && overlay.bottom > centre.y - rect.height / 2 && overlay.height > 40);
+    return {
+      overlays,
+      primary: {
+        label: (primary.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+        box: { y: Math.round(rect.y), h: Math.round(rect.height) },
+        reachable,
+        coveredBy: coveredBy.map(overlay => `${overlay.label} (${overlay.top}-${overlay.bottom})`),
+      },
+    };
+  }).catch(() => null);
+  if (!result) return [{ name: "overlay_primary", value: null, detail: "unreadable" }];
+  return [
+    { name: "overlay_fixed_visible", value: result.overlays.length },
+    { name: "overlay_labels", value: result.overlays.map(overlay => overlay.label).join(" | ") || "none" },
+    { name: "overlay_primary_action", value: result.primary ? result.primary.label : "no primary action found" },
+    { name: "overlay_primary_reachable", value: result.primary ? (result.primary.reachable ? "yes" : "no") : "unknown" },
+    { name: "overlay_primary_covered_by", value: result.primary ? (result.primary.coveredBy.join(" | ") || "none") : "unknown" },
+  ];
+}
+
+/**
  * The same surfaces the headless audit measured, on the device in hand: LCP, CLS and 44/48 tap targets per page, plus the
  * keyboard's first stops on the entry page. Each page is measured from a fresh load. A page that cannot be read is
  * reported by its own line instead of ending the audit, so one broken route never hides the other numbers.
@@ -194,6 +317,7 @@ export async function pageAudit(page: Page, targets: { label: string; url: strin
       for (const entry of await tapTargets(page, minimum)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       for (const entry of await tapSpacing(page, 8)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       for (const entry of await safeArea(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
+      for (const entry of await overlaysVsPrimaryAction(page)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       if (index === 0) {
         for (const entry of await focusWalk(page, 10)) out.push({ ...entry, name: `${target.label}.${entry.name}` });
       }
