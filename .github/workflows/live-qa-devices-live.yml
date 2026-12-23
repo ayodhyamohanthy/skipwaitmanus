@@ -1,0 +1,124 @@
+name: Live QA (real devices, after deploy and nightly)
+
+# QA-device-cloud (D-482 (3)(a), D-486, D-495; owner instructions 23 Dec 2026: real devices after every production
+# deploy and nightly, a wider device matrix, and every session's device testing goes through this leg).
+#
+# Two journeys, on real devices, against https://skipwait.me:
+#   a seeker searches a company and sends a referral ask, then a referrer opens the queue and accepts it.
+# The journeys are ordinary Playwright tests (e2e/devices/production-journeys.devices.ts) and BrowserStack Automate is
+# only the browser: there is no second driver to keep in step with the suite.
+#
+# Two sizes, so deploys stay fast:
+#   quick (after a deploy, and by hand by default): the two large phones, one iPhone and one Android.
+#   full  (nightly): small and large iPhone, small and large Android, and a tablet.
+# Devices are resolved from the provider's own list on every run (scripts/browserstack-devices.mjs resolve), so a plan
+# that changes a device name never leaves the config guessing.
+#
+# Never on push or pull_request: merges keep their speed, and the plan's minutes go to production, not to PRs. The same
+# script refuses the run before any session exists unless the plan has a free parallel slot and enough minutes for this
+# tier's sessions, and it runs them one at a time, so nothing here can buy minutes (D-065).
+on:
+  workflow_run:
+    # The web deploy is the production deploy of the app these journeys use; an API-only deploy is covered by the API
+    # checks in live-qa.yml and can be re-run here by hand.
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    # Nightly, 01:17 IST, after the nightly jobs and away from the on-the-hour rush.
+    - cron: "47 19 * * *"
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "quick (two large phones) or full (small and large phones, and a tablet)"
+        required: true
+        type: choice
+        options: [quick, full]
+        default: quick
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-qa-devices
+  cancel-in-progress: false
+
+jobs:
+  devices:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # D-482/D-065: the plan and the device list are read before any session exists, and the run is refused when the
+      # account has no free slot or too few minutes. Nothing is charged either way.
+      - name: Resolve the devices and refuse the run when the plan cannot take it for free
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json
+
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+
+      - name: Run both journeys on every device in this tier
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+
+      # The screenshot of the first break, the JSON result and the device list survive a failed run.
+      - name: Upload the device evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-devices-${{ github.run_id }}
+          path: |
+            e2e/devices/.results
+            e2e/devices/devices.json
+          if-no-files-found: ignore
+          # Playwright's output directory and the captures are dot-directories; upload-artifact skips hidden files
+          # unless this is set, which is why an earlier run's artifact held only the device list.
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Record this build's sessions
+        if: always()
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
+        shell: bash
+        run: |
+          {
+            echo "### Real-device sessions ($TIER)"
+            echo ""
+            echo "Build \`$DEVICE_BUILD_NAME\`"
+            echo ""
+            # tee, so each session id and dashboard link lands in the log as well as the summary: a UI report has to
+            # carry the session it was checked in, and the log is where a lane reads it.
+            node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY" || true
+          } >> "$GITHUB_STEP_SUMMARY"

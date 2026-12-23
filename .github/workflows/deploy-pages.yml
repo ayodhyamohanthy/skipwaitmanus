@@ -59,9 +59,18 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # DEPLOY-gate-the-target (23 Dec 2026): the gate judges the commit this workflow will actually
+      # publish, which is the commit the live API serves, not the tip this run was dispatched for. The
+      # tip moves faster than CI finishes, so gating the tip refused a deploy of a commit that was green
+      # while main churned above it, and the site stayed hours stale. The target is resolved here, in
+      # the same way the deploy job resolves it, and the gate reads that commit's own CI conclusion.
+      - name: Resolve the web deploy target
+        id: target
+        run: node scripts/rollbackTarget.mjs web-target
       - name: Require green CI on this exact commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web
 
   deploy:
@@ -185,14 +194,71 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The commit this run ships, not the tip: the target is an older commit when the API is behind main.
+          # RELEASE_TARGET_SHA is the name the gate reads first, so the commit judged cannot be mistaken for
+          # the run's own head when main has moved on (23 Dec 2026: this step judged f1fae994e, the tip, while
+          # it shipped 8bb870ac8, and refused a deploy of a commit that was green).
           GITHUB_SHA: ${{ steps.target.outputs.sha }}
+          RELEASE_TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/require-green-release.mjs --target web --once
 
-      - name: Deploy to Cloudflare Pages
-        run: npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-dirty=true
+      # REL-web-gate-before-promotion (owner, 23 Dec 2026): on 23 Dec a Pages deployment went straight to
+      # production and every non-API path answered Cloudflare 1101 for twenty minutes, including static assets,
+      # while a fresh publish of the same known-good tree failed the same way. A deploy that has already taken
+      # traffic cannot be un-taken, and rebuilding an old commit is not a rollback. So the build goes up as its own
+      # preview deployment first, is smoked at its own URL, and only a preview that answers becomes production.
+      # `--commit-dirty=true` is gone with it: a dirty tree must never be uploaded at all.
+      - name: Upload the build as a preview deployment
+        id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          branch="gate-${TARGET_SHA:0:12}"
+          echo "uploading $TARGET_SHA as preview branch $branch"
+          npx wrangler pages deploy dist/public --project-name skipwait --branch "$branch" --commit-hash "$TARGET_SHA" 2>&1 | tee preview-upload.log
+          body=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/skipwait/deployments?per_page=10")
+          fields=$(printf '%s' "$body" | BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{process.stdout.write("|");return}const want=process.env.BRANCH;const d=(j.result||[]).find(x=>((x.deployment_trigger||{}).metadata||{}).branch===want)||{};process.stdout.write([d.id||"",d.url||""].join("|"))})')
+          IFS='|' read -r id url <<< "$fields"
+          if [[ -z "$id" || -z "$url" ]]; then echo "::error::The preview deployment did not appear in the project's deployment list; production untouched"; exit 1; fi
+          echo "preview deployment $id at $url"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke the preview before it can become production
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -uo pipefail
+          failures=0
+          for path in / /plans /explore /jobs; do
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${path}" || echo 000)
+            if [ "$code" != "200" ]; then echo "::error::preview ${path} answered $code"; failures=$((failures+1));
+            elif grep -qi "error code" "$body"; then echo "::error::preview ${path} answered 200 with an error page in the body"; failures=$((failures+1));
+            else echo "preview ${path} 200"; fi
+            rm -f "$body"
+          done
+          if [ "$failures" != "0" ]; then
+            echo "::error::The preview failed its smoke test; production is untouched and this run fails"
+            exit 1
+          fi
+          echo "::notice::The preview passed its smoke test"
+
+      # Cloudflare's own documentation is explicit that a preview deployment is not a valid rollback target, so the
+      # promotion is a Direct Upload of the same tested output to the production branch: identical bytes to the
+      # preview that just passed, published only after it passed.
+      - name: Publish the tested output to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
+          echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
 
       - name: Verify live site carries the deployed commit
         env:
@@ -202,9 +268,9 @@ jobs:
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
               echo "SYNC OK: live site carries $EXPECTED_SHA"; exit 0
             fi
-            echo "attempt $i: SHA not live yet — waiting"; sleep 15
+            echo "attempt $i: SHA not live yet - waiting"; sleep 15
           done
-          echo "SYNC FAILED: live site does not carry the pushed commit"; exit 1
+          echo "SYNC FAILED: live site does not carry the deployed commit"; exit 1
 
       # REL-web-target-verify (D-212): after REL-web-follows-api a Pages run deploys the commit the live API
       # served when the run started (the target), not its own head_sha. Record the target on the run's head

@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryResponseSchema, type AdminCompany, type PublicCompany } from "../shared/companies";
-import { GLOBAL_LANDING, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { LANDING_PRESENCE_COMPANIES, landingWordmarksResponseSchema } from "../shared/landingContent";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
 import { computeOpportunityRulesVersion } from "../shared/opportunityAskRules";
@@ -279,9 +279,11 @@ describe("GET /api/landing/wordmarks (LANDING-hero-referrer-presence, D-592)", (
       { slug: "openai", present: false },
       { slug: "coinbase", present: false },
       { slug: "pinterest", present: false },
+      { slug: "mongodb", present: false },
+      { slug: "ibm", present: false },
     ] });
     expect(landingWordmarksResponseSchema.parse(response.body)).toEqual(response.body);
-    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual([...GLOBAL_LANDING.wordmarks]);
+    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual([...LANDING_PRESENCE_COMPANIES]);
   });
 
   it("carries no person, count or availability field", async () => {
