@@ -488,7 +488,7 @@ export default function Explore() {
           <div role="group" aria-label="Try a search" data-testid="search-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
             <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
             {SEARCH_TRY_CHIPS.map(chip => (
-              <button key={chip.label} type="button" data-testid="search-try-chip" onClick={() => applyTry(chip)} className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover">{chip.label}</button>
+              <button key={chip.label} type="button" data-testid="search-try-chip" onClick={() => applyTry(chip)} className="g-hit inline-flex min-h-11 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover">{chip.label}</button>
             ))}
           </div>
           <SkippyEntry className="mt-3" />

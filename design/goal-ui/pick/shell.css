@@ -134,7 +134,9 @@ kbd { font: inherit; }
 
 .credits {
   display: inline-flex; align-items: center; gap: 8px;
-  height: 32px; padding: 0 12px 0 10px;
+  /* TOUCH-44 (owner rule, 23 Dec 2026): 44px box, same type. Measured: chips were 32px tall
+     and failed our stricter 44x44 rule on every chip row (WCAG 2.2 AA's 24x24 still passed). */
+  min-height: 44px; padding: 0 12px 0 10px;
   border: 1px solid var(--sw-control-edge); border-radius: var(--sw-radius-control);
   color: var(--sw-ink); font: var(--sw-type-meta); letter-spacing: var(--sw-track-meta); white-space: nowrap;
 }

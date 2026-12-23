@@ -20,7 +20,7 @@ const CHOICE_CLASS = "inline-flex items-center justify-center gap-2 rounded-g-co
 // as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
 // controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
 // floating over it, so nothing on that screen is ever covered.
-const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap min-h-11 px-3 select-none";
 
 function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
   // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
@@ -63,7 +63,7 @@ function CookieActions({ className, rowClassName, essentialOnly, onChoose }: {
 // the notice stays slim; .g-hit (index.css) widens each tap area to --g-touch (44px) inside the 6px above
 // and below them. No safe-area padding: mid-page it would only add a blank band in the installed app.
 const INLINE_CLASS = "g-scope mt-4 border-y border-g-hairline py-1.5";
-const INLINE_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+const INLINE_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap min-h-11 px-3 select-none";
 
 /** Where the floating notice sits: centred, docked to the side of a wide window, or in the page's own flow. */
 export type CookiePlace = "default" | "aside" | "flow";
