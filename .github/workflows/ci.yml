@@ -229,6 +229,13 @@ jobs:
   test-shard:
     name: unit tests (shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
+    # GATE-unit-ran (23 Dec 2026): whether the full unit suite actually ran on this commit. A docs-only push
+    # lightens the shard, which leaves "Vitest" skipped while the job still concludes success, and the required
+    # aggregate then read green in three seconds for a commit nothing tested. The aggregate reads this output
+    # and reports skipped instead, and scripts/require-green-release.mjs refuses to call such a commit tested:
+    # it has to name the commit whose own run executed the suite.
+    outputs:
+      suite_ran: ${{ steps.classify.outputs.docs_only != 'true' && steps.classify.outputs.marker_only != 'true' && 'true' || 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -329,7 +336,9 @@ jobs:
     name: unit + component + route tests
     runs-on: ubuntu-latest
     needs: test-shard
-    if: ${{ always() }}
+    # GATE-unit-ran: a lightened commit reports skipped, never green. `always()` still guards the aggregate
+    # itself (a skipped or failed shard must fail it), so the two conditions are joined rather than replaced.
+    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}
     steps:
       - name: Every shard passed
         env:
