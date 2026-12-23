@@ -115,12 +115,34 @@ jobs:
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
 
+      # NO-SHOW-ban (D-1141): the ladder ships dark, and "dark" is a fact about the environment this run is
+      # pointed at, not a promise in a pull request. With the switch off the endpoints do not exist, so a live
+      # 404 is the proof; with it on they exist and answer 401 without a session. Set NO_SHOW_EXPECTED to "on"
+      # in the same change that points this workflow at a preview with NO_SHOW_BAN_ENABLED=true.
+      - name: Prove the no-show ladder's state where this run is pointed
+        env:
+          NO_SHOW_EXPECTED: "off"
+        shell: bash
+        run: |
+          origin=$(node -e "import('./scripts/live-qa-signed-in.mjs').then(m => process.stdout.write(m.ORIGIN))")
+          state=$(curl -sS --max-time 30 "$origin/api/no-show/state")
+          calls=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$origin/api/referrals/1/calls")
+          echo "$origin says $state and /api/referrals/1/calls answers $calls"
+          if [ "$NO_SHOW_EXPECTED" = "on" ]; then
+            echo "$state" | grep -q '"enabled":true' || { echo "::error::the switch is expected on here but the server says otherwise"; exit 1; }
+            [ "$calls" = "401" ] || { echo "::error::the endpoints are expected to exist here, and /api/referrals/1/calls answered $calls instead of 401"; exit 1; }
+          else
+            echo "$state" | grep -q '"enabled":false' || { echo "::error::the no-show switch is expected off here but the server says otherwise"; exit 1; }
+            [ "$calls" = "404" ] || { echo "::error::the no-show endpoints are expected to be unregistered here, and /api/referrals/1/calls answered $calls instead of 404"; exit 1; }
+          fi
+
       - name: Run both journeys on the iPhone and iPad devices
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ secrets.REVIEWER_SUSPENDED_PASSWORD }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
         run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts

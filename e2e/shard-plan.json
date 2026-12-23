@@ -125,7 +125,8 @@
       "e2e/report-from-conversation.e2e.ts",
       "e2e/request-sharing-migration.e2e.ts",
       "e2e/reverify-enforce.e2e.ts",
-      "e2e/two-sided-scoring-migration.e2e.ts"
+      "e2e/two-sided-scoring-migration.e2e.ts",
+      "e2e/no-show-ladder.e2e.ts"
     ]
   }
 }
