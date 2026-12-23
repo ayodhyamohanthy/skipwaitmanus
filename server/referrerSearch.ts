@@ -442,7 +442,10 @@ async function writeVisibility(options: ResolvedOptions, userId: number, input: 
       const ids: number[] = [];
       for (const slug of input.excludedCompanySlugs) {
         const company = await tx.loadCompanyBySlug(slug);
-        if (!company) return { state: "invalid", error: "Choose companies from the list" };
+        // PULL-standing-ask: two different refusals used to share one sentence, so a person could not tell a
+        // mistyped company from one they are not allowed to exclude. Each branch now says which it is, and
+        // names the company it is about.
+        if (!company) return { state: "invalid", error: `We could not find a company for "${slug}". Pick it from the list.` };
         ids.push(company.companyId);
       }
       excludedCompanyIds = Array.from(new Set(ids));
@@ -451,14 +454,14 @@ async function writeVisibility(options: ResolvedOptions, userId: number, input: 
       const chosen: number[] = [];
       for (const slug of input.chosenCompanySlugs) {
         const company = await tx.loadCompanyBySlug(slug);
-        if (!company) return { state: "invalid", error: "Choose companies from the list" };
+        if (!company) return { state: "invalid", error: `We could not find a company for "${slug}". Pick it from the list.` };
         chosen.push(company.companyId);
       }
       chosenCompanyIds = Array.from(new Set(chosen));
       // A company both chosen and excluded is a contradiction; the exclusion wins everywhere else,
       // so refuse it here instead of storing a row that can never be honoured.
       if (chosenCompanyIds.some(id => excludedCompanyIds.includes(id))) {
-        return { state: "invalid", error: "Remove a company from your exclusions before choosing it" };
+        return { state: "invalid", error: "One of those companies is on your exclusions. Remove it from the exclusions before choosing it." };
       }
     }
     await tx.insertConsent({
