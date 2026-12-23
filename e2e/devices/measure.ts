@@ -63,6 +63,25 @@ export async function performance(page: Page): Promise<Measurement[]> {
     const connection = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
     const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const slowest = [...resources].sort((a, b) => b.duration - a.duration);
+    // 201 requests for a search page is a problem on its own, and where they go decides what kind of problem: our API,
+    // our chunks, third-party fetches, or images (the company logos are hotlinked). Counted, never assumed.
+    const hosts = new Map<string, number>();
+    const buckets = { ownApi: 0, assets: 0, thirdParty: 0, images: 0 };
+    for (const entry of resources) {
+      let url: URL;
+      try { url = new URL(entry.name, location.href); } catch { continue; }
+      hosts.set(url.host, (hosts.get(url.host) ?? 0) + 1);
+      const image = entry.initiatorType === "img" || /\.(png|jpe?g|svg|webp|avif|gif)$/i.test(url.pathname);
+      if (url.origin === location.origin) {
+        if (url.pathname.startsWith("/api/")) buckets.ownApi += 1;
+        else if (url.pathname.startsWith("/assets/")) buckets.assets += 1;
+      } else {
+        buckets.thirdParty += 1;
+      }
+      if (image) buckets.images += 1;
+    }
+    const topHosts = [...hosts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([host, count]) => `${host} ${count}`).join(" | ");
     const describe = (entry?: PerformanceResourceTiming) => entry
       ? `${entry.name.replace(location.origin, "").split("?")[0].slice(0, 60)} ${Math.round(entry.duration)}ms`
       : "none";
@@ -77,6 +96,8 @@ export async function performance(page: Page): Promise<Measurement[]> {
       slowestApi: describe(slowest.find(entry => entry.name.includes("/api/"))),
       slowRequests: resources.filter(entry => entry.duration >= 1000).length,
       requests: resources.length,
+      buckets,
+      topHosts,
     };
   }).catch(() => null);
   if (!read) return [{ name: "lcp_ms", value: null }, { name: "cls", value: null }];
@@ -90,6 +111,11 @@ export async function performance(page: Page): Promise<Measurement[]> {
     { name: "slowest_request", value: read.slowest },
     { name: "slowest_api_request", value: read.slowestApi },
     { name: "requests_over_1s", value: `${read.slowRequests} of ${read.requests}` },
+    { name: "requests_own_api", value: read.buckets.ownApi },
+    { name: "requests_assets", value: read.buckets.assets },
+    { name: "requests_third_party", value: read.buckets.thirdParty },
+    { name: "requests_images", value: read.buckets.images },
+    { name: "requests_by_host", value: read.topHosts },
   ];
 }
 
